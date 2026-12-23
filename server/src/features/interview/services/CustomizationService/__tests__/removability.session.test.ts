@@ -12,6 +12,7 @@ import type { OpenAIService } from '../../../../../lib/openai/OpenAIService';
 import BeautySalonPreset from '../../../../dynamicTables/domain/presets/systems/BeautySalonPreset';
 import { composeSessionTables } from '../sessionComposition';
 import { resolveModuleSelection } from '../../../../dynamicTables/domain/presets/modules/moduleSelection';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 // BE-INCR-MODULOS-BASE-SUBMODULOS PR-2: customers/sales/… viraram tabelas de módulo — a sessão real nasce de
 // `composeSessionTables` (módulos default ∪ suíte), como no `CustomizationService.createCustomizationSession`.
@@ -49,7 +50,7 @@ describe('item 4 — TableExtractor deriva isCore da trava', () => {
 const USER = 'w2-user';
 
 describe('item 5 — remoção recalcula as travas da sessão', () => {
-  const sm = new StateManager(new FakeInterviewSessionRepository());
+  const sm = new StateManager(new FakeInterviewSessionRepository(), presetService);
   const abrir = () =>
     sm.createSessionState(
       USER, 'beautySalon', 'Salão', new TableExtractor().extractTablesFromRealPreset(salaoPreset),
@@ -82,8 +83,8 @@ describe('item 5 — remoção recalcula as travas da sessão', () => {
 });
 
 describe('item 6 — recusa nomeia a trava', () => {
-  const sm = new StateManager(new FakeInterviewSessionRepository());
-  const svc = new CustomizationService(sm, {} as OpenAIService);
+  const sm = new StateManager(new FakeInterviewSessionRepository(), presetService);
+  const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
   const pedirRemocao = async (iaDevolve: string) => {
     const s = await svc.createCustomizationSession('beautySalon', USER);
     expect(s).not.toBeNull();

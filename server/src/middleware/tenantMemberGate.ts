@@ -42,22 +42,21 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     ],
   },
   {
-    // BRIEF §3 item 7: `GET|PUT /api/users/me…`. Hoje só `PATCH /api/users/me/preferences` é rota própria: `GET` e `PUT
-    // /api/users/me` ainda caem em `/:id` do `routes/users.ts` (id "me", não é cuid → 400), então o gate os deixa passar
-    // mas o funcionário NÃO edita perfil nem senha por eles. Decisão do dono (18/12/2026): perfil e senha do funcionário
-    // são a rota NOVA `PUT /api/users/me`, só para a própria pessoa (a UT-2.1 ou fatia própria; a tela passa a usá-la).
+    // BRIEF §3 item 7: `GET|PUT /api/users/me…`. Perfil e senha do funcionário são `PUT /api/users/me`, só para a
+    // própria pessoa (decisão do dono, 18/12/2026), junto de `PATCH /api/users/me/preferences`. O `GET` continua 403 no
+    // `auth.ts` (`GET /api/users` é só `ADMIN`): a leitura do perfil é `GET /api/auth/me`.
     // Sem exceção de comparação de id aqui: `PUT /api/users/<id>` continua fechado ao funcionário.
     family: 'users',
     kind: 'aberta',
     fase: 'UT-1.2',
     openings: ['GET', 'PUT', 'PATCH'].map((method) => ({ method, path: '/api/users/me', match: 'prefix' as const })),
   },
-  // A rota nasce na UT-2.2; a entrada já existe para o gate não precisar mudar quando ela for montada.
+  // UT-2 (BRIEF item 17): `/api/tenant/**` aberto; quem decide por método é a `TenantAccessPolicy`, dentro dos serviços.
   {
     family: 'tenant',
     kind: 'aberta',
-    fase: 'UT-1.2',
-    openings: [{ method: 'GET', path: '/api/tenant/me', match: 'exact' }],
+    fase: 'UT-2.2',
+    openings: ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'].map((method) => ({ method, path: '/api/tenant', match: 'prefix' as const })),
   },
   ...[
     'accounting',
@@ -96,6 +95,7 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     'scheduling',
     'service-fiscal-suggestions',
     'teammates',
+    'tenant-invites',
   ].map(dono),
 ];
 

@@ -36,7 +36,7 @@ const mutationPlugin: RulePlugin = {
 globalRuleRegistry.register(mutationPlugin);
 
 function ctxFor(userId: string, role: Role = Role.USER): UserContext {
-  return { id: userId, userId, name: 'u', username: userId, email: `${userId}@test.co`, userEmail: `${userId}@test.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
+  return { id: userId, userId, tenantUserId: userId, actorKind: 'OWNER', access: null, name: 'u', username: userId, email: `${userId}@test.co`, userEmail: `${userId}@test.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
 }
 
 // Ids semeados pela suíte — o afterEach limpa SÓ estes donos, nunca um deleteMany() global.

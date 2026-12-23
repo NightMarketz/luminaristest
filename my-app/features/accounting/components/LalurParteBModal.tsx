@@ -10,7 +10,8 @@ import {
   type LalurTributo,
   type UpdateLalurParteBAccountInput,
 } from '../../../lib/services/lalur.service';
-import { CNPJ_REGEX, cnpjInput, formatCnpj } from '../../../lib/cnpj';
+import { cnpjInput, formatCnpj } from '../../../lib/cnpj';
+import { CNPJ_REGEX } from '../../../types/contracts/lib/cnpj.gen';
 import { resolveError } from '../lib/resolveError';
 import { parseBrl } from '../lib/parseBrl';
 import { scopeToday } from '../lib/formatDate';

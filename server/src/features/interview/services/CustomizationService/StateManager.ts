@@ -5,7 +5,7 @@ import {
   InterviewSessionNotFoundError,
 } from '../../models/InterviewSession.model';
 import type { IInterviewSessionRepository } from '../../repositories/IInterviewSessionRepository';
-import { presetService } from '../../../dynamicTables/public/presetService';
+import type { PresetService } from '../../../dynamicTables/public/presetService';
 import {
   computeTableLocks,
   CoreSystemPreset,
@@ -57,6 +57,7 @@ export interface IInterviewSessionHandle {
 export class StateManager {
   constructor(
     private readonly repository: IInterviewSessionRepository,
+    private readonly presets: PresetService,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -215,7 +216,7 @@ export class StateManager {
     addedTables: ICustomizableTable[],
   ): Promise<void> {
     const state = session.state;
-    const preset = presetService.getPresetByKey(state.presetKey);
+    const preset = this.presets.getPresetByKey(state.presetKey);
     const presetKeys = new Set(Object.keys(preset?.tables ?? {}));
     state.tables = state.tables.filter((t) => {
       const owner = moduleOfTable(t.key);
@@ -236,7 +237,7 @@ export class StateManager {
    * sobrou na sessão. Tabela adicionada pelo usuário (sem `lock`) não entra.
    */
   private refreshLocks(state: ICustomizationState): void {
-    const preset = presetService.getPresetByKey(state.presetKey);
+    const preset = this.presets.getPresetByKey(state.presetKey);
     if (!preset) return;
     // W1 (F-W1-6 a): as tabelas dos módulos da sessão entram na mesma regra de trava.
     const known = composeSessionTables(preset, state.modules ?? []);

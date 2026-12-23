@@ -36,7 +36,7 @@ function analyticsService(e: FakeEngine): CrmAnalyticsService {
       return (e.rows.get(tableId) ?? []).map((r) => ({ id: r.id, data: r.data, createdAt: new Date(), updatedAt: new Date() }));
     },
   } as unknown as DynamicTableService;
-  return new CrmAnalyticsService(dts, e.repository());
+  return new CrmAnalyticsService(dts, e.reader());
 }
 
 const asMap = (pts: Array<{ name: string; value: number }>) => Object.fromEntries(pts.map((p) => [p.name, p.value]));

@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../lib/errors';
-import { LALUR_MESES, type LalurMes } from './Lalur.model';
+import { LALUR_MESES, type LalurMes } from '../paises/br/models/Lalur.model';
 import {
   ajustesParteA,
   aliquotaCsll,
@@ -12,8 +12,11 @@ import {
   linhaNaoUso,
   hospitalarComTeto,
   maxZero,
+  memoriaDoRetido,
   presuncaoHospitalar,
   receitaServicoDaMemoria,
+  RETIDO_ABATIDO,
+  RETIDO_PERIODO,
   somarDeducoes,
   temLinha,
   valorLinha,
@@ -472,6 +475,10 @@ export function apurarAjusteAnual(e: EntradaAjusteAnual): ResultadoApuracaoAnual
   const saldo = imposto.devidoCents - deducoesCents;
   const aPagar = maxZero(saldo);
   const saldoNegativo = maxZero(-saldo);
+  // RETENCOES-FONTE item 31: o retido que sobrou dos meses está no ativo e o ajuste (que já o deduz em RETIDO_MESES) o baixa.
+  // Mês confirmado antes do item 31 não tem as linhas: nada dele entrou no ativo, nada dele sai.
+  const excedenteMeses = meses.reduce((s, c) => s + (temLinha(c.memoria, RETIDO_PERIODO) ? valorLinha(c.memoria, RETIDO_PERIODO, c.periodo) - valorLinha(c.memoria, RETIDO_ABATIDO, c.periodo) : 0n), 0n);
+  memoriaDoRetido(e.tributo, e.deducoes, saldoNegativo, memoria, excedenteMeses);
   memoria.push(
     linha('SALDO_AJUSTE', 'Devido anual − estimativas pagas − retenções', saldo, F_ART2_4),
     linha('A_PAGAR', 'Valor a pagar = max(0, saldo do ajuste)', aPagar, `código de receita ${codigoReceita.codigo} (${codigoReceita.fonte})`),

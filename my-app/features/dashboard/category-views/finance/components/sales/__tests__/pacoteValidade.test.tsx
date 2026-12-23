@@ -21,6 +21,7 @@ import { SalePaymentModal } from '../SaleActionModals';
 import { packageBalancesService } from '@/lib/services/packageBalances.service';
 import { packageAcceptancesService } from '@/lib/services/packageAcceptances.service';
 import { FinanceService } from '../../../services/FinanceService';
+import { salesService } from '@/lib/services/sales.service';
 import { notify } from '@/lib/notifications/notify';
 import type { IDynamicTable } from '@/features/dashboard/components/shared/dynamic-tables.client';
 import type { SaleRecord, SaleItemRecord } from '../../../types/sales.types';
@@ -53,7 +54,14 @@ vi.mock('@/lib/services/packageAcceptances.service', async (orig) => {
     };
 });
 // INV F-40.2: o "Finalizar" cria o rascunho e finaliza por updateSale.
-vi.mock('../../../services/FinanceService', () => ({ FinanceService: { createSaleWithItems: vi.fn(), updateSale: vi.fn(async () => ({})) } }));
+vi.mock('../../../services/FinanceService', async (original) => ({
+    ...(await original<typeof import('../../../services/FinanceService')>()),
+    FinanceService: { updateSale: vi.fn(async () => ({})) },
+}));
+vi.mock('@/lib/services/sales.service', async (original) => ({
+    ...(await original<typeof import('@/lib/services/sales.service')>()),
+    salesService: { createSale: vi.fn(async () => ({ id: 'sale-1', data: {} })) },
+}));
 // RelationSelector: um <input> que devolve o valor digitado (o seletor real busca tabelas).
 vi.mock('@/features/dashboard/components/forms/RelationSelector', () => ({
     default: ({ name, onChange }: { name: string; onChange: (n: string, v: string) => void }) => (
@@ -96,7 +104,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(packageAcceptancesService.getNotice).mockResolvedValue(notice());
     vi.mocked(packageAcceptancesService.create).mockResolvedValue({ id: 'acc-1' } as never);
-    vi.mocked(FinanceService.createSaleWithItems).mockResolvedValue('sale-9');
+    vi.mocked(salesService.createSale).mockResolvedValue({ id: 'sale-9', data: {} });
     vi.mocked(FinanceService.updateSale).mockResolvedValue(undefined as never);
 });
 
@@ -195,6 +203,62 @@ describe('itens 10 e 11 — venda de pacote: bloco de validade, checkbox e grava
     const finalizeBtn = () => screen.getByText('Finalizar Venda').closest('button') as HTMLButtonElement;
     const draftBtn = () => screen.getByText('Salvar Rascunho').closest('button') as HTMLButtonElement;
 
+    // Revisão do #1779 (A1/A2): o PUT Finalized falha depois do aceite gravado, e a pessoa tenta de novo pela tela.
+    const failedFinalize = async () => {
+        vi.mocked(FinanceService.updateSale).mockRejectedValueOnce(new Error('Failed to fetch'));
+        const withPayment = { ...salesTable, schema: { fields: [
+            ...salesTable.schema!.fields,
+            field('paymentMethod', { type: 'select', options: ['Pix', 'Cash'] }),
+            field('paymentTermDays', { type: 'number' }),
+        ] } } as unknown as IDynamicTable;
+        render(<SalesCreateModal isOpen onClose={onClose} salesTable={withPayment} saleItemsTable={itemsTable} stockIndex={{}} onCreated={onCreated} />);
+        fireEvent.click(screen.getByText('Pacotes'));
+        fireEvent.change(screen.getByTestId('rel-unitId'), { target: { value: 'u1' } });
+        fireEvent.change(screen.getByTestId('rel-customerId'), { target: { value: 'c1' } });
+        const method = screen.getByDisplayValue('Selecione...') as HTMLSelectElement;
+        fireEvent.change(method, { target: { value: 'Pix' } });
+        fireEvent.click(screen.getByText(/30.*dias|sales\.create\.days|\{\{count\}\}/, { selector: 'button', exact: false }));
+        fireEvent.click(screen.getByText('Próximo'));
+        fireEvent.click(screen.getByText('add-item'));
+        await act(async () => { fireEvent.click(screen.getByText('pick-package')); });
+        await screen.findByTestId('package-validity-notice');
+        fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
+        await act(async () => { fireEvent.click(finalizeBtn()); });
+        expect(onClose).not.toHaveBeenCalled();
+    };
+
+    it('A1 — forma e prazo apagados depois da falha vão limpos no PUT (null / 0 / sem vencimento)', async () => {
+        await failedFinalize();
+        fireEvent.click(screen.getByText('Cabeçalho'));
+        fireEvent.change(screen.getByDisplayValue('Pix'), { target: { value: '' } });
+        fireEvent.click(screen.getByText('À vista'));
+        fireEvent.click(screen.getByText('Próximo'));
+        await act(async () => { fireEvent.click(finalizeBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        const sent = JSON.parse(JSON.stringify(vi.mocked(FinanceService.updateSale).mock.calls[1][2]));
+        expect(sent).toMatchObject({ status: 'Finalized', paymentMethod: null, paymentTermDays: 0, dueDate: null });
+    });
+
+    it('A2 — "Salvar Rascunho" depois da falha: um aceite só, sem aviso de falha, e o modal fecha', async () => {
+        await failedFinalize();
+        vi.mocked(packageAcceptancesService.create).mockRejectedValue({ code: 'PACKAGE_ACCEPTANCE_EXISTS', status: 409 });
+        await act(async () => { fireEvent.click(draftBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(packageAcceptancesService.create).toHaveBeenCalledTimes(1);
+        expect(notify).not.toHaveBeenCalled();
+        expect(salesService.createSale).toHaveBeenCalledTimes(1);
+    });
+
+    it('rascunho novo com validade: o aceite é chamado uma vez e a falha dele avisa', async () => {
+        vi.mocked(packageAcceptancesService.create).mockRejectedValue({ status: 500 });
+        await openPackageSale();
+        fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
+        await act(async () => { fireEvent.click(draftBtn()); });
+        await waitFor(() => expect(onClose).toHaveBeenCalled());
+        expect(packageAcceptancesService.create).toHaveBeenCalledTimes(1);
+        expect(notify).toHaveBeenCalledWith(expect.stringContaining('aceite da validade não foi registrado'), 'warning', expect.any(String));
+    });
+
     it('mostra o texto LITERAL do servidor numa caixa com borda, text-base e font-semibold', async () => {
         await openPackageSale();
         expect(packageAcceptancesService.getNotice).toHaveBeenCalledWith('u1', 'pkg1', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
@@ -279,7 +343,7 @@ describe('itens 10 e 11 — venda de pacote: bloco de validade, checkbox e grava
     // H2-21d-4 (dono, 07/11, F-PP-6 a): o aceite é gravado ANTES do PUT Finalized; sem a prova, a venda não finaliza.
     it('item 11 — Finalizar: venda+itens como RASCUNHO, depois o aceite (versão + hash), só então o PUT Finalized', async () => {
         const order: string[] = [];
-        vi.mocked(FinanceService.createSaleWithItems).mockImplementation(async (_t, _i, data) => { order.push(`sale:${data.status}`); return 'sale-9'; });
+        vi.mocked(salesService.createSale).mockImplementation(async ({ sale }) => { order.push(`sale:${sale.status}`); return { id: 'sale-9', data: {} }; });
         vi.mocked(packageAcceptancesService.create).mockImplementation(async () => { order.push('acceptance'); return { id: 'acc-1' } as never; });
         vi.mocked(FinanceService.updateSale).mockImplementation(async (_t, _id, data) => { order.push(`put:${data.status}`); return undefined as never; });
         await openPackageSale();
@@ -298,7 +362,7 @@ describe('itens 10 e 11 — venda de pacote: bloco de validade, checkbox e grava
         fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
         fireEvent.click(draftBtn());
         await waitFor(() => expect(onClose).toHaveBeenCalled());
-        expect(vi.mocked(FinanceService.createSaleWithItems).mock.calls[0][2]).toMatchObject({ status: 'Draft' });
+        expect(vi.mocked(salesService.createSale).mock.calls[0][0]).toMatchObject({ finalize: false, sale: { status: 'Draft' } });
         expect(packageAcceptancesService.create).toHaveBeenCalledTimes(1);
         expect(FinanceService.updateSale).not.toHaveBeenCalled();
     });
@@ -309,7 +373,7 @@ describe('itens 10 e 11 — venda de pacote: bloco de validade, checkbox e grava
         fireEvent.click(screen.getByLabelText('Li este texto ao cliente e ele concordou'));
         fireEvent.click(finalizeBtn());
         await waitFor(() => expect(onClose).toHaveBeenCalled());
-        expect(FinanceService.createSaleWithItems).toHaveBeenCalledTimes(1);
+        expect(salesService.createSale).toHaveBeenCalledTimes(1);
         expect(FinanceService.updateSale).not.toHaveBeenCalled();
         expect(notify).toHaveBeenCalledWith(expect.stringContaining('aceite da validade não foi registrado'), 'warning', expect.any(String));
         expect(onCreated).toHaveBeenCalled();

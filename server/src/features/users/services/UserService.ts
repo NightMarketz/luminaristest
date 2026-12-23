@@ -260,6 +260,10 @@ export class UserService {
         ) {
           throw new ValidationError('Cannot demote the last admin user.');
         }
+        // Funcionário não ganha papel de plataforma: o acesso dele é só o dos papéis do tenant.
+        if (data.role !== Role.USER && (await this.userRepository.getTenantMembershipLinks(id)).asMember) {
+          throw new ConflictError('A tenant member cannot hold a platform role.', 'MEMBER_CANNOT_HOLD_PLATFORM_ROLE');
+        }
         updateData.role = data.role;
       } else if (existingUser.role !== data.role) {
         throw new ForbiddenError('You are not authorized to change user roles');
@@ -349,6 +353,12 @@ export class UserService {
     // Checked BEFORE the vector purge so we never erase vectors for a delete we then refuse.
     if (user.role === Role.ADMIN && (await this.userRepository.countByRole(Role.ADMIN)) <= 1) {
       throw new ValidationError('Cannot delete the last admin user.');
+    }
+
+    // O vínculo de funcionário fica para a trilha (desligar não apaga o User); também antes do purge, pelo mesmo motivo.
+    const links = await this.userRepository.getTenantMembershipLinks(id);
+    if (links.asMember || links.asTenant) {
+      throw new ConflictError('User has a tenant membership and cannot be deleted', 'USER_HAS_TENANT_MEMBERSHIP');
     }
 
     // LGPD art.18 VI — right to erasure: purge the vectors BEFORE the SQL

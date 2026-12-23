@@ -99,8 +99,14 @@ Cada item vira um commit com o id no título (`EV-1`…).
   o ajuste em `APPLYING` (data, motivo e ator), as linhas, o `coveredCents`/`postCents` (EV-9) e o movimento do
   subrazão de **todas** as linhas (EV-1). Qualquer recusa desfaz tudo: não sobra intenção.
 - **EV-6** — **Carga inicial** (`OPENING`): linhas `{ productRef, qty, unitCostCents }`. Só passa para produto de venda
-  **sem físico** (`productUnits.stock = 0`), sem movimento no subrazão na unidade e sem venda sem custo (EV-7). Com
-  físico: 400 `OPENING_NOT_ALLOWED`, motivo `HAS_PHYSICAL_STOCK`, e a mensagem aponta "dar valor ao que já existe".
+  **sem físico** (`productUnits.stock = 0`), **sem entrada viva no subrazão** da unidade e sem venda sem custo (EV-7).
+  Com físico: 400 `OPENING_NOT_ALLOWED`, motivo `HAS_PHYSICAL_STOCK`, e a mensagem aponta "dar valor ao que já existe".
+  - **Sem entrada viva:** o item não existe, ou tem `qtyOnHand = 0`, `totalValueCents = 0` e, em cada `sourceType` de
+    entrada, `Σ qtyDelta` de `INBOUND` mais `REVERSAL` igual a zero. Senão, motivo `HAS_STOCK_MOVEMENT`. O `REVERSAL` do
+    ajuste leva o `sourceType` da entrada, como o da compra já faz (`InventoryService.ts:481-494`). O da venda leva a
+    origem do custo, que nunca tem entrada.
+  - **Efeito:** carga estornada, desistida ou desfeita pela planilha pode ser refeita com o valor certo. Produto comprado
+    pelo Contas a Pagar e já esgotado segue recusado: o que chega depois é compra, não abertura.
 - **EV-7** — **Dar valor ao que já existe** (`VALUATION`) e `listUnvalued`. Por produto de venda:
   `sem valor = físico + vendido sem custo − qtyOnHand`, quando maior que zero. **"Vendido sem custo"** = quantidade do
   produto nas vendas da unidade com pendência `sale.cogs` aberta (`reconcile_pending_items`, índice `schema.prisma:2790`),
@@ -111,11 +117,14 @@ Cada item vira um commit com o id no título (`EV-1`…).
   `ensureProductUnitRow` e leitura antes da escrita por `detailKey`. Razão: `StockAdjustmentMapper`, lançamento de
   `postCents` (nada, se zero). **Posse exclusiva:** só executa quem toma `leaseOwner`/`leaseUntil` por `updateMany`
   condicional; 120 s, renovada antes de cada linha física; sem renovação com menos de 30 s de folga, para.
-- **EV-9** — **Conta provisória e guarda do dobro, sentido 1.** Fixture ganha a conta de abertura (código e natureza:
-  F-EV-8). `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT` não estornados;
-  `U` = Σ `coveredCents` dos ajustes em `APPLYING`, `APPLIED` ou `REVERSING`; `K` = Σ das compensações vivas do EV-16
-  (zero até o PR-3b). Na transação do EV-5: `coveredCents = min(valor, max(0, I − U − K))`,
-  `postCents = valor − coveredCents`. Sem o `K`, a segunda carga depois do balanço sairia coberta duas vezes.
+- **EV-9** — **Conta provisória e guarda do dobro, sentido 1.** A conta de abertura (código e natureza: F-EV-8)
+  nasce **só na unidade que lança uma carga**, com o código reservado ao sistema em todas; fora do plano padrão, ela não
+  tira a cobertura do referencial de quem não usa a carga (*escolha da sessão, 23/12*; lacuna `40ea`).
+  `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT` não estornados.
+  **Cobertura de um ajuste** = `coveredCents` + compensações vivas − descobertos vivos (os dois são do EV-16; zero até o
+  PR-3b), sempre entre zero e `valueCents`. `C` = Σ das coberturas dos ajustes em `APPLYING`, `APPLIED` ou `REVERSING`.
+  Na transação do EV-5: `coveredCents = min(valor, max(0, I − C))`, `postCents = valor − coveredCents`. Sem as
+  compensações em `C`, a segunda carga depois do balanço sairia coberta duas vezes.
 
 **PR-3 — estorno, desistir, retomada e rotas**
 
@@ -123,11 +132,17 @@ Cada item vira um commit com o id no título (`EV-1`…).
   transação troca o estado e grava o `REVERSAL` de todas as linhas ao **valor original**. Estorno de entrada usa o CAS
   por quantidade e valor: faltou, 409 `REVERSAL_NEEDS_STOCK` ou `REVERSAL_NEEDS_VALUE`, com os produtos, e o ajuste
   **continua `APPLIED`**. Depois: contra-linha física, `reverseEntry` do lançamento, fecho.
+  - **Contra-linha só do que o ajuste gravou no físico.** `VALUATION` não gravou linha (EV-7): estornar não mexe no físico,
+    e o produto volta à lista "sem valor". Na desistência (EV-11), só das linhas físicas que já existem.
+  - **Pela porta certa:** lançamento de origem `inventory.adjustment`, `inventory.opening_overlap` ou
+    `inventory.opening_uncovered` não se estorna pela rota comum: 409 `SUBLEDGER_OWNED_ENTRY`, a guarda que já existe para
+    `ar.` e `ap.` (`PostingService.ts:634-645`). Os passos do ajuste passam pela porta interna `automaticWriter`.
 - **EV-11** — **Desistir** (`APPLYING → REVERSING`). É a mesma transação do EV-10, sobre o que já foi feito. Se a
   entrada já foi consumida: 409 `ABORT_NEEDS_STOCK` e o ajuste **continua `APPLYING`**. Nunca fica preso em `REVERSING`
   por falta de saldo.
 - **EV-12** — **Tentar de novo** (`retry`): toma a posse e segue de onde parou. Aceita data nova **só** enquanto o
   lançamento não existe (troca condicional). `REVERSING` bloqueado no razão aceita data nova de estorno pela mesma regra.
+  Em `APPLIED`, só há o que tentar quando a compensação do EV-16 está parada; sem ela, devolve o ajuste como está (200).
 - **EV-13** — Reconcile: passada nova, por estado e não por marca d'água, que retoma todo ajuste em `APPLYING` ou
   `REVERSING` com mais de 5 minutos e sem posse viva. Passo bloqueado vira pendência `inventory.adjustment` com o
   motivo classificado, não `FAILED` cego.
@@ -137,18 +152,26 @@ Cada item vira um commit com o id no título (`EV-1`…).
 - **EV-15** — Rotas, controller, OpenAPI, snapshot de shape dos DTOs e auditoria (`inventory.adjustment_applied`,
   `inventory.adjustment_reversed`, `inventory.adjustment_aborted` na allowlist, no mesmo commit; sem nome de produto nem
   texto livre no payload).
-- **EV-16** (PR-3b) — **Guarda do dobro, sentido 2**: balanço importado depois da carga (F-EV-7 a). A importação entra
-  como veio (`DataExchangeImportService.ts:291-318`, um lançamento só). Depois do commit dela, e em toda passada do
-  reconcile, para cada ajuste `APPLIED` da unidade, do mais antigo ao mais novo:
-  `valor = min(postCents − já compensado nele, max(0, I − U − K))`. Sendo maior que zero, lança `D PROV / C 1.1.3.01`.
-  - **Identidade:** `sourceType = 'inventory.opening_overlap'`, `sourceId = '<id do ajuste>:<n>'`; `n` conta também as
-    estornadas. Duas passadas juntas colidem no `@@unique` do lançamento; a que perde relê e recalcula.
-  - **Data:** a mais nova entre a do ajuste e a do balanço. **Texto:** "Ajuste do sistema: estoque já contado na carga
-    inicial". A tela da importação e a da conta provisória mostram o valor e apontam o lançamento.
-  - **Volta:** o estorno do ajuste (EV-10) estorna também as compensações dele, antes do fecho. Balanço estornado deixa
-    `U + K > I`: a passada estorna compensações, da mais nova para a mais antiga, até `U + K ≤ I`, e recalcula.
-  - **Falha:** não desfaz a importação. Vira pendência `inventory.opening_overlap` com o motivo (mês fechado:
-    `ACCOUNTING_PERIOD_NOT_OPEN`), e "tentar de novo" aceita data nova, como no EV-12.
+- **EV-16** (PR-3b) — **Guarda do dobro, sentido 2**: balanço importado depois da carga (F-EV-7 a), estornado ou refeito.
+  A importação entra como veio (`DataExchangeImportService.ts:291-318`, um lançamento só). Depois do commit dela, e em
+  toda passada do reconcile, o sistema acerta a cobertura (`C`, EV-9) com o balanço (`I`), só em ajuste `APPLIED`:
+  1. **`C > I`** (balanço estornado ou menor): estorna as compensações vivas, da mais nova para a mais antiga, até
+     `C ≤ I` ou acabarem. Se ainda sobrar, a cobertura veio do sentido 1 e não há o que estornar: lança o **descoberto**,
+     `D 1.1.3.01 / C PROV`, do ajuste mais novo ao mais antigo, `valor = min(cobertura do ajuste, C − I)`.
+  2. **`C < I`** (balanço novo ou refeito): lança a **compensação**, `D PROV / C 1.1.3.01`, do ajuste mais antigo ao mais
+     novo, `valor = min(valueCents − cobertura do ajuste, I − C)`. Balanço refeito depois de um descoberto cai aqui.
+  - **Identidade:** `sourceType` `inventory.opening_overlap` (compensação) ou `inventory.opening_uncovered` (descoberto),
+    `sourceId = '<id do ajuste>:<n>'`; `n` conta também as estornadas. Duas passadas juntas colidem no `@@unique` do
+    lançamento; a que perde relê e recalcula.
+  - **Data:** a mais nova entre a do ajuste e a do balanço (no descoberto, a do estorno do balanço). **Texto:** "Ajuste do
+    sistema: estoque já contado na carga inicial" ou "Ajuste do sistema: o balanço que cobria este estoque foi
+    estornado". A tela da importação e a da conta provisória mostram o valor e apontam o lançamento.
+  - **Volta:** o estorno do ajuste (EV-10) estorna também as compensações e os descobertos dele, antes do fecho.
+  - **Falha:** não desfaz a importação nem o estorno do balanço. Vira pendência `inventory.opening_overlap`, com o ajuste e
+    o motivo (mês fechado: `ACCOUNTING_PERIOD_NOT_OPEN`), e o ajuste `APPLIED` mostra o mesmo motivo em `blockedReason`.
+  - **Data nova:** `POST /inventory/adjustments/:id/retry` com `date` lança a compensação ou o descoberto parado **naquela
+    data, na mesma chamada**; por isso a data não se guarda. Se recusar de novo, a pendência continua. A re-varredura da
+    bandeja (`RescanReconcilePendingDto`) segue sem data: ela só repete com a data da regra.
   - Unidade sem ajuste: nenhuma consulta a mais além da que diz que não há ajuste.
 
 **PR-4 — tela das entradas** (`my-app/features/dashboard/category-views/inventory/`)
@@ -160,7 +183,7 @@ Cada item vira um commit com o id no título (`EV-1`…).
 - **EV-19** — "Estoque inicial": modal com data e linhas produto, quantidade, custo unitário. Recusa por físico
   existente mostra o atalho para o EV-18.
 - **EV-20** — Lista de ajustes: estado, valor, "estornar"; ajuste parado mostra o motivo e "tentar de novo", "trocar a
-  data" e "desistir". Recusa 409 mostra os produtos que faltam.
+  data" e "desistir". Ajuste `APPLIED` com compensação parada mostra o motivo, "tentar de novo" e "trocar a data". Recusa 409 mostra os produtos que faltam.
 - **EV-21** — Cada tela: vazio, carregando, erro com "tentar de novo", sem permissão. 375 px. Só teclado. Textos em
   `pt` e `en` (`public/locales/*/inventory_view.json`).
 
@@ -211,7 +234,7 @@ Conta provisória escrita como `PROV`. Valores em reais; o banco guarda centavos
 10. **Dado** o mesmo `POST` repetido com o mesmo `clientKey` e o mesmo corpo, **quando** a segunda chamada chega depois do `APPLIED`, **então** responde 200 com o mesmo ajuste e não há segundo movimento, lançamento nem linha física; **e dado** o mesmo `clientKey` com corpo diferente, **então** 409 `ADJUSTMENT_KEY_REUSED` — *Verificação:* `*.integration.test.ts`
 11. **Dado** um ajuste em `APPLYING` com a linha física por fazer, **quando** dois `retry` e a passada do reconcile chegam juntos, **então** existe exatamente uma linha física por produto, um lançamento, e quem não tomou a posse recebe 409 `ADJUSTMENT_BUSY` sem executar passo — *Verificação:* `*.integration.test.ts` (`--runInBand`; a corrida real só no CI Linux)
 12. **Dado** uma falha injetada depois da transação e antes da linha física, **quando** o reconcile roda 5 minutos depois, **então** o ajuste termina `APPLIED` com uma linha física por produto e um lançamento — *Verificação:* `*.integration.test.ts`
-13. **Dado** data do ajuste em período fechado, **quando** o dono aplica, **então** 409 `ACCOUNTING_PERIOD_NOT_OPEN` e não há ajuste, movimento nem linha física; **e dado** um ajuste cuja transação passou e cujo período fechou antes do lançamento (falha injetada), **então** ele fica `APPLYING` com `blockedReason = ACCOUNTING_PERIOD_NOT_OPEN`; **e quando** o dono tenta de novo com data em período aberto, **então** termina `APPLIED` com o lançamento nessa data — *Verificação:* `*.integration.test.ts`
+13. **Dado** data do ajuste em período fechado, **quando** o dono aplica, **então** 422 `ACCOUNTING_PERIOD_NOT_OPEN` (`lib/errors.ts:218-224`) e não há ajuste, movimento nem linha física; **e dado** um ajuste cuja transação passou e cujo período fechou antes do lançamento (falha injetada), **então** ele fica `APPLYING` com `blockedReason = ACCOUNTING_PERIOD_NOT_OPEN`; **e quando** o dono tenta de novo com data em período aberto, **então** termina `APPLIED` com o lançamento nessa data — *Verificação:* `*.integration.test.ts`
 14. **Dado** o ajuste do critério 1 sem venda, **quando** o dono estorna, **então** há um `REVERSAL` de `−10` e `−12000`, o estorno do lançamento de R$ 120,00, uma linha física `Out` de 10 e o ajuste em `REVERSED` — *Verificação:* `*.integration.test.ts`
 15. **Dado** uma carga de 10 unidades da qual 4 já foram vendidas, **quando** o dono estorna, **então** 409 `REVERSAL_NEEDS_STOCK` com o produto e a quantidade que falta, o ajuste continua `APPLIED` e nada é gravado — *Verificação:* `*.integration.test.ts`
 16. **Dado** um item com 10 unidades e `totalValueCents = 9000` e um ajuste de entrada cuja linha vale `12000`, **quando** o dono estorna, **então** 409 `REVERSAL_NEEDS_VALUE` e `totalValueCents` nunca fica negativo — *Verificação:* `*.integration.test.ts`
@@ -225,7 +248,11 @@ Conta provisória escrita como `PROV`. Valores em reais; o banco guarda centavos
 24. **Dado** uma contagem em rascunho com `systemQtyAtCount = 10`, **quando** uma venda baixa 1 unidade e o dono aplica a contagem (PR-7), **então** 409 `INVENTORY_COUNT_OUTDATED` com a linha, e nada é gravado — *Verificação:* `*.integration.test.ts`
 25. **Dado** o critério 19, **quando** o dono faz uma segunda carga, de outro produto, de R$ 50,00, **então** `coveredCents = 0`, `postCents = 5000` e o saldo de `1.1.3.01` é R$ 170,00 — *Verificação:* `*.integration.test.ts`
 26. **Dado** o critério 19, **quando** o dono estorna a carga, **então** a compensação é estornada junto, `1.1.3.01` fica em R$ 100,00 (o do contador) e `PROV` em zero; **e dado** o critério 19, **quando** o contador estorna o balanço, **então** a passada seguinte estorna a compensação e `1.1.3.01` volta a R$ 120,00 — *Verificação:* `*.integration.test.ts`
-27. **Dado** uma carga em mês que foi fechado depois, **quando** o contador importa o balanço com data anterior, **então** a importação termina `COMMITTED`, nasce a pendência `inventory.opening_overlap` com `ACCOUNTING_PERIOD_NOT_OPEN` e nada é lançado; **e quando** alguém tenta de novo com data aberta, **então** a compensação é lançada uma vez e a pendência fecha — *Verificação:* `*.integration.test.ts`
+27. **Dado** uma carga em mês que foi fechado depois, **quando** o contador importa o balanço com data anterior, **então** a importação termina `COMMITTED`, nasce a pendência `inventory.opening_overlap` com `ACCOUNTING_PERIOD_NOT_OPEN` e nada é lançado; **e quando** o dono chama o `retry` do ajuste com `date` em período aberto, **então** a compensação é lançada uma vez, nessa data, e a pendência fecha — *Verificação:* `*.integration.test.ts`
+28. **Dado** a carga do critério 1 (10 a R$ 12,00) já estornada, **quando** o dono aplica nova `OPENING` de 10 a R$ 15,00, **então** o ajuste fica `APPLIED`, o item tem `qtyOnHand = 10` e `totalValueCents = 15000`, e `1.1.3.01` fica em R$ 150,00; **e** o mesmo vale se 2 unidades foram vendidas e a venda foi cancelada antes do estorno; **e dado** um produto comprado pelo Contas a Pagar e todo vendido (físico 0, item 0 e 0), **quando** tenta `OPENING`, **então** 400 `OPENING_NOT_ALLOWED` com `HAS_STOCK_MOVEMENT` — *Verificação:* `*.integration.test.ts`
+29. **Dado** a primeira carga do critério 3 (coberta em R$ 100,00, lançada em R$ 20,00), **quando** o contador estorna o balanço e a passada roda, **então** existe um lançamento `inventory.opening_uncovered` `D 1.1.3.01 100,00 / C PROV 100,00`, `1.1.3.01` fica em R$ 120,00, igual ao subrazão, e `PROV` credora em R$ 120,00; **e quando** a passada roda mais duas vezes, **então** segue um só; **e quando** o contador importa o balanço refeito com `D 1.1.3.01 60,00`, **então** nasce uma compensação de R$ 60,00, `1.1.3.01` segue em R$ 120,00 e `PROV` fica credora em R$ 60,00; **e quando** o dono estorna a carga, **então** `1.1.3.01` fica em R$ 60,00 (o do contador) e `PROV` em zero — *Verificação:* `*.integration.test.ts`
+30. **Dado** um produto com 10 no físico, sem venda, valorado por `VALUATION` de 10 a R$ 12,00, **quando** o dono estorna a `VALUATION`, **então** o subrazão volta a 0 e 0, `productUnits.stock` continua 10, nenhuma linha física nasce e a lista "sem valor" mostra 10 de novo — *Verificação:* `*.integration.test.ts`
+31. **Dado** o lançamento de uma carga `APPLIED`, **quando** alguém chama `POST /accounting/reverse` com ele, **então** 409 `SUBLEDGER_OWNED_ENTRY`, e o razão, o subrazão e o ajuste não mudam — *Verificação:* `*.integration.test.ts`
 
 - [ ] Quantidade não inteira, zero ou negativa, custo acima de `MAX_CENTS` e data que não é dia de calendário respondem 400 com o campo — *Verificação:* `*.test.ts` (unit, DTO)
 - [ ] O mesmo `productRef` em duas linhas responde 400 `DUPLICATE_PRODUCT_LINE`; a 501ª linha responde 400 e nada entra — *Verificação:* `*.test.ts` (unit, DTO)
@@ -271,7 +298,7 @@ const CreateStockAdjustmentDto = z.object({
   lines: z.array(AdjustmentLine).min(1).max(500),
 }).strict().superRefine(/* productRef único */);
 
-const RetryDto   = z.object({ unitId: z.string(), date: DateOnly.optional() }).strict();   // data só antes do lançamento
+const RetryDto   = z.object({ unitId: z.string(), date: DateOnly.optional() }).strict();   // APPLYING: data só antes do lançamento; APPLIED: só com compensação parada (EV-16)
 const ReverseDto = z.object({ unitId: z.string(), reversalDate: DateOnly, reason: z.string().max(280).optional() }).strict();
 const AbortDto   = z.object({ unitId: z.string(), reversalDate: DateOnly }).strict();
 
@@ -324,6 +351,8 @@ Route → Controller → Service → Repository. Família `accounting`: `só don
 | Balanço já importado com estoque 100 | `D 1.1.3.01 20 / C PROV 20` | D 120 | C 20 | 10 un., 120 |
 | Balanço com estoque 100 importado **depois** (EV-16) | o do contador, mais `D PROV 100 / C 1.1.3.01 100` | D 120 | C 20 | 10 un., 120 |
 | Depois, estorno dessa carga | estorno dos dois lançamentos do sistema | D 100 | 0 | 0 |
+| Balanço de 100 importado antes e **estornado** depois da carga (EV-16) | `D 1.1.3.01 20 / C PROV 20` da carga, mais `D 1.1.3.01 100 / C PROV 100` | D 120 | C 120 | 10 un., 120 |
+| Depois, balanço refeito com estoque 60 | o do contador, mais `D PROV 60 / C 1.1.3.01 60` | D 120 | C 60 | 10 un., 120 |
 | Estorno da carga sem venda, sem balanço | estorno do lançamento, na data do estorno | 0 | 0 | 0 |
 
 A carga não passa por meio de pagamento: não há caixa, banco nem cartão nestes lançamentos.
@@ -334,7 +363,7 @@ A carga não passa por meio de pagamento: não há caixa, banco nem cartão nest
 |---|---|
 | Dado antigo | Item sem ajuste segue valendo. Produto de venda com físico ou venda sem custo, e sem subrazão, aparece em `unvalued`. Produto sem `usageType` é tratado como de venda. Compra pelo Contas a Pagar com perda manual antiga: o subrazão está **acima** do físico; aparece no tie-out físico e só fecha com a contagem (PR-7) |
 | Repetição | Mesmo `clientKey` e mesmo corpo: devolve o ajuste (200); se está em `APPLYING` e a posse está livre, retoma. Corpo diferente: 409 `ADJUSTMENT_KEY_REUSED`. `reverse` e `abort` repetidos: retomam ou devolvem o `REVERSED` |
-| Concorrência | Dois pedidos no mesmo ajuste: a posse decide; o perdedor recebe 409 `ADJUSTMENT_BUSY`. Duas cargas do mesmo produto: a segunda é recusada na transação (já há movimento no subrazão). Dois cálculos de `coveredCents`: a soma `U` é lida na transação de escrita, e o SQLite serializa escritas. Resto de execução anterior: o reconcile retoma pela intenção, depois de 5 minutos e sem posse viva |
+| Concorrência | Dois pedidos no mesmo ajuste: a posse decide; o perdedor recebe 409 `ADJUSTMENT_BUSY`. Duas cargas do mesmo produto: a segunda é recusada na transação (já há entrada viva no subrazão). Dois cálculos de `coveredCents`: a soma `C` é lida na transação de escrita, e o SQLite serializa escritas. Resto de execução anterior: o reconcile retoma pela intenção, depois de 5 minutos e sem posse viva |
 | Mudança depois da transação | Reserva sobe ou período fecha: o passo recusa, o ajuste fica na intenção com `blockedReason`, e a diferença aparece no tie-out. Saídas: tentar de novo, trocar a data (só antes do lançamento) ou desistir. Desistir sem saldo: 409 e o ajuste não muda |
 | Uso errado | Campo faltando ou a mais: 400 com o campo. `id` inexistente ou de outra conta ou unidade: 404. Estado errado (estornar `APPLYING`, desistir de `APPLIED`): 409 `INVALID_STATE`. Nunca 401 |
 | Quem pode | Hoje só o dono da conta chega às rotas (`tenantMemberGate.ts:63`). A policy aceita qualquer ator do escopo (`AccountingPolicy.ts:109-115`). Tudo com auditoria |
@@ -447,7 +476,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 | **PR-1** subrazão e leitura | EV-1 a EV-3 | ajuste dentro de transação alheia, lista com custo médio, pendência que nomeia o produto | após os testes do `InventoryService` |
 | **PR-2** documento e entradas | EV-4 a EV-9 | carga e valoração, da transação ao `APPLIED`, com posse e guarda do dobro (sentido 1); sem rota | após o critério 9 |
 | **PR-3** estorno, desistir, retomada, rotas | EV-10 a EV-15 | o ciclo inteiro pela API, com reconcile | após o critério 18 |
-| **PR-3b** balanço importado depois | EV-16 e o `K` do EV-9 | importar o balanço sobre uma carga já lançada, e desfazer os dois lados | após o critério 27 |
+| **PR-3b** balanço importado depois | EV-16 e a cobertura completa do EV-9 | importar o balanço sobre uma carga já lançada, desfazer os dois lados e refazer o balanço | após o critério 29 |
 | **PR-4** tela das entradas | EV-17 a EV-21 | telas contra a API | após o checklist de tela |
 | **PR-5** barreira | EV-22 a EV-24 | recusa no plugin, guarda de `productUnits`, seed | após o critério 20 |
 | **PR-6** planilha de estoque | EV-25 | planilha → `OPENING` | após o critério 22 |
@@ -459,9 +488,9 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 | PR | Comportamento | Comando | Invariantes que não podem quebrar |
 |---|---|---|---|
 | PR-1 | critério 16 (parte do subrazão) e a pendência `STOCK_NOT_VALUED` | `cd server && npx jest src/features/accounting/services/__tests__/InventoryService --selectProjects unit integration --runInBand` | `Σ StockMovement.valueCentsDelta = InventoryItem.totalValueCents`; `qtyOnHand ≥ 0` e `totalValueCents ≥ 0`; nenhum float na valoração; `recordSaleCogs` segue idempotente por `saleId`; `applyAdjustmentInTx` não abre transação própria |
-| PR-2 | critérios 1 a 6, 9, 11 e 12 | `cd server && npx jest src/features/accounting/services/__tests__/StockAdjustment --selectProjects integration --runInBand` e `npm run check:arch` | intenção e subrazão na mesma transação; recusa não deixa linha gravada; `coveredCents + postCents = valueCents`; `Σ coveredCents` vivos ≤ `I`; `OPENING` nunca soma a físico existente; só quem tem a posse escreve; nenhum import de `features/accounting` em `features/dynamicTables`; `DynamicTableService.ts` sem diff |
-| PR-3 | critérios 7, 8, 10, 13 a 18 e 21 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
-| PR-3b | critérios 19 e 25 a 27 | `cd server && npx jest src/features/accounting/services/__tests__/OpeningOverlap --selectProjects integration --runInBand` | `U + K ≤ I` depois de toda passada; compensado no ajuste nunca passa do `postCents` dele; falha da compensação nunca derruba a importação; unidade sem ajuste importa como hoje |
+| PR-2 | critérios 1 a 6, 9, 11 e 12 | `cd server && npx jest src/features/accounting/services/__tests__/StockAdjustment --selectProjects integration --runInBand` e `npm run check:arch` | intenção e subrazão na mesma transação; recusa não deixa linha gravada; `coveredCents + postCents = valueCents`; `Σ coveredCents` vivos ≤ `I`; `OPENING` nunca soma a físico existente nem a entrada viva no subrazão; só quem tem a posse escreve; nenhum import de `features/accounting` em `features/dynamicTables`; `DynamicTableService.ts` sem diff |
+| PR-3 | critérios 7, 8, 10, 13 a 18, 21, 28, 30 e 31 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
+| PR-3b | critérios 19, 25 a 27 e 29 | `cd server && npx jest src/features/accounting/services/__tests__/OpeningOverlap --selectProjects integration --runInBand` | `C ≤ I` depois de toda passada sem ajuste no meio do caminho; a cobertura de cada ajuste fica entre zero e o `valueCents` dele; `1.1.3.01` = `I` + Σ (`valueCents` − cobertura) quando só há balanço e cargas; falha da compensação nunca derruba a importação; unidade sem ajuste importa como hoje |
 | PR-4 | checklist de tela | `cd my-app && npx vitest run features/dashboard/category-views/inventory` e `npx tsc --noEmit` | paridade `pt`/`en`; quatro estados em cada tela; margem só exibição, nada gravado em float |
 | PR-5 | critério 20 e os dois itens de checklist do servidor | `cd server && npx jest src/features/dynamicTables/rules/__tests__ --selectProjects integration --runInBand` | linha com `isSystem` (compra, ajuste) segue passando; a venda segue baixando o físico; produto de uso interno segue manual; a saída manual de produto de venda **ainda passa** |
 | PR-6 | critério 22 | o comando do BRIEF da planilha, com o arquivo de estoque | um arquivo, um `OPENING`; produto com físico nunca entra |
@@ -517,10 +546,10 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 | Destino | `main` |
 | Sobreposição | PRs que editem `DataExchangeImportService.ts`, `accountingSyncReconcile.job.ts` ou `ReconcilePendingDto.ts` |
 | Dependências | espera o PR-3 |
-| Tamanho | cerca de 8 arquivos, 450 linhas |
+| Tamanho | cerca de 9 arquivos, 550 linhas |
 | Aprovação | revisor: dinheiro, lançamento automático |
 | Depois de pronto | Importar o balanço depois da carga não soma o estoque duas vezes |
-| Se der errado | `git revert`; estornar antes as compensações vivas, que o código antigo não recalcula |
+| Se der errado | `git revert`; estornar antes as compensações e os descobertos vivos, que o código antigo não recalcula |
 
 **PR-4**
 
@@ -613,7 +642,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
   `…/services/PhysicalStockSync.ts`, `…/fixtures/ChartOfAccountsFixture.ts`, `server/src/lib/factory.ts`, testes.
 - **PR-3:** os serviços e DTOs do PR-2, `server/src/controllers/inventoryController.ts`, `server/src/routes/accounting.ts`,
   `server/src/routes/docs/accounting.inventory.paths.ts` (novo), `server/src/jobs/accountingSyncReconcile.job.ts`,
-  `…/domain/audit/auditCanonical.ts`, testes.
+  `…/domain/audit/auditCanonical.ts`, `…/services/PostingService.ts` (só a guarda do estorno manual), testes.
 - **PR-3b:** `…/services/OpeningOverlapService.ts` (novo), `…/services/DataExchangeImportService.ts`,
   `…/services/StockAdjustmentService.ts`, `…/dtos/ReconcilePendingDto.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`,
   `server/src/lib/factory.ts`, testes.
@@ -650,3 +679,14 @@ PR-7 e PR-8 pedem `executa` próprio, depois da resposta do contador.
 | F-EV-1 e F-EV-6 | Aplicados como o dono respondeu (§6); a guarda do dobro tem os dois sentidos (EV-9, EV-16) |
 | IP-16 | Estoque por planilha é o EV-25, PR-6 |
 | Motivo da reprovação | Toda afirmação do §1 tem linha aberta nesta sessão; o resto está no §8 |
+
+**Revisão do #1801, 1ª rodada (23/12/2026):**
+
+| Achado | O que mudou |
+|---|---|
+| A1 | Carga errada se refaz: a regra passa de "sem movimento" para "sem entrada viva" no subrazão (EV-6, critério 28). Não basta saldo zero, como sugerido: produto comprado e esgotado ganharia abertura |
+| A2 | Balanço estornado depois de carga coberta lança o descoberto, e o balanço refeito volta a compensar (EV-16, critério 29). A cobertura passa a ser por ajuste (EV-9) |
+| A3 | Contra-linha só do que o ajuste gravou no físico; estornar `VALUATION` não mexe nele (EV-10, critério 30) |
+| A4 | A data nova da compensação entra pelo `retry` do ajuste e vale na mesma chamada (EV-12, EV-16, critério 27) |
+| M1 `d560` | O lançamento do ajuste só se estorna pelo ajuste (EV-10, critério 31) |
+| Da sessão | Período fechado responde 422, não 409 (critério 13); a conta de abertura nasce só em quem lança carga (EV-9, `40ea`) |

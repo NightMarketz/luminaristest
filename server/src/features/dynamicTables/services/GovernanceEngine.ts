@@ -136,8 +136,15 @@ export class GovernanceEngine {
       }
       // F-ESC-17 (opt-in): an empty scope field means "no conflict to check", not "conflict with every row".
       if (rule.skipWhenScopeEmpty && scope.length < (rule.scopeFields ?? []).length) continue;
+      // A record without the field is still checked (the value may only be defaulted later); only another value frees it.
+      const occupies = (row: Row): boolean => {
+        const v = row[rule.onlyWhen?.field ?? ''];
+        return !rule.onlyWhen || v === undefined || v === null || rule.onlyWhen.in.includes(String(v));
+      };
+      if (!occupies(data)) continue;
       if (
         previous &&
+        occupies(previous) &&
         sameInstant(previous[rule.startField], start) &&
         sameInstant(previous[rule.endField], end) &&
         (rule.scopeFields ?? []).every((f) => scopeKey(previous[f]) === scopeKey(data[f]))
@@ -156,6 +163,7 @@ export class GovernanceEngine {
         end.toISOString(),
         scope,
         excludeId,
+        rule.onlyWhen,
       );
       if (count > 0) {
         throw new ValidationError(rule.errorMessage ?? 'This record overlaps an existing one in the same period.');

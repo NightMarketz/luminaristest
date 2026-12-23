@@ -528,3 +528,104 @@ Caminhos depois da emenda de 24/11. `BR` = `server/src/features/accounting/paise
   `server/src/routes/docs/accounting.fiscal-profile.paths.ts` (ou o arquivo de paths do perfil fiscal, conferir),
   `server/public/openapi.json`, `server/src/features/accounting/audit/auditCanonical.ts`,
   `server/src/features/accounting/dtos/__tests__/__dto-shapes__.json`, `server/prisma/schema.prisma`.
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite que faltavam. Ela não muda fork, contrato nem checklist.
+Risco: a emenda do país na borda de 24/11 cita pastas do legado que mudaram de lugar em dezembro (tabela no fim).
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento. O `executa` do código é o de 24/11 (nota do nó).
+- **País na borda, conferido:** o #1338 (`fcccd7f57`, 24/11) emendou este BRIEF. O checklist, os contratos e o write-set
+  já põem todo arquivo novo em `paises/br/**`, e as colunas novas nos satélites `BrFiscalProfile` e
+  `BrServiceFiscalProfile`. Caminho antigo só resta na tabela "Antes/Depois" do cabeçalho (busca por `lib/paulistana`,
+  `FiscalProfile.nfseSistema` e `.numeracao`: verificado). **A condição do `executa` de 24/11 está cumprida.** Faltava
+  só atualizar as pastas do legado; a tabela do fim faz isso.
+- **De onde vêm:** cada critério cita o PR e o item do §2. Os números vêm de
+  `docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md`.
+
+### Caminho feliz
+
+1. **Dado** o exemplo do manual (IM `123456789012`, série `RTNT`, número 1), **quando** `cadeiaRpsV2` roda, **então** a
+   cadeia sai igual à do manual, caractere a caractere (PR-1, item 4) — *Verificação:* `unit`
+2. **Dado** a montagem de uma venda de serviço, **quando** `rpsSpDaMontagem` roda, **então** o `ValorFinalCobrado` é
+   igual ao `vServ` da DPS equivalente e o `cLocPrestacao` é 3550308 (PR-1, item 3) — *Verificação:* `unit`
+3. **Dado** cada mensagem montada (envio, consulta, cancelamento, teste), **quando** é validada, **então** passa no XSD
+   oficial commitado com SHA-256 (PR-1, item 6) — *Verificação:* `unit`
+4. **Dado** duas unidades na mesma instância, uma `NACIONAL` e uma `PAULISTANA`, **quando** cada uma emite, **então**
+   cada nota sai pelo seu adaptador; as quatro combinações sistema × emissão resolvem o adaptador certo (PR-2, item 10) —
+   *Verificação:* `integration`
+5. **Dado** DPS e RPS da mesma unidade e série, **quando** os dois numeram, **então** não dividem contador; a migração
+   sobre base com sequências não muda nenhum `last` (PR-2, item 14) — *Verificação:* `integration`
+6. **Dado** uma unidade `PAULISTANA` com `nfseEmissao = portal`, **quando** o operador pede a ficha e devolve o XML da
+   nota emitida no site, **então** o documento fica `AUTHORIZED` com número e código de verificação, e aparece no
+   `findForIssReport` com o município 3550308 (PR-M, itens 33, 34 e 37) — *Verificação:* `integration`
+7. **Dado** o `FakePaulistanaServer` respondendo `Sucesso=true`, **quando** `emitir` roda, **então** o documento fica
+   `AUTHORIZED` com `nNFSe = ChaveNFe/Numero`; com `Sucesso=false`, fica `REJECTED` com o código traduzido (PR-4, item
+   20) — *Verificação:* `integration`
+8. **Dado** uma nota cancelada no site da prefeitura, **quando** o job do X11 consulta os eventos, **então** o documento
+   fica `CANCELLED` com `cancelEvento = 'cancelamentoMunicipal'` (PR-2 item 14a e PR-4 item 24) — *Verificação:*
+   `integration`
+
+### Negativos e bordas
+
+9. **Dado** uma unidade fora de 3550308, ou no Simples, ou sem inscrição municipal, ou com linha de 2027 em diante no
+   Simples, ou com 2026 no Simples sem a declaração, **quando** o `PUT /api/accounting/fiscal-profile/br` pede
+   `PAULISTANA`, **então** recebe 400 nomeado e nada é gravado; quando o regime de uma unidade `PAULISTANA` muda
+   para `SIMPLES`, ela volta a `NACIONAL` na mesma transação, com auditoria (PR-2, item 9) — *Verificação:*
+   `integration`, um caso por recusa
+10. **Dado** o falso autorizando e derrubando a resposta, **quando** o operador manda `reenviar`, **então** o adaptador
+    consulta primeiro pela `ChaveRPS`, acha a nota e aplica `AUTHORIZED` sem 2º envio (PR-4, item 21) — *Verificação:*
+    `integration`
+11. **Dado** a consulta devolvendo o erro 1106, **quando** o polling lê, **então** o resultado é `PROCESSING` com
+    `PAULISTANA_RPS_NAO_RECEBIDO`, o documento continua `SENT` e nunca vira `REJECTED` por ele (PR-4, item 22) —
+    *Verificação:* `integration`
+12. **Dado** `DFE_PARTNER_PAULISTANA=off`, ou `ambiente = 'homologacao'`, **quando** a unidade emite, **então** recebe
+    409 com o motivo nomeado; o `testarEnvio` responde sem criar `FiscalDocument` e sem consumir número (PR-2 item 10 e
+    PR-4 item 25) — *Verificação:* `integration`
+13. **Dado** um serviço sem `codigoServicoSp`, ou duas linhas do mesmo `cTribNac` com códigos diferentes, **quando** o
+    `preview` roda, **então** sai o faltante nomeado, e o `emit` recusa com 409 (PR-2, itens 11 e 12) — *Verificação:*
+    `integration`
+14. **Dado** o XML de uma nota de outro prestador, **quando** entra no retorno manual, **então** recebe 400 e nada é
+    gravado; campo divergente dá `AUTHORIZED_DIVERGENT` com a lista; XML com `StatusNFe = N` no cancelamento manual dá
+    400 (PR-M, itens 35 e 36) — *Verificação:* `integration`
+
+- [ ] **Não funcional:** 0 chamadas à prefeitura no CI (todo teste usa o `FakePaulistanaServer`, item 26); prefeitura fora
+  do ar não bloqueia a venda: o documento fica `SENT` e a venda segue (destino §14, "Disponibilidade"); valores em
+  centavo inteiro, com `ValorFinalCobrado` = `vServ`, diferença 0 (destino §14, "Exatidão monetária") — *Verificação:*
+  `integration` no PR-4 e `unit` no PR-1
+
+### Fora de escopo (emenda)
+
+- A tela do perfil fiscal e da emissão (FE), as NFS-e recebidas, a NFTS e a guia de ISS.
+- O pacote do assinador em C# (item 29) e a execução do runbook (item 30): gate humano, o agente só prepara.
+- Os itens `[pend-ext]` 5, 34 e 36 antes da validação externa do §7 e do §8.
+
+### Contradições com a `main` de hoje (`1df0bfe71`)
+
+| O BRIEF diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| `features/accounting/dfe/{selectDfeEmissor,resolveEmissor,selectDfeAssinador}.ts` e `dfe/local/**` | `features/accounting/adapters/dfe/**` | verificado | usar o caminho novo; o `LEGADO_BR` já lista `adapters/dfe/` (`server/.dependency-cruiser.cjs:53`) |
+| `features/accounting/dfe/DfeEmissorPort.ts` | `features/accounting/ports/DfeEmissorPort.ts` | verificado | usar o caminho novo |
+| `features/accounting/audit/auditCanonical.ts` | `features/accounting/domain/audit/auditCanonical.ts` | verificado | usar o caminho novo |
+| Pasta nova `paises/br/dfe/paulistana/**` | a borda já tem `paises/br/adapters/`; não existe `paises/br/dfe/` | verificado | escolha de rotina da sessão de feature: `paises/br/adapters/dfe/paulistana/**`, com o `write_set` do nó ajustado no mesmo PR |
+| Item 17: molde `sefazHosts.ts` (`dfe/local/sefazHosts.ts`) | o arquivo não existe; em `adapters/dfe/local/` só há `assinadorLocalRuntime.ts` (o #1146 não entrou) | verificado | o PR-3 segue esperando o #1146 |
+| Item 19: contrato da porta "`DfeCancelResultContract.test.ts` herdado" | nenhum arquivo com esse nome em `server/` | verificado (2 buscas: nome e `CancelResult`) | a sessão de feature escreve o teste de contrato ou aponta o que existir |
+| `FiscalDocumentSequence` sem `numberingScheme`; sem `BrFiscalProfile` | confere: a chave é `[userId, unitId, kind, ambiente, serie]` (`schema.prisma:2505-2515`) e os satélites não existem | verificado | o PR-2 cria |
+| Item 18: o assinador só aceita `sefaz` | confere (`adapters/dfe/selectDfeAssinador.ts:22`) | verificado | nada a fazer |
+| Item 27: `locaisDoPayload` em `models/issCompetencia.ts:83` | confere | verificado | nada a fazer |
+| §3: pilha na `integration/nfse-paulistana` | regra de hoje (`CLAUDE.md`, "PR, merge e deploy"): PR em cima de PR é proibido | verificado | ver abaixo |
+
+**Fatiamento (leitura da sessão, a confirmar pelo Maestro):** cada PR sai da `main` e volta para ela. PR-0, PR-1, PR-2 e
+PR-M não quebram a `main` sozinhos: sem unidade marcada `PAULISTANA`, nada muda. PR-3 e PR-4 esperam o #1146. Lacuna `L-20261222-172451-682f`. Os caminhos da tabela: lacuna `L-20261222-172451-b684`.
+
+### O que a revisão deve conseguir provar
+
+| PR | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| PR-1 | 1, 2, 3 | `npx jest <caminho> --selectProjects unit` | biblioteca pura: sem I/O e sem `Signature` (quem assina é o assinador) |
+| PR-2 | 4, 5, 9, 13 | integração com `--runInBand` + `npm run check:arch` | unidade sem linha no satélite segue `NACIONAL`; nenhum `last` muda |
+| PR-M | 6, 8, 14 | integração com `--runInBand` | sem XML não há nota nem cancelamento registrado |
+| PR-4 | 7, 8, 10, 11, 12 | integração com `--runInBand` | nunca reenviar sem consultar antes pela `ChaveRPS` |

@@ -5,7 +5,7 @@ B2B SaaS platform: dynamic ERP + Document Intelligence (RAG) + Financial Analyti
 ## Architecture
 
 Two independent applications:
-- `server/` — Express 4 + TypeScript + Prisma (SQLite) + OpenAI + Qdrant
+- `server/` — Express 4 + TypeScript + Prisma (SQLite) + OpenAI + sqlite-vec (vectors in a separate SQLite file)
 - `my-app/` — Next.js 15 (Pages Router) + React 19 + TypeScript
 
 ## Quick Start
@@ -30,7 +30,7 @@ npm run dev  # runs on :3000
 ## Requirements
 - Node >= 18
 - OpenAI API key
-- Qdrant instance (local or cloud)
+- Writable path for the vector file (`VECTOR_DB_PATH`, sqlite-vec; no separate service)
 
 ## License
 MIT

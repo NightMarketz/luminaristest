@@ -10,14 +10,14 @@ import { render, screen, act } from '@testing-library/react';
 
 const state = { errorInstance: null as string | null, sendMessageError: null as string | null };
 const messages: unknown[] = [];
-vi.mock('../hooks/useChatInstance', () => ({
-  useChatInstance: () => ({
+vi.mock('../hooks/useDocumentChatInstance', () => ({
+  useDocumentChatInstance: () => ({
     chatInstanceId: 'ci_1', chatTitle: 'Conversa', messages, setMessages: vi.fn(), isInstanceLoading: false,
     errorInstance: state.errorInstance, isDuplicateInstance: false, initializeChat: vi.fn(), resetChat: vi.fn(),
   }),
 }));
-vi.mock('../hooks/useChatMessages', () => ({
-  useChatMessages: () => ({ handleSendMessage: vi.fn(), isSendingMessage: false, sendMessageError: state.sendMessageError, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
+vi.mock('../hooks/useDocumentChatMessages', () => ({
+  useDocumentChatMessages: () => ({ handleSendMessage: vi.fn(), isSendingMessage: false, sendMessageError: state.sendMessageError, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
 }));
 vi.mock('../../shared/hooks/useChatInstances', () => ({
   useChatInstances: () => ({

@@ -11,6 +11,7 @@ import type { ICustomizableTable } from '../../../models/InterviewTypes';
 import { FieldCustomizationService } from '..';
 import { FieldPresetMatcher } from '../FieldPresetMatcher';
 import { FieldUpdater } from '../FieldUpdater';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 const USER = 'loc-dono';
 const T0 = new Date('2026-11-12T12:00:00.000Z');
@@ -20,7 +21,7 @@ const clientes = (): ICustomizableTable => ({
 });
 
 async function setup() {
-  const sm = new StateManager(new FakeInterviewSessionRepository(), () => T0);
+  const sm = new StateManager(new FakeInterviewSessionRepository(), presetService, () => T0);
   const completeWithJsonSchema = jest.fn().mockResolvedValue(JSON.stringify({ friendlyMessage: 'ok', changes: [] }));
   const service = new FieldCustomizationService(
     sm, { completeWithJsonSchema } as unknown as OpenAIService, new FieldPresetMatcher(), new FieldUpdater(), () => T0, () => 'p-1',

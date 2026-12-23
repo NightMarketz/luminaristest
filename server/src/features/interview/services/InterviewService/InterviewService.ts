@@ -6,7 +6,7 @@ import { ModuleSuggester } from './ModuleSuggester';
 import { StageHandlers } from './StageHandlers';
 import { stageConfig } from './PromptConfig';
 import { CustomizationService } from '../CustomizationService/CustomizationService';
-import { presetService } from '../../../dynamicTables/public/presetService';
+import type { PresetService } from '../../../dynamicTables/public/presetService';
 import { MODULE_REGISTRY, type ModuleSelector } from '../../../dynamicTables/public/presets';
 import { isInterviewSessionError } from '../../models/InterviewSession.model';
 import { DEFAULT_INTERVIEW_LOCALE, INTERVIEW_TEXT, replyIn, type InterviewLocale } from '../../models/interviewText';
@@ -22,7 +22,11 @@ export class InterviewService {
   private stageHandlers: StageHandlers;
   private customizationService: CustomizationService;
 
-  constructor(customizationService: CustomizationService, openaiService: OpenAIService = OpenAIService.getInstance()) {
+  constructor(
+    customizationService: CustomizationService,
+    private readonly presets: PresetService,
+    openaiService: OpenAIService = OpenAIService.getInstance(),
+  ) {
     this.openaiService = openaiService;
     this.customizationService = customizationService;
     this.presetMatcher = new PresetMatcher(this.openaiService);
@@ -36,7 +40,7 @@ export class InterviewService {
    * (o turno segue como antes).
    */
   private async suggestModules(messages: IMessage[], presetKey: string): Promise<InterviewModuleOption[] | undefined> {
-    const suite = presetService.getPresetByKey(presetKey);
+    const suite = this.presets.getPresetByKey(presetKey);
     if (!suite) return undefined;
     try {
       return await this.moduleSuggester.suggest(messages, suite);

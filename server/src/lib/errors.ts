@@ -310,6 +310,25 @@ export class SimplesRegraNaoRegulamentadaError extends AppError {
 }
 
 /**
+ * BE-INCR-DRE-MAPEAMENTO item 18: há conta de resultado com saldo e sem seção na DRE (`reportStatus: 'INVALID'`), e o
+ * resultado sai sem ela. Quem apura tributo ou gera declaração recusa em vez de usar o número (dono, 28/11/2026). 422,
+ * como o período fechado: o pedido está certo, os dados é que não permitem. A mensagem nomeia as contas porque é ela que o
+ * recálculo do sistema repassa no aviso da apuração.
+ */
+export class DreIncompletaError extends AppError {
+  constructor(asOf: Date, public readonly contas: ReadonlyArray<{ code: string; name: string; nature: string; balanceCents: number }>) {
+    const data = asOf.toISOString().slice(0, 10).split('-').reverse().join('/');
+    super(
+      `A DRE até ${data} está incompleta: conta(s) de resultado com saldo e sem seção (${contas.map((c) => `${c.code} ${c.name}`).join(', ')}). ` +
+        'O resultado sairia sem esse saldo; reclassifique os lançamentos numa conta da DRE e tente de novo.',
+      422,
+      'DRE_INCOMPLETA',
+    );
+    Object.setPrototypeOf(this, DreIncompletaError.prototype);
+  }
+}
+
+/**
  * BE-INCR-ACCOUNTANT-GOVERNANCE (nó GOV-CONTADOR, BRIEF item 13): há contador responsável ativo no escopo e
  * só ele reabre período ou assina/rejeita a revisão (F-GOV-3 a).
  */

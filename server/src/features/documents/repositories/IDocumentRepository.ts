@@ -55,4 +55,7 @@ export interface IDocumentRepository {
    * Atualiza os dados de processamento de um documento
    */
   update(id: string, data: DocumentUpdateInput): Promise<IDocument>;
-} 
+
+  /** Marca como FAILED os documentos em PROCESSING sem atualização desde `cutoff`; devolve quantos. */
+  failStuckProcessing(cutoff: Date): Promise<number>;
+}

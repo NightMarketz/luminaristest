@@ -6,7 +6,7 @@ import { getKitTrace } from '../controllers/accountingKitController';
 
 /**
  * Kit de setor (BE-INCR-KIT-SETOR, PR-3, item 22) — mounted at `/api/accounting-kit` (`routes/index.ts`). 2-touch
- * registration: this mount plus the OpenAPI doc blocks in `docs.paths.ts` (do NOT write the literal jsdoc-openapi
+ * registration: this mount plus the OpenAPI doc blocks in `routes/docs/accounting-kit.paths.ts` (do NOT write the literal jsdoc-openapi
  * tag in this prose — the generator globs routes/ and would spread the comment string into the spec).
  */
 const controller = createKitRoleOverrideController({

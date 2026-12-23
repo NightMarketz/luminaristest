@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ValidationError } from '../../../lib/errors';
-import { findLinha } from './Lalur.model';
+import { findLinha } from '../paises/br/models/Lalur.model';
 import { ParametroLegalAusenteError } from '../../legalParameters/models/legalParameter';
 import {
   TAX_ASSESSMENT_TABELA_VERSAO,
@@ -790,6 +790,7 @@ export function fecharComDeducoes(
   const liquido = devido - deducoesCents - acertoT04;
   const aPagar = maxZero(liquido);
   const saldoNegativo = maxZero(-liquido);
+  memoriaDoRetido(tributo, deducoes, saldoNegativo, memoria);
   memoria.push(linha('A_PAGAR', 'Valor a pagar = max(0, devido − deduções − acerto do § 5º)', aPagar, `código de receita ${codigoReceita.codigo} (${codigoReceita.fonte})`));
   if (saldoNegativo > 0n) {
     const fonte = acertoT04 > 0n ? 'IN RFB 2.305/2025 art. 15 § 7º — pedido fora do sistema' : 'F-TA-9 (a) — restituição/compensação fora do sistema';
@@ -807,6 +808,28 @@ export function fecharComDeducoes(
     memoria,
     tabelaVersao: TAX_ASSESSMENT_TABELA_VERSAO,
   };
+}
+
+/** RETENCOES-FONTE item 31: IRRF/CSLL retidos informados no período — a provisão os reconhece no "retido a compensar". */
+export const RETIDO_PERIODO = 'RETIDO_PERIODO';
+/** RETENCOES-FONTE item 31: parte do retido que abateu o tributo — a provisão a baixa do "retido a compensar". */
+export const RETIDO_ABATIDO = 'RETIDO_ABATIDO';
+/** RETENCOES-FONTE item 31, só no `A00`: o que sobrou do retido dos meses e segue no "retido a compensar". */
+export const RETIDO_EXCEDENTE_MESES = 'RETIDO_EXCEDENTE_MESES';
+const FONTE_RETIDO = 'F-RET-14 (a); BRIEF RETENCOES-FONTE item 31';
+
+/**
+ * RETENCOES-FONTE item 31 (molde X8): grava o retido do período e a parte abatida. A retenção abate por último (depois de
+ * `OUTRA` e do acerto do T04), então o saldo negativo é atribuído primeiro a ela: abatido = max(0, retido − saldo negativo).
+ * Sem retido, nenhuma linha. Apuração confirmada antes do item 31 não tem as linhas e segue provisionando como antes.
+ */
+export function memoriaDoRetido(tributo: TributoApuracao, deducoes: DeducaoInformada[], saldoNegativoCents: bigint, memoria: MemoriaLinha[], excedenteMeses = 0n): void {
+  const doPeriodo = deducoes.filter((d) => d.tributo === tributo && d.tipo !== 'OUTRA').reduce((s, d) => s + BigInt(d.valorCents), 0n);
+  const disponivel = doPeriodo + excedenteMeses;
+  if (disponivel === 0n) return;
+  memoria.push(linha(RETIDO_PERIODO, 'Σ do imposto retido na fonte informado no período', doPeriodo, FONTE_RETIDO));
+  if (excedenteMeses > 0n) memoria.push(linha(RETIDO_EXCEDENTE_MESES, 'Σ do retido dos meses que não abateu a estimativa', excedenteMeses, FONTE_RETIDO));
+  memoria.push(linha(RETIDO_ABATIDO, 'Retido que abateu o devido = max(0, retido − saldo negativo); o restante segue a compensar', maxZero(disponivel - saldoNegativoCents), FONTE_RETIDO));
 }
 
 /** Item 11 — soma as deduções informadas do próprio tributo e grava uma linha `DEDUCAO_n` por dedução. */

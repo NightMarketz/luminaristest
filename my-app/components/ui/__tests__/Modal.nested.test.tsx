@@ -36,3 +36,41 @@ describe('Modal aninhado', () => {
     expect(closeChild).not.toHaveBeenCalled();
   });
 });
+
+// Lacuna L-20261216-210326-7f58: pai e filho abrindo no mesmo commit, o portal do filho entra no body
+// ANTES do do pai; com o mesmo z-index, o pai cobre o filho.
+describe('Modal aninhado aberto no mesmo commit', () => {
+  beforeEach(() => cleanup());
+
+  const layer = (title: string) => {
+    const overlay = screen.getByRole('dialog', { name: title }).parentElement as HTMLElement;
+    return {
+      overlay,
+      z: Number(overlay.style.zIndex || /(?:^| )z-\[(\d+)\]/.exec(overlay.className)?.[1]),
+    };
+  };
+
+  /** Quem pinta por cima: maior z-index; no empate, o que vem depois no body. */
+  const isAbove = (a: string, b: string) => {
+    const top = layer(a);
+    const bottom = layer(b);
+    if (top.z !== bottom.z) return top.z > bottom.z;
+    return Boolean(bottom.overlay.compareDocumentPosition(top.overlay) & Node.DOCUMENT_POSITION_FOLLOWING);
+  };
+
+  it('o filho fica por cima do pai', () => {
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Pai">
+        <Modal isOpen onClose={vi.fn()} title="Filho">
+          <Modal isOpen onClose={vi.fn()} title="Neto">
+            <p>fim</p>
+          </Modal>
+        </Modal>
+      </Modal>,
+    );
+
+    expect(isAbove('Filho', 'Pai')).toBe(true);
+    expect(isAbove('Neto', 'Filho')).toBe(true);
+    expect(layer('Pai').z).toBe(100);
+  });
+});

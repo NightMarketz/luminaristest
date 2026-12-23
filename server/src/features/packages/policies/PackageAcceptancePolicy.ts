@@ -7,10 +7,10 @@ import type { IPackageAcceptancePolicy } from './IPackageAcceptancePolicy';
  */
 export class PackageAcceptancePolicy implements IPackageAcceptancePolicy {
   canRecord(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return !!scope.actorUserId && (scope.access?.capabilities.has('sales.operate') ?? true);
   }
 
   canRead(scope: AccountingScope): boolean {
-    return !!scope.actorUserId;
+    return !!scope.actorUserId && (scope.access?.capabilities.has('sales.operate') ?? true);
   }
 }

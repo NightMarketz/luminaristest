@@ -5,20 +5,8 @@
  * hoje (I3). Quem decide a concessão por tabela e por capacidade é o papel gravado (F-UT-4 b, F-UT-6); nada é deduzido
  * em tempo de execução.
  */
-import { isCapability, type Capability } from './capabilities';
-
-export type TableAccess = 'NONE' | 'READ' | 'WRITE';
-export type GrantAccess = Exclude<TableAccess, 'NONE'>;
-
-export interface TenantAccess {
-  membershipId: string;
-  roleKeys: readonly string[];
-  capabilities: ReadonlySet<Capability>;
-  /** Maior acesso vence na união dos papéis. */
-  tableGrants: ReadonlyMap<string, GrantAccess>;
-  /** `null` = todas as unidades (F-UT-5 b). */
-  unitIds: readonly string[] | null;
-}
+import type { Capability, GrantAccess, ScreenGrant, TableAccess, TenantAccess } from '../models/TenantAccess.model';
+import { isCapability } from './capabilities';
 
 /** Papel vivo como gravado: `capabilities` e `tableGrants` são JSON e podem trazer lixo; a leitura é defensiva. */
 export interface RoleRow {
@@ -33,8 +21,6 @@ export interface MembershipRow {
   unitIds: unknown;
 }
 
-/** Concessão de tabela sugerida por uma tela (F-UT-6). */
-export type ScreenGrant = { tableId: string; access: GrantAccess };
 export type ScreenBlock = { kind: 'form' | 'kanban' | 'table' | 'calendar' | 'chart' | 'kpi'; tableId: string };
 
 export type GrantWanted = {

@@ -1,6 +1,7 @@
 import type { UserContext } from '../../../types/UserContext';
 import type { Prisma } from '@prisma/client';
 import { ValidationError } from '../../../lib/errors';
+import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
 import { ADJUSTMENT_PHYSICAL_BATCH } from '../models/StockAdjustment.model';
@@ -95,7 +96,7 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysi
    * `DynamicTablePolicy.canManageData` consulta apenas `user.userId` × `table.userId`.
    */
   private ownerContext(scope: AccountingScope): UserContext {
-    return { userId: scope.ownerUserId, id: scope.ownerUserId } as UserContext;
+    return systemOwnerContext(scope.ownerUserId);
   }
 
   async recordPurchaseInbound(

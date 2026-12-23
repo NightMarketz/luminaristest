@@ -18,6 +18,23 @@ export const DFE_CERT_KEYRING: KeyringSpec = {
 export const FISCAL_CERTIFICATE_MAX_BYTES = 64 * 1024;
 export const FISCAL_CERTIFICATE_MIME_TYPES = new Set(['application/x-pkcs12', 'application/pkcs12', 'application/octet-stream']);
 
+/**
+ * BE-INCR-EMISSAO-NATIVA-A1 EN-1 (§6) — o A1 aberto por `FiscalCertificateService.abrirParaUso`. Só existe em memória:
+ * nunca entra em DTO, log, resposta ou linha do banco.
+ */
+export interface CertificadoParaUso {
+  /** PKCS#8. */
+  chavePrivadaPem: string;
+  /** Certificado do usuário final. */
+  certificadoPem: string;
+  /** Certificados intermediários, do emissor do usuário final para cima; `[]` quando a linha não os tem. */
+  cadeiaPem: string[];
+  cnpj: string;
+  /** AAAA-MM-DD. */
+  notAfter: string;
+  fingerprintSha256: string;
+}
+
 // ── Códigos de erro (item 5: 422 com o motivo nomeado) ─────────────────────────────────────────────
 export const CERTIFICADO_SENHA_INVALIDA = 'certificado_senha_invalida';
 export const CERTIFICADO_ILEGIVEL = 'certificado_ilegivel';

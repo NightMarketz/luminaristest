@@ -33,40 +33,43 @@ const ACCENT_SHADOW: Record<string, string> = {
     amber: 'shadow-amber-500/20',
 };
 
+/** [chave de tradução, texto em português]. */
+type Texto = [chave: string, padrao: string];
+
 interface Plan {
     id: string;
-    name: string;
+    name: Texto;
     price: number;
-    description: string;
+    description: Texto;
     icon: React.ReactNode;
-    features: string[];
-    notIncluded?: string[];
+    features: Texto[];
+    notIncluded?: Texto[];
     popular?: boolean;
     gradient: string;
     buttonGradient: string;
-    badge?: string;
+    badge?: Texto;
     accentColor: string;
 }
 
 const PLANS: Plan[] = [
     {
         id: 'basic',
-        name: 'Básico',
+        name: ['subscriptionPlanBasic', 'Básico'],
         price: 50,
-        description: 'Ideal para quem está começando e quer experimentar os recursos da plataforma.',
+        description: ['subscriptionDescBasic', 'Ideal para quem está começando e quer experimentar os recursos da plataforma.'],
         icon: <IoRocketOutline size={22} />,
         features: [
-            '5 documentos por mês',
-            'Chat com IA básico',
-            'Busca semântica',
-            '1 GB de armazenamento',
-            'Suporte por email',
+            ['subscriptionFeatureDocs5', '5 documentos por mês'],
+            ['subscriptionFeatureChatBasic', 'Chat com IA básico'],
+            ['subscriptionFeatureSearch', 'Busca semântica'],
+            ['subscriptionFeatureStorage1', '1 GB de armazenamento'],
+            ['subscriptionFeatureEmailSupport', 'Suporte por email'],
         ],
         notIncluded: [
-            'Extração de dados estruturados',
-            'Tabelas dinâmicas',
-            'Dashboard personalizado',
-            'Suporte prioritário',
+            ['subscriptionFeatureExtraction', 'Extração de dados estruturados'],
+            ['subscriptionFeatureTables', 'Tabelas dinâmicas'],
+            ['subscriptionFeatureDashboard', 'Dashboard personalizado'],
+            ['subscriptionFeaturePriority', 'Suporte prioritário'],
         ],
         gradient: 'from-blue-500 to-cyan-500',
         buttonGradient: 'from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600',
@@ -74,21 +77,21 @@ const PLANS: Plan[] = [
     },
     {
         id: 'pro',
-        name: 'Pro',
+        name: ['subscriptionPlanPro', 'Pro'],
         price: 200,
-        description: 'Para profissionais que precisam de recursos avançados e processamento ilimitado.',
+        description: ['subscriptionDescPro', 'Para profissionais que precisam de recursos avançados e processamento ilimitado.'],
         icon: <IoSparklesOutline size={22} />,
         popular: true,
-        badge: 'Mais Popular',
+        badge: ['subscriptionBadge', 'Mais Popular'],
         features: [
-            'Documentos ilimitados',
-            'Chat com IA avançado (GPT-4)',
-            'Busca semântica avançada',
-            '25 GB de armazenamento',
-            'Extração de dados estruturados',
-            'Tabelas dinâmicas ilimitadas',
-            'Dashboard personalizado',
-            'Suporte prioritário 24/7',
+            ['subscriptionFeatureDocsUnlimited', 'Documentos ilimitados'],
+            ['subscriptionFeatureChatAdvanced', 'Chat com IA avançado (GPT-4)'],
+            ['subscriptionFeatureSearchAdvanced', 'Busca semântica avançada'],
+            ['subscriptionFeatureStorage25', '25 GB de armazenamento'],
+            ['subscriptionFeatureExtraction', 'Extração de dados estruturados'],
+            ['subscriptionFeatureTablesUnlimited', 'Tabelas dinâmicas ilimitadas'],
+            ['subscriptionFeatureDashboard', 'Dashboard personalizado'],
+            ['subscriptionFeaturePriority247', 'Suporte prioritário 24/7'],
         ],
         gradient: 'from-violet-500 via-purple-500 to-fuchsia-500',
         buttonGradient: 'from-violet-500 via-purple-500 to-fuchsia-500 hover:from-violet-600 hover:via-purple-600 hover:to-fuchsia-600',
@@ -96,19 +99,19 @@ const PLANS: Plan[] = [
     },
     {
         id: 'enterprise',
-        name: 'Enterprise',
+        name: ['subscriptionPlanEnterprise', 'Enterprise'],
         price: 1000,
-        description: 'Solução completa para empresas com necessidades de segurança e escala.',
+        description: ['subscriptionDescEnterprise', 'Solução completa para empresas com necessidades de segurança e escala.'],
         icon: <IoDiamondOutline size={22} />,
         features: [
-            'Tudo do plano Pro',
-            'Armazenamento ilimitado',
-            'SSO e SAML',
-            'API dedicada',
-            'SLA de 99.9%',
-            'Gerenciador de equipe',
-            'Auditoria e compliance',
-            'Suporte dedicado com gerente de conta',
+            ['subscriptionFeatureAllPro', 'Tudo do plano Pro'],
+            ['subscriptionFeatureStorageUnlimited', 'Armazenamento ilimitado'],
+            ['subscriptionFeatureSso', 'SSO e SAML'],
+            ['subscriptionFeatureApi', 'API dedicada'],
+            ['subscriptionFeatureSla', 'SLA de 99.9%'],
+            ['subscriptionFeatureTeam', 'Gerenciador de equipe'],
+            ['subscriptionFeatureAudit', 'Auditoria e compliance'],
+            ['subscriptionFeatureAccountManager', 'Suporte dedicado com gerente de conta'],
         ],
         gradient: 'from-amber-500 via-orange-500 to-red-500',
         buttonGradient: 'from-amber-500 via-orange-500 to-red-500 hover:from-amber-600 hover:via-orange-600 hover:to-red-600',
@@ -131,7 +134,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
 
     const handleConfirm = () => {
         // Sem cobrança nem troca de plano no backend ainda: fechar em silêncio parecia sucesso. Avisa o que (não) aconteceu.
-        notify('A contratação de planos ainda não está disponível. Nada foi alterado na sua conta.', 'info', 'Em breve');
+        notify(t('subscriptionSoonNotice', 'A contratação de planos ainda não está disponível. Nada foi alterado na sua conta.'), 'info', t('subscriptionSoonTitle', 'Em breve'));
         setShowConfirmModal(false);
         setSelectedPlan(null);
     };
@@ -148,19 +151,19 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                         className="inline-flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors mb-6"
                     >
                         <IoArrowBackOutline size={16} />
-                        Voltar ao Perfil
+                        {t('subscriptionBackToProfile', 'Voltar ao Perfil')}
                     </Link>
 
                     <div className="text-center">
                         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-wider mb-4 border border-indigo-100 dark:border-indigo-500/20">
                             <IoFlashOutline size={12} />
-                            Assinatura
+                            {t('subscriptionEyebrow', 'Assinatura')}
                         </div>
                         <h1 className="text-3xl lg:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-                            Escolha o plano ideal
+                            {t('subscriptionTitle', 'Escolha o plano ideal')}
                         </h1>
                         <p className="text-base text-gray-500 dark:text-gray-400 mt-3 max-w-2xl mx-auto">
-                            Potencialize sua experiência com inteligência artificial. Comece gratuitamente e escale conforme sua necessidade.
+                            {t('subscriptionSubtitle', 'Potencialize sua experiência com inteligência artificial. Comece gratuitamente e escale conforme sua necessidade.')}
                         </p>
                     </div>
                 </div>
@@ -169,7 +172,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                 <div className="flex justify-center mb-10">
                     <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-100 dark:bg-neutral-800 text-sm font-medium text-gray-600 dark:text-gray-400 border border-gray-200/60 dark:border-gray-700/50">
                         <IoShieldCheckmarkOutline size={16} className="text-emerald-500" />
-                        Seu plano atual: <span className="font-bold text-gray-900 dark:text-white">Gratuito</span>
+                        {t('subscriptionCurrentPlan', 'Seu plano atual:')} <span className="font-bold text-gray-900 dark:text-white">{t('subscriptionFree', 'Gratuito')}</span>
                     </div>
                 </div>
 
@@ -191,7 +194,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                             {plan.badge && (
                                 <div className="absolute -top-0 right-5">
                                     <div className={`bg-gradient-to-r ${plan.gradient} text-white text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-b-lg shadow-lg`}>
-                                        {plan.badge}
+                                        {t(...plan.badge)}
                                     </div>
                                 </div>
                             )}
@@ -203,7 +206,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                         {plan.icon}
                                     </div>
                                     <div>
-                                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">{plan.name}</h3>
+                                        <h3 className="text-lg font-bold text-gray-900 dark:text-white">{t(...plan.name)}</h3>
                                     </div>
                                 </div>
 
@@ -212,13 +215,13 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                     <div className="flex items-baseline gap-1">
                                         <span className="text-sm font-medium text-gray-400 dark:text-gray-500">R$</span>
                                         <span className="text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">{plan.price}</span>
-                                        <span className="text-sm font-medium text-gray-400 dark:text-gray-500">/mês</span>
+                                        <span className="text-sm font-medium text-gray-400 dark:text-gray-500">{t('subscriptionPerMonth', '/mês')}</span>
                                     </div>
                                 </div>
 
                                 {/* Description */}
                                 <p className="text-sm text-gray-500 dark:text-gray-400 mb-6 leading-relaxed">
-                                    {plan.description}
+                                    {t(...plan.description)}
                                 </p>
 
                                 {/* CTA Button */}
@@ -231,13 +234,13 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                         }`}
                                 >
                                     <IoStarOutline size={16} />
-                                    {currentPlan === plan.id ? 'Plano Atual' : 'Assinar Agora'}
+                                    {currentPlan === plan.id ? t('subscriptionCurrentPlanButton', 'Plano Atual') : t('subscriptionSubscribe', 'Assinar Agora')}
                                 </button>
 
                                 {/* Divider */}
                                 <div className="flex items-center gap-3 my-6">
                                     <div className="flex-1 h-px bg-gray-100 dark:bg-gray-800" />
-                                    <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">Recursos incluídos</span>
+                                    <span className="text-[10px] font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">{t('subscriptionFeatures', 'Recursos incluídos')}</span>
                                     <div className="flex-1 h-px bg-gray-100 dark:bg-gray-800" />
                                 </div>
 
@@ -248,7 +251,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                             <div className={`mt-0.5 w-5 h-5 rounded-lg bg-gradient-to-br ${plan.gradient} flex items-center justify-center shrink-0`}>
                                                 <IoCheckmarkOutline size={12} className="text-white" />
                                             </div>
-                                            <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">{feature}</span>
+                                            <span className="text-sm text-gray-700 dark:text-gray-300 font-medium">{t(...feature)}</span>
                                         </li>
                                     ))}
                                     {plan.notIncluded?.map((feature, idx) => (
@@ -256,7 +259,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                             <div className="mt-0.5 w-5 h-5 rounded-lg bg-gray-200 dark:bg-gray-700 flex items-center justify-center shrink-0">
                                                 <IoCloseOutline size={12} className="text-gray-500 dark:text-gray-400" />
                                             </div>
-                                            <span className="text-sm text-gray-500 dark:text-gray-400 font-medium line-through">{feature}</span>
+                                            <span className="text-sm text-gray-500 dark:text-gray-400 font-medium line-through">{t(...feature)}</span>
                                         </li>
                                     ))}
                                 </ul>
@@ -268,16 +271,16 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                 {/* Bottom info */}
                 <div className="mt-12 text-center">
                     <p className="text-sm text-gray-400 dark:text-gray-500">
-                        Todos os planos incluem 7 dias de teste grátis. Cancele a qualquer momento.
+                        {t('subscriptionTrialNote', 'Todos os planos incluem 7 dias de teste grátis. Cancele a qualquer momento.')}
                     </p>
                     <div className="flex items-center justify-center gap-6 mt-4">
                         <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
                             <IoShieldCheckmarkOutline size={14} className="text-emerald-500" />
-                            Pagamento seguro
+                            {t('subscriptionSecurePayment', 'Pagamento seguro')}
                         </div>
                         <div className="flex items-center gap-2 text-xs text-gray-400 dark:text-gray-500">
                             <IoInfiniteOutline size={14} className="text-indigo-500" />
-                            Sem fidelidade
+                            {t('subscriptionNoLockIn', 'Sem fidelidade')}
                         </div>
                     </div>
                 </div>
@@ -305,18 +308,18 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                     {selectedPlanData.icon}
                                 </div>
                                 <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                                    Confirmar assinatura
+                                    {t('subscriptionConfirmTitle', 'Confirmar assinatura')}
                                 </h3>
                                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                    Você está prestes a assinar o plano <strong className="text-gray-900 dark:text-white">{selectedPlanData.name}</strong>
+                                    {t('subscriptionAboutTo', 'Você está prestes a assinar o plano')} <strong className="text-gray-900 dark:text-white">{t(...selectedPlanData.name)}</strong>
                                 </p>
                             </div>
 
                             {/* Price summary */}
                             <div className="bg-gray-50 dark:bg-neutral-800 rounded-xl p-4 mb-6 border border-gray-100 dark:border-gray-700/50">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Plano {selectedPlanData.name}</span>
-                                    <span className="text-lg font-bold text-gray-900 dark:text-white">R$ {selectedPlanData.price}/mês</span>
+                                    <span className="text-sm font-medium text-gray-600 dark:text-gray-400">{t('subscriptionPlanLabel', 'Plano')} {t(...selectedPlanData.name)}</span>
+                                    <span className="text-lg font-bold text-gray-900 dark:text-white">R$ {selectedPlanData.price}{t('subscriptionPerMonth', '/mês')}</span>
                                 </div>
                             </div>
 
@@ -324,7 +327,7 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                             <div className="flex items-start gap-3 bg-amber-50 dark:bg-amber-900/10 rounded-xl p-3 mb-6 border border-amber-200/60 dark:border-amber-800/30">
                                 <IoSparklesOutline size={16} className="text-amber-500 mt-0.5 shrink-0" />
                                 <p className="text-xs text-amber-700 dark:text-amber-300/80">
-                                    Este é um ambiente de demonstração. Nenhuma cobrança será realizada.
+                                    {t('subscriptionDemoNote', 'Este é um ambiente de demonstração. Nenhuma cobrança será realizada.')}
                                 </p>
                             </div>
 
@@ -334,14 +337,14 @@ function SubscriptionPage(props: InferGetServerSidePropsType<typeof getServerSid
                                     onClick={() => setShowConfirmModal(false)}
                                     className="flex-1 h-11 flex items-center justify-center rounded-xl text-sm font-bold text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 border border-gray-200/60 dark:border-gray-700/60 transition-all"
                                 >
-                                    Cancelar
+                                    {t('cancel', 'Cancelar')}
                                 </button>
                                 <button
                                     onClick={handleConfirm}
                                     className={`flex-1 h-11 flex items-center justify-center gap-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r ${selectedPlanData.buttonGradient} shadow-md transition-all active:scale-[0.98]`}
                                 >
                                     <IoCheckmarkCircleOutline size={16} />
-                                    Confirmar
+                                    {t('subscriptionConfirm', 'Confirmar')}
                                 </button>
                             </div>
                         </div>

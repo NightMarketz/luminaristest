@@ -84,7 +84,7 @@ function DocumentCreatePage() {
           </h1>
         </div>
         <p className="text-blue-100 mt-1 pl-11">
-          Faça upload de um documento para análise e processamento pela IA
+          {t('documentCreateSubtitle', 'Faça upload de um documento para análise e processamento pela IA')}
         </p>
       </div>
       
@@ -92,7 +92,7 @@ function DocumentCreatePage() {
         {/* Área de escolha do propósito */}
         <div className="mb-8">
           <div id="purpose-label" className="block mb-3 font-semibold text-gray-700 dark:text-gray-200">
-            Propósito do documento
+            {t('documentPurposeLabel', 'Propósito do documento')}
           </div>
           <div role="radiogroup" aria-labelledby="purpose-label" className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <label
@@ -112,8 +112,8 @@ function DocumentCreatePage() {
                 <TableCellsIcon className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="font-medium text-gray-800 dark:text-gray-200">Análise de Dados</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Para planilhas e tabelas que serão usadas em gráficos e análises</p>
+                <h3 className="font-medium text-gray-800 dark:text-gray-200">{t('documentPurposeDataTitle', 'Análise de Dados')}</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t('documentPurposeDataHint', 'Para planilhas e tabelas que serão usadas em gráficos e análises')}</p>
               </div>
             </label>
             
@@ -134,8 +134,8 @@ function DocumentCreatePage() {
                 <BookOpenIcon className="h-6 w-6" />
               </div>
               <div>
-                <h3 className="font-medium text-gray-800 dark:text-gray-200">Base de Conhecimento</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-400">Para documentos de texto que serão usados para perguntas e respostas</p>
+                <h3 className="font-medium text-gray-800 dark:text-gray-200">{t('documentPurposeKnowledgeTitle', 'Base de Conhecimento')}</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{t('documentPurposeKnowledgeHint', 'Para documentos de texto que serão usados para perguntas e respostas')}</p>
               </div>
             </label>
           </div>
@@ -149,7 +149,7 @@ function DocumentCreatePage() {
               {t('selectFile', { defaultValue: 'Select Document' })}
             </span>
             <span className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-              Formatos aceitos: PDF, DOCX, XLSX
+              {t('documentAcceptedFormats', 'Formatos aceitos: PDF, DOCX, XLSX')}
             </span>
             <input
               type="file"
@@ -159,7 +159,7 @@ function DocumentCreatePage() {
               className="sr-only"
             />
             <span className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors">
-              Escolher arquivo
+              {t('documentChooseFile', 'Escolher arquivo')}
             </span>
           </label>
         </div>
@@ -169,7 +169,7 @@ function DocumentCreatePage() {
           <div className="bg-gray-50 dark:bg-neutral-800/50 p-4 rounded-lg mb-6 border border-gray-200 dark:border-gray-700">
             <h3 className="font-semibold text-gray-800 dark:text-gray-200 mb-3 flex items-center">
               <DocumentIcon className="h-5 w-5 mr-2 text-indigo-500" />
-              Detalhes do arquivo
+              {t('documentDetailsTitle', 'Detalhes do arquivo')}
             </h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -194,19 +194,19 @@ function DocumentCreatePage() {
             
             <div className="mt-4">
               <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
-                Estimativa de tokens
+                {t('documentTokenEstimate', 'Estimativa de tokens')}
               </label>
               <div className="flex items-center bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded px-3 py-2">
                 <div className="flex-1 text-gray-800 dark:text-gray-200">
                   {tokenEstimate !== null
-                    ? `${tokenEstimate} tokens`
+                    ? t('documentTokenTotal', { defaultValue: '{{total}} tokens', total: tokenEstimate })
                     : tokenFailed
-                      ? 'Não foi possível estimar. O envio continua disponível.'
-                      : 'A calcular...'}
+                      ? t('documentTokenFailed', 'Não foi possível estimar. O envio continua disponível.')
+                      : t('documentTokenCalculating', 'A calcular...')}
                 </div>
                 {tokenEstimate !== null && (
                   <div className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-600 px-2 py-1 rounded">
-                    Custo estimado: ${(tokenEstimate / 1000 * 0.0001).toFixed(4)}
+                    {t('documentEstimatedCost', { defaultValue: 'Custo estimado: ${{cost}}', cost: (tokenEstimate / 1000 * 0.0001).toFixed(4) })}
                   </div>
                 )}
               </div>

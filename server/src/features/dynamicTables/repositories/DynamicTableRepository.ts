@@ -132,8 +132,12 @@ export class DynamicTableRepository implements IDynamicTableRepository {
     await this.client.dynamicTable.deleteMany({ where: { userId } });
   }
 
-  async createData(tableId: string, data: Record<string, unknown>): Promise<IDynamicTableData> {
-    return this.inTx(tx => createDataVersioned(tx, tableId, data, this.versionCtx));
+  async createData(tableId: string, data: Record<string, unknown>, id?: string): Promise<IDynamicTableData> {
+    return this.inTx(tx => createDataVersioned(tx, tableId, data, this.versionCtx, id));
+  }
+
+  async findDataByIdsWithDeleted(tableId: string, dataIds: string[]): Promise<IDynamicTableData[]> {
+    return this.client.dynamicTableData.findMany({ where: { id: { in: dataIds }, dynamicTableId: tableId } });
   }
 
   async findDataById(dataId: string): Promise<IDynamicTableData | null> {
@@ -316,6 +320,7 @@ export class DynamicTableRepository implements IDynamicTableRepository {
     endValue: string,
     scope: Array<{ field: string; value: string }>,
     excludeId?: string,
+    onlyWhen?: { field: string; in: string[] },
   ): Promise<number> {
     const where: Prisma.Sql[] = [
       Prisma.sql`"dynamicTableId" = ${tableId}`,
@@ -326,6 +331,10 @@ export class DynamicTableRepository implements IDynamicTableRepository {
 
     for (const s of scope) {
       where.push(Prisma.sql`json_extract(data, ${`$.${s.field}`}) = ${s.value}`);
+    }
+
+    if (onlyWhen) {
+      where.push(Prisma.sql`json_extract(data, ${`$.${onlyWhen.field}`}) IN (${Prisma.join(onlyWhen.in)})`);
     }
 
     if (excludeId) {

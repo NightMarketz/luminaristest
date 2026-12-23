@@ -4,6 +4,8 @@ import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
 import { accessFromMembership } from '@/features/tenantAccess/public';
+import { clearSessionCookie, setSessionCookie } from '@/lib/sessionCookie';
+import { rejectForeignOrigin } from './originGuard';
 import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
 /**
@@ -61,6 +63,10 @@ const publicApiRoutes: PublicRule[] = [
   // GET (tarefas, AL-PR-3) e POST (pareamento, resultado).
   { path: '/api/dfe-assinador/v1', method: 'GET', match: 'prefix' },
   { path: '/api/dfe-assinador/v1', method: 'POST', match: 'prefix' },
+  // USUARIOS-DO-TENANT — quem aceita um convite ainda não tem conta nem sessão. A prova é o token do convite
+  // (256 bits, só o SHA-256 é gravado, vale 7 dias, uso único). Só o GET de prévia e o POST de aceite, caminho exato.
+  { path: '/api/tenant-invites/preview', method: 'GET', match: 'exact' },
+  { path: '/api/tenant-invites/accept', method: 'POST', match: 'exact' },
 ];
 
 // Admin-only API paths with method checks (prefix match covers /api/users/:id).
@@ -76,6 +82,11 @@ function isPublic(pathname: string, method: string): boolean {
       rule.method === effectiveMethod &&
       (rule.match === 'exact' ? pathname === rule.path : matchesSegmentPrefix(pathname, rule.path))
   );
+}
+
+/** As rotas que abrem sessão sem ter uma. */
+function isSessionEntry(pathname: string, method: string): boolean {
+  return routedMethod(method) === 'POST' && (pathname === '/api/auth/login' || pathname === '/api/auth/register');
 }
 
 function isAdminOnly(pathname: string, method: string): boolean {
@@ -103,18 +114,32 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   const rawPath = req.path.replace(/\/+$/, '') || '/';
   const pathname = normalizeForMatch(req.path);
 
+  // Entrar e cadastrar gravam o cookie de sessão: de outro endereço, não passam. Sem `Origin` é cliente que não é
+  // navegador. Aqui, antes da rota, a recusa não consome o limite de tentativas do login.
+  if (isSessionEntry(pathname, method) && rejectForeignOrigin(req, res, pathname, { originRequired: false })) return;
+
   if (!isApiPath(pathname) || isPublic(pathname, method)) {
     return next();
   }
 
-  const token = getAuthToken(req);
-  if (!token) {
+  const credential = getAuthToken(req);
+  if (!credential) {
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Authentication required' });
     return;
   }
+  const { token, transport } = credential;
+  const fromCookie = transport !== 'bearer';
+  // Sessão recusada que veio por cookie: o navegador não a apaga sozinho (o script não a alcança).
+  const rejectSession = (): void => {
+    if (fromCookie) clearSessionCookie(res);
+    res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+  };
+  // Falha de leitura no banco não é token ruim: responde 401 como antes, mas não apaga a sessão.
+  let tokenRead = false;
 
   try {
     const payload = verifyToken(token);
+    tokenRead = true;
 
     // §3.4 #3 — a token issued before the last logout, password change or role change carries an older version. A user that no
     // longer exists has no valid session either: every token this API issues (login, register) belongs to
@@ -123,7 +148,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // §3.4 #20 — the same read carries the user's real createdAt/updatedAt (no second query).
     const authState = await getFactory().getUserService().getAuthState(String(payload.id || payload.userId || ''));
     if (authState === null || (payload.tokenVersion ?? 0) !== authState.tokenVersion) {
-      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+      rejectSession();
       return;
     }
 
@@ -140,7 +165,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         })
       : null;
     if (member && member.status !== 'ACTIVE') {
-      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+      rejectSession();
       return;
     }
 
@@ -151,7 +176,14 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     req.tenantAccess = member?.access;
     // Nó OBS, item 3: every later log line carries the user id. Only the id — never email or name.
     const ctx = requestContext.get();
-    if (ctx) ctx.userId = req.headers['x-user-id'];
+    if (ctx) {
+      ctx.userId = req.headers['x-user-id'];
+      ctx.transport = transport;
+    }
+    // Escrita com a sessão no cookie só vale se saiu da tela: o navegador manda o cookie sozinho, o `Origin` não mente.
+    if (fromCookie && rejectForeignOrigin(req, res, pathname, { originRequired: true })) return;
+    // Quem ainda está no cookie antigo recebe o novo com o mesmo token: ninguém é deslogado, nenhuma versão muda.
+    if (transport === 'legacy-cookie' && payload.exp !== undefined) setSessionCookie(res, token, payload.exp);
     req.headers['x-user-role'] = String(payload.role || '');
     if (payload.email) req.headers['x-user-email'] = String(payload.email);
     if (payload.name) req.headers['x-user-name'] = String(payload.name);
@@ -194,6 +226,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // warn, not error: a bad token is a client condition (F-OBS-2). The raw JWT error message is left
     // out on purpose (item 8) — the route is enough to investigate.
     logger.event('warn', 'auth.denied', '[authMiddleware] 401: Invalid or expired token', { method, route: pathname });
+    if (!tokenRead) {
+      rejectSession();
+      return;
+    }
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
   }
 }

@@ -78,7 +78,7 @@ test('saída 2: uso errado diz o uso, numa linha só', async () => {
   const casos: [RegExp, ...string[]][] = [
     [/comando desconhecido \(nenhum\)/], [/comando desconhecido voar/, 'voar'], [/comando desconhecido constructor/, 'constructor'],
     [/esperava 1 argumento\(s\), vieram 0/, 'estado'], [/tarefa NADA não existe/, 'estado', 'NADA'],
-    [/tarefa NADA não existe/, 'envelope', 'NADA'], [/opção desconhecida --gravar/, 'envelope', NO, '--gravar'],
+    [/tarefa NADA não existe/, 'envelope', 'NADA'], [/opção desconhecida --voar/, 'envelope', NO, '--voar'],
     [/falta --autorizacao/, 'abrir', NO, '--spec', SPEC], [/falta --autorizacao/, 'abrir', NO, '--spec', SPEC, '--autorizacao', ' '],
     [/falta --spec/, 'abrir', NO, '--autorizacao', 'a'], [/task_id inválido/, 'abrir', 'x/../y', '--spec', SPEC, '--autorizacao', 'a'],
     [/opção repetida --spec/, 'abrir', NO, '--spec', SPEC, '--spec', SPEC],

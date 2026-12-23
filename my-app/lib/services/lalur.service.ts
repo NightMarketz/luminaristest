@@ -29,7 +29,7 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-// ── Domain unions (LALUR_* in server/src/features/accounting/models/Lalur.model.ts) ──────────────
+// ── Domain unions (LALUR_* in server/src/features/accounting/paises/br/models/Lalur.model.ts) ──────────────
 export type LalurLivro = 'lalur' | 'lacs' | 'n500' | 'n630' | 'n670';
 export type LalurQuarter = 'T01' | 'T02' | 'T03' | 'T04';
 export type LalurIndRelacao = '1' | '2' | '3' | '4';

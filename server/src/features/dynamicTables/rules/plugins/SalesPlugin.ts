@@ -35,7 +35,7 @@ import {
   processSaleStockUpdate,
   createMovementsForItems,
 } from './sales/stockSync';
-import { findSaleById } from './sales/shared';
+import { findSaleById, CLOSED_SALE_STATUSES } from './sales/shared';
 import { assertCostSnapshotNotYetRecorded, assertSaleDiscountItemization, isCostSnapshotOnlyWrite } from './sales/discountGuard';
 import { applyCustomerRevenueSideEffects } from './sales/customerMetrics';
 import { materializeCommissions, cancelCommissionsForSale } from './sales/commissions';
@@ -63,7 +63,7 @@ const isSaleHeaderTable = (ctx: RuleContext) =>
  * Venda que já estava num destes status mantém o total gravado: é o valor que foi ao razão. Recalcular mudaria 1 centavo
  * em venda antiga com fração de centavo, sem ajuste contábil (CENTAVOS-EXATOS PR-4; dono, 2026-12-17).
  */
-const TOTAL_CONGELADO: ReadonlySet<string> = new Set(['Finalized', 'Cancelled', 'Returned']);
+const TOTAL_CONGELADO = CLOSED_SALE_STATUSES;
 
 export const SalesPlugin: RulePlugin = {
   name: 'SalesPlugin',
