@@ -14,6 +14,8 @@ export const VERMELHO = [
   ['server/src/features/accounting/**', 'contábil/fiscal (razão, apuração, SPED, NF-e, Reinf)'],
   ['server/src/features/accountingBinding/**', 'ponte venda → razão'],
   ['server/src/features/legalParameters/**', 'parâmetro legal (alíquota, teto, tabela)'],
+  // PAIS-NA-BORDA F2 (PR-F2-1): dinheiro, data e trilha de auditoria saem de accounting/** e continuam vermelhos.
+  ['server/src/features/platform/**', 'primitiva de plataforma (dinheiro, data, escopo, trilha de auditoria)'],
   ['my-app/features/accounting/**', 'tela fiscal/contábil'],
   ['server/prisma/**', 'schema ou migração'],
   ['server/src/middleware/auth.ts', 'autenticação'],
