@@ -53,38 +53,41 @@ export function useAccountingData(governance?: GovernanceScope) {
   }, []);
 
   // Só grava estado depois da resposta: o efeito de montagem parte de `loadingUnits` ligado e sem erro.
-  const fetchUnits = useCallback(async () => {
-    try {
-      const tables = await DynamicTableService.getTables();
-      const list: TableMetaLike[] = Array.isArray(tables?.data) ? (tables.data as TableMetaLike[]) : [];
-      const unitsTable =
-        list.find((t) => t.internalName === 'units') ??
-        list.find((t) => /unidade|units/i.test(String(t.name ?? '')));
-      if (!unitsTable?.id) {
-        if (mountedRef.current) {
-          setUnits([]);
-          setLoadingUnits(false);
+  const fetchUnits = useCallback((): Promise<void> => {
+    const fail = () => {
+      if (!mountedRef.current) return;
+      setUnitsFailed(true);
+      setError(tRef.current('view.error.units', 'Falha ao carregar as unidades.'));
+      setLoadingUnits(false);
+    };
+    return Promise.resolve()
+      .then(() => DynamicTableService.getTables())
+      .then((tables) => {
+        const list: TableMetaLike[] = Array.isArray(tables?.data) ? (tables.data as TableMetaLike[]) : [];
+        const unitsTable =
+          list.find((t) => t.internalName === 'units') ??
+          list.find((t) => /unidade|units/i.test(String(t.name ?? '')));
+        if (!unitsTable?.id) {
+          if (mountedRef.current) {
+            setUnits([]);
+            setLoadingUnits(false);
+          }
+          return undefined;
         }
-        return;
-      }
-      const rows = await DynamicTableService.getTableData(String(unitsTable.id));
-      const data: RowLike[] = Array.isArray(rows?.data) ? (rows.data as RowLike[]) : [];
-      const opts: UnitOption[] = data.map((r) => ({
-        id: String(r.id),
-        label: String(r?.data?.name ?? r?.data?.fantasyName ?? r?.data?.companyName ?? r.id),
-      }));
-      if (mountedRef.current) {
-        setUnits(opts);
-        setUnitId(opts[0]?.id ?? '');
-        setLoadingUnits(false);
-      }
-    } catch {
-      if (mountedRef.current) {
-        setUnitsFailed(true);
-        setError(tRef.current('view.error.units', 'Falha ao carregar as unidades.'));
-        setLoadingUnits(false);
-      }
-    }
+        return DynamicTableService.getTableData(String(unitsTable.id)).then((rows) => {
+          const data: RowLike[] = Array.isArray(rows?.data) ? (rows.data as RowLike[]) : [];
+          const opts: UnitOption[] = data.map((r) => ({
+            id: String(r.id),
+            label: String(r?.data?.name ?? r?.data?.fantasyName ?? r?.data?.companyName ?? r.id),
+          }));
+          if (mountedRef.current) {
+            setUnits(opts);
+            setUnitId(opts[0]?.id ?? '');
+            setLoadingUnits(false);
+          }
+        });
+      })
+      .catch(fail);
   }, [tRef]);
 
   const loadUnits = useCallback(() => {

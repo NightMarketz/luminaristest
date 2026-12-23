@@ -91,9 +91,10 @@ export function DepreciationRatesSection({ unitId }: DepreciationRatesSectionPro
       });
   }, [begin, unitId, includeHidden, tRef]);
 
-  const [seenLoader, setSeenLoader] = useState<{ load: typeof loadRates } | null>(null);
-  if (seenLoader?.load !== loadRates) {
-    setSeenLoader({ load: loadRates });
+  const loadKey = `${unitId}|${includeHidden}`;
+  const [seenLoadKey, setSeenLoadKey] = useState<string | null>(null);
+  if (seenLoadKey !== loadKey) {
+    setSeenLoadKey(loadKey);
     setLoading(unitId !== '');
     if (unitId) setError(null);
   }
