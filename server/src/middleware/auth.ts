@@ -4,6 +4,7 @@ import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
 import { accessFromMembership } from '@/features/tenantAccess/public';
+import { rejectForeignOrigin } from './originGuard';
 import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
 /**
@@ -78,6 +79,11 @@ function isPublic(pathname: string, method: string): boolean {
   );
 }
 
+/** As rotas que abrem sessão sem ter uma. */
+function isSessionEntry(pathname: string, method: string): boolean {
+  return routedMethod(method) === 'POST' && (pathname === '/api/auth/login' || pathname === '/api/auth/register');
+}
+
 function isAdminOnly(pathname: string, method: string): boolean {
   // Folded for the same reason as isPublic: without it, `HEAD /api/users` skipped this gate
   // entirely and the ADMIN-only handler ran for a USER token (200, with content-length as an
@@ -103,15 +109,21 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   const rawPath = req.path.replace(/\/+$/, '') || '/';
   const pathname = normalizeForMatch(req.path);
 
+  // Entrar e cadastrar gravam o cookie de sessão: de outro endereço, não passam. Sem `Origin` é cliente que não é
+  // navegador. Aqui, antes da rota, a recusa não consome o limite de tentativas do login.
+  if (isSessionEntry(pathname, method) && rejectForeignOrigin(req, res, pathname, { originRequired: false })) return;
+
   if (!isApiPath(pathname) || isPublic(pathname, method)) {
     return next();
   }
 
-  const token = getAuthToken(req)?.token;
-  if (!token) {
+  const credential = getAuthToken(req);
+  if (!credential) {
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Authentication required' });
     return;
   }
+  const { token, transport } = credential;
+  const fromCookie = transport !== 'bearer';
 
   try {
     const payload = verifyToken(token);
@@ -152,6 +164,8 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // Nó OBS, item 3: every later log line carries the user id. Only the id — never email or name.
     const ctx = requestContext.get();
     if (ctx) ctx.userId = req.headers['x-user-id'];
+    // Escrita com a sessão no cookie só vale se saiu da tela: o navegador manda o cookie sozinho, o `Origin` não mente.
+    if (fromCookie && rejectForeignOrigin(req, res, pathname, { originRequired: true })) return;
     req.headers['x-user-role'] = String(payload.role || '');
     if (payload.email) req.headers['x-user-email'] = String(payload.email);
     if (payload.name) req.headers['x-user-name'] = String(payload.name);
