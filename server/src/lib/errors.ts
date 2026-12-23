@@ -249,6 +249,21 @@ export class StockShortageError extends ConflictError {
 }
 
 /**
+ * BE-INCR-ESTOQUE-COM-VALOR EV-3: a sale moved products whose valued stock does not cover the quantity, so the CMV
+ * cannot be booked. Stays a 400 like the "estoque insuficiente" it replaces; the reconcile files it as `STOCK_NOT_VALUED`.
+ */
+export class StockNotValuedError extends ValidationError {
+  public readonly productRefs: string[];
+
+  constructor(products: Array<{ productRef: string; description?: string | null; missingQty: number }>) {
+    const nomes = products.map((p) => `${p.description || p.productRef} (faltam ${p.missingQty} un.)`).join(', ');
+    super(`Estoque sem valor para calcular o custo da venda: ${nomes}.`, null, 'STOCK_NOT_VALUED');
+    this.productRefs = products.map((p) => p.productRef);
+    Object.setPrototypeOf(this, StockNotValuedError.prototype);
+  }
+}
+
+/**
  * BE-INCR-MIT-EXPORT (nó X9, BRIEF itens 4–5; ADR-INCR-DCTFWEB-MIT D7): o PA não tem o que exportar no MIT — sem
  * apuração confirmada, só débitos zero, ou forma ainda não suportada. 422 com código próprio (lacuna do PR-1 decidida
  * pelo dono em 06/10: classe nova, não ValidationError 400). A mensagem diz qual dos casos.

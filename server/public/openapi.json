@@ -8148,7 +8148,8 @@
                 "RECEIPT_REVERSAL_INVARIANT_VIOLATED",
                 "IMPOSTO_JA_RECOLHIDO",
                 "JCP_JA_PAGO",
-                "CANCEL_REDRIVE_FAILED"
+                "CANCEL_REDRIVE_FAILED",
+                "STOCK_NOT_VALUED"
               ]
             }
           },

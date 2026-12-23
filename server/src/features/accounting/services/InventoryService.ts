@@ -1,4 +1,4 @@
-import { ConflictError, ForbiddenError, NotFoundError, StockShortageError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, StockNotValuedError, StockShortageError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
@@ -282,6 +282,8 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
    * movement and reuses its cents WITHOUT a second decrement — even a PARTIAL replay (some lines
    * applied before a crash) completes cleanly. Lines are aggregated by productRef first so a
    * multi-line same-product sale yields ONE movement per item (the @@unique is per item×sale).
+   *
+   * Every product without enough valued stock is named in one `StockNotValuedError`, thrown before the first write (EV-3).
    */
   async recordSaleCogs(
     scope: AccountingScope,
@@ -296,10 +298,13 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
 
     return this.inventoryRepo.runTransaction(async (tx) => {
       let totalCogsCents = 0;
+      const toBook: Array<{ item: InventoryItem; qty: number }> = [];
+      const notValued: Array<{ productRef: string; description?: string | null; missingQty: number }> = [];
       for (const [productRef, qty] of perProduct) {
         const item = await this.inventoryRepo.findByProductRef(scope, productRef, tx);
         if (!item) {
-          throw new ValidationError(`Estoque insuficiente: produto '${productRef}' não tem estoque valorado.`);
+          notValued.push({ productRef, missingQty: qty });
+          continue;
         }
 
         const existing = await this.inventoryRepo.findMovementBySource(
@@ -313,9 +318,15 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
           continue;
         }
 
-        if (item.qtyOnHand < qty || item.qtyOnHand <= 0) {
-          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || productRef}'.`);
+        if (item.qtyOnHand < qty) {
+          notValued.push({ productRef, description: item.description, missingQty: qty - item.qtyOnHand });
+          continue;
         }
+        toBook.push({ item, qty });
+      }
+      if (notValued.length > 0) throw new StockNotValuedError(notValued);
+
+      for (const { item, qty } of toBook) {
         // Moving average derived in-tx; residue absorbed (D6). Never a persisted per-unit float.
         // Onda 2.3: em BigInt (HALF_UP), não `Math.round(float)` — total × qty passa de 2^53 com totais e saldos altos.
         // `qtyOnHand`/`qty` são Int (fração fora do MVP; `assertQty`), então não há fração a converter aqui.
@@ -325,7 +336,7 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
         // concurrent baixa that drained the SKU) gets 0 and is rejected — qtyOnHand never negative.
         const won = await this.inventoryRepo.decrementForCogs(scope, item.id, qty, valueDelta, tx);
         if (won !== 1) {
-          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || productRef}'.`);
+          throw new ValidationError(`Estoque insuficiente para o produto '${item.description || item.productRef}'.`);
         }
 
         await this.inventoryRepo.createMovement(
