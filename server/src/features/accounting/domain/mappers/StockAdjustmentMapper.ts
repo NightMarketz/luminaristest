@@ -25,9 +25,11 @@ export interface StockAdjustmentEntryData {
  * already debits the stock), an uncovered is this entry again (the balance that covered the stock was reversed).
  */
 export class StockAdjustmentMapper {
+  /** `automaticWriter`, as in the other subledgers: a month closed and reopened gets the automatic reason (ITG 2000, item 36). */
   public map(adjustment: StockAdjustmentEntryData): PostEntryInput {
     const { id, unitId, occurredOn, postCents } = adjustment;
     return {
+      automaticWriter: true,
       unitId,
       date: occurredOn,
       description: `Ajuste de estoque ${id}`,
@@ -37,7 +39,6 @@ export class StockAdjustmentMapper {
     };
   }
 
-  /** `automaticWriter`: nobody types a reason for it, so a month closed and reopened gets the automatic one (ITG 2000, item 36). */
   public mapGuard(unitId: string, { adjustmentId, sourceType, sourceId, cents, date }: Extract<CoverageStep, { action: 'post' }>): PostEntryInput {
     const overlap = sourceType === INVENTORY_OPENING_OVERLAP_SOURCE_TYPE;
     const [debit, credit] = overlap ? [SALDOS_ABERTURA_A_CLASSIFICAR_CODE, ESTOQUES_CODE] : [ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE];
