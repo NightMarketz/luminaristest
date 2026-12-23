@@ -25,6 +25,7 @@ import { AccountingPeriodNotOpenError, ForbiddenError, MaxCentsExceededError, No
 import { CANONICAL_ACCOUNTS } from '../../fixtures/ChartOfAccountsFixture';
 import { ecdChartStructureRule } from '../../paises/br/adapters/EcdChartStructureRule';
 import { MAX_CENTS } from '../../models/money';
+import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE, INVENTORY_OPENING_UNCOVERED_SOURCE_TYPE } from '../../models/Inventory.model';
 import logger from '../../../../lib/logger';
 import type { AccountingScope } from '../../models/AccountingScope';
 
@@ -400,7 +401,7 @@ describe('PostingService', () => {
 
     describe('lacuna 6449: lançamento de subrazão (ar.* / ap.*) só o dono do título estorna', () => {
       const SUBRAZAO = ['ar.receivable', 'ar.receipt', 'ap.payable', 'ap.payment', 'ap.withholding'];
-      const ESTOQUE = ['inventory.adjustment', 'inventory.opening_overlap', 'inventory.opening_uncovered'];
+      const ESTOQUE = [INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE, INVENTORY_OPENING_UNCOVERED_SOURCE_TYPE];
 
       it.each(ESTOQUE)('EV-10: %s é do ajuste de estoque; pela rota comum, 409 SUBLEDGER_OWNED_ENTRY com o caminho certo, sem escrever', async (sourceType) => {
         const { svc, journalEntryRepo } = buildService({

@@ -33,15 +33,12 @@ export const INVENTORY_COGS_SOURCE_TYPE = 'sale.cogs';
 export const INVENTORY_INBOUND_SOURCE_TYPE = 'inventory.inbound';
 /** Stock adjustment document (ADR-INCR-INVENTORY-AJUSTE D8): `sourceId` = the adjustment id (`<id>:reversal` on its estorno). */
 export const INVENTORY_ADJUSTMENT_SOURCE_TYPE = 'inventory.adjustment';
-/** Compensation entries of an adjustment, in both directions of the imported opening balance (EV-16, PR-3b). */
+/**
+ * Compensation entries of an adjustment, in both directions of the imported opening balance (EV-16, PR-3b). Like the adjustment's own
+ * entry, only its reversal undoes them: `PostingService.reverseEntry` refuses the three by name (EV-10).
+ */
 export const INVENTORY_OPENING_OVERLAP_SOURCE_TYPE = 'inventory.opening_overlap';
 export const INVENTORY_OPENING_UNCOVERED_SOURCE_TYPE = 'inventory.opening_uncovered';
-/** Ledger entries that belong to the stock adjustment document: only its own reversal undoes them (EV-10). */
-export const ADJUSTMENT_OWNED_ENTRY_SOURCE_TYPES: readonly string[] = [
-  INVENTORY_ADJUSTMENT_SOURCE_TYPE,
-  INVENTORY_OPENING_OVERLAP_SOURCE_TYPE,
-  INVENTORY_OPENING_UNCOVERED_SOURCE_TYPE,
-];
 
 /** One received SKU of a multi-item purchase (the shape `PayableService` drives `receiveStock` with). */
 export interface InventoryReceiptLine {
