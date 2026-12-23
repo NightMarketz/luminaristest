@@ -34,7 +34,7 @@
   autorização cobre este BRIEF, o PRE-ADR e a nota (só docs). Forks ratificados em 12/12/2026.
 - **Executa:** dono, chat, 17/12/2026 (~17:46), relatado pelo Maestro: "1 a 3 e 5 como recomendado; 4: o pacote inteiro de usuários e
   permissões". O item 4 perguntava o alcance do `executa`: vale UT-1 a UT-5 e a PR-PERM-NFCE (§5). Não autoriza merge nem
-  deploy. O `FE-INCR-NFCE-brief.md` (emenda fora da `main`, §14) registra um ok de 16/12/2026 para o mesmo alcance:
+  deploy. O [`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md) (§14) registra um ok de 16/12/2026 para o mesmo alcance:
   "autorizo criar login de funcionario". Os dois ficam citados.
 - **Insumos:** PRE-ADR acima (fatos U1..U18); `PRE-ADR-ACCOUNTANT-GOVERNANCE.md` (precedente `AccountantAssignment`);
   `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica); BRIEF de MODULOS-DE-PARCEIROS (`docs/accounting/modulos-de-parceiros/e7.md`, #1597: item 63;
@@ -553,8 +553,8 @@ entrega; sem PR em cima de PR. A sessão que implementa fecha com handoff ao fim
 Total: 11 PRs, ≈ 119 arquivos e ≈ 7 000 linhas, sem contar a PR-PERM-NFCE.
 
 **PR-PERM-NFCE (entre UT-3.1 e UT-3.2; `executa` de 17/12/2026).** Permissões da NFC-e que a UT-3.1 não cobre, para separar
-dono e caixa (fork F-BAL-14, opção b, ratificado em 16/12/2026). A definição (itens, write-set e testes) está na emenda do
-`FE-INCR-NFCE-brief.md`, que **ainda não está na `main`**: o código desta fatia só começa depois que a emenda entrar.
+dono e caixa (fork F-BAL-14, opção b, ratificado em 16/12/2026). A definição (itens, write-set e testes) está no §6.1 da
+[`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md).
 
 **Gates por PR:** `cd server && npx tsc --noEmit`; `cd my-app && npx tsc --noEmit`; `npm run check:arch` (feature
 `tenantAccess` com `public/`; regra I6 continua zero); jest com escopo (`npx jest <caminho> --selectProjects unit`;
@@ -571,7 +571,7 @@ de produção do `my-app` em tela com `withAuth`; `prisma migrate` com prólogo 
 - UT-2.2 · antes de UT-3.2 e UT-4.1 · nenhuma família com dado abre antes de o desligamento funcionar.
 - UT-3.1 · antes de UT-3.2 · abrir família sem a policy por capacidade daria ao membro tudo que o `!!actorUserId` dá.
 - UT-3.1 · antes da PR-PERM-NFCE, e a PR-PERM-NFCE antes de UT-3.2 · as famílias de venda e nota só abrem ao membro com a
-  permissão da NFC-e separada. Depende também da emenda do `FE-INCR-NFCE-brief.md` na `main`.
+  permissão da NFC-e separada. Depende também da [`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md) na `main`.
 - UT-4.1 · antes de UT-4.2 e UT-4.3 · CRM, visões e atividade leem a posse e a concessão do DT.
 - UT-2.2 e UT-4.1 · antes de UT-5.1/UT-5.2 · o FE lê `/tenant/me` e as concessões.
 - [[GOV-CONTADOR]] (PRs que tocam `AccountingScopeResolver`/`AccountantAssignmentService`) · antes de UT-3.1 · os dois
