@@ -126,6 +126,7 @@
     "entry.source_recorded": "{\"externalRef\":\"valor:externalRef\",\"journalEntryId\":\"valor:journalEntryId\",\"sourceDocumentId\":\"valor:sourceDocumentId\",\"sourceType\":\"valor:sourceType\"}",
     "entry.source_retired": "{\"motivoCodigo\":\"valor:motivoCodigo\",\"sourceDocumentId\":\"valor:sourceDocumentId\",\"sourceType\":\"valor:sourceType\"}",
     "entry.submitted": "{\"contentHash\":\"valor:contentHash\",\"version\":\"valor:version\"}",
+    "fiscal.tax_obligation.input_informed": "{\"fields\":\"valor:fields\",\"inputSha256\":\"valor:inputSha256\",\"obligation\":\"valor:obligation\",\"occurrenceId\":\"valor:occurrenceId\",\"period\":\"valor:period\"}",
     "fiscal.tax_obligation.marked": "{\"from\":\"valor:from\",\"obligation\":\"valor:obligation\",\"occurrenceId\":\"valor:occurrenceId\",\"period\":\"valor:period\",\"receipt\":\"valor:receipt\",\"to\":\"valor:to\"}",
     "fiscal.tax_obligation.unmarked": "{\"from\":\"valor:from\",\"obligation\":\"valor:obligation\",\"occurrenceId\":\"valor:occurrenceId\",\"period\":\"valor:period\",\"to\":\"valor:to\"}",
     "fiscal_certificate.removed": "{\"fingerprintSha256\":\"valor:fingerprintSha256\",\"notAfter\":\"valor:notAfter\",\"unitId\":\"valor:unitId\"}",

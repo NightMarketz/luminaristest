@@ -261,7 +261,11 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await informar(ecd.id, {})).body.code).toBe('TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
     expect(await ocorrencia(dono, 'PIS', '2026-11')).toEqual(pis);
 
-    expect((await informar(pis.id, retencao)).status).toBe(200);
+    const gravada = await informar(pis.id, retencao);
+    expect([gravada.status, gravada.body.data.informedInput]).toEqual([200, expect.objectContaining(retencao)]);
+    // L-20261223-152726-87e9: a trilha diz quem informou e quais campos, sem os valores.
+    const trilha = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'fiscal.tax_obligation.input_informed' } });
+    expect(trilha.map((e) => [e.actorUserId, JSON.parse(e.payload)])).toEqual([[dono.id, { occurrenceId: pis.id, obligation: 'PIS', period: '2026-11', fields: Object.keys(gravada.body.data.informedInput).sort().join(','), inputSha256: expect.stringMatching(/^[0-9a-f]{64}$/) }]]);
     const guardada = await ocorrencia(dono, 'PIS', '2026-11');
     expect(guardada.informedInput).toMatchObject(retencao);
     expect(guardada.informedInput).not.toHaveProperty('unitId');

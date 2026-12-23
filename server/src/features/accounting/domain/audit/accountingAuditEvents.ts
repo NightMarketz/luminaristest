@@ -175,6 +175,8 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
   // CICLO-FISCAL PR-2 (item 14) — a marcação humana de uma obrigação; `receipt` é texto livre (mascarado).
   'fiscal.tax_obligation.marked': { keys: ['occurrenceId', 'obligation', 'period', 'from', 'to', 'receipt'], freeText: ['receipt'] },
   'fiscal.tax_obligation.unmarked': { keys: ['occurrenceId', 'obligation', 'period', 'from', 'to'] },
+  // L-20261223-152726-87e9 — a entrada informada: nomes dos campos e sha256, nunca os valores.
+  'fiscal.tax_obligation.input_informed': { keys: ['occurrenceId', 'obligation', 'period', 'fields', 'inputSha256'] },
   // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7, item 22) — só ids, enum e centavos como string; sem PII. O documento
   // da dedução (texto livre) e a memória ficam FORA do evento.
   'tax.assessment.confirmed': { keys: ['assessmentId', 'tributo', 'periodo', 'anoCalendario', 'aPagarCents', 'devidoCents', 'tabelaVersao',

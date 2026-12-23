@@ -4330,6 +4330,20 @@
         },
         "marked": {
           "type": "boolean"
+        },
+        "informedInput": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -4347,7 +4361,8 @@
         "sourceType",
         "sourceId",
         "notice",
-        "marked"
+        "marked",
+        "informedInput"
       ],
       "additionalProperties": false
     },

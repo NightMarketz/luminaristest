@@ -281,6 +281,14 @@ export class ComplianceCycleService {
     const family = (await this.deps.repo.findByYear(scope.ownerUserId, row.fiscalYear)).filter((r) => handler.obligations.includes(r.obligation) && r.period === row.period && (reevaluated(r) || r.markedById !== null));
     await this.deps.repo.runTransaction(async (tx) => {
       for (const sibling of family) await this.deps.repo.refresh(scope.ownerUserId, sibling, { informedInput }, tx);
+      // A trilha diz quais campos vieram e o hash do conteúdo; os valores ficam na ocorrência.
+      await this.deps.audit.append(tx, scope, {
+        actorUserId: scope.actorUserId,
+        eventType: 'fiscal.tax_obligation.input_informed',
+        targetType: 'tax_obligation_occurrence',
+        targetId: row.id,
+        payload: { occurrenceId: row.id, obligation: row.obligation, period: row.period, fields: Object.keys(informedInput).sort().join(','), inputSha256: createHash('sha256').update(JSON.stringify(informedInput)).digest('hex') },
+      });
     });
     return (await this.views(scope, [await this.find(scope, id)]))[0];
   }
@@ -799,5 +807,6 @@ function toView(row: TaxObligationOccurrence, today: string, businessDaysToDue: 
     sourceId,
     notice,
     marked: row.markedById !== null,
+    informedInput: row.informedInput,
   });
 }

@@ -60,6 +60,9 @@ sourceType: (string | null)
 sourceId: (string | null)
 notice: (string | null)
 marked: boolean
+informedInput: ({
+[k: string]: unknown
+} | null)
 }
 export interface TaxObligationScopeInput {
 unitId: string

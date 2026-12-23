@@ -48,6 +48,7 @@ export const TaxObligationViewSchema = z
     sourceId: z.string().nullable(),
     notice: z.string().nullable(),
     marked: z.boolean(), // uma pessoa a marcou, e pode desfazer
+    informedInput: z.record(z.string(), z.unknown()).nullable(), // o que a pessoa informou para o cálculo
   })
   .strict();
 export type TaxObligationView = z.infer<typeof TaxObligationViewSchema>;
