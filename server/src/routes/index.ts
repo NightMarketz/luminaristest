@@ -33,6 +33,7 @@ import proposalsRoutes from './proposals';
 import packageBalanceRoutes from './packageBalances';
 import schedulingRoutes from './scheduling';
 import packageAcceptanceRoutes from './packageAcceptances';
+import productCatalogRoutes from './productCatalog';
 import reconcilePendingRoutes from './reconcilePending';
 import bankSettlementRoutes from './bankSettlements';
 import lalurRoutes from './lalur';
@@ -102,6 +103,7 @@ router.use('/proposals', proposalsRoutes); // BE-INCR-TEAMMATES PR-7 — caixa �
 router.use('/package-balances', packageBalanceRoutes);
 router.use('/scheduling', schedulingRoutes);
 router.use('/package-acceptances', packageAcceptanceRoutes);
+router.use('/product-catalog', productCatalogRoutes);
 router.use('/reconcile-pending', reconcilePendingRoutes);
 router.use('/bank-settlements', bankSettlementRoutes); // BE-INCR-BANK-SETTLEMENT (nó F7)
 router.use('/lalur', lalurRoutes);

@@ -1893,6 +1893,26 @@
                   "unique": true
                 },
                 {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -5330,6 +5350,26 @@
                   "unique": true
                 },
                 {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -8627,6 +8667,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
@@ -11947,6 +12007,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
@@ -15270,6 +15350,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
@@ -18842,6 +18942,26 @@
                   "unique": true
                 },
                 {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -22287,6 +22407,26 @@
                   "unique": true
                 },
                 {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -25592,6 +25732,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
@@ -28920,6 +29080,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
@@ -32251,6 +32431,26 @@
                   "required": false,
                   "type": "string",
                   "unique": true
+                },
+                {
+                  "format": "custom",
+                  "label": "Barcode",
+                  "name": "barcode",
+                  "regex": "^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$",
+                  "required": false,
+                  "type": "string",
+                  "unique": true
+                },
+                {
+                  "defaultValue": "UN",
+                  "label": "Unit of Measure",
+                  "name": "unitOfMeasure",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 6,
+                    "minLength": 1
+                  }
                 },
                 {
                   "label": "Category",
