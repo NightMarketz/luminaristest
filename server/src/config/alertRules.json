@@ -247,6 +247,18 @@
       "trigger": "Exceção na passada que marca EXPIRED as propostas PENDING com expiresAt vencido.",
       "expectedAction": "Inspecionar logs job.failed de proposal_expiry e disponibilidade do banco SQLite. Proposta vencida não executa mesmo com o job parado: confirmar responde 409.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-019",
+      "source": "platform_mail",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/EmailDeliveryScheduler.ts"],
+      "trigger": "Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu.",
+      "expectedAction": "Inspecionar logs job.failed de email_delivery e disponibilidade do banco SQLite. Mensagem da fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo.",
+      "autoHealEligible": false
     }
   ]
 }
