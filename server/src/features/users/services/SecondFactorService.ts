@@ -1,0 +1,345 @@
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import type { Prisma } from 'generated/prisma';
+import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { drawPositions, generatePhrase, hashPhrase } from '../../../lib/recoveryPhrase';
+import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
+import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
+import type { UserContext } from '../../../types/UserContext';
+import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { ACCOUNT_SECURITY_UNIT_ID } from '../models/RecoveryContact.model';
+import {
+  ATTEMPT_WINDOW_MS,
+  AUTH_TOTP_KEYRING,
+  ConfirmWordsSchema,
+  MAX_ATTEMPTS,
+  PENDING_TTL_MS,
+  SECOND_FACTOR_DISABLED,
+  SECOND_FACTOR_ENABLED,
+  SECOND_FACTOR_PHRASE_CHANGED,
+  SecondFactorLockedError,
+  TOTP_ISSUER,
+  TotpCodeSchema,
+  type ConfirmWords,
+  type IUserSecondFactor,
+  type PendingRecovery,
+  type PhraseOnce,
+  type SecondFactorSetup,
+  type SecondFactorStatus,
+} from '../models/SecondFactor.model';
+import type { IUserPolicy } from '../policies/IUserPolicy';
+import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
+import type { IUserRepository } from '../repositories/IUserRepository';
+import type { IRecoveryAuditPort, RecoveryContactService } from './RecoveryContactService';
+
+type Tx = Prisma.TransactionClient;
+
+const phraseAad = (factorId: string) => `${factorId}:frase`;
+const fail = (code: string, message: string) => new AppError(message, 400, code);
+const invalidCode = () => fail('SECOND_FACTOR_INVALID', 'Código inválido.');
+const notEnabled = () => new ConflictError('O segundo fator não está ligado.', 'SECOND_FACTOR_NOT_ENABLED');
+const alreadyEnabled = () => new ConflictError('O segundo fator já está ligado.', 'SECOND_FACTOR_ALREADY_ENABLED');
+const setupExpired = () => new ConflictError('O cadastro expirou: comece de novo.', 'SECOND_FACTOR_SETUP_EXPIRED');
+const phraseExpired = () => new ConflictError('A frase nova expirou: gere outra.', 'RECOVERY_PHRASE_EXPIRED');
+
+/**
+ * Ciclo de vida do segundo fator (BRIEF itens 7 a 12). Age só sobre a conta de quem chama.
+ *
+ * Contagem (item 9): `countAttempt` é uma escrita própria, fora da transação do efeito e antes de qualquer conferência,
+ * para a tentativa errada continuar contada depois do rollback. O acerto zera a conta.
+ */
+export class SecondFactorService {
+  constructor(
+    private readonly repo: ISecondFactorRepository,
+    private readonly users: IUserRepository,
+    private readonly policy: IUserPolicy,
+    private readonly recoveryContact: RecoveryContactService,
+    private readonly audit: IRecoveryAuditPort,
+  ) {}
+
+  public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
+    this.authorize(actor);
+    const keyring = this.keyring(); // antes de qualquer escrita: sem chave, nada é gravado
+    await this.checkPassword(actor, currentPassword);
+    const isMember = actor.actorKind === 'MEMBER';
+    if (isMember && phone !== undefined) {
+      throw fail('PHONE_NOT_ALLOWED', 'Conta de funcionário não tem telefone de recuperação.');
+    }
+
+    const secret = generateSecret();
+    const words = generatePhrase();
+    const positions = drawPositions();
+
+    await this.repo.runTransaction(async (tx) => {
+      await this.repo.touchActive(actor.userId, tx);
+      const row = await this.repo.findActive(actor.userId, tx);
+      if (row?.enabledAt) throw alreadyEnabled();
+
+      if (!isMember) {
+        const stored = await this.recoveryContact.read(actor.userId, tx);
+        if (phone !== undefined) await this.recoveryContact.set(actor.userId, phone, tx);
+        else if (!stored) throw fail('PHONE_REQUIRED', 'Informe o telefone de recuperação.');
+      }
+
+      const id = row?.id ?? randomUUID();
+      const sealed = seal(secret, id, keyring);
+      const data = {
+        secret: new Uint8Array(sealed.blob),
+        keyVersion: sealed.keyVersion,
+        ...this.pending(id, words, positions, keyring),
+      };
+      if (!row) await this.repo.createPending({ id, userId: actor.userId, ...data }, tx);
+      else if (!(await this.repo.replacePending(id, data, tx))) throw alreadyEnabled();
+    });
+
+    return {
+      secret,
+      otpauthUri: otpauthUri(TOTP_ISSUER, actor.username, secret),
+      recoveryPhrase: words,
+      confirmPositions: positions,
+    };
+  }
+
+  /** Liga o fator. Devolve a versão nova do token para a rota reemitir a sessão deste aparelho. */
+  public async confirm(
+    actor: UserContext,
+    code: string,
+    words: ConfirmWords,
+  ): Promise<{ enabledAt: string; tokenVersion: number }> {
+    this.authorize(actor);
+    this.parseCode(code);
+    this.parseWords(words);
+    const keyring = this.keyring();
+
+    const row = await this.repo.findActive(actor.userId);
+    if (row?.enabledAt) throw alreadyEnabled();
+    if (!row || !(await this.hasFreshPhrase(row))) throw setupExpired();
+    if (actor.actorKind === 'OWNER' && !(await this.recoveryContact.read(actor.userId))) {
+      throw new ConflictError('Não há telefone de recuperação cadastrado.', 'PHONE_NOT_SET');
+    }
+
+    await this.countAttempt(row.id);
+    const pendingHash = this.checkWords(row, words, keyring);
+    const counter = this.matchCode(row, code, keyring);
+    const now = new Date();
+
+    const tokenVersion = await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.enable(row.id, { pendingHash, counter, now }, tx))) throw setupExpired();
+      await this.repo.resetAttempts(row.id, tx);
+      const version = await this.users.incrementTokenVersion(actor.userId, tx);
+      await this.record(tx, actor, SECOND_FACTOR_ENABLED);
+      return version;
+    });
+    return { enabledAt: now.toISOString(), tokenVersion };
+  }
+
+  /** Desliga: segredo e resumo apagados, outras sessões caem. O telefone de recuperação fica (escolha 18). */
+  public async disable(actor: UserContext, currentPassword: string): Promise<{ tokenVersion: number }> {
+    this.authorize(actor);
+    await this.checkPassword(actor, currentPassword);
+    const row = await this.enabledRow(actor);
+
+    const tokenVersion = await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
+      const version = await this.users.incrementTokenVersion(actor.userId, tx);
+      await this.record(tx, actor, SECOND_FACTOR_DISABLED);
+      return version;
+    });
+    return { tokenVersion };
+  }
+
+  /** Frase nova pendente; a antiga segue valendo até `confirmPhraseChange`. */
+  public async startPhraseChange(actor: UserContext, currentPassword: string, code: string): Promise<PhraseOnce> {
+    this.authorize(actor);
+    this.parseCode(code);
+    const keyring = this.keyring();
+    const row = await this.enabledRow(actor);
+
+    await this.countAttempt(row.id);
+    await this.checkPassword(actor, currentPassword);
+    const counter = this.matchCode(row, code, keyring);
+    const words = generatePhrase();
+    const positions = drawPositions();
+
+    await this.repo.runTransaction(async (tx) => {
+      await this.consume(row.id, counter, tx);
+      if (!(await this.repo.setPendingRecovery(row.id, this.pending(row.id, words, positions, keyring), tx))) {
+        throw notEnabled();
+      }
+    });
+    return { recoveryPhrase: words, confirmPositions: positions };
+  }
+
+  public async confirmPhraseChange(actor: UserContext, words: ConfirmWords): Promise<void> {
+    this.authorize(actor);
+    this.parseWords(words);
+    const keyring = this.keyring();
+    const row = await this.enabledRow(actor);
+    if (!(await this.hasFreshPhrase(row))) throw phraseExpired();
+
+    await this.countAttempt(row.id);
+    const pendingHash = this.checkWords(row, words, keyring);
+
+    await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.promotePendingRecovery(row.id, pendingHash, new Date(), tx))) throw phraseExpired();
+      await this.repo.resetAttempts(row.id, tx);
+      await this.record(tx, actor, SECOND_FACTOR_PHRASE_CHANGED);
+    });
+  }
+
+  /** `proof` é o código quando o fator está ligado e a senha atual quando não está (item 11a). */
+  public async changePhone(actor: UserContext, phone: string, proof: string): Promise<void> {
+    this.authorize(actor);
+    const row = await this.repo.findActive(actor.userId);
+
+    if (!row?.enabledAt) {
+      await this.checkPassword(actor, proof);
+      await this.recoveryContact.change(actor.userId, phone);
+      return;
+    }
+
+    this.parseCode(proof);
+    const keyring = this.keyring();
+    await this.countAttempt(row.id);
+    const counter = this.matchCode(row, proof, keyring);
+    try {
+      await this.repo.runTransaction(async (tx) => {
+        await this.consume(row.id, counter, tx);
+        await this.recoveryContact.change(actor.userId, phone, tx);
+      });
+    } catch (error) {
+      // O código estava certo e não foi gasto (rollback); a recusa é do número, então a contagem zera.
+      if (error instanceof AppError && error.errorCode.startsWith('PHONE_')) await this.repo.resetAttempts(row.id);
+      throw error;
+    }
+  }
+
+  /** Nunca devolve segredo nem frase. */
+  public async status(actor: UserContext): Promise<SecondFactorStatus> {
+    this.authorize(actor);
+    const row = await this.repo.findActive(actor.userId);
+    const enabled = Boolean(row?.enabledAt);
+    const pending = row ? await this.hasFreshPhrase(row) : false;
+    const contact = actor.actorKind === 'OWNER' ? await this.recoveryContact.read(actor.userId) : null;
+    return {
+      enabled,
+      enabledAt: row?.enabledAt?.toISOString() ?? null,
+      recoveryPhraseCreatedAt: row?.recoveryCreatedAt?.toISOString() ?? null,
+      setupPending: !enabled && pending,
+      phoneLast4: contact ? contact.phone.slice(-4) : null,
+    };
+  }
+
+  /**
+   * Conta uma conferência de código ou de frase ANTES de conferir (item 9). Duas escritas condicionais atômicas: uma
+   * rajada em paralelo nunca confere mais que `MAX_ATTEMPTS`. Refazer o `start` não zera: a linha é a mesma.
+   */
+  public async countAttempt(factorId: string): Promise<void> {
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
+    if (await this.repo.restartAttemptWindow(factorId, now, cutoff)) return;
+    if (await this.repo.addAttempt(factorId, MAX_ATTEMPTS)) return;
+    throw new SecondFactorLockedError(await this.retryAfterSeconds(factorId, now));
+  }
+
+  private async retryAfterSeconds(factorId: string, now: Date): Promise<number> {
+    const since = await this.repo.findFailedSince(factorId);
+    const left = since ? since.getTime() + ATTEMPT_WINDOW_MS - now.getTime() : ATTEMPT_WINDOW_MS;
+    return Math.max(1, Math.ceil(left / 1000));
+  }
+
+  private authorize(actor: UserContext): void {
+    if (!this.policy.canManageOwnSecondFactor(actor, actor?.userId)) {
+      throw new ForbiddenError('You are not authorized to manage this second factor');
+    }
+  }
+
+  private keyring(): Keyring {
+    return loadKeyring(process.env, AUTH_TOTP_KEYRING);
+  }
+
+  /** 400, não 401: a sessão é válida (escolha 14). O limite de senha errada é da rota (escolha 15 b). */
+  private async checkPassword(actor: UserContext, password: string): Promise<void> {
+    const hash = await this.users.getPasswordHash(actor.userId);
+    if (!hash || !password || !(await bcrypt.compare(password, hash))) {
+      throw fail('CURRENT_PASSWORD_INVALID', 'A senha atual está incorreta.');
+    }
+  }
+
+  private parseCode(code: string): void {
+    if (!TotpCodeSchema.safeParse(code).success) throw invalidCode();
+  }
+
+  private parseWords(words: ConfirmWords): void {
+    if (!ConfirmWordsSchema.safeParse(words).success) {
+      throw new ValidationError('Informe as 3 palavras pedidas.', null);
+    }
+  }
+
+  private async enabledRow(actor: UserContext): Promise<IUserSecondFactor> {
+    const row = await this.repo.findActive(actor.userId);
+    if (!row?.enabledAt) throw notEnabled();
+    return row;
+  }
+
+  /** A frase pendente vale 900 s; vencida, a cifra é apagada assim que alguém passa por aqui. */
+  private async hasFreshPhrase(row: IUserSecondFactor): Promise<boolean> {
+    if (!row.pendingRecoveryAt || !row.pendingRecoveryHash) return false;
+    if (Date.now() - row.pendingRecoveryAt.getTime() <= PENDING_TTL_MS) return true;
+    await this.repo.clearPendingRecovery(row.id, row.pendingRecoveryHash);
+    return false;
+  }
+
+  private pending(factorId: string, words: string[], positions: number[], keyring: Keyring): PendingRecovery {
+    const sealed = seal(words.join(' '), phraseAad(factorId), keyring);
+    return {
+      pendingRecovery: new Uint8Array(sealed.blob),
+      pendingRecoveryKeyVersion: sealed.keyVersion,
+      pendingRecoveryHash: hashPhrase(words),
+      pendingPositions: positions.join(','),
+      pendingRecoveryAt: new Date(),
+    };
+  }
+
+  /** Confere as 3 posições pedidas; devolve o resumo da frase conferida. */
+  private checkWords(row: IUserSecondFactor, words: ConfirmWords, keyring: Keyring): string {
+    const phrase = open(row.pendingRecovery!, phraseAad(row.id), row.pendingRecoveryKeyVersion!, keyring).split(' ');
+    const asked = row.pendingPositions!.split(',').map(Number);
+    const given = new Map(words.map((w) => [w.position, w.word.normalize('NFKD').replace(/\p{M}/gu, '').trim().toLowerCase()]));
+    if (given.size !== asked.length || !asked.every((p) => given.get(p) === phrase[p - 1])) {
+      throw fail('RECOVERY_PHRASE_MISMATCH', 'As palavras não conferem com a frase.');
+    }
+    return row.pendingRecoveryHash!;
+  }
+
+  /** Só confere; quem grava o contador aceito é `consumeCounter`, dentro da transação do efeito. */
+  private matchCode(row: IUserSecondFactor, code: string, keyring: Keyring): number {
+    const counter = matchCounter(open(row.secret, row.id, row.keyVersion, keyring), code, new Date());
+    if (counter === null || (row.lastCounter !== null && counter <= row.lastCounter)) throw invalidCode();
+    return counter;
+  }
+
+  private async consume(factorId: string, counter: number, tx: Tx): Promise<void> {
+    if (!(await this.repo.consumeCounter(factorId, counter, tx))) throw invalidCode();
+    await this.repo.resetAttempts(factorId, tx);
+  }
+
+  /** Trilha só com o id da conta, no escopo do dono dos dados (escolha 12). */
+  private record(tx: Tx, actor: UserContext, eventType: string): Promise<void> {
+    const scope: AccountingScope = {
+      ownerUserId: actor.tenantUserId,
+      actorUserId: actor.userId,
+      unitId: ACCOUNT_SECURITY_UNIT_ID,
+      ledgerCode: 'DEFAULT',
+      baseCurrencyCode: 'BRL',
+      timeZone: 'America/Sao_Paulo',
+    };
+    return this.audit.append(tx, scope, {
+      actorUserId: actor.userId,
+      eventType,
+      targetType: 'user',
+      targetId: actor.userId,
+      payload: { userId: actor.userId },
+    });
+  }
+}
