@@ -32,6 +32,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | P1 | o centro (`features/<d>/` fora de `paises/`) não importa `features/*/paises/**`, salvo o escopo nomeado `LEGADO_BR` (ADR-PAIS-NA-BORDA §3.1). Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
 | P2 | `features/*/paises/<cc>/` não importa `features/*/paises/<outro>/`. Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
 | LP1 | a plataforma `features/legalParameters/**` (fora de teste) não importa outra feature; resíduo nomeado da F2 no `pathNot` (3 arquivos da contabilidade, só encolhe). Emenda 2026-11-26 (§1.4) | **0** (em 26/11) |
+| PL1 | a pasta comum `features/platform/`, fora de `paises/`, não importa outra feature; `platform/paises/<cc>/` só por porta `public/` (`PL1b`). Emenda 2026-12-23 (§1.5) | **0** (em 23/12) |
 | F1 | libs fiscais puras (`lib/{sped,ecf,ecfReal,nfe*,nfse*,mit,cnab,ofx,cnpj,cpf,referentialCatalog}.ts`) só leem `features/*/models/` e `features/*/paises/<cc>/models/` (G1, §1.3) — nada de service/repository/Prisma/HTTP | 0 |
 | X1 | `lib/` (exceto `factory.ts`) não importa lógica de feature (models permitidos, inclusive `paises/<cc>/models/`, §1.3) | 0 |
 | X2 | produção não importa teste | 0 |
@@ -39,7 +40,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
 | I6 | `src/controllers/` não importa `features/accounting/models/resolveAccountingScopeInternal.ts` nem a porta `features/accounting/public/resolveAccountingScopeInternal.ts` (até 27/11/2026 o arquivo morava em `scope/`; §8.6) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
 | M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
-| M1 | feature só importa outra por `features/<x>/public/`. Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
+| M1 | feature só importa outra por `features/<x>/public/` ou, desde 23/12, `features/<x>/paises/<cc>/public/` (§1.5). Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
 | M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
 | D2 | `domain/` é pura: não importa repository, service, controller, route, `lib/prisma` nem Express (F-MBE-4 a). Emenda 2026-11-24 (§8). Desde 25/11 (§8.3), nem `lib/factory.ts` | **0** |
 | J1 | `src/jobs/` não importa repository nem `lib/prisma`; fora da regra: `jobs/repositories/` e as CLIs `migratePlano4NiveisCli`, `rekeyLegacyUnitCli`, `seedAccountingFixtureCli`. Emenda 2026-11-24 (§8) | 16 (em 24/11) |
@@ -166,6 +167,29 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
   `^src/features/accounting/(models/dates|services/AuditService|public/accountingScope\.types)\.ts$`: as mesmas 3 arestas, com o caminho novo.
 - **Emenda 2026-12-15 (`M2`, fork `L-20261127-122629-0d42`, dono: "Virar camada oficial"):** `paises/<cc>/legalParameters/` entra na `LAYER_DIR`. O nome
   vale só dentro de `paises/<cc>/`: solto, casaria a raiz `features/legalParameters/` e tiraria a feature inteira da `M2`.
+
+### 1.5 Emenda 2026-12-23 — a pasta comum `features/platform/` (`PL1`) e a porta de país na `M1` (fatia F2 do ADR-PAIS-NA-BORDA)
+
+- **Decisão:** F-PBF2-1 (a), dono, 23/12/2026: *"Ratificar os 14"*. Código: *"Executa as seis"*, mesmo dia. BRIEF
+  `docs/accounting/BE-INCR-PAIS-NA-BORDA-F2-brief.md`, itens 3, 4 e 6 (PR-F2-1). Cobertura: exceção de 13/10 (§4), gate estático.
+- **`PL1-platform-not-domain`:** de `^src/features/platform/(?!paises/)` (fora de teste) para `^src/features/(?!platform/)`. A pasta
+  comum é o que todo módulo usa; o que ela precisar de um domínio entra por porta em `platform/ports/`, ligada no `lib/factory.ts`.
+- **`PL1b-platform-country-public-only`:** `platform/paises/<cc>/` só alcança outra feature pela porta `public/` dela (a F7 põe ali o
+  registro de tabelas legais). As duas nascem em 0 e nunca entram no known-violations.
+- **`M1`:** passa a aceitar `features/<x>/paises/<cc>/public/` como porta (F4, F7 e F8 precisam). A `P1` continua por cima: o centro não
+  alcança `paises/`, com porta ou sem. A porta de país tem as mesmas cercas de `public/`: `M3` (não importa repositório), `M4`
+  (`*.types.ts` só de `models/` e `dtos/`, inclusive os de `paises/`) e a porta executável que a `L5`/`L6` barram.
+- **Isenção temporária na `L6` (`SHIM_F2`):** `accounting/models/{dates,money}.ts` viraram uma linha que reexporta a porta de `platform`,
+  e um model não importa porta executável. Só esses dois arquivos escapam; a isenção sai com eles no PR-F2-5.
+- **Em aberto para o PR-F2-5** (lacuna `L-20261223-205332-ab84`): model, dto e policy que hoje importam `accounting/models/dates|money`
+  não podem importar `platform/public/{dates,money}` pela `L5`/`L6` como está.
+- **Baseline:** 268 antes e 268 depois; o `.dependency-cruiser-known-violations.json` não mudou.
+- **Prova por plantio (23/12):** `platform/models/__sonda.ts` e `platform/paises/br/domain/__sondaBorda.ts` importando
+  `accounting/models/AccountingScope`, e `accounting/services/__sondaP1.ts` importando uma porta `dp/paises/br/public/` ⇒
+  `npm run check:arch` com `PL1-platform-not-domain`, `PL1b-platform-country-public-only`, `P1-center-not-country` e `M1` (2x, nas
+  sondas de `platform/`), `x 5 dependency violations`. Sem o plantio: "no dependency violations found". Para a porta:
+  `accounting/paises/br/services/__sondaM1.ts` importando `dp/paises/br/public/` passa; com a config anterior ao item 4, reprova por
+  `M1-cross-feature-via-public`. Plantios removidos.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
