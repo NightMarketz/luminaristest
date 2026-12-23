@@ -209,7 +209,7 @@ describe('ECD', () => {
     expect(t).not.toContain('DF/2024/1');
   });
 
-  it('só o que entra no arquivo pede outro: lançamento, retroativo e estorno contam; rascunho, ano seguinte e encerramento não', async () => {
+  it('só o que entra no arquivo pede outro: lançamento, retroativo e estorno contam; rascunho e ano seguinte não', async () => {
     await perfil(2025);
     await perfil(2026, { ecdNumOrd: '8' });
     await exercicio(2025);
@@ -239,14 +239,26 @@ describe('ECD', () => {
     expect((await jobs()).every((j) => j.supersedesJobId === null)).toBe(true);
   });
 
-  it('encerramento estornado ⇒ YEAR_NOT_CLOSED; encerrado de novo sem mudança no resto ⇒ o mesmo arquivo', async () => {
+  it('encerramento estornado ⇒ YEAR_NOT_CLOSED; encerrado de novo ⇒ outro arquivo, porque o encerramento vai nele', async () => {
     await perfil(2025);
     const fecho = await exercicio(2025);
     await pelaPessoa(2025);
     await factory().getPostingService().reverseEntry(scopeOf(pj), { unitId: UN, lancamentoId: fecho.id, reversalPostingDate: '2025-12-31', reason: 'reabrir' } as never);
     expect(await falta('ECD', 2025)).toMatchObject({ code: 'YEAR_NOT_CLOSED' });
     await encerrar(2025);
+    expect(await arquivo('ECD', 2025)).toMatchObject({ created: true });
     expect(await arquivo('ECD', 2025)).toMatchObject({ created: false });
+  });
+
+  it('gerado pela pessoa antes do encerramento ⇒ outro depois dele, já com o resultado encerrado (I355)', async () => {
+    await perfil(2025);
+    await lancar('2025-03-10');
+    const { job } = await pelaPessoa(2025);
+    expect(await falta('ECD', 2025)).toMatchObject({ code: 'YEAR_NOT_CLOSED' });
+    await encerrar(2025);
+    const novo = await arquivo('ECD', 2025);
+    expect(novo).toMatchObject({ created: true });
+    expect([(await texto(job.id)).includes('|I355|'), (await texto(novo.record.sourceId)).includes('|I355|')]).toEqual([false, true]);
   });
 
   it('geração sem o pedido guardado (anterior à coluna): vale enquanto nada entrar depois dela', async () => {

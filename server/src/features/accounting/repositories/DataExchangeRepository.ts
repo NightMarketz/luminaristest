@@ -3,7 +3,6 @@ import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } fro
 import { NotFoundError } from '../../../lib/errors';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
-import { CLOSING_SOURCE_TYPE } from '../models/closing';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { IDataExchangeRepository } from './IDataExchangeRepository';
 import type {
@@ -248,8 +247,6 @@ export class DataExchangeRepository implements IDataExchangeRepository {
         ...accountingScopeWhere(scope),
         status: { in: LEDGER_STATUSES },
         date: { lte: fim, ...(filter.priorYears ? {} : { gte: inicio }) },
-        // O encerramento do próprio exercício (e o estorno dele) não conta; o dos anteriores muda o saldo de abertura.
-        NOT: { sourceType: CLOSING_SOURCE_TYPE, date: { gte: inicio } },
         ...(filter.createdAfter ? { createdAt: { gt: filter.createdAfter } } : {}),
       },
     });

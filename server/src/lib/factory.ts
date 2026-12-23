@@ -125,6 +125,7 @@ import { ReinfObrigacaoAdapter } from '../features/accounting/paises/br/adapters
 import { MitObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/MitObrigacaoAdapter';
 import { DeclaracoesNoPortalAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/DeclaracoesNoPortalAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
+import { SpedObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SpedObrigacaoAdapter';
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
@@ -2236,6 +2237,42 @@ export class ApplicationFactory {
       { jobs: this.repositories.dataExchange, salvar: attachmentStorage.saveFile },
     );
     const obligationCalendar = new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService);
+    const spedGenerationService = new SpedGenerationService(
+      this.repositories.account,
+      this.repositories.posting,
+      this.repositories.journalEntry,
+      referentialMappingService,
+      accountingReportService,
+      this.policies.accounting,
+      this.repositories.dataExchange,
+      auditService,
+      legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECD)
+    );
+    const spedEcfGenerationService = new SpedEcfGenerationService(
+      this.repositories.account,
+      this.repositories.posting,
+      this.policies.accounting,
+      this.repositories.dataExchange,
+      auditService,
+      legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECF)
+      this.repositories.fiscalProfile, // F-PCB-1R: dedução de PIS/COFINS fora do gate de receita bruta
+      this.repositories.partner, // BE-INCR-ECF-Y600: sócios do Y600
+      this.repositories.companyFiscalProfile, // achado 1 do #1021: hospitalar e 16 % fora das linhas de 32 %
+      this.repositories.receitaFiscal,
+      this.repositories.serviceFiscalProfile,
+    );
+    const spedEcfRealGenerationService = new SpedEcfRealGenerationService(
+      this.repositories.lalur,
+      this.policies.accounting,
+      this.repositories.dataExchange,
+      auditService,
+      lalurService,
+      // X7 Fase B PR-4 (item 18): forma do ano (FORMA_APUR) e modos confirmados (MES_BAL_RED) — só leitura.
+      this.repositories.companyFiscalProfile,
+      this.repositories.taxAssessment,
+      legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECF)
+      this.repositories.partner, // BE-INCR-ECF-Y600: sócios do Y600
+    );
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2511,45 +2548,12 @@ export class ApplicationFactory {
         this.policies.accounting,
         legalParameterService,
       ),
-      sped: new SpedGenerationService(
-        this.repositories.account,
-        this.repositories.posting,
-        this.repositories.journalEntry,
-        referentialMappingService,
-        accountingReportService,
-        this.policies.accounting,
-        this.repositories.dataExchange,
-        auditService,
-        legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECD)
-      ),
-      spedEcf: new SpedEcfGenerationService(
-        this.repositories.account,
-        this.repositories.posting,
-        this.policies.accounting,
-        this.repositories.dataExchange,
-        auditService,
-        legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECF)
-        this.repositories.fiscalProfile, // F-PCB-1R: dedução de PIS/COFINS fora do gate de receita bruta
-        this.repositories.partner, // BE-INCR-ECF-Y600: sócios do Y600
-        this.repositories.companyFiscalProfile, // achado 1 do #1021: hospitalar e 16 % fora das linhas de 32 %
-        this.repositories.receitaFiscal,
-        this.repositories.serviceFiscalProfile,
-      ),
+      sped: spedGenerationService,
+      spedEcf: spedEcfGenerationService,
       // Lucro Real (BRIEF 3B, Fork 6→b + Fork 4→b): o gerador LÊ o e-Lalur do model; o report
       // service SAIU (item 6 — L100/L300 são recuperados pelo PVA do K155/K156, pp.224/232). ECF 3C:
       // consulta o LalurService para o diagnóstico da Parte B (item 11) e a abertura C3 do M010.
-      spedEcfReal: new SpedEcfRealGenerationService(
-        this.repositories.lalur,
-        this.policies.accounting,
-        this.repositories.dataExchange,
-        auditService,
-        lalurService,
-        // X7 Fase B PR-4 (item 18): forma do ano (FORMA_APUR) e modos confirmados (MES_BAL_RED) — só leitura.
-        this.repositories.companyFiscalProfile,
-        this.repositories.taxAssessment,
-        legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia LEIAUTE_SPED (ECF)
-        this.repositories.partner, // BE-INCR-ECF-Y600: sócios do Y600
-      ),
+      spedEcfReal: spedEcfRealGenerationService,
       exerciseClosing: new ExerciseClosingService(
         this.repositories.account,
         this.repositories.posting,
@@ -2714,6 +2718,16 @@ export class ApplicationFactory {
         files: [
           new ReinfObrigacaoAdapter(this.repositories.reinfBatch, reinfService),
           new MitObrigacaoAdapter(mitExportService, this.repositories.taxAssessment, this.repositories.companyFiscalProfile, obligationCalendar),
+          new SpedObrigacaoAdapter({
+            ecd: spedGenerationService,
+            ecf: spedEcfGenerationService,
+            ecfReal: spedEcfRealGenerationService,
+            jobs: this.repositories.dataExchange,
+            journal: this.repositories.journalEntry,
+            profiles: this.repositories.companyFiscalProfile,
+            prefill: companyFiscalProfileService,
+            contacts: this.repositories.accountingContact,
+          }),
         ],
         declarations: [new DeclaracoesNoPortalAdapter()],
         audit: auditService,
