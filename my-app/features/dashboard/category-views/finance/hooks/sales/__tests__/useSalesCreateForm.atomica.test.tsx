@@ -152,7 +152,7 @@ describe('useSalesCreateForm — venda atômica', () => {
         post.mockRejectedValueOnce(err);
         const view = open();
         const { error } = await submit(view, true);
-        expect(error).toMatch(/Tente de novo aqui mesmo.*não sai em dobro.*confira a lista de vendas antes de criar outra/);
+        expect(error).toMatch(/Tente de novo aqui mesmo.*não sai em dobro.*espere alguns segundos e atualize a lista de vendas antes de criar outra/);
         expect(view.result.current.state.error).toBe(error);
     });
 

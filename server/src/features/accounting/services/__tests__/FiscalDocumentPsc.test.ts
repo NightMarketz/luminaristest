@@ -80,6 +80,7 @@ class MemRepo {
   listPending = async () => [...this.docs.values()].filter((d) => d.status === 'SENT' || d.status === 'PROCESSING');
   listAbandonoDefinitivo = async () => [];
   updatePollState = async () => true;
+  updatePollStateWhen = async () => true;
   createPendingAttachment = jest.fn();
   createSent = async (_s: unknown, data: Record<string, unknown>) => {
     const { payloadJson, initialStatus, ...doc } = data;
@@ -384,7 +385,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
       const consultas = servicosSefaz(0).length;
       expect(await semAdotar(id)).toContain(alheia);
       expect(servicosSefaz(0)).toHaveLength(consultas); // não consulta a nota alheia
-      const gravar = jest.spyOn(repo, 'updatePollState' as never);
+      const gravar = jest.spyOn(repo, 'updatePollStateWhen' as never);
       expect(await lifecycle.pollPendingOnce(new Date())).toMatchObject({ failed: 1, gaveUp: 1, updated: 0 });
       expect(JSON.stringify(gravar.mock.calls)).toContain(alheia);
       gravar.mockRestore();

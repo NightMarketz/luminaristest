@@ -178,6 +178,7 @@ leitura nova.
 
 ### PR-3 — contingência que falha sempre (BE, **só depois do #1146 na `main`**, junto/depois da 15b2)
 
+- **P3.1 e P3.2 feitos em 23/12**, junto da Fase C ([[D-2026-12-23-NFCE-DEMORA-CONSULTA]]): `DfeContingenciaFalhouError` cai em `registrarFalhaDePoll`.
 - **P3.1 [F-PD-4]** Em `contingenciarNaoRecebida`/`contingenciarSeConsultaFalhaHaMuito` (só no #1146), a falha da entrada em
   contingência deixa de devolver `false` e engolir: propaga erro tipado (ex.: `DfeContingenciaFalhouError`, código `dfe_contingencia_*`) ao
   `catch` de `pollPendingOnce`, que **não** o trata como "skippable sem tentativa" ⇒ `registrarFalhaDePoll` (backoff, teto, `gaveUp`,
