@@ -1,6 +1,6 @@
 // React default import: tsconfig uses jsx:"preserve", so vitest/esbuild transforms JSX with the
 // classic runtime and needs React in scope (same pattern as ImportExportPanel, the tested precedent).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { FiCheckCircle, FiAlertTriangle, FiRefreshCw, FiSave, FiCopy, FiUpload } from 'react-icons/fi';
 import {
@@ -72,15 +72,13 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
   // Catalog import state (Fork F-COMP2-3 → (a): section hidden for non-ADMIN below).
   // Fork F-COMP2-5 → (b): pre-filled from the mapping `version` field, editable, not locked —
   // tracks whether the operator has touched it so it stops following `version` once they have.
-  const [catalogVersion, setCatalogVersion] = useState('');
+  const [typedCatalogVersion, setCatalogVersion] = useState('');
   const [catalogVersionTouched, setCatalogVersionTouched] = useState(false);
   const [catalogBusy, setCatalogBusy] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const catalogFileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!catalogVersionTouched) setCatalogVersion(version);
-  }, [version, catalogVersionTouched]);
+  const catalogVersion = catalogVersionTouched ? typedCatalogVersion : version;
 
   const loadCoverage = useCallback(
     async (v: string) => {
@@ -108,12 +106,14 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
   );
 
   // Reset when the unit changes (unitId is the second tenancy axis).
-  useEffect(() => {
+  const [seenUnitId, setSeenUnitId] = useState(unitId);
+  if (seenUnitId !== unitId) {
+    setSeenUnitId(unitId);
     setCoverage(null);
     setLoadedVersion(null);
     setDrafts({});
     setError(null);
-  }, [unitId]);
+  }
 
   function setDraft(accountId: string, field: 'referentialCode' | 'label', value: string) {
     setDrafts((prev) => {

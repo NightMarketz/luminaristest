@@ -153,7 +153,11 @@ export function AcceptAssignmentModal({
   const { t } = useAccountingT();
   const [declares, setDeclares] = useState(false);
   const cmd = useAssignmentCommand<AccountantAssignmentView>(onDone);
-  useEffect(() => { setDeclares(false); }, [assignmentId]);
+  const [seenId, setSeenId] = useState(assignmentId);
+  if (seenId !== assignmentId) {
+    setSeenId(assignmentId);
+    setDeclares(false);
+  }
   return (
     <Modal
       isOpen
