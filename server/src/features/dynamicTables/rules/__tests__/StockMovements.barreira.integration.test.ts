@@ -217,6 +217,24 @@ describe('EV-22 (i) — linha gerada pelo sistema não muda nem some', () => {
     expect((await put(tables.stockMovements, system, { detailKey: 'qualquer' })).status).toBe(400);
     expect((await put(tables.stockMovements, manual.body.data.id, { detailKey: 'ACCOUNTING_PAYABLE:forjado' })).status).toBe(400);
   });
+
+  // A chave é o que diz ao Contas a Pagar e ao ajuste que a linha já existe: uma imitação faria o estorno de verdade ser pulado.
+  it.each([['Out'], ['In']] as const)('POST de %s que imita uma linha do sistema → 400 e nada é gravado', async (type) => {
+    const productId = await newProduct('Internal Use');
+    await systemMovement(productId, 4, `ACCOUNTING_PAYABLE:real${seq}`);
+
+    const res = await movement(productId, type, 1, { detailKey: `ACCOUNTING_PAYABLE:real${seq}:reversal` });
+
+    expect([res.status, await stockOf(productId)]).toEqual([400, 4]);
+    expect(await movementsOf(productId)).toHaveLength(1);
+  });
+
+  it('POST com outra chave qualquer passa', async () => {
+    const productId = await newProduct('Internal Use');
+
+    expect((await movement(productId, 'In', 2, { detailKey: 'inventario-dezembro' })).status).toBe(201);
+    expect(await stockOf(productId)).toBe(2);
+  });
 });
 
 describe('EV-22 — produto que não existe ou é de outra conta', () => {
@@ -259,8 +277,17 @@ describe('EV-23 — linha nova de estoque não nasce com saldo', () => {
     expect((await rowsOf(tables.productUnits)).filter((r) => r.data.productId === productId)).toHaveLength(0);
   });
 
-  it('stock = 0 passa', async () => {
-    const res = await post(tables.productUnits, { productId: await productWithoutRow(), unitId, stock: 0 });
+  it('reserved diferente de zero pela API → 400', async () => {
+    const productId = await productWithoutRow();
+
+    const res = await post(tables.productUnits, { productId, unitId, stock: 0, reserved: 7 });
+
+    expect(res.status).toBe(400);
+    expect((await rowsOf(tables.productUnits)).filter((r) => r.data.productId === productId)).toHaveLength(0);
+  });
+
+  it('stock = 0 e reserved = 0 passam', async () => {
+    const res = await post(tables.productUnits, { productId: await productWithoutRow(), unitId, stock: 0, reserved: 0 });
 
     expect(res.status).toBe(201);
   });
