@@ -273,7 +273,7 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
 
   public async createSent(scope: AccountingScope, data: CreateSentFiscalDocumentData, tx?: Prisma.TransactionClient): Promise<FiscalDocumentWithAttempts> {
     const { userId, unitId } = accountingScopeWhere(scope);
-    const { payloadJson, initialStatus, ...doc } = data;
+    const { payloadJson, initialStatus, certFingerprintSha256 = null, ...doc } = data;
     const created = await this.db(tx).fiscalDocument.create({
       data: {
         userId,
@@ -286,7 +286,7 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
       },
     });
     await this.db(tx).fiscalDocumentAttempt.create({
-      data: { documentId: created.id, attemptNo: 1, ref: attemptRef(created.id, 1), payloadJson },
+      data: { documentId: created.id, attemptNo: 1, ref: attemptRef(created.id, 1), payloadJson, certFingerprintSha256 },
     });
     return (await this.findById(scope, created.id, tx)) as FiscalDocumentWithAttempts;
   }
@@ -295,7 +295,13 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
     const doc = await this.db(tx).fiscalDocument.findFirst({ where: { id: data.documentId, ...accountingScopeWhere(scope), deletedAt: null } });
     if (!doc) throw new Error(`fiscal_document_not_found: ${data.documentId}`);
     return this.db(tx).fiscalDocumentAttempt.create({
-      data: { documentId: doc.id, attemptNo: data.attemptNo, ref: attemptRef(doc.id, data.attemptNo), payloadJson: data.payloadJson },
+      data: {
+        documentId: doc.id,
+        attemptNo: data.attemptNo,
+        ref: attemptRef(doc.id, data.attemptNo),
+        payloadJson: data.payloadJson,
+        certFingerprintSha256: data.certFingerprintSha256 ?? null,
+      },
     });
   }
 

@@ -25,7 +25,7 @@ import type { FiscalDocumentKind, FiscalDocumentStatus, FiscalDocumentWithAttemp
 import type { INfceContingenciaRepository, OrigemContingencia } from '../repositories/INfceContingenciaRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from './AuditService';
-import type { AssinaturaDaUnidade } from './DfeAssinaturaResolver';
+import { impressaoDigitalDaAssinatura, type AssinaturaDaUnidade } from './DfeAssinaturaResolver';
 import type { FiscalNumberVoidService } from './FiscalNumberVoidService';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { DfeResultApplier } from './dfeEnvio';
@@ -148,7 +148,16 @@ export class NfceContingenciaService {
       if (!estado) estado = await this.ligar(scope, ambiente, 'AUTO', this.now(), XJUST_ENTRADA_AUTOMATICA, tx);
       const numero = await this.docRepo.nextNumber(scope, doc.kind as FiscalDocumentKind, ambiente, doc.serie, tx);
       const payload = NfePayloadSchema.parse(numerarNfe(this.paraContingencia(scope, estado, semNumeracao(normal)), Number(numero), gerarCnf(Number(numero))));
-      await this.docRepo.appendAttempt(scope, { documentId: doc.id, attemptNo: nextAttemptNo, payloadJson: JSON.stringify(payload) }, tx);
+      await this.docRepo.appendAttempt(
+        scope,
+        {
+          documentId: doc.id,
+          attemptNo: nextAttemptNo,
+          payloadJson: JSON.stringify(payload),
+          certFingerprintSha256: impressaoDigitalDaAssinatura(input.ctx?.assinatura),
+        },
+        tx,
+      );
       await this.docRepo.transition(
         scope,
         doc.id,

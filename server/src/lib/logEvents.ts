@@ -27,6 +27,8 @@ export const LOG_EVENTS = [
   'alert.failed',
   // X10a EMENDA-4 AL-16 — assinador local (o catálogo pede `<gate>.<what>`: `dfe.signer_*`, não `dfe.signer.*`)
   'dfe.signer_paired', 'dfe.signer_revoked',
+  // BE-INCR-EMISSAO-NATIVA-A1 EN-3 (F-NE-7 a) — uso do certificado da unidade: unitId, impressão digital e finalidade
+  'dfe.certificate_used',
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

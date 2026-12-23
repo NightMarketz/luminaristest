@@ -50,7 +50,7 @@ import type { ProductFiscalProfileService } from './ProductFiscalProfileService'
 import { selectDfeEmissor, type DfeSelection } from '../adapters/dfe/selectDfeEmissor';
 import { assertTpAmb, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort, DfeKind, EmitirInput, NfceSupl } from '../ports/DfeEmissorPort';
-import { bloqueioSessaoPsc, type AssinaturaDaUnidade, type DfeAssinaturaResolver } from './DfeAssinaturaResolver';
+import { bloqueioSessaoPsc, impressaoDigitalDaAssinatura, type AssinaturaDaUnidade, type DfeAssinaturaResolver } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler, type DfeResultApplier } from './dfeEnvio';
 import { prazoTransmissao } from '../models/nfceContingencia';
 import { scopeToday } from '../models/dates';
@@ -515,6 +515,7 @@ export class FiscalDocumentEmissionService {
           vDescIncondCents: BigInt(Math.round(Number(('infDPS' in payload ? payload.infDPS.valores.vDescCondIncond?.vDescIncond : undefined) ?? 0) * 100)),
           tpRetISSQN: args.tpRetISSQN,
           payloadJson: JSON.stringify(payload),
+          certFingerprintSha256: assinatura.ok ? impressaoDigitalDaAssinatura(assinatura.assinatura) : null,
           ...(aguardaAssinatura ? { initialStatus: 'PENDING_SIGNATURE' as const } : offline ? { initialStatus: 'CONTINGENCY' as const } : {}),
           ...(args.substitutes
             ? {

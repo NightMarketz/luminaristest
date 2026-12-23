@@ -2494,6 +2494,9 @@ model FiscalDocumentAttempt {
   resultStatus String? // PROCESSING | AUTHORIZED | REJECTED
   resultJson   String? // retorno bruto SEM PII
 
+  // EN-3 (F-NE-7 a): sha256 do DER do certificado que assina a tentativa; null = sem assinatura nossa ou linha anterior
+  certFingerprintSha256 String?
+
   @@unique([documentId, attemptNo])
   @@map("fiscal_document_attempts")
 }

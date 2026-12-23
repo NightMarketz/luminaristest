@@ -14,7 +14,8 @@ jest.mock('../../../../lib/factory', () => ({
 jest.mock('../../adapters/dfe/selectDfeEmissor', () => ({ __esModule: true, selectDfeEmissor: jest.fn() }));
 jest.mock('../../adapters/dfe/resolveEmissor', () => ({ __esModule: true, resolveEmissorFor: jest.fn() }));
 
-import { generateKeyPairSync } from 'node:crypto';
+import { X509Certificate, createHash, generateKeyPairSync } from 'node:crypto';
+import logger from '../../../../lib/logger';
 import { FakeSefaz, makeTlsPki } from '../../../../../test/helpers/fakeSefaz';
 import { nfeChaveCheckDigit } from '../../../../lib/cnpj';
 import { makeTestCert } from '../../../../../test/helpers/nfeSignature';
@@ -61,7 +62,7 @@ const perfilProduto = {
 };
 
 type Row = Record<string, unknown> & { id: string; status: string; currentAttemptNo: number; createdAt: Date };
-type Attempt = { attemptNo: number; ref: string; payloadJson: string; resultStatus: string | null; resultJson: string | null; sentAt: Date };
+type Attempt = { attemptNo: number; ref: string; payloadJson: string; certFingerprintSha256: string | null; resultStatus: string | null; resultJson: string | null; sentAt: Date };
 
 /** Repositório em memória: só o que emissão + ciclo usam, com a guarda `whenStatusIn` do `FiscalDocumentRepository`. */
 class MemRepo {
@@ -82,7 +83,7 @@ class MemRepo {
   updatePollState = async () => true;
   createPendingAttachment = jest.fn();
   createSent = async (_s: unknown, data: Record<string, unknown>) => {
-    const { payloadJson, initialStatus, ...doc } = data;
+    const { payloadJson, initialStatus, certFingerprintSha256 = null, ...doc } = data;
     const id = `doc-${++this.n}`;
     this.docs.set(id, {
       id, userId: 'u1', unitId: 'unit-1', ...doc, saleKey: (doc.saleKey as string) ?? doc.saleId, status: (initialStatus as string) ?? 'SENT',
@@ -90,11 +91,11 @@ class MemRepo {
       sourceDocumentId: null, substitutesDocumentId: null, substitutedByDocumentId: null, substMotivo: null, nfseDhProc: null,
       vIssCents: null, vIbsCents: null, vCbsCents: null, xmlAttachmentId: null, pdfAttachmentId: null, createdAt: new Date(Date.now() + this.n),
     });
-    this.attempts.set(id, [{ attemptNo: 1, ref: `${id}:1`, payloadJson: payloadJson as string, resultStatus: null, resultJson: null, sentAt: new Date() }]);
+    this.attempts.set(id, [{ attemptNo: 1, ref: `${id}:1`, payloadJson: payloadJson as string, certFingerprintSha256: certFingerprintSha256 as string | null, resultStatus: null, resultJson: null, sentAt: new Date() }]);
     return this.full(this.docs.get(id)!);
   };
-  appendAttempt = async (_s: unknown, a: { documentId: string; attemptNo: number; payloadJson: string }) => {
-    const row = { attemptNo: a.attemptNo, ref: `${a.documentId}:${a.attemptNo}`, payloadJson: a.payloadJson, resultStatus: null, resultJson: null, sentAt: new Date() };
+  appendAttempt = async (_s: unknown, a: { documentId: string; attemptNo: number; payloadJson: string; certFingerprintSha256?: string | null }) => {
+    const row = { attemptNo: a.attemptNo, ref: `${a.documentId}:${a.attemptNo}`, payloadJson: a.payloadJson, certFingerprintSha256: a.certFingerprintSha256 ?? null, resultStatus: null, resultJson: null, sentAt: new Date() };
     this.attempts.get(a.documentId)!.push(row);
     return row;
   };
@@ -247,6 +248,35 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     expect(eventos()).toEqual(['dfe.emitted', 'dfe.authorized']);
     expect(pscStub.registrarConsumo).toHaveBeenCalledWith(SCOPE, 1);
     expect(pscStub.resolveForEmission).toHaveBeenCalledWith(SCOPE); // a unidade do documento é a do escopo
+  });
+
+  it('EN-3 (F-NE-7 a): cada tentativa grava a impressão digital do certificado que assina; cada assinatura sai em dfe.certificate_used, sem segredo', async () => {
+    const digital = (pem: string) => createHash('sha256').update(new X509Certificate(pem).raw).digest('hex');
+    const evento = jest.spyOn(logger, 'event').mockImplementation(() => undefined);
+    try {
+      sefaz.controle.cStatAutorizacao = '704';
+      const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+      sefaz.controle.cStatAutorizacao = null;
+      await lifecycle.reenviar(SCOPE, view.id);
+      expect(repo.attempts.get(view.id)!.map((a) => a.certFingerprintSha256)).toEqual([digital(certPem), digital(certPem)]);
+
+      const usos = evento.mock.calls.filter(([, nome]) => nome === 'dfe.certificate_used');
+      expect(usos.length).toBe(pscStub.registrarConsumo.mock.calls.length); // um por assinatura aceita
+      expect(usos.length).toBeGreaterThanOrEqual(2);
+      for (const [, , , contexto] of usos) {
+        expect(contexto).toEqual({ unitId: SCOPE.unitId, fingerprintSha256: digital(certPem), finalidade: 'assinatura', tipo: 'NFCE' });
+      }
+    } finally {
+      evento.mockRestore();
+    }
+  });
+
+  it('EN-3: a nota que espera a assinatura não tem certificado na tentativa 1; a que sai depois tem', async () => {
+    sessao = { ok: false, motivo: 'TOKEN_EXPIRADO' };
+    const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+    sessao = sessaoViva();
+    await lifecycle.enviarPendentesDaUnidade(SCOPE);
+    expect(repo.attempts.get(view.id)!.map((a) => a.certFingerprintSha256)).toEqual([null, expect.stringMatching(/^[0-9a-f]{64}$/)]);
   });
 
   it('F-ADN-5 a: rejeição síncrona ⇒ REJECTED com o cStat; o reenviar sai com o MESMO número', async () => {
