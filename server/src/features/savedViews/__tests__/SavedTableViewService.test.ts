@@ -17,7 +17,7 @@ import { DynamicTablePolicy } from '../../dynamicTables/policies/DynamicTablePol
 const referenceDate = new Date('2026-06-17T00:00:00.000Z');
 
 const makeActor = (id: string, username: string, role: Role = Role.USER): IUser & UserContext => ({
-  id, userId: id, name: username, username, email: `${username}@x.com`, userEmail: `${username}@x.com`,
+  id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: username, username, email: `${username}@x.com`, userEmail: `${username}@x.com`,
   role, userRole: role, createdAt: referenceDate, updatedAt: referenceDate,
 });
 const owner = makeActor('user_owner', 'owner');

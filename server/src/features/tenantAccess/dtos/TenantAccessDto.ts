@@ -9,7 +9,7 @@
  */
 import { z } from 'zod';
 import { CreateUserSchema } from '../../users/public/user.types';
-import { CAPABILITIES } from '../domain/capabilities';
+import { CAPABILITIES } from '../models/TenantAccess.model';
 
 /** Mesma regex de `ScreenSpecV1.menu.persona`. */
 const RoleKey = z.string().regex(/^[a-z0-9-]{2,40}$/);
