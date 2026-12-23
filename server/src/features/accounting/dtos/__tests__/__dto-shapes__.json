@@ -1558,7 +1558,6 @@
                   "ReceitaFiscalLinha",
                   "SimplesDeclaracaoAnual",
                   "SimplesApuracao",
-                  "TaxObligationOccurrence",
                   "ReceitaFiscalRecebimento",
                   "SimplesCreditoIncobravel",
                   "DpModuloAtivacao",
@@ -1571,7 +1570,8 @@
                   "DpRepisCertificado",
                   "DpTrabalhador",
                   "DpVinculo",
-                  "AccountingPolicyVersion"
+                  "AccountingPolicyVersion",
+                  "TaxObligationOccurrence"
                 ]
               },
               "count": {
