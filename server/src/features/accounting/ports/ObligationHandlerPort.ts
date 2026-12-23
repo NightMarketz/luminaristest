@@ -101,3 +101,22 @@ export interface ObligationHandlerPort extends ObligationRecordPort {
   /** Erro nomeado do serviço dono → pré-requisito; `null` = não é pré-requisito, e o erro sobe como falha da PJ. */
   toPrerequisite(error: unknown): Prerequisite | null;
 }
+
+/**
+ * CICLO-FISCAL PR-3 — no que deu a geração do arquivo de uma obrigação. `GENERATED` = há arquivo valendo, gerado agora
+ * (`created`) ou antes; `humanStep` é o passo que falta à pessoa (transmitir, assinar) e vai ao aviso da ocorrência.
+ */
+export type FileOutcome =
+  | { kind: 'GENERATED'; record: OwnRecord; created: boolean; humanStep: string }
+  | { kind: 'AWAITING_PREREQUISITE'; prerequisites: Prerequisite[] }
+  /** Sem fato gerador: a obrigação não é devida no período, e `reason` cita a fonte. */
+  | { kind: 'WAIVED'; reason: string };
+
+/** CICLO-FISCAL PR-3 (itens 19 a 21) — quem gera o arquivo de uma obrigação. Transmitir é sempre da pessoa. */
+export interface ObligationFilePort extends ObligationRecordPort {
+  /**
+   * Gera pelo serviço dono e pela porta da plataforma, ou devolve o arquivo que já vale: só gera de novo se o que entrou
+   * nele mudou. Erro previsto vira pré-requisito; o resto sobe como falha.
+   */
+  generateFile(scope: AccountingScope, occurrence: OccurrenceRef): Promise<FileOutcome>;
+}
