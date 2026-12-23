@@ -5,3 +5,5 @@
  * `models/legalParameter`.
  */
 export type { LinhaLegal } from '../models/legalParameter';
+/** Leitura pura da linha vigente e o erro de parâmetro ausente, para `models/` de outra feature (folha pela L6: só alcança `*.types.ts`). */
+export { exigirLinhaVigente, ParametroLegalAusenteError } from '../models/legalParameter';
