@@ -169,13 +169,17 @@ export async function validateNoMixedItemTypesOnInsert(ctx: RuleContext, after: 
   }
 }
 
-/** Prevent item mutations when the parent sale is finalized, cancelled or returned. */
+/**
+ * Prevent item mutations when the parent sale is finalized, cancelled or returned. On a move
+ * (`saleId` changes) both ends count: the sale the item leaves and the one it enters.
+ */
 export async function assertParentSaleNotFinalized(ctx: RuleContext) {
-  const saleId = String(ctx.after?.saleId || ctx.before?.saleId || '');
-  if (!saleId) return;
-  const sale = await findSaleById(ctx, saleId);
-  const status = String((sale?.data as Record<string, unknown>)?.status || 'Draft');
-  if (CLOSED_SALE_STATUSES.has(status)) {
-    throw new ValidationError('Não é permitido alterar itens de uma venda finalizada, cancelada ou devolvida.');
+  const saleIds = new Set([ctx.before?.saleId, ctx.after?.saleId].map((id) => String(id || '')).filter(Boolean));
+  for (const saleId of saleIds) {
+    const sale = await findSaleById(ctx, saleId);
+    const status = String((sale?.data as Record<string, unknown>)?.status || 'Draft');
+    if (CLOSED_SALE_STATUSES.has(status)) {
+      throw new ValidationError('Não é permitido alterar itens de uma venda finalizada, cancelada ou devolvida.');
+    }
   }
 }

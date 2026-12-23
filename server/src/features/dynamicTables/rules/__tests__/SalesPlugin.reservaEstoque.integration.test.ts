@@ -155,3 +155,43 @@ describe('L-20261217-213453-5933 — venda cancelada ou devolvida não aceita mu
     }).toEqual({ statuses: { put: 400, post: 400, moveIn: 400, delete: 400 }, after: before });
   });
 });
+
+describe('L-20261217-213453-0e91 — item de venda encerrada não sai dela', () => {
+  it.each(['Finalized', 'Cancelled', 'Returned'] as const)('%s: PUT {saleId: rascunho} dá 400 e as duas vendas ficam iguais', async (status) => {
+    const productId = await newProduct();
+    const closed = await closedSale(status, productId, 2);
+    const draft = await newSale();
+    await addItem(draft, productId, 4);
+    const before = { closed: await saleState(closed.saleId), draft: await saleState(draft), stock: await stockOf(productId) };
+
+    const moveOut = (await put(tables.saleItems, closed.itemId, { saleId: draft })).status;
+
+    expect({
+      moveOut,
+      after: { closed: await saleState(closed.saleId), draft: await saleState(draft), stock: await stockOf(productId) },
+    }).toEqual({ moveOut: 400, after: before });
+  });
+});
+
+describe('controle — em rascunho o item segue livre e a reserva acompanha', () => {
+  it('criar, alterar, mover entre dois rascunhos e apagar', async () => {
+    const productId = await newProduct();
+    const a = await newSale();
+    const b = await newSale();
+    const itemId = await addItem(a, productId, 2);
+    expect(await stockOf(productId)).toEqual({ stock: 10, reserved: 2 });
+
+    expect((await put(tables.saleItems, itemId, { quantity: 5 })).status).toBe(200);
+    expect(await stockOf(productId)).toEqual({ stock: 10, reserved: 5 });
+
+    expect((await put(tables.saleItems, itemId, { saleId: b })).status).toBe(200);
+    expect(await stockOf(productId)).toEqual({ stock: 10, reserved: 5 });
+    expect((await saleState(a)).items).toEqual([]);
+    expect((await saleState(b)).items).toEqual([{ id: itemId, quantity: 5 }]);
+
+    // Venda em rascunho com item não se apaga (RESTRICT): a reserva só sai pelo item.
+    expect((await del(tables.sales, b)).status).toBe(400);
+    expect((await del(tables.saleItems, itemId)).status).toBe(204);
+    expect(await stockOf(productId)).toEqual({ stock: 10, reserved: 0 });
+  });
+});
