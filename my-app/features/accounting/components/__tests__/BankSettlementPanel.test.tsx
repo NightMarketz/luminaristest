@@ -88,7 +88,7 @@ describe('BankSettlementPanel', () => {
     });
     vi.mocked(bankSettlementService.list).mockResolvedValue({ items: [recebivel], total: 1, page: 1, limit: 20 });
     vi.mocked(bankSettlementService.confirm).mockResolvedValue(item('CONFIRMED'));
-    render(<BankSettlementPanel unitId="u1" />);
+    render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
     const dialog = await confirmIn('b-PENDING');
     const ok = () => within(dialog).getByRole('button', { name: 'Confirmar' });
     expect(ok()).toBeEnabled(); // sem retenção segue a baixa parcial de sempre
@@ -108,7 +108,7 @@ describe('BankSettlementPanel', () => {
   });
 
   it('título a pagar ou depósito cheio: o modal não oferece retenção', async () => {
-    render(<BankSettlementPanel unitId="u1" />);
+    render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
     const dialog = await confirmIn('b-PENDING');
     expect(within(dialog).queryByRole('button', { name: /O cliente reteve imposto/ })).toBeNull();
   });
