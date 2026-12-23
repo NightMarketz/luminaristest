@@ -59,6 +59,14 @@ export interface BankSettlementItemView {
   reason: string | null;
   failedStep: 'SETTLE' | 'CHARGE' | 'FEE' | 'MATCH' | null;
   confirmedAt: string | null;
+  /** RETENCOES-FONTE item 26: o que o cliente reteve, gravado no confirm; o reprocessar relê daqui. */
+  withholdings: NonNullable<ConfirmBankSettlementInput['withholdings']>;
+}
+
+/** Item 26: o que falta no depósito para quitar o título a receber (0 = nada a explicar). O servidor refaz a conta. */
+export function shortfallCents(it: Pick<BankSettlementItemView, 'titleType' | 'title' | 'line' | 'feeCents'>): number {
+  if (it.titleType !== 'RECEIVABLE' || !it.title) return 0;
+  return Math.max(0, it.title.openCents - Math.abs(it.line.amountCents) - it.feeCents);
 }
 
 /**

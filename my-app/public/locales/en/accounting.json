@@ -2048,6 +2048,11 @@
     },
     "method": "Payment method",
     "methodHint": "The method must resolve to this statement account.",
+    "withholding": {
+      "saved": "Tax withheld by the customer",
+      "shortfall": "{{amount}} short of settling the title. If the customer withheld taxes, enter them below; otherwise this is a partial settlement.",
+      "mismatch": "Fill in the amount and receipt number of each tax; they must add up to {{amount}}."
+    },
     "noStatement": "Import a statement in the Statements sub-tab.",
     "open": "open",
     "payment": "payment",
