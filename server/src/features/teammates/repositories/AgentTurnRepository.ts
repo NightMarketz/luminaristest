@@ -20,6 +20,18 @@ export class AgentTurnRepository implements IAgentTurnRepository {
     return count === 1;
   }
 
+  public async release(id: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.agentTurn.updateMany({ where: { id, status: 'RUNNING' }, data: { status: 'PENDING' } });
+  }
+
+  public async failOpen(id: string, data: { error: string; finishedAt: Date }, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.agentTurn.updateMany({
+      where: { id, status: { in: ['PENDING', 'RUNNING'] } },
+      data: { status: 'FAILED', ...data },
+    });
+    return count === 1;
+  }
+
   public async finish(id: string, data: AgentTurnFinish, tx: Prisma.TransactionClient): Promise<void> {
     await tx.agentTurn.update({ where: { id }, data });
   }

@@ -74,6 +74,7 @@ export const ALERT_SOURCES = [
   'subledger_redrive',
   // BE-INCR-TEAMMATES PR-7 item 33: a passada que marca as propostas vencidas.
   'proposal_expiry',
+  'teammate_turns',
 ] as const;
 
 export const ALERT_EVENTS = [

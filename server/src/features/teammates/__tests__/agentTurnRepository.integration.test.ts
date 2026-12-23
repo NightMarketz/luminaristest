@@ -41,6 +41,17 @@ describe('AgentTurnRepository / TurnContextRepository (PR-3)', () => {
     expect(await turns.findById(t.id)).toMatchObject({ id: t.id, status: 'DONE', trigger: 'MANUAL' });
   });
 
+  it('release devolve RUNNING à fila; failOpen fecha só turno ainda aberto (PR-4)', async () => {
+    const t = await prisma.agentTurn.create({ data: { userId: dono, teammateId: 'tm1', trigger: 'MANUAL' } });
+    await turns.runTransaction((tx) => turns.claim(t.id, tx));
+    await turns.runTransaction((tx) => turns.release(t.id, tx));
+    expect((await prisma.agentTurn.findUniqueOrThrow({ where: { id: t.id } })).status).toBe('PENDING');
+    const falha = { error: 'TURNO_INTERROMPIDO', finishedAt: FIM };
+    expect(await turns.runTransaction((tx) => turns.failOpen(t.id, falha, tx))).toBe(true);
+    expect(await turns.runTransaction((tx) => turns.failOpen(t.id, { ...falha, error: 'outro' }, tx))).toBe(false);
+    expect(await prisma.agentTurn.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ status: 'FAILED', ...falha });
+  });
+
   it('memória: últimas N da thread em ordem; mensagem de canal de outro tenant não é lida', async () => {
     const ch = await prisma.agentChannel.create({ data: { userId: dono, name: 'financeiro' } });
     const alheio = await prisma.agentChannel.create({ data: { userId: outro, name: 'alheio' } });

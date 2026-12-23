@@ -348,6 +348,13 @@ import { SavedTableViewService } from '../features/savedViews/services/SavedTabl
 import { LlmCredentialService } from '../features/teammates/services/LlmCredentialService';
 import { TeammateService } from '../features/teammates/services/TeammateService';
 import { ProposalInboxService, TableRowProposalDispatcher } from '../features/teammates/services/ProposalInboxService';
+import { TeammateTurnExecutor } from '../features/teammates/services/TeammateTurnExecutor';
+import { TeammateRunner } from '../features/teammates/services/TeammateRunner';
+import { TeammateLlmCaller } from '../features/teammates/services/TeammateLlmCaller';
+import { AgentTurnRepository, TurnContextRepository } from '../features/teammates/repositories/AgentTurnRepository';
+import { AnthropicLlmProvider } from './llm/AnthropicLlmProvider';
+import { GeminiLlmProvider } from './llm/GeminiLlmProvider';
+import { OpenAiLlmProvider } from './llm/OpenAiLlmProvider';
 import { StateManager } from '../features/interview/services/CustomizationService/StateManager';
 import { CustomizationService } from '../features/interview/services/CustomizationService/CustomizationService';
 import { InterviewService } from '../features/interview/services/InterviewService/InterviewService';
@@ -1152,6 +1159,7 @@ export class ApplicationFactory {
     llmCredential: LlmCredentialService; // BE-INCR-TEAMMATES PR-1 (item 7)
     teammate: TeammateService; // BE-INCR-TEAMMATES PR-2 (item 10)
     proposalInbox: ProposalInboxService; // BE-INCR-TEAMMATES PR-7 (itens 31–32)
+    teammateTurnExecutor: TeammateTurnExecutor; // BE-INCR-TEAMMATES PR-4 (item 21): quem o worker da fila chama
     interview: InterviewService; // W4: entrevista com IA sobre a sessão persistida
     customization: CustomizationService; // W1: módulos da sessão (POST /dashboard/ai/InterviewModules)
     fieldCustomization: FieldCustomizationService; // W6: painel de campos por IA sobre a mesma sessão
@@ -1929,6 +1937,33 @@ export class ApplicationFactory {
       presetService,
       chatOpenAIService,
     );
+    // BE-INCR-TEAMMATES PR-4: o turno fora da requisição. Valores de D-2026-11-07-TM-PR3-LACUNAS (L-PR3-1, 2 e 5).
+    const llmCredentialService = new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService);
+    const agentTurns = new AgentTurnRepository();
+    const dynamicTablePolicy = this.policies.dynamicTable;
+    const teammateTurnExecutor = new TeammateTurnExecutor(
+      agentTurns,
+      new TeammateRunner(
+        agentTurns,
+        new TurnContextRepository(),
+        this.repositories.teammate,
+        knowledgeGraphService,
+        luminarisAgentService,
+        {
+          getTableById: (user, tableId) => dynamicTableService.getTableById(user, tableId),
+          getTableDataByIds: (user, tableId, ids) => dynamicTableService.getTableDataByIds(user, tableId, ids),
+          canManageData: (user, table) => dynamicTablePolicy.canManageData(user, table),
+        },
+        this.repositories.actionProposal,
+        new TeammateLlmCaller(llmCredentialService, {
+          anthropic: new AnthropicLlmProvider(),
+          openai: new OpenAiLlmProvider(),
+          gemini: new GeminiLlmProvider(),
+        }),
+        { memoryLimit: 50, proposalTtlMs: 72 * 60 * 60 * 1000, maxTokens: 4096 },
+      ),
+    );
+
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2499,13 +2534,14 @@ export class ApplicationFactory {
         this.policies.savedTableView,
         dynamicTableService
       ),
-      llmCredential: new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService), // PR-2 item 13: trilha
+      llmCredential: llmCredentialService, // PR-2 item 13: trilha
       teammate: new TeammateService(this.repositories.teammate, this.repositories.mcpServer, this.policies.teammate, auditService),
       // PR-7 item 32: um despachante por kind; SETTLEMENT_MATCH (PR-8), MCP_TOOL_CALL (PR-10) e LIMITE_ATINGIDO (PR-4)
       // registram os deles (L-PR7-1/2).
       proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate, [
         new TableRowProposalDispatcher(dynamicTableService, dynamicTableWriteEffects),
       ]),
+      teammateTurnExecutor,
       // W4 item 3: StateManager sobre o repositório (injetado, nunca `new` dentro do serviço).
       interview: new InterviewService(customizationService, presetService, chatOpenAIService),
       customization: customizationService,
@@ -2986,6 +3022,7 @@ export class ApplicationFactory {
   public getLlmCredentialService = (): LlmCredentialService => this.services.llmCredential;
   public getTeammateService = (): TeammateService => this.services.teammate;
   public getProposalInboxService = (): ProposalInboxService => this.services.proposalInbox;
+  public getTeammateTurnExecutor = (): TeammateTurnExecutor => this.services.teammateTurnExecutor;
   public getInterviewService = (): InterviewService => this.services.interview;
   public getCustomizationService = (): CustomizationService => this.services.customization;
   public getFieldCustomizationService = (): FieldCustomizationService => this.services.fieldCustomization;
