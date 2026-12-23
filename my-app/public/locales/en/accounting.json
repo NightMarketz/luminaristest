@@ -3260,7 +3260,9 @@
       "IMPOSTO_JA_RECOLHIDO": "Withheld tax already paid — reverse the tax payment before cancelling",
       "JCP_JA_PAGO": "JCP has a payment booked — reverse the payment and repeat the cancellation",
       "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock",
-      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan"
+      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan",
+      "PHYSICAL_BLOCKED": "Stock adjustment stopped at the physical stock — check the product's balance and reservations; then Rescan",
+      "LEDGER_BLOCKED": "Stock adjustment stopped at the journal entry — check the unit's chart of accounts; then Rescan"
     }
   },
   "simples": {

@@ -57,6 +57,9 @@ export interface IStockAdjustmentRepository {
   /** The day of the entry still to be posted (`occurredOn`) or reversed (`reversalDate`). In the transaction that took the possession. */
   changeDate(scope: AccountingScope, id: string, date: { occurredOn: string } | { reversalDate: string }, tx: Prisma.TransactionClient): Promise<boolean>;
 
+  /** Every tenant's intents not touched since `untouchedSince` and held by nobody at `now`, the oldest first. For the reconcile. */
+  findStalled(now: Date, untouchedSince: Date): Promise<Array<{ id: string; userId: string; unitId: string }>>;
+
   /**
    * `from` → `REVERSING` together with the possession, when nobody holds it at `now`. In the same transaction as the subledger
    * movements of the reversal: if one of them is refused, the state does not move either. `false`: held, or in another state.

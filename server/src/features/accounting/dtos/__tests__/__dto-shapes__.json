@@ -15460,7 +15460,9 @@
         "IMPOSTO_JA_RECOLHIDO",
         "JCP_JA_PAGO",
         "CANCEL_REDRIVE_FAILED",
-        "STOCK_NOT_VALUED"
+        "STOCK_NOT_VALUED",
+        "PHYSICAL_BLOCKED",
+        "LEDGER_BLOCKED"
       ]
     },
     "ListReconcilePendingQueryDto": {
@@ -15489,7 +15491,9 @@
             "IMPOSTO_JA_RECOLHIDO",
             "JCP_JA_PAGO",
             "CANCEL_REDRIVE_FAILED",
-            "STOCK_NOT_VALUED"
+            "STOCK_NOT_VALUED",
+            "PHYSICAL_BLOCKED",
+            "LEDGER_BLOCKED"
           ]
         },
         "includeResolved": {
@@ -15575,7 +15579,9 @@
             "IMPOSTO_JA_RECOLHIDO",
             "JCP_JA_PAGO",
             "CANCEL_REDRIVE_FAILED",
-            "STOCK_NOT_VALUED"
+            "STOCK_NOT_VALUED",
+            "PHYSICAL_BLOCKED",
+            "LEDGER_BLOCKED"
           ]
         },
         "reasonDetail": {
@@ -15648,7 +15654,9 @@
                   "IMPOSTO_JA_RECOLHIDO",
                   "JCP_JA_PAGO",
                   "CANCEL_REDRIVE_FAILED",
-                  "STOCK_NOT_VALUED"
+                  "STOCK_NOT_VALUED",
+                  "PHYSICAL_BLOCKED",
+                  "LEDGER_BLOCKED"
                 ]
               },
               "reasonDetail": {
