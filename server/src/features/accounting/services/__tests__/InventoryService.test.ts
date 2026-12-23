@@ -145,9 +145,8 @@ class FakeInventoryRepo implements IInventoryRepository {
     return this.movements.filter((m) => m.inventoryItemId === inventoryItemId).map((m) => ({ ...m }));
   }
 
-  async findProductRefsWithMovements(_s: typeof scope, productRefs: string[]): Promise<string[]> {
-    const moved = new Set(this.movements.map((m) => this.items.get(m.inventoryItemId)?.productRef));
-    return productRefs.filter((ref) => moved.has(ref));
+  async findProductRefsWithLiveInbound(): Promise<string[]> {
+    throw new Error('o InventoryService não usa esta leitura');
   }
 
   async decrementForCogs(s: typeof scope, id: string, qty: number, valueCentsDelta: number): Promise<number> {

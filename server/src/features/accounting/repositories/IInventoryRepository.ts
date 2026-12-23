@@ -124,8 +124,12 @@ export interface IInventoryRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<StockMovement[]>;
 
-  /** Which of these products already have any movement in the unit (guard of the opening load). */
-  findProductRefsWithMovements(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<string[]>;
+  /**
+   * Which of these products still have a live entry in the unit (guard of the opening load, EV-6): quantity or value on hand,
+   * or some entry `sourceType` whose `INBOUND` is not fully undone by its own `REVERSAL`. Bought and sold out is live: zero on
+   * hand is not enough. A load that was reversed is not.
+   */
+  findProductRefsWithLiveInbound(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<string[]>;
 
   /**
    * Atomic CAS baixa (D4): `updateMany where qtyOnHand >= qty` decrements qty and value in ONE

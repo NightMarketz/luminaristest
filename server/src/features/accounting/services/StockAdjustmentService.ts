@@ -33,7 +33,7 @@ interface OriginFacts {
 export class StockAdjustmentService {
   constructor(
     private readonly adjustmentRepo: IStockAdjustmentRepository,
-    private readonly inventoryRepo: Pick<IInventoryRepository, 'findProductRefsWithMovements'>,
+    private readonly inventoryRepo: Pick<IInventoryRepository, 'findProductRefsWithLiveInbound'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly postingService: Pick<PostingService, 'assertPeriodOpenFor'>,
@@ -160,8 +160,8 @@ export class StockAdjustmentService {
       );
       const facts = await this.assertOrigin(scope, input, tx);
       if (input.kind === 'OPENING') {
-        const moved = await this.inventoryRepo.findProductRefsWithMovements(scope, lines.map((l) => l.productRef), tx);
-        this.refuseOpening(moved, 'HAS_STOCK_MOVEMENT', facts);
+        const live = await this.inventoryRepo.findProductRefsWithLiveInbound(scope, lines.map((l) => l.productRef), tx);
+        this.refuseOpening(live, 'HAS_STOCK_MOVEMENT', facts);
       }
       for (const line of lines) {
         await this.inventoryService.applyAdjustmentInTx(scope, tx, {
