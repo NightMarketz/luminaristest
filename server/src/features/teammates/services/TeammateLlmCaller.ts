@@ -50,6 +50,8 @@ export class TeammateLlmCaller {
   constructor(
     private readonly keys: ILlmApiKeySource,
     private readonly providers: Partial<Record<LlmProviderId, LlmProvider>>,
+    /** PR-4 item 23: a reserva com orçamento do mês esgotado não é usada. */
+    private readonly fallbackAllowed: (userId: string, provider: LlmProviderId) => Promise<boolean> = async () => true,
   ) {}
 
   async complete(
@@ -66,7 +68,7 @@ export class TeammateLlmCaller {
       // Reserva sem `fallbackModel` não tem modelo definido no outro provedor: não chama (lacuna L-PR1-3 do retorno).
       if (!triggersFallback(error) || !fallback || !teammate.fallbackModel) throw error;
       const fallbackKey = await this.keys.findApiKey(userId, fallback);
-      if (!fallbackKey) throw error;
+      if (!fallbackKey || !(await this.fallbackAllowed(userId, fallback))) throw error;
       return this.call(fallback, teammate.fallbackModel, fallbackKey, request, true);
     }
   }
