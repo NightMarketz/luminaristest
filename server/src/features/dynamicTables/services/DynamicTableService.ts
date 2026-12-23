@@ -4,7 +4,7 @@ import { IDynamicTablePolicy } from '../policies/IDynamicTablePolicy';
 import { CreateDynamicTableDtoType, UpdateDynamicTableDtoType, CreateDynamicTableDataDtoType, UpdateDynamicTableDataDtoType, UpdateDynamicTableSchemaDtoType } from '../dtos/DynamicTable.dto';
 import { IDynamicTable, IDynamicTableData, ITableSchema, ISchemaField, FieldEquals } from '../models/DynamicTable.model';
 import { DynamicTableCategory } from '../models/TableCategories';
-import { NotFoundError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { NotFoundError, ForbiddenError, ValidationError, ConflictError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { globalRuleRegistry } from '../rules/RuleRegistry';
 import type { RuleContext } from '../rules/RuleTypes';
@@ -15,34 +15,43 @@ import { SchemaValidator } from './SchemaValidator';
 import { GovernanceEngine } from './GovernanceEngine';
 
 /**
- * Fila de escrita por tabela, usada só pelas tabelas que declaram `noOverlap`.
+ * Fila de escrita por tabela, em volta da transação de toda escrita fora de uma transação do chamador.
  *
- * O gate autoritativo dentro da tx só morde se a transação perdedora ABRIR depois que a vencedora
- * COMMITOU — senão cada uma re-conta no próprio snapshot, todas leem 0, e as escritas colidem no
- * lock do SQLite (o perdedor recebe um erro cru de banco em vez de "esse horário já está ocupado").
- * Serializar a tx aqui transforma a corrida numa fila: a segunda re-conta já enxergando a primeira.
+ * O que se lê dentro da tx (re-contagem de noOverlap/unique, saldo de estoque nos plugins, a linha que vai ser
+ * atualizada) só enxerga a escrita anterior se a tx ABRIR depois que ela COMMITOU — senão cada uma lê o próprio
+ * snapshot e as escritas colidem no lock do SQLite (erro cru de banco em vez de "esse horário já está ocupado").
  *
  * atalho: trava in-process, não distribuída — o teto é UM processo Node por arquivo SQLite, que é
  * exatamente o desenho atual deste projeto. Se algum dia houver mais de um processo escrevendo o
  * mesmo banco, isto deixa de bastar: o upgrade é constraint de exclusão no banco (Postgres
  * `EXCLUDE USING gist`) ou um lock consultivo, não uma trava maior aqui.
  */
-const tableWriteQueue = new Map<string, Promise<unknown>>();
+const writeQueue = new Map<string, Promise<unknown>>();
 
-function withTableWriteLock<T>(tableId: string, fn: () => Promise<T>): Promise<T> {
-  const previous = tableWriteQueue.get(tableId) ?? Promise.resolve();
+/** Cada recomeço significa que outra escrita da mesma linha commitou; além disto é disputa anormal (409). */
+const MAX_STALE_RETRIES = 10;
+
+function withWriteLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const previous = writeQueue.get(key) ?? Promise.resolve();
   // `then(fn, fn)` — a fila anda mesmo quando o pedido anterior rejeita (ValidationError é o
   // desfecho ESPERADO do perdedor; não pode travar quem vem atrás).
   const run = previous.then(fn, fn);
-  // eslint-disable-next-line no-restricted-syntax -- SANCTIONED: a rejeição chega ao chamador (`run`); aqui só mantém a fila da tabela andando (OBS-R8)
+  // eslint-disable-next-line no-restricted-syntax -- SANCTIONED: a rejeição chega ao chamador (`run`); aqui só mantém a fila andando (OBS-R8)
   const settled = run.catch(() => undefined);
-  tableWriteQueue.set(tableId, settled);
-  // Não deixa o Map crescer por tabela já drenada.
+  writeQueue.set(key, settled);
+  // Não deixa o Map crescer por chave já drenada.
   void settled.then(() => {
-    if (tableWriteQueue.get(tableId) === settled) tableWriteQueue.delete(tableId);
+    if (writeQueue.get(key) === settled) writeQueue.delete(key);
   });
   return run;
 }
+
+type UpdateDataOptions = {
+  isSystem?: boolean;
+  tx?: Prisma.TransactionClient;
+  restoredFromVersion?: number;
+  assertCurrent?: (current: Record<string, unknown>) => void;
+};
 
 /**
  * Converte o valor de um filtro de busca para o tipo declarado do campo (F-DT-1 → b,
@@ -623,7 +632,7 @@ export class DynamicTableService {
     // Reuse the caller's transaction when composing an atomic multi-write (options.tx); otherwise open our own.
     const created = options?.tx
       ? await writeCreate(validationRepo)
-      : await this.runSerializedIfNoOverlap(table, isSystem, () => this.repository.runInTransaction(repo => writeCreate(repo)));
+      : await withWriteLock(table.id, () => this.repository.runInTransaction(repo => writeCreate(repo)));
 
     return created;
   }
@@ -777,16 +786,28 @@ export class DynamicTableService {
    * `options.restoredFromVersion` (BE-INCR-DT-VERSION-LEDGER item 14): só o restore passa — a versão que esta
    * escrita grava vira `RESTORE` apontando para a versão de origem. Plugins seguem gravando `RULE`.
    */
-  async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: { isSystem?: boolean; tx?: Prisma.TransactionClient; restoredFromVersion?: number }) {
-    const table = await this.findTableForData(user, dataId);
+  /**
+   * @param options.assertCurrent - precondição do serviço que orquestra a transição: recebe a linha que esta escrita vai
+   * atualizar e lança para recusar; a escrita só acontece se a linha ainda for essa dentro da tx. Sem ela, um `isSystem` decide por uma leitura velha.
+   */
+  async updateTableData(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: UpdateDataOptions) {
+    // O estado anterior é lido fora da tx; se a linha mudar até a tx abrir, a operação inteira recomeça da linha
+    // nova (guardas, plugins e gravação), como se tivesse chegado depois (L-20261222-123138-a5c1: duas finalizações
+    // simultâneas liam `Draft` e baixavam o estoque duas vezes). Com `options.tx` a leitura já é a da tx.
+    for (let attempt = 1; attempt <= MAX_STALE_RETRIES; attempt++) {
+      const updated = await this.updateRow(user, dataId, dataDto, options);
+      if (updated) return updated;
+    }
+    throw new ConflictError('O registro está sendo alterado por outra operação. Tente novamente.', 'ROW_BUSY');
+  }
+
+  private async updateRow(user: UserContext, dataId: string, dataDto: UpdateDynamicTableDataDtoType, options?: UpdateDataOptions) {
+    // Com `options.tx`, a tabela e a linha são lidas dentro da tx (L-20261223-050027-ea8d).
+    const validationRepo = this.repoFor(options?.tx);
+    const table = await this.findTableForData(user, dataId, validationRepo);
     if (!this.policy.canManageData(user, table)) {
       throw new ForbiddenError('You do not have permission to update data in this table.');
     }
-    // When composing an atomic multi-write (options.tx), run validations against the SAME
-    // tx-bound repo so this update can validate against rows created earlier in the same tx
-    // (e.g. lead conversion's lead update references a contact created moments ago in-tx).
-    // When no tx is supplied, fall back to the committed-state repository (default behavior).
-    const validationRepo = this.repoFor(options?.tx);
     const schema = table.schema as unknown as ITableSchema;
     // Guard: ensure every relation column's targetTable exists and belongs to this user.
     await this.validateRelationTargetOwnership(table.userId, schema, validationRepo);
@@ -802,10 +823,11 @@ export class DynamicTableService {
     if (!isSystem) this.governance.assertReadOnly(schema, incoming);
 
     const validatedData = this.schemaValidator.validateDataAgainstSchema(incoming, schema, true);
-    const existingData = await this.repository.findDataById(dataId);
+    const existingData = await validationRepo.findDataById(dataId);
     if (!existingData) throw new NotFoundError('Data entry not found.');
 
     const currentData = existingData.data as Record<string, unknown>;
+    options?.assertCurrent?.(currentData);
     const mergedData: Record<string, unknown> = { ...currentData, ...validatedData };
 
     // --- Guard 2: immutableAfter rules · Guard 3: lifecycle transitions (status state machine) ---
@@ -829,13 +851,15 @@ export class DynamicTableService {
     // a plugin failure (e.g. SalesPlugin stock/commission update) rolls back the record update.
     const writeUpdate = async (repo: IDynamicTableRepository) => {
       const txRepo = withVersionContext(repo, versionCtx);
+      const fresh = await txRepo.findDataById(dataId);
+      // Nada foi escrito ainda: devolve `null` e o chamador recomeça.
+      if (!options?.tx && JSON.stringify(fresh?.data) !== JSON.stringify(currentData)) return null;
       // Gate autoritativo dentro da tx — mesmo motivo do createTableData: a checagem acima é
       // preflight; a re-contagem tx-bound (com excludeId, para a linha não colidir consigo mesma)
       // é o que fecha a janela read-then-write de um reagendamento concorrente.
       // A linha é relida aqui: comparar com `currentData` (lida fora da tx) deixaria uma edição de
       // outro campo regravar, sem checagem, o horário que um reagendamento concorrente já mudou.
       if (!isSystem && schema.noOverlap?.length) {
-        const fresh = await txRepo.findDataById(dataId);
         await this.governance.enforceNoOverlap(table, schema, mergedData, isSystem, txRepo, dataId, fresh?.data as Record<string, unknown> | undefined);
       }
       await this.governance.validateAdvancedRules(table, mergedData, txRepo, dataId);
@@ -848,7 +872,7 @@ export class DynamicTableService {
     // Reuse the caller's transaction when composing an atomic multi-write (options.tx); otherwise open our own.
     const updated = options?.tx
       ? await writeUpdate(validationRepo)
-      : await this.runSerializedIfNoOverlap(table, isSystem, () => this.repository.runInTransaction(repo => writeUpdate(repo)));
+      : await withWriteLock(table.id, () => this.repository.runInTransaction(repo => writeUpdate(repo)));
 
     return updated;
   }
@@ -1048,8 +1072,8 @@ export class DynamicTableService {
     await this.repository.deleteTablesByUserId(userId);
   }
 
-  private async findTableForData(user: UserContext, dataId: string): Promise<IDynamicTable> {
-    const table = await this.repository.findTableByDataId(dataId);
+  private async findTableForData(user: UserContext, dataId: string, repo: IDynamicTableRepository = this.repository): Promise<IDynamicTable> {
+    const table = await repo.findTableByDataId(dataId);
     if (!table) throw new NotFoundError('The requested data entry or its parent table does not exist.');
     if (!this.policy.canView(user, table)) {
       throw new ForbiddenError('You do not have permission to access data in this table.');
@@ -1067,18 +1091,4 @@ export class DynamicTableService {
     }
   }
 
-  /**
-   * Enfileira a transação de escrita quando a tabela declara `noOverlap`, `unique` ou
-   * `compositeUnique`, para que o gate autoritativo in-tx tenha o que enxergar: a tx do perdedor só
-   * abre depois do commit do vencedor. Fora desse caso (tabela sem regra, ou escrita de sistema sem
-   * unicidade — que `enforceNoOverlap` ignora) a escrita segue direto, sem custo nenhum.
-   */
-  private runSerializedIfNoOverlap<T>(table: IDynamicTable, isSystem: boolean, write: () => Promise<T>): Promise<T> {
-    const schema = table.schema as unknown as ITableSchema;
-    // `unique`/`compositeUnique` valem também para escrita de sistema (validateAdvancedRules não a isenta).
-    const hasUnique = (schema?.compositeUnique ?? []).length > 0 || (schema?.fields ?? []).some(f => f.unique);
-    const hasNoOverlap = !isSystem && (schema?.noOverlap ?? []).length > 0;
-    if (!hasUnique && !hasNoOverlap) return write();
-    return withTableWriteLock(table.id, write);
-  }
 }

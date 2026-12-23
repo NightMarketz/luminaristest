@@ -63,6 +63,10 @@ export class ActionProposalRepository implements IActionProposalRepository {
         return prisma.actionProposal.findMany({ where: { userId, status }, orderBy: { createdAt: 'desc' } });
     }
 
+    async listByKind(userId: string, kind: string): Promise<ActionProposal[]> {
+        return prisma.actionProposal.findMany({ where: { userId, kind }, orderBy: { createdAt: 'desc' } });
+    }
+
     async findOwned(userId: string, id: string, tx?: Prisma.TransactionClient): Promise<ActionProposal | null> {
         return (tx ?? prisma).actionProposal.findFirst({ where: { id, userId } });
     }

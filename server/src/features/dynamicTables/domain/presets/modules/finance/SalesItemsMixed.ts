@@ -4,7 +4,7 @@ import { description } from '../../fields/text/TextPresets';
 import { quantity, unitPrice, commission, catalogUnitPrice, discountCents, custoSnapshotCents } from '../../fields/number/NumberPresets';
 import { kitRef } from '../../fields/text/TextPresets';
 import { principalItem } from '../../fields/boolean/BooleanPresets';
-import { itemType } from '../../fields/select/SelectPresets';
+import { itemType, NON_REVENUE_SALE_STATUSES } from '../../fields/select/SelectPresets';
 
 export const saleItemsMixedModule = {
   name: 'Sale Items',
@@ -58,7 +58,8 @@ export const saleItemsMixedModule = {
             { leftField: 'saleId', rightRef: { kind: 'presetTable', key: '@@PRESET_TABLE_KEY::sales' }, rightField: 'id', alias: 'header' }
           ],
           filters: [
-            { field: 'header.paymentStatus', op: 'eq', value: 'Paid' }
+            { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES }
           ],
           dimensions: [
             { type: 'field', field: 'itemType' }
@@ -85,6 +86,7 @@ export const saleItemsMixedModule = {
           ],
           filters: [
             { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES },
             { field: 'itemType', op: 'eq', value: 'Service' }
           ],
           dimensions: [
@@ -116,6 +118,7 @@ export const saleItemsMixedModule = {
           ],
           filters: [
             { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES },
             { field: 'itemType', op: 'eq', value: 'Product' }
           ],
           dimensions: [
@@ -149,6 +152,8 @@ export const saleItemsMixedModule = {
         headerDateField: 'date',
         headerPaymentStatusField: 'paymentStatus',
         includePaymentStatuses: ['Paid'],
+        headerStatusField: 'status',
+        excludeStatuses: NON_REVENUE_SALE_STATUSES,
         period: 'month',
         stockMovementsTableKey: '@@PRESET_TABLE_KEY::stockMovements',
         stockTypeField: 'type',
@@ -199,6 +204,7 @@ export const saleItemsMixedModule = {
           ],
           filters: [
             { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES },
             { field: 'itemType', op: 'eq', value: 'Service' },
           ],
           dimensions: [{ type: 'field', field: 'service.name', label: 'Serviço' }],
@@ -256,6 +262,7 @@ export const saleItemsMixedModule = {
           ],
           filters: [
             { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES },
             { field: 'itemType', op: 'eq', value: 'Service' },
           ],
           dimensions: [{ type: 'field', field: 'service.name', label: 'Serviço' }],
@@ -316,6 +323,7 @@ export const saleItemsMixedModule = {
           ],
           filters: [
             { field: 'header.paymentStatus', op: 'eq', value: 'Paid' },
+            { field: 'header.status', op: 'nin', value: NON_REVENUE_SALE_STATUSES },
             { field: 'itemType', op: 'eq', value: 'Service' },
           ],
           dimensions: [{ type: 'field', field: 'employee.name', label: 'Colaborador' }],

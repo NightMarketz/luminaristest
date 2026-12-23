@@ -21,6 +21,8 @@ import { ChunkRepository } from '../features/documents/repositories/ChunkReposit
 import { DashboardLayoutRepository } from '../features/dashboardLayout/repositories/DashboardLayoutRepository';
 import { DocumentRepository } from '../features/documents/repositories/DocumentRepository';
 import { UserRepository } from '../features/users/repositories/UserRepository';
+import { RecoveryContactRepository } from '../features/users/repositories/RecoveryContactRepository';
+import type { IRecoveryContactRepository } from '../features/users/repositories/IRecoveryContactRepository';
 import { ChunkVectorRepository } from '../features/documents/repositories/ChunkVectorRepository';
 import { DynamicTableRepository } from '../features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTableVersionRepository, type IDynamicTableVersionRepository } from '../features/dynamicTables/repositories/DynamicTableVersionRepository';
@@ -155,6 +157,7 @@ import { DocumentProcessingService } from '../features/documents/services/Docume
 import { DocumentService } from '../features/documents/services/DocumentService';
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
+import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
@@ -350,6 +353,17 @@ import { SavedTableViewService } from '../features/savedViews/services/SavedTabl
 import { LlmCredentialService } from '../features/teammates/services/LlmCredentialService';
 import { TeammateService } from '../features/teammates/services/TeammateService';
 import { ProposalInboxService, TableRowProposalDispatcher } from '../features/teammates/services/ProposalInboxService';
+import { TeammateTurnExecutor } from '../features/teammates/services/TeammateTurnExecutor';
+import { TeammateRunner } from '../features/teammates/services/TeammateRunner';
+import { TeammateLlmCaller } from '../features/teammates/services/TeammateLlmCaller';
+import { LlmBudgetService } from '../features/teammates/services/LlmBudgetService';
+import { TeammateTurnLimits, resolveMaxHops } from '../features/teammates/services/TeammateTurnLimits';
+import { LimitReachedProposalDispatcher } from '../features/teammates/services/LimitReachedProposalDispatcher';
+import { TeammateUsageRepository } from '../features/teammates/repositories/TeammateUsageRepository';
+import { AgentTurnRepository, TurnContextRepository } from '../features/teammates/repositories/AgentTurnRepository';
+import { AnthropicLlmProvider } from './llm/AnthropicLlmProvider';
+import { GeminiLlmProvider } from './llm/GeminiLlmProvider';
+import { OpenAiLlmProvider } from './llm/OpenAiLlmProvider';
 import { TenantAccessPolicy } from '../features/tenantAccess/policies/TenantAccessPolicy';
 import { TenantInviteRepository } from '../features/tenantAccess/repositories/TenantInviteRepository';
 import { TenantMemberRepository } from '../features/tenantAccess/repositories/TenantMemberRepository';
@@ -915,6 +929,7 @@ export class ApplicationFactory {
 
   private readonly repositories: {
     user: IUserRepository;
+    recoveryContact: IRecoveryContactRepository; // segundo fator PR-1b (telefone de recuperação)
     chatMessage: IChatMessageRepository;
     chatInstance: IChatInstanceRepository;
     dashboardLayout: IDashboardLayoutRepository;
@@ -1035,6 +1050,7 @@ export class ApplicationFactory {
 
   public readonly services: {
     user: UserService;
+    recoveryContact: RecoveryContactService;
     chatMessage: ChatMessageService;
     analytics: AnalyticsService;
     chatInstance: ChatInstanceService;
@@ -1165,6 +1181,7 @@ export class ApplicationFactory {
     tenantInvite: TenantInviteService; // UT-2 (itens 10–11)
     tenantMember: TenantMemberService; // UT-2 (itens 12, 16)
     proposalInbox: ProposalInboxService; // BE-INCR-TEAMMATES PR-7 (itens 31–32)
+    teammateTurnExecutor: TeammateTurnExecutor; // BE-INCR-TEAMMATES PR-4 (item 21): quem o worker da fila chama
     interview: InterviewService; // W4: entrevista com IA sobre a sessão persistida
     customization: CustomizationService; // W1: módulos da sessão (POST /dashboard/ai/InterviewModules)
     fieldCustomization: FieldCustomizationService; // W6: painel de campos por IA sobre a mesma sessão
@@ -1202,6 +1219,7 @@ export class ApplicationFactory {
       dashboardLayout: new DashboardLayoutRepository(),
       document: new DocumentRepository(),
       user: new UserRepository(),
+      recoveryContact: new RecoveryContactRepository(),
       vector: new ChunkVectorRepository(() => getVecIndex().db),
       dynamicTable: new DynamicTableRepository(),
       dynamicTableVersion: new DynamicTableVersionRepository(),
@@ -1586,6 +1604,7 @@ export class ApplicationFactory {
       postingService,
       auditService,
       this.policies.accounting,
+      this.repositories.posting,
     );
 
     // Extracted from the literal so NfeImportService (below) drives the SAME AP instance — the NF-e
@@ -1955,6 +1974,46 @@ export class ApplicationFactory {
       presetService,
       chatOpenAIService,
     );
+    // BE-INCR-TEAMMATES PR-4: o turno fora da requisição. Valores de D-2026-11-07-TM-PR3-LACUNAS (L-PR3-1, 2 e 5).
+    const llmCredentialService = new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService);
+    const agentTurns = new AgentTurnRepository();
+    const dynamicTablePolicy = this.policies.dynamicTable;
+    const turnContext = new TurnContextRepository();
+    const teammateUsage = new TeammateUsageRepository();
+    const teammateTurnLimits = new TeammateTurnLimits(
+      agentTurns,
+      this.repositories.teammate,
+      turnContext,
+      this.repositories.llmCredential,
+      teammateUsage,
+      new LlmBudgetService(teammateUsage),
+      this.repositories.actionProposal,
+      { maxHops: resolveMaxHops(), proposalTtlMs: 72 * 60 * 60 * 1000 },
+    );
+    const teammateTurnExecutor = new TeammateTurnExecutor(
+      agentTurns,
+      new TeammateRunner(
+        agentTurns,
+        turnContext,
+        this.repositories.teammate,
+        knowledgeGraphService,
+        luminarisAgentService,
+        {
+          getTableById: (user, tableId) => dynamicTableService.getTableById(user, tableId),
+          getTableDataByIds: (user, tableId, ids) => dynamicTableService.getTableDataByIds(user, tableId, ids),
+          canManageData: (user, table) => dynamicTablePolicy.canManageData(user, table),
+        },
+        this.repositories.actionProposal,
+        new TeammateLlmCaller(llmCredentialService, {
+          anthropic: new AnthropicLlmProvider(),
+          openai: new OpenAiLlmProvider(),
+          gemini: new GeminiLlmProvider(),
+        }, (userId, provider) => teammateTurnLimits.withinBudget(userId, provider)),
+        { memoryLimit: 50, proposalTtlMs: 72 * 60 * 60 * 1000, maxTokens: 4096 },
+      ),
+      teammateTurnLimits,
+    );
+
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2125,6 +2184,7 @@ export class ApplicationFactory {
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
+      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
@@ -2529,7 +2589,7 @@ export class ApplicationFactory {
         this.policies.savedTableView,
         dynamicTableService
       ),
-      llmCredential: new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService), // PR-2 item 13: trilha
+      llmCredential: llmCredentialService, // PR-2 item 13: trilha
       teammate: new TeammateService(this.repositories.teammate, this.repositories.mcpServer, this.policies.teammate, auditService),
       // USUARIOS-DO-TENANT UT-2: papéis, convites e membros (dono ou `members.manage`).
       ...(() => {
@@ -2547,7 +2607,9 @@ export class ApplicationFactory {
       // registram os deles (L-PR7-1/2).
       proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate, [
         new TableRowProposalDispatcher(dynamicTableService, dynamicTableWriteEffects),
+        new LimitReachedProposalDispatcher(this.repositories.teammate),
       ]),
+      teammateTurnExecutor,
       // W4 item 3: StateManager sobre o repositório (injetado, nunca `new` dentro do serviço).
       interview: new InterviewService(customizationService, presetService, chatOpenAIService),
       customization: customizationService,
@@ -2877,6 +2939,7 @@ export class ApplicationFactory {
   public getDocumentService = (): DocumentService => this.services.document;
   public getDocumentSearchService = (): DocumentSearchService => this.services.documentSearch;
   public getUserService = (): UserService => this.services.user;
+  public getRecoveryContactService = (): RecoveryContactService => this.services.recoveryContact;
   public getDynamicTableService = (): DynamicTableService => this.services.dynamicTable;
   public getDynamicTableVersionService = (): DynamicTableVersionService => this.services.dynamicTableVersion;
   public getLuminarisAgentService = (): LuminarisAgentService => this.services.luminarisAgent;
@@ -3032,6 +3095,7 @@ export class ApplicationFactory {
   public getTenantInviteService = (): TenantInviteService => this.services.tenantInvite;
   public getTenantMemberService = (): TenantMemberService => this.services.tenantMember;
   public getProposalInboxService = (): ProposalInboxService => this.services.proposalInbox;
+  public getTeammateTurnExecutor = (): TeammateTurnExecutor => this.services.teammateTurnExecutor;
   public getInterviewService = (): InterviewService => this.services.interview;
   public getCustomizationService = (): CustomizationService => this.services.customization;
   public getFieldCustomizationService = (): FieldCustomizationService => this.services.fieldCustomization;

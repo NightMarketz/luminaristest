@@ -4,6 +4,7 @@ import { getVecIndex } from './lib/vector/sqliteVec';
 import { vecOrphanSweepScheduler } from './jobs/VecOrphanSweepScheduler';
 import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepScheduler';
 import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
+import { teammateTurnWorker } from './jobs/TeammateTurnWorker';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -64,6 +65,7 @@ async function bootstrap(): Promise<void> {
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
+    teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
   });
 }
 
@@ -138,13 +140,18 @@ function gracefulShutdown() {
   if (forceExitTimer.unref) forceExitTimer.unref();
 
   const disconnectAndExit = () => {
-    prisma.$disconnect().then(() => {
-      logger.info('Database disconnected');
-      process.exit(); // uses process.exitCode (1 after an uncaughtException), else 0
-    }).catch((err) => {
-      logger.error('Error disconnecting database', { err });
-      process.exit(1);
-    });
+    // O turno em curso termina antes de o banco fechar; o teto de 10 s acima continua valendo.
+    teammateTurnWorker.stop()
+      .catch((err: unknown) => logger.error('Error closing the teammate turn queue', { errorName: err instanceof Error ? err.name : typeof err }))
+      .then(() => prisma.$disconnect())
+      .then(() => {
+        logger.info('Database disconnected');
+        process.exit(); // uses process.exitCode (1 after an uncaughtException), else 0
+      })
+      .catch((err) => {
+        logger.error('Error disconnecting database', { err });
+        process.exit(1);
+      });
   };
 
   // httpServer is undefined if a shutdown signal arrives during the pre-boot window (bootstrap()

@@ -17,6 +17,8 @@ import { MpReleaseReportScheduler } from '../MpReleaseReportScheduler';
 import { ProposalExpiryScheduler } from '../ProposalExpiryScheduler';
 import { PtaxRateScheduler } from '../PtaxRateScheduler';
 import { VecOrphanSweepScheduler } from '../VecOrphanSweepScheduler';
+import { TeammateTurnWorker } from '../TeammateTurnWorker';
+import { InMemoryTurnQueue } from '../../features/teammates/adapters/InMemoryTurnQueue';
 
 const boom = () => Promise.reject(new Error('upstream down'));
 const silentLog = () => ({ event: jest.fn() });
@@ -33,9 +35,33 @@ const cases: { file: string; source: string; build: (alert: jest.Mock) => { runO
   { file: 'VecOrphanSweepScheduler.ts', source: 'vec_orphan_sweep', build: (alert) => new VecOrphanSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
 ];
 
-it('every jobs/*Scheduler.ts on disk has a failure-alert case below', () => {
-  const onDisk = fs.readdirSync(path.resolve(__dirname, '..')).filter((f) => /Scheduler\.ts$/.test(f)).sort();
-  expect(onDisk).toEqual(cases.map((c) => c.file).sort());
+/** PR-4 item 21: o worker de fila alerta no `failed` final, não num `runOnce`; `fire` leva um job até lá. */
+const workerCases: { file: string; source: string; fire: (alert: jest.Mock) => Promise<void> }[] = [
+  {
+    file: 'TeammateTurnWorker.ts',
+    source: 'teammate_turns',
+    fire: async (alert) => {
+      const queue = new InMemoryTurnQueue();
+      const executor = { execute: jest.fn(boom), fail: jest.fn(async () => undefined) };
+      new TeammateTurnWorker({ queue, executor, log: silentLog(), alert }).start();
+      await queue.enqueue('t1');
+      await queue.drain();
+    },
+  },
+];
+
+it('every jobs/*Scheduler.ts and jobs/*Worker.ts on disk has a failure-alert case below', () => {
+  const onDisk = fs.readdirSync(path.resolve(__dirname, '..')).filter((f) => /(Scheduler|Worker)\.ts$/.test(f)).sort();
+  expect(onDisk).toEqual([...cases, ...workerCases].map((c) => c.file).sort());
+});
+
+describe.each(workerCases)('$source — alert on failure', ({ source, fire }) => {
+  it('fires job_failed once', async () => {
+    const alert = jest.fn();
+    await fire(alert);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenCalledWith(expect.objectContaining({ source, event: 'job_failed', error: expect.any(String), timestamp: expect.any(String) }));
+  });
 });
 
 describe.each(cases)('$source — alert on failure', ({ source, build }) => {
