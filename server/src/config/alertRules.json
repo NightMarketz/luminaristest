@@ -295,6 +295,54 @@
       "trigger": "Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu.",
       "expectedAction": "Inspecionar logs job.failed de email_delivery e disponibilidade do banco SQLite. Mensagem da fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-023",
+      "source": "platform_mail",
+      "event": "mail_credential",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "critical",
+      "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
+      "trigger": "O Google recusou a chave do remetente (invalid_grant ou 401): nenhum e-mail sai.",
+      "expectedAction": "Gerar nova chave de renovação na caixa do remetente, atualizar PLATFORM_MAIL_REFRESH_TOKEN (e o par do cliente, se mudou) e recriar o contêiner. Link de senha não enviado precisa ser pedido de novo.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-024",
+      "source": "platform_mail",
+      "event": "mail_quota_instance",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
+      "trigger": "Teto da instância atingido em 24 h (30 links de senha, ou o total de PLATFORM_MAIL_DAILY_CAP).",
+      "expectedAction": "Conferir em email_messages se é pedido abusivo de link. O teto se libera sozinho pela janela de 24 h; subir PLATFORM_MAIL_DAILY_CAP só com decisão do dono.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-025",
+      "source": "platform_mail",
+      "event": "mail_quota_provider",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
+      "trigger": "O Google recusou por limite: caixa no teto (429) ou cota do projeto (403 dailyLimitExceeded, motivo project_daily_limit no alerta).",
+      "expectedAction": "Sem motivo no alerta: esperar a janela da caixa. Com project_daily_limit: rever a cota do projeto no console do Google.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-026",
+      "source": "platform_mail",
+      "event": "mail_not_configured",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
+      "trigger": "Há e-mail para enviar e faltam variáveis PLATFORM_MAIL_* na instância.",
+      "expectedAction": "Definir PLATFORM_MAIL_CLIENT_ID, PLATFORM_MAIL_CLIENT_SECRET, PLATFORM_MAIL_REFRESH_TOKEN e PLATFORM_MAIL_FROM no .env da instância e recriar o contêiner.",
+      "autoHealEligible": false
     }
   ]
 }

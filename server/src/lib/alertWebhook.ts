@@ -88,6 +88,11 @@ export const ALERT_EVENTS = [
   'job_failed',
   'uncaught_exception',
   'blocked_permanent',
+  // BE-INCR-RECUPERAR-SENHA item 15: o remetente da plataforma não está enviando.
+  'mail_credential',
+  'mail_quota_instance',
+  'mail_quota_provider',
+  'mail_not_configured',
 ] as const;
 
 export type AlertSource = (typeof ALERT_SOURCES)[number];
