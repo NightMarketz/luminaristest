@@ -24,7 +24,7 @@ import {
 /**
  * Entradas da apuração do Simples Nacional (BE-INCR-SIMPLES-NACIONAL PR-2, nó X14, itens 10–13). Montada em
  * `/api/accounting/simples` (routes/index.ts, ANTES de `/accounting`); registro em 2 toques: a montagem e o bloco
- * OpenAPI em docs.paths.ts.
+ * OpenAPI em routes/docs/accounting.simples.paths.ts.
  */
 const router = Router();
 

@@ -5,7 +5,7 @@ import { createAccountingBindingController } from '../features/accountingBinding
 /**
  * A Prensa (BE-INCR-BINDING-PRESS, item 15 do BRIEF) — mounted at `/api/accounting-binding`
  * (`routes/index.ts`). 2-touch registration: this mount plus the OpenAPI doc blocks in
- * `docs.paths.ts` (do NOT write the literal jsdoc-openapi tag in this prose — the generator globs
+ * `routes/docs/accounting-binding.paths.ts` (do NOT write the literal jsdoc-openapi tag in this prose — the generator globs
  * routes/ and would spread the comment string into the spec).
  *
  * F-BP-1(b) ratificado: as 3 rotas — sem uma rota `activate` separada (F-BP-2b: a ativação é
