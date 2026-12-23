@@ -107,7 +107,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     return next();
   }
 
-  const token = getAuthToken(req);
+  const token = getAuthToken(req)?.token;
   if (!token) {
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Authentication required' });
     return;
