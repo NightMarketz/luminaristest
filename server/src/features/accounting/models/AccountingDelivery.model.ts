@@ -40,6 +40,8 @@ export const DELIVERABLE_EXPORT_KINDS = [
   'EXPORT_IBS_CBS_MEMO',
   // EFICIENCIA-FISCAL PR-4 (BRIEF item 23; ADR D9): o relatório de economia entra como extra do pacote, para a assinatura.
   'EXPORT_ECONOMIA_FISCAL',
+  // RETENCOES-FONTE PR-4 (BRIEF item 32): as retenções feitas e sofridas entram como extra do pacote.
+  'EXPORT_RETENCOES',
   // EFD-REINF PR-3 (BRIEF item 22): o XML do lote da Reinf e o relatório de conferência entram como extras do pacote.
   'EXPORT_REINF',
   'EXPORT_REINF_RELATORIO',

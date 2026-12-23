@@ -141,6 +141,9 @@ export function useAccountingData(governance?: GovernanceScope) {
     if (unitId) void fetchReport(unitId);
   }, [unitId, fetchReport]);
 
+  // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
+  // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
+  // Estável: um painel que guardou o `reload` antes de um `await` recarrega a unidade de agora, não a do clique.
   const reload = useLatestCallback(() => {
     if (unitId && !delegated) {
       setLoadingReport(true);
@@ -160,8 +163,6 @@ export function useAccountingData(governance?: GovernanceScope) {
     unitsFailed,
     // Banner, falha ao carregar as unidades (`unitsFailed`): busca-as de novo.
     retryUnits: loadUnits,
-    // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
-    // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
     reload,
   };
 }

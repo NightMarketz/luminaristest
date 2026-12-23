@@ -94,6 +94,9 @@ import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
 import { consumoPisCofins, provisaoPendente, valorProvisao } from '../models/taxAssessmentProvisao';
 import { brl, type TetoPresumidoResultado } from '../models/presumidoTeto';
 import type { PresumidoTetoService } from './PresumidoTetoService';
+import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
+import { competenciasDaJanela } from '../models/taxOptimizationReport';
+import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
 
 // Reexport: a casa destas funções puras é `models/taxAssessmentProvisao` (Onda 1.2); importadores antigos seguem válidos.
 export {
@@ -138,6 +141,11 @@ const TRIBUTOS: readonly TributoApuracao[] = ['IRPJ', 'CSLL'];
  * "anterior mudou" (409 espúrio) nem entrar na checagem de regime.
  */
 const doIrpjCsll = (r: TaxAssessment): boolean => (TRIBUTOS as readonly string[]).includes(r.tributo);
+/** RETENCOES-FONTE item 29: Σ das linhas `DEDUCAO_n` de IRRF/CSLL_RETIDA da memória confirmada (o tipo abre a descrição — `somarDeducoes`). */
+const retidoDeduzido = (r: TaxAssessment): bigint =>
+  MemoriaCalculoSchema.parse(r.memoria)
+    .filter((l) => /^DEDUCAO_\d+$/.test(l.codigo) && /^(IRRF|CSLL_RETIDA)\b/.test(l.descricao))
+    .reduce((s, l) => s + BigInt(l.valorCents), 0n);
 
 export interface TaxAssessmentView {
   id: string;
@@ -167,11 +175,26 @@ export interface TaxAssessmentView {
 
 export type TaxAssessmentPreviewLinha = Omit<TaxAssessmentView, 'id' | 'status' | 'supersedesId' | 'provisaoPendente' | 'confirmedAt' | 'parametrosSha256' | 'avisoParametroLegal'>;
 
+/**
+ * RETENCOES-FONTE item 29: o que os clientes retiveram no período lido, menos o que os meses confirmados já deduziram (só no
+ * balancete e no ajuste anual). `retentor` não vem: o recebimento não o guarda e o usuário escolhe ao informar.
+ */
+export interface RetencaoSugeridaX7 {
+  tributo: TributoApuracao;
+  tipo: 'IRRF' | 'CSLL_RETIDA';
+  valorCents: string;
+  jaDeduzidoCents: string;
+  /** Todas as retenções do período lido, inclusive as que os meses já deduziram. */
+  ids: string[];
+}
+
 export interface TaxAssessmentPreviewView {
   irpj: TaxAssessmentPreviewLinha;
   csll: TaxAssessmentPreviewLinha;
   provisaoContasConfiguradas: boolean;
   avisos: string[];
+  /** Só quando nenhuma retenção foi informada; é sugestão, não entra no cálculo nem se grava sozinha. */
+  retencoesSugeridas: RetencaoSugeridaX7[];
 }
 
 /** Confirmação: as 2 linhas gravadas + os períodos posteriores que a cascata marcou SUPERSEDED (a reconfirmar). */
@@ -197,7 +220,7 @@ interface Calculo {
   /** EMENDA RASTREIO (item 2, F-RT-1 a): janela lida e as contas de cada linha `RAZAO` — da mesma leitura do cálculo. */
   razao: ContextoRastreio['razao'];
   /** EMENDA RASTREIO (item 4): as confirmadas anteriores que o cálculo leu, para a origem das linhas `MEMORIA_ANTERIOR`. */
-  anteriores: { id: string; periodo: string; tributo: string }[];
+  anteriores: { id: string; periodo: string; tributo: string; retidoDeduzidoCents: bigint }[];
 }
 
 /** Item 2: a linha da memória de cada conta de presunção (`receitaBrutaPorAtividade` lê só 3.1, 3.3 e 3.4). */
@@ -283,6 +306,8 @@ export class TaxAssessmentService {
      */
     private readonly receitaFiscalRepo: Pick<IReceitaFiscalRepository, 'findServicosEntreDias'>,
     private readonly serviceFiscalRepo: Pick<IServiceFiscalProfileRepository, 'findManyByServiceRefs'>,
+    /** RETENCOES-FONTE item 29: as retenções sofridas de cada mês, só leitura. */
+    private readonly retencoesRepo: Pick<ITaxWithholdingRepository, 'findSufferedByCompetencia'>,
   ) {}
 
   /**
@@ -304,7 +329,39 @@ export class TaxAssessmentService {
   async preview(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<TaxAssessmentPreviewView> {
     this.assertRead(scope);
     const c = await this.calcular(scope, input);
-    return { irpj: toPreviewLinha(c.irpj, input.periodo), csll: toPreviewLinha(c.csll, input.periodo), provisaoContasConfiguradas: c.provisaoContasConfiguradas, avisos: c.avisos };
+    const retencoes = await this.compararSofridas(scope, input, c);
+    return {
+      irpj: toPreviewLinha(c.irpj, input.periodo),
+      csll: toPreviewLinha(c.csll, input.periodo),
+      provisaoContasConfiguradas: c.provisaoContasConfiguradas,
+      avisos: [...c.avisos, ...retencoes.avisos],
+      retencoesSugeridas: retencoes.sugeridas,
+    };
+  }
+
+  /**
+   * RETENCOES-FONTE item 29 (F-RET-8 a) — trimestre: os 3 meses; receita bruta: só o mês (BRIEF B item 7); balancete e A00: o
+   * período em curso menos o já deduzido nos meses confirmados (BRIEF B itens 8 e 10; IN RFB 1.700/2017 art. 47 § 5º II e III).
+   */
+  private async compararSofridas(scope: AccountingScope, input: TaxAssessmentPreviewInput, c: Calculo): Promise<{ sugeridas: RetencaoSugeridaX7[]; avisos: string[] }> {
+    const gravadas = (
+      await Promise.all(competenciasDaJanela({ periodStart: c.razao.from, periodEnd: c.razao.to }).map((m) => this.retencoesRepo.findSufferedByCompetencia(scope, m)))
+    ).flat();
+    const acumulado = input.periodo === 'A00' || input.modoMensal === 'BALANCETE';
+    const deduzido = (t: TributoApuracao) => (acumulado ? c.anteriores.filter((a) => a.tributo === t).reduce((s, a) => s + a.retidoDeduzidoCents, 0n) : 0n);
+    const jaDeduzido = new Map([['IRRF', deduzido('IRPJ')], ['CSLL', deduzido('CSLL')]] as const);
+    // `OUTRA` não é retenção na fonte de cliente: não conta como informada.
+    const informadas = input.deducoes.filter((d) => d.tipo !== 'OUTRA').map((d) => ({ tributo: d.tipo === 'IRRF' ? ('IRRF' as const) : ('CSLL' as const), valorCents: d.valorCents }));
+    const r = compararRetencoes({ tributos: ['IRRF', 'CSLL'] as const, informado: somarInformado(informadas), gravadas, jaDeduzido, periodo: `${input.periodo}/${input.anoCalendario}` });
+    return {
+      sugeridas: r.sugeridas.map((x) => ({
+        ...(x.tributo === 'IRRF' ? { tributo: 'IRPJ' as const, tipo: 'IRRF' as const } : { tributo: 'CSLL' as const, tipo: 'CSLL_RETIDA' as const }),
+        valorCents: x.valorCents.toString(),
+        jaDeduzidoCents: (jaDeduzido.get(x.tributo) ?? 0n).toString(),
+        ids: x.ids,
+      })),
+      avisos: r.avisos,
+    };
   }
 
   /** Item 14 — confirmação, commit 1. */
@@ -773,7 +830,7 @@ export class TaxAssessmentService {
       anterioresRows.filter((r) => r.tributo === t).map((r) => ({ periodo: r.periodo as PeriodoTrimestral, memoria: MemoriaCalculoSchema.parse(r.memoria) }));
     const deducoes = input.deducoes;
     const anterioresIds = anterioresRows.map((r) => r.id);
-    const anterioresLidas = anterioresRows.map((r) => ({ id: r.id, periodo: r.periodo, tributo: r.tributo }));
+    const anterioresLidas = anterioresRows.map((r) => ({ id: r.id, periodo: r.periodo, tributo: r.tributo, retidoDeduzidoCents: retidoDeduzido(r) }));
     const razao = (contasPorCodigo: Record<string, MovimentoConta[]>): ContextoRastreio['razao'] => ({ from: dia(w.from), to: dia(w.to), contasPorCodigo });
 
     if (anual) {

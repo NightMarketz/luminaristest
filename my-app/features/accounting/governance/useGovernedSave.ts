@@ -76,7 +76,7 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
       });
   }, [unitId, target, beginPending]);
   // Depois do envio: relê o escopo atual, não o do clique.
-  const reloadPending = useLatestCallback(loadPending);
+  const refetchPending = useLatestCallback(loadPending);
 
   const reset = useCallback(() => {
     setError(null);
@@ -115,12 +115,12 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         if (route === 'propose') {
           const v = await optsRef.current.propose(body);
           setProposed(v);
-          await reloadPending();
+          await refetchPending();
         } else {
           await optsRef.current.put(body);
           setSavedDirect(true);
           // O PUT direto marca a PROPOSED órfã como SUPERSEDED no servidor (BRIEF POLICY-VERSION item 11; H2 23-h1).
-          await reloadPending();
+          await refetchPending();
         }
       } catch (err: unknown) {
         const { message, code } = resolveGovernanceError(err, tRef.current, optsRef.current.saveErrorFallback);
@@ -131,7 +131,7 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         setBusy(false);
       }
     },
-    [reloadPending, tRef, optsRef],
+    [refetchPending, tRef, optsRef],
   );
 
   const submit = useCallback((body: B) => run(active ? 'propose' : 'put', body), [active, run]);

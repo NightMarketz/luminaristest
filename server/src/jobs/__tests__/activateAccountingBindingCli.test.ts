@@ -6,6 +6,7 @@ import type { BindingScope } from '../../features/accountingBinding/public/bindi
 const findFirstAccountingBinding = jest.fn();
 const findManyAccount = jest.fn();
 const disconnect = jest.fn(async () => {});
+const reload = jest.fn(async () => {});
 const compile = jest.fn();
 const getAccountingBindingCompileService = jest.fn((_scope?: BindingScope) => ({ compile }));
 
@@ -71,7 +72,7 @@ jest.mock('../../lib/factory', () => ({
   __esModule: true,
   ApplicationFactory: { getInstance: () => getInstance() },
   // LAC-B: o CLI recarrega os mappers depois de instalar (pede a recarga serializada ao `getFactory()`).
-  getFactory: () => ({ reloadAccountingMappersSerialized: async () => {} }),
+  getFactory: () => ({ reloadAccountingMappersSerialized: () => reload() }),
 }));
 
 import { parseArgs, runCli } from '../activateAccountingBindingCli';
@@ -154,6 +155,22 @@ describe('activateAccountingBindingCli', () => {
     expect(input.sectorKey).toBe('beautySalon');
     expect(input.chart).toEqual([{ code: '1.1.1', nature: 'Asset', acceptsEntries: true }]);
     expect(input.eventBindings.length).toBeGreaterThan(0);
+    expect(reload).toHaveBeenCalledTimes(1); // L-20261128-063738-1973
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('binding Active mas a recarga dos mappers rejeita ⇒ exit 1 (ACCOUNTING_SYNC_RELOAD_FAILED)', async () => {
+    findFirstAccountingBinding.mockResolvedValueOnce(null);
+    findManyAccount.mockResolvedValueOnce([{ code: '1.1.1', nature: 'Asset', acceptsEntries: true }]);
+    compile.mockResolvedValueOnce({
+      binding: { id: 'b4', bindingVersion: 1 },
+      validation: { ok: true, blocking: [], warnings: [] },
+      status: 'Active',
+    });
+    reload.mockRejectedValueOnce(new Error('registro quebrado'));
+
+    await expect(runCli(argv)).resolves.toBe(1);
+    expect(String((console.error as jest.Mock).mock.calls[0][0])).toMatch(/ACCOUNTING_SYNC_RELOAD_FAILED.*registro quebrado/);
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 

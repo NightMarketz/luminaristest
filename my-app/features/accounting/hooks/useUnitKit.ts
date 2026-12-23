@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { accountingKitService, type KitInstallationView } from '../../../lib/services/accountingKit.service';
 
 // Um membro por estado (não `'loading' | 'none' | 'error'` num só): assim o `& { reload }` do retorno ainda estreita.
@@ -58,10 +59,11 @@ export function useUnitKit(unitId: string, opts: { enabled: boolean }): UnitKit 
     load();
   }, [load]);
 
-  const reload = useCallback(() => {
+  // Estável: a faixa de ativação guarda o `reload` antes de um `await`; ao voltar, relê a unidade de agora.
+  const reload = useLatestCallback(() => {
     startKit();
     load();
-  }, [startKit, load]);
+  });
 
   return { ...status, reload };
 }

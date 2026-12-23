@@ -28,6 +28,11 @@ export const AccessLogRecordSchema = z
     /** Path without query; never the body (OBS-R7). */
     route: z.string().min(1),
     requestId: z.string().min(1),
+    /**
+     * Por onde a sessão chegou (`SessionTransport`): a evidência para retirar o caminho antigo. Texto curto, não enum,
+     * para o esquema não guardar o nome do caminho depois que ele sair. Ausente em linha gravada antes do campo.
+     */
+    transport: z.string().max(16).optional(),
   })
   .strict();
 

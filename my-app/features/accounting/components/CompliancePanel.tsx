@@ -1,6 +1,6 @@
 // React default import: tsconfig uses jsx:"preserve", so vitest/esbuild transforms JSX with the
 // classic runtime and needs React in scope (same pattern as ImportExportPanel, the tested precedent).
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { FiCheckCircle, FiAlertTriangle, FiRefreshCw, FiSave, FiCopy, FiUpload } from 'react-icons/fi';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../../lib/services/referential.service';
 import { resolveError } from '../lib/resolveError';
 import { useAuth } from '../../../lib/context/AuthContext';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { nonEmpty } from '../../../lib/utils/nonEmpty';
 
 const inputClass =
@@ -80,6 +81,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
 
   const catalogVersion = catalogVersionTouched ? typedCatalogVersion : version;
 
+  const beginCoverage = useLatestRequest();
   const loadCoverage = useCallback(
     async (v: string) => {
       const trimmed = v.trim();
@@ -87,33 +89,44 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
         setError(t('compliance.error.versionRequired', 'Informe uma versão de mapeamento.'));
         return;
       }
+      const isCurrent = beginCoverage();
       setLoading(true);
       setError(null);
       try {
         const report = await referentialService.getCoverage(unitId, trimmed);
+        if (!isCurrent()) return;
         setCoverage(report);
         setLoadedVersion(trimmed);
         setDrafts({});
       } catch (err) {
+        if (!isCurrent()) return;
         setError(resolveError(err, genericError()));
         setCoverage(null);
         setLoadedVersion(null);
       } finally {
-        setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     },
     [unitId], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // Depois de gravar ou copiar: a unidade de agora, não a do closure do clique.
+  const refetchCoverage = useLatestCallback(loadCoverage);
+
   // Reset when the unit changes (unitId is the second tenancy axis).
   const [seenUnitId, setSeenUnitId] = useState(unitId);
   if (seenUnitId !== unitId) {
     setSeenUnitId(unitId);
+    setLoading(false);
     setCoverage(null);
     setLoadedVersion(null);
     setDrafts({});
     setError(null);
   }
+  // A carga da unidade anterior em voo deixa de valer (mexe em ref: só em efeito).
+  useEffect(() => {
+    beginCoverage();
+  }, [unitId, beginCoverage]);
 
   function setDraft(accountId: string, field: 'referentialCode' | 'label', value: string) {
     setDrafts((prev) => {
@@ -132,7 +145,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
     setError(null);
     try {
       await referentialService.batchSet(unitId, loadedVersion, items);
-      await loadCoverage(loadedVersion); // refetch → unmapped list shrinks, ready flag updates
+      await refetchCoverage(loadedVersion); // refetch → unmapped list shrinks, ready flag updates
     } catch (err) {
       setError(resolveError(err, genericError()));
     } finally {
@@ -157,7 +170,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
       await referentialService.copyVersion(unitId, from, to);
       setVersion(to);
       setCopyTo('');
-      await loadCoverage(to);
+      await refetchCoverage(to);
     } catch (err) {
       setCopyError(resolveError(err, genericError()));
     } finally {
