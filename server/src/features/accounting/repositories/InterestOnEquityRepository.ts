@@ -102,8 +102,8 @@ export class InterestOnEquityRepository implements IInterestOnEquityRepository {
     });
   }
 
-  public async markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean> {
-    const r = await prisma.interestOnEquityCalculation.updateMany({
+  public async markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+    const r = await this.db(tx).interestOnEquityCalculation.updateMany({
       where: { id, userId: ownerUserId, status: 'PENDING_POST', entryId: null, deletedAt: null },
       data: { status: 'POSTED', entryId },
     });
@@ -138,24 +138,37 @@ export class InterestOnEquityRepository implements IInterestOnEquityRepository {
     ownerUserId: string,
     accountId: string,
     desde: Date,
-    entryId: string,
+    fora: { entryId: string; fonte: string },
     status: readonly string[],
     tx?: Prisma.TransactionClient,
   ): Promise<bigint> {
+    const debitos = { userId: ownerUserId, accountId, debitCents: { gt: 0 } };
+    const vivo = { status: { in: [...status] }, date: { gte: desde } };
     const r = await this.db(tx).posting.aggregate({
       where: {
-        userId: ownerUserId,
-        accountId,
-        debitCents: { gt: 0 },
-        entry: {
-          status: { in: [...status] },
-          date: { gte: desde },
-          NOT: [{ id: entryId }, { sourceType: 'reversal', sourceId: entryId }],
-        },
+        ...debitos,
+        entry: { ...vivo, NOT: [{ id: fora.entryId }, { sourceType: 'reversal', sourceId: fora.entryId }, { reverses: { is: { sourceType: fora.fonte } } }] },
       },
       _sum: { debitCents: true },
     });
-    return r._sum.debitCents ?? 0n;
+    // Estorno de estorno (raro): quem decide se o débito é baixa é o lançamento na raiz da cadeia, não o elo anterior.
+    const emCadeia = await this.db(tx).posting.findMany({
+      where: { ...debitos, entry: { ...vivo, reverses: { is: { sourceType: 'reversal' } } } },
+      select: { debitCents: true, entry: { select: { sourceId: true } } },
+    });
+    let total = r._sum.debitCents ?? 0n;
+    for (const p of emCadeia) if ((await this.fonteDaRaiz(ownerUserId, p.entry.sourceId, tx)) === fora.fonte) total -= p.debitCents;
+    return total;
+  }
+
+  /** Sobe a cadeia de estornos (`sourceId` do estorno = o estornado) até o lançamento que não é estorno. */
+  private async fonteDaRaiz(ownerUserId: string, entryId: string | null, tx?: Prisma.TransactionClient): Promise<string | null> {
+    for (let id = entryId; id; ) {
+      const e = await this.db(tx).journalEntry.findFirst({ where: { id, userId: ownerUserId }, select: { sourceType: true, sourceId: true } });
+      if (e?.sourceType !== 'reversal') return e?.sourceType ?? null;
+      id = e.sourceId;
+    }
+    return null;
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
