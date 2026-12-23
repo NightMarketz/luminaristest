@@ -53,7 +53,7 @@ function service() {
     docRepo,
     voidRepo,
     { get: async () => ({ codMun: '3550308', partnerAccountRef: null }) } as never,
-    { canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true } as never,
+    { canVoidFiscalNumber: () => true, canReadFiscalOperation: () => true } as never,
     audit as never,
     legalParamsSemente,
   );

@@ -289,28 +289,42 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
 
   const beginEntries = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
-  const fetchEntries = useCallback(async () => {
-    if (!unitId) return;
-    const isCurrent = beginEntries();
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountingService.listEntries({ unitId });
-      if (!isCurrent()) return;
-      setEntries(result.entries);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      const msg = err instanceof Error ? err.message : tRef.current('journalEntries.error.load', 'Erro ao carregar lançamentos.');
-      setError(msg);
-    } finally {
-      if (isCurrent()) setLoading(false);
+  // Carregando/erro ligam no render quando a unidade muda; o effect só grava a resposta.
+  const [seenUnit, setSeenUnit] = useState<string | null>(null);
+  if (seenUnit !== unitId) {
+    setSeenUnit(unitId);
+    if (unitId) {
+      setLoading(true);
+      setError(null);
     }
+  }
+  const fetchEntries = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
+    const isCurrent = beginEntries();
+    return accountingService.listEntries({ unitId })
+      .then((result) => {
+        if (isCurrent()) setEntries(result.entries);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        const msg = err instanceof Error ? err.message : tRef.current('journalEntries.error.load', 'Erro ao carregar lançamentos.');
+        setError(msg);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, tRef, beginEntries]);
 
   useEffect(() => {
     void fetchEntries();
   }, [fetchEntries]);
-  const refetchEntries = useLatestCallback(fetchEntries);
+  const refetchEntries = useLatestCallback((): Promise<void> => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchEntries();
+  });
 
   // ── reverse ────────────────────────────────────────────────────────────────
   const confirmEntry = confirmReverseId

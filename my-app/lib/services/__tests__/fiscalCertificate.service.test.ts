@@ -5,7 +5,6 @@ import { fiscalCertificateService } from '../fiscalCertificate.service';
  * FE-INCR-NFCE PR-A1 (BAL-8, BAL-35..39): o certificado sobe por PUT multipart com EXATAMENTE `file` + `senha`; GET sem
  * certificado (404) vira `null`, outro erro sobe como veio; DELETE responde 204 sem corpo.
  */
-vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
 import { notify } from '../../notifications/notify';
 
@@ -56,7 +55,7 @@ describe('fiscalCertificateService (BAL-8)', () => {
     await expect(fiscalCertificateService.get('u1')).rejects.toMatchObject({ status: 500, error: 'falhou' });
   });
 
-  it('upload: PUT multipart com file + senha, sem Content-Type manual e com Authorization', async () => {
+  it('upload: PUT multipart com file + senha, sem cabeçalho manual, com a sessão no cookie', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(resp(200, { success: true, data: certView }));
     const file = new File(['pfx-bytes'], 'cert.pfx');
     expect(await fiscalCertificateService.upload('u1', file, { senha: 'segredo' })).toEqual(certView);
@@ -67,9 +66,8 @@ describe('fiscalCertificateService (BAL-8)', () => {
     expect([...form.keys()].sort()).toEqual(['file', 'senha']);
     expect(form.get('senha')).toBe('segredo');
     expect((form.get('file') as File).name).toBe('cert.pfx');
-    const headers = init.headers as Record<string, string>;
-    expect(headers['Authorization']).toBe('Bearer tok-1');
-    expect(Object.keys(headers).map((k) => k.toLowerCase())).not.toContain('content-type');
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toBeUndefined();
   });
 
   it('upload: erro do servidor sobe com a mensagem original', async () => {

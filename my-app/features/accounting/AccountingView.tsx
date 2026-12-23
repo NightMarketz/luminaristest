@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useLatestRef } from '../../lib/hooks/useLatestRef';
 import { useTranslation } from 'next-i18next';
 import { FiBookOpen, FiCheckCircle, FiAlertTriangle, FiPlusCircle } from 'react-icons/fi';
 import { useAccountingData } from './hooks/useAccountingData';
@@ -136,15 +137,15 @@ export function AccountingView() {
   // `null` = o usuário ainda não escolheu (vale o default do item 6.4); `'own'` = Meus livros; senão o id da atribuição.
   const [chosenContext, setChosenContext] = useState<string | null>(null);
 
-  const reloadAssignments = useCallback(async () => {
-    try {
-      setAssignments(await accountantAssignmentsService.listMine());
-    } catch {
-      setAssignments([]);
-    } finally {
-      setAssignmentsLoaded(true);
-    }
-  }, []);
+  const reloadAssignments = useCallback(
+    () =>
+      accountantAssignmentsService
+        .listMine()
+        .then(setAssignments)
+        .catch(() => setAssignments([]))
+        .finally(() => setAssignmentsLoaded(true)),
+    [],
+  );
   useEffect(() => { void reloadAssignments(); }, [reloadAssignments]);
 
   const activeAssignments = useMemo(() => assignments.filter((a) => a.status === 'ACTIVE'), [assignments]);
@@ -161,13 +162,15 @@ export function AccountingView() {
 
   const { units, unitId: ownUnitId, setUnitId, report, loadingUnits, loadingReport, error, unitsFailed, reload, retryUnits } =
     useAccountingData(governance);
-  useEffect(() => { setOwnUnitsEmpty(!loadingUnits && units.length === 0); }, [loadingUnits, units.length]);
+  // Ajuste no render (o hook de dados depende de `governance`, que depende deste valor).
+  const unitsEmptyNow = !loadingUnits && units.length === 0;
+  if (ownUnitsEmpty !== unitsEmptyNow) setOwnUnitsEmpty(unitsEmptyNow);
   const unitId = governance ? governance.unitId : ownUnitId;
   // Remonta os painéis delegáveis a cada troca de livro: resposta atrasada e formulário aberto de um contexto não podem aparecer no outro.
   const contextKey = governance ? governance.assignmentId : OWN_CONTEXT;
 
   // Deep link do MovementModal (Entrada+Compra): abre Contas a Pagar com a compra de estoque pré-preenchida.
-  // Lido uma vez da URL; o painel captura como SEED ao montar e o efeito abaixo limpa (uso único).
+  // Lido uma vez da URL; o painel captura como SEED ao montar e ele é descartado ao sair da aba (uso único).
   const [inventoryPurchaseSeed, setInventoryPurchaseSeed] = useState<InventoryPurchaseSeed | null>(() =>
     typeof window === 'undefined' ? null : parseInventoryPurchaseSeed(window.location.search),
   );
@@ -192,28 +195,28 @@ export function AccountingView() {
   const activeTab: Tab =
     governance && !DELEGATED_TABS.includes(rawTab) ? 'periodos' : rawTab === 'kit' && !kitTabVisible ? 'balancete' : rawTab;
   const setActiveTab = setRawTab;
-  // ÚNICO escritor da URL desta tela. Consumido o seed de compra de estoque (`inventoryPurchaseSeed === null`), os params
+  // O painel-alvo só monta com unidade: a partir daí o seed de compra já foi capturado.
+  const inventorySeedConsumed = !inventoryPurchaseSeed || (!!unitId && activeTab === 'contas-a-pagar');
+  // ÚNICO escritor da URL desta tela. Consumido o seed de compra de estoque, os params
   // do deep link saem daqui, junto com a aba — dois efeitos escrevendo a query se atropelavam (o de baixo apagava o `tab=`).
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (activeTab === 'balancete') url.searchParams.delete('tab');
     else url.searchParams.set('tab', activeTab);
-    if (!inventoryPurchaseSeed) stripInventoryPurchaseParams(url.searchParams);
+    if (inventorySeedConsumed) stripInventoryPurchaseParams(url.searchParams);
     const next = `${url.pathname}${url.search}${url.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [activeTab, inventoryPurchaseSeed]);
+  }, [activeTab, inventorySeedConsumed]);
   // Seção em que a aba Imobilizado abre — a NF-e aponta "Classes"/"Taxas"; volta a "Bens" ao sair da aba.
   const [fixedAssetsSection, setFixedAssetsSection] = useState<FixedAssetsSectionId>('bens');
-  useEffect(() => { if (activeTab !== 'imobilizado') setFixedAssetsSection('bens'); }, [activeTab]);
   // Ano em que o enquadramento MEI abre — o atalho da aba Apuração aponta o ano (FE-INCR-SIMPLES item 8).
   const [meiAno, setMeiAno] = useState<number | undefined>(undefined);
   // Folha em que a Conciliação abre — o atalho "Ver extratos e baixas" da aba Cobrança (FE-INCR-PAYMENT-PROVIDER
   // item 24). Volta a `undefined` (primeira folha) ao sair da aba.
   const [reconGlAccountId, setReconGlAccountId] = useState<string | undefined>(undefined);
-  useEffect(() => { if (activeTab !== 'conciliacao') setReconGlAccountId(undefined); }, [activeTab]);
   const visibleTabs = governance
     ? TABS.filter((tab) => DELEGATED_TABS.includes(tab.id))
     : TABS.filter((tab) => tab.id !== 'kit' || kitTabVisible);
@@ -236,7 +239,7 @@ export function AccountingView() {
   // F-AGING-5(b): navegação cruzada contraparte → subledger filtrado. Guarda o
   // counterpartyId clicado no AgingPanel só até o painel-alvo (recém-montado, ver troca de
   // aba abaixo) consumir o valor como SEED do seu próprio `useState` de filtros — nunca como
-  // prop sincronizada. Limpo logo em seguida (efeito abaixo) para que uma revisita MANUAL à
+  // prop sincronizada. Limpo ao sair da aba-alvo (ajuste abaixo) para que uma revisita MANUAL à
   // mesma aba (que desmonta/remonta o painel, pois o render é condicional por `activeTab`)
   // não reaplique um filtro de uma navegação anterior.
   const [pendingCounterpartyFilter, setPendingCounterpartyFilter] = useState<{
@@ -247,22 +250,33 @@ export function AccountingView() {
   // EMENDA-1 16b: link do título na lista global de cobranças → AR filtrado pelo nº com o drawer aberto (seed de uso
   // único, mesmo consumo do `pendingCounterpartyFilter`).
   const [pendingChargesSeed, setPendingChargesSeed] = useState<{ receivableId: string; documentNumber: string | null } | null>(null);
-  useEffect(() => {
-    if (pendingChargesSeed) setPendingChargesSeed(null);
-  }, [pendingChargesSeed]);
+  // Ajustes na troca de aba. Os seeds são lidos pelo painel-alvo só na montagem (useState lazy), então podem ficar
+  // até a aba ser deixada: a próxima montagem do painel já não os recebe.
+  const [seenTab, setSeenTab] = useState(activeTab);
+  if (seenTab !== activeTab) {
+    setSeenTab(activeTab);
+    if (activeTab !== 'imobilizado') setFixedAssetsSection('bens');
+    if (activeTab !== 'conciliacao') setReconGlAccountId(undefined);
+    if (seenTab === 'contas-a-receber') setPendingChargesSeed(null);
+    if (seenTab === pendingCounterpartyFilter?.target) setPendingCounterpartyFilter(null);
+    if (seenTab === 'contas-a-pagar' && unitId) setInventoryPurchaseSeed(null);
+  }
 
-  useEffect(() => {
-    if (!pendingCounterpartyFilter) return;
-    // O painel-alvo já capturou o valor como SEED no mesmo commit (useState lazy initializer
-    // roda durante o render, antes de qualquer efeito) — consumo de uso único.
-    setPendingCounterpartyFilter(null);
-  }, [pendingCounterpartyFilter]);
+  // Outra unidade: os seeds foram pedidos para a anterior e o painel remontado os releria. A primeira unidade a chegar
+  // não conta (o link direto precisa do seed depois que as unidades carregam).
+  const [seedUnitId, setSeedUnitId] = useState(unitId);
+  if (unitId && seedUnitId !== unitId) {
+    setSeedUnitId(unitId);
+    if (seedUnitId) {
+      setInventoryPurchaseSeed(null);
+      setPendingCounterpartyFilter(null);
+      setPendingChargesSeed(null);
+    }
+  }
 
-  useEffect(() => {
-    // Só depois que o painel montou (precisa do unitId): até lá o SEED ainda não foi capturado.
-    if (!inventoryPurchaseSeed || !unitId || activeTab !== 'contas-a-pagar') return;
-    setInventoryPurchaseSeed(null); // a URL é limpa pelo efeito da aba, que reroda com o seed nulo
-  }, [inventoryPurchaseSeed, unitId, activeTab]);
+  // Identidade do que está na tela: unidade e livro (próprio ou de um cliente). Nada montado sob uma sobrevive à outra.
+  const scopeKey = `${contextKey}:${unitId}`;
+  const scopeKeyRef = useLatestRef(scopeKey);
 
   function openNewEntryModal() {
     // Modo cliente: `getAccounts`/`listCatalog` não são dos 9 handlers (item 8.4) — e a aba Balancete nem monta.
@@ -271,6 +285,7 @@ export function AccountingView() {
     accountingService
       .getAccounts(unitId)
       .then((r) => {
+        if (scopeKeyRef.current !== scopeKey) return; // pedido de outra unidade: não abre
         setModalAccounts(r.accounts.filter((a) => a.acceptsEntries));
         setIsModalOpen(true);
       })
@@ -281,7 +296,9 @@ export function AccountingView() {
       });
     dimensionsService
       .listCatalog({ unitId })
-      .then(setModalDimensionCatalog)
+      .then((catalog) => {
+        if (scopeKeyRef.current === scopeKey) setModalDimensionCatalog(catalog);
+      })
       .catch(() => setModalDimensionCatalog([]));
   }
 
@@ -323,7 +340,10 @@ export function AccountingView() {
           <span className="text-neutral-400">{t('view.unit', 'Unidade')}</span>
           <select
             value={unitId}
-            onChange={(e) => setUnitId(e.target.value)}
+            onChange={(e) => {
+              setReconGlAccountId(undefined); // a conta apontada é da unidade anterior
+              setUnitId(e.target.value);
+            }}
             disabled={loadingUnits || units.length === 0}
             className="rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-100 focus:border-emerald-500 focus:outline-none disabled:opacity-50"
           >
@@ -405,6 +425,10 @@ export function AccountingView() {
         </div>
       )}
 
+      {/* L-20261201-145007-4597: a `key` remonta todas as abas ao trocar de unidade ou de livro, para relatório
+          gerado por clique, conta escolhida e "sem permissão" não passarem de uma à outra. Os filhos ficam sem um
+          nível a mais de indentação de propósito (o diff mostra só o embrulho). */}
+      <Fragment key={scopeKey}>
       {/* ── Balancete tab ──────────────────────────────────────────────────── */}
       {activeTab === 'balancete' && unitId && (
         <>
@@ -468,7 +492,7 @@ export function AccountingView() {
           onNavigateToCounterparties={() => setActiveTab('contrapartes')}
           initialInventoryPurchase={inventoryPurchaseSeed ?? undefined}
           // F-AGING-5(b): SEED de uma só vez vindo do clique num grupo do AgingPanel — `undefined`
-          // (nunca reaplicado) numa visita manual à aba, porque o efeito acima já limpou o pending.
+          // (nunca reaplicado) numa visita manual à aba, porque sair da aba já limpou o pending.
           initialFilters={
             pendingCounterpartyFilter?.target === 'contas-a-pagar'
               ? { counterpartyId: pendingCounterpartyFilter.counterpartyId }
@@ -681,6 +705,7 @@ export function AccountingView() {
           void reload();
         }}
       />
+      </Fragment>
     </div>
   );
 }

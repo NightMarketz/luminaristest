@@ -21,6 +21,13 @@ import { lalurService } from '../../../lib/services/lalur.service';
 import { partnersService } from '../../../lib/services/partners.service';
 import { paymentAccountsService } from '../../../lib/services/paymentAccounts.service';
 import { policyVersionsService } from '../../../lib/services/policyVersions.service';
+import { accountingKitService } from '../../../lib/services/accountingKit.service';
+import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
+import { referentialService } from '../../../lib/services/referential.service';
+import { useAccountingData } from '../hooks/useAccountingData';
+import { useUnitKit } from '../hooks/useUnitKit';
+import { useGovernedSave } from '../governance/useGovernedSave';
+import { CompliancePanel } from '../components/CompliancePanel';
 import { AccountsPayablePanel } from '../components/AccountsPayablePanel';
 import { AccountsReceivablePanel } from '../components/AccountsReceivablePanel';
 import { BankSettlementPanel } from '../components/BankSettlementPanel';
@@ -45,6 +52,9 @@ import { AccountantAssignmentSection } from '../governance/AccountantAssignmentS
 import { PolicyVersionsPanel } from '../governance/PolicyVersionsPanel';
 
 (globalThis as unknown as { React: typeof React }).React = React;
+
+// A Compliance lê o usuário (seção de catálogo, só ADMIN); fora de um AuthProvider o hook lança.
+vi.mock('../../../lib/context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'USER' } }) }));
 
 /**
  * L-20261113-222330-7cb0 — os painéis da contabilidade buscam em `useEffect` sem descartar resposta velha:
@@ -1029,5 +1039,116 @@ describe('useLatestCallback', () => {
     rerender('B');
     expect(result.current).toBe(held);
     expect(held('!')).toBe('B!');
+  });
+});
+
+/** L-20261201-145005-c592 / L-20261203-061950-5c56 — o que a primeira leva deixou fora: dois hooks e a Compliance. */
+describe('contabilidade — resposta velha nos hooks e na Compliance', () => {
+  const trial = (unitId: string) => ({ unitId, rows: [], totalDebitCents: 0, totalCreditCents: 0, balanced: true });
+
+  function accountingData() {
+    silenceAll();
+    vi.spyOn(bag(DynamicTableService), 'getTables').mockResolvedValue({ data: [{ id: 't', internalName: 'units' }] });
+    vi.spyOn(bag(DynamicTableService), 'getTableData').mockResolvedValue({ data: [{ id: 'A', data: {} }, { id: 'B', data: {} }] });
+    return hold(accountingService, 'getTrialBalance', unitArg);
+  }
+
+  it('useAccountingData: balancete', async () => {
+    const held = accountingData();
+    const { result } = renderHook(() => useAccountingData());
+    await held.asked('A');
+    act(() => result.current.setUnitId('B'));
+    await held.asked('B');
+    await held.answer('B', trial('B'));
+    await held.answer('A', trial('A'));
+    expect(result.current.report?.unitId).toBe('B');
+    expect(result.current.loadingReport).toBe(false);
+  });
+
+  it('useAccountingData: o `reload` guardado na unidade anterior (gravação em voo) recarrega a atual', async () => {
+    const held = accountingData();
+    const { result } = renderHook(() => useAccountingData());
+    await held.asked('A');
+    await held.answer('A', trial('A'));
+    const reloadDeA = result.current.reload;
+    act(() => result.current.setUnitId('B'));
+    await held.asked('B');
+    await held.answer('B', trial('B'));
+    act(() => { void reloadDeA(); });
+    await held.answer('A', trial('A'));
+    await held.answer('B', trial('B'));
+    expect(result.current.report?.unitId).toBe('B');
+    expect(result.current.loadingReport).toBe(false);
+  });
+
+  const governedOpts = (unitId: string, put: () => Promise<void> = async () => {}) => ({
+    unitId, target: 'FISCAL_PROFILE' as never, put, propose: vi.fn(), saveErrorFallback: 'x',
+  });
+
+  it('useGovernedSave: proposta pendente', async () => {
+    silenceAll();
+    const held = hold(policyVersionsService, 'list', unitArg);
+    const { result, rerender } = renderHook((unit: string) => useGovernedSave(governedOpts(unit)), { initialProps: 'A' });
+    await held.asked('A');
+    rerender('B');
+    await held.asked('B');
+    await held.answer('B', [{ id: 'B' }]);
+    await held.answer('A', [{ id: 'A' }]);
+    expect(result.current.pending?.id).toBe('B');
+  });
+
+  it('useGovernedSave: gravação iniciada na unidade anterior relê a pendente da atual', async () => {
+    silenceAll();
+    const held = hold(policyVersionsService, 'list', unitArg);
+    const gravacao = deferred();
+    const { result, rerender } = renderHook(
+      (unit: string) => useGovernedSave(governedOpts(unit, () => gravacao.promise as Promise<void>)),
+      { initialProps: 'A' },
+    );
+    await held.asked('A');
+    act(() => { void result.current.submit({}); });
+    rerender('B');
+    await held.asked('B');
+    await act(async () => { gravacao.resolve(undefined); });
+    await held.answer('B', [{ id: 'B' }]);
+    await held.answer('A', [{ id: 'A' }]);
+    expect(result.current.pending?.id).toBe('B');
+  });
+
+  it('useUnitKit: o `reload` guardado na unidade anterior relê a atual', async () => {
+    const held = hold(accountingKitService, 'getKit', unitArg);
+    const { result, rerender } = renderHook((unit: string) => useUnitKit(unit, { enabled: true }), { initialProps: 'A' });
+    const reloadDeA = result.current.reload;
+    rerender('B');
+    await held.asked('B');
+    await held.answer('B', { unitId: 'B' });
+    act(() => reloadDeA());
+    await held.answer('A', { unitId: 'A' });
+    await held.answer('B', { unitId: 'B' });
+    expect(result.current.state === 'loaded' && result.current.kit).toEqual({ unitId: 'B' });
+  });
+
+  const coverage = (unitId: string) => ({
+    unitId, mappingVersion: '2026', ready: false,
+    totals: { leafAccountCount: 1, mappedCount: 0, unmappedCount: 1 },
+    unmappedAccounts: [{ accountId: `a-${unitId}`, code: '1.1', name: `zz-${unitId}`, nature: 'Asset' }],
+  });
+
+  it('CompliancePanel: cobertura do mapeamento', async () => {
+    silenceAll();
+    const held = hold(referentialService, 'getCoverage', unitArg);
+    const change = mountByUnit((u) => <CompliancePanel unitId={u} />);
+    fireEvent.change(screen.getByPlaceholderText('2026'), { target: { value: '2026' } });
+    await press(named('Carregar cobertura'));
+    await held.asked('A');
+    change();
+    // Enter no campo de versão: não depende do botão, que sem o descarte herda o "Carregando…" da unidade anterior.
+    fireEvent.keyDown(screen.getByPlaceholderText('2026'), { key: 'Enter' });
+    await held.asked('B');
+    await held.answer('B', coverage('B'));
+    await held.answer('A', coverage('A'));
+    expect(marker('A')()).toHaveLength(0);
+    expect(marker('B')().length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Carregar cobertura' })).toBeEnabled();
   });
 });

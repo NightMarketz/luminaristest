@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { accountingService, type AccountingPeriod, type JournalEntry, type PeriodStatus } from '../../../lib/services/accounting.service';
 import { CloseExerciseModal } from './CloseExerciseModal';
 import { useAccountingT } from '../lib/useAccountingT';
@@ -7,6 +7,7 @@ import { resolveGovernanceError } from '../governance/governanceError';
 import { useActiveAssignment } from '../governance/useActiveAssignment';
 import { ActiveAssignmentBanner, activeAssignmentVars } from '../governance/ActiveAssignmentBanner';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 
 // Fallback pt-BR labels; rendered via t(`periods.months.<n>`) / t(`periods.status.<status>`)
 const MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -37,10 +38,8 @@ export function PeriodsPanel({ unitId, unitName, governance, onAssignmentLost }:
   const ownerUserId = governance?.ownerUserId;
   const active = useActiveAssignment(unitId, !governance);
   // Refs: o pai pode recriar o callback / o objeto a cada render; o `load` não pode re-disparar por isso.
-  const assignmentLostRef = useRef(onAssignmentLost);
-  assignmentLostRef.current = onAssignmentLost;
-  const varsRef = useRef<Record<string, string>>({});
-  varsRef.current = activeAssignmentVars(active, governance);
+  const assignmentLostRef = useLatestRef(onAssignmentLost);
+  const varsRef = useLatestRef<Record<string, string>>(activeAssignmentVars(active, governance));
   const [year, setYear] = useState(new Date().getFullYear());
   const [periods, setPeriods] = useState<AccountingPeriod[]>([]);
   const [loading, setLoading] = useState(false);
@@ -54,28 +53,44 @@ export function PeriodsPanel({ unitId, unitName, governance, onAssignmentLost }:
     const { message, code } = resolveGovernanceError(err, tRef.current, fallback, varsRef.current);
     if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
     return message;
-  }, [tRef]);
+  }, [tRef, assignmentLostRef, varsRef]);
 
   const beginPeriods = useLatestRequest();
-  const load = useCallback(async () => {
-    if (!unitId) return;
-    const isCurrent = beginPeriods();
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await accountingService.listPeriods(unitId, year, ownerUserId);
-      if (!isCurrent()) return;
-      setPeriods(data);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(fail(err, tRef.current('periods.error.load', 'Erro ao carregar períodos.')));
-    } finally {
-      if (isCurrent()) setLoading(false);
+  // "Carregando" liga e o erro some no próprio render da troca de recorte; o `load` só grava depois da resposta.
+  const periodsKey = `${unitId}|${year}|${ownerUserId}`;
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  if (seenKey !== periodsKey) {
+    setSeenKey(periodsKey);
+    if (unitId) {
+      setLoading(true);
+      setError(null);
     }
+  }
+
+  const load = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
+    const isCurrent = beginPeriods();
+    return accountingService
+      .listPeriods(unitId, year, ownerUserId)
+      .then((data) => {
+        if (isCurrent()) setPeriods(data);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) setError(fail(err, tRef.current('periods.error.load', 'Erro ao carregar períodos.')));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, year, ownerUserId, tRef, fail, beginPeriods]);
 
   useEffect(() => { void load(); }, [load]);
-  const refetch = useLatestCallback(load);
+  const refetch = useLatestCallback((): Promise<void> => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return load();
+  });
 
   async function handleSeedYear() {
     setActing(true);

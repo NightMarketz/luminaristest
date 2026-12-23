@@ -211,6 +211,15 @@ describe('FiscalCertificateSection', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('quem não pode configurar (403 na leitura): mostra a recusa e nenhum campo ou ação do certificado', async () => {
+    service.get.mockRejectedValue(httpError(403, 'forbidden', 'Você não tem permissão para gerenciar o certificado fiscal.'));
+    render(<FiscalCertificateSection unitId="u1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Você não tem permissão');
+    expect(screen.queryByLabelText(/Senha do certificado|Arquivo do certificado/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fiscal-certificate-view')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Enviar|Substituir|Remover/ })).not.toBeInTheDocument();
+  });
+
   it('troca de unidade: some o que foi digitado, e a resposta da unidade antiga não aparece na nova', async () => {
     service.get.mockResolvedValue(null);
     let resolveUpload: (v: FiscalCertificateView) => void = () => {};

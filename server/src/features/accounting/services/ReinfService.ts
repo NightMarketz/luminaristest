@@ -34,6 +34,8 @@ import type { WithholdingService } from './WithholdingService';
 import { scopeDay } from '../models/dates';
 import { matrizObrigacoesDe, resolverObrigacoes } from '../models/obrigacoesPorRegime';
 import type { RegimeEmpresa } from '../models/regimeEmpresa';
+import { JCP_STATUS_LANCADO } from '../models/interestOnEquity';
+import { STATUS_LANCADO } from '../models/profitDistribution';
 import {
   dividendoParaReinf,
   AVISO_NATUREZA_NAO_CONFERIDA,
@@ -308,11 +310,14 @@ export class ReinfService {
     return [ativos, prazoReinfMensal(competencia, await this.legalParams.fotografia(['FERIADO_NACIONAL']))];
   }
 
-  /** PR-2 (itens 15–16; E4) — dividendos e alocações de JCP `POSTED` da competência na PJ inteira, no contrato da Reinf. */
+  /**
+   * PR-2 (itens 15–16; E4) — dividendos e alocações de JCP lançados da competência na PJ inteira, no contrato da Reinf. O que está
+   * em cancelamento segue declarado até virar `CANCELLED` (CANCELLING F-CX-3 a), como no DARF.
+   */
   private async fatosDeSocios(scope: AccountingScope, competencia: string): Promise<{ dividendos: DividendoParaReinf[]; jcps: JcpParaReinf[] }> {
     const owner = scope.ownerUserId;
-    const dividendos = (await this.distribuicoes.dividendos.listDaCompetencia(owner, competencia, ['POSTED'])).map(dividendoParaReinf);
-    const calculos = await this.distribuicoes.jcp.listDaCompetencia(owner, competencia, ['POSTED']);
+    const dividendos = (await this.distribuicoes.dividendos.listDaCompetencia(owner, competencia, STATUS_LANCADO)).map(dividendoParaReinf);
+    const calculos = await this.distribuicoes.jcp.listDaCompetencia(owner, competencia, JCP_STATUS_LANCADO);
     if (calculos.length === 0) return { dividendos, jcps: [] };
     const socios = new Map((await this.distribuicoes.socios.list(scope)).map((s) => [s.id, s]));
     const jcps: JcpParaReinf[] = [];
