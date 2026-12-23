@@ -88,9 +88,16 @@ function isPublic(pathname: string, method: string): boolean {
   );
 }
 
-/** As rotas que abrem sessão sem ter uma. */
+/** As rotas que abrem sessão sem ter uma, e as que trocam a senha sem ela. */
+const SESSIONLESS_ACCOUNT_ROUTES = new Set([
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/password-reset/request',
+  '/api/auth/password-reset/confirm',
+]);
+
 function isSessionEntry(pathname: string, method: string): boolean {
-  return routedMethod(method) === 'POST' && (pathname === '/api/auth/login' || pathname === '/api/auth/register');
+  return routedMethod(method) === 'POST' && SESSIONLESS_ACCOUNT_ROUTES.has(pathname);
 }
 
 function isAdminOnly(pathname: string, method: string): boolean {
@@ -118,7 +125,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   const rawPath = req.path.replace(/\/+$/, '') || '/';
   const pathname = normalizeForMatch(req.path);
 
-  // Entrar e cadastrar gravam o cookie de sessão: de outro endereço, não passam. Sem `Origin` é cliente que não é
+  // Entrar e cadastrar gravam o cookie de sessão; pedir e confirmar a troca mexem na senha: de outro endereço, não passam. Sem `Origin` é cliente que não é
   // navegador. Aqui, antes da rota, a recusa não consome o limite de tentativas do login.
   if (isSessionEntry(pathname, method) && rejectForeignOrigin(req, res, pathname, { originRequired: false })) return;
 
