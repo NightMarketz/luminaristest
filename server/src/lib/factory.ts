@@ -1581,6 +1581,7 @@ export class ApplicationFactory {
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
     const stockAdjustmentService = new StockAdjustmentService(
       this.repositories.stockAdjustment,
+      this.repositories.inventory,
       inventoryService,
       new StockOriginReader(this.repositories.dynamicTable),
       postingService,

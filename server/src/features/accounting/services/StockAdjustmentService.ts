@@ -4,8 +4,14 @@ import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/err
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
-import type { StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
+import {
+  OPENING_REFUSAL_REASONS,
+  type OpeningRefusalReason,
+  type StockAdjustmentKind,
+  type StockAdjustmentStatus,
+} from '../models/StockAdjustment.model';
 import type { CreateStockAdjustmentInput, StockAdjustmentResponse } from '../dtos/StockAdjustmentDto';
+import type { IInventoryRepository } from '../repositories/IInventoryRepository';
 import type { IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
 import type { IInventoryAdjustmentService } from './IInventoryService';
 import type { PostingService } from './PostingService';
@@ -27,6 +33,7 @@ interface OriginFacts {
 export class StockAdjustmentService {
   constructor(
     private readonly adjustmentRepo: IStockAdjustmentRepository,
+    private readonly inventoryRepo: Pick<IInventoryRepository, 'findProductRefsWithMovements'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly postingService: Pick<PostingService, 'assertPeriodOpenFor'>,
@@ -42,7 +49,8 @@ export class StockAdjustmentService {
 
     await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
     const facts = await this.readOrigin(scope, input);
-    this.assertProductUnits(input, facts);
+    this.assertProducts(input, facts);
+    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
 
     try {
       return this.toResponse(await this.writeIntent(scope, input, bodyHash, facts));
@@ -66,11 +74,30 @@ export class StockAdjustmentService {
     return { products, physical };
   }
 
-  private assertProductUnits(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
+  private assertProducts(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
     const missing = input.lines.filter((l) => !facts.physical.has(l.productRef)).map((l) => ({ productRef: l.productRef }));
     if (missing.length > 0) {
       throw this.refusal('PRODUCT_UNIT_MISSING', 'Produto sem linha de estoque nesta unidade', missing, facts);
     }
+    const notForSale = input.lines.filter((l) => !facts.products.get(l.productRef)?.isForSale).map((l) => ({ productRef: l.productRef }));
+    if (notForSale.length > 0) {
+      throw this.refusal('NOT_A_SALE_PRODUCT', 'Só produto de venda entra no estoque valorado', notForSale, facts);
+    }
+  }
+
+  /** The opening load adds to the physical stock: over an existing balance it would count the same units twice. */
+  private assertNoPhysicalStock(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
+    this.refuseOpening(input.lines.filter((l) => facts.physical.get(l.productRef) !== 0).map((l) => l.productRef), 'HAS_PHYSICAL_STOCK', facts);
+  }
+
+  private refuseOpening(productRefs: string[], reason: OpeningRefusalReason, facts: OriginFacts): void {
+    if (productRefs.length === 0) return;
+    throw this.refusal(
+      'OPENING_NOT_ALLOWED',
+      `Carga inicial recusada, o produto ${OPENING_REFUSAL_REASONS[reason]}`,
+      productRefs.map((productRef) => ({ productRef, reason })),
+      facts,
+    );
   }
 
   /** 400 with the whole list in `details` and the first names in the message. */
@@ -124,6 +151,10 @@ export class StockAdjustmentService {
         },
         tx,
       );
+      if (input.kind === 'OPENING') {
+        const moved = await this.inventoryRepo.findProductRefsWithMovements(scope, lines.map((l) => l.productRef), tx);
+        this.refuseOpening(moved, 'HAS_STOCK_MOVEMENT', facts);
+      }
       for (const line of lines) {
         await this.inventoryService.applyAdjustmentInTx(scope, tx, {
           productRef: line.productRef,

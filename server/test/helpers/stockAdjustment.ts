@@ -40,7 +40,7 @@ export async function abrirSalao(app: Express, username: string) {
     scope,
     linha,
     /** O ProductAutoStockPlugin cria a linha `productUnits` com físico zero. */
-    produto: (name: string, usageType: string | null = 'Sale') => linha('products', { name, ...(usageType ? { usageType } : {}) }),
+    produto: (name: string, usageType = 'Sale') => linha('products', { name, usageType }),
     /** Entrada manual ("Ajuste"): sobe o físico, sem valor. */
     entradaManual: (productId: string, quantity: number) => linha('stockMovements', { productId, unitId, type: 'In', quantity, reason: 'Adjustment' }),
     /** Venda finalizada: a receita lança e o CMV tenta, como em produção. */

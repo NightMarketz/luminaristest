@@ -124,6 +124,9 @@ export interface IInventoryRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<StockMovement[]>;
 
+  /** Which of these products already have any movement in the unit (guard of the opening load). */
+  findProductRefsWithMovements(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<string[]>;
+
   /**
    * Atomic CAS baixa (D4): `updateMany where qtyOnHand >= qty` decrements qty and value in ONE
    * write. Returns the row count (1 = won the race and had enough stock, 0 = insufficient / lost).
