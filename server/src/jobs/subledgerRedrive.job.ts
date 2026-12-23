@@ -7,6 +7,10 @@
  * TRANSITÓRIAS que já esperaram o bastante. A espera dobra a cada tentativa, até 1 vez por dia: o que falha sempre (período fechado) não ocupa
  * todos os ciclos. Motivo permanente nunca é tentado aqui. Metade do teto é de cada lado quando os dois estão cheios.
  *
+ * O que a contabilização das vendas, do CRM e dos pacotes deixou na bandeja por motivo transitório segue o mesmo rodízio (2.7, lacuna aaf4): a
+ * varredura contábil só vê a linha enquanto ela é recente, e depois disso ninguém mais a tentava. `FAILED` é erro não classificado, então tem limite
+ * de tentativas; atingido, o item continua na bandeja, à espera de uma pessoa.
+ *
  * Fora do job: JCP/distribuição em `PENDING_POST` com o lançamento estornado à mão. Só a pessoa o encerra, pelo cancelamento.
  */
 import logger, { type EventLogger } from '../lib/logger';
@@ -30,6 +34,8 @@ const JOB = 'subledger_redrive';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Itens por passada no alerta por idade; o excedente sai na passada seguinte. */
 const AGED_PER_PASS = 200;
+/** Tentativas de um item `FAILED`, somadas as da varredura contábil. */
+export const FAILED_MAX_ATTEMPTS = 10;
 
 type RedriveRepository = ReturnType<ReturnType<typeof getFactory>['getSubledgerRedriveRepository']>;
 type StuckItem = Awaited<ReturnType<RedriveRepository['payablesCancelling']>>[number];
@@ -41,7 +47,8 @@ export type SubledgerRedriveDriver =
   | 'jcp_cancelling'
   | 'pd_cancelling'
   | 'jcp_pending_post'
-  | 'pd_pending_post';
+  | 'pd_pending_post'
+  | 'pending_transient';
 
 const DRIVERS: readonly {
   name: SubledgerRedriveDriver;
@@ -76,6 +83,11 @@ const DRIVERS: readonly {
 ];
 const SOURCE_TYPES = DRIVERS.flatMap((d) => d.sourceTypes);
 const TRANSIENT = { in: [...RECONCILE_PENDING_TRANSIENT_CODES] };
+/** Uma fila por driver, e uma para tudo o que não é do subrazão: ali não há o que procurar fora da bandeja. */
+const QUEUES = [
+  ...DRIVERS.map((d) => ({ ...d, sourceType: { in: [...d.sourceTypes] } })),
+  { name: 'pending_transient' as const, sourceType: { notIn: SOURCE_TYPES }, find: async (): Promise<StuckItem[]> => [] },
+];
 
 export interface SubledgerRedriveConfig {
   /** Intervalo do agendador: é também a 1ª espera entre duas tentativas do mesmo item. */
@@ -147,7 +159,7 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
     aged: 0,
     alerted: 0,
     failed: 0,
-    byDriver: { ap_cancelling: 0, settlement_in_transit: 0, reverse_direction: 0, jcp_cancelling: 0, pd_cancelling: 0, jcp_pending_post: 0, pd_pending_post: 0 },
+    byDriver: { ap_cancelling: 0, settlement_in_transit: 0, reverse_direction: 0, jcp_cancelling: 0, pd_cancelling: 0, jcp_pending_post: 0, pd_pending_post: 0, pending_transient: 0 },
   };
   const broken: string[] = [];
 
@@ -169,11 +181,12 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
     }
   };
 
-  for (const driver of DRIVERS) {
+  for (const driver of QUEUES) {
     if (shouldStop()) break;
     try {
       const at = now();
-      const due = await repo.pending({ sourceType: { in: [...driver.sourceTypes] }, reasonCode: TRANSIENT, ...redriveDue(at, config.intervalMs) }, config.maxPerPass);
+      const tired = { reasonCode: 'FAILED', attempts: { gte: FAILED_MAX_ATTEMPTS } };
+      const due = await repo.pending({ sourceType: driver.sourceType, reasonCode: TRANSIENT, NOT: tired, ...redriveDue(at, config.intervalMs) }, config.maxPerPass);
       const found = await driver.find(repo, new Date(at.getTime() - config.graceMs), config.maxPerPass);
       const fresh = found.slice(0, Math.max(Math.ceil(config.maxPerPass / 2), config.maxPerPass - due.length));
       for (const item of fresh) if (!shouldStop()) await attempt(driver.name, item);
@@ -185,7 +198,7 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
   }
 
   if (!shouldStop()) {
-    summary.skippedPermanent = await repo.countPending({ sourceType: { in: SOURCE_TYPES }, reasonCode: { notIn: TRANSIENT.in } });
+    summary.skippedPermanent = await repo.countPending({ reasonCode: { notIn: TRANSIENT.in } });
     await alertAged(repo, config, now(), alert, summary);
   }
   // Um driver que nem consegue buscar é falha do job, não de um item: sobe depois que os outros terminaram, e o agendador alerta.
@@ -196,7 +209,7 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
 /** 2.5 — dinheiro parado há mais que o limite: um alerta por motivo (com os ids), e o mesmo item só volta a alertar 24 h depois. Sem PII. */
 async function alertAged(repo: RedriveRepository, config: SubledgerRedriveConfig, at: Date, alert: (payload: AlertPayload) => void, summary: SubledgerRedriveSummary): Promise<void> {
   const alertedBefore = new Date(at.getTime() - DAY_MS);
-  const aged = { sourceType: { in: SOURCE_TYPES }, reasonCode: TRANSIENT, firstSeenAt: { lt: new Date(at.getTime() - config.alertAgeMs) } };
+  const aged = { reasonCode: TRANSIENT, firstSeenAt: { lt: new Date(at.getTime() - config.alertAgeMs) } };
   summary.aged = await repo.countPending(aged);
   const groups = new Map<string, { sourceType: string; reasonCode: string; sourceIds: string[]; ageMs: number }>();
   for (const item of await repo.pending({ ...aged, OR: [{ alertedAt: null }, { alertedAt: { lt: alertedBefore } }] }, AGED_PER_PASS)) {
