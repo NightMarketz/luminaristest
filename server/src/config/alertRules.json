@@ -247,6 +247,18 @@
       "trigger": "Exceção na passada que marca EXPIRED as propostas PENDING com expiresAt vencido.",
       "expectedAction": "Inspecionar logs job.failed de proposal_expiry e disponibilidade do banco SQLite. Proposta vencida não executa mesmo com o job parado: confirmar responde 409.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-019",
+      "source": "teammate_turns",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/TeammateTurnWorker.ts"],
+      "trigger": "Turno de teammate que falhou no worker depois da última tentativa; o turno fica FAILED.",
+      "expectedAction": "Inspecionar logs job.failed de teammate_turns pelo turnId, o Redis (REDIS_URL) e o provedor de IA do cliente.",
+      "autoHealEligible": false
     }
   ]
 }

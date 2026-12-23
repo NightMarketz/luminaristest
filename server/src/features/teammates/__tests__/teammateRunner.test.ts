@@ -225,8 +225,15 @@ describe('item 18 — o que o turno grava e o teto de 5 voltas', () => {
     expect(s.llm.complete).toHaveBeenCalledTimes(5);
     expect(out).toEqual({ status: 'DONE', answer: null, warning: 'O limite de 5 voltas de ferramenta do turno foi atingido.' });
     expect(s.finished).toEqual([{
-      status: 'DONE', provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, finishedAt: AGORA,
+      status: 'DONE', provider: 'anthropic', model: 'claude-x', promptTokens: 500, completionTokens: 50, error: null, output: null, warning: 'O limite de 5 voltas de ferramenta do turno foi atingido.', finishedAt: AGORA,
     }]);
+  });
+
+  it('a resposta do modelo vai para `output` e o início da execução vai no claim (D-2026-11-07-TM-PR3-LACUNAS)', async () => {
+    const s = setup({ replies: () => ({ content: 'pronto' }) });
+    await s.runner.runTurn('t1');
+    expect(s.turns.claim).toHaveBeenCalledWith('t1', AGORA, expect.anything());
+    expect(s.finished[0]).toMatchObject({ status: 'DONE', output: 'pronto', warning: null });
   });
 
   it('turno que já não está PENDING não chama o provedor', async () => {

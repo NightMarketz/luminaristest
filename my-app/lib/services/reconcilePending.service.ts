@@ -39,6 +39,7 @@ export const RECONCILE_PENDING_REASON_CODES = [
   'IMPOSTO_JA_RECOLHIDO',
   'JCP_JA_PAGO',
   'CANCEL_REDRIVE_FAILED',
+  'STOCK_NOT_VALUED',
 ] as const satisfies readonly ReconcilePendingReasonCode[];
 
 export const reconcilePendingService = {

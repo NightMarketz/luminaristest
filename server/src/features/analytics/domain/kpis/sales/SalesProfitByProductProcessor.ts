@@ -42,6 +42,9 @@ export const salesProfitByProductOverTimeProcessor: AnalyticsProcessor = async (
   const includePaymentStatuses: string[] = Array.isArray(params.includePaymentStatuses)
     ? params.includePaymentStatuses as string[]
     : ['Paid'];
+  // L-20261223-043137-bf8b: situação da venda (cabeçalho) que tira o item, mesmo pago. A lista vem do preset.
+  const headerStatusField        = (params.headerStatusField        as string | undefined) ?? 'status';
+  const excludeStatuses: string[] = Array.isArray(params.excludeStatuses) ? params.excludeStatuses as string[] : [];
 
   const period: PeriodType = (params.period as PeriodType | undefined) ?? 'month';
   const timeZone            = (params.timeZone as string | undefined) ?? 'UTC';
@@ -156,6 +159,9 @@ export const salesProfitByProductOverTimeProcessor: AnalyticsProcessor = async (
       const saleId = String(data[saleIdField] || '').trim();
       const header = headerById.get(saleId);
       if (!header) continue;
+
+      const saleStatus = String(header[headerStatusField] || '').toLowerCase();
+      if (excludeStatuses.some((x) => saleStatus === x.toLowerCase())) continue;
 
       dateVal = header[headerDateField] as string | number | Date | null;
 

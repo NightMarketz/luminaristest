@@ -6,7 +6,13 @@ import type { AgentTurnFinish, IAgentTurn, ITurnChannelMessage } from '../models
 export interface IAgentTurnRepository {
   findById(id: string): Promise<IAgentTurn | null>;
   /** `PENDING → RUNNING` (+1 tentativa) só se ainda estiver `PENDING`; `false` = outro já pegou. */
-  claim(id: string, tx: Prisma.TransactionClient): Promise<boolean>;
+  claim(id: string, startedAt: Date, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** Devolve à fila: `RUNNING → PENDING` (nova tentativa do job). */
+  release(id: string, tx: Prisma.TransactionClient): Promise<void>;
+  /** Falha final do job: fecha como `FAILED` só o turno ainda aberto (`PENDING`/`RUNNING`). */
+  failOpen(id: string, data: { error: string; finishedAt: Date }, tx: Prisma.TransactionClient): Promise<boolean>;
+  /** Turno que um limite barrou antes de rodar: `PENDING → PAUSED`. */
+  pause(id: string, data: { error: string; finishedAt: Date }, tx: Prisma.TransactionClient): Promise<void>;
   finish(id: string, data: AgentTurnFinish, tx: Prisma.TransactionClient): Promise<void>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
