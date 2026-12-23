@@ -1,7 +1,7 @@
 /**
- * Guarda da L-20261222-123137-b4cf: a venda devolvida (`Returned`) não é receita nos indicadores de venda, como na
- * contabilidade (contra-receita). Roda a configuração REAL do preset (`getDynamicPresetGroups` → processador), sem
- * cópia: tirar `Returned` do filtro de qualquer análise derruba o teste.
+ * Guarda da L-20261222-123137-b4cf e da L-20261223-042027-e6c7: venda devolvida (`Returned`, contra-receita na
+ * contabilidade) e venda em rascunho (`Draft`) não são receita nos indicadores de venda. Roda a configuração REAL do preset (`getDynamicPresetGroups` → processador), sem
+ * cópia: tirar uma situação do filtro de qualquer análise derruba o teste.
  */
 import { analyticsService } from '../AnalyticsService';
 import { getProcessor, type ChartDataPoint, type ChartPreset, type TableDataRow } from '../../domain/core';
@@ -130,6 +130,47 @@ describe('indicadores de venda — devolvida não é receita', () => {
   });
 });
 
+describe('indicadores de venda — rascunho não é receita', () => {
+  const draft = sale('d', 'Draft', 'Pending', 300);
+  const sales = [finalized, draft];
+
+  it.each(['Receita Bruta', 'Receita Líquida', 'Receita Total Anual', 'Receita Operacional', 'Receita por Cliente'])(
+    'revenueKpis: %s = 100',
+    async (name) => {
+      expect(value(await run('revenueKpis', sales), name)).toBe(100);
+    }
+  );
+
+  it.each([
+    'revenueGrossEvolution',
+    'revenueNetEvolution',
+    'revenueByType',
+    'revenueNewVsRecurring',
+    'revenueByCustomerTop',
+    'revenueByBusinessDay',
+    'revenueByChannel',
+  ])('%s soma 100', async (key) => {
+    expect(total(await run(key, sales))).toBe(100);
+  });
+
+  it('lucro e custo por cliente/campanha: sem a receita do rascunho, custo rateado soma o total', async () => {
+    const outro = sale('d2', 'Draft', 'Pending', 300);
+    Object.assign(outro.data, { customerId: 'c2', campaignId: 'k2' });
+    for (const key of ['profitByCustomer', 'profitByCampaign']) {
+      const points = await run(key, [finalized, outro]);
+      expect({ key, n: points.length, lucro: total(points) }).toEqual({ key, n: 1, lucro: 60 });
+    }
+    const custo = await run('costByCustomer', [finalized, outro]);
+    expect({ n: custo.length, custo: total(custo) }).toEqual({ n: 1, custo: 40 });
+  });
+
+  it('fluxo de caixa: rascunho não é conta a receber', async () => {
+    const points = await run('cashflowKpis', sales);
+    expect(value(points, 'Saldo de Caixa')).toBe(60);
+    expect(value(points, 'Contas a Receber Total')).toBe(0);
+  });
+});
+
 describe('controle: só Finalized e Cancelled', () => {
   it('a cancelada continua fora e a finalizada continua dentro', async () => {
     const sales = [finalized, cancelled];
@@ -142,5 +183,16 @@ describe('controle: só Finalized e Cancelled', () => {
     const caixa = await run('cashflowKpis', sales);
     expect(value(caixa, 'Saldo de Caixa')).toBe(60);
     expect(value(caixa, 'Contas a Receber Total')).toBe(0);
+  });
+
+  // A situação é obrigatória no schema; linha antiga sem ela continua como antes: conta como receita e a receber.
+  it('venda sem situação gravada continua contando', async () => {
+    const semSituacao = sale('s', 'Finalized', 'Pending', 100);
+    delete semSituacao.data.status;
+    for (const key of ['revenueGrossEvolution', 'revenueNetEvolution', 'revenueByType']) {
+      expect({ key, total: total(await run(key, [semSituacao])) }).toEqual({ key, total: 100 });
+    }
+    expect(value(await run('revenueKpis', [semSituacao]), 'Receita Bruta')).toBe(100);
+    expect(value(await run('cashflowKpis', [semSituacao]), 'Contas a Receber Total')).toBe(100);
   });
 });
