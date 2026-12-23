@@ -12,6 +12,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { ProductRow } from './ProductRow';
+import { VariantGroupRow } from './VariantGroupRow';
+import { variantGroupOf, type VariantGroup } from '../utils/variantGroups';
 import { useTableColumnControls, ColumnDefinition } from '../../shared/hooks/useTableColumnControls';
 import { useColumnSort } from '../../shared/hooks/useColumnSort';
 import { MdArrowUpward, MdArrowDownward, MdUnfoldMore } from 'react-icons/md';
@@ -59,6 +61,9 @@ interface ProductsTableProps {
     onDeleteConfirm?: (product: DynamicRecord<ProductData>) => Promise<void>;
     /** Inativar e reativar; ausente quando a conta ainda não tem o campo. */
     onSetActive?: (product: DynamicRecord<ProductData>, isActive: boolean) => Promise<void>;
+    onCreateVariants?: (product: DynamicRecord<ProductData>) => void;
+    /** Grupos da lista (id do produto de origem → nome e contagem). */
+    variantGroups?: Map<string, VariantGroup>;
     formRules?: RecordFormRules;
     activeSortConfig?: SortOption | null;
     onSortChange?: (sort: SortOption | null) => void;
@@ -80,6 +85,8 @@ export function ProductsTable({
     onInventoryEdit,
     onDeleteConfirm,
     onSetActive,
+    onCreateVariants,
+    variantGroups,
     formRules,
     activeSortConfig,
     onSortChange,
@@ -90,6 +97,8 @@ export function ProductsTable({
 }: ProductsTableProps) {
     const { t } = useTranslation(['common', 'database']);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [closedGroups, setClosedGroups] = useState<string[]>([]);
+    const toggleGroup = useCallback((id: string) => setClosedGroups(prev => (prev.includes(id) ? prev.filter(g => g !== id) : [...prev, id])), []);
     const [productToDelete, setProductToDelete] = useState<DynamicRecord<ProductData> | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -157,7 +166,7 @@ export function ProductsTable({
 
     const productDataColumns = useMemo(() => {
         if (!isTableSchema(productSchema?.schema)) return [];
-        return productSchema!.schema!.fields.filter(f => !STRUCTURAL.has(f.name)).map(f => ({
+        return productSchema!.schema!.fields.filter(f => !f.hidden && !STRUCTURAL.has(f.name)).map(f => ({
             id: f.name === 'usageType' ? 'type' : f.name,
             label: String(t(`database:fields.${f.name}`, f.label || f.name)),
             type: f.type,
@@ -266,9 +275,22 @@ export function ProductsTable({
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-800 bg-white dark:bg-neutral-950 w-full block sm:table-row-group">
-                        {products.map(product => (
-                            <ProductRow
-                                key={product.id}
+                        {products.map((product, index) => {
+                            const groupId = variantGroupOf(product);
+                            const group = groupId ? variantGroups?.get(groupId) : undefined;
+                            const isClosed = !!group && closedGroups.includes(groupId!);
+                            const startsGroup = !!group && (index === 0 || variantGroupOf(products[index - 1]) !== groupId);
+                            return (
+                            <React.Fragment key={product.id}>
+                            {startsGroup && (
+                                <VariantGroupRow
+                                    group={group}
+                                    colSpan={columns.filter(c => isVisible(c.id)).length + 1}
+                                    isOpen={!isClosed}
+                                    onToggle={() => toggleGroup(groupId!)}
+                                />
+                            )}
+                            {!isClosed && <ProductRow
                                 product={product}
                                 units={units}
                                 inventoryLookup={inventoryLookup}
@@ -283,12 +305,15 @@ export function ProductsTable({
                                 orderedCols={columns.filter(c => isVisible(c.id)).map(c => c.id)}
                                 onDeleteClick={(product) => setProductToDelete(product)}
                                 onToggleActive={onSetActive ? handleToggleActive : undefined}
+                                onCreateVariants={onCreateVariants}
                                 formRules={formRules}
                                 productRelationLookups={productRelationLookups}
                                 hasInventory={hasInventory}
                                 hasUnits={hasUnits}
-                            />
-                        ))}
+                            />}
+                            </React.Fragment>
+                            );
+                        })}
                     </tbody>
                 </table>
             </div>

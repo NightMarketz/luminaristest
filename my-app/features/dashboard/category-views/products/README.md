@@ -60,10 +60,15 @@ graph TD
 | `hooks/useProductsData.ts` | ~265 | Discovery of 3 tables, fetch, relation lookups, `inventoryLookup` map, `protectedInventorySchema`, `deleteProduct` |
 | `hooks/useProductsLogic.ts` | ~90 | Filter + sort + paginate, 5 handlers with inline pagination reset |
 | `hooks/useProductFormRules.ts` | ~65 | Regras do formulário (`RecordFormRules`): dígito do código de barras, código repetido com o nome do produto que já o usa, sugestões de unidade e pergunta ao trocar a unidade com saldo |
-| `hooks/index.ts` | 6 | Barrel |
+| `hooks/useCreateVariants.ts` | ~45 | Gera as variações (cor × tamanho), guarda o resumo e copia de novo os perfis fiscais que faltaram |
+| `hooks/index.ts` | 7 | Barrel |
+| `utils/variantGroups.ts` | ~75 | Agrupa a lista por `variantGroup` (origem na frente, no lugar do primeiro membro) e calcula a prévia do diálogo |
 | `components/ProductsTable.tsx` | ~275 | `STRUCTURAL` set, `COL_TO_FIELD` sort map, customize panel via portal, delete confirm modal |
 | `components/ProductRow.tsx` | ~265 | Switch-by-colId rendering, expand toggle, `useRenderTypedValue` + `RelationCell` |
 | `components/UnitStockRow.tsx` | ~125 | Per-unit stock cells (low-stock badge, currency-aware price), `RowActionsCell` with protected schema |
+| `components/VariantGroupRow.tsx` | ~40 | Cabeçalho do grupo: nome da origem, contagem e recolher |
+| `components/CreateVariantsDialog.tsx` | ~130 | Janela "Criar variações": etiquetas, prévia, resumo e nova tentativa do perfil fiscal |
+| `components/LabelListInput.tsx` | ~90 | Lista de etiquetas (Enter, vírgula ou sair do campo) |
 | `components/index.ts` | 7 | Barrel |
 
 **Total: ~1450 LOC for the entire view.**

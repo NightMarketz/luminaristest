@@ -86,6 +86,8 @@
         "sku": "Internal code",
         "barcode": "Barcode",
         "unitOfMeasure": "Unit of measure",
+        "color": "Color",
+        "size": "Size",
         "budget": "Budget",
         "source": "Source",
         "leadName": "Lead Name",
