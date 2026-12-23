@@ -21,7 +21,7 @@ export const INUT_MAX_NUMEROS = 10_000n;
  * PENDING_SIGNATURE (X10a PR-7, F-PSC-6 a) ocupa: a nota guarda o número para sair com ele depois da reautorização.
  * CONTINGENCY (X10a PR-9) ocupa: a NFC-e off-line já tem número e DANFE; sai com ele quando o job a transmitir.
  * DENIED (uso denegado, cStat 110/301/302) ocupa: o número da denegada não se inutiliza nem se reaproveita. Decisão do dono, 19/12/2026
- *   ("confirmo a denegada", relatada pelo Maestro), no gate `D-DFE-DENIED-MOC` (docs/plano/gates), que aguarda só a assinatura dele.
+ *   ("confirmo a denegada", relatada pelo Maestro), no gate `D-DFE-DENIED-MOC` (docs/plano/gates), assinado em 23/12/2026.
  *   Fontes: Aj. SINIEF 07/05 cl. 7ª § 4º (NF-e) e 19/16 cl. 8ª § 4º (NFC-e), redações antigas; NT 2024.001 v1.20 (301/302 eram uso denegado);
  *   MOC 7.0 VG §5.1.6, Tab. 5-4 (110). Vale só para nota antiga: em envio novo a irregularidade fiscal é REJECTED e não ocupa.
  * CANCEL_ANALYSIS (X11 PR-3) ocupa: é nota autorizada à espera da análise fiscal do cancelamento (só existe na NFS-e).
