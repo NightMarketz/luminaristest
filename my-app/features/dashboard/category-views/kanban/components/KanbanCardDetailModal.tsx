@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsClient } from '@/lib/hooks/useIsClient';
 import { useTranslation } from 'next-i18next';
 import { MdClose, MdOutlineDescription, MdFormatListBulleted, MdOutlineLabel, MdOutlineAccessTime, MdDeleteOutline, MdOutlineDashboard, MdLabel } from 'react-icons/md';
 import { Task } from '@/types/Task.types';
@@ -50,31 +51,32 @@ export function KanbanCardDetailModal({
 
     const [isSaving, setIsSaving] = useState(false);
     const [editingFieldName, setEditingFieldName] = useState<string | null>(null);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useIsClient();
 
     const titleInputRef = useRef<HTMLTextAreaElement>(null);
     const descriptionInputRef = useRef<HTMLTextAreaElement>(null);
     // true enquanto a confirmação de exclusão está aberta: Esc fecha só ela, não o detalhe por baixo.
     const confirmAbertoRef = useRef(false);
 
-    useEffect(() => {
+    // Tarefa nova (ou recarregada): os rascunhos voltam ao texto gravado, já neste render.
+    const [seenTask, setSeenTask] = useState<Task | null>(null);
+    if (seenTask !== task) {
+        setSeenTask(task);
         if (task) {
             setTitleValue(task.name || '');
             setDescriptionValue(task.description || '');
         }
-    }, [task]);
+    }
 
     // Fechar descarta a descrição não salva: ao reabrir, aparece o texto gravado, fora de edição.
-    useEffect(() => {
+    const [seenOpen, setSeenOpen] = useState<{ isOpen: boolean; task: Task | null } | null>(null);
+    if (seenOpen?.isOpen !== isOpen || seenOpen.task !== task) {
+        setSeenOpen({ isOpen, task });
         if (!isOpen) {
             setIsEditingDescription(false);
             setDescriptionValue(task?.description || '');
         }
-    }, [isOpen, task]);
+    }
 
     // Esc fecha o detalhe. Em captura, roda antes do listener do ConfirmModal, então a confirmação aberta ainda é vista.
     useEffect(() => {
