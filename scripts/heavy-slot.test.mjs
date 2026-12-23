@@ -1,7 +1,7 @@
 // node --test scripts/heavy-slot.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -224,4 +224,86 @@ test('293a: CLI run com o argumento recusado sai 1 sem rodar o comando nem pegar
   assert.equal(fs.existsSync(marca), false);
   assert.doesNotMatch(r.stdout, /MARCA/);
   assert.equal(fs.readdirSync(dir).length, 0);
+});
+
+// L-20261217-000208-ac73: no Windows, criar ou apagar a trava enquanto outro a lê dá EPERM por instantes.
+const eperm = () => Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+
+test('ac73: EPERM uma vez ao criar e ao apagar a trava não derruba o pegar nem o soltar', async (t) => {
+  const dir = novoDir();
+  const trava = path.join(dir, 'slot-0.lock');
+  for (const metodo of ['writeFileSync', 'rmSync']) {
+    const original = fs[metodo];
+    let falhou = false;
+    t.mock.method(fs, metodo, (arquivo, ...resto) => {
+      if (arquivo === trava && !falhou) { falhou = true; throw eperm(); }
+      return original.call(fs, arquivo, ...resto);
+    });
+  }
+  const release = await acquire({ ...quieto, env: envCom(dir, 1), label: 'eu', timeoutMs: 2000 });
+  release();
+  t.mock.restoreAll();
+  assert.equal(fs.existsSync(trava), false);
+});
+
+test('ac73: trava que não dá para ler não é órfã, mesmo antiga', async (t) => {
+  const dir = novoDir();
+  const trava = path.join(dir, 'slot-0.lock');
+  fs.writeFileSync(trava, JSON.stringify({ pid: process.pid, label: 'dono', cwd: 'x', since: Date.now() }));
+  fs.utimesSync(trava, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+  const ler = fs.readFileSync;
+  t.mock.method(fs, 'readFileSync', (arquivo, ...resto) => {
+    if (arquivo === trava) throw eperm();
+    return ler.call(fs, arquivo, ...resto);
+  });
+  await assert.rejects(acquire({ ...quieto, env: envCom(dir, 1), timeoutMs: 100 }), /sem vaga/);
+  t.mock.restoreAll();
+  assert.equal(JSON.parse(fs.readFileSync(trava, 'utf8')).label, 'dono');
+});
+
+// L-20261217-005804-74ff: dois processos reais largados juntos sobre a trava de um PID morto.
+test('74ff: vaga órfã disputada por dois processos fica com um só', async () => {
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'heavy-slot.cjs');
+  const morto = Number(spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout);
+  // cada um avisa que carregou, espera a largada girando (para saírem no mesmo instante) e segura o que pegou
+  // até o pai fechar a entrada: o vencedor não morre antes de o outro responder, seja qual for a carga da máquina
+  const codigo = `
+    const fs = require('node:fs');
+    const { acquire } = require(${JSON.stringify(script)});
+    fs.writeFileSync(process.env.LARGADA + '.' + process.pid, '');
+    while (!fs.existsSync(process.env.LARGADA)) {}
+    acquire({ pollMs: 20, timeoutMs: 500, log: () => {} }).then(
+      () => { process.stdout.write('pegou'); process.stdin.resume(); },
+      () => process.stdout.write('esperou'));`;
+  for (let rodada = 0; rodada < 40; rodada++) {
+    const dir = novoDir();
+    const largada = path.join(novoDir(), 'ja');
+    fs.writeFileSync(path.join(dir, 'slot-0.lock'), JSON.stringify({ pid: morto, label: 'velho', cwd: 'x', since: Date.now() }));
+    const env = { ...process.env, ...envCom(dir, 1), CI: '', [HELD_ENV]: '', LARGADA: largada };
+    const filhos = [0, 1].map(() => {
+      const filho = spawn(process.execPath, ['-e', codigo], { env });
+      let saida = '';
+      const respondeu = new Promise((r) => {
+        filho.stdout.on('data', (d) => { saida += d; r(); });
+        filho.on('close', () => r());
+      });
+      return { filho, respondeu, fim: new Promise((r) => filho.on('close', () => r(saida))) };
+    });
+    while (fs.readdirSync(path.dirname(largada)).length < 2) await new Promise((r) => setTimeout(r, 5));
+    fs.writeFileSync(largada, '');
+    await Promise.all(filhos.map((f) => f.respondeu));
+    for (const { filho } of filhos) filho.stdin.end();
+    assert.deepEqual((await Promise.all(filhos.map((f) => f.fim))).sort(), ['esperou', 'pegou'], `rodada ${rodada}`);
+  }
+});
+
+// L-20261217-005805-eb34: a ordem de busca do alvoWin.
+test('eb34: a pasta atual vale antes do PATH, e nome com extensão não ganha outra', () => {
+  const cwd = novoDir();
+  const bin = novoDir();
+  fs.writeFileSync(path.join(cwd, 'ferramenta.cmd'), '');
+  for (const f of ['ferramenta.exe', 'outra.exe.cmd']) fs.writeFileSync(path.join(bin, f), '');
+  const win = { platform: 'win32', env: { Path: bin, PATHEXT: '.COM;.EXE;.BAT;.CMD' }, cwd };
+  assert.match(argumentoQueOCmdRele(['ferramenta', '%X%'], win) ?? '', /ferramenta\.cmd não é \.exe/);
+  assert.equal(argumentoQueOCmdRele(['outra.exe', '%X%'], win), null);
 });
