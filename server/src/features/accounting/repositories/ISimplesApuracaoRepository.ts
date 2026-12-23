@@ -32,7 +32,7 @@ export interface ISimplesApuracaoRepository {
   findDoAno(scope: AccountingScope, ano: number): Promise<SimplesApuracao[]>;
   /** CAS CONFIRMED → SUPERSEDED; devolve quantas mudaram (0 = outra tx chegou antes). */
   /** CICLO-FISCAL PR-1 (F-CF-10 a): a última apuração confirmada da PJ, em qualquer unidade. */
-  findUltimaConfirmadaDaPj(ownerUserId: string): Promise<SimplesApuracao | null>;
+  findUltimaConfirmadaDaPj(ownerUserId: string, competencia?: string): Promise<SimplesApuracao | null>;
   supersede(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<number>;
   create(scope: AccountingScope, data: CreateSimplesApuracaoData, tx: Prisma.TransactionClient): Promise<SimplesApuracao>;
   /**

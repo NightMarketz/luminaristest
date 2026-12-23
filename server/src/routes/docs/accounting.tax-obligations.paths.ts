@@ -46,5 +46,36 @@
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { description: 'Obrigacao ou unidade nao encontrada' }
  *         '409': { description: 'TAX_OBLIGATION_TRANSITION_CONFLICT' }
+ *   /api/accounting/tax-obligations/{id}:
+ *     patch:
+ *       summary: Mark a tax obligation fulfilled outside the system, or waive it (CICLO-FISCAL item 14)
+ *       description: >-
+ *         Vale de qualquer estado nao final. Obrigacao com registro proprio (DAS, EFD-Reinf) recusa com
+ *         TAX_OBLIGATION_HAS_OWN_RECORD. COMPLETED e WAIVED sao finais. WAIVED exige motivo.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               additionalProperties: false
+ *               required: [unitId, state, kind]
+ *               properties:
+ *                 unitId: { type: string }
+ *                 state: { type: string, enum: [COMPLETED, WAIVED] }
+ *                 kind: { type: string, enum: [FILED, PAID, WAIVED] }
+ *                 receipt: { type: string, maxLength: 120, description: 'so com FILED' }
+ *                 reason: { type: string, maxLength: 500, description: 'obrigatorio com WAIVED' }
+ *       responses:
+ *         '200': { description: 'TaxObligationView' }
+ *         '400': { description: 'corpo invalido ou TAX_OBLIGATION_HAS_OWN_RECORD' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { description: 'Obrigacao ou unidade nao encontrada' }
+ *         '409': { description: 'TAX_OBLIGATION_INVALID_TRANSITION ou TAX_OBLIGATION_TRANSITION_CONFLICT' }
  */
 export {};

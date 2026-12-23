@@ -31,6 +31,7 @@ export type OccurrenceRead = Pick<TaxObligationOccurrence, 'id' | 'state' | 'ver
  * `prisma.taxObligationOccurrence.*`. A chave é a PJ (`ownerUserId`, R8).
  */
 export interface ITaxObligationOccurrenceRepository {
+  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
   findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence | null>;
   /** As PJs com ocorrência em aberto no ano — a rotina as alcança mesmo que o perfil fiscal do ano tenha sido apagado. */
   findOwnerIdsWithOpen(fiscalYear: number): Promise<string[]>;

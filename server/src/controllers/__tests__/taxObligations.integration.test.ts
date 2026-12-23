@@ -129,4 +129,87 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await reprocessar(dono, pis.id)).status).toBe(403);
     expect(await achar('PIS', '2026-11')).toEqual(gravada);
   }, 60_000);
+
+  const marcar = (quem: Dono, id: string, body: object) => request(app).patch(`${URL}/${id}`).set(authHeader(quem)).send({ unitId: quem.unitId, ...body });
+  const ocorrencia = (dono: Dono, obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
+  const marcadas = (dono: Dono) => prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'fiscal.tax_obligation.marked' }, orderBy: { seq: 'asc' } });
+
+  it('marcar: entrega e dispensa gravam estado, quem marcou e auditoria juntos; final não muda; corpo ruim 400; outra PJ 404; sem permissão 403', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await getFactory().getComplianceCycleService().process('2027-02-10');
+    const ecd = await ocorrencia(dono, 'ECD', '2026');
+    expect(ecd.state).toBe('EXPECTED');
+
+    for (const body of [
+      { state: 'WAIVED', kind: 'WAIVED' },
+      { state: 'WAIVED', kind: 'WAIVED', reason: '   ' },
+      { state: 'COMPLETED', kind: 'WAIVED' },
+      { state: 'COMPLETED', kind: 'PAID', receipt: 'x' },
+      { state: 'COMPLETED', kind: 'FILED', reason: 'x' },
+      { state: 'COMPLETED', kind: 'FILED', extra: 1 },
+      { state: 'CONFIRMED', kind: 'FILED' },
+    ]) expect([body, (await marcar(dono, ecd.id, body)).status]).toEqual([body, 400]);
+    expect((await marcar(await novoDono(), ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(404);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValueOnce(false);
+    expect((await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(403);
+    expect(await ocorrencia(dono, 'ECD', '2026')).toEqual(ecd);
+
+    // A auditoria falhando, a marcação não fica.
+    const falha = jest.spyOn(getFactory().getAuditService(), 'append').mockRejectedValueOnce(new Error('sem auditoria'));
+    expect((await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(500);
+    falha.mockRestore();
+    expect(await ocorrencia(dono, 'ECD', '2026')).toEqual(ecd);
+
+    const res = await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED', receipt: 'REC-123' });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ state: 'COMPLETED', dueStatus: null, notice: 'Entregue — recibo REC-123.' });
+    expect((await ocorrencia(dono, 'ECD', '2026')).markedById).toBe(dono.id);
+    const [evento, ...resto] = await marcadas(dono);
+    expect(resto).toEqual([]);
+    expect(JSON.parse(evento.payload)).toEqual({ occurrenceId: ecd.id, obligation: 'ECD', period: '2026', from: 'EXPECTED', to: 'COMPLETED', receipt: 'REC-123' });
+
+    for (const body of [{ state: 'COMPLETED', kind: 'PAID' }, { state: 'WAIVED', kind: 'WAIVED', reason: 'x' }]) {
+      const final = await marcar(dono, ecd.id, body);
+      expect([final.status, final.body.code]).toEqual([409, 'TAX_OBLIGATION_INVALID_TRANSITION']);
+    }
+
+    const pis = await ocorrencia(dono, 'PIS', '2026-01');
+    expect((await marcar(dono, pis.id, { state: 'WAIVED', kind: 'WAIVED', reason: 'sem movimento' })).body.data).toMatchObject({ state: 'WAIVED', notice: 'sem movimento' });
+    const depois = await ocorrencia(dono, 'PIS', '2026-01');
+    await getFactory().getComplianceCycleService().process('2027-02-10');
+    expect(await ocorrencia(dono, 'PIS', '2026-01')).toEqual(depois); // a rotina não mexe no que é final
+    expect(await marcadas(dono)).toHaveLength(2);
+  }, 60_000);
+
+  it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
+    const dono = await novoDono('SIMPLES');
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    const das = await ocorrencia(dono, 'DAS', '2026-10');
+    const recusa = async (id: string) => {
+      const r = await marcar(dono, id, { state: 'COMPLETED', kind: 'PAID' });
+      expect([r.status, r.body.code]).toEqual([400, 'TAX_OBLIGATION_HAS_OWN_RECORD']);
+    };
+    await recusa(das.id);
+    const apuracao = await prisma.simplesApuracao.create({
+      data: { userId: dono.id, unitId: dono.unitId, competencia: '2026-10', regime: 'SIMPLES', valorOficialCents: 100n, numeroDocumento: 'D1', vencimento: '2026-11-20', totalCalculadoCents: 100n, divergenciaCents: 0n, memoria: {}, tabelaVersao: [], status: 'CONFIRMED', createdById: dono.id },
+    });
+    await recusa(das.id);
+    expect(await ocorrencia(dono, 'DAS', '2026-10')).toEqual(das);
+
+    naData('2026-12-10T15:00:00.000Z');
+    const res = await request(app).post(`${URL}/${das.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    expect(res.body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'simples_apuracao', sourceId: apuracao.id, prerequisites: [] });
+    jest.useRealTimers();
+
+    const reinf = await ocorrencia(dono, 'REINF', '2026-10');
+    await recusa(reinf.id);
+    const lote = (status: string) => prisma.reinfBatch.create({ data: { userId: dono.id, competencia: '2026-10', tpAmb: 2, eventos: [], sha256: status, status, geradoPorId: dono.id } });
+    await lote('GERADO');
+    naData('2026-12-10T15:00:00.000Z');
+    const reprocessar = () => request(app).post(`${URL}/${reinf.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    expect((await reprocessar()).body.data.state).toBe('EXPECTED');
+    const transmitido = await lote('TRANSMITIDO');
+    expect((await reprocessar()).body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: transmitido.id });
+  }, 60_000);
 });

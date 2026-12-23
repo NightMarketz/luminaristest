@@ -9,6 +9,10 @@ const dueColumns = ({ dueDate, dueRule, dueSource, dueRuleParameterId }: Expecte
 
 /** Repositório Prisma de `tax_obligation_occurrences` (ver o contrato). */
 export class TaxObligationOccurrenceRepository implements ITaxObligationOccurrenceRepository {
+  public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction(fn);
+  }
+
   public async findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence | null> {
     return (tx ?? prisma).taxObligationOccurrence.findFirst({ where: { id, userId: ownerUserId, deletedAt: null } });
   }

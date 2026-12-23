@@ -12,13 +12,28 @@ export interface PreviewOutcome {
   humanStep?: string;
 }
 
+/** O registro, noutra parte do sistema, de que a obrigação já foi cumprida; vira a origem da ocorrência. */
+export interface OwnRecord {
+  sourceType: string;
+  sourceId: string;
+}
+
+/** CICLO-FISCAL PR-2 (item 14) — quem sabe dizer se a obrigação já está registrada no sistema. */
+export interface ObligationRecordPort {
+  readonly family: string;
+  readonly obligations: readonly string[];
+  /**
+   * Presente = a obrigação tem registro próprio: a pessoa não a marca à mão e o estado sai do registro. `null` = o registro
+   * ainda não existe.
+   */
+  ownRecordState?(ownerUserId: string, occurrence: OccurrenceRef): Promise<OwnRecord | null>;
+}
+
 /**
  * BE-INCR-CICLO-FISCAL PR-1 (BRIEF itens 6 a 8) — quem cumpre uma família de obrigações, com o serviço dono por trás. A
  * lista é fixa no `lib/factory.ts` e a ordem dela é a de processamento; não há registro dinâmico (ADR-DOMAIN-MOTOR-rejected).
  */
-export interface ObligationHandlerPort {
-  readonly family: string;
-  readonly obligations: readonly string[];
+export interface ObligationHandlerPort extends ObligationRecordPort {
   /** F-CF-10 a: a unidade da última apuração confirmada da família (o ano da ocorrência ou o anterior). */
   lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null>;
   preview(scope: AccountingScope, occurrence: OccurrenceRef): Promise<PreviewOutcome>;
