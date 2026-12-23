@@ -1,7 +1,7 @@
 import { Prisma } from 'generated/prisma';
 import prisma from '../../../lib/prisma';
 import type { DismissedGrant, StoredTableGrant, TenantRoleRecord } from '../models/TenantRecords.model';
-import { toRoleRecord } from './records';
+import { stringList, toRoleRecord, unitList } from './records';
 
 type Tx = Prisma.TransactionClient;
 
@@ -51,6 +51,15 @@ export class TenantRoleRepository {
   async softDelete(tx: Tx, tenantUserId: string, id: string): Promise<void> {
     await tx.tenantMemberRole.deleteMany({ where: { roleId: id, role: { tenantUserId } } });
     await tx.tenantRole.updateMany({ where: { id, tenantUserId }, data: { deletedAt: new Date(), version: { increment: 1 } } });
+  }
+
+  /** Convites pendentes e não vencidos do tenant que citam o papel: o que cada um ainda vai conceder. */
+  async listPendingInvitesCiting(tenantUserId: string, roleId: string, now: Date): Promise<{ roleIds: string[]; unitIds: string[] | null }[]> {
+    const rows = await prisma.tenantInvite.findMany({
+      where: { tenantUserId, status: 'PENDING', expiresAt: { gt: now } },
+      select: { roleIds: true, unitIds: true },
+    });
+    return rows.map((r) => ({ roleIds: stringList(r.roleIds), unitIds: unitList(r.unitIds) })).filter((i) => i.roleIds.includes(roleId));
   }
 
   /** Dos ids pedidos, os que são tabela do tenant. */
