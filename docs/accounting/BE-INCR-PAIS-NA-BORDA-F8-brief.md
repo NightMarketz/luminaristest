@@ -38,8 +38,9 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
    contabilidade: reprovam `M1` e `B1`, e o centro reprova na `P1` (V, regras lidas).
 5. Quatro libs (`diaUtil`, `prazoReinf`, `vencimentoRetencao`, `ibsCbsApuracao`) importam o calendário de `packages/models/validity.ts` (V). Em
    `lib/` isso passa; dentro de `features/accounting/` reprova na `M1`.
-6. `validity.ts` mistura os dois: `weekdayOf`, `isHoliday`, `easterSunday` e validade de pacote são gerais; `naoEhDiaUtilFederal` e
-   `isFeriadoMovelFederal` são do Brasil (V).
+6. `validity.ts` mistura os dois (V): `weekdayOf`, `easterSunday` e a validade de pacote são gerais. Todo o feriado é do Brasil: `isHoliday`,
+   `isNationalHoliday` e `isLocalHoliday` leem `FERIADO_NACIONAL` e `FERIADO_LOCAL`, o domingo de eleição e o código do IBGE, e
+   `naoEhDiaUtilFederal` e `isFeriadoMovelFederal` partem delas.
 7. **Proteções presas ao caminho** (V): a regra `F1` usa lista de nomes (`FISCAL_LIB`) e não cobre `nfeXml`, `reinf`, `danfe*`, `dfeXmlSign`,
    `prazoReinf`, `vencimentoRetencao` nem `ibsCbsApuracao`. Em `classe-risco.mjs`, `server/src/lib/nfse*` e `server/src/lib/reinf/**` estão na
    lista dura, e `server/src/lib/nfe.ts` está na lista conferida, cujo teste reprova entrada que não acha arquivo.
@@ -47,18 +48,23 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
 ## 2. Checklist
 
 ### PR-F8-1 — calendário
-1. As funções gerais do fato 6 vão para `platform/models/businessCalendar.ts`; as duas brasileiras e `diaUtil`, para `platform/paises/br/models/`,
-   com porta em `platform/paises/br/public/`. Validade de pacote (`lastValidDay`, `isDueForExpiry`…) fica em `packages`.
-2. `packages`, `dp/models/escala` e as libs passam a importar da plataforma. `lib/` lê `features/*/models/`, o que a `X1` já permite.
-   `packages/models/validity` e `dp/models/escala` leem a porta `platform/public/businessCalendar.ts`; `prazoObrigacao`, a de `diaUtil` em
-   `platform/paises/br/public/`. As portas entram na lista da `L6` neste PR, pelo critério do F-PBF2-3 da F2 (só reexportam `models/`).
+1. `weekdayOf` e `easterSunday` vão para `platform/models/businessCalendar.ts`. As funções de feriado do fato 6 vão para
+   `platform/paises/br/models/holidays.ts`, e `diaUtil`, para a mesma pasta. Validade de pacote (`lastValidDay`, `isDueForExpiry`…) fica em `packages`.
+2. O centro recebe a regra de feriado pronta, e não as linhas da tabela: `lastValidDay`, `buildValidityNotice` e `feriadosDoMes` trocam os
+   parâmetros `feriados` e `codMun` por uma `HolidayRule` (§4). Quem a monta é o `BrHolidayCalendar`, em `platform/paises/br/adapters/`, ligado só
+   em `lib/factory.ts` e entregue a `PackageAcceptanceService`, `PackageBalanceService` e `DpSnapshotService`. O serviço lê as mesmas linhas,
+   na mesma consulta de hoje.
+   - `lib/` importa `platform/paises/br/models/holidays` (a `X1` permite `models/`); `prazoObrigacao` lê a porta de `diaUtil`.
+   - `legalParameters/public/legalParameter.ts` passa a exportar `linhasVigentesDaTabela`, que `holidays` usa.
+   - Entram na lista da `L6`, pelo critério do F-PBF2-3 da F2: `platform/public/businessCalendar.ts`, `platform/paises/br/public/diaUtil.ts` e
+     `legalParameters/public/legalParameter.ts`.
 
 ### PR-F8-2 — SPED, ECF e MIT (5 arquivos, 2.537 linhas)
 3. `sped`, `ecf`, `ecfReal`, `mit` e `referentialCatalog` vão para `accounting/paises/br/models/`, com testes e fixtures.
 4. A `F1` troca a lista de nomes pela pasta `features/<d>/paises/<cc>/models/`; `ofx` continua por nome. Violação que aparecer nos arquivos que já
    estão lá se corrige no PR ou vai à caixa: **a regra não ganha exceção** para serviço, repositório, Prisma ou rota. Ela aceita a mesma lista de
-   portas puras da `L6`: movida para uma feature, a lib só alcança outra pela porta (`M1`). `legalParameters/public/legalParameter.ts` entra
-   na lista aqui (`sped` e `ecf` a usam; `nfe`, no PR-F8-3).
+   portas puras da `L6`: movida para uma feature, a lib só alcança outra pela porta (`M1`). `sped` e `ecf` usam a de
+   `legalParameters`, na lista desde o PR-F8-1.
 
 ### PR-F8-3 — notas fiscais (11 arquivos, 2.894 linhas)
 5. `nfe`, `nfeCost`, `nfeSignature`, `nfeXml`, `nfse`, `nfseEvento`, `nfseReadback`, `nfseSignature`, `dfeXmlSign`, `danfeHtml` e `danfeModel`;
@@ -67,6 +73,8 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
 
 ### PR-F8-4 — Reinf, retenção, IBS/CBS e boleto (5 arquivos, 907 linhas)
 7. `reinf` e os XSD, `prazoReinf`, `vencimentoRetencao`, `ibsCbsApuracao` e `cnab`; `classe-risco.mjs` acompanha a pasta dos XSD.
+   `prazoReinf`, `vencimentoRetencao` e `ibsCbsApuracao` leem o feriado pela porta `platform/paises/br/public/holidays.ts`, que nasce e entra na
+   lista da `L6` e da `F1` neste PR.
 
 ### PR-F8-5 — CPF e CNPJ (F-PBF8-1)
 8. `cpf` e `cnpj` vão para `platform/paises/br/models/`, com porta pública. Resolve junto `L-20261127-014343-2b9f` (`formatCnpj`).
@@ -82,6 +90,7 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). Mesma técnica da F1 e da 
 4. **Dado** um PR que toca `accounting/paises/br/models/nfseSignature.ts`, **quando** `classe-risco.mjs` classifica, **então** responde `lote: sim`, como hoje — *Verificação:* node --test
 5. **Dado** um sócio com CPF de dígito errado, **quando** é cadastrado depois do PR-F8-5, **então** 400 com a mesma mensagem de hoje e nada é gravado — *Verificação:* integration (um caso por DTO do fato 3)
 6. **Dado** 07/09, terça de Carnaval, Corpus Christi e 31/12 em dois municípios, **quando** o calendário novo e o antigo respondem, **então** dão a mesma resposta nos 1.096 dias de 2026 a 2028 — *Verificação:* unit
+7. **Dado** um calendário de teste em que nenhum dia é feriado, **quando** `lastValidDay` calcula um prazo que cai em 07/09, **então** devolve 07/09 sem ler regra do Brasil — *Verificação:* unit
 - [ ] `ls server/src/lib` não tem nenhum dos 24 arquivos ao fim da F8 — *Verificação:* unit (guarda)
 - [ ] **Não funcional:** entradas novas no known-violations = 0 e `LEGADO_BR` sem entrada nova, medidos por `check:arch` no CI — *Verificação:* unit
 
@@ -101,7 +110,13 @@ export interface TaxIdRules {
   isValid(raw: string): boolean;
   format(normalized: string): string;
 }
-// platform/models/businessCalendar.ts (PR-F8-1) — mesmas assinaturas de hoje, só o endereço muda
+// platform/models/businessCalendar.ts (PR-F8-1) — weekdayOf e easterSunday, mesmas assinaturas de hoje
+// platform/models/holidayCalendar.ts, com porta platform/public/holidayCalendar.types.ts (PR-F8-1)
+export type HolidayRule = (dateOnly: string) => boolean;
+export interface HolidayCalendar<Row> {            // Row é de quem usa: a PL1 proíbe platform de citar LinhaLegal, até como tipo
+  readonly tables: readonly string[];              // tabelas que o serviço pede junto com as que já lê
+  ruleFor(rows: readonly Row[], placeCode: string | null): HolidayRule;
+}
 ```
 
 | Borda | Resposta |
@@ -132,6 +147,11 @@ export interface TaxIdRules {
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
 - Portas puras na `L6` e na `F1`: critério ratificado pelo dono em 23/12/2026 (*"Libera por critério"*, F-PBF2-3 no BRIEF da F2). Medido por
   simulação sobre o grafo de imports: 24 arquivos da F8 dependem dele.
+- O feriado inteiro fica na borda, com porta para o centro. Descer a leitura da tabela legal para `platform/models/` também passaria nas regras,
+  mas deixaria feriado nacional, eleição e IBGE no centro, que é o que o ADR proíbe.
+- PR-F8-1 plantado inteiro em 23/12 sobre a branch do PR-F2-1: `tsc` e `check:arch` exit 0, e 3 entradas antigas somem do known-violations.
+  PR-F8-2 a PR-F8-5 simulados com as regras reais do `.dependency-cruiser.cjs` (o simulador reproduz as 265 violações conhecidas por
+  caminho): só acusam a `L6` das portas listadas aqui e a `P1` dos arquivos que F4, F5, F6 e F7 movem antes.
 
 ## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
 
@@ -161,6 +181,7 @@ Nenhum novo. `L-20261127-014343-2b9f` entra no PR-F8-5.
   os importadores delas só então estão na borda (fato 2).
 - F4, F7 e F6 (W5 e W6) · **antes** do PR-F8-5 · os DTOs do fato 3 mudam nelas.
 - `legalParameters/public/legalParameter.ts` · **junto** · as libs movidas trocam `models/` pela porta pública, ou a `M1` reprova.
+- PR-F8-1 · **antes** da M1 da F5 e do PR-F7-2 · os models movidos leem a tabela legal pela porta, que entra na lista da `L6` ali.
 
 ## 11. Ficha por PR
 
@@ -170,7 +191,7 @@ Nenhum novo. `L-20261127-014343-2b9f` entra no PR-F8-5.
 | Destino | main | main | main | main | main |
 | Sobreposição | conferir na abertura | tem de ser "nenhuma" | tem de ser "nenhuma" | tem de ser "nenhuma" | conferir na abertura |
 | Dependências | PR-F2-1 | F5 (M6) | PR-F8-2 | PR-F8-1 e PR-F8-2 | F4, F6 (W5, W6), F7 |
-| Tamanho | ~14 arq., 350 lin. | ~30 arq.: mecânico, com testes e goldens | ~45 arq.: mecânico | ~25 arq.: mecânico | ~35 arq., 500 lin.: a porta só vale com todos os importadores |
+| Tamanho | ~31 arq. (22 de produção), 400 lin.: a assinatura de feriado muda em todos os consumidores juntos | ~30 arq.: mecânico, com testes e goldens | ~45 arq.: mecânico | ~25 arq.: mecânico | ~35 arq., 500 lin.: a porta só vale com todos os importadores |
 | Aprovação | revisor | revisor (`.dependency-cruiser`: `lote: sim`) | revisor (`lote: sim`) | revisor (`lote: sim`) | revisor |
 | Depois de pronto | nada muda para quem usa | idem | idem | idem | idem |
 | Se der errado | `git revert` | `git revert` | `git revert` | `git revert` | `git revert` |

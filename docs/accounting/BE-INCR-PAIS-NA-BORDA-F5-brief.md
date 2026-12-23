@@ -73,6 +73,9 @@ brasileiros (`Simples*`, `Nfce*`, `ReinfBatch`, `MitExport`, `IssBeneficioMunici
 ### Mudança de pasta — 6 PRs mecânicos (M1 a M6)
 8. `git mv` para `accounting/paises/br/<camada>/`, com testes e fixtures ao lado, **sem renomear nada** (F-PBA-2 a).
 9. Todos os importadores mudam no mesmo PR; reexportação no caminho antigo é proibida (seria o centro importando a borda: `P1`).
+   O known-violations guarda o caminho de quem importa, então arquivo movido levaria violação antiga como se fosse nova (95 entradas tocam os
+   arquivos da F5, V). Model, dto e serviço movido que lê `legalParameters/models/legalParameter` (40) troca para a porta pública, e a entrada
+   some. As outras 55 (27 são de `LegalParameterService`) só têm o caminho reescrito no mesmo PR: a contagem cai ou fica igual, nunca sobe.
 10. `LEGADO_BR` perde as entradas da tabela no mesmo PR. Entrada nova reprova o PR.
 11. `classe-risco.mjs`: `accounting/**/adapters/dfe/**` na lista dura no PR que mover o primeiro arquivo da pasta (M1), com teste.
 12. Contratos do front regenerados e imports do `my-app` ajustados no mesmo PR; `openapi.json` sem diferença.
@@ -172,6 +175,7 @@ Nenhum novo. Já na caixa: `L-20261127-122628-dabb`, `L-20261125-221028-9f39`, `
 ## 10. Dependências de merge
 
 - F2 (PR-F2-1 e PR-F2-4) · **antes** de P1 · sem `platform/money` e catálogo por domínio, P1 não tem destino e cada serviço volta ao arquivo central.
+- F8 (PR-F8-1) · **antes** de M1 · põe a porta da tabela legal na lista da `L6`; sem isso, os models movidos reprovam.
 - P1 a P6 · **antes** de M1 · os arquivos presos pelos 29 consumidores reprovariam na `P1`.
 - [[CICLO-FISCAL]] PR-1 em diante · **antes** da rodada que move os arquivos dele · o que não entrar até 26/12 espera a M6 (28/12) e
   refaz o caminho dos arquivos.

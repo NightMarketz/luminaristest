@@ -89,7 +89,8 @@ Nó [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md). A F2 fecha `L-20261114-222
 17. O known-violations perde as 29 entradas (268 → 239, ou o número vigente menos 29).
 
 ### PR-F2-6 — moeda e fuso
-18. Os 6 pontos do fato 7 usam `resolveAccountingScopeInternal`, que fica como **o único lugar** com os dois literais.
+18. Os 6 pontos do fato 7 usam `resolveAccountingScopeInternal`, que fica como **o único lugar** com os dois literais. `teammatesAuditScope` sai de
+    `Teammate.model` para `services/`: a porta do escopo não está na lista da `L6`.
 19. `?? 'BRL'` passa a ler `scope.baseCurrencyCode` (`accountingSyncReconcile.job`, 4 pontes, `AccountingSyncPort`, `BindingValidationService`).
 20. Fuso escrito à mão onde há escopo passa a ler `scope.timeZone` (`ReleaseReport.model`, `janelaEventos`, `CollectionChargeService`, `DfePollScheduler`).
 21. Teste com lista fechada dos arquivos que ainda podem ter os literais (lista de moedas do CRM, presets, PTAX, `scheduling/paises/br`).
