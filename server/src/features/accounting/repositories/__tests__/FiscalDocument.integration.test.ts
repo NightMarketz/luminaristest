@@ -60,6 +60,15 @@ describe('FiscalDocument + ServiceFiscalProfile — contrato em SQLite real (BE-
     expect(doc.attempts).toHaveLength(1);
     expect(doc.attempts[0].ref).toBe(attemptRef(doc.id, 1));
     expect(doc.attempts[0].payloadJson).toBe('{"v":1}');
+    expect(doc.attempts[0].certFingerprintSha256).toBeNull();
+  });
+
+  it('EN-3 (F-NE-7 a): a impressão digital do certificado fica na tentativa, na criação e no reenvio', async () => {
+    const doc = await docRepo.createSent(escopo(DONO_A), sent('sale-digital', { certFingerprintSha256: 'aa11' }));
+    await docRepo.appendAttempt(escopo(DONO_A), { documentId: doc.id, attemptNo: 2, payloadJson: '{}', certFingerprintSha256: 'bb22' });
+    await docRepo.appendAttempt(escopo(DONO_A), { documentId: doc.id, attemptNo: 3, payloadJson: '{}' });
+    const relido = await docRepo.findById(escopo(DONO_A), doc.id);
+    expect(relido!.attempts.map((a) => a.certFingerprintSha256)).toEqual(['aa11', 'bb22', null]);
   });
 
   it('item 3 / F-DFE-16 b: 2ª emissão VIVA para a mesma (venda, kind, cTribNac) morre em P2002; outro cTribNac na mesma venda passa', async () => {
