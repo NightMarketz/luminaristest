@@ -1394,7 +1394,7 @@ export class ApplicationFactory {
 
     const registerPaymentService = new RegisterPaymentService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       packageBalanceService,
       dynamicTableWriteEffects,
     );
@@ -1716,7 +1716,7 @@ export class ApplicationFactory {
     );
     const saleFiscalGuardService = new SaleFiscalGuardService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
       this.repositories.inventory,
       taxOptimizationService,
