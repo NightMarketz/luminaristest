@@ -409,6 +409,10 @@ jobs:
         working-directory: .
         run: npm ci
 
+      # Regras do Next/React (react-hooks 7, #1627): erro reprova; aviso não.
+      - name: Lint (next)
+        run: npm run lint
+
       - name: Lint (layer-gate)
         run: npm run lint:gate
 
