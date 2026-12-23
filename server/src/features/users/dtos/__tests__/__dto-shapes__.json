@@ -1,4 +1,283 @@
 {
+  "SecondFactorDto.ts": {
+    "RecoveryPhoneSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        },
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "phone"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryPhraseChangeResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "recoveryPhrase": {
+          "minItems": 12,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmPositions": {
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "required": [
+        "recoveryPhrase",
+        "confirmPositions"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryPhraseChangeSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        }
+      },
+      "required": [
+        "currentPassword",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryPhraseConfirmSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "words": {
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "word": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              }
+            },
+            "required": [
+              "position",
+              "word"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorConfirmResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabledAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "enabledAt"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorConfirmSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        },
+        "words": {
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "word": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              }
+            },
+            "required": [
+              "position",
+              "word"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "code",
+        "words"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorDisableSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "currentPassword"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorSetupResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "secret": {
+          "type": "string"
+        },
+        "otpauthUri": {
+          "type": "string"
+        },
+        "recoveryPhrase": {
+          "minItems": 12,
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmPositions": {
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "required": [
+        "secret",
+        "otpauthUri",
+        "recoveryPhrase",
+        "confirmPositions"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorSetupSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      },
+      "required": [
+        "currentPassword"
+      ],
+      "additionalProperties": false
+    },
+    "SecondFactorStatusSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "enabledAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recoveryPhraseCreatedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "setupPending": {
+          "type": "boolean"
+        },
+        "phoneLast4": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "enabledAt",
+        "recoveryPhraseCreatedAt",
+        "setupPending",
+        "phoneLast4"
+      ],
+      "additionalProperties": false
+    }
+  },
   "UserDto.ts": {
     "UpdateUserSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
