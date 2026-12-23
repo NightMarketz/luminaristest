@@ -225,10 +225,11 @@ describe('logger redaction', () => {
 
   it.each([
     'chavePrivadaPem', 'certificadoPem', 'cadeiaPem', 'keyPem', 'certDer', 'pfx', 'senha', 'passphrase',
-    'keyCiphertext', 'certCiphertext', 'cnpjCertificado',
+    'keyCiphertext', 'certCiphertext', 'cnpjCertificado', 'chainDer', 'chainCiphertext',
     'accessToken', 'access_token', 'accessTokenCiphertext', 'clientSecret', 'client_secret', 'clientSecretCipher',
     'verifier', 'codeVerifier', 'code_verifier', 'codeVerifierCiphertext', 'titularCnpj', 'csc', 'cscCiphertext',
-  ])('redacts the A1, remote signer or CSC field %s, as string, list or bytes, also inside an Error', (campo) => {
+    'certificadoDerB64', 'certCnpj',
+  ])('redacts the A1, signer or CSC field %s, as string, list or bytes, also inside an Error', (campo) => {
     const falso = 'SEGREDO-FALSO';
     const spies = [jest.spyOn(console, 'log'), jest.spyOn(console, 'error')].map((s) => s.mockImplementation(() => {}));
     try {

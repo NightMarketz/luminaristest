@@ -1,3 +1,4 @@
+import { X509Certificate } from 'node:crypto';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { AccountingScope } from '../models/AccountingScope';
@@ -19,7 +20,8 @@ export type AssinaturaDaUnidade =
  * DfeAssinaturaResolver — X10a PR-7 (EMENDA-PSC E-6 e E-12; F-PSC-5 a): resolve, pela unidade do DOCUMENTO (o escopo
  * de quem chama — no job, o escopo reconstruído de `doc.unitId`), o `ctx.assinatura` do adaptador que assina pelo PSC.
  * Adaptador sem `capabilities.assinaturaRemota` não precisa de nada (`ok` sem assinatura). Cada assinatura aceita pelo
- * PSC soma 1 no contador da credencial (E-9, F-PSC-4 a) — inclusive a re-assinatura da consulta que remonta o `nfeProc`.
+ * PSC sai no evento `dfe.certificate_used` (EN-3, F-NE-7 a) e soma 1 no contador da credencial (E-9, F-PSC-4 a) —
+ * inclusive a re-assinatura da consulta que remonta o `nfeProc`.
  */
 export class DfeAssinaturaResolver {
   constructor(
@@ -56,6 +58,13 @@ export class DfeAssinaturaResolver {
       async assinarHash(digestB64, algoritmo, tipo, cred) {
         const r = await assinador.assinarHash(digestB64, algoritmo, tipo, cred);
         if (r.ok) {
+          // EN-3 (F-NE-7 a): rastro de cada uso, sem segredo nem dado pessoal. É o ponto por onde toda assinatura passa.
+          logger.event('info', 'dfe.certificate_used', 'dfe_certificado: certificado da unidade usado', {
+            unitId: scope.unitId,
+            fingerprintSha256: impressaoDigital(cred.certificadoPem),
+            finalidade: 'assinatura',
+            tipo,
+          });
           // A contagem é aviso de cota (F-PSC-4 a), não gate: falha aqui não derruba a assinatura já feita.
           await psc.registrarConsumo(scope, 1).catch((error: unknown) => {
             logger.warn('psc_consumo: falha ao somar a assinatura no contador', {
@@ -68,6 +77,20 @@ export class DfeAssinaturaResolver {
       },
     };
   }
+}
+
+/** sha256 do DER, hex minúsculo: a mesma conta de `FiscalCertificate.fingerprintSha256`. */
+function impressaoDigital(certificadoPem: string): string | null {
+  try {
+    return new X509Certificate(certificadoPem).fingerprint256.replace(/:/g, '').toLowerCase();
+  } catch {
+    return null; // certificado ilegível reprova na assinatura, com o erro dela; o rastro não derruba a venda antes
+  }
+}
+
+/** EN-3 (F-NE-7 a) — o que a tentativa grava; `null` quando o adaptador não assina com o certificado da unidade. */
+export function impressaoDigitalDaAssinatura(assinatura: DfeCallContext['assinatura']): string | null {
+  return assinatura ? impressaoDigital(assinatura.credencial.certificadoPem) : null;
 }
 
 /** E-6 — 400 `emissao_bloqueada` com `faltantes: ['sessão do PSC']` e o caminho da reautorização da unidade. */
