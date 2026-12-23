@@ -5,6 +5,8 @@
 
 - **Data:** 2026-12-22 (3ª escrita; as duas anteriores reprovaram por afirmar código não aberto).
 - **Status:** **Accepted**, ratificado pelo dono no chat em 23/12/2026: "Aprovo os dois", em resposta a "Aprova a decisão do ajuste de estoque e o código dela, sem merge?". Nó: [[ESTOQUE-COM-VALOR]].
+- **Emenda de 23/12/2026, antes do merge** (revisão do #1801, 1ª rodada; escolha da sessão): refazer a carga estornada
+  (D1), a conta que nasce sob demanda (D4) e o balanço estornado depois da carga (D5). O que o dono respondeu não muda.
 - **Emenda ou ADR novo:** ADR novo. O [ADR-INCR-INVENTORY](ADR-INCR-INVENTORY-stock-subledger.md) fechou dois pontos que
   este texto reabre: sem superfície pública (F-INV2, linha 210) e baixa só pela venda (F-INV7, linha 215). Também cria um
   segundo fato gerador de lançamento para o subrazão, além do CMV (D2, linha 133). Isso não cabe em emenda.
@@ -51,7 +53,8 @@
 ### D1 — Um documento de ajuste, Prisma first-class
 `StockAdjustment` (cabeçalho) e `StockAdjustmentLine` (uma linha por produto). Tipos: `OPENING` (carga inicial),
 `VALUATION` (dar valor ao físico que já existe), `COUNT` (contagem), `LOSS` (perda, quebra e furto) e `CONSUMPTION`
-(uso interno). Aplicado não se edita: corrige-se com estorno.
+(uso interno). Aplicado não se edita: corrige-se com estorno e ajuste novo. A carga estornada pode ser refeita: a regra
+da carga inicial olha entrada **viva** no subrazão, não qualquer movimento (BRIEF, EV-6).
 Por que Prisma: a lei desenha igual para todos (levantamento e avaliação do estoque, RIR/2018 arts. 276, 304 e 305) e o
 caso pede atomicidade entre documento e subrazão (Contrato §2.1).
 
@@ -95,17 +98,23 @@ A tabela dinâmica também é `só dono` (`:81`). Este ADR não abre nada ao fun
 (Lei 6.404/1976 art. 183, II, e art. 187, II; RIR/2018 arts. 301 e 305). Conta de resultado não serve de contrapartida:
 é a regra do ERPNext (`frappe/erpnext@d22758970`, `stock_entry.py:1152-1158`, lida na pesquisa de 22/12).
 Código e natureza da conta são do contador. Proposta a levar: `2.3.4.01 Saldos de Abertura a Classificar`, patrimônio
-líquido. `2.3.4` está livre na fixture, nos kits, nos PRE-ADRs e nos PRs abertos (busca de 22/12).
+líquido. `2.3.4` está livre na fixture, nos kits, nos PRE-ADRs e nos PRs abertos (busca de 22/12). A conta nasce só na
+unidade que lança uma carga; o código é reservado ao sistema em todas. No plano padrão, sem código referencial, ela
+tiraria a cobertura do referencial de quem nunca usou a carga.
 
 ### D5 — Guarda contra contar em dobro, nos dois sentidos
 - **Balanço importado antes.** `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT`
-  não estornados. `U` = soma do `coveredCents` dos ajustes vivos; `K` = soma das compensações vivas (item seguinte).
-  Na transação da intenção, o ajuste grava `coveredCents = min(valor, max(0, I − U − K))` e `postCents = valor − coveredCents`. Só `postCents` vai ao razão. O que o
+  não estornados. `C` = soma das coberturas dos ajustes vivos; a cobertura de um ajuste é o `coveredCents` mais as
+  compensações vivas menos os descobertos vivos (itens seguintes). Na transação da intenção, o ajuste grava
+  `coveredCents = min(valor, max(0, I − C))` e `postCents = valor − coveredCents`. Só `postCents` vai ao razão. O que o
   balanço já trouxe entra só no subrazão.
 - **Balanço importado depois.** O sistema não soma de novo: aceita o balanço e lança `D provisória / C 1.1.3.01` pelo
   que se sobrepõe, por ajuste, com origem própria (`inventory.opening_overlap`), retomada pelo reconcile e estorno
-  junto com qualquer um dos dois lados (F-EV-7 a, dono, 22/12/2026). Invariante: `U + K ≤ I`. Rejeitado: recusar a
+  junto com qualquer um dos dois lados (F-EV-7 a, dono, 22/12/2026). Rejeitado: recusar a
   linha de estoque, como o ERPNext (`journal_entry.py:395-412`), porque deixa a abertura parada na mão do contador.
+- **Balanço estornado depois da carga.** O estoque que ele cobria ficou sem valor no razão. O sistema estorna as
+  compensações e, para a cobertura que veio da carga, lança `D 1.1.3.01 / C provisória` (`inventory.opening_uncovered`).
+  Balanço refeito volta a compensar. Invariante: `C ≤ I`, com a cobertura de cada ajuste entre zero e o valor dele.
 - **Limite declarado:** estoque que chegou ao razão por lançamento manual comum não é reconhecido como balanço de
   abertura. O tie-out mostra a diferença.
 
