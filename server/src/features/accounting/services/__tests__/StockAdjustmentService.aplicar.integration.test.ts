@@ -95,7 +95,7 @@ describe('a mesma chave', () => {
       return nada;
     });
     const r = await s.ajustar(corpo);
-    expect(r).toMatchObject({ id: vencedor });
+    expect(r).toMatchObject({ id: vencedor, status: 'APPLIED' });
     expect(await s.valorado(p)).toEqual({ qty: 4, cents: 1_000, movimentos: 1 });
   });
 
