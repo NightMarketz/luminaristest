@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ITableSchema } from '../models/DynamicTable.model';
-import { createDocumentFormatRegistry, type DocumentFormatRegistry } from '../ports/DocumentFormatRegistry';
+import { createDocumentFormatRegistry, ENGINE_FORMATS, type DocumentFormatRegistry } from '../ports/DocumentFormatRegistry';
 import { isValidDateOnly } from '../../../lib/dateOnly';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
@@ -19,6 +19,8 @@ const startsWithImpossibleDay = (v: unknown): boolean => {
 };
 
 const IMPOSSIBLE_DAY = { message: 'Data inexistente no calendário.' };
+
+const UNKNOWN_FIELD_FORMAT = 'UNKNOWN_FIELD_FORMAT';
 
 /**
  * Pure schema-validation engine for dynamic tables.
@@ -55,6 +57,8 @@ export class SchemaValidator {
         });
         throw new ValidationError('Invalid data provided.', fieldErrors);
       }
+      // Definição com formato que ninguém declara: o código e o nome do campo têm de chegar a quem gravou.
+      if (error instanceof ValidationError && error.errorCode === UNKNOWN_FIELD_FORMAT) throw error;
       throw new ValidationError('Data validation failed.');
     }
   }
@@ -72,6 +76,11 @@ export class SchemaValidator {
     for (const field of tableSchema.fields) {
       let zodField: z.ZodTypeAny;
       const fieldType = field.type;
+      // Falha fechada: sem isto o formato desconhecido gravaria qualquer valor, calado.
+      if (field.format && !ENGINE_FORMATS.includes(field.format) && !this.formats.get(field.format)) {
+        const message = `Formato desconhecido '${field.format}' no campo '${field.label || field.name}'.`;
+        throw new ValidationError(message, { [field.name]: [message] }, UNKNOWN_FIELD_FORMAT);
+      }
 
       switch (fieldType) {
         case 'textarea':
