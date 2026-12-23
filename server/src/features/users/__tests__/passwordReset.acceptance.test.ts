@@ -11,6 +11,7 @@ import { accountMark } from '@/lib/authDigest';
 import { logger } from '@/lib/logger';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/helpers';
 import { NullMailTransport, type MailMessage } from '@/features/email/services/MailTransport';
+import { Role } from '../models/User.model';
 import { UserRepository } from '../repositories/UserRepository';
 import { PasswordResetTokenRepository } from '../repositories/PasswordResetTokenRepository';
 
@@ -208,7 +209,7 @@ describe('34: trocar a senha ou o e-mail por outro caminho mata o link', () => {
     ['o e-mail pelo ADMIN', true, { email: 'novo@test.co' }],
   ])('%s', async (_caso, byAdmin, data) => {
     const ana = await account('ana');
-    const admin = await seedUser({ username: 'chefe', role: 'ADMIN' });
+    const admin = await seedUser({ username: 'chefe', role: Role.ADMIN });
     const token = await linkFor('ana');
     // Link da equipe, emitido antes da mudança: morre do mesmo jeito.
     const row = await prisma.user.findUniqueOrThrow({ where: { id: ana.id } });
