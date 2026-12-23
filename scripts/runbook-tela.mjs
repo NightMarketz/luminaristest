@@ -10,6 +10,7 @@
 //   base     front, padrão $RB_BASE ou http://127.0.0.1:3100 (127.0.0.1, não localhost: o cookie de localhost é do dono)
 //   api      back, padrão $RB_API ou http://127.0.0.1:4100 (só encurta as linhas de Network e limpa cookie no logout)
 //   pass     "$SEED" ou ausente = SEED_ACCOUNTING_PASSWORD do server/.env; "$SEED_ADMIN" = SEED_ADMIN_PASSWORD; nunca vai para o log
+//   Resposta de erro da API (status >= 400) vai sempre para <out>/erros-api.txt, com o corpo limpo e cortado.
 //   profile  sessão persistente (userDataDir) por nome, fora do repo: $RB_SCRATCH ou <tmp>/luminaris-runbook
 // Ops: login logout goto reload selectUnit select tab click clickSel clickInRow type fillLabel setVal drag key eval
 //      waitText assertAbsent controls tabsList shot text sleep (ver o switch abaixo).
@@ -26,6 +27,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { registrarErro } from './runbook-tela-erro.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -104,12 +106,17 @@ page.on('dialog', async (d) => { log('[dialog]', d.type(), d.message()); await d
 const SENHA = /("(?:password|currentPassword|newPassword|confirmPassword)"\s*:\s*")[^"]*"/g;
 const TOKEN = /("(?:token|accessToken|refreshToken)"\s*:\s*")[^"]*"?/g; // o corpo chega truncado: a aspa final pode faltar
 const net = [];
+// Valores que o runner digita: se a API devolver um deles num erro, não vai para a evidência.
+const segredos = [env.SEED_ACCOUNTING_PASSWORD, env.SEED_ADMIN_PASSWORD, cfg.pass, ...(cfg.steps || []).map((s) => s.pass)]
+  .filter((p) => p && !p.startsWith('$'));
 page.on('response', async (res) => {
   const req = res.request();
   const u = req.url();
   if (!u.includes('/api/') || req.method() === 'OPTIONS') return;
   let body = '';
-  try { body = (await res.text()).slice(0, cfg.resMax ?? 500); } catch { body = '(sem corpo)'; }
+  try { body = await res.text(); } catch { body = '(sem corpo)'; }
+  registrarErro(out, { metodo: req.method(), url: u.replace(API, ''), status: res.status(), corpo: body }, segredos);
+  body = body.slice(0, cfg.resMax ?? 500);
   const line = `${req.method()} ${u.replace(API, '')} -> ${res.status()}`
     + (req.postData() ? `  req: ${req.postData().replace(SENHA, '$1<redigida>"').slice(0, cfg.reqMax ?? 900)}` : '')
     + `\n   res: ${body.replace(TOKEN, '$1<redigido>"').replace(/\s+/g, ' ')}`;

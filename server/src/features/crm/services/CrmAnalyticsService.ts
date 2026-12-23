@@ -1,7 +1,7 @@
 import type { UserContext } from '../../../lib/authUtils';
 import { moduleNotInstalled } from './CrmPipelineService';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTable, ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
 import type { AnalyticsProcessorContext, ChartDataPoint, TableDataRow } from '../../analytics/public/processor';
 import {
@@ -35,11 +35,11 @@ export interface CrmAnalyticsBundle {
 export class CrmAnalyticsService {
   constructor(
     private readonly dynamicTableService: DynamicTableService,
-    private readonly repository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
   ) {}
 
   private async resolveTable(user: UserContext, internalName: string): Promise<IDynamicTable> {
-    const table = await this.repository.findTableByInternalName(user.userId, internalName);
+    const table = await this.tables.tableOf(user.userId, internalName);
     if (!table) throw moduleNotInstalled(internalName);
     return table;
   }
@@ -66,7 +66,7 @@ export class CrmAnalyticsService {
         timeZone: input.timeZone || 'UTC',
       },
       fetchByPresetTableKey: async (key: string) => {
-        const t = await this.repository.findTableByInternalName(user.userId, key);
+        const t = await this.tables.tableOf(user.userId, key);
         if (!t) return { table: leadsTable, schema: leadsTable.schema as unknown as ITableSchema, rows: [] };
         return { table: t, schema: t.schema as unknown as ITableSchema, rows: await this.loadRows(user, t) };
       },
@@ -84,7 +84,7 @@ export class CrmAnalyticsService {
 
     // Decisão do dono 2026-09-25: ganhos, win rate, ticket e receita vêm de crmOpportunities
     // (a portadora de receita); leads ficam com funil/qualificação. Sem a tabela, segue por leads.
-    const oppsTable = await this.repository.findTableByInternalName(user.userId, 'crmOpportunities');
+    const oppsTable = await this.tables.tableOf(user.userId, 'crmOpportunities');
     if (oppsTable) {
       const oppRows = (await this.loadRows(user, oppsTable)).map((r) => ({
         id: r.id,

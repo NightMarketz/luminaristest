@@ -72,7 +72,7 @@ export const WithholdingSummarySchema = z
         })
         .strict(),
     ),
-    // Item 27: o que os clientes retiveram no mês do RECEBIMENTO; `titulo` = nº do título recebido.
+    // Item 27: o que os clientes retiveram no mês do RECEBIMENTO; `titulo` = nº do título recebido. O estorno entra negativo no mês do ESTORNO.
     sofridas: z.array(
       z
         .object({
@@ -87,6 +87,7 @@ export const WithholdingSummarySchema = z
                 titulo: z.string().nullable(),
                 receivableId: z.string(),
                 recebimento: z.string(), // YYYY-MM-DD
+                estorno: z.string().nullable(), // YYYY-MM-DD do estorno (amountCents negativo); null = o recebimento
                 amountCents: z.string(),
               })
               .strict(),

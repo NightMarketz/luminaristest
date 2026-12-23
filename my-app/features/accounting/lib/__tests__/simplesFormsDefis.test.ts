@@ -1,10 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import { doacaoVazia, exportacaoVazia, normalizarCnpj, socioVazio, somaParticipacoesBp, toDefisForm, toDefisUpsert, type DefisForm } from '../simplesForms';
+import { CNPJ_REGEX } from '../../../../types/contracts/lib/cnpj.gen';
 
 /** FE-INCR-SIMPLES PR-D item 14 — o mapper só valida forma; soma = 100% e DV do CNPJ são do BE (F-FS-8 c). */
 const base = (): DefisForm => ({ ...toDefisForm(null), empregadosInicio: '1', empregadosFim: '0' });
 
 describe('toDefisUpsert', () => {
+  it('CNPJ da exportação aceita exatamente o que o CNPJ_REGEX gerado aceita (mesmo conjunto, sem forma repetida à mão)', () => {
+    const casos = ['12ABC34501DE35', '11222333000181', '1122233300018', '112223330001811', '1122233300018A', 'abcdefghijkl12', '11222', 'ABCDEFGHIJKL99', '1234567890123'];
+    expect(CNPJ_REGEX.test('12ABC34501DE35')).toBe(true);
+    for (const cnpj of casos) {
+      const ok = toDefisUpsert('u1', { ...base(), exportacaoComercial: [{ ...exportacaoVazia(), cnpj, valor: '1,00' }] }).ok;
+      expect(ok, cnpj).toBe(CNPJ_REGEX.test(normalizarCnpj(cnpj)));
+    }
+  });
+
   it('form mínimo: valores vazios viram 0 e listas vazias; corpo = SimplesDefisUpsertInput', () => {
     expect(toDefisUpsert('u1', base())).toEqual({
       ok: true,

@@ -23,7 +23,7 @@ const AGORA = new Date('2026-11-07T12:00:00.000Z');
 const DEPOIS = new Date('2026-11-10T12:00:00.000Z'); // 72 h
 
 const dono: UserContext = {
-  id: 'u1', userId: 'u1', name: 'Dono', username: 'caixa-dono', email: 'd@test.local', role: Role.USER,
+  id: 'u1', userId: 'u1', tenantUserId: 'u1', actorKind: 'OWNER', access: null, name: 'Dono', username: 'caixa-dono', email: 'd@test.local', role: Role.USER,
   createdAt: AGORA, updatedAt: AGORA, userRole: 'USER', userEmail: 'd@test.local',
 };
 const outro: UserContext = { ...dono, id: 'u2', userId: 'u2', username: 'caixa-outro' };

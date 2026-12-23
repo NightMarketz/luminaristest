@@ -37,6 +37,9 @@ const USER_ID = 'user-abc-123';
 const ACTOR = {
   id: 'admin-001',
   userId: 'admin-001',
+  tenantUserId: 'admin-001',
+  actorKind: 'OWNER' as const,
+  access: null,
   username: 'admin',
   email: 'admin@example.com',
   userEmail: 'admin@example.com',
@@ -75,6 +78,7 @@ function buildService(overrides: {
   const mockUserRepository = {
     getUserById: jest.fn().mockResolvedValue(EXISTING_USER),
     hasRestrictedDependents: jest.fn().mockResolvedValue(false),
+    getTenantMembershipLinks: jest.fn().mockResolvedValue({ asMember: false, asTenant: false }),
     getAttachmentStorageKeys: jest.fn().mockResolvedValue([]),
     deleteUser,
     createUser: jest.fn(),

@@ -21,7 +21,7 @@ const app = makeApp();
 const repo = new DynamicTableRepository();
 const service = new DynamicTableService(repo, new DynamicTablePolicy());
 
-const ctxOf = (id: string): UserContext => ({ id, userId: id, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() });
+const ctxOf = (id: string): UserContext => ({ id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() });
 const MON = (hhmm: string) => `2027-01-04T${hhmm}:00-03:00`; // segunda; America/Sao_Paulo = UTC−3
 
 async function owner(id: string) {
@@ -39,7 +39,16 @@ async function owner(id: string) {
   };
   const book = (startAt: string, endAt: string, unitId = unit.id) =>
     mk('appointments', { unitId, serviceId: svc.id, responsibleEmployeeId: emp.id, simpleCustomer: true, simpleCustomerName: 'C', startAt, endAt });
-  return { id, unitId: unit.id, unit2Id: unit2.id, employeeId: emp.id, serviceId: svc.id, schedule, book, actor: { id, username: id } };
+  /** Outro profissional da mesma conta: `homeUnitId` é o cadastro; a escala, quando houver, é à parte. */
+  const hire = async (name: string, homeUnitId: string, scheduledAt?: string) => {
+    const e = await mk('employees', { name, role: 'x', email: `${name}-${id}@a.co`, unitId: homeUnitId });
+    if (scheduledAt) {
+      const s = await mk('schedules', { employeeId: e.id, unitId: scheduledAt, cycleLengthDays: 7, cycleAnchorDate: '2024-01-01', validFrom: '2026-01-01' });
+      await mk('scheduleShifts', { scheduleId: s.id, dayOfCycle: 1, startMinute: 540, durationMinutes: 180 });
+    }
+    return e.id;
+  };
+  return { id, hire, unitId: unit.id, unit2Id: unit2.id, employeeId: emp.id, serviceId: svc.id, schedule, book, actor: { id, username: id } };
 }
 const codeOf = (p: Promise<unknown>) => p.then(() => 'OK', (e: { errorCode?: string; message?: string }) => e.errorCode ?? `THROWN: ${e.message}`);
 
@@ -114,6 +123,23 @@ describe('GET /api/scheduling — leitura da escala', () => {
     const r = await request(app).get('/api/scheduling/free-slots').set(authHeader(a.actor)).query({ unitId: a.unitId, employeeId: a.employeeId, durationMinutes: 60, stepMinutes: 60, ...day });
     expect(r.body.data.slots).toEqual([]);
     expect(await codeOf(a.book(MON('09:00'), MON('10:00')))).toBe('OUTSIDE_AVAILABILITY');
+  });
+
+  const employeesIn = async (a: Awaited<ReturnType<typeof owner>>) => {
+    const r = await request(app).get('/api/scheduling/free-slots').set(authHeader(a.actor)).query({ unitId: a.unitId, durationMinutes: 180, stepMinutes: 60, ...day });
+    return new Set((r.body.data.slots as Array<{ employeeId: string }>).map((s) => s.employeeId));
+  };
+
+  it('F-ESC-20, metade do cadastro: entra quem é da unidade, mesmo sem escala', async () => {
+    const a = await owner('ownerA');
+    // Ana é da unidade e não tem escala nenhuma.
+    expect(await employeesIn(a)).toEqual(new Set([a.employeeId]));
+  });
+
+  it('F-ESC-20, metade da escala: entra quem tem escala na unidade, mesmo cadastrado em outra', async () => {
+    const a = await owner('ownerA');
+    const caio = await a.hire('caio', a.unit2Id, a.unitId);
+    expect(await employeesIn(a)).toContain(caio);
   });
 
   it('item 32 sem profissional: entra quem é da unidade ou tem escala nela; quem não tem nenhum dos dois fica de fora', async () => {

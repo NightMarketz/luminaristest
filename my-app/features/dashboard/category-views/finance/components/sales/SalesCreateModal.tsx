@@ -112,6 +112,7 @@ export default function SalesCreateModal({
     saleItemsTable,
     stockIndex,
     onCreated,
+    onFailed,
 }: SalesCreateModalProps) {
     const { t } = useTranslation(['finance_view', 'common']);
     const formatCurrency = useFormatCurrency();
@@ -248,11 +249,9 @@ export default function SalesCreateModal({
                 }
             };
             // F-PP-6 (a): ao finalizar, o aceite vem ANTES do PUT Finalized (a prova precede o crédito do saldo).
-            // Rascunho: venda+itens, depois o aceite (a falha só avisa; nada foi finalizado).
-            const saleId = await submit(salesTable.id, saleItemsTable.id, finalize, finalize && needsAcceptance ? registerAcceptance : undefined);
-            if (!finalize && needsAcceptance) {
-                await registerAcceptance(saleId).catch(() => undefined);
-            }
+            // Rascunho: venda+itens, depois o aceite (a falha só avisa; nada foi finalizado). O hook chama o aceite
+            // nos dois casos, porque é ele que sabe se já foi gravado numa tentativa anterior.
+            await submit(salesTable.id, saleItemsTable.id, finalize, needsAcceptance ? registerAcceptance : undefined);
             onCreated();
             onClose();
         } catch (err: unknown) {
@@ -260,8 +259,9 @@ export default function SalesCreateModal({
                 ? err.message
                 : t('common:unknownErrorOccurred', 'Erro desconhecido');
             setSubmitError(msg);
+            onFailed?.();
         }
-    }, [canSubmit, packageIssue, headerHasMissingFields, submit, salesTable.id, saleItemsTable.id, onCreated, onClose, t, noticeState, formState.unitId]);
+    }, [canSubmit, packageIssue, headerHasMissingFields, submit, salesTable.id, saleItemsTable.id, onCreated, onFailed, onClose, t, noticeState, formState.unitId]);
 
     const tabs = useMemo(() => [
         { id: 0 as const, label: t('finance_view:sales.modal.tab_general', 'Cabeçalho') },
@@ -293,8 +293,9 @@ export default function SalesCreateModal({
                     </div>
                     <button
                         onClick={onClose}
+                        disabled={formState.isSubmitting} // fechar com a gravação em voo buscaria a lista antes da venda
                         aria-label={t('common:actions.close', 'Fechar')}
-                        className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-all duration-200"
+                        className="p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
                     >
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -565,7 +566,8 @@ export default function SalesCreateModal({
                     {/* Cancel */}
                     <button
                         onClick={onClose}
-                        className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
+                        disabled={formState.isSubmitting}
+                        className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                     >
                         {t('finance_view:sales.modal.btn_cancel', 'Cancelar')}
                     </button>

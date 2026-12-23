@@ -1,5 +1,5 @@
 /** USUARIOS-DO-TENANT UT-1.1 (item 3) — a lógica fina dos DTOs; a forma fica no snapshot de shape. */
-import { CAPABILITIES } from '../../domain/capabilities';
+import { CAPABILITIES } from '../../models/TenantAccess.model';
 import {
   AcceptInviteDto,
   CreateInviteDto,

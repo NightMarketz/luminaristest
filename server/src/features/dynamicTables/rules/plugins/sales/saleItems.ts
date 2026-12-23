@@ -2,7 +2,7 @@ import type { RuleContext } from '../../RuleTypes';
 import type { IDynamicTableData } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { logger } from '../../../../../lib/logger';
-import { SALE_KEYS, findSaleById } from './shared';
+import { SALE_KEYS, CLOSED_SALE_STATUSES, findSaleById } from './shared';
 
 /**
  * If the first item creation fails, delete the just-created sale to avoid orphan drafts.
@@ -169,13 +169,17 @@ export async function validateNoMixedItemTypesOnInsert(ctx: RuleContext, after: 
   }
 }
 
-/** Prevent item mutations when the parent sale has been finalized. */
+/**
+ * Prevent item mutations when the parent sale is finalized, cancelled or returned. On a move
+ * (`saleId` changes) both ends count: the sale the item leaves and the one it enters.
+ */
 export async function assertParentSaleNotFinalized(ctx: RuleContext) {
-  const saleId = String(ctx.after?.saleId || ctx.before?.saleId || '');
-  if (!saleId) return;
-  const sale = await findSaleById(ctx, saleId);
-  const status = String((sale?.data as Record<string, unknown>)?.status || 'Draft');
-  if (status === 'Finalized') {
-    throw new ValidationError('Não é permitido alterar itens de uma venda finalizada.');
+  const saleIds = new Set([ctx.before?.saleId, ctx.after?.saleId].map((id) => String(id || '')).filter(Boolean));
+  for (const saleId of saleIds) {
+    const sale = await findSaleById(ctx, saleId);
+    const status = String((sale?.data as Record<string, unknown>)?.status || 'Draft');
+    if (CLOSED_SALE_STATUSES.has(status)) {
+      throw new ValidationError('Não é permitido alterar itens de uma venda finalizada, cancelada ou devolvida.');
+    }
   }
 }

@@ -665,6 +665,7 @@
   },
 
   "actions": {
+    "clear": "Clear",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",

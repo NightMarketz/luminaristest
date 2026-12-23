@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import authRoutes from './auth';
+import tenantRoutes from './tenant';
+import tenantInvitesRoutes from './tenant-invites';
 import userRoutes from './users';
 import documentRoutes from './documents';
 import dynamicTableRoutes from './dynamic-tables';
@@ -67,6 +69,8 @@ router.get('/', (req, res) => {
 // Mount sub-routes
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/tenant', tenantRoutes); // BE-INCR-USUARIOS-DO-TENANT UT-2
+router.use('/tenant-invites', tenantInvitesRoutes); // UT-2 — convite: preview e aceite públicos
 router.use('/documents', documentRoutes);
 router.use('/dynamic-tables', dynamicTableRoutes);
 router.use('/chat', chatRoutes);
