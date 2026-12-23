@@ -130,6 +130,9 @@ describe('AssinadorLocalSection', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Gerar código de pareamento' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByTestId('codigo-pareamento')).toBeInTheDocument();
+    // O Modal liga o ouvinte de Escape num efeito, que pode rodar depois de o diálogo já estar no DOM: um Esc antes disso
+    // se perde (L-20261202-201305-bd01). O foco entra no diálogo no mesmo lote de efeitos; esperar por ele.
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('codigo-pareamento')).toBeNull());
     expect(document.body.textContent).not.toContain('ABCD EFGH JKMN');

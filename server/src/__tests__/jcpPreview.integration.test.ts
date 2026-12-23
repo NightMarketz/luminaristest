@@ -7,6 +7,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
+import { CANONICAL_ACCOUNTS } from '@/features/accounting/fixtures/ChartOfAccountsFixture';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
@@ -34,6 +35,8 @@ async function cenario(opts: { regime?: string; forma?: string; capital?: number
   for (const year of [2025, 2026, 2027]) {
     for (let month = 1; month <= 12; month++) await prisma.accountingPeriod.create({ data: { userId: u.id, unitId, year, month, status: 'OPEN', openedAt: new Date() } });
   }
+  // Plano padrão num INSERT só. Sem isto o 1º lançamento da unidade o cria conta a conta (~0,7 s por cenário).
+  await prisma.account.createMany({ data: CANONICAL_ACCOUNTS.filter((a) => !CONTAS.some((c) => c.code === a.code)).map(({ code, name, nature, acceptsEntries }) => ({ userId: u.id, unitId, code, name, nature, acceptsEntries })) });
   const ano = opts.ano ?? 2026;
   await prisma.companyFiscalProfile.create({
     data: {
@@ -162,19 +165,32 @@ describe('IRRF-DISTRIBUICAO PR-3 — prévia do JCP', () => {
     expect([x.status, x.body.code]).toEqual([400, 'RATEIO_INVALIDO']);
   });
 
-  it('item 22: fora do Real → JCP_SO_NO_LUCRO_REAL; soma ≠ 100% → 400; sócio no exterior → 400; sem TJLP → PARAMETRO_LEGAL_AUSENTE', async () => {
+  // Um `cenario()` por `it` (itens 22 e 23): juntos no mesmo teste estouravam o limite de 5 s com a máquina lenta (L-20261219-181808-c92c).
+  it('item 22: fora do Real → JCP_SO_NO_LUCRO_REAL', async () => {
     expect((await previa(await cenario({ regime: 'PRESUMIDO' }))).body.code).toBe('JCP_SO_NO_LUCRO_REAL');
+  });
+
+  it('item 22: soma das participações ≠ 100% → 400', async () => {
     expect((await previa(await cenario({ participacoes: [6000, 3000] }))).body.code).toBe('SOMA_PARTICIPACOES_INVALIDA');
+  });
+
+  it('item 22: sócio no exterior → 400', async () => {
     expect((await previa(await cenario({ residente: false }))).body.code).toBe('SOCIO_NAO_RESIDENTE_FORA_DO_ESCOPO');
+  });
+
+  it('item 22: sem TJLP → PARAMETRO_LEGAL_AUSENTE', async () => {
     const d2027 = await cenario({ ano: 2027 });
     const r = await previa(d2027, { anoCalendario: 2027, dataCredito: '2027-03-31' });
     expect([r.status, r.body.code]).toEqual([400, 'PARAMETRO_LEGAL_AUSENTE']);
   });
 
-  it('item 23 (F-IRD-17, L-IRD-3): trimestral pedindo A00 → 400; anual pedindo T01 → 400; crédito fora do período → 400', async () => {
+  it('item 23 (F-IRD-17, L-IRD-3): trimestral pedindo A00 → 400; crédito fora do período → 400', async () => {
     const tri = await cenario();
     expect((await previa(tri, { periodo: 'A00', dataCredito: '2026-12-31' })).body.code).toBe('PERIODO_INCOMPATIVEL_COM_A_FORMA');
     expect((await previa(tri, { dataCredito: '2026-04-01' })).body.code).toBe('DATA_CREDITO_FORA_DO_PERIODO');
+  });
+
+  it('item 23 (F-IRD-17, L-IRD-3): anual pedindo T01 → 400; A00 com crédito no meio do ano conta a TJLP até o crédito', async () => {
     const anual = await cenario({ forma: 'ANUAL' });
     expect((await previa(anual)).body.code).toBe('PERIODO_INCOMPATIVEL_COM_A_FORMA');
     const a00 = await previa(anual, { periodo: 'A00', dataCredito: '2026-06-30' }); // TJLP só até o crédito
