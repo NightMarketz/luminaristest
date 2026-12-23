@@ -4,7 +4,6 @@ import { DashboardLayoutService } from '../dashboardLayout.service';
 import { notify } from '../../notifications/notify';
 
 /** dashboardLayout.service — R2b: mesma URL/método/corpo/headers do antigo dashboard-layout.api.ts; erro vira Error. */
-vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
 
 function res(status: number, body: unknown): Response {
@@ -22,13 +21,13 @@ describe('DashboardLayoutService', () => {
     globalThis.fetch = vi.fn();
   });
 
-  it('list: GET /dashboard-layout com Bearer do cookie; devolve o data', async () => {
+  it('list: GET /dashboard-layout com sessão no cookie; devolve o data', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(res(200, { success: true, data: [{ id: 'l1' }] }));
     await expect(DashboardLayoutService.list()).resolves.toEqual([{ id: 'l1' }]);
     const { url, init } = lastCall();
     expect(url).toMatch(/\/dashboard-layout$/);
     expect(init.method).toBe('GET');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
   it.each([

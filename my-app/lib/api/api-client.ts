@@ -1,9 +1,9 @@
-import { getCookie } from 'cookies-next';
 import { getI18n } from 'react-i18next';
 import { notify } from '../notifications/notify';
 import { markNotified } from '../notifications/notified';
 import { humanizeZodFlatten, isZodFlatten, type ZodFlatten } from './zodFlatten';
 import { emitSessionExpired } from './sessionExpired';
+import { apiFetch } from './session-fetch';
 
 // Re-exported so existing importers keep working; pure helpers live in ./zodFlatten
 // (importable outside lib/services — the lint gate bars only the client module).
@@ -38,24 +38,21 @@ export interface ApiRequestOptions extends RequestInit {
   /** Skip the automatic error toast — for callers that render their own error UI. */
   silent?: boolean;
   /**
-   * Bearer token to send instead of the `auth_token` cookie. Needed in SSR (`getServerSideProps`), where
-   * `getCookie` has no `req` and reads nothing; pass the token parsed from `req.headers.cookie`.
+   * Cabeçalho `Cookie` do pedido em SSR (`getServerSideProps`), para repassar a sessão à API. No navegador não se usa:
+   * ele manda o cookie sozinho.
    */
-  token?: string;
+  cookie?: string;
 }
+
+/** `/auth/login`, `/auth/register` e todo passo sob `/auth/login/` (o do segundo fator). */
+const SESSION_ENTRY = /^\/auth\/(login|register)([/?]|$)/;
 
 /**
  * Global API Client for Luminaris Frontend.
  * Centralizes endpoint management, auth headers, and error parsing.
  */
 class ApiClient {
-  private get baseUrl() {
-    return process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api';
-  }
-
-  private getHeaders(customHeaders?: HeadersInit, explicitToken?: string): HeadersInit {
-    const token = explicitToken ?? getCookie('auth_token');
-
+  private getHeaders(customHeaders?: HeadersInit): HeadersInit {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
@@ -76,10 +73,6 @@ class ApiClient {
 
     Object.assign(headers, (customHeaders as Record<string, string>) || {});
 
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
-
     return headers as HeadersInit;
   }
 
@@ -87,19 +80,18 @@ class ApiClient {
    * Universal request handler with automatic error parsing.
    */
   private async request<T>(path: string, options: ApiRequestOptions): Promise<T> {
-    const url = `${this.baseUrl}${path.startsWith('/') ? path : `/${path}`}`;
-    const { silent, token, ...init } = options;
+    const route = path.startsWith('/') ? path : `/${path}`;
+    const { silent, ...init } = options;
 
     try {
-      const headers = this.getHeaders(init.headers, token) as Record<string, string>;
+      const headers = this.getHeaders(init.headers);
       // BRD F-72.4 (decisão do dono, 10/11): 60 s de limite; o signal do chamador, se houver, continua valendo.
       const timeout = AbortSignal.timeout(API_TIMEOUT_MS);
       const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
       let response: Response;
       try {
-        // `credentials: 'include'`: com a API em outra origem (dev), sem isto o navegador descarta o `Set-Cookie` da
-        // sessão e não manda o cookie. Mesma origem: igual ao padrão. O `Authorization` acima segue valendo mais.
-        response = await fetch(url, { ...init, headers, signal, credentials: 'include' });
+        // A sessão vai no cookie `httpOnly` (`apiFetch` manda `credentials: 'include'`); o script não a lê.
+        response = await apiFetch(route, { ...init, headers, signal });
       } catch (networkError) {
         if (networkError instanceof DOMException && networkError.name === 'TimeoutError') {
           const timeoutMsg = mensagemDeRede('apiTimeoutMessage', API_TIMEOUT_MESSAGE);
@@ -113,8 +105,8 @@ class ApiClient {
         if (!silent) notify(networkMsg, 'error', 'Erro');
         throw markNotified(new Error(networkMsg), !silent);
       }
-      // Só com token enviado: o 401 do login (sem sessão) é credencial errada, não sessão expirada.
-      if (response.status === 401 && headers['Authorization']) emitSessionExpired();
+      // O 401 das rotas de entrada é credencial errada, não sessão expirada; fora delas, 401 é sessão (BRIEF, escolha 8).
+      if (response.status === 401 && !SESSION_ENTRY.test(route)) emitSessionExpired();
 
       const bodyText = await response.text();
       let result: Record<string, unknown>;
