@@ -1,9 +1,10 @@
 /**
- * ESTOQUE-COM-VALOR PR-5 (EV-22; critério 20) — barreira da movimentação manual de produto de venda.
+ * ESTOQUE-COM-VALOR PR-5 (EV-22, EV-23; critério 20) — barreira da movimentação manual de produto de venda.
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
+import { ProductUnitsStockGuardPlugin } from '../plugins/ProductUnitsStockGuardPlugin';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 
 const app = makeApp();
@@ -238,5 +239,56 @@ describe('EV-22 — produto que não existe ou é de outra conta', () => {
     const res = await del(tables.stockMovements, entrada.body.data.id);
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).toContain('Produto não encontrado');
+  });
+});
+
+describe('EV-23 — linha nova de estoque não nasce com saldo', () => {
+  /** O produto novo já ganha a linha da unidade; apaga para poder criar de novo pela API. */
+  async function productWithoutRow(): Promise<string> {
+    const productId = await newProduct('Sale');
+    await prisma.dynamicTableData.delete({ where: { id: (await unitRow(productId)).id } });
+    return productId;
+  }
+
+  it.each([[50], [-1]])('stock = %s pela API → 400', async (stock) => {
+    const productId = await productWithoutRow();
+
+    const res = await post(tables.productUnits, { productId, unitId, stock });
+
+    expect(res.status).toBe(400);
+    expect((await rowsOf(tables.productUnits)).filter((r) => r.data.productId === productId)).toHaveLength(0);
+  });
+
+  it('stock = 0 passa', async () => {
+    const res = await post(tables.productUnits, { productId: await productWithoutRow(), unitId, stock: 0 });
+
+    expect(res.status).toBe(201);
+  });
+
+  // Sem `stock` o schema do preset já recusa (`required`); a guarda em si não pode ser o motivo.
+  it('a guarda deixa passar a linha sem stock', () => {
+    expect(() => ProductUnitsStockGuardPlugin.beforeCreate?.({ after: { productId: 'p', unitId: 'u' } } as never)).not.toThrow();
+  });
+
+  // Já era assim antes (preset `readOnly`); fica presa aqui porque é o outro lado da mesma porta.
+  it('PUT mudando stock numa linha existente → 400', async () => {
+    const productId = await newProduct('Sale');
+
+    const res = await put(tables.productUnits, (await unitRow(productId)).id, { stock: 50 });
+
+    expect([res.status, await stockOf(productId)]).toEqual([400, 0]);
+  });
+
+  it('o sistema cria com saldo', async () => {
+    const productId = await productWithoutRow();
+
+    await getFactory().getDynamicTableService().createTableData(
+      { userId: owner.id, role: 'USER' } as never,
+      tables.productUnits,
+      { data: { productId, unitId, stock: 3 } },
+      { isSystem: true },
+    );
+
+    expect(await stockOf(productId)).toBe(3);
   });
 });
