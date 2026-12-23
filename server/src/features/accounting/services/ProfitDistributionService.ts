@@ -48,7 +48,6 @@ import { LUCROS_ACUMULADOS_GRUPO_CODE, RESERVAS_LUCROS_GRUPO_CODE, isCodeUnder }
 import {
   CODIGO_RECEITA_DIVIDENDOS,
   PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE,
-  STATUS_LANCADO,
   STATUS_QUE_SOMAM,
   brutoMinimo,
   calcularMes,
@@ -257,9 +256,9 @@ export class ProfitDistributionService {
   }
 
   /**
-   * Item 20 (F-IRD-8) — cancela só o ÚLTIMO evento lançado do `taxId` na competência (por `dataEvento`, depois
-   * `createdAt`). A INTENÇÃO é gravada antes do estorno (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3; dono, 25/11, F-CX-2 a):
-   *   1. gate e pré-cheque de LEITURA (último do mês, período, conciliação): nada mutou;
+   * Item 20 (F-IRD-8, emenda de 23/12) — cancela só o ÚLTIMO evento REGISTRADO do `taxId` na competência (`createdAt`, depois
+   * `id`), entre os que somam no mês. A INTENÇÃO é gravada antes do estorno (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3; dono, 25/11, F-CX-2 a):
+   *   1. gate e pré-cheque de LEITURA (último registrado, período, conciliação): nada mutou;
    *   2. tx: gate de novo + CAS `POSTED → CANCELLING` com o motivo + `profit_distribution.cancel_requested`;
    *   3. estorno na `dataEvento` (idempotente);
    *   4. tx: último de novo + CAS `CANCELLING → CANCELLED` + `profit_distribution.cancelled`.
@@ -467,22 +466,25 @@ export class ProfitDistributionService {
     return row;
   }
 
-  /** Item 20 — gate do cancelamento: POSTED e o último do `taxId` na competência. */
+  /** Item 20 — gate do cancelamento: POSTED e o último registrado do `taxId` na competência. */
   private async assertCancelavel(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
     if (row.status !== 'POSTED') throw new ConflictError(`Só uma distribuição lançada (POSTED) pode ser cancelada; esta está ${row.status}.`, 'DISTRIBUICAO_NAO_POSTADA');
-    await this.assertUltimoDoMes(scope, row, tx);
+    await this.assertUltimoRegistrado(scope, row, tx);
   }
 
-  /** F-IRD-8 — `CANCELLING` ainda é o último (item 1.6): não libera o anterior até virar `CANCELLED`. */
-  private async assertUltimoDoMes(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
-    const lancados = await this.repo.listDoMes(scope.ownerUserId, row.taxId, row.competencia, STATUS_LANCADO, tx);
-    const ultimo = lancados[lancados.length - 1];
-    if (ultimo && ultimo.id !== row.id) {
-      throw new ConflictError(
-        `Só o último evento do mês do sócio pode ser cancelado (F-IRD-8): cancele antes a ${await this.describeEvento(scope, ultimo)}.`,
-        'NAO_E_O_ULTIMO_DO_MES',
-      );
-    }
+  /**
+   * F-IRD-8, emenda do dono de 23/12 — só o último REGISTRADO entre os que somam no mês. Cada evento de PF grava o IRRF contando
+   * todos os que já existiam (item 12); desfazer na ordem inversa deixa nos que ficam o mesmo imposto de recalcular o mês do
+   * zero. `PENDING_POST` já somou e por isso conta; `CANCELLING` ainda é o último e não libera o anterior até virar `CANCELLED`
+   * (item 1.6). Sócio PJ não retém: a ordem não muda imposto, e a regra é a mesma.
+   */
+  private async assertUltimoRegistrado(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
+    const doMes = await this.repo.listDoMes(scope.ownerUserId, row.taxId, row.competencia, STATUS_QUE_SOMAM, tx);
+    const ultimo = doMes[doMes.length - 1];
+    if (!ultimo || ultimo.id === row.id) return;
+    const qual = await this.describeEvento(scope, ultimo);
+    const saida = ultimo.status === 'PENDING_POST' ? `conclua o lançamento da ${qual} e depois a cancele` : `cancele antes a ${qual}`;
+    throw new ConflictError(`Só a última distribuição registrada do sócio no mês pode ser cancelada (F-IRD-8): ${saida}.`, 'NAO_E_O_ULTIMO_DO_MES');
   }
 
   /**
@@ -538,12 +540,12 @@ export class ProfitDistributionService {
   }
 
   /**
-   * Cada passo é idempotente: serve à 1ª chamada, à retomada e ao re-drive. O "último do mês" é relido antes do estorno e na
+   * Cada passo é idempotente: serve à 1ª chamada, à retomada e ao re-drive. O "último registrado" é relido antes do estorno e na
    * conclusão: evento lançado depois da intenção somou este no IRRF dele (F-CX-3 a) e tem de sair antes (F-IRD-8).
    */
   private async estornarEConcluir(scope: AccountingScope, row: ProfitDistributionEvent): Promise<ProfitDistributionEvent> {
     const s: AccountingScope = { ...scope, unitId: row.unitId };
-    await this.assertUltimoDoMes(scope, row);
+    await this.assertUltimoRegistrado(scope, row);
     if (row.entryId) {
       await this.postingService.reverseEntry(s, {
         unitId: s.unitId,
@@ -556,7 +558,7 @@ export class ProfitDistributionService {
     return this.repo.runTransaction(async (tx) => {
       const atual = await this.carregar(scope, row.id, tx);
       if (atual.status === 'CANCELLED') return atual; // outra chamada concluiu: sem 2ª trilha
-      await this.assertUltimoDoMes(scope, atual, tx);
+      await this.assertUltimoRegistrado(scope, atual, tx);
       if (!(await this.repo.markCancelled(scope.ownerUserId, row.id, tx))) throw await this.mudouDeStatus(scope, atual);
       await this.auditService.append(tx, s, {
         actorUserId: scope.actorUserId,

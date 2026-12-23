@@ -5,7 +5,7 @@ dominio: "fiscal"
 titulo: "IRRF-DISTRIBUICAO: dividendos + JCP completo, model próprio de sócios, retenção no Simples, forks F-IRD-1..18 ratificados"
 estado: "decided"
 autorizacao: "dono, chat, 2026-10-17, questionário em seis rodadas na sessão de planejamento do BRIEF (sem 'executa')"
-atualizado: "2026-10-17"
+atualizado: "2026-12-23"
 ---
 # D-2026-10-17-IRRF-DISTRIBUICAO-FORKS — escopo e forks do BRIEF do IRRF-DISTRIBUICAO
 
@@ -31,7 +31,7 @@ O sistema não modela nem sócio, nem distribuição, nem JCP. Dossiê:
 | F-IRD-5R | Leitura da eficiência fiscal | "Teto + recusa (Recomendado)" | idem | não |
 | F-IRD-6 | Lucro da transição (§ 3º) | "Sai da base, conta no limite" | Declara + anexa ato, fora da base e do limite | **sim** (conta no limite; a declaração e o ato anexado ficam) |
 | F-IRD-7 | Sócio no exterior | "Recusa explícita (Recomendado)" | idem | não |
-| F-IRD-8 | Cancelamento | "Só o último do mês (Recomendado)" | idem | não |
+| F-IRD-8 | Cancelamento | "Só o último do mês (Recomendado)"; **emendada em 23/12/2026** (abaixo): o último **registrado** | idem | não |
 | F-IRD-9 | Liquidação | "Lançamento próprio (Recomendado)" | idem | não |
 | F-IRD-10 | Distribuição acima do lucro | "Aviso, não bloqueia (Recomendado)" | idem | não |
 | F-IRD-11 | Contabilização do JCP | "Despesa ou PL, com e-Lalur" | Despesa + recusa acima do limite | **sim** |
@@ -51,3 +51,22 @@ O sistema não modela nem sócio, nem distribuição, nem JCP. Dossiê:
 - **F-IRD-4, F-IRD-6 e F-IRD-17** viram perguntas ao contador (BRIEF §4). O código segue a escolha até a resposta.
 - **F-IRD-3:** a IN 1.500 art. 8º II ainda lista a isenção do Simples sem ressalva, e o P&R da RFB diz o contrário
   (dossiê §4.1). A escolha segue o P&R.
+
+## Emenda de 23/12/2026 — F-IRD-8: a última registrada, não a de data mais recente
+
+**Autorização:** dono, chat, 2026-12-23, *"Corrige as duas"*, em resposta a *"Corrijo as duas regras de cancelamento, a do
+JCP e a da distribuição de lucros?"*. O quadro que ele leu dizia: *"Só pode cancelar a última registrada, e não a de data mais
+recente. Uma distribuição ainda em lançamento também conta."* Lacuna `L-20261223-045240-411e`.
+
+**Por quê:** cada distribuição grava o IRRF contando todas as que já existiam no mês do sócio. Pela letra do BRIEF (ordem por
+`dataEvento`), dava para cancelar uma distribuição que outra já tinha somado, e a que ficava seguia com imposto a maior.
+Exemplo: R$ 30 mil em 20/03 e, registrados depois, R$ 30 mil em 10/03 (retém R$ 6 mil); cancelada a de 20/03, sobravam R$ 30
+mil com R$ 6 mil retidos.
+
+**Regra vigente:** só cancela a última registrada do `taxId` na competência (`createdAt`, desempate por `id`), entre as que
+somam no mês (`PENDING_POST`, `POSTED`, `CANCELLING`). As demais → 409 `NAO_E_O_ULTIMO_DO_MES`, nomeando a que sai antes; se ela
+ainda não foi lançada, a mensagem manda concluir o lançamento e depois cancelá-la. Vale igual na retomada de um cancelamento
+e para sócio PJ, que não retém: nele a ordem não muda imposto.
+
+**Lei:** o art. 6º-A § 2º da Lei 9.250 manda recalcular a retenção pelo total do mês (dossiê, tabela de regras e §4.4). Desfazer
+na ordem inversa do registro deixa nas que ficam o mesmo IRRF de recalcular o mês do zero.
