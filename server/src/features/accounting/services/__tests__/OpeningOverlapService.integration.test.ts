@@ -304,6 +304,18 @@ describe('duas escritas ao mesmo tempo e queda no meio', () => {
     expect([(await guardas(s, id)).length, await saldos(s)]).toEqual([1, [10_000, 0]]);
   }, 90_000);
 
+  it('lançamento que não muda a cobertura não é repetido: para na primeira vez e vira pendência', async () => {
+    const s = await salao();
+    const { id } = await carregar(s);
+    const balanco = await importarSemCompensar(s);
+    const lancar = jest.spyOn(PostingService.prototype, 'postEntry').mockResolvedValue({ ...balanco, postings: [] });
+    await expect(getFactory().getOpeningOverlapService().settleUnit(s.scope())).resolves.toMatchObject({ failed: 1 });
+    expect([lancar.mock.calls.length, await pendencia(s, id)]).toEqual([1, expect.objectContaining({ reasonCode: 'FAILED', resolvedAt: null })]);
+    lancar.mockRestore();
+    await runAccountingSyncReconcile();
+    expect([(await guardas(s, id)).length, (await pendencia(s, id))!.resolvedAt]).toEqual([1, expect.any(Date)]);
+  }, 90_000);
+
   it('queda depois do lançamento: a passada seguinte acha o que existe, não repete e fecha a pendência', async () => {
     const s = await salao();
     const { id } = await carregar(s);

@@ -107,15 +107,21 @@ export class OpeningOverlapService {
     return reason;
   }
 
-  /** One step at a time, planning again after each. A stopped adjustment keeps its share reserved and does not hold the others. */
+  /**
+   * One step at a time, planning again after each. A stopped adjustment keeps its share reserved and does not hold the others. A step
+   * that was executed and is still asked for changed nothing: it stops there instead of being repeated.
+   */
   private async run(scope: AccountingScope, only?: { adjustmentId: string; date?: string }): Promise<{ settled: Set<string>; stopped: Map<string, unknown> }> {
     const settled = new Set<string>();
     const stopped = new Map<string, unknown>();
+    let done: CoverageStep | undefined;
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       const step = (await this.plan(scope)).find((s) => !stopped.has(s.adjustmentId) && (!only || s.adjustmentId === only.adjustmentId));
       if (!step) return { settled, stopped };
       try {
+        if (isDeepStrictEqual(step, done)) throw new Error('O lançamento da guarda já existia e não mudou a cobertura do ajuste.');
         await this.execute(scope, step, later(step.date, only?.date));
+        done = step;
         settled.add(step.adjustmentId);
       } catch (error) {
         if (!(error instanceof StaleStepError)) stopped.set(step.adjustmentId, error);
