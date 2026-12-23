@@ -19,6 +19,8 @@ import { RowActionsCell } from '../../shared/components/RowActionsCell';
 import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { activatableProps } from '../../shared/hooks/a11yProps';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { unitOfMeasureOf } from '../../../shared/utils/unitOfMeasure';
+import type { RecordFormRules } from '../../../components/forms/recordFormRules';
 import { InactiveBadge } from '../../shared/components/InactiveBadge';
 import type {
     DynamicRecord,
@@ -67,6 +69,7 @@ interface ProductRowProps {
     onDeleteClick?: (product: DynamicRecord<ProductData>) => void;
     /** Inativar (produto ativo) ou reativar (inativo) */
     onToggleActive?: (product: DynamicRecord<ProductData>) => void;
+    formRules?: RecordFormRules;
     /** Module capabilities */
     hasInventory?: boolean;
     hasUnits?: boolean;
@@ -96,6 +99,7 @@ export function ProductRow({
     orderedCols,
     onDeleteClick,
     onToggleActive,
+    formRules,
     hasInventory = true,
     hasUnits = true,
     productRelationLookups = {},
@@ -113,6 +117,7 @@ export function ProductRow({
     }), [t]);
 
     const isActive = isActiveProduct(product);
+    const unitOfMeasure = unitOfMeasureOf(product);
     const toggleLabel = isActive ? t('products_view.inactivate', 'Inativar') : t('products_view.reactivate', 'Reativar');
     const d = product.data || {};
     const name = String(d.name || d.productName || '—');
@@ -203,7 +208,7 @@ export function ProductRow({
                                 <td key="col-quantity" className="px-2 py-3 text-right truncate">
                                     <div className={`transition-opacity duration-200 ${isExpanded ? 'opacity-0' : 'opacity-100'} truncate inline-block w-full`}>
                                         <span className={`text-xs font-bold truncate ${totalStock > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                            {totalStock > 0 ? `${totalStock} ${t('unit_shorthand', 'UN')}` : '—'}
+                                            {totalStock > 0 ? `${totalStock} ${unitOfMeasure}` : '—'}
                                         </span>
                                     </div>
                                 </td>
@@ -217,6 +222,7 @@ export function ProductRow({
                                     onEditSuccess={onProductEdit}
                                     tableName={t('database:tables.products', 'Produtos')}
                                     tableInternalName="products"
+                                    editRules={formRules}
                                     onDeleteClick={onDeleteClick ? () => onDeleteClick(product) : undefined}
                                     deleteTitle={t('products_view.delete', 'Apagar')}
                                     extraActions={onToggleActive && (
@@ -272,6 +278,7 @@ export function ProductRow({
                     key={`${product.id}-unit-${unit.id}`}
                     unit={unit}
                     stockData={productInventory[unit.id]}
+                    unitOfMeasure={unitOfMeasure}
                     inventoryTableId={inventoryTableId}
                     inventorySchema={inventorySchema?.schema as ITableSchema}
                     onEditSuccess={onInventoryEdit}
