@@ -40,7 +40,7 @@ describe('.env.example: NFC-e nativa (EN-13)', () => {
   });
 
   it('em producao, o exemplo sem a referência do parecer deixa a porta fechada; com ela, abre', () => {
-    const env = { ...doExemplo(), DFE_PARTNER_ENV_NFCE: 'producao' };
+    const env: NodeJS.ProcessEnv = { ...doExemplo(), DFE_PARTNER_ENV_NFCE: 'producao' };
     expect(env.DFE_A1_GUARDA_PARECER_REF).toBe('');
     expect(selectDfeEmissor(env, 'NFCE')).toMatchObject({ enabled: false, reason: expect.stringContaining('DFE_A1_GUARDA_PARECER_REF') });
     expect(selectDfeEmissor({ ...env, DFE_A1_GUARDA_PARECER_REF: 'PARECER-DE-TESTE' }, 'NFCE').enabled).toBe(true);
