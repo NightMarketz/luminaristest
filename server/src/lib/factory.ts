@@ -2076,6 +2076,7 @@ export class ApplicationFactory {
         legalParameterService,
         auditService,
         this.policies.accounting,
+        pendingRecorder, // CANCELLING PR-1 (c4d3): pendência do cancelamento preso
       ),
       interestOnEquity: new InterestOnEquityService( // IRRF-DISTRIBUICAO PR-3
         this.repositories.interestOnEquity,
@@ -2088,6 +2089,7 @@ export class ApplicationFactory {
         postingService, // IRRF-DISTRIBUICAO PR-4: lançamento do JCP (item 28)
         this.repositories.lalur, // PR-4: Parte A `system` do e-Lalur/e-Lacs (item 29)
         auditService,
+        pendingRecorder, // CANCELLING PR-1 (c4d3): pendência do cancelamento preso
       ),
       depreciationRate: depreciationRateService,
       fixedAssetClass: fixedAssetClassService,
