@@ -1,4 +1,5 @@
-import { multipartAuthHeaders, multipartBaseUrl, multipartParseError, multipartStreamDownload } from './multipart';
+import { apiFetch } from '../api/session-fetch';
+import { multipartParseError, multipartStreamDownload } from './multipart';
 import { apiClient } from '../api/api-client';
 import { notify } from '../notifications/notify';
 import type {
@@ -647,11 +648,9 @@ export interface CashForecastQuery {
   asOf?: string;
 }
 
-// Multipart import bypasses apiClient (which forces application/json). The three helpers were moved to
+// Multipart import bypasses apiClient (which forces application/json). The helpers were moved to
 // `lib/services/multipart.ts` (FE-INCR-NFE, F-FENFE-7 → a) so `nfe.service.ts` reuses them instead of
 // re-inlining the technique; local names preserved for the call sites below.
-const reconBaseUrl = multipartBaseUrl;
-const reconAuthHeaders = multipartAuthHeaders;
 const reconParseError = multipartParseError;
 // Moved to `multipart.ts` (FE-INCR-PACOTE-VALIDADE: the package-sale receipt PDF is its 2nd consumer).
 const reconStreamDownload = multipartStreamDownload;
@@ -933,11 +932,7 @@ export const accountingService = {
       form.append('closingBalanceCents', String(params.closingBalanceCents));
     }
     if (params.format) form.append('format', params.format);
-    const response = await fetch(`${reconBaseUrl()}/accounting/reconciliation/statements`, {
-      method: 'POST',
-      headers: reconAuthHeaders(), // no Content-Type — browser sets the multipart boundary
-      body: form,
-    });
+    const response = await apiFetch('/accounting/reconciliation/statements', { method: 'POST', body: form }); // the browser sets the multipart boundary
     if (!response.ok) throw await reconParseError(response);
     const res = (await response.json()) as ApiEnvelope<ImportStatementResult>;
     return res.data;
@@ -1072,7 +1067,7 @@ export const accountingService = {
   async downloadReceipt(entryId: string, unitId: string): Promise<void> {
     const qs = buildQuery({ unitId });
     await reconStreamDownload(
-      `${reconBaseUrl()}/accounting/journal-entries/${encodeURIComponent(entryId)}/receipt${qs}`,
+      `/accounting/journal-entries/${encodeURIComponent(entryId)}/receipt${qs}`,
       `recibo-${entryId}.pdf`,
     );
   },
@@ -1083,6 +1078,6 @@ export const accountingService = {
    */
   async downloadDocumentAttachment(id: string, unitId: string, fileName: string): Promise<void> {
     const qs = buildQuery({ unitId });
-    await reconStreamDownload(`${reconBaseUrl()}/accounting/attachments/${encodeURIComponent(id)}${qs}`, fileName);
+    await reconStreamDownload(`/accounting/attachments/${encodeURIComponent(id)}${qs}`, fileName);
   },
 };
