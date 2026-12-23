@@ -64,11 +64,11 @@ Raiz dos caminhos: `server/src/`. Grau: **V** = lido no arquivo nesta sessão; *
 ## 3. O que muda, com números
 
 Venda de exemplo: 1 produto de R$ 100,00 (custo R$ 40,00) e 1 serviço de R$ 50,00. Total R$ 150,00.
-Na venda: D `1.1.2.01` 150 / C `3.3` 100 / C `3.1` 50; custo D `4.2` 40 / C `1.1.6` 40; `InventoryItem` −1 un / −4.000.
+Na venda: D `1.1.2.01` 150 / C `3.3` 100 / C `3.1` 50; custo D `4.2` 40 / C `1.1.3.01` 40; `InventoryItem` −1 un / −4.000.
 
 Saldos depois da operação (negativo = credor). **Negrito** = o que este BRIEF muda.
 
-| # | Caso | `3.3` | `3.1` | 3.2 | `1.1.2.01` | `4.2` | `1.1.6` | `InventoryItem` |
+| # | Caso | `3.3` | `3.1` | 3.2 | `1.1.2.01` | `4.2` | `1.1.3.01` | `InventoryItem` |
 |---|---|---|---|---|---|---|---|---|
 | S1 | Não paga, **devolvida** | 100 | 50 | 150 | 0 | **0** (hoje 40) | **0** (hoje −40) | **de volta: +1 un / +4.000** |
 | S2 | Paga em dinheiro, **devolvida** | 100 | 50 | 150 | −150 (crédito do cliente; caixa `1.1.1.02` +150) | **0** | **0** | **+1 un / +4.000** |
@@ -186,8 +186,8 @@ const E1_REPARO_FIM = new Date('9999-12-31T00:00:00.000Z');                   //
 
 ## Critérios de aceite (DoR)
 
-1. **Dado** a venda de exemplo do §3, não paga, com estoque contábil de 10 un / 40.000 centavos antes dela, **quando** o operador a devolve, **então** `4.2` volta a 0, `1.1.6` volta ao saldo de antes da venda, o `InventoryItem` volta a 10 un / 40.000, o 3.2 fica em 15.000 e `3.3` e `3.1` seguem em 10.000 e 5.000 (S1) — *Verificação:* `integration` (T1).
-2. **Dado** a mesma venda, **quando** o operador a cancela, **então** o `InventoryItem` volta a 10 un / 40.000 e Σ `StockMovement.valueCentsDelta` do produto é igual ao saldo de `1.1.6` (S4) — *Verificação:* `integration` (T2).
+1. **Dado** a venda de exemplo do §3, não paga, com estoque contábil de 10 un / 40.000 centavos antes dela, **quando** o operador a devolve, **então** `4.2` volta a 0, `1.1.3.01` volta ao saldo de antes da venda, o `InventoryItem` volta a 10 un / 40.000, o 3.2 fica em 15.000 e `3.3` e `3.1` seguem em 10.000 e 5.000 (S1) — *Verificação:* `integration` (T1).
+2. **Dado** a mesma venda, **quando** o operador a cancela, **então** o `InventoryItem` volta a 10 un / 40.000 e Σ `StockMovement.valueCentsDelta` do produto é igual ao saldo de `1.1.3.01` (S4) — *Verificação:* `integration` (T2).
 3. **Dado** a mesma venda **paga** em dinheiro, **quando** o operador a devolve, **então** vale o critério 1, o `sale.settled` segue `Posted` e `1.1.2.01` fica credor em 15.000 (S2) — *Verificação:* `integration` (T3).
 4. **Dado** uma venda só de serviço, **quando** o operador a devolve ou cancela, **então** nenhum movimento de estoque nasce e o razão fica como hoje (S5) — *Verificação:* `integration` (T6).
 5. **Dado** uma devolução em que a ponte falhou depois do movimento de estoque e antes do estorno do `sale.cogs` (falha externa), **quando** o reprocessamento roda duas vezes, **então** depois da 1ª passada vale o critério 1 e a 2ª não cria movimento nem lançamento (S8) — *Verificação:* `integration` (T5).
