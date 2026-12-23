@@ -103,6 +103,21 @@ O critério **shape+posse** é **detector de candidatos, não decisor**. O lint 
 - **Prova de que morde (24/11):** `fx/public/__sondaLint.ts` com `export * from '../models/ptax'` e com
   `import '../models/ptax'` ⇒ `npx eslint` exit 1 citando R6; com reexport por nome ⇒ exit 0.
 
+### R7 — centavos por `Math.round(x * 100)` (server) — 2026-12-23
+
+- **Regra:** em `src/features/{accounting,sales,accountingBinding}/**/*.ts`, `no-restricted-syntax` barra `Math.round` cujo
+  argumento é uma multiplicação por `100`, à direita ou à esquerda. Testes ficam fora.
+- **Por que existe:** `D-2026-11-24-CENTAVOS-EXATOS-FORKS`, F-CE-8 (a). `1.005 * 100` em ponto flutuante dá 100,49999...
+  e a conta perde o centavo. O conversor é `lib/decimalMoney.ts`: `roundReaisToCents` (número em reais),
+  `multiplyToCentsHalfUp` (quantidade vezes preço) e `decimalTextToScaled` (texto de documento).
+- **Detalhe do flat config:** o bloco redefine `no-restricted-syntax` para esses arquivos, então repete os seletores do R5
+  (`SILENT_CATCH`); o `public/` dessas features tem bloco próprio, que soma os do R6 (`PUBLIC_EXPLICIT`).
+- **Baseline:** 0, sem supressão; o bloco `debt-ledger` não muda.
+- **Prova de que morde (23/12):** arquivo-sonda com `Math.round(x * 100)` e `Math.round(100 * x)` nas três features e nos
+  dois `public/` que existem ⇒ `npx eslint` exit 1 citando R7 nas dez linhas, e o `.catch` silencioso da mesma sonda segue
+  pego pelo R5.
+- **O que não pega:** `x * 10 ** n`, `toFixed`, a conta guardada antes numa variável e as outras features.
+
 ### R4 — CI gate
 - **server**: step `npm run lint` (`eslint src`) entre typecheck e test.
 - **my-app**: step `npm run lint:gate` (`eslint . --config eslint.gate.config.mjs`). Usa um config **separado** do `eslint.config.mjs` (next/dev): o frontend nunca foi lintado (`ignoreDuringBuilds: true`) e o ruleset next produz ~6000 erros pré-existentes — adotá-lo é iniciativa própria, não esta fatia. O gate roda isolado, só as regras de camada.

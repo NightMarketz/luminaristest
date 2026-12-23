@@ -1,4 +1,4 @@
-import { MODO_REAIS_PARA_CENTAVOS, reaisToCentsHalfUp, reaisToCentsLegado, roundReaisToCents } from '../decimalMoney';
+import { decimalTextToScaled, MODO_REAIS_PARA_CENTAVOS, reaisToCentsHalfUp, reaisToCentsLegado, roundReaisToCents } from '../decimalMoney';
 
 /**
  * CENTAVOS-EXATOS PR-1 (BRIEF `docs/accounting/BE-INCR-CENTAVOS-EXATOS-brief.md` §3 itens 5 e 8; F-CE-1, F-CE-5, F-CE-6,
@@ -77,5 +77,23 @@ describe('CENTAVOS-EXATOS PR-1 — reaisToCentsHalfUp (meio-para-cima decimal)',
     const calculado = 0.333 * 10 + 2.5 * 33.33;
     expect(reaisToCentsHalfUp(calculado)).toBe(8665n);
     expect(reaisToCentsLegado(calculado)).toBe(8665);
+  });
+});
+
+describe('decimalTextToScaled — texto de documento fiscal → inteiro, sem float (CENTAVOS-EXATOS PR-5)', () => {
+  it.each<[string, number, bigint]>([
+    ['12.34', 2, 1_234n],
+    ['0.1000', 4, 1_000n],
+    ['7', 2, 700n],
+    ['1.005', 2, 101n], // casa além da escala: meio-para-cima (o float dá 100)
+    ['1.0049', 2, 100n],
+    ['-1.005', 2, -101n], // sobre a magnitude
+    ['999999999999999.99', 2, 99_999_999_999_999_999n], // 15v2 da DPS: além de 2^53
+  ])('%s com %i casas → %s', (texto, casas, esperado) => {
+    expect(decimalTextToScaled(texto, casas)).toBe(esperado);
+  });
+
+  it.each(['', 'abc', '1,50', '1.', '1e3', ' 1.00', '1.00\n'])('recusa %j', (texto) => {
+    expect(() => decimalTextToScaled(texto, 2)).toThrow(RangeError);
   });
 });

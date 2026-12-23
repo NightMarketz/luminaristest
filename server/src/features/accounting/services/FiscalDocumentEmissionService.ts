@@ -23,6 +23,7 @@ import { loadSalePackageInfo, loadSaleProductLines, loadSaleServiceLines } from 
 import type { SaleServiceLine } from './bridges/saleItems';
 import { RESALE_REVENUE_ACCOUNT, SERVICE_REVENUE_ACCOUNT } from '../domain/mappers/revenueSplit';
 import { splitCents } from '../domain/splitCents';
+import { decimalTextToScaled } from '../../../lib/decimalMoney';
 import { DpsManualPayloadSchema, DpsPayloadSchema, toManualDps } from '../dtos/DpsPayloadDto';
 import type { DpsManualPayload, DpsPayload } from '../dtos/DpsPayloadDto';
 import { NfePayloadSchema, NfePayloadSemNumeracaoSchema } from '../dtos/NfePayloadDto';
@@ -514,7 +515,7 @@ export class FiscalDocumentEmissionService {
           dCompet: args.dCompet,
           vServCents: BigInt(group.vServCents),
           // F-EF-16 a (reabre F-DFE-15 a): a coluna reservada recebe o desconto destacado no payload.
-          vDescIncondCents: BigInt(Math.round(Number(('infDPS' in payload ? payload.infDPS.valores.vDescCondIncond?.vDescIncond : undefined) ?? 0) * 100)),
+          vDescIncondCents: decimalTextToScaled(('infDPS' in payload ? payload.infDPS.valores.vDescCondIncond?.vDescIncond : undefined) ?? '0', 2),
           tpRetISSQN: args.tpRetISSQN,
           payloadJson: JSON.stringify(payload),
           certFingerprintSha256: assinatura.ok ? impressaoDigitalDaAssinatura(assinatura.assinatura) : null,
