@@ -42,6 +42,17 @@ describe('useInventoryLogic', () => {
     expect(ids(result.current.filteredProducts)).toEqual(['p2']);
   });
 
+  it('inativo sem saldo some; com saldo continua, fora do estoque baixo e dos críticos', () => {
+    const { result } = setup({
+      products: [...products, rec('i0', { name: 'Zerado', isActive: false }), rec('i3', { name: 'Resto', isActive: false })],
+      inventoryLookup: { ...inventoryLookup, i0: { u1: rec('pu4', { stock: 0 }) }, i3: { u1: rec('pu5', { stock: 3, salePrice: 2 }) } },
+    });
+    expect(ids(result.current.filteredProducts)).toEqual(['p2', 'p3', 'i3', 'p1']);
+    expect(result.current.stats).toEqual({ totalSkus: 4, totalItems: 37, criticalItems: 1, totalValue: 244 });
+    act(() => result.current.setLowStockOnly(true));
+    expect(ids(result.current.filteredProducts)).toEqual(['p2']);
+  });
+
   it('soma itens, valor e críticos, e o filtro de unidade restringe as colunas', () => {
     const { result } = setup();
     expect(result.current.stats).toEqual({ totalSkus: 3, totalItems: 34, criticalItems: 1, totalValue: 238 });

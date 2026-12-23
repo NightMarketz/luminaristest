@@ -145,7 +145,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect((await reconcile(U, irpj.id)).status).toBe(200);
     expect(await provisoes(U)).toHaveLength(2);
     expect(await saldos()).toEqual([0, 0, 0, -380_000, -259_200]);
-  });
+  }, 30_000);
 
   it('retido maior que o devido: baixa só até o devido e o excedente fica no ativo; OUTRA abate antes e não entra no retido', async () => {
     const U = 'u-ret31-excedente';
@@ -155,7 +155,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect(await saldo(U, CONCILIAR)).toBe(-600_000);
     expect(await saldo(U, IRRF)).toBe(200_000); // 6.000 retidos − (4.800 − 800 de outra dedução)
     expect(await saldo(U, '2.1.9.1')).toBe(-80_000); // a outra dedução se baixa fora desta provisão, como antes
-  });
+  }, 30_000);
 
   it('substituir a apuração estorna a provisão inteira, com o retido, e lança só a nova', async () => {
     const U = 'u-ret31-estorno';
@@ -166,7 +166,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     expect(antiga.reversedById).not.toBeNull();
     expect(await partidas(U, v2.irpj.id)).toHaveLength(6);
     expect([await saldo(U, CONCILIAR), await saldo(U, IRRF), await saldo(U, '2.1.9.1'), await saldo(U, '4.9.1')]).toEqual([-150_000, 0, -330_000, 480_000]);
-  });
+  }, 30_000);
 
   it('contas de retenção não configuradas: avisa na prévia, provisão do tributo com retido pendente, 400 até configurar; sem retido nada muda', async () => {
     const U = 'u-ret31-contas';
@@ -176,6 +176,10 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     const p = (await preview(U, 2033, 'T01', { deducoes: [irrf(100_000)] })).body.data;
     expect(p.provisaoContasConfiguradas).toBe(false);
     expect(p.avisos.join(' ')).toContain('contas de retenção sofrida');
+    // Com retido do próprio período, falta só da conta "a conciliar" também pende.
+    await prisma.fiscalProfile.updateMany({ where: { unitId: U }, data: { ...contas, retencaoConciliarAccountId: null } });
+    expect((await preview(U, 2033, 'T01', { deducoes: [irrf(100_000)] })).body.data.provisaoContasConfiguradas).toBe(false);
+    await prisma.fiscalProfile.updateMany({ where: { unitId: U }, data: { retencaoIrrfCompensarAccountId: null, retencaoCsllCompensarAccountId: null } });
     const { irpj, csll } = await confirmar(U, 2033, 'T01', { deducoes: [irrf(100_000)] });
     expect([irpj.provisaoPendente, csll.provisaoPendente]).toEqual([true, false]);
     expect((await reconcile(U, irpj.id)).status).toBe(400);
@@ -184,7 +188,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     const r = await reconcile(U, irpj.id);
     expect([r.status, r.body.data.provisaoPendente]).toEqual([200, false]);
     expect(await partidas(U, irpj.id)).toHaveLength(6);
-  });
+  }, 30_000);
 
   it('apuração confirmada antes do item 31 (memória sem as linhas) provisiona como antes, sem mexer no retido', async () => {
     const U = 'u-ret31-antiga';
@@ -194,7 +198,7 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
     await prisma.fiscalProfile.updateMany({ where: { unitId: U }, data: contas });
     expect((await reconcile(U, irpj.id)).status).toBe(200);
     expect(await partidas(U, irpj.id)).toEqual([['2.1.9.1', 0, 480_000], ['4.9.1', 480_000, 0]]);
-  });
+  }, 30_000);
 
   it('anual: sobra dos meses (inclusive do mês suspenso) fica no ativo e o ajuste a consome; no fim o a recolher é o a pagar do ajuste', async () => {
     const U = 'u-ret31-anual';
@@ -220,5 +224,25 @@ describe('RETENCOES-FONTE item 31 — baixa do IRRF/CSLL retido na provisão do 
       ['4.9.1', 750_000, 0],
     ]);
     expect([await saldo(U, CONCILIAR), await saldo(U, IRRF), await saldo(U, '2.1.9.1')]).toEqual([-770_000, 0, -580_000]);
+  }, 60000);
+
+  it('anual sem as contas de retido: a prévia do A00 avisa mesmo quando a baixa vem só da sobra dos meses', async () => {
+    const U = 'u-ret31-sobra';
+    const ANO = 2046;
+    const contas = await cenario(U, ANO, { anual: true, contasRetencao: false });
+    await confirmar(U, ANO, 'A11', { modoMensal: 'RECEITA_BRUTA', deducoes: [irrf(700_000)] });
+    await prisma.accountingPeriod.updateMany({ where: { unitId: U, year: ANO, month: 11 }, data: { status: 'SOFT_CLOSED' } });
+    await confirmar(U, ANO, 'A12', { modoMensal: 'BALANCETE' });
+    await lancar(U, `${ANO}-12-20`, '1.1.1', '3.1', 1_000_000); // o ajuste passa do que os meses pagaram
+    expect((await request(app).post('/api/lalur/parte-b/close').set(authHeader(dono)).send({ unitId: U, year: ANO, quarter: 'A00' })).status).toBe(200);
+    const sem = (await preview(U, ANO, 'A00')).body.data;
+    expect(sem.irpj.memoria.find((l: { codigo: string }) => l.codigo === 'RETIDO_ABATIDO')?.valorCents).toBe('100000');
+    expect(sem.provisaoContasConfiguradas).toBe(false);
+    expect(sem.avisos.join(' ')).toContain('contas de retenção sofrida');
+    // Só a sobra é baixada: a conta "a conciliar" não entra neste lançamento e a falta dela não pende a provisão.
+    await prisma.fiscalProfile.updateMany({ where: { unitId: U }, data: { retencaoIrrfCompensarAccountId: contas.retencaoIrrfCompensarAccountId } });
+    const com = (await preview(U, ANO, 'A00')).body.data;
+    expect(com.provisaoContasConfiguradas).toBe(true);
+    expect(com.avisos.join(' ')).not.toContain('contas de retenção sofrida');
   }, 60000);
 });

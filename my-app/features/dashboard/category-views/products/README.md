@@ -142,6 +142,8 @@ import ProductsView from '@/features/dashboard/category-views/products/ProductsV
 | `columns/widths/order` | `useTableColumnControls` | localStorage (`lum-products-grid-config`) | — |
 | `isExpanded` (per row) | `ProductRow` | row click | — |
 | `productToDelete` | `ProductsTable` | row delete click | — |
+| `inactivation` | `ProductsTable` | clique em Inativar, ou apagar recusado pelo servidor (400) | — |
+| `statusFilter` | `useProductsLogic` | select de situação (padrão `active`; sem o campo, o produto vale ativo) | — |
 | `isMenuOpen` (customize) | `ProductsTable` | customize button | — |
 
 **Decisão arquitetural:** filter/sort state vive no `useProductsLogic`, NÃO no orchestrator. Isso permite que o hook devolva handlers prontos (`setQuery: handleQueryChange`) que **resetam a paginação inline** — sem `useEffect` watchers acoplando estados.
@@ -166,7 +168,7 @@ Referências cruzadas com o skill `category-view-standard`:
 | §7 useRenderTypedValue (não direto) | Currency/locale-aware | `ProductRow.tsx:19, 98` · `UnitStockRow.tsx:11, 34` |
 | §8 Pagination reset via useCallback | 5 handlers com `setCurrentPage(1)` inline | `useProductsLogic.ts:53-57` |
 | §9 isWidgetMode propagado | View → Internal → Table → Row → SubRow | Todos os layers |
-| §10 Soft delete via ConfirmDeleteModal | HTTP em `useProductsData.deleteProduct` | `ProductsTable.tsx:87-101, 259-270` |
+| §10 Soft delete e inativação via ConfirmModal | HTTP em `useProductsData.deleteProduct` e `setProductActive` | `ProductsTable.tsx` (`handleDeleteConfirm`, `handleInactivateConfirm`) |
 | §11 Expandable rows | `isExpanded` em Row, `UnitStockRow` reusa `orderedCols` | `ProductRow.tsx:99, 248-258` |
 | §12 Protected schema pattern | `stock`/`reserved`/`productId`/`unitId` → readOnly + hidden | `useProductsData.ts:188-202` |
 
@@ -254,7 +256,7 @@ Para variar dinamicamente, promova para state e exponha um setter no return.
 - **Multi-table peer:** [`people/`](../people/) — Variant B com tabbed sub-tables
 - **Domain pattern with master-detail:** [`../category-views/finance/views/SalesView.tsx`](../finance/views/SalesView.tsx) — variant intencionalmente diferente para sales
 - **Shared hooks:** `useTableRelationLookups`, `useTableColumnControls`, `useRenderTypedValue`, `useFilterPersistence`
-- **Shared components:** `RelationCell`, `RowActionsCell`, `CustomizeColumnsPanel`, `ConfirmDeleteModal`, `FilterBar`, `FilterGroup`, `SortSelect`, `StandardPagination`, `CategoryHeader`, `FloatingActionButton`
+- **Shared components:** `RelationCell`, `RowActionsCell`, `CustomizeColumnsPanel`, `ConfirmModal`, `InactiveBadge`, `FilterBar`, `FilterGroup`, `SortSelect`, `StandardPagination`, `CategoryHeader`, `FloatingActionButton`
 
 ---
 

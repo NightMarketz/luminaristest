@@ -69,6 +69,19 @@ export const SEFAZ_CONNECT_TIMEOUT_MS = 10_000;
 /** INATIVIDADE da resposta (`res.setTimeout`: reinicia a cada dado) — conceito distinto do prazo TOTAL `SEFAZ_CALL_TOTAL_MS`. */
 export const SEFAZ_RESPONSE_INACTIVITY_MS = 30_000;
 
+/** Recusa do nosso certificado. No TLS 1.3 ela chega depois da escrita, mas o alerta prova que a SEFAZ não leu a requisição. */
+const RECUSA_DE_CERTIFICADO = /CERT|UNKNOWN.?CA|HANDSHAKE|ACCESS.?DENIED/i;
+
+/**
+ * Código da chamada que caiu sem resposta (D-2026-12-23-NFCE-DEMORA-CONSULTA). O que decide é se a requisição foi `escrita`: depois dela a
+ * SEFAZ pode ter processado e só a resposta se perdeu, então toda queda é ambígua (`sefaz_timeout`), menos a recusa de certificado. Antes
+ * dela nada saiu daqui, e nenhum código é ambíguo.
+ */
+function codigoDaQueda(texto: string, escrita: boolean): SefazTransporteError['code'] {
+  if (escrita) return RECUSA_DE_CERTIFICADO.test(texto) ? 'sefaz_tls' : 'sefaz_timeout';
+  return /CERT|SSL|TLS|EPROTO|ECONNRESET|EPIPE|socket hang up/i.test(texto) ? 'sefaz_tls' : 'sefaz_http';
+}
+
 export class SefazSoapClient implements SefazTransporte {
   constructor(private readonly opts: SefazSoapOptions) {}
 
@@ -78,6 +91,11 @@ export class SefazSoapClient implements SefazTransporte {
     const startedAt = Date.now();
     const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.opts;
     let relogio: NodeJS.Timeout | undefined;
+    let requisicaoEscrita = false; // `finish` do ClientRequest: o corpo foi entregue ao socket — a SEFAZ pode tê-lo recebido
+    let respondida = false; // a chamada já saiu no log como `integration.call`
+    // Prazo nosso que venceu: também não é ambíguo quando a conexão nem abriu (SEFAZ que aceita o TCP e não fala TLS).
+    const venceu = (prazo: string) =>
+      new SefazTransporteError(requisicaoEscrita ? 'sefaz_timeout' : 'sefaz_http', requisicaoEscrita ? prazo : `${prazo}: a conexão não abriu no prazo`);
     try {
       const resposta = await new Promise<{ status: number; body: string }>((resolve, reject) => {
         const req = request(
@@ -95,21 +113,25 @@ export class SefazSoapClient implements SefazTransporte {
           },
           (res) => {
             const chunks: Buffer[] = [];
-            res.setTimeout(responseTimeoutMs, () => res.destroy(new SefazTransporteError('sefaz_timeout', 'resposta')));
+            res.setTimeout(responseTimeoutMs, () => res.destroy(venceu('resposta')));
             res.on('data', (c: Buffer) => chunks.push(c));
             res.on('end', () => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString('utf8') }));
             res.on('error', reject);
           },
         );
-        req.on('timeout', () => req.destroy(new SefazTransporteError('sefaz_timeout', 'conexão')));
+        req.on('finish', () => {
+          requisicaoEscrita = true;
+        });
+        req.on('timeout', () => req.destroy(venceu('conexão')));
         req.on('error', reject);
         // Os dois timeouts acima são de INATIVIDADE (resposta em conta-gotas não os dispara): o prazo total corta de vez.
         relogio = setTimeout(() => {
-          reject(new SefazTransporteError('sefaz_timeout', 'total'));
+          reject(venceu('total'));
           req.destroy();
         }, totalTimeoutMs);
         req.end(body);
       });
+      respondida = true;
       logger.event(resposta.status < 400 ? 'info' : 'warn', 'integration.call', 'outbound call', {
         integration: 'sefaz',
         method: 'POST',
@@ -120,15 +142,17 @@ export class SefazSoapClient implements SefazTransporte {
       if (resposta.status >= 500 && !/nfeResultMsg/.test(resposta.body)) throw new SefazTransporteError('sefaz_http', `HTTP ${resposta.status}`);
       return extrairResultado(resposta.body);
     } catch (error) {
-      if (error instanceof SefazTransporteError) throw error;
+      // Sem resposta, toda falha deixa a linha `integration.failed`, inclusive o prazo que é nosso e não vem do socket (lacuna 364d).
+      if (respondida) throw error;
       logger.event('warn', 'integration.failed', 'outbound call failed', {
         integration: 'sefaz',
         method: 'POST',
         durationMs: Date.now() - startedAt,
         errorName: error instanceof Error ? error.name : 'UnknownError',
       });
+      if (error instanceof SefazTransporteError) throw error;
       const code = (error as NodeJS.ErrnoException).code ?? '';
-      throw new SefazTransporteError(/CERT|SSL|TLS|EPROTO|ECONNRESET/i.test(code + String(error)) ? 'sefaz_tls' : 'sefaz_http', code || String(error));
+      throw new SefazTransporteError(codigoDaQueda(code + String(error), requisicaoEscrita), code || String(error));
     } finally {
       clearTimeout(relogio);
     }

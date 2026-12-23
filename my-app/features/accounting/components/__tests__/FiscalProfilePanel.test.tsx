@@ -36,6 +36,7 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   unitId: 'u1', regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES',
   pisCofinsCreditExcludesIcms: true, pisCofinsCreditIncludesIpi: false, pisCofinsCreditFromSimplesSupplier: false, pisCofinsCreditMonofasicoInsumo: true,
   icmsRecuperavelAccountId: null, pisCofinsRecuperavelAccountId: null, insumoExpenseAccountId: null, pisCofinsRetencaoConciliarAccountId: null, retencaoConciliarAccountId: null,
+  pisCofinsRetidoCompensarAccountId: null, retencaoIrrfCompensarAccountId: null, retencaoCsllCompensarAccountId: null,
   irpjDespesaAccountId: null, csllDespesaAccountId: null, irpjRecolherAccountId: null, csllRecolherAccountId: null,
   partnerAccountRef: null, codMun: '3550308', inscricaoMunicipal: null, cnae: null,
   dpsSerie: 7, nfeSerie: 1, nfceSerie: 1, regEspTrib: 0, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: false,
@@ -192,6 +193,22 @@ describe('FiscalProfilePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
     await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalled());
     expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({ pisCofinsRetencaoConciliarAccountId: 'a-icms', retencaoConciliarAccountId: 'a-icms' });
+  });
+
+  it('RETENCOES-FONTE item 31: as três contas de retido a compensar são escolhidas na tela, cada uma no seu campo, e vão no PUT', async () => {
+    vi.mocked(accountingService.getAccounts).mockResolvedValue({
+      accounts: ['a-pc', 'a-irrf', 'a-csll'].map((id) => ({ ...accounts[0], id, code: id, name: id })),
+    });
+    vi.mocked(fiscalProfileService.putUnitProfile).mockResolvedValue(view());
+    await ready();
+    fireEvent.change(screen.getByLabelText('PIS/COFINS retido a compensar'), { target: { value: 'a-pc' } });
+    fireEvent.change(screen.getByLabelText('IRRF retido a compensar'), { target: { value: 'a-irrf' } });
+    fireEvent.change(screen.getByLabelText('CSLL retida a compensar'), { target: { value: 'a-csll' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalled());
+    expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({
+      pisCofinsRetidoCompensarAccountId: 'a-pc', retencaoIrrfCompensarAccountId: 'a-irrf', retencaoCsllCompensarAccountId: 'a-csll',
+    });
   });
 
   it('ISS retido pelo tomador PJ marcado → aviso de que a emissão recusa hoje', async () => {

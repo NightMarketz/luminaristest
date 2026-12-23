@@ -2445,6 +2445,9 @@ model FiscalDocument {
   // falha da consulta ou o sucesso encerram o episódio (os dois voltam a null).
   pollDeferredSince       DateTime?
   pollAlertedAt           DateTime?
+  // D-2026-12-23-NFCE-DEMORA-CONSULTA — 1ª falha de COMUNICAÇÃO da consulta da NFC-e normal (não é o transporte local fora, que é
+  // `pollDeferredSince`). 5 min depois sem resposta da SEFAZ, a venda sai em contingência; qualquer resposta dela volta a null.
+  pollCommFailingSince    DateTime?
   createdById             String?
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt

@@ -33,6 +33,8 @@ function tpEmisDe(payload: unknown): number | null {
  * - X10a PR-9 (E-9; decisão 4 de D-2026-10-29-X10A-PR7-9-FORKS): falha de COMUNICAÇÃO (`DfeTransporteError`, nunca
  *   rejeição) no envio de uma NFC-e normal por adaptador com `contingenciaOffline` ⇒ `contingencia` re-emite a venda
  *   off-line. A NFC-e que JÁ é de contingência (reenvio da rejeitada) volta a `CONTINGENCY`: o job a transmite.
+ * - D-2026-12-23-NFCE-DEMORA-CONSULTA (emenda a decisão 4): `sefaz_timeout` é ambíguo, a SEFAZ pode ter autorizado e só a resposta
+ *   se perdeu. A NFC-e normal fica `SENT` na MESMA chave e entra na próxima rodada do polling; quem contingencia é a consulta.
  */
 export async function enviarTentativa(
   repo: Pick<IFiscalDocumentRepository, 'transition'>,
@@ -48,6 +50,7 @@ export async function enviarTentativa(
   try {
     result = await port.emitir(input);
   } catch (emitError) {
+    let consultarJa = false;
     const message = emitError instanceof Error ? emitError.message : String(emitError);
     if (isSessaoPscVencida(emitError)) {
       logger.warn('DfeEmissorPort.emitir: sessão do PSC vencida — documento fica PENDING_SIGNATURE', { documentId: doc.id });
@@ -69,7 +72,9 @@ export async function enviarTentativa(
         });
         return;
       }
-      if (tpEmis === 1 && contingencia) {
+      if (tpEmis === 1 && contingencia && emitError.code === 'sefaz_timeout') {
+        consultarJa = true;
+      } else if (tpEmis === 1 && contingencia) {
         try {
           await contingencia(scope, doc, port, input);
           return;
@@ -90,7 +95,18 @@ export async function enviarTentativa(
     } else {
       logger.error('DfeEmissorPort.emitir falhou — documento fica SENT, sem tentativa automática', { documentId: doc.id, error: message });
     }
-    await repo.transition(scope, doc.id, { status: 'SENT', errorsJson: JSON.stringify([{ code: failCode, message }]) });
+    try {
+      await repo.transition(scope, doc.id, {
+        status: 'SENT',
+        errorsJson: JSON.stringify([{ code: failCode, message }]),
+        ...(consultarJa ? { nextPollAt: new Date() } : {}),
+        whenStatusIn: ['SENT'],
+      });
+    } catch (transitionError) {
+      // Uma consulta resolveu a nota enquanto o envio esperava: o desfecho dela vale, o envio não a devolve a `SENT`.
+      if (!(transitionError instanceof Error && transitionError.message.startsWith('fiscal_document_status_changed'))) throw transitionError;
+      logger.info('DfeEmissorPort.emitir: o documento mudou de status durante o envio — vale o que a consulta gravou', { documentId: doc.id });
+    }
     return;
   }
   if (!port.capabilities.resultadoSincrono || !applier) return;

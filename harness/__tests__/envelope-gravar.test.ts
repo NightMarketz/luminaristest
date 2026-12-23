@@ -197,6 +197,8 @@ function repositorioReal(pasta: string, nome: string) {
     assert.equal(r.status, 0, r.stderr);
   };
   git('init', '-q');
+  // sem a manutenção automática: o commit a solta em segundo plano e o `maintenance.lock` some no meio das fotos da árvore
+  git('config', 'maintenance.auto', 'false');
   escrever(repo, `docs/plano/nos/${NO}.md`, nota(NO, ['harness/**', 'app/**']));
   escrever(repo, SPEC, '# BRIEF de mentira\n');
   escrever(repo, '.claude/agents/implementador.md', '---\nname: implementador\nmodel: sonnet\n---\ntexto\n');
