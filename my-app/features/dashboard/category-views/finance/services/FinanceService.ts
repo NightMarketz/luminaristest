@@ -7,7 +7,6 @@
  */
 
 import { DynamicTableService } from '@/lib/services/dynamic-table.service';
-import { salesService, type CreateSalePayload } from '@/lib/services/sales.service';
 import type { SaleData, SaleItemData, NewSaleItem } from '@/features/dashboard/category-views/finance/types/sales.types';
 import { lineQuantity } from '../utils/packageSale';
 
@@ -30,27 +29,6 @@ export function toSaleItemPayload(saleId: string | undefined, item: NewSaleItem)
 }
 
 export class FinanceService {
-    /**
-     * Creates a complete Sale with its items (and optionally finalizes it) in ONE server transaction
-     */
-    static async createSaleWithItems(
-        salesTableId: string,
-        saleItemsTableId: string,
-        saleData: SaleData,
-        items: NewSaleItem[],
-        finalize = false
-    ): Promise<string> {
-        const sale = await salesService.createSale({
-            salesTableId,
-            saleItemsTableId,
-            sale: saleData,
-            // O tipo gerado é tupla não-vazia (`.min(1)`); `canSubmit` da tela garante, e o servidor recusa lista vazia.
-            items: items.map(item => toSaleItemPayload(undefined, item)) as CreateSalePayload['items'],
-            finalize,
-        });
-        return sale.id;
-    }
-
     /**
      * Fetches analytics data for a specific chart
      */

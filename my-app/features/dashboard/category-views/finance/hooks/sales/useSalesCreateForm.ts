@@ -10,7 +10,8 @@
 
 import { useState, useCallback, useMemo, useRef } from 'react';
 import type { NewSaleItem, SalesCreateFormState, SaleData, SaleVariant } from '../../types';
-import { FinanceService } from '../../services/FinanceService';
+import { salesService, type CreateSalePayload } from '@/lib/services/sales.service';
+import { FinanceService, toSaleItemPayload } from '../../services/FinanceService';
 import {
     saleLinesSubtotal,
     isAboveCatalog,
@@ -303,7 +304,14 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
             if (!pending) {
                 // Sem aceite, venda + itens + finalização vão juntos: ou grava tudo, ou nada.
                 const atomic = finalize && !beforeFinalize;
-                const saleId = await FinanceService.createSaleWithItems(salesTableId, saleItemsTableId, saleData, s.items, atomic);
+                const { id: saleId } = await salesService.createSale({
+                    salesTableId,
+                    saleItemsTableId,
+                    sale: saleData,
+                    // O tipo gerado é tupla não-vazia (`.min(1)`); `canSubmit` da tela garante, e o servidor recusa lista vazia.
+                    items: s.items.map(item => toSaleItemPayload(undefined, item)) as CreateSalePayload['items'],
+                    finalize: atomic,
+                });
                 if (atomic || !finalize) {
                     setState(prev => ({ ...prev, isSubmitting: false }));
                     return saleId;
