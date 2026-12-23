@@ -9,7 +9,7 @@ depende_de: ["[[D-2026-12-22-ENTREGA-FORKS]]", "[[EMAIL-CONECTORES]]"]
 autorizacao: "dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731, linha \"Entrega | PRE-ADR novo\") e as respostas aos forks F-EN-1..5 nos 8º e 9º questionários (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota e o BRIEF · **EXECUTA** (dono, chat, 2026-12-23): \"Pode começar\", em resposta a \"Começo também o código do cadastro de produto e da recuperação de senha?\" — BRIEF principal, na ordem das dependências, sem merge; o PR-4 só com a conta do Google"
 ancora_sdd: "—"
 atualizado: "2026-12-23"
-prs: []
+prs: ["#1824"]
 write_set: ["server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/users/**", "server/src/controllers/passwordResetController.ts", "server/src/controllers/recoveryController.ts", "server/src/controllers/authController.ts", "server/src/routes/auth.ts", "server/src/routes/docs/auth.paths.ts", "server/src/middleware/originGuard.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/middleware/__tests__/tenantMemberGate.*", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/jobs/PurgeDeletedRecords.ts", "server/src/jobs/resetPasswordCli.ts", "server/src/jobs/__tests__/resetPasswordCli.integration.test.ts", "server/package.json", "server/public/openapi.json", "my-app/pages/users/forgot-password.tsx", "my-app/pages/users/reset-password.tsx", "my-app/pages/users/recovery-phone.tsx", "my-app/pages/users/login.tsx", "my-app/pages/users/signup.tsx", "my-app/pages/_app.tsx", "my-app/lib/hoc/withAuth.tsx", "my-app/lib/services/passwordReset.service.ts", "my-app/lib/services/recovery.service.ts", "my-app/features/users/security/**", "my-app/__tests__/users/**", "my-app/public/locales/*/common.json", "server/src/middleware/auth.ts", "server/src/lib/authDigest.ts", "server/src/lib/factory.ts", "server/src/controllers/__tests__/auth.endpoints.integration.test.ts", "my-app/lib/services/auth.service.ts"]
 registros: ["server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/src/jobs/PurgeDeletedRecords.ts", "server/src/middleware/tenantMemberGate.ts", "server/public/openapi.json", "server/package.json"]
 perfil_previsto: "sonnet-alto"
@@ -17,11 +17,11 @@ perfil_evidencia: "BRIEF com 12 PRs de até 15 arquivos; mexe em login (revisor 
 ---
 # RECUPERAR-SENHA — esqueci a senha
 
-**Estado:** `inflight` — 23/12: `executa` do dono; PR-0 (contratos) em código · 22/12: dois BRIEFs. Principal (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 11 PRs, 45 itens, 39 critérios; PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). Fatia do funcionário (docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md): 2 PRs, com o F-RS-1 (a) ratificado em 22/12  
+**Estado:** `inflight` — 23/12: executa do dono; PR-0 (contratos) em código · 22/12: dois BRIEFs. Principal (docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md): 11 PRs, 45 itens, 39 critérios; PR-0 a PR-2 são a porta de e-mail (nó EMAIL-CONECTORES). Fatia do funcionário (docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md): 2 PRs, com o F-RS-1 (a) ratificado em 22/12  
 **Autorização:** dono, chat, 22/12/2026 (campo `autorizacao`). Cobre esta nota e o BRIEF. **`executa`:** dono, chat, 23/12/2026, "Pode começar", em resposta a "Começo também o código do cadastro de produto e da recuperação de senha?" (sem merge; o PR-4 só com a conta do Google).  
 **Depende de:** [[D-2026-12-22-ENTREGA-FORKS]]; a porta de e-mail e o remetente `PLATFORM` de [[EMAIL-CONECTORES]]  
 **Desbloqueia:** a lacuna do botão "Esqueceu a senha?" da tela de login  
-**PRs:** —
+**PRs:** #1824  
 
 ## Docs
 
