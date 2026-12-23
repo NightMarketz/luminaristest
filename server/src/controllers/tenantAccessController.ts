@@ -3,7 +3,7 @@ import type { z, ZodTypeAny } from 'zod';
 import { handleApiError } from '@/lib/apiUtils';
 import { getUserContextFromRequest, type UserContext } from '@/lib/authUtils';
 import { getFactory } from '@/lib/factory';
-import { CreateInviteDto, PutRoleDto, RoleOut } from '@/features/tenantAccess/dtos/TenantAccessDto';
+import { CreateInviteDto, PutRoleDto, RevokeMemberDto, RoleOut, UpdateMemberDto } from '@/features/tenantAccess/dtos/TenantAccessDto';
 
 /** /api/tenant (BE-INCR-USUARIOS-DO-TENANT UT-2): quem decide é a `TenantAccessPolicy`, dentro dos serviços. */
 
@@ -34,6 +34,9 @@ function withRoleKey(req: Request, res: Response, next: (key: string) => unknown
   return key.success ? next(key.data) : res.status(400).json({ success: false, error: 'Invalid role key' });
 }
 
+export const getTenantMe = (req: Request, res: Response) =>
+  handle(req, res, null, (ctx) => getFactory().getTenantMemberService().me(ctx));
+
 export const listRoles = (req: Request, res: Response) =>
   handle(req, res, null, (ctx) => getFactory().getTenantRoleService().list(ctx));
 
@@ -51,3 +54,12 @@ export const listInvites = (req: Request, res: Response) =>
 
 export const cancelInvite = (req: Request, res: Response) =>
   handle(req, res, null, (ctx) => getFactory().getTenantInviteService().cancel(ctx, req.params.id));
+
+export const listMembers = (req: Request, res: Response) =>
+  handle(req, res, null, (ctx) => getFactory().getTenantMemberService().list(ctx));
+
+export const updateMember = (req: Request, res: Response) =>
+  handle(req, res, UpdateMemberDto, (ctx, body) => getFactory().getTenantMemberService().update(ctx, req.params.id, body));
+
+export const revokeMember = (req: Request, res: Response) =>
+  handle(req, res, RevokeMemberDto, (ctx, body) => getFactory().getTenantMemberService().revoke(ctx, req.params.id, body));
