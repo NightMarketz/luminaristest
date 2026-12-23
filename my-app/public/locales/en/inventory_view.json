@@ -2,7 +2,8 @@
   "title": "Inventory",
   "tabs": {
     "stock": "Stock",
-    "movements": "Movements"
+    "movements": "Movements",
+    "adjustments": "Adjustments"
   },
   "syncing_levels": "Syncing levels...",
   "no_items_found": "No items found with current filters.",
@@ -155,7 +156,11 @@
       "PRODUCT_UNIT_MISSING": "Product has no stock row in this unit.",
       "NOT_A_SALE_PRODUCT": "Only products for sale go into valued stock.",
       "NOTHING_TO_VALUE": "The quantity is larger than what has no value.",
-      "OPENING_NOT_ALLOWED": "These products already have stock or movements and cannot be entered as opening stock."
+      "OPENING_NOT_ALLOWED": "These products already have stock or movements and cannot be entered as opening stock.",
+      "REVERSAL_NEEDS_STOCK": "Some units already left the stock or are reserved. Undo the sale or exit that took them first.",
+      "ABORT_NEEDS_STOCK": "Some units already left the stock. Undo the sale or exit that took them first.",
+      "REVERSAL_NEEDS_VALUE": "The stock value does not cover the recorded value. Undo the sale or entry that changed the average cost first.",
+      "REVERSAL_LEAVES_VALUE": "Value would remain in stock with no units. Undo the sale or the other entry of the product first."
     }
   },
   "blocked": {
@@ -163,5 +168,34 @@
     "ACCOUNTING_PERIOD_NOT_OPEN": "The posting month is closed: reopen it or use another date.",
     "LEDGER_BLOCKED": "The ledger entry was refused: check the unit chart of accounts and try again.",
     "UNKNOWN": "The steps have not finished yet. Try again in a few minutes."
+  },
+  "adjustments": {
+    "loading": "Loading adjustments...",
+    "forbidden": "You do not have permission to see stock adjustments.",
+    "load_error": "Could not load adjustments.",
+    "empty": "No stock adjustment in this unit.",
+    "reverse": "Reverse",
+    "abort": "Give up",
+    "redate": "Change date",
+    "reason": "Reason (optional)",
+    "redate_help": "The adjustment is tried again with the entry on this date.",
+    "undo_help": "The entry and the stock of this adjustment are undone on this date.",
+    "done": "Done.",
+    "still_stopped": "The adjustment is still stopped.",
+    "products": "Products: {{count}}",
+    "missing_qty": "{{count}} units missing",
+    "missing_value": "{{value}} missing",
+    "kind": {
+      "OPENING": "Opening stock",
+      "VALUATION": "Cost entered"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "APPLYING": "Application stopped",
+      "APPLIED": "Applied",
+      "REVERSING": "Reversal stopped",
+      "REVERSED": "Reversed",
+      "UNKNOWN": "In progress"
+    }
   }
 }

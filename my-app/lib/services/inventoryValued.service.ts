@@ -1,7 +1,11 @@
 import { apiClient } from '../api/api-client';
 import type { InventoryListItemInput, InventoryListViewInput } from '../../types/contracts/accounting/InventoryDto.gen';
 import type {
+  AbortStockAdjustmentInput,
   CreateStockAdjustmentInput,
+  RetryStockAdjustmentInput,
+  ReverseStockAdjustmentInput,
+  StockAdjustmentListViewInput,
   StockAdjustmentResponseInput,
   UnvaluedItemInput,
 } from '../../types/contracts/accounting/StockAdjustmentDto.gen';
@@ -17,6 +21,11 @@ const BASE = '/accounting/inventory';
 const PAGE_SIZE = 200;
 const SILENT = { silent: true } as const;
 const unitQuery = (unitId: string) => `unitId=${encodeURIComponent(unitId)}`;
+
+async function step(id: string, action: 'retry' | 'abort' | 'reverse', body: object): Promise<StockAdjustmentResponseInput> {
+  const path = `${BASE}/adjustments/${encodeURIComponent(id)}/${action}`;
+  return (await apiClient.post<Envelope<StockAdjustmentResponseInput>>(path, body, SILENT)).data;
+}
 
 export const inventoryValuedService = {
   /** Lê todas as páginas: a tela casa o custo por produto e não pode cortar a lista calada. */
@@ -39,6 +48,15 @@ export const inventoryValuedService = {
   async createAdjustment(body: CreateStockAdjustmentInput): Promise<StockAdjustmentResponseInput> {
     return (await apiClient.post<Envelope<StockAdjustmentResponseInput>>(`${BASE}/adjustments`, body, SILENT)).data;
   },
+
+  async listAdjustments(unitId: string, page: number, limit: number): Promise<StockAdjustmentListViewInput> {
+    const path = `${BASE}/adjustments?${unitQuery(unitId)}&page=${page}&limit=${limit}`;
+    return (await apiClient.get<Envelope<StockAdjustmentListViewInput>>(path, SILENT)).data;
+  },
+
+  retryAdjustment: (id: string, body: RetryStockAdjustmentInput) => step(id, 'retry', body),
+  abortAdjustment: (id: string, body: AbortStockAdjustmentInput) => step(id, 'abort', body),
+  reverseAdjustment: (id: string, body: ReverseStockAdjustmentInput) => step(id, 'reverse', body),
 
   /** O que quem está logado pode fazer (`GET /tenant/me`): quem não grava não vê o botão. */
   async capabilities(): Promise<string[]> {
