@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { handleApiError } from '@/lib/apiUtils';
 import { getUserContextFromRequest } from '@/lib/authUtils';
-import { getFactory } from '@/lib/factory';
+import { dynamicTableSchemaValidator, getFactory } from '@/lib/factory';
 import logger from '@/lib/logger';
 
 import { z } from 'zod';
@@ -249,6 +249,8 @@ async function handleCustomCreation(
             return;
           }
         }
+        // A instalação grava sem passar pelo SchemaValidator: formato que ninguém declara tem de parar aqui.
+        dynamicTableSchemaValidator.buildZodSchema({ fields: fields as ISchemaField[] });
         const def = finalTablesConfig[tableKey];
         if (def?.schema && fields.length > 0) {
           // reatribui, não empurra: `def` pode ser o singleton do preset, compartilhado no processo
@@ -277,6 +279,7 @@ async function handleCustomCreation(
           issues: schema.error.flatten(),
         });
       }
+      dynamicTableSchemaValidator.buildZodSchema({ fields: added.fields as ISchemaField[] });
       finalTablesConfig[added.key] = {
         name: added.name,
         category: 'other',
