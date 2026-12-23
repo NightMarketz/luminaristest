@@ -49,6 +49,7 @@ export interface MovementSourceQuery {
  * `updateMany … where` is the correct CAS, mirroring PayableRepository.claimForPayment):
  *   - `decrementForCogs` — `updateMany where qtyOnHand >= qty` → count; count===1 wins the TOCTOU on
  *     a concurrent SKU sale, `qtyOnHand` can never go negative (D4).
+ *   - `decrementCoveringValue` — same baixa, guarded by qty AND value: neither can go negative.
  *   - `incrementForInbound` — the atomic +qty/+value applied by a receipt or a reversal re-credit.
  *
  * `InventoryItem` soft-deletes (reads filter `deletedAt: null`); `StockMovement` is append-only (no
@@ -127,6 +128,19 @@ export interface IInventoryRepository {
    * negative because the `where` gates it.
    */
   decrementForCogs(
+    scope: AccountingScope,
+    inventoryItemId: string,
+    qty: number,
+    valueCentsDelta: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number>;
+
+  /**
+   * Atomic CAS baixa by qty AND value (ADR-INCR-INVENTORY-AJUSTE D2): decrements only when
+   * `qtyOnHand >= qty` and `totalValueCents >= valueCentsDelta`, in ONE write. Returns the row count.
+   * For a baixa whose value is not the current average (the estorno of an adjustment).
+   */
+  decrementCoveringValue(
     scope: AccountingScope,
     inventoryItemId: string,
     qty: number,

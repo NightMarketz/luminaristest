@@ -174,6 +174,29 @@ export class InventoryRepository implements IInventoryRepository {
     return result.count;
   }
 
+  public async decrementCoveringValue(
+    scope: AccountingScope,
+    inventoryItemId: string,
+    qty: number,
+    valueCentsDelta: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number> {
+    const result = await (tx ?? prisma).inventoryItem.updateMany({
+      where: {
+        id: inventoryItemId,
+        ...accountingScopeWhere(scope),
+        deletedAt: null,
+        qtyOnHand: { gte: qty },
+        totalValueCents: { gte: valueCentsDelta },
+      },
+      data: {
+        qtyOnHand: { decrement: qty },
+        totalValueCents: { decrement: valueCentsDelta },
+      },
+    });
+    return result.count;
+  }
+
   public async incrementForInbound(
     scope: AccountingScope,
     inventoryItemId: string,
