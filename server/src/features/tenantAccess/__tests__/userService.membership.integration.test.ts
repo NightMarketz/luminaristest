@@ -3,13 +3,17 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb, seedUser } from '@test/helpers';
 import { Role } from '@/features/users/models/User.model';
-import { app, as, createRole, seedMember } from './tenantHttp';
+import { app, publicApp, as, createRole, createInvite, seedMember, acceptBody } from './tenantHttp';
 
-beforeAll(() => pushTestSchema(), 120000);
+beforeAll(() => {
+  process.env.TENANT_MEMBERS_ENABLED = 'true';
+  return pushTestSchema();
+}, 120000);
 afterEach(async () => {
   await resetDb();
 });
 afterAll(async () => {
+  delete process.env.TENANT_MEMBERS_ENABLED;
   await disconnectDb();
 });
 
@@ -35,4 +39,21 @@ it('promover funcionário a ADMIN é 409', async () => {
   const res = await request(app).put(`/api/users/${t.member.id}`).set(as(t.admin)).send({ role: Role.ADMIN });
   expect([res.status, res.body.code]).toEqual([409, 'MEMBER_CANNOT_HOLD_PLATFORM_ROLE']);
   expect((await prisma.user.findUniqueOrThrow({ where: { id: t.member.id } })).role).toBe('USER');
+});
+
+it('apagar dono só com convite pendente leva papéis e convites; o link passa a 404', async () => {
+  const admin = await seedUser({ username: 'admin', role: Role.ADMIN });
+  const owner = await seedUser({ username: 'dono' });
+  const other = await seedUser({ username: 'outro' });
+  const { token } = await createInvite(owner, (await createRole(owner, 'caixa')).id);
+  await createInvite(other, (await createRole(other, 'caixa')).id);
+
+  expect((await request(app).delete(`/api/users/${owner.id}`).set(as(admin))).status).toBe(200);
+
+  expect(await prisma.tenantRole.count({ where: { tenantUserId: owner.id } })).toBe(0);
+  expect(await prisma.tenantInvite.count({ where: { tenantUserId: owner.id } })).toBe(0);
+  expect(await prisma.tenantInvite.count({ where: { tenantUserId: other.id } })).toBe(1);
+  expect((await request(publicApp).get('/api/tenant-invites/preview').query({ token })).status).toBe(404);
+  const accepted = await request(publicApp).post('/api/tenant-invites/accept').send(acceptBody(token, 'ana'));
+  expect([accepted.status, accepted.body.code]).toEqual([404, 'INVITE_NOT_FOUND']);
 });

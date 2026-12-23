@@ -102,13 +102,17 @@ export class TenantRoleService {
     });
   }
 
-  /** Editar um papel muda quem o tem: o gerente só o faz se puder mexer em cada um deles. */
+  /** Editar um papel muda quem o tem ou vai ter: o gerente só o faz se puder mexer em cada funcionário e convite pendente. */
   private async assertCanTouchHolders(ctx: UserContext, roleId: string): Promise<void> {
     if (ctx.access === null) return;
     const [all, live] = await Promise.all([this.members.list(ctx.tenantUserId), this.roles.listLive(ctx.tenantUserId)]);
     for (const m of all) {
       if (m.status !== 'ACTIVE' || !m.roleIds.includes(roleId)) continue;
       this.policy.assertCanTouchMember(ctx, { ...m, roles: live.filter((r) => m.roleIds.includes(r.id)) });
+    }
+    for (const invite of await this.roles.listPendingInvitesCiting(ctx.tenantUserId, roleId, new Date())) {
+      this.policy.assertCanGrant(ctx, live.filter((r) => invite.roleIds.includes(r.id)));
+      this.policy.assertUnits(ctx, invite.unitIds);
     }
   }
 }
