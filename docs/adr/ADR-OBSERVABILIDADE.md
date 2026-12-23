@@ -89,7 +89,7 @@ indicado.
   `chainDer`, `chainCiphertext`;
   do assinador remoto e do CSC: `accessToken`, `access_token`, `accessTokenCiphertext`,
   `clientSecret`, `client_secret`, `clientSecretCipher`, `verifier`, `codeVerifier`, `code_verifier`,
-  `codeVerifierCiphertext`, `titularCnpj`, `csc`, `cscCiphertext`. Elas saem como `[redacted]` em qualquer profundidade. Chave nova
+  `codeVerifierCiphertext`, `titularCnpj`, `csc`, `cscCiphertext`; do assinador local: `certificadoDerB64`, `certCnpj`. Elas saem como `[redacted]` em qualquer profundidade. Chave nova
   de segredo ou de dado pessoal entra na lista **na mesma mudança** que a introduz.
 - **OBS-R7 ✔ Nunca vão ao log:**
   - corpo de requisição ou de resposta;

@@ -85,6 +85,8 @@ const REDACTED_KEYS = new Set([
   // Assinador remoto (PSC) e CSC da NFC-e: em memória, no fio (OAuth) e como a linha os guarda.
   'accesstoken', 'access_token', 'accesstokenciphertext', 'clientsecret', 'client_secret', 'clientsecretcipher',
   'verifier', 'codeverifier', 'code_verifier', 'codeverifierciphertext', 'titularcnpj', 'csc', 'cscciphertext',
+  // Assinador local: certificado e CNPJ do pareamento.
+  'certificadoderb64', 'certcnpj',
 ]);
 
 /**
