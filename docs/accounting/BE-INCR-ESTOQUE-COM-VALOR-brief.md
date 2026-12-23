@@ -111,11 +111,16 @@ Cada item vira um commit com o id no título (`EV-1`…).
   `ensureProductUnitRow` e leitura antes da escrita por `detailKey`. Razão: `StockAdjustmentMapper`, lançamento de
   `postCents` (nada, se zero). **Posse exclusiva:** só executa quem toma `leaseOwner`/`leaseUntil` por `updateMany`
   condicional; 120 s, renovada antes de cada linha física; sem renovação com menos de 30 s de folga, para.
+  *Escolha da sessão (23/12/2026), não fala do dono:* as linhas físicas vão em lotes de 25 por transação, e a posse é
+  renovada como 1ª escrita de cada lote; um commit por linha levava a carga de 500 a cerca de 9 s.
 - **EV-9** — **Conta provisória e guarda do dobro, sentido 1.** Fixture ganha a conta de abertura (código e natureza:
   F-EV-8). `I` = saldo devedor de `1.1.3.01` nos lançamentos `ACCOUNTING_OPENING_BALANCE_IMPORT` não estornados;
   `U` = Σ `coveredCents` dos ajustes em `APPLYING`, `APPLIED` ou `REVERSING`; `K` = Σ das compensações vivas do EV-16
   (zero até o PR-3b). Na transação do EV-5: `coveredCents = min(valor, max(0, I − U − K))`,
   `postCents = valor − coveredCents`. Sem o `K`, a segunda carga depois do balanço sairia coberta duas vezes.
+  *Escolha da sessão (23/12/2026), não fala do dono:* a conta (e a sintética `2.3.4`) nasce sob demanda, no lançamento da
+  carga e só se `postCents > 0`. No plano padrão, uma folha sem código referencial derrubava a cobertura de toda unidade,
+  mesmo sem carga. O código é reservado desde já; conta do usuário nele recusa a carga: 409 `SYSTEM_ACCOUNT_CODE_TAKEN`.
 
 **PR-3 — estorno, desistir, retomada e rotas**
 
@@ -379,7 +384,7 @@ A carga não passa por meio de pagamento: não há caixa, banco nem cartão nest
 | Fork | Pergunta | Opções e custo de cada uma | Recomendada | Fonte |
 |---|---|---|---|---|
 | **F-EV-7** (arquitetura e contábil) | O balanço de abertura chega **depois** da carga inicial e traz estoque. Como o sistema evita somar de novo? | **(a)** A importação entra como o contador mandou e o sistema lança sozinho a diferença. Custo: um lançamento que o contador não escreveu; dois commits, com retomada. **(b)** A importação recusa a linha e diz a conta a trocar. Custo: o contador edita e reenvia | **(a)** — "Compensar sozinho (Recomendado)": "Aceita o balanço como veio e lança o ajuste de R$ 100. Ninguém refaz planilha, mas aparece um lançamento que o contador não escreveu, identificado como ajuste do sistema." | Odoo faz (a) na forma geral: no fechamento periódico, padrão de fábrica, lança a diferença entre o valor do estoque e o saldo da conta (`odoo/odoo@6f8e8e4`, `addons/account/models/company.py`, `_get_stock_valuation_account_vals`), só que contra variação de estoque, e não contra conta provisória. ERPNext faz (b) (`frappe/erpnext@d22758970`, `journal_entry.py:395-412`). **A pergunta ao dono dizia "o Odoo não responde"; a consulta feita depois mostrou o contrário, e a favor da escolha dele** |
-| **F-EV-8** (contábil) | A conta provisória de abertura sai com o código e a natureza propostos antes de o contador responder? | **(a)** Sai como `2.3.4.01 Saldos de Abertura a Classificar`, patrimônio líquido. Se o contador mudar, a conta é renomeada pelo mapa que já existe (`ChartOfAccountsFixture.ts:141-148`). Custo: o balanço mostra a conta no PL até lá; renomear depois é migração de dado. **(b)** PR-2 em diante esperam o contador | **(a)** — "Aceitar as 8 (Recomendado)", item 7: "A conta provisória do estoque inicial sai no patrimônio líquido e o contador pode renomear." | A lei dá o ativo e o custo (Lei 6.404 art. 183, II; RIR art. 305), não a contrapartida (dossiê §4.1). ERPNext exige conta de balanço, não de resultado (`stock_entry.py:1152-1158`, pesquisa de 22/12). `2.3.4` está livre (busca na fixture, nos kits, nos PRE-ADRs e nos PRs #1737, #1741, #1743, #1746 e #1748) |
+| **F-EV-8** (contábil) | A conta provisória de abertura sai com o código e a natureza propostos antes de o contador responder? | **(a)** Sai como `2.3.4.01 Saldos de Abertura a Classificar`, patrimônio líquido. Se o contador mudar, a conta é renomeada pelo mapa que já existe (`ChartOfAccountsFixture.ts:141-148`). Custo: o balanço mostra a conta no PL até lá; renomear depois é migração de dado. **(b)** PR-2 em diante esperam o contador | **(a)** — "Aceitar as 8 (Recomendado)", item 7: "A conta provisória do estoque inicial sai no patrimônio líquido e o contador pode renomear." | A lei dá o ativo e o custo (Lei 6.404 art. 183, II; RIR art. 305), não a contrapartida (dossiê §4.1). ERPNext exige conta de balanço, não de resultado (`stock_entry.py:1152-1158`, pesquisa de 22/12). `2.3.4` está livre (busca na fixture, nos kits, nos PRE-ADRs e nos PRs #1737, #1741, #1743, #1746 e #1748). *Escolha da sessão (23/12/2026), não fala do dono:* a conta nasce sob demanda, só na unidade que lança a carga, porque ainda não tem código referencial (EV-9) |
 
 ### Escolhas tomadas (rotina; não são fork)
 
