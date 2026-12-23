@@ -20,14 +20,14 @@ VALE PARA:      dono e funcionário. Pedido e troca por link; aviso "sua senha f
                 cadastro, reconhecimento facial.
 COMO FICA:      antes: esqueceu a senha -> pede a alguém da Luminaris.
                 depois: esqueceu -> link no e-mail -> senha nova -> entra (com o segundo fator, se estiver ligado).
-                Sem acesso ao e-mail: o funcionário pede ao dono; o dono pede à equipe e espera 24 horas.
-CUSTO E RISCO:  12 PRs pequenos, todos com revisão independente (login). 4 tabelas novas, nenhuma biblioteca nova.
+                Sem acesso ao e-mail: o dono pede à equipe e espera 24 horas. O funcionário: BRIEF próprio.
+CUSTO E RISCO:  11 PRs pequenos, todos com revisão independente (login). 4 tabelas novas, nenhuma biblioteca nova.
                 Antes do primeiro uso você providencia a conta paga do Google, o DNS e a chave (PRE-ADR §3.9).
                 O que pode dar errado: e-mail cadastrado errado (nunca foi confirmado) não recebe o link; a saída é a
                 liberação pela equipe.
 JÁ DECIDIDO:    F-EN-1 (a) caixa da Luminaris no Google; F-EN-2 (a) dono volta pela liberação da equipe;
                 F-EN-5 (a) reenvio por tarefa interna; telefone: "Pedir a todo dono (Recomendado)".
-                F-RS-1 (a) a equipe gera o link do funcionário quando o dono pede, até existir a tela.
+                F-RS-1 (a): o link do funcionário saiu daqui para um BRIEF próprio (2 PRs).
 VOCÊ DECIDE:    nada.
 ```
 
@@ -78,7 +78,7 @@ Graus: **V** = li o arquivo nesta sessão · **I** = inferido do que li · **A**
 | H19 | Rota montada sem documentação reprova no CI; a contagem mínima de rotas está congelada por decisão do dono (16/10) | `route-spec-wiring.test.ts:109`; `openapi-paths.test.ts:11` | V |
 
 **O que isto corrige no PRE-ADR:** H5 derruba a reserva do funcionário escrita no §3.6 ("o dono redefine pela tela de
-edição", grau I lá). A reserva certa está na escolha 12 e no PR-8. Lacuna `L-20261222-164637-2e82`.
+edição", grau I lá). A reserva certa está na escolha 12 e no BRIEF da fatia do funcionário. Lacuna `L-20261222-164637-2e82`.
 H14 resolve o grau A do §3.4 (não há chave de idempotência no envio).
 
 ### Consulta ao Odoo (skill `consulta-odoo`, `odoo/odoo@6f8e8e4`, feita no PRE-ADR §3.6)
@@ -121,8 +121,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 10. **Idioma do e-mail:** `User.locale`. Texto simples e HTML sem imagem nem link além do de troca.
 11. **Finalidades novas na porta, além do PRE-ADR:** `PASSWORD_RELEASE_NOTICE` (a equipe abriu um pedido) e
     `RECOVERY_PHONE_NOTICE` (telefone cadastrado ou trocado). As duas só por `PLATFORM`.
-12. **Funcionário sem acesso ao e-mail:** o dono gera o link dele (regra do Odoo), no PR-8, que espera a rota de
-    funcionários da UT-2.2. Até lá, a equipe gera, a pedido do dono (F-RS-1 a, item 44).
+12. **Funcionário sem acesso ao e-mail:** fora deste BRIEF. O comando da equipe (F-RS-1 a) e o link gerado pelo dono
+    (regra do Odoo) estão em `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 13. **Pedido de liberação da senha em tabela irmã** (`PasswordReleaseRequest`), não em coluna nova do pedido do segundo
     fator: aquele BRIEF não é meu para editar e a migration fica aditiva. Custo: dois modelos parecidos. Lacuna
     `L-20261222-164638-7f32` propõe juntar, se o PR-8 de lá ainda não estiver codado.
@@ -273,8 +273,7 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 43. **Estado e trilha:** `recovery-state` passa a preencher `passwordRelease: { requestedAt, availableAt }`; pedido vencido ou com
     a marca trocada devolve `null`. Os eventos
     `password.release_*` entram na allowlist, com operador, conferente, tipo do documento e conferências; sem
-    telefone, e-mail, número de documento ou CNPJ. Entra junto `password.reset_link_issued` (`userId`, `via`: `TEAM` ou
-    `OWNER`), que os itens 44 e 48 gravam: evento fora da lista lança erro (`auditCanonical.ts:503-506`) e derruba o link.
+    telefone, e-mail, número de documento ou CNPJ.
 
 ### PR-7 — tela: aviso do pedido de liberação
 
@@ -298,16 +297,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     linksIssued<3`, depois de conferir a marca do pedido (item 42; marca trocada: fecha o pedido, diz o motivo e sai 1). Uma linha: na mesma transação anula os links abertos, grava um link `origin: 'TEAM'` de 1 hora e
     `password.release_link_issued`; imprime o link uma vez. Zero linhas: diz o motivo (antes das 24 h: sai 4).
 40. **Cancelar pela equipe** — `… cancelar --pedido <id> --operador <quem> --motivo <texto>`; `via: 'CLI'`.
-44. **Funcionário, a pedido do dono (F-RS-1 a):** `… funcionario --email <conta> --operador <quem> --dono-pediu`: emite na hora um link
-    `origin: 'TEAM'` para conta de funcionário com vínculo ativo; grava `password.reset_link_issued` (`via: 'TEAM'`, item 43) no escopo do dono.
-
-### PR-8 — o dono gera o link do funcionário (depois da UT-2.2)
-
-47. **Rota** no router de funcionários da UT-2.2: `POST …/members/:membershipId/password-reset-link
-    { currentPassword }`. Confere a senha do dono, o vínculo ativo e que o vínculo é do próprio dono (de outro: 404).
-    Devolve o link uma vez, `origin: 'OWNER'`, 1 hora. Funcionário chamando: 403.
-48. **Trilha:** `password.reset_link_issued` com `via: 'OWNER'`, no escopo do dono.
-49. **Tela:** botão "gerar link de senha" na lista da equipe, com o link em campo copiável e o aviso de 1 hora.
+Os itens 44 e 47 a 49 saíram para `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md` (link de senha do funcionário). Os
+números não foram reaproveitados: a lista pula do 46 para o fim.
 
 ## Critérios de aceite (DoR)
 
@@ -403,9 +394,6 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 32. **Dado** cadastro sem telefone ou com 9 dígitos, **quando** envia, **então** 400 e nenhuma conta é criada; primeiro
     registro com senha errada: 400 `CURRENT_PASSWORD_INVALID`, nunca 401 — *Verificação:*
     `recoveryPhoneCadastro.integration.test.ts` (cadastro) e `recoveryPhone.integration.test.ts` (primeiro registro).
-33. **Dado** um dono com dois funcionários (PR-8), **quando** gera o link de um deles com a própria senha, **então**
-    recebe o link uma vez e a trilha registra quem gerou; com o id de vínculo de outro dono, 404; funcionário
-    chamando, 403 — *Verificação:* `passwordResetLinkDono.integration.test.ts`.
 34. **Dado** um link aberto e o titular já logado, **quando** ele troca a senha pelo perfil, **então** o `confirm` com o
     link responde 400 `password_reset_invalid` e a senha que vale é a do perfil; o mesmo quando ele troca só o e-mail e
     quando um `ADMIN` troca a senha ou o e-mail da conta; o mesmo com link `TEAM`; **quando** ele só troca o nome ou sai
@@ -418,9 +406,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     `…/confirm`, **então** recebe 200 e 400, nunca 401; **quando** faz `GET` nas mesmas rotas ou `POST` em
     `…/password-reset/release/cancel`, **então** 401 — *Verificação:* `passwordReset.acceptance.test.ts` (as duas
     públicas) e `passwordRelease.integration.test.ts` (o cancelamento).
-37. **Dado** um funcionário com vínculo ativo, **quando** a equipe roda `funcionario … --dono-pediu`, com a trilha real
-    (sem dublê), **então** sai 1 link de 1 hora e 1 evento `password.reset_link_issued` no escopo do dono; sem
-    `--dono-pediu`, nenhum link e nenhum evento — *Verificação:* `resetPasswordCli.integration.test.ts`.
+
+Os critérios 33 e 37 saíram com a fatia do funcionário, para `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
+A numeração não foi refeita.
 
 **Tela e não funcional**
 
@@ -572,7 +560,6 @@ export const RecoveryState = z.object({
   passwordRelease: z.object({ requestedAt: z.string(), availableAt: z.string() }).strict().nullable(), // PR-6
 }).strict();
 export const PasswordReleaseCancelSchema = z.object({ currentPassword: z.string().min(1) }).strict();
-export const OwnerResetLinkResponse = z.object({ link: z.string().url(), expiresAt: z.string() }).strict(); // PR-8
 
 // Erros. Sem sessão: 400 password_reset_invalid | 400 de validação | 429 do limite de rota. Nunca 401.
 // Com sessão (sempre 400): CURRENT_PASSWORD_INVALID | PHONE_INVALID · 409: PHONE_ALREADY_SET | PASSWORD_RELEASE_NOT_FOUND
@@ -587,7 +574,7 @@ Nenhum existe. Em `server/src/features/email/__tests__/`: `emailDto.snapshot`, `
 `authThrottle.integration`, `passwordResetToken.integration`,
 `passwordReset.acceptance` (1 a 5, 10, 12, 14, 15, 25, 26, 34, 36), `passwordResetTempo.integration` (6),
 `passwordResetParalelo.integration` (11, 18), `passwordResetLimites.integration` (16, 17),
-`recoveryPhone.integration` e `recoveryPhoneCadastro.integration` (8, 32), `passwordRelease.integration` (29, 35, 36), `passwordResetLinkDono.integration` (33). Os testes do `tenantMemberGate`
+`recoveryPhone.integration` e `recoveryPhoneCadastro.integration` (8, 32), `passwordRelease.integration` (29, 35, 36). Os testes do `tenantMemberGate`
 ganham o critério 27. Em `my-app/__tests__/users/`: `forgotPassword`, `resetPassword` (13), `telefoneRecuperacao` (9),
 `avisoLiberacaoSenha`.
 
@@ -605,8 +592,7 @@ ganham o critério 27. Em `my-app/__tests__/users/`: `forgotPassword`, `resetPas
 | PR-5b | 32, 36 | o cadastro só muda com servidor e tela juntos | critérios 8, 9 e 32; `npx jest src/features/users/__tests__/recoveryPhoneCadastro.integration.test.ts --runInBand`, `npx vitest run __tests__/users/telefoneRecuperacao.test.tsx` e build de produção; invariantes: funcionário nunca é levado à página; falha da consulta não prende a pessoa | fecha ao abrir o PR |
 | PR-6 | 37, 41–43 | cancelar, fechar e mostrar são a vida do pedido para quem está na conta | critérios 29, 35 e 36, pela parte da rota; `npx jest src/features/users/__tests__/passwordRelease.integration.test.ts --runInBand`; invariantes: o pedido não guarda documento, CNPJ, telefone nem imagem; `…/release/cancel` exige sessão e só alcança a própria conta; nada em produção cria pedido ainda | fecha ao abrir o PR |
 | PR-7 | 45–46 | a faixa só existe com o estado do PR-6 | `npx vitest run __tests__/users/avisoLiberacaoSenha.test.tsx`; paridade pt/en; sem pedido, a faixa não aparece | fecha ao abrir o PR |
-| PR-7b | 38–40, 44 | abrir, esperar e emitir são o comando da equipe | critérios 7, 28 a 31, 35 e 37; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o aviso sai antes de o pedido existir; o link do funcionário (item 44) nunca imprime sem `--dono-pediu` | fecha ao abrir o PR |
-| PR-8 | 47–49 | o link do funcionário depende do vínculo e da tela da equipe | critério 33; `npx jest src/features/users/__tests__/passwordResetLinkDono.integration.test.ts --runInBand`; invariantes: o id de usuário nunca vem do cliente; vínculo de outro dono responde 404; o dono não gera link para si | fecha ao abrir o PR |
+| PR-7b | 38–40 | abrir, esperar e emitir são o comando da equipe | critérios 7, 28 a 31 e 35; `npx jest src/jobs/__tests__/resetPasswordCli.integration.test.ts --runInBand`; invariantes: nenhum link antes de `availableAt`; a equipe nunca grava nem lê senha; o aviso sai antes de o pedido existir | fecha ao abrir o PR |
 
 Nenhuma peça sozinha quebra a `main`: até o PR-4 não há tela que chame as rotas, e sem as variáveis de ambiente o
 envio falha fechado com alerta. Por isso **não há `integration/<nome>`**. O PR-4 só entra com o PR-2 na `main` e a
@@ -630,7 +616,6 @@ B e PR-6 trazem migration).
 | PR-6 | `dev/recuperar-senha-pedido-liberacao` | conferir `schema.prisma`, `authController.ts`, `routes/auth.ts`, `auditCanonical.ts`, `factory.ts` | PR-3 e PR-5 | 13 arquivos, ~620 linhas | nada muda para quem usa: ainda não há como abrir pedido | `git revert`; migration aditiva: a tabela fica vazia |
 | PR-7 | `dev/recuperar-senha-aviso-liberacao` | conferir o layout logado, `common.json` | PR-6 | 6 arquivos, ~220 linhas | nada muda até o PR-7b | `git revert`; o cancelamento segue pela rota e pelo login |
 | PR-7b | `dev/recuperar-senha-comando-equipe` | conferir `server/package.json` | PR-7; roteiro humano de vídeo e documento (o mesmo do segundo fator) | 5 arquivos, ~480 linhas | a equipe ganha o comando `password:reset`; quem está logado vê o pedido e pode cancelar | `git revert`; pedidos abertos ficam sem efeito |
-| PR-8 | `dev/recuperar-senha-dono-gera-link` | conferir o router e a tela de funcionários da UT-2.2 e da UT-5 | PR-3; UT-2.2 e a tela de funcionários na `main` | ~11 arquivos, ~420 linhas (`assumido`: a UT-2.2 não está na `main`) | o dono gera o link do funcionário | `git revert`; a reserva volta à equipe |
 
 **Conta dos arquivos** (refeita em 22/12, com os nomes; `openapi.json` e snapshots gerados não contam):
 
@@ -655,13 +640,9 @@ B e PR-6 trazem migration).
 
 ## Forks
 
-| Fork | Pergunta | Opções e custo de cada uma | Recomendação | Fonte | Status |
-|---|---|---|---|---|---|
-| **F-RS-1** | Enquanto o PR-8 não existe (espera a UT-2.2), como volta o funcionário que perdeu a senha e não recebe o e-mail? | **(a)** A equipe gera o link por comando, na hora, quando o dono pede (item 44). Custo: a equipe passa a poder emitir link de funcionário sem vídeo nem espera, com registro; o pedido do dono é conferido por fora, sem prova no sistema. **(b)** Nada novo: quem tem papel `ADMIN` define uma senha pela tela de edição, como já pode hoje (H5). Custo: essa pessoa conhece a senha do funcionário até ele trocar. **(c)** O funcionário espera o PR-8. Custo: fica sem entrar por tempo indefinido | **(a)**: é o que você já aceitou para o segundo fator (F-2F-2: "A Luminaris também pode") e ninguém além do funcionário conhece a senha | H5; Odoo `res_users.py:165-176` (quem gera é outro usuário com poder, por link) | **RATIFICADO (dono, 22/12/2026, 11º questionário): (a)** |
-
-Fala do dono, em texto livre: "Equipe gera link, depois vamos adicionar auth por 2 fatores" ([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]).
-Leitura da sessão: o link pela equipe vale desde o PR-7b. O "depois" é o BRIEF do segundo fator (#1746), que já cobre a
-conta do funcionário; quando ele ligar o fator, o link troca a senha e **não** desliga o fator, como nas outras contas.
+Nenhum fork neste BRIEF. O F-RS-1 (a), respondido pelo dono em 22/12/2026
+([[D-2026-12-22-RESPOSTAS-DOS-BRIEFS]]), foi com a fatia do funcionário para
+`docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 
 ### Leituras da sessão, adotadas por delegação do dono (22/12/2026: "Decide os outros por mim")
 
@@ -689,8 +670,6 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
 
 - O teto diário do Google vale também para envio pela API (mesma página do item 11). O número 2 000 vem do PRE-ADR §3.8.
 - Requisitos de SPF, DKIM e DMARC: PRE-ADR §3.9, passo do dono.
-- Nome do router e da tela de funcionários da UT-2.2 e da UT-5: ainda fora da `main`. O PR-8 assume o prefixo
-  `/api/tenant/members` (BRIEF do segundo fator, linha 179).
 - Não medi quanto tempo o Gmail leva para aceitar um envio. O prazo de 10 s do item 11 é escolha, sem dado.
 
 ## Achados fora de escopo
@@ -710,6 +689,8 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
 - Mudar a regra de força da senha; impedir senha nova igual à antiga.
 - Fechar a enumeração no login e no cadastro (`L-20261222-164637-ba99`).
 - Segunda caixa da Luminaris ou serviço de retransmissão (PRE-ADR §3.8: decisão de operação, com dado de volume).
+- Link de senha do funcionário: o comando `funcionario` da equipe e a geração pelo dono. Estão em
+  `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 
 ## Dependências de merge
 
@@ -718,7 +699,7 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
 - PR-2b · antes · do PR-3: as rotas leem as tabelas e a marca.
 - PR-1 · antes · do PR-2, do PR-3 e do PR-5: sem a porta não há onde enfileirar.
 - PR-2 e conta do Google (PRE-ADR §3.9) · antes · do PR-4: a tela prometeria um e-mail que não sai.
-- PR-3 · antes · do PR-4, do PR-6, do PR-7b e do PR-8: todos emitem ou consomem o link.
+- PR-3 · antes · do PR-4, do PR-6 e do PR-7b: todos emitem ou consomem o link.
 - PR-1b do BRIEF do segundo fator · antes ou junto · do PR-5: se inverter, o PR-5 cria a tabela (item 31) e o PR-1b de
   lá deixa de existir; os dois não podem criar a mesma tabela.
 - PR-5 · antes · do PR-5b (a tela chama as rotas) e do PR-6 (`recovery-state` ganha `passwordRelease`).
@@ -729,7 +710,6 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
 - PR-4 do BRIEF do segundo fator · antes ou depois · do PR-3: os dois editam `publicApiRoutes` em `middleware/auth.ts`
   e `authController.ts` (um de cada vez); quem entrar depois move o gancho dos itens 21 e 42 para
   depois do código; se ficar antes do código, só a senha já anularia link e pedido.
-- UT-2.2 e a tela de funcionários · antes · do PR-8.
 
 ## Write-set
 
@@ -768,9 +748,6 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
   `my-app/public/locales/*/common.json`, `my-app/__tests__/users/avisoLiberacaoSenha.test.tsx`.
 - **PR-7b:** `server/src/features/users/**`, `server/src/jobs/resetPasswordCli.ts`,
   `server/src/jobs/__tests__/resetPasswordCli.integration.test.ts`, `server/package.json`.
-- **PR-8:** o router e a tela de funcionários da UT-2.2 e da UT-5 (`assumido`), o arquivo `routes/docs/*.paths.ts` do
-  router (H19), `server/public/openapi.json`, `server/src/features/users/**`,
-  `server/src/features/accounting/domain/audit/auditCanonical.ts`, `my-app/public/locales/*/common.json`.
 - **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`, `server/src/jobs/PurgeDeletedRecords.ts`,
   `server/src/lib/logEvents.ts`, `server/src/lib/alertWebhook.ts`, `server/src/middleware/tenantMemberGate.ts`,
@@ -794,5 +771,4 @@ conta do funcionário; quando ele ligar o fator, o link troca a senha e **não**
 
 > executa o BRIEF `docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md`, PRs 0 a 7b, na ordem das dependências de merge;
 > o PR-4 só com a conta do Google provisionada e o PR-2 na `main`; o PR-5 no caso A se o PR-1b do segundo fator já
-> estiver na `main`, senão no caso B; o PR-8 só depois da
-> UT-2.2 e da tela de funcionários; revisão independente em todos.
+> estiver na `main`, senão no caso B; revisão independente em todos.
