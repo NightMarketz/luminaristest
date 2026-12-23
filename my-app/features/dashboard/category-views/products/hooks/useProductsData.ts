@@ -82,6 +82,8 @@ export interface UseProductsDataReturn {
     refetchProducts: () => void;
     refetchInventory: () => void;
     deleteProduct: (product: DynamicRecord<ProductData>) => Promise<void>;
+    /** `undefined` quando a tabela desta conta ainda não tem o campo `isActive`: gravar seria ignorado pelo servidor. */
+    setProductActive?: (product: DynamicRecord<ProductData>, isActive: boolean) => Promise<void>;
 
     // Metadata
     categories: string[];
@@ -220,7 +222,14 @@ export function useProductsData(tables: IDynamicTable[]): UseProductsDataReturn 
     // --- Actions ---
     const deleteProduct = useCallback(async (product: DynamicRecord<ProductData>): Promise<void> => {
         if (!productTableId) throw new Error('Product table not found');
-        await DynamicTableService.deleteRecord(productTableId, product.id);
+        // O erro aparece no próprio diálogo; `silent` evita o aviso repetido.
+        await DynamicTableService.deleteRecord(productTableId, product.id, { silent: true });
+        refetchProducts();
+    }, [productTableId, refetchProducts]);
+
+    const setProductActive = useCallback(async (product: DynamicRecord<ProductData>, isActive: boolean): Promise<void> => {
+        if (!productTableId) throw new Error('Product table not found');
+        await DynamicTableService.updateRecord(productTableId, product.id, { data: { isActive } });
         refetchProducts();
     }, [productTableId, refetchProducts]);
 
@@ -237,6 +246,7 @@ export function useProductsData(tables: IDynamicTable[]): UseProductsDataReturn 
         refetchProducts,
         refetchInventory,
         deleteProduct,
+        setProductActive: productFieldNames.has('isActive') ? setProductActive : undefined,
         categories,
         brands,
         usageTypes,
