@@ -212,6 +212,7 @@ import { resolveUnitCnpjFromUnits, resolveUnitNameFromUnits } from '../features/
 import { CollectionChargeService } from '../features/accounting/services/CollectionChargeService';
 import { ReleaseReportService } from '../features/accounting/services/ReleaseReportService';
 import { JobWatermarkRepository } from '../jobs/repositories/JobWatermarkRepository';
+import { SubledgerRedriveRepository } from '../jobs/repositories/SubledgerRedriveRepository';
 import { MercadoPagoCollectionProvider } from '../features/accounting/adapters/collection/MercadoPagoCollectionProvider';
 import { TaxAssessmentService } from '../features/accounting/services/TaxAssessmentService';
 import { PresumidoTetoService } from '../features/accounting/services/PresumidoTetoService';
@@ -3200,6 +3201,8 @@ export class ApplicationFactory {
   public getKnowledgeGraphRepository = (): IKnowledgeGraphRepository => this.repositories.knowledgeGraph;
   /** Marca d'água por job (`job_watermarks`). Job não importa `repositories/` (regra J1): pede o repositório aqui. */
   public getJobWatermarkRepository = (): JobWatermarkRepository => this.repositories.jobWatermark;
+  /** Leituras entre donos do job de re-drive do subrazão (regra J1). */
+  public getSubledgerRedriveRepository = (): SubledgerRedriveRepository => new SubledgerRedriveRepository(this.repositories.reconcilePending);
 }
 
 export function getFactory(): ApplicationFactory {
