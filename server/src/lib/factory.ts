@@ -2109,6 +2109,8 @@ export class ApplicationFactory {
       this.repositories.productFiscalProfile, // EFICIENCIA-FISCAL PR-2 item 13: avisos SEM_NCM e ICMS_ST_NAO_CONFERIDA
       this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
       this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
+      this.repositories.journalEntry, // CICLO-FISCAL item 17b: as provisões vivas da competência
+      this.repositories.accountingPeriod, // CICLO-FISCAL item 17b: o 1º período aberto, para o ajuste
     );
     const ibsCbsAssessmentService = new IbsCbsAssessmentService(
       this.repositories.consumptionTaxAssessment,

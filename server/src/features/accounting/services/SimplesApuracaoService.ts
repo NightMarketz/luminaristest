@@ -9,10 +9,19 @@
  *              C Simples a recolher pelo valor OFICIAL (F-SN-10 → a); gate de período dentro do postEntry
  *              teste: simplesApuracao.integration.test.ts › "item 21: provisão pelo valor oficial; substituição estorna a anterior — 1 provisão viva"
  *              teste: simplesApuracao.integration.test.ts › "item 21: sem contas no perfil ⇒ o DAS fica registrado, provisão pendente"
- *   commit 2 — subrazão: CAS provisaoEntryId `where null`
+ *              CICLO-FISCAL item 17b: antes do DAS, a rotina lança a estimada ('simples.das.provision.estimate',
+ *              sourceId=<ocorrência>:v<n>); a prévia mudou ⇒ estorna a v<n> e lança a v<n+1>
+ *              teste: simplesProvisaoEstimada.integration.test.ts › "a prévia mudou antes do DAS: a v1 é estornada e a v2 fica viva"
+ *              o DAS chegou: competência aberta ⇒ estorna a estimada e lança a oficial; fechada ⇒ a estimada fica e só a
+ *              diferença vai ao 1º período aberto ('simples.das.provision.adjust', sourceId=<id da apuração>)
+ *              teste: simplesProvisaoEstimada.integration.test.ts › "DAS com a competência aberta: a estimada é estornada e só a oficial fica viva"
+ *              teste: simplesProvisaoEstimada.integration.test.ts › "DAS com a competência fechada: a estimada fica e a diferença, com sinal, vai ao 1º período aberto"
+ *   commit 2 — subrazão: CAS provisaoEntryId `where null` (a oficial, o ajuste ou, sem diferença, a própria estimada)
  *              teste: simplesApuracao.integration.test.ts › "item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova"
- *   reconcile — repetir o PUT com o mesmo número e valor não cria linha: só completa a provisão (idempotente pela fonte)
+ *   reconcile — repetir o PUT com o mesmo número e valor não cria linha: só completa a provisão (idempotente pela fonte); com
+ *              a família SIMPLES ligada, a passada seguinte da rotina também a completa
  *              teste: simplesApuracao.integration.test.ts › "item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova"
+ *              teste: simplesProvisaoEstimada.integration.test.ts › "queda entre dois commits: a passada seguinte completa sem duplicar"
  *   fora da tx — o registro (supersede + linha nova + auditoria) commita ANTES, num runTransaction próprio, com o gate
  *              re-checado dentro dele (as receitas mensais relidas na tx têm de ser as do cálculo); falha da provisão não o
  *              desfaz
@@ -29,7 +38,7 @@ import { apurar, apurarSimei, janelaRbt12, type ApuracaoInput, type ApuracaoSime
 import { normalizeNcm } from '../models/pisCofinsMonofasicoNcm';
 import type { IProductFiscalProfileRepository } from '../repositories/IProductFiscalProfileRepository';
 import { espelhoPgdas, type EspelhoAtividade } from '../models/simplesEspelho';
-import { monthBounds } from '../models/dates';
+import { monthBounds, scopeToday } from '../models/dates';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -44,6 +53,9 @@ import type { ISimplesApuracaoRepository } from '../repositories/ISimplesApuraca
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
 import type { IPartnerRepository } from '../repositories/IPartnerRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
+import type { IAccountingPeriodRepository } from '../repositories/IAccountingPeriodRepository';
+import type { IJournalEntryRepository, JournalEntryWithPostings } from '../repositories/IJournalEntryRepository';
+import type { PostEntryInput } from '../dtos/PostingDto';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { OutraParticipacao } from '../dtos/PartnerDto';
 import { alertasDeParceria, type ContratoParceria, type SocioComParticipacoes } from '../models/taxOptimizationAlertas';
@@ -64,6 +76,9 @@ import { SOURCE_TYPE_SIMPLES_DAS, type DocumentoRef } from '../dtos/SourceDocume
 import type { SourceDocumentUploadService } from './SourceDocumentUploadService';
 
 export const SIMPLES_DAS_PROVISION_SOURCE_TYPE = 'simples.das.provision';
+/** CICLO-FISCAL item 17b: a estimada da rotina e, com a competência já fechada no registro do DAS, a diferença até ele. */
+export const SIMPLES_DAS_ESTIMATE_SOURCE_TYPE = 'simples.das.provision.estimate';
+export const SIMPLES_DAS_ADJUST_SOURCE_TYPE = 'simples.das.provision.adjust';
 /** BRIEF item 24: SIMPLES_DAS_REGISTRADO / SIMPLES_DAS_SUBSTITUIDO, no padrão de nome da allowlist. */
 export const SIMPLES_DAS_REGISTRADO = 'tax.simples_das.registrado';
 export const SIMPLES_DAS_SUBSTITUIDO = 'tax.simples_das.substituido';
@@ -163,6 +178,15 @@ const meses = (de: string, ate: string): string[] => {
   return out;
 };
 const fimDoMes = (comp: string): string => monthBounds(Number(comp.slice(0, 4)), Number(comp.slice(5, 7))).to.toISOString().slice(0, 10);
+
+const viva = (e: JournalEntryWithPostings): boolean => e.reversedById === null;
+const valorDe = (e: JournalEntryWithPostings): bigint => e.postings.reduce((soma, p) => soma + p.debitCents, 0n);
+const mesAno = (comp: string): string => `${comp.slice(5, 7)}/${comp.slice(0, 4)}`;
+
+interface ContasDaProvisao {
+  deducao: string;
+  recolher: string;
+}
 
 /** Receita mensal (centavos) que o cálculo usou, por competência — a impressão digital do gate dentro da tx. */
 type Receitas = Map<string, bigint>;
@@ -338,7 +362,7 @@ export class SimplesApuracaoService {
     private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope' | 'findManyByOwner'>,
     private readonly accountRepo: Pick<IAccountRepository, 'findById'>,
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
-    private readonly postingService: Pick<PostingService, 'postEntry' | 'reverseEntry' | 'findEntryBySource'>,
+    private readonly postingService: Pick<PostingService, 'postEntry' | 'reverseEntry' | 'validateEntry'>,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
     private readonly fiscalDocumentRepo: Pick<IFiscalDocumentRepository, 'somaNfseAutorizadaNaCompetencia'>,
@@ -355,6 +379,9 @@ export class SimplesApuracaoService {
     private readonly partnerRepo: Pick<IPartnerRepository, 'list'>,
     /** L-20261121-200757-976c: outra unidade da PJ com movimento na janela ⇒ 400, como o IRPJ (`TaxAssessmentService`). */
     private readonly postingRepo: Pick<IPostingRepository, 'unitIdsWithMovement'>,
+    /** CICLO-FISCAL item 17b: as provisões que o razão já tem na competência, e o período que recebe a próxima. */
+    private readonly journalRepo: Pick<IJournalEntryRepository, 'findManyBySource' | 'findById'>,
+    private readonly periodRepo: Pick<IAccountingPeriodRepository, 'findByYearMonth' | 'findFirstOpenFrom'>,
   ) {}
 
   /** EFICIENCIA-FISCAL PR-2 (item 13): NCM e CSOSN dos produtos das linhas de revenda do PA. */
@@ -435,7 +462,7 @@ export class SimplesApuracaoService {
     if (vigente && vigente.numeroDocumento === input.numeroDocumento && vigente.valorOficialCents === BigInt(input.valorCents)) {
       // F-SD-8 (a): o ramo idempotente aceita o documento e grava se mudou (ausente/null = mantém o atual).
       if (sourceDocumentId && sourceDocumentId !== vigente.sourceDocumentId) await this.anexarDocumento(scope, vigente, sourceDocumentId);
-      await this.provisionar(scope, vigente, null);
+      await this.provisionar(scope, competencia);
       return responder();
     }
     const bloqueio = m.alertas.filter((a) => BLOQUEANTES.includes(a.codigo));
@@ -444,7 +471,7 @@ export class SimplesApuracaoService {
     }
     const valorOficial = BigInt(input.valorCents);
     const total = BigInt(m.calculada.totalCalculadoCents);
-    const { nova, anterior } = await this.repo.runTransaction(async (tx) => {
+    await this.repo.runTransaction(async (tx) => {
       // Item 20 — gate autoritativo DENTRO da tx: TODAS as entradas relidas aqui têm de ser as que o cálculo usou
       // (review do PR-3, achados 3–4: só os totais mensais deixavam passar segregação, contrato, folha e o PA vazio).
       const releitura = mei ? await this.montarMei(scope, competencia, tx) : await this.montar(scope, competencia, tx);
@@ -487,9 +514,8 @@ export class SimplesApuracaoService {
           ...(atual ? { supersedesId: atual.id } : {}),
         },
       });
-      return { nova: row, anterior: atual };
     });
-    await this.provisionar(scope, nova, anterior);
+    await this.provisionar(scope, competencia);
     return responder();
   }
 
@@ -1276,53 +1302,166 @@ export class SimplesApuracaoService {
     };
   }
 
-  // ---- item 21: provisão ----
+  // ---- item 21 e CICLO-FISCAL item 17b: provisão ----
 
-  private async provisionar(scope: AccountingScope, nova: SimplesApuracao, anterior: SimplesApuracao | null): Promise<void> {
+  /** Completa a provisão do DAS registrado; o que a impede não desfaz o registro (`provisaoPendente`). */
+  private async provisionar(scope: AccountingScope, competencia: string): Promise<void> {
     try {
-      // Review do PR-3 (achado 2): estorna a provisão viva de TODA substituída da competência — não só a `anterior` —,
-      // antes de postar: o reconcile (anterior = null) também conserta um estorno que falhou. Nunca 2 vivas.
-      const substituidas = await this.repo.findSubstituidas(scope, nova.competencia);
-      for (const sub of anterior && !substituidas.some((x) => x.id === anterior.id) ? [...substituidas, anterior] : substituidas) await this.estornarProvisao(scope, sub);
-      if (nova.provisaoEntryId) return;
-      let entry = await this.postingService.findEntryBySource(scope, SIMPLES_DAS_PROVISION_SOURCE_TYPE, nova.id);
-      if (!entry) {
-        const fp = await this.fiscalProfileRepo.findByScope(scope);
-        const deducao = await this.conta(scope, fp?.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita');
-        const recolher = await this.conta(scope, fp?.simplesRecolherAccountId, 'Simples Nacional a recolher');
-        const valor = Number(nova.valorOficialCents);
-        entry = await this.postingService.postEntry(scope, {
-          unitId: scope.unitId,
-          date: fimDoMes(nova.competencia),
-          description: `Provisão do DAS do Simples Nacional — ${nova.competencia} (DAS ${nova.numeroDocumento}, apuração ${nova.id})`,
-          sourceType: SIMPLES_DAS_PROVISION_SOURCE_TYPE,
-          automaticWriter: true,
-          sourceId: nova.id,
-          lines: [
-            { accountCode: deducao, debitCents: valor, creditCents: 0 },
-            { accountCode: recolher, debitCents: 0, creditCents: valor },
-          ],
-        });
-      }
-      await this.repo.setProvisaoEntryId(scope, nova.id, entry.id);
+      await this.acertarProvisao(scope, competencia);
     } catch (error) {
       logger.warn('Simples: provisão pendente (o DAS fica registrado; repita o PUT com o mesmo DAS para completar)', {
-        apuracaoId: nova.id,
+        competencia,
         motivo: error instanceof Error ? error.message : String(error),
       });
     }
   }
 
-  private async estornarProvisao(scope: AccountingScope, row: SimplesApuracao): Promise<void> {
-    const entry = await this.postingService.findEntryBySource(scope, SIMPLES_DAS_PROVISION_SOURCE_TYPE, row.id);
-    if (!entry || entry.reversedById || entry.status !== 'Posted') return;
-    await this.postingService.reverseEntry(scope, {
+  /** CICLO-FISCAL item 17b — a rotina completa a provisão do DAS já registrado; aqui o que a impede sobe como erro. */
+  async reconcileProvisaoPeloSistema(scope: AccountingScope, competencia: string): Promise<void> {
+    await this.acertarProvisao(scope, competencia);
+  }
+
+  /**
+   * CICLO-FISCAL item 17b (F-CF-5 b, F-CF-5a a) — a provisão estimada da competência, pelo valor calculado da prévia, uma viva por
+   * vez. Só a rotina chama. Estornada à mão, não volta: quem decide aí é a pessoa.
+   */
+  async provisionarEstimativaPeloSistema(scope: AccountingScope, ocorrenciaId: string, competencia: string, valorCents: bigint): Promise<void> {
+    if (await this.repo.findConfirmada(scope, competencia)) return this.acertarProvisao(scope, competencia);
+    const fim = fimDoMes(competencia);
+    const estimadas = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, { date: new Date(fim) });
+    const atual = estimadas.find(viva);
+    if (atual ? valorDe(atual) === valorCents || !(await this.aberta(scope, competencia)) : valorCents === 0n) return;
+    if (!atual && estimadas.length > 0) {
+      const estorno = await this.journalRepo.findById(scope, estimadas[estimadas.length - 1].reversedById!);
+      if (estorno?.createdById !== scope.actorUserId) throw new ValidationError(`A provisão estimada de ${mesAno(competencia)} foi estornada à mão: a rotina não lança outra.`);
+    }
+    const versao = 1 + Math.max(0, ...estimadas.map((e) => e.sourceId!.split(':v')).filter(([id]) => id === ocorrenciaId).map(([, n]) => Number(n)));
+    const nova =
+      valorCents === 0n
+        ? null
+        : this.lancamento(scope, await this.contasDaProvisao(scope), valorCents, {
+            date: fim,
+            description: `Provisão estimada do DAS do Simples Nacional — ${competencia} (valor calculado, à espera do DAS)`,
+            sourceType: SIMPLES_DAS_ESTIMATE_SOURCE_TYPE,
+            sourceId: `${ocorrenciaId}:v${versao}`,
+          });
+    if (nova) await this.postingService.validateEntry(scope, nova);
+    if (atual) await this.estornar(scope, [atual], `o valor calculado de ${competencia} mudou`);
+    if (nova) await this.postingService.postEntry(scope, nova);
+    // Quem lança depois confere: um DAS registrado no meio não viu esta estimada.
+    await this.acertarProvisao(scope, competencia);
+  }
+
+  /** Leva a provisão ao valor do DAS vigente; outro DAS registrado no meio ⇒ de novo, pelo dele. Repetir não duplica. */
+  private async acertarProvisao(scope: AccountingScope, competencia: string): Promise<void> {
+    let acertado: string | null = null;
+    for (;;) {
+      const das = await this.repo.findConfirmada(scope, competencia);
+      if (!das || das.id === acertado) return;
+      await this.acertarPeloDas(scope, das);
+      acertado = das.id;
+    }
+  }
+
+  /**
+   * Pelo que o razão já tem. Competência aberta ⇒ só a oficial fica viva. Fechada com a estimada viva ⇒ ela fica, e a diferença vai
+   * ao 1º período aberto (F-CF-5b a; mudança de estimativa, NBC TG 23 itens 34, 36 e 38). Fechada sem estimada ⇒ pendente até
+   * reabrir. O que entra é conferido antes de qualquer estorno.
+   */
+  private async acertarPeloDas(scope: AccountingScope, das: SimplesApuracao): Promise<void> {
+    const fim = fimDoMes(das.competencia);
+    const sourceIds = [das.id, ...(await this.repo.findSubstituidas(scope, das.competencia)).map((s) => s.id)];
+    const estimadas = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, { date: new Date(fim) });
+    const oficiais = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_PROVISION_SOURCE_TYPE, { sourceIds });
+    const ajustes = await this.journalRepo.findManyBySource(scope, SIMPLES_DAS_ADJUST_SOURCE_TYPE, { sourceIds });
+    const oficial = oficiais.find((e) => e.sourceId === das.id);
+    const ajuste = ajustes.find((e) => e.sourceId === das.id);
+    const motivo = `a apuração do Simples ${das.id} a substitui`;
+    // O vínculo aponta para a estimada ou o ajuste: já acertado com a competência fechada, e reabri-la não muda o total. Só pode
+    // sobrar o ajuste de outro DAS, registrado ao mesmo tempo.
+    if (das.provisaoEntryId && !oficial) return this.estornar(scope, ajustes.filter((e) => viva(e) && e !== ajuste), motivo);
+
+    const estimada = estimadas.find(viva);
+    const daCompetencia = [...estimadas, ...oficiais].filter(viva);
+    const pelaOficial = !estimada || !!oficial || (await this.aberta(scope, das.competencia));
+    const diferenca = das.valorOficialCents - daCompetencia.reduce((soma, e) => soma + valorDe(e), 0n);
+    const pronto = pelaOficial ? oficial : (ajuste ?? (diferenca === 0n ? estimada : undefined));
+    const citacao = `(DAS ${das.numeroDocumento}, apuração ${das.id})`;
+    let nova: PostEntryInput | null = null;
+    if (!pronto && pelaOficial) {
+      nova = this.lancamento(scope, await this.contasDaProvisao(scope), das.valorOficialCents, {
+        date: fim,
+        description: `Provisão do DAS do Simples Nacional — ${das.competencia} ${citacao}`,
+        sourceType: SIMPLES_DAS_PROVISION_SOURCE_TYPE,
+        sourceId: das.id,
+      });
+    } else if (!pronto) {
+      nova = this.lancamento(scope, await this.contasDe(scope, estimada!), diferenca, {
+        date: await this.diaAberto(scope, fim),
+        description: `Ajuste da provisão estimada do DAS do Simples Nacional da competência ${das.competencia} ao valor oficial ${citacao}`,
+        sourceType: SIMPLES_DAS_ADJUST_SOURCE_TYPE,
+        sourceId: das.id,
+      });
+    }
+    if (nova) await this.postingService.validateEntry(scope, nova);
+    const sobras = pelaOficial ? [...daCompetencia, ...ajustes.filter(viva)].filter((e) => e !== oficial) : ajustes.filter((e) => viva(e) && e !== ajuste);
+    await this.estornar(scope, sobras, motivo);
+    const entry = pronto ?? (await this.postingService.postEntry(scope, nova!));
+    if (!das.provisaoEntryId) await this.repo.setProvisaoEntryId(scope, das.id, entry.id);
+  }
+
+  /** Cada um no próprio dia ou, se o período dele fechou, no 1º aberto; sem onde estornar um deles, não estorna nenhum. */
+  private async estornar(scope: AccountingScope, entries: readonly JournalEntryWithPostings[], reason: string): Promise<void> {
+    const dias: string[] = [];
+    for (const e of entries) dias.push(await this.diaAberto(scope, e.date.toISOString().slice(0, 10)));
+    for (const [i, e] of entries.entries()) {
+      await this.postingService.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: e.id, reversalPostingDate: dias[i], reason, automaticWriter: true });
+    }
+  }
+
+  private async aberta(scope: AccountingScope, competencia: string): Promise<boolean> {
+    return (await this.periodRepo.findByYearMonth(scope, Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7))))?.status === 'OPEN';
+  }
+
+  /** `dia`, se o período dele está aberto; senão hoje, dentro do 1º período aberto depois dele. */
+  private async diaAberto(scope: AccountingScope, dia: string): Promise<string> {
+    const periodo = await this.periodRepo.findFirstOpenFrom(scope, Number(dia.slice(0, 4)), Number(dia.slice(5, 7)));
+    if (!periodo) throw new ValidationError(`Nenhum período contábil aberto a partir de ${mesAno(dia)} para acertar a provisão do DAS: abra um.`);
+    const mes = `${periodo.year}-${String(periodo.month).padStart(2, '0')}`;
+    if (dia.startsWith(mes)) return dia;
+    const hoje = scopeToday(scope);
+    return hoje.startsWith(mes) ? hoje : hoje < mes ? `${mes}-01` : fimDoMes(mes);
+  }
+
+  private async contasDaProvisao(scope: AccountingScope): Promise<ContasDaProvisao> {
+    const fp = await this.fiscalProfileRepo.findByScope(scope);
+    return {
+      deducao: await this.conta(scope, fp?.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita'),
+      recolher: await this.conta(scope, fp?.simplesRecolherAccountId, 'Simples Nacional a recolher'),
+    };
+  }
+
+  /** As contas em que a estimada está: o ajuste fecha nelas, mesmo que o perfil tenha mudado. */
+  private async contasDe(scope: AccountingScope, estimada: JournalEntryWithPostings): Promise<ContasDaProvisao> {
+    return {
+      deducao: await this.conta(scope, estimada.postings.find((p) => p.debitCents > 0n)?.accountId, 'dedução da provisão estimada'),
+      recolher: await this.conta(scope, estimada.postings.find((p) => p.creditCents > 0n)?.accountId, 'Simples a recolher da provisão estimada'),
+    };
+  }
+
+  /** D dedução da receita / C Simples a recolher; valor negativo inverte os lados. */
+  private lancamento(scope: AccountingScope, { deducao, recolher }: ContasDaProvisao, valorCents: bigint, dados: Pick<PostEntryInput, 'date' | 'description' | 'sourceType' | 'sourceId'>): PostEntryInput {
+    const [debito, credito] = valorCents > 0n ? [deducao, recolher] : [recolher, deducao];
+    const valor = Math.abs(Number(valorCents));
+    return {
       unitId: scope.unitId,
-      lancamentoId: entry.id,
-      reversalPostingDate: fimDoMes(row.competencia),
-      reason: `apuração do Simples ${row.id} substituída`,
+      ...dados,
       automaticWriter: true,
-    });
+      lines: [
+        { accountCode: debito, debitCents: valor, creditCents: 0 },
+        { accountCode: credito, debitCents: 0, creditCents: valor },
+      ],
+    };
   }
 
   private async conta(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {

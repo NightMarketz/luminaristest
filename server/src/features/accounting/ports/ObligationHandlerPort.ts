@@ -16,6 +16,8 @@ export interface PreviewOutcome {
 export interface OwnRecord {
   sourceType: string;
   sourceId: string;
+  /** Falta a provisão deste registro; ausente = ele não tem provisão. */
+  provisionPending?: boolean;
 }
 
 /** CICLO-FISCAL PR-2 (item 14) — quem sabe dizer se a obrigação já está registrada no sistema. */
@@ -87,6 +89,10 @@ export interface ObligationHandlerPort extends ObligationRecordPort {
   parseInput?(raw: unknown, occurrence: OccurrenceRef): Record<string, unknown>;
   /** Ausente = nada da família se confirma pela rotina. */
   readonly confirmation?: ObligationConfirmationPort;
+  /** PR-2 item 17b — até o registro próprio chegar, uma provisão estimada só, pelo valor desta prévia. Repetir não duplica. */
+  provisionEstimate?(scope: AccountingScope, occurrence: OccurrenceRef, preview: OccurrencePreview): Promise<void>;
+  /** PR-2 item 17b — com o registro próprio feito, deixa a provisão no valor dele. Repetir não duplica. */
+  settleProvision?(scope: AccountingScope, occurrence: OccurrenceRef): Promise<void>;
   /** Erro nomeado do serviço dono → pré-requisito; `null` = não é pré-requisito, e o erro sobe como falha da PJ. */
   toPrerequisite(error: unknown): Prerequisite | null;
 }

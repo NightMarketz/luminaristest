@@ -5,7 +5,7 @@ import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import type { AccountingScope } from '../models/AccountingScope';
-import { autoConfirmBlock, autoConfirmReach, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
+import { autoConfirmBlock, autoConfirmReach, canProvisionEstimate, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
 import { scopeDay, scopeToday } from '../models/dates';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -95,16 +95,24 @@ interface Review {
   outdated?: boolean;
 }
 
+/** `notice` = o que a pessoa lê se a provisão não saiu; `failure` = o erro que o serviço dono não previu. */
+interface ProvisionAttempt {
+  notice: string | null;
+  failure: unknown;
+}
+
 type Outcome = Omit<PreviewOutcome, 'preview'> & { preview: PreviewOutcome['preview'] | null };
 
 /** O dia da plataforma, o mesmo de todo escopo contábil. */
 const PLATFORM_CLOCK: Pick<AccountingScope, 'timeZone'> = { timeZone: 'America/Sao_Paulo' };
 /** Os estados que a rotina reavalia pela prévia. A confirmada (`sourceId`) ela confere pela apuração. */
 const REEVALUATED: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'AWAITING_HUMAN'];
-/** Os estados de que a rotina confirma. Lista do que pode: estado novo (a provisória do item 17b) fica de fora até alguém o pôr aqui. */
+/** Os estados de que a rotina confirma. Lista do que pode: estado novo fica de fora até alguém o pôr aqui. */
 const CONFIRMABLE: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'CONFIRMED'];
 /** A que uma pessoa marcou como paga ou entregue (a concluída pelo registro próprio não tem `markedById`). */
 const isMarked = (row: TaxObligationOccurrence): boolean => row.state === 'COMPLETED' && row.markedById !== null;
+const PROVISION_NEEDS_OPEN_PERIOD = 'Reabra o período para lançar a provisão.';
+const NOTHING_TO_PROVISION: ProvisionAttempt = { notice: null, failure: null };
 const reevaluated = (row: TaxObligationOccurrence): boolean => row.sourceId === null && REEVALUATED.includes(row.state);
 
 /**
@@ -114,7 +122,8 @@ const reevaluated = (row: TaxObligationOccurrence): boolean => row.sourceId === 
  * (ADR-DOMAIN-MOTOR-rejected §3): lista de tratadores e ordem são fixas no código.
  *
  * atomicUntil: a ocorrência acompanha a apuração, nunca o contrário; nenhum `postEntry` aqui, só pelos serviços donos.
- *   commit 1 — razão: é do serviço dono (`ObligationConfirmationPort.confirm`/`reconfirm`), com o cabeçalho dele;
+ *   commit 1 — razão: é do serviço dono (`ObligationConfirmationPort.confirm`/`reconfirm`, `provisionEstimate`), com o
+ *              cabeçalho dele;
  *   commit 2 — a ocorrência passa a `CONFIRMED` e aponta para a apuração, com controle de versão;
  *   reconcile — a passada seguinte: acha a apuração viva e a adota sem confirmar de novo, e completa a provisão que faltou;
  *   fora da tx — a prévia e a elegibilidade (`autoConfirmBlock`); o serviço dono confere o valor dentro da tx dele.
@@ -239,12 +248,26 @@ export class ComplianceCycleService {
     return (await this.views(scope, [await this.find(scope, id)]))[0];
   }
 
-  /** `true` = o registro próprio existe e a ocorrência foi concluída. */
-  private async deriveFromRecord(port: ObligationRecordPort, ownerUserId: string, row: TaxObligationOccurrence, summary: ComplianceCycleSummary): Promise<boolean> {
-    const record = await port.ownRecordState?.(ownerUserId, row);
-    if (!record) return false;
-    await this.deps.repo.runTransaction((tx) => this.move(ownerUserId, row, 'COMPLETED', { ...record, prerequisites: [], notice: null, lastRunAt: new Date() }, tx));
-    summary.completed += 1;
+  /**
+   * `true` = o registro próprio existe e a ocorrência está concluída. `settle` = acerta a provisão por ele antes e devolve o que
+   * faltou, que fica no aviso até completar; a já concluída só volta aqui por isso. A provisão nunca segura a conclusão.
+   */
+  private async deriveFromRecord(port: ObligationRecordPort, ownerUserId: string, row: TaxObligationOccurrence, summary: ComplianceCycleSummary, settle?: () => Promise<ProvisionAttempt>): Promise<boolean> {
+    const found = await port.ownRecordState?.(ownerUserId, row);
+    if (!found) return false;
+    const { provisionPending, ...record } = found;
+    const done = row.state === 'COMPLETED';
+    const { notice, failure } = settle && (!done || provisionPending || row.notice !== null) ? await settle() : NOTHING_TO_PROVISION;
+    if (done && notice === row.notice && record.sourceId === row.sourceId) {
+      if (failure) throw failure;
+      summary.unchanged += 1;
+      return true;
+    }
+    const data: OccurrenceTransitionData = { ...record, prerequisites: [], notice, lastRunAt: new Date() };
+    if (done) await this.deps.repo.refresh(ownerUserId, row, data);
+    else await this.deps.repo.runTransaction((tx) => this.move(ownerUserId, row, 'COMPLETED', data, tx));
+    if (!done) summary.completed += 1;
+    if (failure) throw failure;
     return true;
   }
 
@@ -273,15 +296,32 @@ export class ComplianceCycleService {
     return rows.map((row) => toView(row, today, businessDaysTo(row.dueDate)));
   }
 
-  /** A rotina só olha a ocorrência cujo período já acabou: a que ainda é dela ou, com quem confirme, a confirmada e a marcada. */
+  /**
+   * A rotina só olha a ocorrência cujo período já acabou: a que ainda é dela, a confirmada e a marcada (com quem confirme) e a
+   * concluída pelo registro próprio cuja provisão ela completa.
+   */
   private isDue(row: TaxObligationOccurrence, today: string, handler?: ObligationHandlerPort): boolean {
-    return (reevaluated(row) || (!!handler?.confirmation && (row.state === 'CONFIRMED' || isMarked(row)))) && this.deps.calendar.periodBounds(row.period).end < today;
+    const followed = (!!handler?.confirmation && (row.state === 'CONFIRMED' || isMarked(row))) || (!!handler?.settleProvision && row.state === 'COMPLETED' && !isMarked(row));
+    return (reevaluated(row) || followed) && this.deps.calendar.periodBounds(row.period).end < today;
   }
 
   /** O que a rotina faz com uma ocorrência — o mesmo que o reprocessamento pedido por uma pessoa. */
-  private async run(handler: ObligationHandlerPort, ownerUserId: string, unitId: string | null, row: TaxObligationOccurrence, hasProfile: boolean, summary: ComplianceCycleSummary): Promise<void> {
-    if (await this.deriveFromRecord(handler, ownerUserId, row, summary)) return;
-    await this.settle(ownerUserId, row, unitId, await this.evaluate(handler, ownerUserId, unitId, row, hasProfile), summary);
+  private async run(handler: ObligationHandlerPort, ownerUserId: string, unitId: string | null, row: TaxObligationOccurrence, year: FiscalYear, today: string, summary: ComplianceCycleSummary): Promise<void> {
+    const reach = { today, enabledSince: year.enabledSince[handler.family] ?? null, cutoffDay: year.cutoffOf(row.period) };
+    // Item 17b: a provisão desta obrigação só é da rotina com a família ligada, e no alcance dela.
+    const scope = unitId && !autoConfirmReach({ ...reach, confirmedByPersonOn: null, confirmedByRoutine: false }) ? platformScope(ownerUserId, unitId) : null;
+    if (row.state === 'COMPLETED' && !scope) return;
+    const settle = scope && handler.settleProvision ? () => this.tryProvision(PROVISION_NEEDS_OPEN_PERIOD, () => handler.settleProvision!(scope, row)) : undefined;
+    if ((await this.deriveFromRecord(handler, ownerUserId, row, summary, settle)) || row.state === 'COMPLETED') return;
+    const outcome = await this.evaluate(handler, ownerUserId, unitId, row, year.hasProfile);
+    const { preview } = outcome;
+    const facts = { ...reach, prerequisites: outcome.prerequisites.map((p) => p.detail), blockingNotices: (preview?.notices ?? []).filter((n) => n.blocking).map((n) => n.detail) };
+    const estimates = scope && preview && handler.provisionEstimate && canProvisionEstimate(facts);
+    const { notice, failure } = estimates
+      ? await this.tryProvision('Sem provisão estimada: o período está fechado.', () => handler.provisionEstimate!(scope, row, preview))
+      : NOTHING_TO_PROVISION;
+    await this.settle(ownerUserId, row, unitId, notice ? { ...outcome, humanStep: [outcome.humanStep, notice].filter(Boolean).join(' ') } : outcome, summary);
+    if (failure) throw failure;
   }
 
   /** As famílias que a política de confirmação automática pode listar: as que a rotina calcula. */
@@ -345,7 +385,7 @@ export class ComplianceCycleService {
         let redone = false;
         ok =
           (await attempt({ ownerUserId, fiscalYear: year.fiscalYear, family: handler.family, obligation: lane.join(', '), period }, async () => {
-            if (!handler.confirmation) return this.run(handler, ownerUserId, unitId, rows[0], year.hasProfile, summary);
+            if (!handler.confirmation) return this.run(handler, ownerUserId, unitId, rows[0], year, today, summary);
             const chain = handler.confirmation.chain === 'YEAR' ? groups.filter((g) => g.year === year) : groups;
             redone = await this.runGroup({ handler, port: handler.confirmation, ownerUserId, today, group, chain, marked, size: lane.length, unitId, summary, only: only?.id });
           })) && ok;
@@ -557,14 +597,28 @@ export class ComplianceCycleService {
 
   private async completeProvision(port: ObligationConfirmationPort, ownerUserId: string, assessment: ConfirmedAssessment): Promise<string | null> {
     if (!assessment.provisionPending) return null;
+    return this.provisionNotice(PROVISION_NEEDS_OPEN_PERIOD, () => port.provision(platformScope(ownerUserId, assessment.unitId), assessment));
+  }
+
+  /** Chama o serviço dono para provisionar. O que ele previu que a impede volta em texto (`closed` = período fechado); o resto sobe. */
+  private async provisionNotice(closed: string, provision: () => Promise<void>): Promise<string | null> {
     try {
-      await port.provision(platformScope(ownerUserId, assessment.unitId), assessment);
+      await provision();
       return null;
     } catch (error) {
-      if (error instanceof AccountingPeriodNotOpenError) return 'Reabra o período para lançar a provisão.';
+      if (error instanceof AccountingPeriodNotOpenError) return closed;
       const why = foreseen(error);
       if (why === null) throw error;
       return `Provisão pendente: ${why}`;
+    }
+  }
+
+  /** O mesmo, para quem ainda tem de gravar a ocorrência antes de o erro não previsto subir. */
+  private async tryProvision(closed: string, provision: () => Promise<void>): Promise<ProvisionAttempt> {
+    try {
+      return { notice: await this.provisionNotice(closed, provision), failure: null };
+    } catch (failure) {
+      return { notice: 'Provisão pendente: a rotina tenta de novo na próxima passada.', failure };
     }
   }
 

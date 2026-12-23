@@ -65,6 +65,14 @@ export class JournalEntryRepository implements IJournalEntryRepository {
     });
   }
 
+  public async findManyBySource(scope: AccountingScope, sourceType: string, filter: { date: Date } | { sourceIds: readonly string[] }): Promise<JournalEntryWithPostings[]> {
+    return prisma.journalEntry.findMany({
+      where: { ...accountingScopeWhere(scope), sourceType, ...('date' in filter ? { date: filter.date } : { sourceId: { in: [...filter.sourceIds] } }) },
+      include: { postings: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
   public async findSourceIdsInWindow(
     scope: AccountingScope,
     sourceType: string,

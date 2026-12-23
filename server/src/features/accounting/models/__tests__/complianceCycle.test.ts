@@ -1,4 +1,4 @@
-import { assertTransition, autoConfirmBlock, dueStatusOf, NOTICE_BUSINESS_DAYS, OCCURRENCE_STATES, OCCURRENCE_TRANSITIONS, type AutoConfirmFacts } from '../complianceCycle';
+import { assertTransition, autoConfirmBlock, canProvisionEstimate, dueStatusOf, NOTICE_BUSINESS_DAYS, OCCURRENCE_STATES, OCCURRENCE_TRANSITIONS, type AutoConfirmFacts } from '../complianceCycle';
 
 describe('complianceCycle (CICLO-FISCAL PR-0, BRIEF §7)', () => {
   it('cada par de estados: a transição da tabela passa, a fora dela é 409 com o código nomeado', () => {
@@ -73,5 +73,21 @@ describe('autoConfirmBlock (PR-2 item 17; F-CF-3 e F-CF-6)', () => {
     expect(autoConfirmBlock({ ...pode, enabledSince: '2026-12-07', confirmedByRoutine: true })).toBeNull();
     expect(autoConfirmBlock({ ...pode, confirmedByPersonOn: '2026-11-21' })).toBeNull();
     expect(autoConfirmBlock({ ...pode, enabledSince: null, confirmedByRoutine: true })).toEqual({ outOfReach: true, reason: null });
+  });
+});
+
+describe('canProvisionEstimate (PR-2 item 17b)', () => {
+  const pode = { today: '2026-12-07', enabledSince: '2026-11-20', cutoffDay: '2026-12-07', prerequisites: [], blockingNotices: [] };
+
+  it.each<[string, Partial<Parameters<typeof canProvisionEstimate>[0]>, boolean]>([
+    ['com tudo certo, no dia de corte', {}, true],
+    ['depois dele', { today: '2026-12-20' }, true],
+    ['véspera do corte', { today: '2026-12-06' }, false],
+    ['família desligada', { enabledSince: null }, false],
+    ['corte no próprio dia em que foi ligada', { enabledSince: '2026-12-07' }, false],
+    ['pré-requisito', { prerequisites: ['Falta X.'] }, false],
+    ['aviso que trava', { blockingNotices: ['Faltam meses.'] }, false],
+  ])('%s', (_caso, fato, esperado) => {
+    expect(canProvisionEstimate({ ...pode, ...fato })).toBe(esperado);
   });
 });

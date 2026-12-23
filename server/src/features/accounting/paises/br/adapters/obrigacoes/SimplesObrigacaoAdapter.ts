@@ -1,4 +1,5 @@
 import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import type { ISimplesApuracaoRepository } from '../../../../repositories/ISimplesApuracaoRepository';
 import { BLOQUEANTES, type SimplesApuracaoService } from '../../../../services/SimplesApuracaoService';
 import type { ObligationHandlerPort, OccurrenceRef, OwnRecord, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
@@ -6,7 +7,8 @@ import { preRequisitoDoErro } from './comum';
 
 /**
  * CICLO-FISCAL PR-1 (itens 8 e 9) — o DAS do Simples. A apuração oficial é a do PGDAS-D, que só a empresa transmite: a
- * prévia serve de espelho e a ocorrência passa a esperar o passo humano.
+ * prévia serve de espelho e a ocorrência passa a esperar o passo humano. Enquanto ele não vem, a provisão é a estimada (PR-2,
+ * item 17b; F-CF-5 b).
  */
 export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
   readonly family = 'SIMPLES';
@@ -14,7 +16,7 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
   readonly toPrerequisite = preRequisitoDoErro;
 
   constructor(
-    private readonly service: Pick<SimplesApuracaoService, 'calcularPeloSistema'>,
+    private readonly service: Pick<SimplesApuracaoService, 'calcularPeloSistema' | 'provisionarEstimativaPeloSistema' | 'reconcileProvisaoPeloSistema'>,
     private readonly repo: Pick<ISimplesApuracaoRepository, 'findUltimaConfirmadaDaPj'>,
   ) {}
 
@@ -25,7 +27,17 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
   /** O DAS registrado da competência (em qualquer unidade da PJ) é o registro próprio da ocorrência. */
   async ownRecordState(ownerUserId: string, { period }: OccurrenceRef): Promise<OwnRecord | null> {
     const registrado = await this.repo.findUltimaConfirmadaDaPj(ownerUserId, period);
-    return registrado ? { sourceType: 'simples_apuracao', sourceId: registrado.id } : null;
+    return registrado ? { sourceType: 'simples_apuracao', sourceId: registrado.id, provisionPending: registrado.provisaoEntryId === null } : null;
+  }
+
+  async provisionEstimate(scope: AccountingScope, { id, period }: OccurrenceRef, preview: OccurrencePreview): Promise<void> {
+    await this.service.provisionarEstimativaPeloSistema(scope, id, period, BigInt(preview.taxes.DAS.dueCents));
+  }
+
+  /** Na unidade em que o DAS foi registrado. */
+  async settleProvision(scope: AccountingScope, { period }: OccurrenceRef): Promise<void> {
+    const registrado = await this.repo.findUltimaConfirmadaDaPj(scope.ownerUserId, period);
+    if (registrado) await this.service.reconcileProvisaoPeloSistema({ ...scope, unitId: registrado.unitId }, period);
   }
 
   async preview(scope: AccountingScope, { period, dueDate }: OccurrenceRef): Promise<PreviewOutcome> {

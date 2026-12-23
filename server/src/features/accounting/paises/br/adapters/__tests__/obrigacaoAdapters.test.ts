@@ -128,11 +128,24 @@ it('Simples: a prévia é o espelho do DAS e o passo que falta é da pessoa; só
     receitaCents: '1000000', totalCents: '60000', parametrosSha256: SHA,
     alertas: [{ codigo: 'RBT12_INCOMPLETO', detalhe: 'faltam meses', severity: 'error' }, { codigo: 'SEM_NCM', detalhe: 'produto sem NCM', severity: 'warning' }],
   });
-  const r = await new SimplesObrigacaoAdapter({ calcularPeloSistema }, { findUltimaConfirmadaDaPj: jest.fn() }).preview(scope, ocorrencia('DAS', '2026-11'));
+  const r = await new SimplesObrigacaoAdapter({ calcularPeloSistema, provisionarEstimativaPeloSistema: jest.fn(), reconcileProvisaoPeloSistema: jest.fn() }, { findUltimaConfirmadaDaPj: jest.fn() }).preview(scope, ocorrencia('DAS', '2026-11'));
   expect(calcularPeloSistema).toHaveBeenCalledWith(scope, '2026-11');
   expect(r.humanStep).toBe('Transmita o PGDAS-D até 21/12/2026 e registre o DAS.');
   expect(r.preview.taxes).toEqual({ DAS: { baseCents: '1000000', dueCents: '60000', payableCents: '60000' } });
   expect(r.preview.notices.map((n) => [n.code, n.blocking])).toEqual([['RBT12_INCOMPLETO', true], ['SEM_NCM', false]]);
+});
+
+it('Simples, item 17b: a estimada vai pelo valor da prévia, na ocorrência dela; o acerto é na unidade do DAS registrado', async () => {
+  const provisionarEstimativaPeloSistema = jest.fn().mockResolvedValue(undefined);
+  const reconcileProvisaoPeloSistema = jest.fn().mockResolvedValue(undefined);
+  const findUltimaConfirmadaDaPj = jest.fn().mockResolvedValue({ id: 'ap-1', unitId: 'un-das', provisaoEntryId: null });
+  const adapter = new SimplesObrigacaoAdapter({ calcularPeloSistema: jest.fn(), provisionarEstimativaPeloSistema, reconcileProvisaoPeloSistema }, { findUltimaConfirmadaDaPj });
+  const oc = ocorrencia('DAS', '2026-11');
+  await adapter.provisionEstimate(scope, oc, { taxes: { DAS: { baseCents: '1', dueCents: '60000', payableCents: '60000' } }, parametersSha256: SHA, notices: [], calculatedAt: '' });
+  expect(provisionarEstimativaPeloSistema).toHaveBeenCalledWith(scope, oc.id, '2026-11', 60_000n);
+  await adapter.settleProvision(scope, oc);
+  expect(reconcileProvisaoPeloSistema).toHaveBeenCalledWith({ ...scope, unitId: 'un-das' }, '2026-11');
+  expect(await adapter.ownRecordState(scope.ownerUserId, oc)).toEqual({ sourceType: 'simples_apuracao', sourceId: 'ap-1', provisionPending: true });
 });
 
 describe('erro do serviço dono → pré-requisito', () => {
