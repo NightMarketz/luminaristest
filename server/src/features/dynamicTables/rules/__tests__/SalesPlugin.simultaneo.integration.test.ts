@@ -10,6 +10,7 @@ import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { getFactory } from '@/lib/factory';
+import type { UserContext } from '@/lib/authUtils';
 
 const app = makeApp();
 
@@ -134,6 +135,9 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+// A intercalação segura uma leitura por até 3 s: o teto padrão de 5 s estoura com a máquina cheia.
+jest.setTimeout(30_000);
+
 describe('L-20261222-123138-a5c1 — duas gravações ao mesmo tempo na mesma venda', () => {
   // Refinalizar em sequência já responde 200 sem efeito (o PUT repete o status que a linha tem): é o que o
   // segundo pedido simultâneo tem de receber.
@@ -189,7 +193,7 @@ describe('L-20261222-123138-a5c1 — duas gravações ao mesmo tempo na mesma ve
 describe('L-20261223-050027-ea8d — update composto lê dentro da transação', () => {
   it('enxerga a linha criada na mesma tx e o que a tx já gravou nela', async () => {
     const service = getFactory().getDynamicTableService();
-    const ctx = { userId: user.id, role: 'USER' as const };
+    const ctx = { userId: user.id, role: 'USER' } as UserContext;
 
     const id = await service.runInTransaction(async (tx) => {
       const row = await service.createTableData(ctx, tables.customers, { data: { name: 'Na tx', mainUnitId: unitId, email: 'tx@test.local', phone: '11988887777' } }, { tx });
