@@ -13,7 +13,7 @@
  * ```
  */
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import Link from 'next/link';
 import type { IDynamicTable } from '../../components/shared/dynamic-tables.client';
@@ -26,7 +26,9 @@ import { StandardPagination } from '../../shared/components/StandardPagination';
 // Local imports
 import { ProductFilterBar } from './ProductFilterBar';
 import { ProductsTable } from './components';
+import { CreateVariantsDialog } from './components/CreateVariantsDialog';
 import { useProductsData, useProductsLogic, useProductFormRules } from './hooks';
+import type { DynamicRecord, ProductData } from './hooks/useProductsData';
 import CategoryHeader from '../shared/components/CategoryHeader';
 import { useFilterPersistence } from '../shared/hooks/useFilterPersistence';
 
@@ -65,10 +67,19 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     hasUnits,
     deleteProduct,
     setProductActive,
+    productFieldNames,
     productRelationLookups,
   } = useProductsData(tables);
 
   const formRules = useProductFormRules(inventoryLookup);
+
+  // Variações (CP-25): só com os campos na conta e uma unidade para a trilha de auditoria.
+  const [variantSource, setVariantSource] = useState<DynamicRecord<ProductData> | null>(null);
+  const variantUnitId = productFieldNames.has('variantGroup') ? units[0]?.id : undefined;
+  const refetchCatalog = useCallback(() => {
+    refetchProducts();
+    refetchInventory();
+  }, [refetchProducts, refetchInventory]);
 
   // --- Logic Hook ---
   const {
@@ -81,6 +92,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     currentPage, setCurrentPage,
     paginatedProducts,
     filteredProducts,
+    variantGroups,
     totalPages,
     itemsPerPage,
     stats
@@ -169,6 +181,16 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
         />
       )}
 
+      {variantSource && variantUnitId && (
+        <CreateVariantsDialog
+          product={variantSource}
+          products={products}
+          unitId={variantUnitId}
+          onClose={() => setVariantSource(null)}
+          onChanged={refetchCatalog}
+        />
+      )}
+
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white dark:bg-neutral-950 transition-colors">
 
@@ -200,6 +222,8 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
                   onInventoryEdit={refetchInventory}
                   onDeleteConfirm={deleteProduct}
                   onSetActive={setProductActive}
+                  onCreateVariants={variantUnitId ? setVariantSource : undefined}
+                  variantGroups={variantGroups}
                   formRules={formRules}
                   activeSortConfig={sortConfig}
                   onSortChange={setSortConfig}
