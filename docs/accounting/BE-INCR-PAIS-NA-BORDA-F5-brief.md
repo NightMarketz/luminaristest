@@ -1,8 +1,9 @@
 # BE-INCR-PAIS-NA-BORDA-F5 — o fiscal brasileiro sai do centro da contabilidade
 
-- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F5** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 31/03/2027 (F-PBA-6 a).
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F5** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 28/12/2026 (dono, 23/12;
+  era 31/03/2027). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F5) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação dos forks do §7.
+  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (forks do §7 ratificados em 23/12).
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado por script no grafo de imports · **I** inferido · **L** localizado por busca.
 
 ```
@@ -10,15 +11,15 @@ RESUMO PARA O DONO
 O QUE MUDA:     Simples, ECF, PIS/COFINS, ISS, notas fiscais e Reinf mudam de pasta: saem do miolo da contabilidade
                 e vão para a pasta do Brasil. O cálculo não muda uma linha.
 POR QUÊ:        1. metade do código da contabilidade é regra brasileira misturada com o que vale em qualquer país;
-                2. a lista de exceções que tolera essa mistura tem de zerar até 31/12/2027;
+                2. a lista de exceções que tolera essa mistura tem de zerar até 31/12/2026;
                 3. enquanto a mistura existir, código brasileiro novo continua nascendo no lugar errado.
 VALE PARA:      209 arquivos (39 mil linhas) do servidor. Tabelas do banco, telas e rotas ficam como estão.
 COMO FICA:      antes:  contabilidade [razão + Simples + ECF + notas + ...]
                 depois: contabilidade [razão] ◄── Brasil [Simples, ECF, notas, ...]
 CUSTO E RISCO:  13 PRs: 6 preparam, 6 mudam de pasta, 1 trata o plano de contas. O risco é atrapalhar quem
                 estiver mexendo no fiscal ao mesmo tempo; cada mudança de pasta entra com a fila curta.
-VOCÊ DECIDE:    1. mudar de pasta em 6 PRs grandes e mecânicos → recomendo que sim;
-                2. tirar também o plano de contas padrão do miolo → recomendo que sim, no fim da F5.
+VOCÊ DECIDIU:   1. mudar de pasta em 6 PRs grandes e mecânicos → sim;
+                2. tirar também o plano de contas padrão do miolo → sim, no fim da F5.
 ```
 
 ## Contexto
@@ -136,7 +137,8 @@ esses arquivos passariam sem ninguém ler.
 | Mudança | M1 a M6, nesta ordem | critério 1 com 0 linhas; `LEGADO_BR` menor | a cada PR |
 | Plano de contas | C1 | núcleo do razão sem importar dado do Brasil | encerra a F5 |
 
-Se o prazo apertar, a fatia pode parar depois de qualquer PR M: a `main` fica verde e a lista de exceções, menor.
+A fatia pode parar depois de qualquer PR M com a `main` verde e a lista de exceções menor; mas a troca de leitura da F6 e a F8 esperam a M6,
+e parar antes dela estoura o 31/12.
 
 ## 6. Escolhas tomadas (rotina)
 
@@ -146,14 +148,17 @@ Se o prazo apertar, a fatia pode parar depois de qualquer PR M: a `main` fica ve
   [[NFSE-PAULISTANA]] e a emissão de NF-e/NFC-e têm prioridade: a mudança de pasta espera.
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
+
+Dono, chat, 23/12/2026: *"Ratificar os 14"*, em resposta à lista dos 14 forks com a recomendação de cada um. Vale o caminho **(a)** em todos;
+os outros ficam como registro.
 
 - **F-PBF5-1 — tamanho dos PRs de mudança.** (a) 6 PRs, um por linha da tabela, acima do teto, com a prova do critério 1; (b) dividir cada
   rodada até caber perto de 15 arquivos, o que dá 30 ou mais PRs e ainda estoura em parte deles (fato 5). Você já decidiu dos dois
   jeitos: PR único na F3 (F-F3-12 b) e dividido na F1 (F-PBF1-11 b). **Recomendo (a):** aqui não há lógica para ler, a prova é por
   script, e 30 PRs manteriam o fiscal parado por meses.
 - **F-PBF5-2 — plano de contas padrão, sem fatia.** (a) entra como último PR da F5; (b) fica no centro até existir um segundo país, com
-  a exceção `M2_DECLARED_STEP` mantida depois de 31/12/2027. **Recomendo (a):** o prazo ratificado é a lista de exceções vazia.
+  a exceção `M2_DECLARED_STEP` mantida depois do fim da convivência (31/12/2026). **Recomendo (a):** o prazo ratificado é a lista de exceções vazia.
 
 ## 8. Pendente de validação externa e insumos ausentes
 
@@ -167,8 +172,10 @@ Nenhum novo. Já na caixa: `L-20261127-122628-dabb`, `L-20261125-221028-9f39`, `
 
 - F2 (PR-F2-1 e PR-F2-4) · **antes** de P1 · sem `platform/money` e catálogo por domínio, P1 não tem destino e cada serviço volta ao arquivo central.
 - P1 a P6 · **antes** de M1 · os arquivos presos pelos 29 consumidores reprovariam na `P1`.
-- [[CICLO-FISCAL]] PR-1 em diante · **antes** da rodada que move os arquivos dele · o segundo a entrar resolve o conflito.
-- F6, onda 1 · **depois** da M6 · o satélite do perfil é lido pelos serviços já na borda.
+- [[CICLO-FISCAL]] PR-1 em diante · **antes** da rodada que move os arquivos dele · o que não entrar até 26/12 espera a M6 (28/12) e
+  refaz o caminho dos arquivos.
+- F6, PR T das ondas · **depois** da M6 · o satélite do perfil é lido pelos serviços já na borda. O PR E das ondas 1 e 2 pode vir antes: quem
+  grava são os dois serviços que ficam no `LEGADO_BR` (fato 3), que já podem importar a borda.
 - F8 (PR-F8-2 em diante) · **depois** da M6 · as libs movidas importam `ibsCbsParams`, `taxAssessmentCalc` e `pisCofins*`.
 
 ## 11. Ficha por PR

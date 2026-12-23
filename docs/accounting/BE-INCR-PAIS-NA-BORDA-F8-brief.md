@@ -1,9 +1,9 @@
 # BE-INCR-PAIS-NA-BORDA-F8 — as bibliotecas fiscais saem de `lib/` e vão para a borda
 
-- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F8** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 30/06/2027 (F-PBA-6 a);
-  o último PR pede prazo próprio (F-PBF8-1).
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F8** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 31/12/2026 (dono, 23/12;
+  era 30/06/2027, e 31/10/2027 para `cpf`/`cnpj`). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F8) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação dos forks do §7.
+  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (forks do §7 ratificados em 23/12).
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado por script no grafo de imports · **I** inferido · **L** localizado por busca.
 
 ```
@@ -18,8 +18,8 @@ COMO FICA:      antes:  ferramentas gerais [data, erro, SPED, ECF, NF-e, CPF, CN
                 depois: ferramentas gerais [data, erro] · Brasil [SPED, ECF, NF-e, CPF, CNPJ, ...]
 CUSTO E RISCO:  5 PRs, 5 revisões, quase todos mecânicos. O risco é a proteção automática das notas fiscais
                 parar de valer porque ela olha o endereço do arquivo: a proteção muda junto, com teste.
-VOCÊ DECIDE:    1. CPF e CNPJ vão para a pasta comum do Brasil, por último → recomendo que sim, até 31/10/2027;
-                2. levar junto 5 arquivos que o plano original esqueceu → recomendo que sim.
+VOCÊ DECIDIU:   1. CPF e CNPJ vão para a pasta comum do Brasil, por último → sim, até 31/12/2026;
+                2. levar junto 5 arquivos que o plano original esqueceu → sim.
 ```
 
 ## Contexto
@@ -125,12 +125,15 @@ export interface TaxIdRules {
 - PR por família de arquivo: cada família tem golden próprio, então a revisão confere um assunto por vez.
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
 
-- **F-PBF8-1 — CPF e CNPJ.** (a) `platform/paises/br/`, no último PR, com prazo de **31/10/2027**, depois que F4, F6 e F7 esvaziarem os
-  importadores; (b) a letra do ADR, `accounting/paises/br/models/` até 30/06, que reprova em três regras (fato 4); (c) ficam em `lib/` para
-  sempre, como exceção escrita. **Recomendo (a):** cumpre a regra do país sem fazer a folha depender da contabilidade, e ainda cabe antes de
-  31/12/2027. Emenda duas coisas no ADR §5: o destino e o prazo desses dois arquivos.
+Dono, chat, 23/12/2026: *"Ratificar os 14"*, em resposta à lista dos 14 forks com a recomendação de cada um. Vale o caminho **(a)** em todos;
+os outros ficam como registro.
+
+- **F-PBF8-1 — CPF e CNPJ.** (a) `platform/paises/br/`, no último PR, com prazo de **31/12/2026** (era 31/10/2027), depois que F4, F6 e F7 esvaziarem os
+  importadores; (b) a letra do ADR, `accounting/paises/br/models/`, que reprova em três regras (fato 4); (c) ficam em `lib/` para
+  sempre, como exceção escrita. **Recomendo (a):** cumpre a regra do país sem fazer a folha depender da contabilidade, e ainda cabe no fim
+  da convivência. Emenda duas coisas no ADR §5: o destino e o prazo desses dois arquivos.
 - **F-PBF8-2 — os 5 arquivos fora da lista** (`reinf`, `danfeHtml`, `danfeModel`, `dfeXmlSign`, `diaUtil`). (a) entram na F8; (b) ficam em
   `lib/`. **Recomendo (a):** são do Brasil pela mesma pergunta que classificou os outros, e `reinf` sozinho tem 479 linhas de leiaute da
   Receita. Custa uma linha de emenda na lista do ADR.

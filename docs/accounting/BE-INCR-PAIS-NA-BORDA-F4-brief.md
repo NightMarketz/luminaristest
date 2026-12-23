@@ -1,8 +1,9 @@
 # BE-INCR-PAIS-NA-BORDA-F4 — formato de documento do motor de tabelas por registro
 
-- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F4** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 26/02/2027 (F-PBA-6 a).
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F4** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 24/12/2026 (dono, 23/12;
+  era 26/02/2027). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F4) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação do fork do §7.
+  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (fork do §7 ratificado em 23/12).
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado · **I** inferido · **L** localizado por busca.
 
 ```
@@ -17,7 +18,7 @@ COMO FICA:      antes:  motor de tabelas [e-mail, link, CPF, CNPJ, telefone]
                 depois: motor de tabelas [e-mail, link] ◄── Brasil [CPF, CNPJ, telefone]
 CUSTO E RISCO:  1 PR, 1 revisão. O risco é um campo de CPF que hoje grava passar a recusar: testado com as
                 tabelas prontas do sistema.
-VOCÊ DECIDE:    telefone vai junto com CPF e CNPJ? → recomendo que sim.
+VOCÊ DECIDIU:   telefone vai junto com CPF e CNPJ? → sim.
 ```
 
 ## Contexto
@@ -102,7 +103,10 @@ Um PR só (itens 1–9): separar a porta do motor deixaria, no meio do caminho, 
 - Texto novo da mensagem do CNPJ (item 7): corrige frase que contradiz a regra do próprio código (fato 6).
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Fork — RATIFICADO em 23/12/2026 (em (a))
+
+Dono, chat, 23/12/2026: *"Ratificar os 14"*, em resposta à lista dos 14 forks com a recomendação de cada um. Vale o caminho **(a)**;
+o (b) fica como registro.
 
 - **F-PBF4-1 — telefone.** (a) `phone` entra no registro junto com CPF e CNPJ; (b) só CPF e CNPJ, e o motor continua com telefone de 10 ou
   11 dígitos. O ADR cita só `cpf`/`cnpj`. **Recomendo (a):** a regra dos 10 ou 11 dígitos é do Brasil, o id continua o mesmo, e

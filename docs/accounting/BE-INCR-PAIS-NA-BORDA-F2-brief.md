@@ -1,8 +1,9 @@
 # BE-INCR-PAIS-NA-BORDA-F2 — primitivas de plataforma, allowlist por domínio, moeda e fuso lidos do escopo
 
-- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F2** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 29/01/2027 (F-PBA-6 a).
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F2** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 25/12/2026 (dono, 23/12;
+  era 29/01/2027). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F2) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país na
-  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação dos forks do §7.
+  borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (forks do §7 ratificados em 23/12).
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado no arquivo ou por script · **I** inferido · **L** localizado por busca.
 
 ```
@@ -18,8 +19,8 @@ COMO FICA:      antes:  folha ──► contabilidade (data, dinheiro, auditoria
                 depois: folha ──► plataforma ◄── contabilidade
 CUSTO E RISCO:  6 PRs, 6 revisões. O maior risco é a trilha de auditoria recusar um evento que antes aceitava:
                 um teste compara os 254 eventos antes e depois.
-VOCÊ DECIDE:    1. nome e lugar da pasta comum → recomendo features/platform;
-                2. trocar o endereço em ~400 arquivos num PR mecânico só → recomendo que sim.
+VOCÊ DECIDIU:   1. nome e lugar da pasta comum → features/platform;
+                2. trocar o endereço em ~400 arquivos num PR mecânico só → sim.
 ```
 
 ## Contexto
@@ -146,7 +147,10 @@ O golden do critério 1 é gravado **antes** do PR-F2-3, contra o código da `ma
 - Eventos de `tenantAccess`, `teammates`, `legalParameters` e `accountingBinding` ficam no catálogo do próprio domínio.
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica (os dois forks são de arquitetura e processo).
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
+
+Dono, chat, 23/12/2026: *"Ratificar os 14"*, em resposta à lista dos 14 forks com a recomendação de cada um. Vale o caminho **(a)** em todos;
+os outros ficam como registro.
 
 - **F-PBF2-1 — onde mora a pasta comum.** (a) feature `features/platform/`, com as camadas normais e `public/`; (b) `lib/` para data e
   dinheiro e `features/audit/` para a trilha; (c) dentro de `features/tenantAccess/`. **Recomendo (a):** a cédula de 21/11 pede "camada

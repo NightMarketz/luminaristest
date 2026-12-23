@@ -1,9 +1,9 @@
 # BE-INCR-PAIS-NA-BORDA-F7 — a folha brasileira vai para a borda e o centro da folha ganha nome em inglês
 
-- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F7** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** junto da F3 do Departamento
-  Pessoal ([[PES-4]]), que ainda não tem BRIEF.
+- **Data:** 23/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F7** (`docs/adr/ADR-PAIS-NA-BORDA.md` §5) · **Prazo:** 30/12/2026 (dono, 23/12;
+  era "junto da F3 do Departamento Pessoal", [[PES-4]]). Dia de cada PR: calendário na nota do nó.
 - **Autorização:** ADR Accepted em 24/11 (§5, F7), F-PB-4 (b) e dono, chat, 23/12/2026: *"Vamos brifar todos os que estão faltando do país
-  na borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono e a ratificação dos forks do §7.
+  na borda"*. Autoriza o **BRIEF**; o código espera `executa` do dono (forks do §7 ratificados em 23/12).
 - **Nome parecido, coisa diferente:** "F2" e "F3" **do DP** são fases da folha; "F2", "F5" e "F6" sem mais nada são fatias deste nó.
 - **Base medida:** `origin/main` `b8b776199`. Graus: **V** verificado · **I** inferido · **L** localizado por busca.
 
@@ -19,9 +19,9 @@ COMO FICA:      antes:  folha [contrato + jornada + INSS + IRRF + eSocial]
                 depois: folha [contrato + jornada] ◄── Brasil [INSS, IRRF, eSocial]
 CUSTO E RISCO:  5 PRs, 5 revisões. O risco é bater de frente com o motor da folha, que ainda não entrou na versão
                 principal: por isso a F7 só começa depois dele.
-VOCÊ DECIDE:    1. nome em inglês só no código, sem mexer em tabela, rota ou tela → recomendo que sim;
-                2. as cinco tabelas legais compartilhadas vão para a pasta comum do Brasil → recomendo que sim;
-                3. a F7 vem antes da próxima fase da folha → recomendo que sim.
+VOCÊ DECIDIU:   1. nome em inglês só no código, sem mexer em tabela, rota ou tela → sim;
+                2. as cinco tabelas legais compartilhadas vão para a pasta comum do Brasil → sim;
+                3. a F7 vem antes da próxima fase da folha → sim.
 ```
 
 ## Contexto
@@ -32,7 +32,7 @@ Nós [`PAIS-NA-BORDA`](../plano/nos/PAIS-NA-BORDA.md) e [`PES-4`](../plano/nos/P
 
 1. `features/dp`: 62 arquivos de produção, 6.844 linhas, 15 models `Dp*`, 7 controllers, rotas `/dp/*` (V). Na borda só existe
    `dp/paises/br/legalParameters/index.ts` (V).
-2. **O motor da folha está fora da `main`.** O snapshot e o fatiamento (F2 do DP, PR-3) têm `executa` de 23/12; o motor (PR-4) e a ponte
+2. **O motor da folha está fora da `main`.** O snapshot e o fatiamento (F2 do DP, PR-3) entraram em 23/12 (#1798); o motor (PR-4) e a ponte
    contábil seguem só na `integration/dp-f2-motor` (V, nota do [[PES-4]]). Mover pasta antes disso faria o motor pousar no lugar antigo.
 3. **Regra brasileira hoje no centro** (V por leitura dos nomes e imports; I no recorte fino):
    - em `models/folha/`: `encargos`, `rubricaCalculo`, `outrasRemuneracoes`, `salarioFamilia`, `licencaPaternidade`;
@@ -132,7 +132,10 @@ Nomes propostos no centro (código; a tabela fica): `DpTrabalhador`→`Worker` �
 - `git mv` e renome em PRs separados: juntos, o `git` perderia o histórico e a prova por script não valeria.
 - Fork de produto: nenhum, por isso a `consulta-odoo` não se aplica.
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Forks — RATIFICADOS em 23/12/2026 (todos em (a))
+
+Dono, chat, 23/12/2026: *"Ratificar os 14"*, em resposta à lista dos 14 forks com a recomendação de cada um. Vale o caminho **(a)** em todos;
+os outros ficam como registro.
 
 - **F-PBF7-1 — até onde vai o nome em inglês** (a F-PB-4 b manda dar nome em inglês aos conceitos, sem dizer onde). (a) código e models
   Prisma, com `@@map` preservando a tabela; (b) também tabela, rota e contrato da tela; (c) só código novo. **Recomendo (a):** (b) renomeia
@@ -155,7 +158,8 @@ Nenhum novo. `L-20261215-154207-856e` (pouso da `integration/dp-f2-motor`) segue
 
 ## 10. Dependências de merge
 
-- Motor da folha (F2 do DP, PR-4 e ponte) · **antes** do PR-F7-1 · invertido, o motor pousaria no caminho antigo.
+- Motor da folha (F2 do DP, PR-4 e ponte) · **antes** do PR-F7-1, até 26/12 · invertido, o motor pousaria no caminho antigo. O que a folha
+  ainda não tem escrito (PR-5 e PR-6) vem depois da F7 e já nasce no caminho novo.
 - F2 (PR-F2-1 a PR-F2-5) · **antes** do PR-F7-1 · a folha importa data, dinheiro, escopo e auditoria da plataforma.
 - F5 (P6) · **antes** do PR-F7-2 · se a F7 vier primeiro, a P6 perde os dois itens da folha e o PR-F7-2 cria a porta pública na contabilidade.
 - F3 do DP · **depois** do PR-F7-2 (F-PBF7-3).
