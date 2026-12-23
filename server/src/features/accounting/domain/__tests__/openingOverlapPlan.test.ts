@@ -50,12 +50,21 @@ describe('planOpeningCoverage', () => {
       const naFaixa = () => ajustes.forEach((a) => expect(cobertura(a) >= 0 && cobertura(a) <= a.valueCents).toBe(true));
       const estornar = (e: StockAccountEntry) => Object.assign(e, { live: false, reversedOn: '2026-10-20' });
       const executar = (passo: CoverageStep) => {
-        if (passo.action === 'post') razao.push(lancamento(passo.sourceType, passo.sourceId, passo.sourceType === OVERLAP ? -passo.cents : passo.cents));
-        else estornar(razao.find((e) => e.id === passo.entryId)!);
+        if (passo.action === 'reverse') estornar(razao.find((e) => e.id === passo.entryId)!);
+        else {
+          const { sourceType, sourceId, cents } = passo;
+          // Como o `@@unique` do lançamento: chave repetida, mesmo a de um estornado, acha o que existe e não lança nada.
+          const existe = razao.some((e) => e.sourceType === sourceType && e.sourceId === sourceId);
+          if (!existe) razao.push(lancamento(sourceType, sourceId, sourceType === OVERLAP ? -cents : cents));
+        }
         naFaixa();
       };
       const passar = (parado?: string) => {
-        for (let passo; (passo = planOpeningCoverage(ajustes, razao).find((p) => p.adjustmentId !== parado)); ) executar(passo);
+        let passos = 0;
+        for (let passo; (passo = planOpeningCoverage(ajustes, razao).find((p) => p.adjustmentId !== parado)); ) {
+          if ((passos += 1) > 100) throw new Error('a guarda não termina: repete o mesmo passo');
+          executar(passo);
+        }
       };
       for (let i = 0; i < 12; i++) {
         const acao = sorteio(5);
