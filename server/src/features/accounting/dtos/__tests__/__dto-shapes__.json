@@ -1558,6 +1558,7 @@
                   "ReceitaFiscalLinha",
                   "SimplesDeclaracaoAnual",
                   "SimplesApuracao",
+                  "TaxObligationOccurrence",
                   "ReceitaFiscalRecebimento",
                   "SimplesCreditoIncobravel",
                   "DpModuloAtivacao",
