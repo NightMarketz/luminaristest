@@ -30,11 +30,12 @@ import {
   type StockAdjustmentKind,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
-import { INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
+import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type { CreateStockAdjustmentInput, StockAdjustmentResponse, UnvaluedItem } from '../dtos/StockAdjustmentDto';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
+import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
@@ -73,6 +74,7 @@ export class StockAdjustmentService {
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findAllActive' | 'findProductRefsWithMovements' | 'findSaleProductsWithCogs'>,
     private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved'>,
     private readonly postingRepo: Pick<IPostingRepository, 'sumLiveBalanceBySource'>,
+    private readonly journalEntryRepo: Pick<IJournalEntryRepository, 'findBySource'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly physicalSync: IPhysicalStockAdjustmentSync,
@@ -165,12 +167,17 @@ export class StockAdjustmentService {
     }
   }
 
-  /** Nothing to post when the imported opening balance covers the whole value. `postEntry` is idempotent by the source. */
+  /**
+   * Nothing to post when the imported opening balance covers the whole value. `postEntry` is idempotent by the source, but checks
+   * the period first: the entry already made is read here, so a month closed after it does not hold the adjustment.
+   */
   private async ledgerStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<string | null> {
     const postCents = centsFromDb(adjustment.postCents);
     if (postCents === 0) return null;
-    await this.renewLease(scope, adjustment.id, owner);
     const { id, unitId, occurredOn } = adjustment;
+    const posted = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id);
+    if (posted) return posted.id;
+    await this.renewLease(scope, id, owner);
     return (await this.postingService.postEntry(scope, this.mapper.map({ id, unitId, occurredOn, postCents }))).id;
   }
 

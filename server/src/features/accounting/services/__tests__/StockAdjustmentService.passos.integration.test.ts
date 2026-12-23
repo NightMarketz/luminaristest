@@ -151,6 +151,20 @@ describe('retomada do ponto em que parou', () => {
     await conferirUmaVez(parado.id, [p], 2, 1_000);
   });
 
+  it('lançamento já feito e mês fechado antes do fecho: a retomada termina com o lançamento que existe', async () => {
+    const p = await novo();
+    jest.spyOn(StockAdjustmentRepository.prototype, 'markApplied').mockRejectedValueOnce(new Error('processo caiu'));
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toThrow('processo caiu');
+    const parado = await ultimo();
+    await s.periodo('SOFT_CLOSED');
+    try {
+      await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED', entryId: expect.any(String), blockedReason: null });
+    } finally {
+      await s.periodo('OPEN');
+    }
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
   it('retomar o que já terminou devolve o ajuste; o de outro dono não existe', async () => {
     const p = await novo();
     const r = await s.ajustar(s.corpo('OPENING', [[p, 1, 100]]));
