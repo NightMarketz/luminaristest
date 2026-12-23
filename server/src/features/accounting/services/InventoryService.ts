@@ -4,6 +4,8 @@ import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
 import { MAX_CENTS, centsFromDb } from '../models/money';
 import { divHalfUp } from '../models/retencaoParams';
+import { LEDGER_STATUSES } from '../models/ledgerStatus';
+import { ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE } from '../fixtures/ChartOfAccountsFixture';
 import {
   INVENTORY_ADJUSTMENT_SOURCE_TYPE,
   INVENTORY_COGS_SOURCE_TYPE,
@@ -12,6 +14,8 @@ import {
 } from '../models/Inventory.model';
 import type { IInventoryRepository } from '../repositories/IInventoryRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
+import type { IPostingRepository } from '../repositories/IPostingRepository';
+import type { InventoryListView } from '../dtos/InventoryDto';
 import type { IInventoryAdjustmentService, IInventoryService } from './IInventoryService';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from './AuditService';
@@ -106,9 +110,8 @@ export interface ApplyAdjustmentParams {
  * - Estorno re-credits at the ORIGINAL baixa cost read off the original COGS movement, never the
  *   current average (D8/Gate 6); `sourceId` = the reversal event id, distinct from the baixa key.
  *
- * `accountRepo`/`posting` are injected for parity with the AP/AR services and the factory wiring
- * (plan A1-5): the subledger-only body does not use them, but the constructor arity is fixed so the
- * ledger-adjacent seam (mapper/reconcile) attaches without a signature change.
+ * `accountRepo`/`postingRepo` only READ the ledger, for the list view's balances. `posting` is injected for parity
+ * with the AP/AR services (plan A1-5) and unused here.
  */
 export class InventoryService implements IInventoryService, IInventoryAdjustmentService {
   constructor(
@@ -117,6 +120,7 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
     private readonly posting: PostingService,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
+    private readonly postingRepo: IPostingRepository,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -132,6 +136,45 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
     }
     const skip = (params.page - 1) * params.limit;
     return this.inventoryRepo.findManyByUnit(scope, { status: params.status, skip, limit: params.limit });
+  }
+
+  /**
+   * The valued stock screen (BE-INCR-ESTOQUE-COM-VALOR EV-2): one page of items with the derived average cost, plus two
+   * balances of the whole unit. `ledgerDifferenceCents` is the `inventory` check of `TieOutDiagnosticService`.
+   */
+  async listInventoryView(
+    scope: AccountingScope,
+    params: { status?: string; page: number; limit: number },
+  ): Promise<InventoryListView> {
+    const { items, total } = await this.listInventory(scope, params);
+    const [subledgerCents, totals, stockAccount, openingAccount] = await Promise.all([
+      this.inventoryRepo.sumTotalValueCents(scope),
+      this.postingRepo.groupByAccount(scope, LEDGER_STATUSES),
+      this.accountRepo.findByCode(scope, ESTOQUES_CODE),
+      this.accountRepo.findByCode(scope, SALDOS_ABERTURA_A_CLASSIFICAR_CODE),
+    ]);
+    const debitBalance = (accountId: string | undefined): number => {
+      const row = totals.find((t) => t.accountId === accountId);
+      return row ? row.debitCents - row.creditCents : 0;
+    };
+    return {
+      items: items.map((item) => {
+        const totalValueCents = centsFromDb(item.totalValueCents);
+        // A purchase cancellation can leave a negative total (lacuna d3b8); `divHalfUp` only takes n ≥ 0.
+        const average = item.qtyOnHand > 0 ? Number(divHalfUp(BigInt(Math.abs(totalValueCents)), BigInt(item.qtyOnHand))) : null;
+        return {
+          id: item.id,
+          productRef: item.productRef,
+          description: item.description,
+          qtyOnHand: item.qtyOnHand,
+          totalValueCents,
+          averageCostCents: average !== null && totalValueCents < 0 ? -average : average,
+        };
+      }),
+      total,
+      ledgerDifferenceCents: debitBalance(stockAccount?.id) - subledgerCents,
+      openingToClassifyCents: openingAccount ? 0 - debitBalance(openingAccount.id) : null,
+    };
   }
 
   async getInventoryItem(scope: AccountingScope, id: string): Promise<InventoryItem> {

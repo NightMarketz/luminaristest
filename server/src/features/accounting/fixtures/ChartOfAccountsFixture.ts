@@ -256,6 +256,12 @@ export const CLIENTES_A_RECEBER_CODE = '1.1.2.03';
 export const ESTOQUES_CODE = '1.1.3.01';
 
 /**
+ * Provisional opening-balance account, the counterpart of the initial stock load (ADR-INCR-INVENTORY-AJUSTE D4, F-EV-8 a).
+ * Not in the canonical chart yet: the entries PR adds it (EV-9). Until then lookups by code find nothing.
+ */
+export const SALDOS_ABERTURA_A_CLASSIFICAR_CODE = '2.3.4.01';
+
+/**
  * Canonical "Custo das Mercadorias Vendidas" leaf (INCR-INVENTORY, F-INV0/D7). The CMV recognition
  * debits this Expense account (D 4.2 / C 1.1.6). Mapped into the DRE costOfGoodsSold section. Resolved
  * by CODE (stable), never by name.

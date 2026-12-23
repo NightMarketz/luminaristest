@@ -18,3 +18,24 @@ limit?: number
 export interface InventoryScopeQueryInput {
 unitId: string
 }
+export interface InventoryListItemInput {
+id: string
+productRef: string
+description: (string | null)
+qtyOnHand: number
+totalValueCents: number
+averageCostCents: (number | null)
+}
+export interface InventoryListViewInput {
+items: {
+id: string
+productRef: string
+description: (string | null)
+qtyOnHand: number
+totalValueCents: number
+averageCostCents: (number | null)
+}[]
+total: number
+ledgerDifferenceCents: number
+openingToClassifyCents: (number | null)
+}
