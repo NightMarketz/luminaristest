@@ -10,6 +10,13 @@ export interface UpsertFiscalCertificateData {
   setById: string | null;
 }
 
+/** O que a linha guarda cifrado. `chainCiphertext` null = o .pfx não trouxe intermediários (EN-2, F-NE-6 a). */
+export interface FiscalCertificateSecrets {
+  keyCiphertext: Uint8Array;
+  certCiphertext: Uint8Array;
+  chainCiphertext: Uint8Array | null;
+}
+
 /**
  * Contrato do repositório de `fiscal_certificates` (BE-INCR-DFE-ADN-EMISSOR PR-1). Único lugar com
  * `prisma.fiscalCertificate.*`. Tenancy via AccountingScope; leituras só de linha viva. Sem `delete`:
@@ -22,7 +29,7 @@ export interface IFiscalCertificateRepository {
   /** Grava ciphertext + projeções numa linha viva existente. */
   writeSecret(
     id: string,
-    data: UpsertFiscalCertificateData & { keyCiphertext: Uint8Array; certCiphertext: Uint8Array },
+    data: UpsertFiscalCertificateData & FiscalCertificateSecrets,
     tx: Prisma.TransactionClient,
   ): Promise<FiscalCertificate>;
   softDelete(id: string, unitId: string, tx: Prisma.TransactionClient): Promise<FiscalCertificate>;

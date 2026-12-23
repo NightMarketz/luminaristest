@@ -1,5 +1,5 @@
 /**
- * BE-INCR-EMISSAO-NATIVA-A1 EN-1 — `FiscalCertificateService.abrirParaUso`, o único leitor do A1 guardado: sem chaveiro
+ * BE-INCR-EMISSAO-NATIVA-A1 EN-1 e EN-2 — `FiscalCertificateService.abrirParaUso`, o único leitor do A1 guardado: sem chaveiro
  * nada é lido, sem linha ou vencido o erro é nomeado, o ciphertext é da própria linha e a chave não sai em log.
  */
 import { X509Certificate, createPrivateKey, randomBytes, sign, verify } from 'node:crypto';
@@ -11,7 +11,7 @@ import type { IFiscalCertificateRepository } from '../../repositories/IFiscalCer
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
 import type { AuditService } from '../AuditService';
 import type { AccountingScope } from '../../models/AccountingScope';
-import { makeTestPfx } from '@test/helpers/fiscalCertificate';
+import { makeTestCa, makeTestPfx } from '@test/helpers/fiscalCertificate';
 
 const CNPJ = '11444777000161';
 const SENHA = 'senha-FIXTURE-abrir-4410';
@@ -34,7 +34,7 @@ class MemRepo {
     return row;
   };
   writeSecret = async (id: string, data: object) => Object.assign(this.rows.find((r) => r.id === id)!, data);
-  softDelete = async (id: string) => Object.assign(this.rows.find((r) => r.id === id)!, { deletedAt: new Date(), keyCiphertext: null, certCiphertext: null });
+  softDelete = async (id: string) => Object.assign(this.rows.find((r) => r.id === id)!, { deletedAt: new Date(), keyCiphertext: null, certCiphertext: null, chainCiphertext: null });
   runTransaction = async <T>(fn: (tx: never) => Promise<T>) => fn({} as never);
 }
 
@@ -111,6 +111,37 @@ describe('FiscalCertificateService.abrirParaUso (EN-1)', () => {
     await expect(svc.abrirParaUso(escopo('u2'))).rejects.toThrow();
   });
 
+  describe('EN-2 — cadeia do .pfx', () => {
+    const raiz = makeTestCa('AC RAIZ TESTE');
+    const ac1 = makeTestCa('AC NIVEL 1 TESTE', raiz);
+    const ac2 = makeTestCa('AC NIVEL 2 TESTE', ac1);
+    const alheia = makeTestCa('AC DE OUTRA CADEIA');
+    const homonima = makeTestCa('AC NIVEL 2 TESTE', ac1); // mesmo nome, outra chave (AC renovada)
+    const der = (pem: string) => new X509Certificate(pem).fingerprint256;
+    const abrir = async (noArquivo: string[]) => {
+      const m = montar();
+      await m.svc.upload(escopo('u1'), { pfx: makeTestPfx({ cnpj: CNPJ, password: SENHA, cadeia: { emissor: ac2, noArquivo } }), senha: SENHA });
+      return { ...m, a1: await m.svc.abrirParaUso(escopo('u1')) };
+    };
+
+    it('devolve os intermediários na ordem, sem raiz, sem certificado alheio e sem a AC homônima', async () => {
+      const { a1 } = await abrir([raiz, alheia, homonima, ac1, ac2].map((c) => c.certPem));
+      expect(a1.cadeiaPem.map(der)).toEqual([ac2, ac1].map((c) => der(c.certPem)));
+      expect(new X509Certificate(a1.certificadoPem).verify(new X509Certificate(a1.cadeiaPem[0]).publicKey)).toBe(true);
+    });
+
+    it('arquivo só com parte da cadeia ⇒ fica o trecho ligado ao certificado', async () => {
+      expect((await abrir([ac2.certPem])).a1.cadeiaPem.map(der)).toEqual([der(ac2.certPem)]);
+      expect((await abrir([ac1.certPem])).a1.cadeiaPem).toEqual([]);
+    });
+
+    it('linha antiga (sem a coluna preenchida) ⇒ cadeia vazia, sem erro', async () => {
+      const { svc, repo } = await abrir([ac2.certPem]);
+      repo.rows[0].chainCiphertext = null;
+      expect((await svc.abrirParaUso(escopo('u1'))).cadeiaPem).toEqual([]);
+    });
+  });
+
   it('nada da chave, do certificado ou da senha sai em log, nem no uso nem na falha', async () => {
     const linhas: string[] = [];
     const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
@@ -135,7 +166,7 @@ describe('FiscalCertificateService.abrirParaUso (EN-1)', () => {
     const src = join(__dirname, '../../../..');
     const usam = (readdirSync(src, { recursive: true }) as string[])
       .filter((f) => f.endsWith('.ts') && !f.includes('__tests__'))
-      .filter((f) => /\bDFE_CERT_KEYRING\b|\.(keyCiphertext|certCiphertext)\b/.test(readFileSync(join(src, f), 'utf8')))
+      .filter((f) => /\bDFE_CERT_KEYRING\b|\.(keyCiphertext|certCiphertext|chainCiphertext)\b/.test(readFileSync(join(src, f), 'utf8')))
       .map((f) => relative(src, join(src, f)).split(sep).join('/'))
       .sort();
     expect(usam).toEqual([
