@@ -9,11 +9,17 @@ item 23 (rubricas), item 46 (goldens) e o dossiê anterior `pesquisas-legais/bri
 oficial por curl; os arquivos ficaram em `docs/` com SHA-256 (lista no fim). Planalto respondeu "Acesso Negado" a curl
 e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido nesta sessão.
 
+> **Atualização de 23/12/2026: o divisor mudou depois desta pesquisa.** Desde 19/12/2026, a decisão do dono para o divisor a
+> partir de 16/12/2026 é a **semana de seis dias: 200 para 40 h e 210 para 42 h** (cédula
+> [`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`](../../docs/plano/decisoes/D-2026-12-19-DP-DIVISOR-SEIS-DIAS.md)). Os divisores 240 e 252 (pela escala) são a
+> decisão de 06/11, **superada**. Nenhum contador com CRC confirmou o divisor: a pergunta segue aberta. As contas de 06/11
+> ficam como foram feitas; o que ficou para trás está marcado **[superado em 19/12]**.
+
 ## Resumo
 
 | # | Questão | Situação | Uma linha |
 |---|---|---|---|
-| 1 | F-DPF-1 divisor | **ambíguo** | A decisão do dono (min/dia × 30 → 240 para 40 h/5 dias) é a **letra do CLT art. 64**; a **Súm. 431 diz 200 para 40 h** sem distinguir a escala. Depois da EC 141 a lógica da 431 dá 240, mas o art. 2º da EC (sem redução "de qualquer espécie") é um risco: a hora fica menor que a de 220. |
+| 1 | F-DPF-1 divisor | **ambíguo** | **Decisão vigente do dono: 200 para 40 h e 210 para 42 h** (`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`). **[superado em 19/12]** A decisão do dono (min/dia × 30 → 240 para 40 h/5 dias) é a **letra do CLT art. 64**; a **Súm. 431 diz 200 para 40 h** sem distinguir a escala. Depois da EC 141 a lógica da 431 dá 240, mas o art. 2º da EC (sem redução "de qualquer espécie") é um risco: a hora fica menor que a de 220. |
 | 2 | F-DPF-2 dias do DSR | resolvido a partir de 16/12/2026; **ambíguo antes** | Desde 16/12/2026, CF art. 7º XV: 2 dias de repouso remunerado, logo (a) segue a letra. Antes disso, numa escala 5×2, o sábado é dia útil não trabalhado (Lei 605 art. 1º: um repouso de 24 h), e não repouso. |
 | 3 | F-DPF-3 arredondamento do INSS | resolvido pelo eSocial; **contradiz a decisão do dono** | Nenhuma lei fala em arredondamento. O MOS do S-5001, item 2.13, diz: duas casas, **truncamento em cada faixa** da tabela progressiva. A decisão (a), meio-para-cima só no total, diverge dele em 1 a 3 centavos. |
 | 4 | F-DPF-6 piso proporcional | resolvido (inferido) | OJ 358 SDI-1: piso proporcional é lícito em qualquer jornada contratada abaixo do limite constitucional, não só no tempo parcial. EC 141 art. 2º, parágrafo único, e art. 4º: a redução da jornada pela EC não reduz piso. A decisão (a) é mais restritiva que a OJ, e isso é seguro. |
@@ -25,9 +31,9 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 | 10 | Goldens item 46 | calculados pelo agente; **conferência externa pendente** | São 11 cenários com a conta linha a linha (§10). G9 mostra que o IRRF de dois vínculos do mesmo empregador **soma no mês**: B retém R$ 1.184,45, e não zero. |
 
 **Só isto vai ao contador ou advogado** (o resto tem fonte):
-1. **Advogado ou contador:** divisor do salário-hora depois de 16/12/2026. Os candidatos são 240 (CLT art. 64, decisão do dono) e 200 (letra da Súm. 431), à luz do art. 2º da EC 141. Pergunta: *"Com 2 dias de repouso remunerado e 8 h por dia, o divisor do mensalista de 40 h passa de 200 para 240? Isso conta como redução salarial vedada pelo art. 2º da EC 141, porque a hora fica menor que a de 220?"*
+1. **Advogado ou contador:** divisor do salário-hora depois de 16/12/2026. Os candidatos são 200 (letra da Súm. 431, **decisão vigente do dono**) e 240 (CLT art. 64, decisão de 06/11, superada), à luz do art. 2º da EC 141. Pergunta atual: *"Com 2 dias de repouso remunerado e 8 h por dia, o divisor do mensalista de 40 h continua 200, como o sistema usa, ou passa a 240? E o de 42 h em 5 dias na transição: 210 ou 252?"* Pergunta de 06/11 **[superado em 19/12]**: *"Com 2 dias de repouso remunerado e 8 h por dia, o divisor do mensalista de 40 h passa de 200 para 240? Isso conta como redução salarial vedada pelo art. 2º da EC 141, porque a hora fica menor que a de 220?"*
 2. **Contador:** arredondamento do INSS. Pergunta: *"O desconto do INSS na folha pode ser arredondado no total, se o S-5001 calcula truncando por faixa? Ou alinhamos com o eSocial para não dar diferença entre vrDescSeg e vrCpSeg?"*
-3. **Contador:** competência 12/2026 dividida em 1–15 (regra antiga) e 16–31 (2 repousos, 42 h). Pergunta: como o DSR e a hora extra se fatiam nela.
+3. **Contador:** competência 12/2026 dividida em 1–15 (regra antiga) e 16–31 (2 repousos, 42 h). Pergunta: como o DSR e a hora extra se fatiam nela. (Nota de 23/12: o divisor já não muda em 16/12, porque a forma é a mesma nas duas partes; a pergunta segue pelo repouso e pela jornada.)
 4. **Contador:** DSR sobre variáveis de escala 5×2 **antes** de 16/12/2026: o sábado não trabalhado é dia útil ou repouso?
 5. **Contador:** o complemento até o mínimo do comissionista compara o mínimo com comissão + DSR (G4) ou só com a comissão (G4')?
 6. **Contador:** os 5 enquadramentos ambíguos do §9: 15 dias de afastamento (1050 ou 1000), HE 100% (1003 ou 1012), adiantamento (enviado ou não, e com qual IRRF), salário-família (IRRF 79 ou 9) e incidências das faltas.
@@ -37,7 +43,10 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 
 ## 1. F-DPF-1: divisor do salário-hora com a EC 141/2026
 
-**Conclusão:** a decisão do dono (`DIAS_DE_TRABALHO_DA_ESCALA`: minutos por dia × 30, ou seja, 240 para 40 h/5 dias e 220 para 44 h/6 dias) **segue a letra do CLT art. 64**. Ela **diverge da letra da Súmula TST 431** (divisor 200 para 40 h). O ponto continua **ambíguo**.
+> **[superado em 19/12]** A "decisão do dono" citada nesta seção é a de 06/11. A vigente é `SEMANA_SEIS_DIAS`: 200 para 40 h e
+> 210 para 42 h (`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`). A análise das normas abaixo não mudou, e o ponto segue **ambíguo**.
+
+**Conclusão (06/11):** a decisão do dono (`DIAS_DE_TRABALHO_DA_ESCALA`: minutos por dia × 30, ou seja, 240 para 40 h/5 dias e 220 para 44 h/6 dias) **segue a letra do CLT art. 64**. Ela **diverge da letra da Súmula TST 431** (divisor 200 para 40 h). O ponto continua **ambíguo**.
 
 - CLT art. 64 [dossiê anterior D02]: *"dividindo-se o salário mensal correspondente à duração do trabalho, a que se refere o art. 58, por 30 (trinta) vezes o número de horas dessa duração"*. O art. 58 é a duração **diária** (*"não excederá de 8 (oito) horas diárias"*). Com 8 h/dia dá 240; com 7h20 dá 220. **Verificado** (acervo compilado, cópia de 13/10/2026).
 - CLT art. 64, parágrafo único: *"Sendo o número de dias inferiores a 30 (trinta), adotar-se-á [...] o de dias de trabalho por mês"*. Trata de meses com menos de 30 dias de trabalho, não da escala, e não muda a conclusão. Verificado.
@@ -47,9 +56,9 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 
 **Inferências (sobre o texto lido):**
 - A Súm. 431 contava 40 h de trabalho mais o DSR de um dia: 40/6 × 30 = 200. Com 2 dias de repouso remunerado, as horas pagas por semana são 40 + 2 × 8 = 56, e 56 × 30/7 = 240. A lógica da própria súmula, aplicada ao texto novo, dá 240. Inferido.
-- **Risco do art. 2º:** quem tinha 44 h e divisor 220 passa a 40 h e divisor 240, então a hora usada na hora extra cai de S/220 para S/240 (−8,3%). O salário mensal não cai, mas a EC proíbe redução "de qualquer espécie". Inferido. É o ponto que leva ao advogado.
-- **42 h em 5×2 só existe com norma coletiva:** a CF passa a ter 8 h/dia e 2 repousos, o que dá no máximo 5 × 8 = 40 h. As 42 h da transição exigem jornada diária acima de 8 h, e o art. 7º da EC só permite isso por CCT ou ACT. O golden de 2026-12 com "42 h, 5×2" (divisor 252) **pressupõe uma CCT**. Sem CCT, a pendência `JORNADA_ACIMA_DO_LIMITE` deveria olhar também o limite diário. Inferido.
-- **12/2026 dividida:** de 1 a 15/12 vale 1 repouso e a linha antiga; de 16 a 31/12 valem 2 repousos e a linha nova. A hora extra de 1 a 15/12 usa a linha antiga (42/6 × 30 = 210 ou 44 h → 220). Inferido; vai ao contador (pergunta 3).
+- **Risco do art. 2º** (**[superado em 19/12]** para o cálculo do sistema: só existe com o divisor 240; com 200 a hora não cai)**:** quem tinha 44 h e divisor 220 passa a 40 h e divisor 240, então a hora usada na hora extra cai de S/220 para S/240 (−8,3%). O salário mensal não cai, mas a EC proíbe redução "de qualquer espécie". Inferido. É o ponto que leva ao advogado.
+- **42 h em 5×2 só existe com norma coletiva:** a CF passa a ter 8 h/dia e 2 repousos, o que dá no máximo 5 × 8 = 40 h. As 42 h da transição exigem jornada diária acima de 8 h, e o art. 7º da EC só permite isso por CCT ou ACT. O golden de 2026-12 com "42 h, 5×2" (divisor 252 **[superado em 19/12]**; o vigente é 210) **pressupõe uma CCT**. Sem CCT, a pendência `JORNADA_ACIMA_DO_LIMITE` deveria olhar também o limite diário. Inferido.
+- **12/2026 dividida:** de 1 a 15/12 vale 1 repouso e a linha antiga; de 16 a 31/12 valem 2 repousos e a linha nova. (Nota de 23/12: na linha vigente do divisor, a forma é a mesma antes e depois de 16/12.) A hora extra de 1 a 15/12 usa a linha antiga (42/6 × 30 = 210 ou 44 h → 220). Inferido; vai ao contador (pergunta 3).
 
 **Caso adversarial tentado:** "a Súm. 431 é vinculante e manda 200 para 40 h". Resultado: o texto da súmula não distingue escala e é anterior à mudança do art. 7º XV. Súmula de tribunal não revoga o CLT art. 64, mas é o que a Justiça do Trabalho aplica. Por isso o ponto é ambíguo e vai ao advogado, e não "resolvido a favor do dono".
 
@@ -255,15 +264,15 @@ Caso adversarial tentado: rubrica de 723/901 com CP em [25, 26, 51], que o item 
 
 **G11. 12/2026, salário R$ 3.000,00, escala 5×2 de 42 h (504 min/dia; pressupõe CCT, ver §1), 10 h de HE depois de 16/12, pagamento em 30/12/2026**
 - Fatia de 16 a 31/12: 11 dias úteis e 5 de repouso (fins de semana e 25/12).
-- Divisor 252 (escala, decisão do dono):
+- Divisor 252 (escala, decisão de 06/11) **[superado em 19/12]**, com todos os valores deste bloco:
   - hora 11,904762; HE 10 × 1,5 = **178,57**; DSR 178,57/11 × 5 = **81,17**; bruto **3.259,74**;
   - INSS **279,77** (eSocial 279,75); IRRF 0 (redução do art. 3º-A); FGTS **260,78**;
   - **líquido 2.979,97**.
-- Divisor 210 (seis dias):
+- Divisor 210 (seis dias), **decisão vigente do dono** (`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`), sem conferência de contador:
   - hora 14,285714; HE **214,29**; DSR **97,40**; bruto **3.311,69**;
   - INSS **286,00** (eSocial 285,99); IRRF 0; FGTS **264,94**;
   - **líquido 3.025,69**.
-- Com DSR pelo mês inteiro (22 dias úteis e 9 de repouso), seria 73,05, o que mostra o efeito do fatiamento (pergunta 3).
+- Com DSR pelo mês inteiro (22 dias úteis e 9 de repouso), seria 73,05 (conta feita com o divisor 252 **[superado em 19/12]**), o que mostra o efeito do fatiamento (pergunta 3).
 
 **Golden de troca de regra (item 47):** o mesmo G1 com `HE_ADICIONAL_BP` = 6000 não muda o G1, que não tem HE. Para o teste valer, ele precisa de um vínculo com HE: use o G3, em que a HE vira 10 × 15 × 1,6 = 240,00. O resto se recalcula pelo mesmo roteiro. Não fechei a conta inteira; fica ao executor.
 
