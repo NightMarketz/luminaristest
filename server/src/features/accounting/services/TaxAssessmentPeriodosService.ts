@@ -9,7 +9,7 @@ import type { LegalParameterService } from '../../legalParameters/services/Legal
 import { formaEfetiva } from './CompanyFiscalProfileService';
 import { PERIODOS_TRIMESTRAIS, trimestresEmAtividade } from '../models/taxAssessmentCalc';
 import { mesesEmAtividade } from '../models/taxAssessmentCalcAnual';
-import { LALUR_MESES } from '../models/Lalur.model';
+import { LALUR_MESES } from '../paises/br/models/Lalur.model';
 import { modalidadeDoRegime, parametrosDoMes, PERIODOS_PIS_COFINS } from '../models/pisCofinsCalc';
 import { tabelaPisCofinsDe } from '../models/pisCofinsParams';
 import {

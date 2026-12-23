@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../lib/errors';
-import { LALUR_MESES, type LalurMes } from './Lalur.model';
+import { LALUR_MESES, type LalurMes } from '../paises/br/models/Lalur.model';
 import {
   ajustesParteA,
   aliquotaCsll,

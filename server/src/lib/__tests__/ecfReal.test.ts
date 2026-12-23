@@ -32,7 +32,7 @@ import {
   type EcfRealParteBMovement,
 } from '../ecfReal';
 import { serializeEcf, build0010, buildY600, type Y600Row } from '../ecf';
-import { ECF_L12_CATALOG, linhasDoLivro, vigenteNoAno } from '../../features/accounting/models/Lalur.model';
+import { ECF_L12_CATALOG, LIVRO_ABA, linhasDoLivro, vigenteNoAno } from '../../features/accounting/paises/br/models/Lalur.model';
 import { SpedEcfRealGenerationService } from '../../features/accounting/services/SpedEcfRealGenerationService';
 import type { LalurEntryWithRelations } from '../../features/accounting/paises/br/repositories/ILalurRepository';
 
@@ -117,6 +117,11 @@ describe('ecfReal — Bloco L (item 5, Fork 6→b)', () => {
 });
 
 describe('ecfReal — Bloco M (itens 7/8/13, Fork 4→b)', () => {
+  it('livro lacs lê a aba M350A do catálogo, não a M300A do lalur (L-20261218-133301-2408)', () => {
+    expect(LIVRO_ABA.lacs).toBe('M350A');
+    expect(linhasDoLivro('lacs')).toBe(ECF_L12_CATALOG.abas.M350A);
+  });
+
   it('item 7: sem ajustes e sem Parte B, M001=0 + M030 × 4 + M990=6 — a estrutura de períodos vem do Bloco 0 (p.241)', () => {
     const lines = buildEcfRealFile(sampleInput({ lalur: [], parteB: [] }));
     const M = lines.filter((l) => l.startsWith('|M'));
