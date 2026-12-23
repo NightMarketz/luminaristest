@@ -28,6 +28,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Espera depois de cada recusa clara; `MAX_ATTEMPTS` é o limite de envios de uma mensagem. */
 const RETRY_WAIT_MINUTES = [1, 5, 30, 120];
 const MAX_ATTEMPTS = 4;
+const SENDING_LOST_AFTER_MS = 10 * 60_000;
+const TRANSIENT_LOST_AFTER_MS = 2 * 60_000;
+/** Mensagens da fila por ciclo; o resto sai no ciclo seguinte. */
+const DISPATCH_BATCH = 100;
 
 const ALERTED: ReadonlySet<MailFailureType> = new Set([
   'platform_mail_not_configured',
@@ -84,6 +88,16 @@ export class EmailDeliveryService {
     return this.deliver(message, body, this.now());
   }
 
+  /** Ciclo do agendador: fecha o que se perdeu e envia a fila vencida. Pode rodar em paralelo consigo mesmo. */
+  public async dispatchDue(now: Date): Promise<void> {
+    await this.messages.markStaleSendingUncertain(new Date(now.getTime() - SENDING_LOST_AFTER_MS));
+    await this.messages.failLostTransient(new Date(now.getTime() - TRANSIENT_LOST_AFTER_MS));
+    for (const message of await this.messages.listDue(now, DISPATCH_BATCH)) {
+      // Fila: `body` é o `EmailBody` gravado pelo `enqueue`, apagado só ao sair de `QUEUED`.
+      if (message.body) await this.deliver(message, JSON.parse(message.body) as EmailBody, now);
+    }
+  }
+
   /**
    * Único caminho até o transporte. A linha `SENDING` é gravada antes. Recusa clara de mensagem da fila volta a
    * `QUEUED` com espera; sem resposta é `UNCERTAIN` e não se envia de novo.
@@ -96,8 +110,8 @@ export class EmailDeliveryService {
       resetCap: this.resetDailyCap,
     });
     if (!claimed) {
-      // Ainda `QUEUED` sem ter sido assumida: foi o teto. Senão, outro já cuidou dela.
-      if (!(await this.messages.failIfQueued(messageId, 'platform_quota_instance'))) {
+      // Ainda `QUEUED` e vencida sem ter sido assumida: foi o teto. Senão, outro já cuidou dela.
+      if (!(await this.messages.failIfDue(messageId, now, 'platform_quota_instance'))) {
         return { messageId, status: 'DUPLICATE' };
       }
       this.alert('platform_quota_instance', messageId);
@@ -113,8 +127,9 @@ export class EmailDeliveryService {
       sent = { ok: false, kind: 'NO_RESPONSE' };
     }
 
-    // `message` foi lida antes do `claim`, que somou uma tentativa.
-    const outcome = this.outcomeOf(sent, message.transient, message.attempts + 1, now);
+    // As tentativas vêm do banco: `message` pode ter sido lida antes de outro despacho.
+    const attempts = (await this.messages.findById(messageId))?.attempts ?? MAX_ATTEMPTS;
+    const outcome = this.outcomeOf(sent, message.transient, attempts, now);
     await this.messages.finish(messageId, outcome);
     if (!sent.ok && sent.kind === 'REFUSED' && ALERTED.has(sent.failureType)) {
       this.alert(sent.failureType, messageId);

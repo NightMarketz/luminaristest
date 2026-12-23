@@ -37,6 +37,9 @@ import type { ITenantAccessRepository } from '../features/tenantAccess/repositor
 import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenantAccess/public';
 import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
 import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
+import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
+import { NullMailTransport } from '../features/email/services/MailTransport';
+import { logger } from './logger';
 import { InterviewSessionRepository } from '../features/interview/repositories/InterviewSessionRepository';
 import { AccountRepository } from '../features/accounting/repositories/AccountRepository';
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
@@ -1160,6 +1163,7 @@ export class ApplicationFactory {
     fieldCustomization: FieldCustomizationService; // W6: painel de campos por IA sobre a mesma sessão
     systemProvisioning: SystemProvisioningService;
     ptaxSync: PtaxSyncService; // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 23)
+    emailDelivery: EmailDeliveryService; // porta de e-mail (RECUPERAR-SENHA PR-1)
     crmReport: CrmReportService; // BE-INCR-CRM-REPORT-BUILDER PR-2 (item 11)
     depreciationRate: DepreciationRateService;
     fixedAssetClass: FixedAssetClassService;
@@ -2546,6 +2550,10 @@ export class ApplicationFactory {
         BR_DEFAULT_TIME_ZONE, // BE-INCR-ESCALA-BASE F-ESC-18: a 1ª unidade nasce com o fuso da borda BR
       ),
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
+      // Sem remetente real até o PR-2 (Gmail): o transporte nulo recusa e nada sai da máquina.
+      emailDelivery: new EmailDeliveryService(this.repositories.emailMessage, new NullMailTransport(), {
+        alert: (failureType, messageId) => logger.warn('[email] falha do remetente da plataforma', { failureType, messageId }),
+      }),
       crmReport: new CrmReportService(
         dynamicTableService,
         this.repositories.dynamicTable,
@@ -2982,6 +2990,7 @@ export class ApplicationFactory {
   public getTenantAccessRepository = (): ITenantAccessRepository => this.repositories.tenantAccess; // USUARIOS-DO-TENANT UT-1.1b
   public getScreenGrantSource = (): ScreenGrantSource => this.screenGrantSource;
   public getPtaxSyncService = (): PtaxSyncService => this.services.ptaxSync;
+  public getEmailDeliveryService = (): EmailDeliveryService => this.services.emailDelivery;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;
   public getModuleInstallService = (): ModuleInstallService => this.services.moduleInstall;

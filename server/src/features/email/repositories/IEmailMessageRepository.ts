@@ -34,10 +34,16 @@ export interface IEmailMessageRepository {
   create(data: NewEmailMessage, tx?: Prisma.TransactionClient): Promise<EmailMessage | null>;
   findByKey(userId: string, idempotencyKey: string, tx?: Prisma.TransactionClient): Promise<EmailMessage | null>;
   findById(id: string): Promise<EmailMessage | null>;
-  /** `QUEUED` → `SENDING`, conferindo o teto na mesma instrução. `false`: não assumiu, e nada mudou. */
+  /** `QUEUED` vencida → `SENDING`, conferindo o teto na mesma instrução. `false`: não assumiu, e nada mudou. */
   claim(id: string, now: Date, quota: PlatformQuota): Promise<boolean>;
-  /** `QUEUED` → `FAILED`, sem corpo. `false` quando a linha já não está `QUEUED`. */
-  failIfQueued(id: string, failureType: string): Promise<boolean>;
+  /** `QUEUED` vencida → `FAILED`, sem corpo. `false` quando outro já a assumiu, fechou ou reagendou. */
+  failIfDue(id: string, now: Date, failureType: string): Promise<boolean>;
   /** Só grava sobre `SENDING`: linha que já virou `UNCERTAIN` não muda, nem volta à fila. */
   finish(id: string, outcome: DeliveryOutcome): Promise<void>;
+  /** `SENDING` assumida antes de `claimedBefore` → `UNCERTAIN`, sem corpo. */
+  markStaleSendingUncertain(claimedBefore: Date): Promise<void>;
+  /** Transitória `QUEUED` criada antes de `createdBefore` → `FAILED` `transient_lost`. */
+  failLostTransient(createdBefore: Date): Promise<void>;
+  /** `QUEUED` não transitórias vencidas em `now`, da mais antiga para a mais nova. */
+  listDue(now: Date, limit: number): Promise<EmailMessage[]>;
 }
