@@ -179,8 +179,8 @@ salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>`
 
 O `executa` de uma onda não solta o que a coluna "O que espera" segura.
 
-**Sprints (conta da sessão, 22/12/2026, a pedido do dono).** Sprint = 1 semana. São 298 PRs: 11 do lote de defeitos e 287 dos
-BRIEFs. **276 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguinte) e cabem em mais 2 quando a trava cair.
+**Sprints (conta da sessão, 22/12/2026, a pedido do dono).** Sprint = 1 semana. São 297 PRs: 11 do lote de defeitos (um por
+linha da tabela do lote) e 286 dos BRIEFs. **275 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguinte) e cabem em mais 2 quando a trava cair.
 
 - **Ritmo usado:** 18 PRs por semana. É a mediana dos merges de 300 a 1.500 linhas, fora os de documento, nas quatro
   semanas de 23/11 a 20/12: 19, 8, 18 e 55. Pela média (25) seriam 12 a 14 sprints; com 15 por semana, 19.
@@ -192,22 +192,22 @@ BRIEFs. **276 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguint
 
 | Sprint | Termina |
 |---|---|
-| 1 | nada inteiro: andam o lote de defeitos, o estoque com valor, a senha e o segundo fator |
-| 2 | lote de defeitos; estoque com valor; recuperar senha |
-| 3 | cookie seguro (os 2 últimos PRs esperam 30 dias em produção); segundo fator; planilha |
-| 4 | cadastro de produto; devolução de produto; venda parcelada. **Fim da onda 1** |
+| 1 | cookie seguro (os 2 últimos PRs esperam 30 dias em produção); andam o lote de defeitos, o estoque e a senha |
+| 2 | estoque com valor |
+| 3 | lote de defeitos; recuperar senha; segundo fator |
+| 4 | cadastro de produto; planilha (**fim da onda 1**); devolução de produto; venda parcelada |
 | 5 | devolução de pacote; pagamento misto; e-mail do salão |
-| 6 | pacote por sessões; régua de cobrança; venda mista |
-| 7 | estorno de pagamento; venda de balcão |
+| 6 | estorno de pagamento; venda mista; pacote por sessões |
+| 7 | venda de balcão; régua de cobrança |
 | 8 | contratos recorrentes; tesouraria |
 | 9 | comissão; devolução por item; gorjeta |
-| 10 | multa e juros; repasse ao parceiro; adquirente, a parte que não lê extrato. **Fim da onda 2** |
-| 11 | quatro vias; contingência, a parte livre; checklist do fechamento. **Fim da onda 3** |
+| 10 | multa e juros (**fim da onda 2**); repasse ao parceiro; adquirente, a parte que não lê extrato |
+| 11 | quatro vias; contingência, a parte livre (**fim da onda 3**); checklist do fechamento |
 | 12 | orçamento; exportação |
 | 13 | provisões; rateio |
 | 14 | indicadores; alertas |
-| 15 | relatórios do dono (RB-CONTABIL); alçada; demonstrações |
-| 16 | conciliação de contas; rateio no título. **Fim da onda 4** |
+| 15 | relatórios do dono (RB-CONTABIL); alçada; conciliação de contas; demonstrações |
+| 16 | rateio no título (**fim da onda 4**) |
 
 | Espera | PRs | O que falta |
 |---|---|---|
