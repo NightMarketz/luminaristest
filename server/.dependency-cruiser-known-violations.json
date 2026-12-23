@@ -2810,21 +2810,6 @@
   {
     "type": "dependency",
     "from": "src/features/packages/services/PackageAcceptanceService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageAcceptanceService.ts",
     "to": "src/features/legalParameters/services/LegalParameterService.ts",
     "unresolvedTo": "../../legalParameters/services/LegalParameterService",
     "dependencyTypes": [
@@ -3820,21 +3805,6 @@
     "from": "src/features/packages/services/PackageAcceptanceService.ts",
     "to": "src/features/accounting/repositories/IFiscalProfileRepository.ts",
     "unresolvedTo": "../../accounting/repositories/IFiscalProfileRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageAcceptanceService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [
       "local",
       "type-only",

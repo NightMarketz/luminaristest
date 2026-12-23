@@ -2490,7 +2490,7 @@ export class ApplicationFactory {
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.user,
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia FERIADO_NACIONAL (+ FERIADO_LOCAL, F-E4-1 a)
         this.repositories.fiscalProfile, // F-E4-1 (a): codMun da unidade
