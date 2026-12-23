@@ -91,7 +91,7 @@ import { monthBounds } from '../models/dates';
 import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
-import { consumoPisCofins, provisaoPendente, valorProvisao } from '../models/taxAssessmentProvisao';
+import { consumoPisCofins, provisaoPendente, retidoDaProvisao, valorProvisao } from '../models/taxAssessmentProvisao';
 import { brl, type TetoPresumidoResultado } from '../models/presumidoTeto';
 import type { PresumidoTetoService } from './PresumidoTetoService';
 import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
@@ -690,26 +690,36 @@ export class TaxAssessmentService {
     });
   }
 
-  /** Item 15 (Fase A) + item 16 (Fase B): D despesa / C a recolher pelo valor da provisão; com sinal negativo, D saldo negativo / C despesa. */
+  /** Item 15 (Fase A) + item 16 (Fase B): D despesa / C a recolher pelo valor da provisão; com sinal negativo, D saldo negativo / C despesa. + o retido (RETENCOES-FONTE item 31). */
   private async linhasIrpjCsll(s: AccountingScope, row: TaxAssessment, fp: FiscalProfile | null): Promise<LinhaLancamento[]> {
     const ids =
       row.tributo === 'IRPJ'
-        ? { despesa: fp?.irpjDespesaAccountId, recolher: fp?.irpjRecolherAccountId, saldoNegativo: fp?.irpjSaldoNegativoAccountId }
-        : { despesa: fp?.csllDespesaAccountId, recolher: fp?.csllRecolherAccountId, saldoNegativo: fp?.csllSaldoNegativoAccountId };
+        ? { despesa: fp?.irpjDespesaAccountId, recolher: fp?.irpjRecolherAccountId, saldoNegativo: fp?.irpjSaldoNegativoAccountId, retido: fp?.retencaoIrrfCompensarAccountId, rotuloRetido: 'IRRF retido a compensar' }
+        : { despesa: fp?.csllDespesaAccountId, recolher: fp?.csllRecolherAccountId, saldoNegativo: fp?.csllSaldoNegativoAccountId, retido: fp?.retencaoCsllCompensarAccountId, rotuloRetido: 'CSLL retida a compensar' };
     const valorSinal = valorProvisao(row);
-    const despesa = await this.contaDaProvisao(s, ids.despesa, `despesa de ${row.tributo}`);
+    const par = (debito: string, credito: string, cents: bigint): LinhaLancamento[] => [
+      { accountCode: debito, debitCents: Number(cents), creditCents: 0 },
+      { accountCode: credito, debitCents: 0, creditCents: Number(cents) },
+    ];
+    const recolher = () => this.contaDaProvisao(s, ids.recolher, `${row.tributo} a recolher`);
+    const lines: LinhaLancamento[] = [];
     // Fase B item 16 (F-TB-3 a): ajuste anual abaixo do que os meses provisionaram ⇒ D saldo negativo a compensar
     // (Asset, P-B8) / C despesa. A guarda de circularidade do item 6 exclui a conta de despesa: o LAIR não muda.
-    const outra =
-      valorSinal > 0n
-        ? await this.contaDaProvisao(s, ids.recolher, `${row.tributo} a recolher`)
-        : await this.contaDaProvisao(s, ids.saldoNegativo, `saldo negativo de ${row.tributo} a compensar`);
-    const valor = Number(valorSinal > 0n ? valorSinal : -valorSinal);
-    const [debito, credito] = valorSinal > 0n ? [despesa, outra] : [outra, despesa];
-    return [
-      { accountCode: debito, debitCents: valor, creditCents: 0 },
-      { accountCode: credito, debitCents: 0, creditCents: valor },
-    ];
+    // Valor 0 (mês suspenso só com retenção): sem este par, porque o `postEntry` recusa linha zerada.
+    if (valorSinal !== 0n) {
+      const despesa = await this.contaDaProvisao(s, ids.despesa, `despesa de ${row.tributo}`);
+      if (valorSinal > 0n) lines.push(...par(despesa, await recolher(), valorSinal));
+      else lines.push(...par(await this.contaDaProvisao(s, ids.saldoNegativo, `saldo negativo de ${row.tributo} a compensar`), despesa, -valorSinal));
+    }
+    // RETENCOES-FONTE item 31 (F-RET-14 a, molde X8): reconhecimento pelo informado — zera a transitória que o recebimento
+    // debitou — e baixa do a recolher pela parte abatida. O excedente fica no ativo (F-TA-9 a).
+    const retido = retidoDaProvisao(row);
+    if (retido.doPeriodo > 0n || retido.abatido > 0n) {
+      const compensar = await this.contaDaProvisao(s, ids.retido, ids.rotuloRetido);
+      if (retido.doPeriodo > 0n) lines.push(...par(compensar, await this.contaDaProvisao(s, fp?.retencaoConciliarAccountId, 'retenções a conciliar com clientes'), retido.doPeriodo));
+      if (retido.abatido > 0n) lines.push(...par(await recolher(), compensar, retido.abatido));
+    }
+    return lines;
   }
 
   /**
@@ -813,12 +823,23 @@ export class TaxAssessmentService {
     }
 
     const fp = await this.fiscalProfileRepo.findByScope(scope);
-    const provisaoContasConfiguradas = !!(fp?.irpjDespesaAccountId && fp.csllDespesaAccountId && fp.irpjRecolherAccountId && fp.csllRecolherAccountId);
+    const contasBase = !!(fp?.irpjDespesaAccountId && fp.csllDespesaAccountId && fp.irpjRecolherAccountId && fp.csllRecolherAccountId);
     const despesaIds = [fp?.irpjDespesaAccountId, fp?.csllDespesaAccountId].filter((x): x is string => !!x);
     const avisos: string[] = [];
-    if (!provisaoContasConfiguradas) {
+    if (!contasBase) {
       avisos.push('contas da provisão de IRPJ/CSLL não configuradas no perfil fiscal da unidade — a provisão ficará pendente (BRIEF X7 F-TA-7 a).');
     }
+    // RETENCOES-FONTE item 31: a memória calculada diz se a provisão vai usar o "retido a compensar" e a transitória, inclusive
+    // quando o A00 baixa só a sobra dos meses, sem dedução nova. Mesma leitura de `linhasIrpjCsll`.
+    const contasDoRetido = (r: { irpj: ResultadoApuracaoAnual; csll: ResultadoApuracaoAnual }): boolean => {
+      const falta = (x: ResultadoApuracaoAnual, compensar: string | null | undefined): boolean => {
+        const { doPeriodo, abatido } = retidoDaProvisao(x);
+        return ((doPeriodo > 0n || abatido > 0n) && !compensar) || (doPeriodo > 0n && !fp?.retencaoConciliarAccountId);
+      };
+      if (!falta(r.irpj, fp?.retencaoIrrfCompensarAccountId) && !falta(r.csll, fp?.retencaoCsllCompensarAccountId)) return true;
+      avisos.push('contas de retenção sofrida (retido a compensar e retenções a conciliar) não configuradas no perfil fiscal da unidade — a provisão com retido ficará pendente (RETENCOES-FONTE item 31).');
+      return false;
+    };
 
     const linhasLegais = await this.legalParams.fotografia(['TAX_ASSESSMENT', 'CSLL_ALIQUOTA', 'CODIGO_RECEITA']);
     const tabela = tabelaApuracaoDe(linhasLegais);
@@ -835,7 +856,7 @@ export class TaxAssessmentService {
 
     if (anual) {
       const { contasPorCodigo, ...r } = await this.calcularAnual(scope, input, perfil, w, despesaIds, anterioresRows, avisos, tabela);
-      return { perfil, forma, ...r, provisaoContasConfiguradas, avisos, anterioresIds, parametros, tetoExcedido: null, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
+      return { perfil, forma, ...r, provisaoContasConfiguradas: contasDoRetido(r) && contasBase, avisos, anterioresIds, parametros, tetoExcedido: null, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
     }
 
     let irpj: ResultadoApuracaoAnual;
@@ -876,7 +897,7 @@ export class TaxAssessmentService {
       irpj = { ...apurarRealTrimestral({ ...base, periodo: periodo as PeriodoTrimestral, tributo: 'IRPJ', linhasParteA: await linhas('lalur') }), diferencaPostergadaCents: 0n };
       csll = { ...apurarRealTrimestral({ ...base, periodo: periodo as PeriodoTrimestral, tributo: 'CSLL', linhasParteA: await linhas('lacs') }), diferencaPostergadaCents: 0n };
     }
-    return { perfil, forma, irpj, csll, provisaoContasConfiguradas, avisos, anterioresIds, parametros, tetoExcedido, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
+    return { perfil, forma, irpj, csll, provisaoContasConfiguradas: contasDoRetido({ irpj, csll }) && contasBase, avisos, anterioresIds, parametros, tetoExcedido, razao: razao(contasPorCodigo), anteriores: anterioresLidas };
   }
 
   /**

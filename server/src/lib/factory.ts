@@ -350,6 +350,13 @@ import { SavedTableViewService } from '../features/savedViews/services/SavedTabl
 import { LlmCredentialService } from '../features/teammates/services/LlmCredentialService';
 import { TeammateService } from '../features/teammates/services/TeammateService';
 import { ProposalInboxService, TableRowProposalDispatcher } from '../features/teammates/services/ProposalInboxService';
+import { TenantAccessPolicy } from '../features/tenantAccess/policies/TenantAccessPolicy';
+import { TenantInviteRepository } from '../features/tenantAccess/repositories/TenantInviteRepository';
+import { TenantMemberRepository } from '../features/tenantAccess/repositories/TenantMemberRepository';
+import { TenantRoleRepository } from '../features/tenantAccess/repositories/TenantRoleRepository';
+import { TenantInviteService } from '../features/tenantAccess/services/TenantInviteService';
+import { TenantMemberService } from '../features/tenantAccess/services/TenantMemberService';
+import { TenantRoleService } from '../features/tenantAccess/services/TenantRoleService';
 import { StateManager } from '../features/interview/services/CustomizationService/StateManager';
 import { CustomizationService } from '../features/interview/services/CustomizationService/CustomizationService';
 import { InterviewService } from '../features/interview/services/InterviewService/InterviewService';
@@ -1154,6 +1161,9 @@ export class ApplicationFactory {
     savedTableView: SavedTableViewService;
     llmCredential: LlmCredentialService; // BE-INCR-TEAMMATES PR-1 (item 7)
     teammate: TeammateService; // BE-INCR-TEAMMATES PR-2 (item 10)
+    tenantRole: TenantRoleService; // USUARIOS-DO-TENANT UT-2 (item 9)
+    tenantInvite: TenantInviteService; // UT-2 (itens 10–11)
+    tenantMember: TenantMemberService; // UT-2 (itens 12, 16)
     proposalInbox: ProposalInboxService; // BE-INCR-TEAMMATES PR-7 (itens 31–32)
     interview: InterviewService; // W4: entrevista com IA sobre a sessão persistida
     customization: CustomizationService; // W1: módulos da sessão (POST /dashboard/ai/InterviewModules)
@@ -2066,6 +2076,7 @@ export class ApplicationFactory {
         legalParameterService,
         auditService,
         this.policies.accounting,
+        pendingRecorder, // CANCELLING PR-1 (c4d3): pendência do cancelamento preso
       ),
       interestOnEquity: new InterestOnEquityService( // IRRF-DISTRIBUICAO PR-3
         this.repositories.interestOnEquity,
@@ -2078,6 +2089,7 @@ export class ApplicationFactory {
         postingService, // IRRF-DISTRIBUICAO PR-4: lançamento do JCP (item 28)
         this.repositories.lalur, // PR-4: Parte A `system` do e-Lalur/e-Lacs (item 29)
         auditService,
+        pendingRecorder, // CANCELLING PR-1 (c4d3): pendência do cancelamento preso
       ),
       depreciationRate: depreciationRateService,
       fixedAssetClass: fixedAssetClassService,
@@ -2519,6 +2531,18 @@ export class ApplicationFactory {
       ),
       llmCredential: new LlmCredentialService(this.repositories.llmCredential, this.policies.llmCredential, auditService), // PR-2 item 13: trilha
       teammate: new TeammateService(this.repositories.teammate, this.repositories.mcpServer, this.policies.teammate, auditService),
+      // USUARIOS-DO-TENANT UT-2: papéis, convites e membros (dono ou `members.manage`).
+      ...(() => {
+        const roles = new TenantRoleRepository();
+        const members = new TenantMemberRepository();
+        const access = new TenantAccessPolicy();
+        const units = this.repositories.dynamicTable;
+        return {
+          tenantRole: new TenantRoleService(roles, members, access, auditService),
+          tenantInvite: new TenantInviteService(new TenantInviteRepository(), roles, members, this.repositories.user, units, access, auditService),
+          tenantMember: new TenantMemberService(members, roles, units, access, auditService),
+        };
+      })(),
       // PR-7 item 32: um despachante por kind; SETTLEMENT_MATCH (PR-8), MCP_TOOL_CALL (PR-10) e LIMITE_ATINGIDO (PR-4)
       // registram os deles (L-PR7-1/2).
       proposalInbox: new ProposalInboxService(this.repositories.actionProposal, this.repositories.teammate, [
@@ -3004,6 +3028,9 @@ export class ApplicationFactory {
   public getSavedTableViewService = (): SavedTableViewService => this.services.savedTableView;
   public getLlmCredentialService = (): LlmCredentialService => this.services.llmCredential;
   public getTeammateService = (): TeammateService => this.services.teammate;
+  public getTenantRoleService = (): TenantRoleService => this.services.tenantRole;
+  public getTenantInviteService = (): TenantInviteService => this.services.tenantInvite;
+  public getTenantMemberService = (): TenantMemberService => this.services.tenantMember;
   public getProposalInboxService = (): ProposalInboxService => this.services.proposalInbox;
   public getInterviewService = (): InterviewService => this.services.interview;
   public getCustomizationService = (): CustomizationService => this.services.customization;

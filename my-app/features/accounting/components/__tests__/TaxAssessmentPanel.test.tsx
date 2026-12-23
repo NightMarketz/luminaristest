@@ -255,3 +255,39 @@ describe('TaxAssessmentPanel — correções do review do #631', () => {
     expect(screen.queryByText('parametrosSha256')).toBeNull();
   });
 });
+
+describe('TaxAssessmentPanel — troca de unidade', () => {
+  beforeEach(() => {
+    getPerfil.mockImplementation(async (ano: number) => ({ ano, regime: 'PRESUMIDO' }));
+    list.mockResolvedValue(linhas);
+    get.mockImplementation(async (id: string) => linhas.find((l) => l.id === id));
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it('o reconcile da unidade 1 que termina depois da troca recarrega a unidade 2, não a 1', async () => {
+    let concluir!: (v: TaxAssessment) => void;
+    reconcileProvisao.mockReturnValue(new Promise<TaxAssessment>((res) => { concluir = res; }));
+    const { rerender } = render(<TaxAssessmentPanel unitId="u1" />);
+    fireEvent.click(within(await screen.findByTestId('celula-T01-CSLL')).getByRole('button'));
+    fireEvent.click(await screen.findByRole('button', { name: /reconciliar/i }));
+    expect(reconcileProvisao).toHaveBeenCalledTimes(1);
+    rerender(<TaxAssessmentPanel unitId="u2" />);
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ unitId: 'u2' })));
+    const antes = list.mock.calls.length;
+    concluir(csll);
+    await waitFor(() => expect(list.mock.calls.length).toBe(antes + 1));
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ unitId: 'u2' }));
+  });
+
+  it('trocar para uma unidade do Simples não chama a lista X7 com o regime da unidade anterior', async () => {
+    getPerfil.mockImplementation(async (ano: number, unitId: string) =>
+      unitId === 'u1' ? { ano, regime: 'PRESUMIDO' } : new Promise(() => {}));
+    const { rerender } = render(<TaxAssessmentPanel unitId="u1" />);
+    await screen.findByTestId('celula-T01-CSLL');
+    rerender(<TaxAssessmentPanel unitId="u2" />);
+    expect(list).not.toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u2' }));
+  });
+});

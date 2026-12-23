@@ -93,6 +93,16 @@ describe('GET /api/nfe/dfe/documents/:id/danfe (NFE-DANFE-IBSCBS PR-3)', () => {
     }
   });
 
+  it('detalhe por rota (EMENDA-1 BAL-57/58): dono 200 com podeBaixarXml; outra unidade 404 no detalhe e na ficha', async () => {
+    const get = (user: { id: string; username: string }, sufixo: string, unitId = UNIT) =>
+      request(app).get(`/api/nfe/dfe/documents/${docId}${sufixo}`).query({ unitId }).set(authHeader(user));
+    const res = await get(dono, '');
+    expect(res.status).toBe(200);
+    expect(res.body.data.podeBaixarXml).toBe(true);
+    expect((await get(intruso, '', UNIT_INTRUSO)).status).toBe(404);
+    expect((await get(intruso, '/ficha', UNIT_INTRUSO)).status).toBe(404);
+  });
+
   it('documento de outro tenant ⇒ 404; param extra/ausente na query ⇒ 400', async () => {
     expect((await danfe(intruso, docId, UNIT_INTRUSO)).status).toBe(404);
     expect((await request(app).get(`/api/nfe/dfe/documents/${docId}/danfe`).set(authHeader(dono))).status).toBe(400);

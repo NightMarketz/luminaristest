@@ -38,6 +38,22 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+/** Quem é a sessão do cookie, segundo o servidor; `null` = ninguém. O navegador manda o cookie sozinho; a tela não sabe o token. */
+async function requestAuthState(signal: AbortSignal): Promise<AuthUser | null> {
+  const response = await apiFetch('/auth/me', { signal });
+  if (!response.ok) return null;
+  const { data: userData } = await response.json();
+  return {
+    id: userData.id,
+    username: userData.username,
+    email: userData.email,
+    name: userData.name || '',
+    role: userData.role,
+    locale: userData.locale || 'en',
+    currency: userData.currency || 'BRL',
+  };
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true); // Start loading
@@ -49,51 +65,43 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Check initial auth state (e.g., by calling a /api/me endpoint)
   // This ensures the state is correct even after a page refresh.
-  const checkAuthState = useCallback(async (options?: { silent?: boolean }) => {
+  // Cadeia de promises: o estado só é gravado depois da resposta. `isLoading` já nasce ligado para a
+  // checagem da montagem, e as revalidações `silent` (troca de rota) nunca mexem nele.
+  const checkAuthState = useCallback((options?: { silent?: boolean }) => {
     // `silent` re-validations (on route change) must NOT toggle the global
     // loading gate — otherwise every navigation flashes "Authenticating…" and,
     // combined with the locale-sync redirect, can keep the spinner up forever.
     const silent = options?.silent ?? false;
-    if (!silent) setIsLoading(true);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     // Com a troca da própria senha em voo, o cookie novo ainda não chegou: perguntar antes daria 401 à toa.
-    await sessionRenewalSettled();
-    // Backstop: a hung/blocked request must never leave the UI stuck on
-    // "Authenticating…". Abort after 8s so `finally` always resolves isLoading.
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      // O navegador manda o cookie de sessão sozinho; a tela não sabe o token.
-      const response = await apiFetch('/auth/me', { signal: controller.signal });
-      if (!isMountedRef.current) return;
-      if (response.ok) {
-        const { data: userData } = await response.json();
-        setUser({
-          id: userData.id,
-          username: userData.username,
-          email: userData.email,
-          name: userData.name || '',
-          role: userData.role,
-          locale: userData.locale || 'en',
-          currency: userData.currency || 'BRL',
-        });
+    return sessionRenewalSettled()
+      .then(() => {
+        // Backstop: a hung/blocked request must never leave the UI stuck on
+        // "Authenticating…". Abort after 8s so `finally` always resolves isLoading.
+        const controller = new AbortController();
+        timeout = setTimeout(() => controller.abort(), 8000);
+        return requestAuthState(controller.signal);
+      })
+      .then((next) => {
+        if (!isMountedRef.current) return;
+        setUser(next);
         // Limpeza do cookie antigo, legível por script (sai no PR-5). Só depois do 200: quem chegou só com ele recebeu o
         // cookie novo no `Set-Cookie` desta resposta, que o navegador já gravou.
-        if (!legacyCookieClearedRef.current) {
+        if (next && !legacyCookieClearedRef.current) {
           legacyCookieClearedRef.current = true;
           deleteCookie('auth_token', { path: '/' });
         }
-      } else {
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to fetch auth state:", error);
         setUser(null);
-      }
-    } catch (error) {
-      console.error("Failed to fetch auth state:", error);
-      setUser(null);
-    } finally {
-      clearTimeout(timeout);
-      // Unconditional: the initial check MUST resolve or the UI sticks on
-      // "Authenticating…". Silent re-checks never touched isLoading, so leave it.
-      if (!silent) setIsLoading(false);
-    }
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        // Unconditional: the initial check MUST resolve or the UI sticks on
+        // "Authenticating…". Silent re-checks never touched isLoading, so leave it.
+        if (!silent) setIsLoading(false);
+      });
   }, []);
 
   // Verificar o estado de autenticação ao montar o componente

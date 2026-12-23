@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FiCheckCircle, FiCopy } from 'react-icons/fi';
 import { Modal } from '../../../../components/ui/Modal';
 import { dfeService, type CampoComparado, type DfeAmbiente, type FichaView, type FiscalDocumentView } from '../../../../lib/services/dfe.service';
@@ -6,6 +6,7 @@ import type { DpsManualPayloadInput } from '@/types/contracts/accounting/DpsPayl
 import { portalCTribNac, portalDate, portalDoc, portalMoney, portalPercent } from '../../lib/portalFormat';
 import { resolveError } from '../../lib/resolveError';
 import { useAccountingT } from '../../lib/useAccountingT';
+import { useResource } from '../../../../lib/hooks/useResource';
 import { AMBIENTE_LABEL, PORTAL_URL } from './dfeLabels';
 import { ReleituraView } from './ReleituraView';
 import { RetornoManualForm } from './RetornoManualForm';
@@ -209,21 +210,13 @@ export interface FichaModalProps {
  * outro, faixa âmbar. Com o documento ainda sem retorno, o upload do XML fica aqui embaixo (item 21).
  */
 export function FichaModal({ doc, unitId, serverAmbiente, onClose, onRetorno }: FichaModalProps) {
-  const { t, tRef } = useAccountingT();
-  const [ficha, setFicha] = useState<FichaView | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useAccountingT();
   const [copied, setCopied] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    setFicha(null);
-    setError(null);
-    dfeService
-      .ficha(doc.id, unitId)
-      .then((f) => { if (alive) setFicha(f); })
-      .catch((e: unknown) => { if (alive) setError(resolveError(e, tRef.current('dfe.ficha.error', 'Não foi possível carregar a ficha.'))); });
-    return () => { alive = false; };
-  }, [doc.id, doc.currentAttemptNo, unitId, tRef]);
+  const res = useResource(JSON.stringify([doc.id, doc.currentAttemptNo, unitId]), () => dfeService.ficha(doc.id, unitId));
+  // Trocou o documento/tentativa: a ficha anterior sai da tela até a nova chegar.
+  const ficha = res.loading || res.error !== undefined ? null : (res.data ?? null);
+  const error = res.error === undefined ? null : resolveError(res.error, t('dfe.ficha.error', 'Não foi possível carregar a ficha.'));
 
   function copy(id: string, value: string) {
     void navigator.clipboard?.writeText(value);

@@ -5,6 +5,7 @@ import { IBS_CBS_ISS_FORMATS } from './ibsCbsIss';
 import { RETENCOES_FORMATS } from './retencoes';
 import { DOCUMENTOS_FISCAIS_FORMATS } from './documentosFiscais';
 import { CALENDARIO_FORMATS } from './calendario';
+import { PRAZO_OBRIGACAO_FORMATS } from './prazoObrigacao';
 
 /**
  * BE-INCR-PAIS-NA-BORDA-F3 itens 3 e 6 — os formatos das tabelas de `LegalParameter` que a contabilidade brasileira
@@ -18,4 +19,5 @@ export const ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS: readonly LegalParameterForma
   ...RETENCOES_FORMATS,
   ...DOCUMENTOS_FISCAIS_FORMATS,
   ...CALENDARIO_FORMATS,
+  ...PRAZO_OBRIGACAO_FORMATS,
 ];

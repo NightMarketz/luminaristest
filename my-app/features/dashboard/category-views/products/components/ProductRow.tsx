@@ -11,13 +11,15 @@
 
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
-import { MdInfo, MdKeyboardArrowRight } from 'react-icons/md';
+import { MdBlock, MdCheckCircle, MdInfo, MdKeyboardArrowRight } from 'react-icons/md';
 import { isTableSchema, type ITableSchema } from '../../../components/shared/dynamic-tables.client';
 import { UnitStockRow } from './UnitStockRow';
 import { RelationCell } from '../../shared/components/RelationCell';
 import { RowActionsCell } from '../../shared/components/RowActionsCell';
 import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { activatableProps } from '../../shared/hooks/a11yProps';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { InactiveBadge } from '../../shared/components/InactiveBadge';
 import type {
     DynamicRecord,
     ProductData,
@@ -63,6 +65,8 @@ interface ProductRowProps {
     orderedCols: string[];
     /** Callback para botão de exclusão */
     onDeleteClick?: (product: DynamicRecord<ProductData>) => void;
+    /** Inativar (produto ativo) ou reativar (inativo) */
+    onToggleActive?: (product: DynamicRecord<ProductData>) => void;
     /** Module capabilities */
     hasInventory?: boolean;
     hasUnits?: boolean;
@@ -91,6 +95,7 @@ export function ProductRow({
     isVisible,
     orderedCols,
     onDeleteClick,
+    onToggleActive,
     hasInventory = true,
     hasUnits = true,
     productRelationLookups = {},
@@ -107,6 +112,8 @@ export function ProductRow({
         'Internal': t('products_view.filters.internal_use', 'Interno'),
     }), [t]);
 
+    const isActive = isActiveProduct(product);
+    const toggleLabel = isActive ? t('products_view.inactivate', 'Inativar') : t('products_view.reactivate', 'Reativar');
     const d = product.data || {};
     const name = String(d.name || d.productName || '—');
     const sku = String(d.sku || '—');
@@ -163,6 +170,7 @@ export function ProductRow({
                                                 {name}
                                             </span>
                                             <div className="flex items-center gap-2 mt-1 truncate">
+                                                {!isActive && <InactiveBadge />}
                                                 {brand && <span className="text-[10px] font-bold text-gray-400 uppercase truncate" title={brand}>{brand}</span>}
                                                 {brand && category && <span className="text-gray-300 text-[10px] shrink-0">|</span>}
                                                 {category && <span className="text-[10px] font-bold text-blue-500/80 uppercase tracking-tighter truncate" title={category}>{category}</span>}
@@ -210,6 +218,18 @@ export function ProductRow({
                                     tableName={t('database:tables.products', 'Produtos')}
                                     tableInternalName="products"
                                     onDeleteClick={onDeleteClick ? () => onDeleteClick(product) : undefined}
+                                    deleteTitle={t('products_view.delete', 'Apagar')}
+                                    extraActions={onToggleActive && (
+                                        <button
+                                            type="button"
+                                            onClick={() => onToggleActive(product)}
+                                            title={toggleLabel}
+                                            aria-label={`${toggleLabel}: ${name}`}
+                                            className="p-2 rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors"
+                                        >
+                                            {isActive ? <MdBlock className="h-5 w-5" /> : <MdCheckCircle className="h-5 w-5" />}
+                                        </button>
+                                    )}
                                     isWidgetMode={isWidgetMode}
                                     stopPropagation
                                 />

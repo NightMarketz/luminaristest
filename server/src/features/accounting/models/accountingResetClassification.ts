@@ -114,6 +114,7 @@ export const ACCOUNTING_RESET_BLOCKING = [
   'ReceitaFiscalLinha',
   'SimplesDeclaracaoAnual',
   'SimplesApuracao',
+  'TaxObligationOccurrence', // CICLO-FISCAL PR-0: o onboarding não escreve — tabela nova nasce BLOCKING
   // X14-CAIXA PR-1 (dono, questionário, 2026-10-16, na integração do lote: "Os dois bloqueiam o reset").
   'ReceitaFiscalRecebimento',
   // X14-CAIXA PR-3 (mesma decisão do dono, 2026-10-16).

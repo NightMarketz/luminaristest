@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePortalTarget } from '@/lib/hooks/usePortalTarget';
 import { useTranslation } from 'next-i18next';
 import { MdArrowUpward, MdArrowDownward, MdUnfoldMore } from 'react-icons/md';
 import { ExpensesRow } from './ExpensesRow';
@@ -44,16 +45,12 @@ export function ExpensesTable({
 }: ExpensesTableProps) {
     const { t } = useTranslation(['common', 'database']);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+    const portalRoot = usePortalTarget('finance-actions-portal');
 
     // Delete modal state
     const [recordToDelete, setRecordToDelete] = useState<ExpenseRecord | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
-
-    useEffect(() => {
-        setPortalRoot(document.getElementById('finance-actions-portal'));
-    }, []);
 
     const schema = tableData?.schema;
 

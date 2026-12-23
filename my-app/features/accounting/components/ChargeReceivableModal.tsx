@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '../../../components/ui/Modal';
 import {
   collectionChargesService,
@@ -85,14 +85,18 @@ export function ChargeReceivableModal({ isOpen, onClose, unitId, receivable, sug
   const [result, setResult] = useState<CollectionChargeView | null>(null);
   const [requeued, setRequeued] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setForm(formFromSuggestion(suggestion));
-    setError(null);
-    setHint(null);
-    setResult(null);
-    setRequeued(false);
-  }, [isOpen, suggestion]);
+  // Abertura ou sugestão nova: o formulário recomeça já no render.
+  const [seen, setSeen] = useState<{ isOpen: boolean; suggestion: Partial<PayerInput> } | null>(null);
+  if (seen?.isOpen !== isOpen || seen.suggestion !== suggestion) {
+    setSeen({ isOpen, suggestion });
+    if (isOpen) {
+      setForm(formFromSuggestion(suggestion));
+      setError(null);
+      setHint(null);
+      setResult(null);
+      setRequeued(false);
+    }
+  }
 
   function set<K extends keyof ChargeForm>(key: K, value: ChargeForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));

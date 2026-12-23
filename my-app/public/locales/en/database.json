@@ -298,6 +298,7 @@
         }
     },
     "kanban_card": {
+        "incomplete_date": "Incomplete date",
         "in_list": "In list",
         "priority": "Priority",
         "description": "Description",

@@ -63,6 +63,10 @@ const publicApiRoutes: PublicRule[] = [
   // GET (tarefas, AL-PR-3) e POST (pareamento, resultado).
   { path: '/api/dfe-assinador/v1', method: 'GET', match: 'prefix' },
   { path: '/api/dfe-assinador/v1', method: 'POST', match: 'prefix' },
+  // USUARIOS-DO-TENANT — quem aceita um convite ainda não tem conta nem sessão. A prova é o token do convite
+  // (256 bits, só o SHA-256 é gravado, vale 7 dias, uso único). Só o GET de prévia e o POST de aceite, caminho exato.
+  { path: '/api/tenant-invites/preview', method: 'GET', match: 'exact' },
+  { path: '/api/tenant-invites/accept', method: 'POST', match: 'exact' },
 ];
 
 // Admin-only API paths with method checks (prefix match covers /api/users/:id).

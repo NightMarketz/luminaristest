@@ -51,46 +51,56 @@ export function useWidgetAnalyticsData(options: UseWidgetAnalyticsDataOptions = 
   const [loadingData, setLoadingData] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Pedido novo: liga o "carregando" no render. Sem chartKey, o gráfico some.
+  const presetsRequest = `${presetKey}|${datePreset}`;
+  const [seenPresetsRequest, setSeenPresetsRequest] = useState(presetsRequest);
+  if (seenPresetsRequest !== presetsRequest) {
+    setSeenPresetsRequest(presetsRequest);
+    setLoadingPresets(true);
+  }
+  const chartRequest = chartKey ? `${chartKey}|${presetKey}|${datePreset}` : null;
+  const [seenChartRequest, setSeenChartRequest] = useState<{ key: string | null } | null>(null);
+  if (seenChartRequest === null || seenChartRequest.key !== chartRequest) {
+    setSeenChartRequest({ key: chartRequest });
+    if (chartRequest === null) setChartData(null);
+    setLoadingData(chartRequest !== null);
+  }
+
   // Fetch presets metadata on mount
   useEffect(() => {
     const abortController = new AbortController();
 
-    async function fetchPresets() {
-      try {
-        setLoadingPresets(true);
+    new Promise<unknown>((resolve) => {
         const search = new URLSearchParams({ datePreset });
         const url = presetKey
           ? `/analytics/presets/${encodeURIComponent(presetKey)}?${search.toString()}`
           : `/analytics/presets?${search.toString()}`;
 
-        const body = await FinanceService.getCustomData(url) as Record<string, unknown> | null;
+        resolve(FinanceService.getCustomData(url));
+    })
+      .then((body) => {
         if (abortController.signal.aborted) return;
         setPresetGroups(Array.isArray((body as { data?: unknown })?.data) ? (body as { data: AnalyticsPresetGroup[] }).data : []);
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+      })
+      .catch((err: unknown) => {
+        if (abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         setError(err instanceof Error ? err.message : 'error_loading_presets');
-      } finally {
-        setLoadingPresets(false);
-      }
-    }
+      })
+      .finally(() => {
+        if (!abortController.signal.aborted) setLoadingPresets(false);
+      });
 
-    fetchPresets();
     return () => abortController.abort();
   }, [presetKey, datePreset]);
 
   // Fetch actual graph data only when chartKey is defined
   useEffect(() => {
-    if (!chartKey) {
-      setChartData(null);
-      return;
-    }
+    if (!chartKey) return;
 
     const abortController = new AbortController();
 
-    async function fetchData() {
-      try {
-        setLoadingData(true);
-        const body = await FinanceService.fetchChartData(chartKey as string, datePreset, presetKey);
+    new Promise<unknown>((resolve) => resolve(FinanceService.fetchChartData(chartKey, datePreset, presetKey)))
+      .then((body) => {
         if (abortController.signal.aborted) return;
         const normalized = normalizeChartData(body);
         setChartData(normalized);
@@ -99,16 +109,16 @@ export function useWidgetAnalyticsData(options: UseWidgetAnalyticsDataOptions = 
         } else {
           setError(null);
         }
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+      })
+      .catch((err: unknown) => {
+        if (abortController.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         setError(err instanceof Error ? err.message : 'error_loading_chart_data');
         setChartData({ chart: null, data: [] });
-      } finally {
-        setLoadingData(false);
-      }
-    }
+      })
+      .finally(() => {
+        if (!abortController.signal.aborted) setLoadingData(false);
+      });
 
-    fetchData();
     return () => abortController.abort();
   }, [chartKey, presetKey, datePreset]);
 

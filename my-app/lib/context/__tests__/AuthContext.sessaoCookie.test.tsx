@@ -6,8 +6,12 @@ import { render, screen, cleanup, act, waitFor } from '@testing-library/react';
 
 const deleteCookie = vi.fn();
 const getCookie = vi.fn(() => 'header.payload.signature');
+const rota = vi.hoisted(() => ({ mudou: () => {} }));
 vi.mock('next/router', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), events: { on: vi.fn(), off: vi.fn() }, locale: 'pt', asPath: '/' }),
+  useRouter: () => ({
+    push: vi.fn(), replace: vi.fn(), locale: 'pt', asPath: '/',
+    events: { on: (_evento: string, aviso: () => void) => { rota.mudou = aviso; }, off: vi.fn() },
+  }),
 }));
 vi.mock('cookies-next', () => ({ getCookie: () => getCookie(), deleteCookie: (...a: unknown[]) => deleteCookie(...a) }));
 vi.mock('@/lib/notifications/notify', () => ({ notify: vi.fn() }));
@@ -140,5 +144,23 @@ describe('AuthContext com a sessão no cookie', () => {
     await settle();
     expect(screen.getByText('logado')).toBeTruthy();
     expect(meCalls()).toBe(1);
+  });
+
+  it('mudar de tela com a troca da própria senha a caminho: espera o cookie novo antes de perguntar', async () => {
+    await montar();
+    calls.length = 0;
+    let troca!: Promise<unknown>;
+    await act(async () => {
+      troca = UserService.updateProfile('u1', { password: 'Aa1-nova-senha', currentPassword: 'x' });
+      rota.mudou();
+    });
+    await settle();
+    expect(meCalls()).toBe(0); // com o cookie antigo a resposta seria 401, e a pessoa sairia sem motivo
+    expect(screen.getByText('logado')).toBeTruthy();
+
+    await act(async () => { renewals.forEach((resolve) => resolve()); await troca; });
+    await settle();
+    expect(meCalls()).toBe(1);
+    expect(screen.getByText('logado')).toBeTruthy();
   });
 });

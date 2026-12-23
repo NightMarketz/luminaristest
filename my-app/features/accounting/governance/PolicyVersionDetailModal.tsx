@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Modal } from '../../../components/ui/Modal';
 import {
   policyVersionsService,
@@ -6,6 +6,8 @@ import {
   type PolicyVersionScopeQueryInput,
 } from '../../../lib/services/policyVersions.service';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { toPolicyDiffRows } from '../lib/policyPayload';
 import { resolveGovernanceError } from './governanceError';
 import {
@@ -47,20 +49,35 @@ export function PolicyVersionDetailModal({ versionId, unitId, governance, onClos
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
-  const lostRef = useRef(onAssignmentLost);
-  lostRef.current = onAssignmentLost;
+  const lostRef = useLatestRef(onAssignmentLost);
 
-  const load = useCallback(async () => {
+  // O erro da carga anterior some no próprio render da troca.
+  const [seen, setSeen] = useState({ versionId, unitId, governance });
+  if (seen.versionId !== versionId || seen.unitId !== unitId || seen.governance !== governance) {
+    setSeen({ versionId, unitId, governance });
     setLoadError(null);
-    try {
-      setDetail(await policyVersionsService.get(versionId, policyScope(unitId, governance)));
-    } catch (err: unknown) {
-      const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('policy.error.loadDetail', 'Não foi possível carregar a proposta.'));
-      if (code === 'ACCOUNTANT_NOT_ASSIGNED') lostRef.current?.();
-      setLoadError(message);
-    }
-  }, [versionId, unitId, governance, tRef]);
+  }
+
+  const beginDetail = useLatestRequest();
+  const load = useCallback((): Promise<void> => {
+    const isCurrent = beginDetail();
+    return policyVersionsService
+      .get(versionId, policyScope(unitId, governance))
+      .then((data) => {
+        if (isCurrent()) setDetail(data);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('policy.error.loadDetail', 'Não foi possível carregar a proposta.'));
+        if (code === 'ACCOUNTANT_NOT_ASSIGNED') lostRef.current?.();
+        setLoadError(message);
+      });
+  }, [versionId, unitId, governance, tRef, lostRef, beginDetail]);
   useEffect(() => { void load(); }, [load]);
+  const refetch = useLatestCallback((): Promise<void> => {
+    setLoadError(null);
+    return load();
+  });
 
   async function decide(kind: 'approve' | 'reject') {
     if (!governance || !detail) return;
@@ -75,7 +92,7 @@ export function PolicyVersionDetailModal({ versionId, unitId, governance, onClos
       setConfirming(false);
       setRejecting(false);
       onChanged?.();
-      await load();
+      await refetch();
     } catch (err: unknown) {
       const fallback = tRef.current('policy.error.decide', 'Não foi possível registrar a decisão.');
       const { message, code } = resolveGovernanceError(err, tRef.current, fallback);
@@ -87,7 +104,7 @@ export function PolicyVersionDetailModal({ versionId, unitId, governance, onClos
       } else if (code === 'POLICY_VERSION_STATUS_CHANGED') {
         setDecisionError(message);
         onChanged?.();
-        await load();
+        await refetch();
       } else if (code === 'ACCOUNTANT_REQUIRED') {
         setDecisionError(tRef.current(POLICY_ACCOUNTANT_REQUIRED_KEY, POLICY_ACCOUNTANT_REQUIRED_FALLBACK));
       } else if (kind === 'approve' && (err as { status?: unknown } | null)?.status === 400) {

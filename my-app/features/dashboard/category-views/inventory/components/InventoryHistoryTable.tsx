@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { usePortalTarget } from '@/lib/hooks/usePortalTarget';
 import { MdHistory, MdLocationOn } from 'react-icons/md';
 import { useTranslation } from 'next-i18next';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
@@ -91,10 +92,7 @@ export function InventoryHistoryTable({
 
     // --- Portal for CustomizeColumnsPanel ---
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('inventory-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('inventory-table-actions-portal');
 
     // --- Loading & Empty States ---
     if (isLoading) {

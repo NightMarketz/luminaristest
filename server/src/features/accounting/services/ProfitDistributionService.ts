@@ -5,10 +5,20 @@
  *   commit 1 — razão: postEntry(sourceType='profit.distribution', sourceId=<id do evento>) na `dataEvento`; gate de período
  *              dentro da tx do postEntry e, antes do evento, a prévia `validateEntry` (período fechado ⇒ nada grava)
  *              teste: profitDistribution.integration.test.ts › "item 17: período fechado ⇒ ACCOUNTING_PERIOD_NOT_OPEN e nada grava (nem evento, nem lançamento)"
+ *              cancelamento: reverseEntry na `dataEvento` (idempotente e anterior ao gate de período), só depois da intenção gravada
+ *              teste: profitDistribution.integration.test.ts › "item 1.3: gate ⇒ nada persiste (não é o último, período fechado e lançamento conciliado recusam antes da intenção e do estorno)"
  *   commit 2 — subrazão: CAS PENDING_POST → POSTED + entryId `where entryId null`, sem tx de razão
  *              teste: profitDistribution.integration.test.ts › "item 17 (commit 2 — CAS): crash entre o postEntry e o CAS ⇒ pendente; reconcile reaproveita o lançamento (sem 2º)"
+ *              cancelamento (BE-INCR-CANCELAMENTO-CANCELLING PR-1, c4d3): CAS de INTENÇÃO POSTED → CANCELLING ANTES do estorno; CANCELLING →
+ *              CANCELLED depois. Falha depois da intenção não compensa: o evento fica CANCELLING
+ *              teste: profitDistribution.integration.test.ts › "item 1.3: queda ENTRE a intenção e o estorno ⇒ CANCELLING com o razão intacto; a nova chamada estorna uma vez e conclui com a data e o motivo gravados"
+ *              lançamento estornado à mão antes do vínculo (bfe4; dono, 23/12, "Pode liberar"): sem efeito no razão, o cancelamento
+ *              vincula e conclui numa tx só (cancelarPresa)
+ *              teste: profitDistribution.integration.test.ts › "200, um lançamento e um estorno antes e depois, vínculo, autor, motivo e uma trilha de cada; período fechado não impede; repetir dá o 409 de sempre"
  *   reconcile — reconcileLancamento() (POST /profit-distributions/:id/lancamento): read-first pela fonte, idempotente
  *              teste: profitDistribution.integration.test.ts › "item 17 (reconcile): 2ª chamada não lança de novo e devolve o mesmo entryId"
+ *              cancelamento preso: repetir cancel() ou redriveCancelling() (rescan da bandeja `profit_distribution.cancel`); idempotente
+ *              teste: profitDistribution.integration.test.ts › "item 1.8: redriveCancelling conclui, classifica a falha e é no-op fora de CANCELLING; o rescan da bandeja o despacha por profit_distribution.cancel"
  *   fora da tx — o evento (commit "0", PENDING_POST) commita ANTES em runTransaction próprio, com a soma do mês e o
  *              aviso de saldo dentro dela; falha do lançamento deixa o evento pendente (log), sem desfazê-lo
  *              teste: profitDistribution.integration.test.ts › "item 17 (commit 2 — CAS): crash entre o postEntry e o CAS ⇒ pendente; reconcile reaproveita o lançamento (sem 2º)"
@@ -26,7 +36,8 @@ import type { IPartnerRepository } from '../repositories/IPartnerRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { AuditService } from './AuditService';
-import type { PostingService } from './PostingService';
+import { numeroNoDiario, type EntryStanding, type PostingService } from './PostingService';
+import { cancelFailureResult, type CancelRedriveResult, type ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import type {
   CancelProfitDistributionInput,
   IrrfMensal,
@@ -39,6 +50,7 @@ import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { LUCROS_ACUMULADOS_GRUPO_CODE, RESERVAS_LUCROS_GRUPO_CODE, isCodeUnder } from '../fixtures/ChartOfAccountsFixture';
 import {
   CODIGO_RECEITA_DIVIDENDOS,
+  PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE,
   STATUS_QUE_SOMAM,
   brutoMinimo,
   calcularMes,
@@ -52,6 +64,7 @@ import {
 
 export const PROFIT_DISTRIBUTION_SOURCE_TYPE = 'profit.distribution';
 export const PROFIT_DISTRIBUTION_CREATED = 'profit_distribution.created';
+export const PROFIT_DISTRIBUTION_CANCEL_REQUESTED = 'profit_distribution.cancel_requested';
 export const PROFIT_DISTRIBUTION_CANCELLED = 'profit_distribution.cancelled';
 
 /** Item 18 (dono, questionário de 2026-10-23: "Plano padrão") — lucros acumulados (2.3.1) e reservas de lucros (2.3.3). */
@@ -108,10 +121,11 @@ export class ProfitDistributionService {
     private readonly partnerRepo: Pick<IPartnerRepository, 'findById'>,
     private readonly accountRepo: Pick<IAccountRepository, 'findById'>,
     private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope'>,
-    private readonly postingService: Pick<PostingService, 'postEntry' | 'validateEntry' | 'reverseEntry' | 'findEntryBySource'>,
+    private readonly postingService: Pick<PostingService, 'postEntry' | 'validateEntry' | 'reverseEntry' | 'findEntryBySource' | 'findEntryStanding' | 'assertPeriodOpenFor'>,
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
+    private readonly pendingRecorder: ReconcilePendingRecorder,
   ) {}
 
   /** Item 15 (F-IRD-5R) — teto sem retenção, IRRF que o evento geraria e a sugestão. Nada grava. */
@@ -239,45 +253,49 @@ export class ProfitDistributionService {
   /** Item 17 — reconcile: completa o lançamento que faltar. Idempotente; os erros (período, conta) sobem ao chamador. */
   async reconcileLancamento(scope: AccountingScope, id: string): Promise<ProfitDistributionView> {
     this.assertManage(scope);
-    const row = await this.repo.findById(scope.ownerUserId, id);
-    if (!row) throw new NotFoundError(`Distribuição '${id}' não encontrada.`);
+    const row = await this.carregar(scope, id);
     if (row.status !== 'PENDING_POST') return toView(row);
     return toView(await this.lancar(scope, row));
   }
 
   /**
-   * Item 20 (F-IRD-8) — cancela só o ÚLTIMO evento `POSTED` do `taxId` na competência (por `dataEvento`, depois
-   * `createdAt`). Ordem: gate na tx → estorno (idempotente) → gate de novo + CAS na tx. O estorno nunca vem antes do
-   * gate (memória efeito-irreversivel-antes-do-gate); uma falha entre o estorno e o CAS converge repetindo o cancelamento.
+   * Item 20 (F-IRD-8, emenda de 23/12) — cancela só o ÚLTIMO evento REGISTRADO do `taxId` na competência (`createdAt`, depois
+   * `id`), entre os que somam no mês. A INTENÇÃO é gravada antes do estorno (BE-INCR-CANCELAMENTO-CANCELLING PR-1, lacuna c4d3; dono, 25/11, F-CX-2 a):
+   *   1. gate e pré-cheque de LEITURA (último registrado, período, conciliação): nada mutou;
+   *   2. tx: gate de novo + CAS `POSTED → CANCELLING` com o motivo + `profit_distribution.cancel_requested`;
+   *   3. estorno na `dataEvento` (idempotente);
+   *   4. tx: último de novo + CAS `CANCELLING → CANCELLED` + `profit_distribution.cancelled`.
+   * Falha em 3 ou 4 não compensa: o evento fica `CANCELLING`, o erro sobe e a pendência é gravada; repetir a chamada retoma
+   * com o motivo já gravado (o do corpo novo não o substitui).
+   * `PENDING_POST` com o lançamento já estornado à mão não tem o que estornar: vai por `cancelarPresa`.
    */
   async cancel(scope: AccountingScope, id: string, input: CancelProfitDistributionInput): Promise<ProfitDistributionView> {
     this.assertManage(scope);
-    const owner = scope.ownerUserId;
-    const row = await this.repo.runTransaction(async (tx) => this.assertCancelavel(scope, id, tx));
-    const s: AccountingScope = { ...scope, unitId: row.unitId };
-    if (row.entryId) {
-      await this.postingService.reverseEntry(s, {
-        unitId: s.unitId,
-        lancamentoId: row.entryId,
-        reversalPostingDate: row.dataEvento,
-        reason: `distribuição de lucros ${row.id} cancelada`,
-        automaticWriter: true,
-      });
+    const motivo = input.motivo ?? null;
+    const lida = await this.carregar(scope, id);
+    if (lida.status === 'PENDING_POST') return toView(await this.repo.runTransaction((tx) => this.cancelarPresa(scope, id, motivo, tx)));
+    if (lida.status !== 'CANCELLING') {
+      await this.assertCancelavel(scope, lida);
+      await this.assertEstornavel(scope, lida);
     }
-    await this.repo.runTransaction(async (tx) => {
-      await this.assertCancelavel(scope, id, tx);
-      if (!(await this.repo.markCancelled(owner, id, { cancelledById: scope.actorUserId, cancelReason: input.motivo ?? null }, tx))) {
-        throw new ConflictError(`A ${await this.describeEvento(scope, row)} mudou de status durante o cancelamento.`);
-      }
-      await this.auditService.append(tx, s, {
-        actorUserId: scope.actorUserId,
-        eventType: PROFIT_DISTRIBUTION_CANCELLED,
-        targetType: 'profit_distribution',
-        targetId: id,
-        payload: { distributionId: id, partnerId: row.partnerId, entryId: row.entryId ?? '', irrfCents: String(row.irrfCents) },
-      });
-    });
-    return toView((await this.repo.findById(owner, id)) ?? row);
+    const row = await this.repo.runTransaction((tx) => this.iniciarCancelamento(scope, id, motivo, tx));
+    return toView(await this.concluirCancelamento(scope, row));
+  }
+
+  /**
+   * Re-drive de UMA distribuição presa em `CANCELLING` (rescan da bandeja e, no PR-2, o job; sem rota própria). Não lança por
+   * falha do efeito: classifica e grava a pendência. Fora de `CANCELLING` não há o que concluir.
+   */
+  async redriveCancelling(scope: AccountingScope, id: string): Promise<CancelRedriveResult> {
+    this.assertManage(scope);
+    const row = await this.repo.findById(scope.ownerUserId, id);
+    if (row?.status !== 'CANCELLING') return { outcome: 'completed' };
+    try {
+      await this.concluirCancelamento(scope, row);
+      return { outcome: 'completed' };
+    } catch (error) {
+      return cancelFailureResult(error, []);
+    }
   }
 
   /** Item 21 (L8) — DARF 1841 do mês: total retido na PJ, eventos com retenção e vencimento. */
@@ -296,9 +314,7 @@ export class ProfitDistributionService {
 
   async get(scope: AccountingScope, id: string): Promise<ProfitDistributionView> {
     this.assertRead(scope);
-    const row = await this.repo.findById(scope.ownerUserId, id);
-    if (!row) throw new NotFoundError(`Distribuição '${id}' não encontrada.`);
-    return toView(row);
+    return toView(await this.carregar(scope, id));
   }
 
   /** Itens 4, 11, 14 e 5 — sócio, contas por natureza, transição e parâmetros legais vigentes na `dataEvento`. */
@@ -410,10 +426,9 @@ export class ProfitDistributionService {
   /** Item 17 — commit 2 + CAS: reaproveita o lançamento já postado pela fonte (crash entre post e CAS) ou posta. */
   private async lancar(scope: AccountingScope, row: ProfitDistributionEvent): Promise<ProfitDistributionEvent> {
     const s: AccountingScope = { ...scope, unitId: row.unitId };
-    let entry = await this.postingService.findEntryBySource(s, PROFIT_DISTRIBUTION_SOURCE_TYPE, row.id);
-    if (entry && (entry.reversedById || entry.status !== 'Posted')) {
-      throw new ValidationError(`O lançamento da ${await this.describeEvento(scope, row)} foi estornado fora do fluxo.`);
-    }
+    const achado = await this.postingService.findEntryStanding(s, PROFIT_DISTRIBUTION_SOURCE_TYPE, row.id);
+    if (achado) await this.assertVinculavel(scope, row, achado);
+    let entry = achado?.entry;
     if (!entry) {
       const fp = await this.fiscalProfileRepo.findByScope(s);
       const p = { s, contraAccountId: row.contraAccountId, irrfRecolherAccountId: fp?.irrfRecolherAccountId ?? null };
@@ -429,6 +444,17 @@ export class ProfitDistributionService {
     }
     await this.repo.markPosted(scope.ownerUserId, row.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
     return (await this.repo.findById(scope.ownerUserId, row.id)) ?? row;
+  }
+
+  /** Item 17 — só o lançamento vivo e não conciliado é vinculado; a recusa diz a saída. */
+  private async assertVinculavel(scope: AccountingScope, row: ProfitDistributionEvent, achado: EntryStanding): Promise<void> {
+    if (achado.standing === 'LIVE' && achado.entry.status === 'Posted') return;
+    const qual = await this.describeEvento(scope, row);
+    if (achado.standing === 'REINSTATED') throw new ValidationError(valorVoltou(qual, achado));
+    if (achado.standing === 'REVERSED' || achado.entry.status === 'Reversed') {
+      throw new ValidationError(`O lançamento da ${qual} foi estornado fora do fluxo: cancele a distribuição.`);
+    }
+    throw new ValidationError(`O lançamento da ${qual} está conciliado: desfaça a conciliação e conclua de novo.`);
   }
 
   /** Item 17 (F-IRD-9) — D débito bruto / C contrapartida líquido / C IRRF a recolher (só se > 0). */
@@ -450,21 +476,148 @@ export class ProfitDistributionService {
     return lines;
   }
 
-  /** Item 20 — gate do cancelamento: só o último POSTED do `taxId` na competência. */
-  private async assertCancelavel(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<ProfitDistributionEvent> {
-    const owner = scope.ownerUserId;
-    const row = await this.repo.findById(owner, id, tx);
+  private async carregar(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent> {
+    const row = await this.repo.findById(scope.ownerUserId, id, tx);
     if (!row) throw new NotFoundError(`Distribuição '${id}' não encontrada.`);
-    if (row.status !== 'POSTED') throw new ConflictError(`Só uma distribuição lançada (POSTED) pode ser cancelada; esta está ${row.status}.`, 'DISTRIBUICAO_NAO_POSTADA');
-    const lancados = await this.repo.listDoMes(owner, row.taxId, row.competencia, ['POSTED'], tx);
-    const ultimo = lancados[lancados.length - 1];
-    if (ultimo && ultimo.id !== row.id) {
-      throw new ConflictError(
-        `Só o último evento do mês do sócio pode ser cancelado (F-IRD-8): cancele antes a ${await this.describeEvento(scope, ultimo)}.`,
-        'NAO_E_O_ULTIMO_DO_MES',
-      );
-    }
     return row;
+  }
+
+  /** Item 20 — gate do cancelamento: POSTED e o último registrado do `taxId` na competência. */
+  private async assertCancelavel(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
+    if (row.status !== 'POSTED') throw new ConflictError(`Só uma distribuição lançada (POSTED) pode ser cancelada; esta está ${row.status}.`, 'DISTRIBUICAO_NAO_POSTADA');
+    await this.assertUltimoRegistrado(scope, row, tx);
+  }
+
+  /**
+   * F-IRD-8, emenda do dono de 23/12 — só o último REGISTRADO entre os que somam no mês. Cada evento de PF grava o IRRF contando
+   * todos os que já existiam (item 12); desfazer na ordem inversa deixa nos que ficam o mesmo imposto de recalcular o mês do
+   * zero. `PENDING_POST` já somou e por isso conta; `CANCELLING` ainda é o último e não libera o anterior até virar `CANCELLED`
+   * (item 1.6). Sócio PJ não retém: a ordem não muda imposto, e a regra é a mesma. A saída indicada depende do razão: `PENDING_POST`
+   * com o lançamento estornado à mão não se conclui, cancela-se (`cancelarPresa`).
+   */
+  private async assertUltimoRegistrado(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
+    const doMes = await this.repo.listDoMes(scope.ownerUserId, row.taxId, row.competencia, STATUS_QUE_SOMAM, tx);
+    const ultimo = doMes[doMes.length - 1];
+    if (!ultimo || ultimo.id === row.id) return;
+    const qual = await this.describeEvento(scope, ultimo);
+    const achado = ultimo.status === 'PENDING_POST' ? await this.postingService.findEntryStanding({ ...scope, unitId: ultimo.unitId }, PROFIT_DISTRIBUTION_SOURCE_TYPE, ultimo.id, tx) : null;
+    const concluir = ultimo.status === 'PENDING_POST' && (!achado || achado.standing === 'LIVE');
+    const saida = concluir ? `conclua o lançamento da ${qual} e depois a cancele` : `cancele antes a ${qual}`;
+    throw new ConflictError(`Só a última distribuição registrada do sócio no mês pode ser cancelada (F-IRD-8): ${saida}.`, 'NAO_E_O_ULTIMO_DO_MES');
+  }
+
+  /**
+   * F-CX-2 (a) — pré-cheque de LEITURA do estorno, para o `CANCELLING` evitável não nascer: o gate autoritativo segue dentro
+   * do `reverseEntry`. Lançamento já estornado não tem o que checar (o replay é idempotente e anterior ao gate de período).
+   */
+  private async assertEstornavel(scope: AccountingScope, row: ProfitDistributionEvent): Promise<void> {
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    const entry = await this.postingService.findEntryBySource(s, PROFIT_DISTRIBUTION_SOURCE_TYPE, row.id);
+    if (!entry || entry.reversedById || entry.status === 'Reversed') return;
+    if (entry.status === 'Reconciled') {
+      throw new ValidationError(`O lançamento da ${await this.describeEvento(scope, row)} está conciliado: desfaça a conciliação antes de cancelar.`);
+    }
+    await this.postingService.assertPeriodOpenFor(s, row.dataEvento);
+  }
+
+  /**
+   * Lacuna bfe4 (dono, 23/12/2026: "Pode liberar") — distribuição presa em `PENDING_POST` (queda antes do vínculo) com o lançamento
+   * estornado à mão. O razão já está desfeito e nada novo nasce nele: vínculo, gate (último registrado), intenção e conclusão numa
+   * tx só, sobre a mesma leitura do razão; quem lê de fora vê `PENDING_POST` ou `CANCELLED`, nunca o meio.
+   */
+  private async cancelarPresa(scope: AccountingScope, id: string, motivo: string | null, tx: Prisma.TransactionClient): Promise<ProfitDistributionEvent> {
+    const row = await this.carregar(scope, id, tx);
+    if (row.status !== 'PENDING_POST') throw await this.mudouDeStatus(scope, row);
+    const achado = await this.postingService.findEntryStanding({ ...scope, unitId: row.unitId }, PROFIT_DISTRIBUTION_SOURCE_TYPE, id, tx);
+    if (!achado || achado.standing === 'LIVE') {
+      throw new ConflictError(`A ${await this.describeEvento(scope, row)} ainda não foi lançada: conclua o lançamento dela e depois a cancele.`, 'DISTRIBUICAO_NAO_POSTADA');
+    }
+    if (achado.standing === 'REINSTATED') throw new ConflictError(valorVoltou(await this.describeEvento(scope, row), achado), 'DISTRIBUICAO_NAO_POSTADA');
+    if (!(await this.repo.markPosted(scope.ownerUserId, id, achado.entry.id, tx))) throw await this.mudouDeStatus(scope, row);
+    await this.iniciarCancelamento(scope, id, motivo, tx, achado.last.date.toISOString().slice(0, 10));
+    return this.concluirNaTx(scope, id, tx);
+  }
+
+  /**
+   * Passo 2 do `cancel` — gate autoritativo e intenção na mesma tx. Já em `CANCELLING` (item 1.5): retoma o que está gravado.
+   * `dataDoEstorno` só vem quando o estorno já existe (`cancelarPresa`); fora disso ele sai na `dataEvento`.
+   */
+  private async iniciarCancelamento(scope: AccountingScope, id: string, motivo: string | null, tx: Prisma.TransactionClient, dataDoEstorno?: string): Promise<ProfitDistributionEvent> {
+    const row = await this.carregar(scope, id, tx);
+    if (row.status === 'CANCELLING') return row;
+    await this.assertCancelavel(scope, row, tx);
+    if (!(await this.repo.casStartCancelling(scope.ownerUserId, id, { cancelledById: scope.actorUserId, cancelReason: motivo }, tx))) throw await this.mudouDeStatus(scope, row);
+    await this.auditService.append(tx, { ...scope, unitId: row.unitId }, {
+      actorUserId: scope.actorUserId,
+      eventType: PROFIT_DISTRIBUTION_CANCEL_REQUESTED,
+      targetType: 'profit_distribution',
+      targetId: id,
+      // Sem texto livre (PII): o motivo só entra como "informado ou não".
+      payload: { distributionId: id, reversalDate: dataDoEstorno ?? row.dataEvento, reasonPresent: Boolean(motivo) },
+    });
+    return row;
+  }
+
+  /** Passos 3 e 4 com o registro da pendência; o erro original sobe intacto. */
+  private async concluirCancelamento(scope: AccountingScope, row: ProfitDistributionEvent): Promise<ProfitDistributionEvent> {
+    try {
+      return await this.estornarEConcluir(scope, row);
+    } catch (error) {
+      // Outra chamada concluiu enquanto esta falhava: está cancelado, e gravar a pendência agora a deixaria órfã na bandeja.
+      const agora = await this.repo.findById(scope.ownerUserId, row.id).catch((releitura: unknown) => {
+        logger.warn('Distribuição de lucros: não deu para reler o status depois da falha do cancelamento (a pendência é gravada)', { id: row.id, error: releitura });
+        return null;
+      });
+      if (agora?.status === 'CANCELLED') return agora;
+      await this.pendingRecorder.recordCancelFailure(
+        { ...scope, unitId: row.unitId },
+        { sourceType: PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE, sourceId: row.id },
+        error,
+        [],
+      );
+      throw error;
+    }
+  }
+
+  /**
+   * Cada passo é idempotente: serve à 1ª chamada, à retomada e ao re-drive. O "último registrado" é relido antes do estorno e na
+   * conclusão: evento lançado depois da intenção somou este no IRRF dele (F-CX-3 a) e tem de sair antes (F-IRD-8).
+   */
+  private async estornarEConcluir(scope: AccountingScope, row: ProfitDistributionEvent): Promise<ProfitDistributionEvent> {
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    await this.assertUltimoRegistrado(scope, row);
+    if (row.entryId) {
+      await this.postingService.reverseEntry(s, {
+        unitId: s.unitId,
+        lancamentoId: row.entryId,
+        reversalPostingDate: row.dataEvento,
+        reason: `distribuição de lucros ${row.id} cancelada`,
+        automaticWriter: true,
+      });
+    }
+    return this.repo.runTransaction((tx) => this.concluirNaTx(scope, row.id, tx));
+  }
+
+  /** Passo 4 — último de novo + `CANCELLING → CANCELLED` + trilha + pendência resolvida. */
+  private async concluirNaTx(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<ProfitDistributionEvent> {
+    const atual = await this.carregar(scope, id, tx);
+    if (atual.status === 'CANCELLED') return atual; // outra chamada concluiu: sem 2ª trilha
+    const s: AccountingScope = { ...scope, unitId: atual.unitId };
+    await this.assertUltimoRegistrado(scope, atual, tx);
+    if (!(await this.repo.markCancelled(scope.ownerUserId, id, tx))) throw await this.mudouDeStatus(scope, atual);
+    await this.auditService.append(tx, s, {
+      actorUserId: scope.actorUserId,
+      eventType: PROFIT_DISTRIBUTION_CANCELLED,
+      targetType: 'profit_distribution',
+      targetId: id,
+      payload: { distributionId: id, partnerId: atual.partnerId, entryId: atual.entryId ?? '', irrfCents: String(atual.irrfCents) },
+    });
+    await this.pendingRecorder.resolve(s, PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE, id, tx);
+    return this.carregar(scope, id, tx);
+  }
+
+  private async mudouDeStatus(scope: AccountingScope, row: ProfitDistributionEvent): Promise<ConflictError> {
+    return new ConflictError(`A ${await this.describeEvento(scope, row)} mudou de status durante o cancelamento.`);
   }
 
   /**
@@ -505,6 +658,11 @@ export class ProfitDistributionService {
 }
 
 /** F-TA-7 — conta ausente no perfil fiscal da unidade ⇒ 400 com o rótulo. */
+/** O estorno à mão foi estornado: concluir vincularia um lançamento marcado como estornado, e cancelar deixaria valor vivo no razão. */
+function valorVoltou(qual: string, { last }: EntryStanding): string {
+  return `A ${qual} não pode ser lançada nem cancelada agora, porque o estorno do lançamento foi estornado e o valor voltou ao razão: estorne o lançamento ${numeroNoDiario(last) ?? 'que o trouxe de volta'} e depois a cancele.`;
+}
+
 function contaNaoConfigurada(rotulo: string): ValidationError {
   return new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
 }

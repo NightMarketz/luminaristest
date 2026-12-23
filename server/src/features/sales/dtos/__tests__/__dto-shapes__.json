@@ -4,6 +4,11 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "properties": {
+        "attemptKey": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
         "salesTableId": {
           "type": "string",
           "minLength": 1
@@ -36,6 +41,7 @@
         }
       },
       "required": [
+        "attemptKey",
         "salesTableId",
         "saleItemsTableId",
         "sale",
