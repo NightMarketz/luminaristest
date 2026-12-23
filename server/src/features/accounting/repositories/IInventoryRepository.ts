@@ -83,6 +83,9 @@ export interface IInventoryRepository {
   /** Every non-deleted item in scope (reconcile tie-out re-drive input). */
   findAllActive(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<InventoryItem[]>;
 
+  /** Σ `totalValueCents` of the live items in scope, summed by the database (the subledger side of the tie-out). */
+  sumTotalValueCents(scope: AccountingScope): Promise<number>;
+
   updateItem(
     scope: AccountingScope,
     id: string,

@@ -94,6 +94,10 @@ class FakeInventoryRepo implements IInventoryRepository {
       .map((it) => this.snapshotItem(it));
   }
 
+  async sumTotalValueCents(s: typeof scope): Promise<number> {
+    return (await this.findAllActive(s)).reduce((acc, it) => acc + Number(it.totalValueCents), 0);
+  }
+
   async updateItem(s: typeof scope, id: string, data: Prisma.InventoryItemUpdateInput): Promise<InventoryItem> {
     const it = this.items.get(id);
     if (!it) throw new Error('not found');
@@ -193,6 +197,7 @@ function build(over: { canManage?: boolean; canRead?: boolean } = {}) {
     {} as never, // posting — unused in the subledger-only body
     auditService as never,
     policy as never,
+    {} as never, // postingRepo — only the list view reads it (inventoryController.integration.test.ts)
   );
   return { service, repo, auditService };
 }

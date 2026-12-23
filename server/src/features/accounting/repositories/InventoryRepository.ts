@@ -2,6 +2,7 @@ import prisma from '../../../lib/prisma';
 import type { InventoryItem, StockMovement, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
+import { centsFromDb } from '../models/money';
 import type {
   CreateInventoryItemData,
   CreateStockMovementData,
@@ -82,6 +83,14 @@ export class InventoryRepository implements IInventoryRepository {
     return (tx ?? prisma).inventoryItem.findMany({
       where: { ...accountingScopeWhere(scope), deletedAt: null },
     });
+  }
+
+  public async sumTotalValueCents(scope: AccountingScope): Promise<number> {
+    const { _sum } = await prisma.inventoryItem.aggregate({
+      where: { ...accountingScopeWhere(scope), deletedAt: null },
+      _sum: { totalValueCents: true },
+    });
+    return centsFromDb(_sum.totalValueCents ?? 0n);
   }
 
   public async updateItem(
