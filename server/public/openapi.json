@@ -5501,6 +5501,7 @@
                 "EXPORT_ISS_BY_COMPETENCE",
                 "EXPORT_IBS_CBS_MEMO",
                 "EXPORT_ECONOMIA_FISCAL",
+                "EXPORT_RETENCOES",
                 "EXPORT_REINF",
                 "EXPORT_REINF_RELATORIO"
               ]
@@ -23504,7 +23505,7 @@
     "/api/accounting/withholdings/summary": {
       "get": {
         "summary": "Withholdings MADE in a month grouped by tax title (revenue code), with due date and status",
-        "description": "One entry per tax title (DARF/GPS/ISS). A title below R$ 10 is added to the next month's title of the same code and becomes DEFERRED (Lei 9.430 art. 68 § 1º) — competenciasSomadas lists the months in it. Lines without a published revenue code have no title and come with the CODIGO_RECEITA_DRAFT warning. sofridas = what customers withheld from receipts dated in the month, one entry per tax, with each supporting document.",
+        "description": "One entry per tax title (DARF/GPS/ISS). A title below R$ 10 is added to the next month's title of the same code and becomes DEFERRED (Lei 9.430 art. 68 § 1º) — competenciasSomadas lists the months in it. Lines without a published revenue code have no title and come with the CODIGO_RECEITA_DRAFT warning. sofridas = what customers withheld from receipts dated in the month, one entry per tax, with each supporting document. A reversed receipt stays in its month and enters as a negative line (estorno = reversal date) in the month of the reversal, as in the ledger.",
         "tags": [
           "Accounting"
         ],
@@ -24565,7 +24566,7 @@
         },
         "responses": {
           "200": {
-            "description": "TaxAssessmentPreviewView (irpj, csll, provisaoContasConfiguradas, avisos)"
+            "description": "TaxAssessmentPreviewView (irpj, csll, provisaoContasConfiguradas, avisos, retencoesSugeridas de IRRF e CSLL com ids quando nenhuma retenção foi informada)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -24814,7 +24815,7 @@
         },
         "responses": {
           "200": {
-            "description": "PisCofinsPreviewView (pis, cofins, provisaoContasConfiguradas, avisos)"
+            "description": "PisCofinsPreviewView (pis, cofins, provisaoContasConfiguradas, avisos, retencoesSugeridas por tributo com ids quando nenhuma retenção foi informada)"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -35559,7 +35560,8 @@
                       "EXPORT_TAX_ASSESSMENT_MEMO",
                       "EXPORT_ISS_BY_COMPETENCE",
                       "EXPORT_IBS_CBS_MEMO",
-                      "EXPORT_ECONOMIA_FISCAL"
+                      "EXPORT_ECONOMIA_FISCAL",
+                      "EXPORT_RETENCOES"
                     ]
                   },
                   "format": {
@@ -35582,7 +35584,7 @@
                   },
                   "periodStart": {
                     "type": "string",
-                    "description": "YYYY-MM-DD — EXPORT_GENERAL_LEDGER (optional; window), EXPORT_BANK_RECONCILIATION, EXPORT_ENTRY_SAMPLE, EXPORT_TAX_ASSESSMENT_MEMO, EXPORT_ISS_BY_COMPETENCE, EXPORT_IBS_CBS_MEMO and EXPORT_ECONOMIA_FISCAL (all REQUIRED) only (400 for any other kind). Must be given together with periodEnd (never just one — 400 otherwise)"
+                    "description": "YYYY-MM-DD — EXPORT_GENERAL_LEDGER (optional; window), EXPORT_BANK_RECONCILIATION, EXPORT_ENTRY_SAMPLE, EXPORT_TAX_ASSESSMENT_MEMO, EXPORT_ISS_BY_COMPETENCE, EXPORT_IBS_CBS_MEMO, EXPORT_ECONOMIA_FISCAL and EXPORT_RETENCOES (all REQUIRED) only (400 for any other kind). Must be given together with periodEnd (never just one — 400 otherwise)"
                   },
                   "periodEnd": {
                     "type": "string",
