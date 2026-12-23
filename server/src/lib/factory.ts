@@ -156,6 +156,10 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { SchemaValidator } from '../features/dynamicTables/services/SchemaValidator';
+import { createDocumentFormatRegistry } from '../features/dynamicTables/ports/DocumentFormatRegistry';
+import { BR_DOCUMENT_FORMATS } from '../features/dynamicTables/paises/br/models/documentFormats';
+import { configureProposalDataCheck } from '../features/dynamicTables/services/proposalDataCheck';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
@@ -921,6 +925,13 @@ export const LEGAL_PARAMETER_FORMATS: readonly LegalParameterFormatRegistration[
   ...DP_BR_LEGAL_PARAMETER_FORMATS,
 ];
 
+/**
+ * Validador das tabelas dinâmicas com os formatos de documento de cada país (ADR-PAIS-NA-BORDA §5, F4). País novo entra
+ * nesta lista; id repetido lança já no import, ou seja, na subida. Os scripts de dono usam a mesma instância.
+ */
+export const dynamicTableSchemaValidator = new SchemaValidator(createDocumentFormatRegistry([...BR_DOCUMENT_FORMATS]));
+configureProposalDataCheck(dynamicTableSchemaValidator);
+
 export class ApplicationFactory {
   private static instance: ApplicationFactory;
 
@@ -1340,6 +1351,7 @@ export class ApplicationFactory {
     const dynamicTableService = new DynamicTableService(
       this.repositories.dynamicTable,
       this.policies.dynamicTable,
+      dynamicTableSchemaValidator,
     );
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
@@ -1394,7 +1406,8 @@ export class ApplicationFactory {
     // não instancia repositório.
     const saleCreationService = new SaleCreationService(
       dynamicTableService,
-      (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
+      (tx) =>
+        new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable, dynamicTableSchemaValidator),
       dynamicTableWriteEffects,
     );
 
