@@ -20,6 +20,12 @@ services:
       LOG_ERROR_DIR: /app/logs/errors
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?defina ALLOWED_ORIGIN (https://cliente.dominio)}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:?defina ALERT_WEBHOOK_URL}
+      # Remetente dos e-mails da plataforma (Gmail). Sem as quatro primeiras nenhum e-mail sai, e há alerta.
+      PLATFORM_MAIL_CLIENT_ID: ${PLATFORM_MAIL_CLIENT_ID:-}
+      PLATFORM_MAIL_CLIENT_SECRET: ${PLATFORM_MAIL_CLIENT_SECRET:-}
+      PLATFORM_MAIL_REFRESH_TOKEN: ${PLATFORM_MAIL_REFRESH_TOKEN:-}
+      PLATFORM_MAIL_FROM: ${PLATFORM_MAIL_FROM:-}
+      PLATFORM_MAIL_DAILY_CAP: ${PLATFORM_MAIL_DAILY_CAP:-}
     volumes:
       - sqlite_data:/data
       - attachments_data:/app/storage/attachments

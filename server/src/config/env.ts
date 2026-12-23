@@ -127,6 +127,13 @@ export function buildEnvSchema(nodeEnv: string) {
       REDIS_URL: z.string().optional(),
       // Origem da tela: o CORS e a guarda de origem da sessão em cookie comparam texto com o `Origin` do navegador.
       ALLOWED_ORIGIN: z.string().optional(),
+      // Remetente da plataforma (Gmail). Opcionais: sem as quatro o servidor sobe e nenhum e-mail sai (ver platformMailConfig).
+      PLATFORM_MAIL_CLIENT_ID: z.string().optional(),
+      PLATFORM_MAIL_CLIENT_SECRET: z.string().optional(),
+      PLATFORM_MAIL_REFRESH_TOKEN: z.string().optional(),
+      PLATFORM_MAIL_FROM: z.string().optional(),
+      // Teto de mensagens da plataforma em 24 h. Vazio (o compose manda '' sem a variável) vale o padrão.
+      PLATFORM_MAIL_DAILY_CAP: z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().positive().default(40)),
     })
     .superRefine((val, ctx) => {
       if (val.ALLOWED_ORIGIN && !isBareOrigin(val.ALLOWED_ORIGIN)) {
@@ -199,6 +206,15 @@ export const ATTACHMENTS_DIR: string =
 // Lidas a cada chamada, não no import: quem as usa depende do valor no momento do uso (testes trocam a env em runtime).
 /** Origem liberada no CORS (R21): a do frontend. */
 export const allowedOrigin = (): string => process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
+/** Credenciais do remetente da plataforma, ou `undefined` se faltar alguma das quatro. */
+export function platformMailConfig(source: NodeJS.ProcessEnv = process.env) {
+  const clientId = source.PLATFORM_MAIL_CLIENT_ID;
+  const clientSecret = source.PLATFORM_MAIL_CLIENT_SECRET;
+  const refreshToken = source.PLATFORM_MAIL_REFRESH_TOKEN;
+  const from = source.PLATFORM_MAIL_FROM;
+  if (!clientId || !clientSecret || !refreshToken || !from) return undefined;
+  return { clientId, clientSecret, refreshToken, from };
+}
 /** Identificador da release devolvido por /health/live e /health/ready. */
 export const releaseTag = (): string => process.env.APP_RELEASE || process.env.RELEASE_TAG || 'dev';
 /** Arquivo do índice vetorial conferido pelo readiness; ausente = não configurado. */
