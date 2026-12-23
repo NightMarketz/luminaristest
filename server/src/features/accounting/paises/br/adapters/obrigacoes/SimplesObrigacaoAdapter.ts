@@ -1,0 +1,38 @@
+import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { ISimplesApuracaoRepository } from '../../../../repositories/ISimplesApuracaoRepository';
+import { BLOQUEANTES, type SimplesApuracaoService } from '../../../../services/SimplesApuracaoService';
+import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
+import { preRequisitoDoErro } from './comum';
+
+/**
+ * CICLO-FISCAL PR-1 (itens 8 e 9) — o DAS do Simples. A apuração oficial é a do PGDAS-D, que só a empresa transmite: a
+ * prévia serve de espelho e a ocorrência passa a esperar o passo humano.
+ */
+export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
+  readonly family = 'SIMPLES';
+  readonly obligations = ['DAS'];
+  readonly toPrerequisite = preRequisitoDoErro;
+
+  constructor(
+    private readonly service: Pick<SimplesApuracaoService, 'calcularPeloSistema'>,
+    private readonly repo: Pick<ISimplesApuracaoRepository, 'findUltimaConfirmadaDaPj'>,
+  ) {}
+
+  async lastConfirmedUnit(ownerUserId: string): Promise<string | null> {
+    return (await this.repo.findUltimaConfirmadaDaPj(ownerUserId))?.unitId ?? null;
+  }
+
+  async preview(scope: AccountingScope, { period, dueDate }: OccurrenceRef): Promise<PreviewOutcome> {
+    const p = await this.service.calcularPeloSistema(scope, period);
+    return {
+      preview: {
+        taxes: { DAS: { baseCents: p.receitaCents, dueCents: p.totalCents, payableCents: p.totalCents } },
+        parametersSha256: p.parametrosSha256,
+        notices: p.alertas.map((a) => ({ code: a.codigo, detail: a.detalhe, blocking: BLOQUEANTES.includes(a.codigo) })),
+        calculatedAt: new Date().toISOString(),
+      },
+      prerequisites: [],
+      humanStep: `Transmita o PGDAS-D até ${dueDate.split('-').reverse().join('/')} e registre o DAS.`,
+    };
+  }
+}

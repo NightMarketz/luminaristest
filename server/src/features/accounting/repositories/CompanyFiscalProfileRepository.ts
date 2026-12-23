@@ -9,8 +9,13 @@ export class CompanyFiscalProfileRepository implements ICompanyFiscalProfileRepo
     return tx ?? prisma;
   }
 
-  public async findByYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null> {
+  public async findByYear(scope: Pick<AccountingScope, 'ownerUserId'>, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null> {
     return this.db(tx).companyFiscalProfile.findFirst({ where: { userId: scope.ownerUserId, anoCalendario: ano, deletedAt: null } });
+  }
+
+  public async findOwnerIdsByYear(ano: number): Promise<string[]> {
+    const rows = await prisma.companyFiscalProfile.findMany({ where: { anoCalendario: ano, deletedAt: null }, select: { userId: true }, orderBy: { userId: 'asc' } });
+    return rows.map((r) => r.userId);
   }
 
   public async findLatestUpToYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null> {

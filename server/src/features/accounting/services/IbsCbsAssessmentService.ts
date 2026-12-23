@@ -148,6 +148,16 @@ export class IbsCbsAssessmentService {
     return toPreview(input, c.resultado, c.provisoria);
   }
 
+  /**
+   * CICLO-FISCAL PR-1 (item 8) — a mesma prévia, SEM a policy de usuário (autor PLATFORM), com o saldo a recolher do item 22
+   * (sem o split já extinto, nunca negativo). Só o adaptador do ciclo chama.
+   */
+  async previewPeloSistema(scope: AccountingScope, input: IbsCbsAssessmentPreviewInput): Promise<IbsCbsPreviewView & { saldoARecolherCents: string; parametrosSha256: string }> {
+    const c = await this.calcular(scope, input, { taxaProvisoria: true });
+    const liquido = c.resultado.saldoCents - c.resultado.splitCents;
+    return { ...toPreview(input, c.resultado, c.provisoria), saldoARecolherCents: (liquido > 0n ? liquido : 0n).toString(), parametrosSha256: c.parametros.sha256 };
+  }
+
   /** Item 13 — GET por ano (todas as linhas vivas, CONFIRMED e SUPERSEDED). */
   async list(scope: AccountingScope, q: IbsCbsAssessmentListQuery): Promise<IbsCbsAssessmentView[]> {
     this.assertRead(scope);

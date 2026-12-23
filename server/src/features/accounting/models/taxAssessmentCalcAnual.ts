@@ -1,6 +1,7 @@
 import { ValidationError } from '../../../lib/errors';
 import { LALUR_MESES, type LalurMes } from '../paises/br/models/Lalur.model';
 import {
+  PARTE_B_ABERTA,
   ajustesParteA,
   aliquotaCsll,
   assertHospitalarSem16,
@@ -414,13 +415,13 @@ export const PROVISAO_AJUSTE_ANUAL = 'PROVISAO_AJUSTE_ANUAL';
  */
 export function apurarAjusteAnual(e: EntradaAjusteAnual): ResultadoApuracaoAnual {
   if (!e.parteBFechada) {
-    throw new ValidationError(`Feche a Parte B do e-Lalur/e-Lacs de A00/${e.ano} antes do ajuste anual (mesma pré-condição da ECF).`);
+    throw new ValidationError(`Feche a Parte B do e-Lalur/e-Lacs de A00/${e.ano} antes do ajuste anual (mesma pré-condição da ECF).`, null, PARTE_B_ABERTA);
   }
   const ativos = mesesEmAtividade(e.ano, e.perfil.inicioAtividadeEm, e.perfil.encerramentoAtividadeEm);
   const meses = e.meses.filter((c) => c.tributo === e.tributo && ativos.includes(numMes(c.periodo)));
   const faltam = ativos.filter((k) => !meses.some((c) => numMes(c.periodo) === k)).map(nomeMes);
   if (faltam.length > 0) {
-    throw new ValidationError(`${e.tributo}: confirme os meses em atividade antes do ajuste anual de ${e.ano} — faltam ${faltam.join(', ')}.`);
+    throw new ValidationError(`${e.tributo}: confirme os meses em atividade antes do ajuste anual de ${e.ano} — faltam ${faltam.join(', ')}.`, null, 'TAX_ASSESSMENT_ORDER');
   }
   const dataFim = `${e.ano}-12-31`;
   const codigoReceita = codigoReceitaAnual(e.tabela, dataFim, e.tributo, 'AJUSTE_ANUAL', e.perfil.lucroRealObrigatorio);
