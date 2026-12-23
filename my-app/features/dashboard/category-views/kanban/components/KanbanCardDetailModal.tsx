@@ -58,14 +58,13 @@ export function KanbanCardDetailModal({
     // true enquanto a confirmação de exclusão está aberta: Esc fecha só ela, não o detalhe por baixo.
     const confirmAbertoRef = useRef(false);
 
-    // Tarefa nova (ou recarregada): os rascunhos voltam ao texto gravado, já neste render.
-    const [seenTask, setSeenTask] = useState<Task | null>(null);
-    if (seenTask !== task) {
-        setSeenTask(task);
-        if (task) {
-            setTitleValue(task.name || '');
-            setDescriptionValue(task.description || '');
-        }
+    // Só quando o texto gravado muda (já neste render): recarregar o registro não pode apagar o rascunho que está sendo digitado.
+    const storedKey = JSON.stringify([task?.id, task?.name, task?.description]);
+    const [seenStored, setSeenStored] = useState<string | null>(null);
+    if (seenStored !== storedKey) {
+        setSeenStored(storedKey);
+        setTitleValue(task?.name || '');
+        setDescriptionValue(task?.description || '');
     }
 
     // Fechar descarta a descrição não salva: ao reabrir, aparece o texto gravado, fora de edição.
@@ -83,6 +82,8 @@ export function KanbanCardDetailModal({
         if (!isOpen) return;
         const handleEscape = (e: KeyboardEvent) => {
             if (e.key !== 'Escape' || confirmAbertoRef.current) return;
+            // Esc dentro de um campo em edição cancela só o campo (FieldDraft).
+            if (e.target instanceof Element && e.target.closest('[data-campo-rascunho]')) return;
             onClose();
         };
         window.addEventListener('keydown', handleEscape, true);
@@ -103,15 +104,17 @@ export function KanbanCardDetailModal({
     }, [isEditingDescription]);
 
     const handleUpdateTask = useCallback(async (updates: Partial<Task>) => {
-        if (!task) return;
+        if (!task) return false;
 
         setIsSaving(true);
         try {
             await DynamicTableService.updateRecord(tableId, task.id, { data: { ...task, ...updates } });
             onUpdate();
+            return true;
         } catch (error) {
             console.error('Error updating task:', error);
             // Erro já notificado automaticamente pelo apiClient.
+            return false;
         } finally {
             setIsSaving(false);
         }
@@ -311,9 +314,25 @@ export function KanbanCardDetailModal({
                                                                                 multiple={Boolean(field.relation?.allowMultiple)}
                                                                                 className="!px-2 !py-1 !text-xs !bg-white dark:!bg-neutral-800 !rounded !border-primary"
                                                                             />
+                                                                        ) : DRAFT_TYPES.has(field.type) ? (
+                                                                            <FieldDraft
+                                                                                type={inputTypeFor(field.type)}
+                                                                                name={field.name}
+                                                                                initial={toDraft(field.type, value)}
+                                                                                closeLabel={t('common:actions.close', 'Fechar')}
+                                                                                clearLabel={t('common:actions.clear', 'Limpar')}
+                                                                                incompleteLabel={t('database:kanban_card.incomplete_date', 'Data incompleta')}
+                                                                                clearable={!field.required && (field.type === 'date' || field.type === 'datetime')}
+                                                                                onSave={(draft) => {
+                                                                                    const next = fromDraft(field.type, draft);
+                                                                                    // Sem valor aproveitável: não salva e mantém o editor.
+                                                                                    return next === undefined ? Promise.resolve(false) : handleUpdateTask({ [field.name]: next });
+                                                                                }}
+                                                                                onDone={() => setEditingFieldName(null)}
+                                                                            />
                                                                         ) : (
                                                                             <InputField
-                                                                                type={field.type === 'date' ? 'date' : 'text'}
+                                                                                type="text"
                                                                                 name={field.name}
                                                                                 value={value}
                                                                                 onChange={(n, v) => handleUpdateTask({ [n]: v }).then(() => setEditingFieldName(null))}
@@ -321,13 +340,15 @@ export function KanbanCardDetailModal({
                                                                             />
                                                                         )}
                                                                     </div>
-                                                                    <button
-                                                                        onClick={() => setEditingFieldName(null)}
-                                                                        aria-label={t('common:actions.close', 'Fechar')}
-                                                                        className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
-                                                                    >
-                                                                        <MdClose size={16} className="text-gray-400" />
-                                                                    </button>
+                                                                    {!DRAFT_TYPES.has(field.type) && (
+                                                                        <button
+                                                                            onClick={() => setEditingFieldName(null)}
+                                                                            aria-label={t('common:actions.close', 'Fechar')}
+                                                                            className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+                                                                        >
+                                                                            <MdClose size={16} className="text-gray-400" />
+                                                                        </button>
+                                                                    )}
                                                                 </div>
                                                             ) : (
                                                                 <div
@@ -409,6 +430,151 @@ function SidebarButton({ icon: Icon, label, onClick, className = '' }: SidebarBu
     );
 }
 
+const DAY_AT_UTC_MIDNIGHT = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
+
+// Campos digitados: só salvam na confirmação (Enter ou sair do campo).
+const DRAFT_TYPES = new Set<string>(['number', 'datetime', 'date', 'string', 'textarea', 'email', 'url', 'cpf', 'cnpj', 'phone', 'custom']);
+
+/** Valor gravado no formato do editor; para data, o mesmo dia que o detalhe mostra. */
+function toDraft(type: string, value: unknown): string {
+    if (value === null || value === undefined) return '';
+    const text = String(value);
+    if (type === 'datetime') return toLocalDateTime(text);
+    if (type !== 'date' || text === '') return text;
+    if (DAY_AT_UTC_MIDNIGHT.test(text) || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text.slice(0, 10);
+    const instant = new Date(text);
+    return isNaN(instant.getTime()) ? '' : instant.toLocaleDateString('en-CA');
+}
+
+function inputTypeFor(type: string): FieldDraftProps['type'] {
+    if (type === 'datetime') return 'datetime-local';
+    return type === 'date' || type === 'number' ? type : 'text';
+}
+
+/** Instante gravado no formato do input datetime-local (dia e hora locais, sem segundos). */
+function toLocalDateTime(text: string): string {
+    const d = new Date(text);
+    if (text === '' || isNaN(d.getTime())) return '';
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${String(d.getFullYear()).padStart(4, '0')}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** Rascunho no formato que o servidor aceita; `undefined` quando não dá para aproveitar. */
+function fromDraft(type: string, draft: string): string | number | null | undefined {
+    if (type !== 'number' && type !== 'date' && type !== 'datetime') return draft;
+    if (draft === '') return null;
+    if (type === 'date') return draft;
+    if (type === 'number') return Number.isFinite(Number(draft)) ? Number(draft) : undefined;
+    // O servidor recusa hora sem fuso.
+    const d = new Date(draft);
+    return isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+interface FieldDraftProps {
+    type: 'date' | 'datetime-local' | 'number' | 'text';
+    name: string;
+    initial: string;
+    closeLabel: string;
+    clearLabel: string;
+    incompleteLabel: string;
+    clearable: boolean;
+    onSave(draft: string): Promise<boolean>;
+    onDone: () => void;
+}
+
+function FieldDraft({ type, name, initial, closeLabel, clearLabel, incompleteLabel, clearable, onSave, onDone }: FieldDraftProps) {
+    const [draft, setDraft] = useState(initial);
+    const [incomplete, setIncomplete] = useState(false);
+    const boxRef = useRef<HTMLDivElement>(null);
+    // Enter seguido de blur não pode salvar duas vezes.
+    const busyRef = useRef(false);
+
+    useEffect(() => {
+        boxRef.current?.querySelector('input')?.focus();
+    }, []);
+
+    const cancel = () => {
+        busyRef.current = true;
+        onDone();
+    };
+
+    const commit = async () => {
+        if (busyRef.current) return;
+        // Data digitada pela metade chega como '' e não pode ser lida como "apagar".
+        if (boxRef.current?.querySelector('input')?.validity.badInput) {
+            setIncomplete(type === 'date' || type === 'datetime-local');
+            return;
+        }
+        if (draft === initial) return onDone();
+        await save(draft);
+    };
+
+    const save = async (next: string) => {
+        if (busyRef.current) return;
+        busyRef.current = true;
+        if (await onSave(next)) return onDone();
+        busyRef.current = false;
+    };
+
+    return (
+        <div
+            ref={boxRef}
+            data-campo-rascunho
+            className="flex flex-wrap items-center gap-1 w-full"
+            onBlur={(e) => {
+                // O foco indo para o botão fechar não é confirmação.
+                if (!e.currentTarget.contains(e.relatedTarget)) void commit();
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Escape') cancel();
+                else if (e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+                    e.preventDefault();
+                    void commit();
+                }
+            }}
+        >
+            <div className="flex-1">
+                <InputField
+                    type={type}
+                    name={name}
+                    value={draft}
+                    onChange={(_, v) => {
+                        setIncomplete(false);
+                        setDraft(String(v ?? ''));
+                    }}
+                    className="w-full text-xs bg-white dark:bg-neutral-800 border-2 border-primary rounded px-2 py-1 outline-none"
+                />
+            </div>
+            {clearable && initial !== '' && (
+                <button
+                    type="button"
+                    // Sem isto a perda de foco salvaria o rascunho antes de limpar.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void save('')}
+                    className="px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+                >
+                    {clearLabel}
+                </button>
+            )}
+            <button
+                type="button"
+                // Safari não foca o botão no clique: sem isto o blur salvaria antes de cancelar.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={cancel}
+                aria-label={closeLabel}
+                className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+            >
+                <MdClose size={16} className="text-gray-400" />
+            </button>
+            {incomplete && (
+                <p role="alert" className="w-full text-xs font-medium text-red-600">
+                    {incompleteLabel}
+                </p>
+            )}
+        </div>
+    );
+}
+
 function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (v: number) => string, relationLookups: RelationLookups | undefined, emptyLabel: string) {
     if (value === null || value === undefined || value === '') return <span className="opacity-40 italic font-normal">{emptyLabel}</span>;
 
@@ -430,7 +596,15 @@ function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (
     }
 
     if (field.type === 'date') {
-        return formatDateNumericBR(value as string | Date);
+        // Só o dia é gravado como meia-noite UTC; lido como instante, em UTC-3 recuaria um dia. Instante com hora passa intacto.
+        const day = typeof value === 'string' && DAY_AT_UTC_MIDNIGHT.test(value) ? value.slice(0, 10) : (value as string | Date);
+        return formatDateNumericBR(day);
+    }
+
+    if (field.type === 'datetime') {
+        const d = new Date(value as string);
+        // Mesmo horário local que o editor mostra.
+        return isNaN(d.getTime()) ? String(value) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
 
     if (field.type === 'number' && (/price|valor|amount|salary/i.test(field.name))) {
