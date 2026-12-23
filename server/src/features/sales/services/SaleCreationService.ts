@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
-import { ConflictError, NotFoundError } from '../../../lib/errors';
+import { AppError, ConflictError, NotFoundError } from '../../../lib/errors';
+import { logger } from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/public/dynamicTableService';
 import type { IDynamicTableData } from '../../dynamicTables/public/dynamicTable.types';
 import { maybeSyncSaleFinalized, maybeSyncSalePackageSold } from '../../accounting/public/saleSyncBridges';
@@ -17,12 +18,24 @@ function derivedId(...parts: string[]): string {
   return 'c' + BigInt('0x' + hash).toString(36).padStart(50, '0').slice(-24);
 }
 
+/**
+ * Prazo da transação da venda (L-20261223-070117-ea64, L-20261223-165122-1104). O padrão de 5 s não cobre o teto de 100
+ * itens com a máquina carregada (medido: até 16 s só a transação). O SQLite tem um escritor só: enquanto a venda grava,
+ * as outras gravações esperam a trava por cerca de 5 s e depois desistem; outra venda recebe o mesmo erro claro abaixo.
+ */
+export const SALE_TRANSACTION_TIMEOUT_MS = 30_000;
+
+/** O banco não concluiu a tempo: prazo da transação, da fila de conexões ou da espera pela trava. */
+const DATABASE_TOO_SLOW = new Set(['P1008', 'P2024', 'P2028', 'P2034']);
+
+type RunSaleTransaction = <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) => Promise<T>;
+
 const attemptQueue = new Map<string, Promise<unknown>>();
 
 /**
  * Pedidos simultâneos com o mesmo código entram um de cada vez. Quem garante uma venda só é a chave primária; a fila evita
  * que as repetições disputem a trava do SQLite, espera que em servidor de poucos núcleos segura quem está gravando até o
- * limite de 5 s e devolve erro. Vale no processo, como a fila por tabela do `DynamicTableService`.
+ * limite da transação e devolve erro. Vale no processo, como a fila por tabela do `DynamicTableService`.
  */
 function oneAtATime<T>(saleId: string, fn: () => Promise<T>): Promise<T> {
   const run = (attemptQueue.get(saleId) ?? Promise.resolve()).then(fn);
@@ -54,6 +67,7 @@ export class SaleCreationService {
     private readonly dynamicTableService: DynamicTableService,
     private readonly serviceInTx: (tx: Prisma.TransactionClient) => DynamicTableService,
     private readonly writeEffects: AfterDataWrite,
+    private readonly runSaleTransaction: RunSaleTransaction,
   ) {}
 
   async createSale(user: UserContext, input: CreateSaleInput) {
@@ -74,7 +88,7 @@ export class SaleCreationService {
 
     let draft: IDynamicTableData;
     try {
-      draft = await this.dynamicTableService.runInTransaction(async (tx) => {
+      draft = await this.runSaleTransaction(async (tx) => {
         const engine = this.serviceInTx(tx);
         // INV F-40.2 (Q-11): a venda nasce rascunho; finaliza por atualização, depois dos itens.
         const sale = await engine.createTableData(user, sales.id, { data: { ...input.sale, status: 'Draft' } }, { tx, id: saleId });
@@ -92,6 +106,10 @@ export class SaleCreationService {
       // estoque que a própria venda baixou). Em todos os casos nada deste pedido ficou; se a venda existe, é a resposta.
       const recorded = await this.findRecorded(user, sales.id, saleItems.id, saleId, firstItemId);
       if (recorded) return recorded;
+      if (DATABASE_TOO_SLOW.has((error as { code?: string })?.code ?? '')) {
+        logger.warn('Venda não gravada: o banco não concluiu a tempo', { error });
+        throw new AppError('A venda não foi gravada: o sistema demorou demais para concluir. Espere um instante e grave de novo, sem medo de duplicar.', 503, 'SALE_TIMEOUT');
+      }
       throw error;
     }
 
