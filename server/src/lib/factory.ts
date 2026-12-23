@@ -157,6 +157,7 @@ import { DocumentProcessingService } from '../features/documents/services/Docume
 import { DocumentService } from '../features/documents/services/DocumentService';
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
+import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
@@ -1029,6 +1030,7 @@ export class ApplicationFactory {
 
   public readonly services: {
     user: UserService;
+    recoveryContact: RecoveryContactService;
     chatMessage: ChatMessageService;
     analytics: AnalyticsService;
     chatInstance: ChatInstanceService;
@@ -2101,6 +2103,7 @@ export class ApplicationFactory {
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
+      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
@@ -2839,6 +2842,7 @@ export class ApplicationFactory {
   public getDocumentService = (): DocumentService => this.services.document;
   public getDocumentSearchService = (): DocumentSearchService => this.services.documentSearch;
   public getUserService = (): UserService => this.services.user;
+  public getRecoveryContactService = (): RecoveryContactService => this.services.recoveryContact;
   public getDynamicTableService = (): DynamicTableService => this.services.dynamicTable;
   public getDynamicTableVersionService = (): DynamicTableVersionService => this.services.dynamicTableVersion;
   public getLuminarisAgentService = (): LuminarisAgentService => this.services.luminarisAgent;
