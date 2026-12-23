@@ -1,3 +1,4 @@
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { DynamicTableService } from '../../../dynamicTables/services/DynamicTableService';
 import { CrmPipelineService } from '../CrmPipelineService';
 import { opportunitiesModule } from '../../../dynamicTables/domain/presets/modules/crm/OpportunitiesModule';
@@ -59,7 +60,7 @@ describe('Oportunidade Won/Lost é terminal', () => {
       })),
       findDataById: jest.fn(async () => ({ ...wonOpp })),
     };
-    const svc = new CrmPipelineService({ updateTableData } as any, repository as any, { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() });
+    const svc = new CrmPipelineService({ updateTableData } as any, new DynamicTableReaderService(repository as any), { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() });
 
     await expect(
       svc.advanceOpportunity(user, { opportunityId: 'opp-1', stageId: 's-won', amount: 90000 }),

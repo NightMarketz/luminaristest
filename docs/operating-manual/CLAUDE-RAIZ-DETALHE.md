@@ -172,6 +172,7 @@ Ficha, conflito, tamanho e limites: no raiz. O que fazer com cada PR vermelho: t
 | Quem | Pode mergear |
 |---|---|
 | Maestro (`maestro.md`, passo 2) | Verde e vermelho de qualquer linha, inclusive `lote: sim` (dono, 18/12/2026). PASS no SHA de cabeça quando `revisor: obrigatório` ou o PR mexe em dinheiro, login, acesso ou lei. #1146, #1581, #1582 e #1440 só com ok do dono citando o número |
+| Engenheiro DevOps | Só o PR que o dono aprovou pelo número (dono, 23/12/2026), nas mesmas condições do Maestro, inclusive PASS no SHA de cabeça. Combina com o Maestro quem executa e relê o estado do PR antes de mergear. #1146, #1581, #1582 e #1440 só com ok do dono citando o número |
 | Rotina T3 "Merge do verde" | Verde sem tema (dinheiro, login, acesso ou lei; na dúvida, é tema); verde com tema e vermelho `lote: não`, só com PASS no SHA de cabeça. Nunca `lote: sim`; PR com a etiqueta `conflito-resolvido` só com PASS; nunca Dependabot; até 5 por rodada |
 | Rotina T3 "Merge do lote do dono" | Só #1146, #1581, #1582 e #1440, e só quando o dono citou o número, no mesmo SHA; com `revisor: obrigatório` ou tema, PASS nesse SHA; até 5 por rodada |
 | `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia; só com comentário do dono com "OK" e a ponta atual (push novo invalida) e até 15 arquivos e 800 linhas, sem lockfiles. Não lê tema (verde passa sem ler `revisao`): lacuna L-20261218-205850-6cdc |

@@ -48,7 +48,7 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
     return r.count === 1;
   }
 
-  public async markCancelled(
+  public async casStartCancelling(
     ownerUserId: string,
     id: string,
     data: { cancelledById: string; cancelReason: string | null },
@@ -56,7 +56,15 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
   ): Promise<boolean> {
     const r = await tx.profitDistributionEvent.updateMany({
       where: { id, userId: ownerUserId, status: 'POSTED', deletedAt: null },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), ...data },
+      data: { status: 'CANCELLING', ...data },
+    });
+    return r.count === 1;
+  }
+
+  public async markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const r = await tx.profitDistributionEvent.updateMany({
+      where: { id, userId: ownerUserId, status: 'CANCELLING', deletedAt: null },
+      data: { status: 'CANCELLED', cancelledAt: new Date() },
     });
     return r.count === 1;
   }

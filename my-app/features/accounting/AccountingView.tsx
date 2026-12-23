@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useLatestRef } from '../../lib/hooks/useLatestRef';
 import { useTranslation } from 'next-i18next';
 import { FiBookOpen, FiCheckCircle, FiAlertTriangle, FiPlusCircle } from 'react-icons/fi';
 import { useAccountingData } from './hooks/useAccountingData';
@@ -263,6 +264,10 @@ export function AccountingView() {
     setInventoryPurchaseSeed(null); // a URL é limpa pelo efeito da aba, que reroda com o seed nulo
   }, [inventoryPurchaseSeed, unitId, activeTab]);
 
+  // Identidade do que está na tela: unidade e livro (próprio ou de um cliente). Nada montado sob uma sobrevive à outra.
+  const scopeKey = `${contextKey}:${unitId}`;
+  const scopeKeyRef = useLatestRef(scopeKey);
+
   function openNewEntryModal() {
     // Modo cliente: `getAccounts`/`listCatalog` não são dos 9 handlers (item 8.4) — e a aba Balancete nem monta.
     if (!unitId || governance) return;
@@ -270,6 +275,7 @@ export function AccountingView() {
     accountingService
       .getAccounts(unitId)
       .then((r) => {
+        if (scopeKeyRef.current !== scopeKey) return; // pedido de outra unidade: não abre
         setModalAccounts(r.accounts.filter((a) => a.acceptsEntries));
         setIsModalOpen(true);
       })
@@ -280,7 +286,9 @@ export function AccountingView() {
       });
     dimensionsService
       .listCatalog({ unitId })
-      .then(setModalDimensionCatalog)
+      .then((catalog) => {
+        if (scopeKeyRef.current === scopeKey) setModalDimensionCatalog(catalog);
+      })
       .catch(() => setModalDimensionCatalog([]));
   }
 
@@ -322,7 +330,10 @@ export function AccountingView() {
           <span className="text-neutral-400">{t('view.unit', 'Unidade')}</span>
           <select
             value={unitId}
-            onChange={(e) => setUnitId(e.target.value)}
+            onChange={(e) => {
+              setReconGlAccountId(undefined); // a conta apontada é da unidade anterior
+              setUnitId(e.target.value);
+            }}
             disabled={loadingUnits || units.length === 0}
             className="rounded-xl border border-neutral-700 bg-neutral-900 px-3 py-2 text-neutral-100 focus:border-emerald-500 focus:outline-none disabled:opacity-50"
           >
@@ -404,6 +415,10 @@ export function AccountingView() {
         </div>
       )}
 
+      {/* L-20261201-145007-4597: a `key` remonta todas as abas ao trocar de unidade ou de livro, para relatório
+          gerado por clique, conta escolhida e "sem permissão" não passarem de uma à outra. Os filhos ficam sem um
+          nível a mais de indentação de propósito (o diff mostra só o embrulho). */}
+      <Fragment key={scopeKey}>
       {/* ── Balancete tab ──────────────────────────────────────────────────── */}
       {activeTab === 'balancete' && unitId && (
         <>
@@ -679,6 +694,7 @@ export function AccountingView() {
           void reload();
         }}
       />
+      </Fragment>
     </div>
   );
 }

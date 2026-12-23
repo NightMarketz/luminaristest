@@ -9,6 +9,7 @@ import type {
   DpVinculoComNome,
   DpVinculoCompleto,
   DpVinculoData,
+  DpVinculoSnapshotFonte,
   IDpVinculoRepository,
 } from './IDpVinculoRepository';
 
@@ -118,6 +119,17 @@ export class DpVinculoRepository implements IDpVinculoRepository {
   }
   public async updateVersao(id: string, data: Partial<DpVersaoData>, tx: Tx): Promise<DpVinculoVersao> {
     return tx.dpVinculoVersao.update({ where: { id }, data });
+  }
+
+  public async listVinculosCompletosNoPeriodo(ownerUserId: string, de: string, ate: string, tx?: Tx): Promise<DpVinculoSnapshotFonte[]> {
+    return this.db(tx).dpVinculo.findMany({
+      where: { userId: ownerUserId, ...vivo, dataInicio: { lte: ate }, OR: [{ dataTermino: null }, { dataTermino: { gte: de } }] },
+      include: {
+        trabalhador: true,
+        versoes: { orderBy: { vigenteDesde: 'asc' }, include: { lotacao: true, cargo: true, jornada: true, sindicato: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
   }
 
   public async runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {

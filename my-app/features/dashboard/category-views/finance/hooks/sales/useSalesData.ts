@@ -53,6 +53,7 @@ export function useSalesData(tables: IDynamicTable[]) {
     const {
         records: rawSaleRecords,
         isLoading: isLoadingSales,
+        error: salesError,
         refetch
     } = useTableData(salesTable?.id || '');
     // A data da venda entra no módulo como o DIA escrito (todos os consumidores — lista, filtro de período, analítica — já leem certo).
@@ -62,6 +63,7 @@ export function useSalesData(tables: IDynamicTable[]) {
         table: saleItemsData,
         records: saleItemRecords,
         isLoading: isLoadingItems,
+        error: itemsError,
         refetch: refetchItems
     } = useTableData(saleItemsTable?.id || '');
 
@@ -182,6 +184,8 @@ export function useSalesData(tables: IDynamicTable[]) {
         customerNameMap,
         unitNameMap,
         isLoading,
+        /** A última busca falhou: a lista na tela é a anterior. */
+        loadFailed: Boolean(salesError || itemsError),
         refetch,
         refetchItems,
         updating,

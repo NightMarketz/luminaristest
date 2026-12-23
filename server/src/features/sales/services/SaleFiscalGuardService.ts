@@ -3,7 +3,7 @@ import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import { NotFoundError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader, TableRef } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import type { IInventoryRepository } from '../../accounting/repositories/IInventoryRepository';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
@@ -24,6 +24,13 @@ import type { FiscalCheckResponse } from '../dtos/FiscalCheckDto';
 import { classifySaleItem, reaisToCents, saleLineQuantity, toNum as num } from '../../../lib/saleLine';
 
 type Row = Record<string, unknown>;
+
+/** Linha de `saleItems` com a tabela de onde saiu: a releitura antes de gravar o custo passa pela mesma guarda. */
+interface SaleItemRow {
+  id: string;
+  data: Row;
+  table: TableRef;
+}
 
 interface ItemLido {
   itemRef: string;
@@ -78,16 +85,16 @@ export interface FiscalCheckOptions {
  * ou sem data cai para o que sobrar, e sem nada vira `venda '<id>'` (o id só sem rótulo, F-MSG-2).
  */
 export async function describeSale(
-  repository: Pick<IDynamicTableRepository, 'findTableByInternalName' | 'findDataById'>,
+  tables: Pick<DynamicTableReader, 'tableOf' | 'rowIn'>,
   ownerUserId: string,
   saleId: string,
   data: Record<string, unknown>,
 ): Promise<string> {
   let customer = typeof data.simpleCustomerName === 'string' ? data.simpleCustomerName : '';
   if (typeof data.customerId === 'string' && data.customerId) {
-    const table = await repository.findTableByInternalName(ownerUserId, 'customers');
-    const row = table ? await repository.findDataById(data.customerId) : null;
-    const name = table && row && row.dynamicTableId === table.id ? (row.data as Record<string, unknown> | null)?.name : undefined;
+    const table = await tables.tableOf(ownerUserId, 'customers');
+    const row = table ? await tables.rowIn(table, data.customerId) : null;
+    const name = row?.data?.name;
     if (typeof name === 'string' && name) customer = name;
   }
   const day = typeof data.date === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(data.date) : null;
@@ -99,7 +106,7 @@ export async function describeSale(
 /**
  * EFICIENCIA-FISCAL PR-1 itens 6, 8 e 10 (BRIEF BE-INCR-EFICIENCIA-FISCAL; ADR-INCR-EFICIENCIA-FISCAL D4.2, D5, D6) — guarda
  * fiscal da venda no seam Prisma-side de `features/sales` (molde RegisterPaymentService): lê a venda e os itens pelo
- * REPOSITÓRIO do DynamicTable (nunca pelo motor — §2.1), aplica o piso, a alocação e as invariantes puras e devolve o
+ * LEITOR do DynamicTable (`DynamicTableReader`, nunca pelo motor — §2.1), aplica o piso, a alocação e as invariantes puras e devolve o
  * `FiscalCheckResponse`. Chamada pelo `POST /api/sales/:id/fiscal-check` e, como pré-condição, pela montagem da NFS-e.
  *
  * - `custoSnapshotCents` do produto: custo médio do `InventoryItem` da unidade (totalValueCents / qtyOnHand), gravado na
@@ -113,7 +120,7 @@ export async function describeSale(
 export class SaleFiscalGuardService {
   constructor(
     private readonly dynamicTableService: Pick<DynamicTableService, 'updateTableData'>,
-    private readonly repository: Pick<IDynamicTableRepository, 'findTableByInternalName' | 'findDataById' | 'findRowsByFieldValue'>,
+    private readonly tables: Pick<DynamicTableReader, 'tableOf' | 'rowIn' | 'rowsByField'>,
     private readonly writeEffects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findByProductRef'>,
     private readonly taxOptimization: Pick<
@@ -132,7 +139,7 @@ export class SaleFiscalGuardService {
     const { sale } = await this.loadSale(ownerUserId, saleId);
     const unitId = sale.unitId;
     if (typeof unitId !== 'string' || !unitId) {
-      throw new NotFoundError(`A ${await describeSale(this.repository, ownerUserId, saleId, sale)} está sem unidade.`);
+      throw new NotFoundError(`A ${await describeSale(this.tables, ownerUserId, saleId, sale)} está sem unidade.`);
     }
     return unitId;
   }
@@ -246,21 +253,22 @@ export class SaleFiscalGuardService {
     };
   }
 
-  private async loadSale(ownerUserId: string, saleId: string): Promise<{ sale: Row; items: Array<{ id: string; data: Row }> }> {
-    const salesTable = await this.repository.findTableByInternalName(ownerUserId, 'sales');
-    const row = salesTable ? await this.repository.findDataById(saleId) : null;
-    // findDataById não é escopado por dono: venda de outra tabela = inexistente (molde RegisterPaymentService).
-    if (!salesTable || !row || row.dynamicTableId !== salesTable.id) throw new NotFoundError(`Sale '${saleId}' não foi encontrada.`);
-    return { sale: (row.data ?? {}) as Row, items: await this.loadItems(ownerUserId, saleId) };
+  private async loadSale(ownerUserId: string, saleId: string): Promise<{ sale: Row; items: SaleItemRow[] }> {
+    const salesTable = await this.tables.tableOf(ownerUserId, 'sales');
+    // `rowIn` só devolve linha desta tabela: venda de outro dono = inexistente (molde RegisterPaymentService).
+    const row = salesTable ? await this.tables.rowIn(salesTable, saleId) : null;
+    if (!row) throw new NotFoundError(`Sale '${saleId}' não foi encontrada.`);
+    return { sale: row.data ?? {}, items: await this.loadItems(ownerUserId, saleId) };
   }
 
-  private async loadItems(ownerUserId: string, saleId: string): Promise<Array<{ id: string; data: Row }>> {
-    const itemsTable = await this.repository.findTableByInternalName(ownerUserId, 'saleItems');
-    const items = itemsTable ? await this.repository.findRowsByFieldValue(itemsTable.id, 'saleId', saleId) : [];
-    return items.map((r) => ({ id: r.id, data: (r.data ?? {}) as Row }));
+  private async loadItems(ownerUserId: string, saleId: string): Promise<SaleItemRow[]> {
+    const table = await this.tables.tableOf(ownerUserId, 'saleItems');
+    if (!table) return [];
+    const items = await this.tables.rowsByField(table, 'saleId', saleId);
+    return items.map((r) => ({ id: r.id, data: r.data ?? {}, table }));
   }
 
-  private async readItems(scope: AccountingScope, rows: Array<{ id: string; data: Row }>, gravarCusto: boolean): Promise<ItemLido[]> {
+  private async readItems(scope: AccountingScope, rows: SaleItemRow[], gravarCusto: boolean): Promise<ItemLido[]> {
     const out: ItemLido[] = [];
     for (const r of [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
       const d = r.data;
@@ -270,7 +278,7 @@ export class SaleFiscalGuardService {
       let custo = has(d.custoSnapshotCents) ? BigInt(Math.round(num(d.custoSnapshotCents))) : null;
       if (custo === null && natureza === 'REVENDA' && productRef) {
         custo = await this.custoMedio(scope, productRef);
-        if (custo !== null && gravarCusto) custo = await this.persistSnapshot(scope, r.id, custo);
+        if (custo !== null && gravarCusto) custo = await this.persistSnapshot(scope, r.table, r.id, custo);
       }
       out.push({
         itemRef: r.id,
@@ -300,9 +308,9 @@ export class SaleFiscalGuardService {
    * I-4b: grava uma vez, só a coluna do custo, por escrita isSystem (o plugin libera só essa coluna em venda finalizada e
    * recusa a 2ª — CUSTO_JA_GRAVADO). Na fila do item: relê antes de gravar e, se outro já gravou, devolve o gravado.
    */
-  private async persistSnapshot(scope: AccountingScope, itemId: string, custo: bigint): Promise<bigint> {
+  private async persistSnapshot(scope: AccountingScope, itemsTable: TableRef, itemId: string, custo: bigint): Promise<bigint> {
     const gravado = async (): Promise<bigint | null> => {
-      const v = ((await this.repository.findDataById(itemId))?.data as Row | undefined)?.custoSnapshotCents;
+      const v = (await this.tables.rowIn(itemsTable, itemId))?.data?.custoSnapshotCents;
       return has(v) ? BigInt(Math.round(num(v))) : null;
     };
     return serializedPorItem(itemId, async () => {
