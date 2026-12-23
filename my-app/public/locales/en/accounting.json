@@ -3986,5 +3986,29 @@
       "participacaoInvalida": "Invalid share: a percentage between 0 and 100.",
       "entradaObrigatoria": "Enter the entry date."
     }
+  },
+  "taxObligations": {
+    "prerequisite": {
+      "NO_PROFILE_FOR_YEAR": "The company has no tax profile for this year.",
+      "UNIT_NOT_DEFINED": "Choose the unit that runs the assessment.",
+      "YEAR_NOT_CLOSED": "Close the fiscal year before generating this file.",
+      "PENDING_SALES": "Some sales have not reached the ledger yet.",
+      "PREVIOUS_PERIOD_PENDING": "Confirm the previous period's assessment first.",
+      "LEGAL_PARAMETER_MISSING": "A platform legal parameter is missing for this period.",
+      "PROVISION_ACCOUNTS_MISSING": "Set the provision accounts in the unit's tax profile.",
+      "TETO_PRESUMIDO_EXCEDIDO": "Last year's revenue exceeded the Lucro Presumido limit.",
+      "LALUR_PARTE_B": "Close Part B of the e-Lalur and e-Lacs.",
+      "CBS_REFERENCIA_PROVISORIA": "The CBS rate is still provisional.",
+      "REINF_SEM_CNPJ_DECLARANTE": "Enter the filer's CNPJ in the company tax profile.",
+      "REINF_SEM_CONTATO": "Enter the EFD-Reinf contact.",
+      "SPED_SEM_GERACAO_ANTERIOR": "Generate the first file of the year on the SPED screen.",
+      "SPED_ENTRADA_INVALIDA": "Fix the data used to generate the SPED file."
+    },
+    "notice": {
+      "AVISO_DA_APURACAO": "Assessment notice",
+      "RETENCAO_NAO_INFORMADA": "Tax withheld on receipts was not entered in the assessment.",
+      "MODO_MENSAL_PRESUMIDO": "Monthly estimate calculated on gross revenue.",
+      "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts."
+    }
   }
 }
