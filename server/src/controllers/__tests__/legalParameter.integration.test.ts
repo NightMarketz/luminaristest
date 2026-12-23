@@ -86,11 +86,11 @@ describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
     expect([v.status, v.body.code]).toEqual([400, 'PARAMETRO_LEGAL_TABELA_DESCONHECIDA']);
   });
 
-  it('PAIS-NA-BORDA-F3 item 13 — GET /tabelas: o catálogo do registro, 50 itens com pais br; qualquer autenticado lê', async () => {
+  it('PAIS-NA-BORDA-F3 item 13 — GET /tabelas: o catálogo do registro, 53 itens (+3 da ponte PR-P0) com pais br; qualquer autenticado lê', async () => {
     expect((await request(app).get(`${BASE}/tabelas`)).status).toBe(401);
     const r = await request(app).get(`${BASE}/tabelas`).set(authHeader(USER));
     expect(r.status).toBe(200);
-    expect(r.body.data).toHaveLength(50);
+    expect(r.body.data).toHaveLength(53);
     expect((r.body.data as { pais: string }[]).every((t) => t.pais === 'br')).toBe(true);
     expect(r.body.data).toContainEqual({ tabela: 'INSS_EMPREGADO', dominio: 'dp', pais: 'br', tipoValor: 'json' });
   });
@@ -173,20 +173,20 @@ describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
   });
 });
 
-/** PR-F3-2 (a381) — banco real e registro de brinquedo: nenhuma tabela real usa `requires` ainda (chegam com a ponte). */
+/** PR-F3-2 (a381) — banco real e registro de brinquedo: nenhuma tabela real usa `requires` ainda (chegam com a ponte). Nomes TOY_*: com o nome de tabela real, a semente responde pela linha revogada. */
 describe('BE-INCR-PAIS-NA-BORDA-F3 PR-F3-2 — 409 PARAMETRO_LEGAL_COM_DEPENDENTE', () => {
   const formatos = createFormatRegistry([
-    { table: 'RAT_ALIQUOTA', domain: 'toy', country: 'br', value: 'int', check: () => null },
+    { table: 'TOY_ALIQUOTA', domain: 'toy', country: 'br', value: 'int', check: () => null },
     {
-      table: 'RAT_GRAU_ESTABELECIMENTO', domain: 'toy', country: 'br', value: 'int', check: () => null, requires: ['RAT_ALIQUOTA'],
-      checkAgainst: (l, ctx) => (ctx.rowsInForce('RAT_ALIQUOTA').some((r) => r.chave === `GRAU_${l.valorInt}`) ? null : `sem RAT_ALIQUOTA/GRAU_${l.valorInt}`),
+      table: 'TOY_GRAU', domain: 'toy', country: 'br', value: 'int', check: () => null, requires: ['TOY_ALIQUOTA'],
+      checkAgainst: (l, ctx) => (ctx.rowsInForce('TOY_ALIQUOTA').some((r) => r.chave === `GRAU_${l.valorInt}`) ? null : `sem TOY_ALIQUOTA/GRAU_${l.valorInt}`),
     },
   ]);
   const servico = (repo = new LegalParameterRepository()) =>
     new LegalParameterService(repo, { canRead: () => true, canManage: (a) => a.role === 'PLATFORM_ADMIN' }, getFactory().getAuditService(), new LegalParameterRecalcJobRepository(), formatos);
   const ATOR = { userId: PADMIN.id, role: 'PLATFORM_ADMIN' };
-  const aliquota = { tabela: 'RAT_ALIQUOTA', chave: 'GRAU_3', valorInt: 300 };
-  const grau = { tabela: 'RAT_GRAU_ESTABELECIMENTO', chave: 'ESTAB', valorInt: 3 };
+  const aliquota = { tabela: 'TOY_ALIQUOTA', chave: 'GRAU_3', valorInt: 300 };
+  const grau = { tabela: 'TOY_GRAU', chave: 'ESTAB', valorInt: 3 };
   const status = async (id: string) => (await prisma.legalParameter.findUniqueOrThrow({ where: { id } })).status;
   const post = (rota: string) => request(app).post(`${BASE}/${rota}`).set(authHeader(PADMIN));
 
@@ -198,7 +198,7 @@ describe('BE-INCR-PAIS-NA-BORDA-F3 PR-F3-2 — 409 PARAMETRO_LEGAL_COM_DEPENDENT
   });
   afterAll(() => disconnectDb());
 
-  it('critério 3 — revogar RAT_ALIQUOTA/GRAU_3 com dependente publicada ⇒ 409 com a lista; nada muda no banco', async () => {
+  it('critério 3 — revogar TOY_ALIQUOTA/GRAU_3 com dependente publicada ⇒ 409 com a lista; nada muda no banco', async () => {
     jest.spyOn(getFactory(), 'getLegalParameterService').mockReturnValue(servico());
     const a = await propor(aliquota);
     expect((await post(`${a}/publish`)).status).toBe(200);
@@ -206,7 +206,7 @@ describe('BE-INCR-PAIS-NA-BORDA-F3 PR-F3-2 — 409 PARAMETRO_LEGAL_COM_DEPENDENT
     expect((await post(`${b}/publish`)).status).toBe(200);
     const r = await post(`${a}/revoke`);
     expect(r.status).toBe(409);
-    expect(LegalParameterDependentsConflictSchema.parse(r.body)).toMatchObject({ total: 1, dependentes: [{ id: b, tabela: 'RAT_GRAU_ESTABELECIMENTO', chave: 'ESTAB', discriminador: null }] });
+    expect(LegalParameterDependentsConflictSchema.parse(r.body)).toMatchObject({ total: 1, dependentes: [{ id: b, tabela: 'TOY_GRAU', chave: 'ESTAB', discriminador: null }] });
     expect(await status(a)).toBe('PUBLISHED');
     expect((await prisma.auditEvent.findMany({ where: { targetId: a }, orderBy: { seq: 'asc' } })).map((e) => e.eventType)).toEqual(['legal_parameter.proposed', 'legal_parameter.published']);
     expect(await prisma.legalParameterRecalcJob.count({ where: { legalParameterId: a, evento: 'REVOKED' } })).toBe(0);
