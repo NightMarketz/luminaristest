@@ -11,6 +11,7 @@ import type { OpenAIService } from '../../../../../lib/openai/OpenAIService';
 import type { CustomizationService } from '../../CustomizationService/CustomizationService';
 import type { PresetService } from '../../../../dynamicTables/public/presetService';
 import type { IMessage } from '../../../models/InterviewTypes';
+import { logger } from '../../../../../lib/logger';
 
 const chat = jest.fn();
 const classify = jest.fn();
@@ -173,6 +174,54 @@ describe('item 6 — falha do classificador (F-W3-C2 a)', () => {
       choicePrompt: { kind: 'business_summary', reason: 'error' },
     });
     expect(PresetMatcher.prototype.findMatchingPreset).not.toHaveBeenCalled();
+  });
+});
+
+describe('item 2 / critério 6 — a queda da IA no reconhecimento não troca o resumo pela desculpa', () => {
+  const askedAgain = { response: QUESTION, nextStage: 'CONFIRMING_BUSINESS', choicePrompt: { kind: 'business_summary', reason: 'error' } };
+
+  it('duas quedas seguidas repetem a pergunta, e o turno seguinte classifica contra o resumo', async () => {
+    const messages = history('sim');
+    chat.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    classify.mockResolvedValue('unclear');
+    const turn = () => service().processTurn('CONFIRMING_BUSINESS', [...messages], 'u1');
+
+    for (let fall = 0; fall < 2; fall++) {
+      const result = await turn();
+      expect(result).toEqual(askedAgain);
+      // Como a tela faz: a resposta vira a última fala da IA.
+      messages.push({ role: 'assistant', content: result.response }, { role: 'user', content: 'sim' });
+    }
+    const after = await turn();
+
+    expect(classify).toHaveBeenCalledTimes(1);
+    expect(classify.mock.calls[0][0]).toContain(`Resumo apresentado: ${QUESTION}`);
+    expect(after.response).toBe(QUESTION);
+  });
+});
+
+describe('item 4 — o botão só vale em CONFIRMING_BUSINESS', () => {
+  it.each([['confirm' as const], ['correct' as const]])("'%s' em outra etapa é ignorado", async (button) => {
+    chat.mockResolvedValue('O que vocês vendem?');
+
+    const result = await service().processTurn(
+      'DISCOVERING_BUSINESS', history('sim'), 'u1', undefined, undefined, undefined, undefined, 'pt', button,
+    );
+
+    expect(result).toEqual({ response: 'O que vocês vendem?', nextStage: 'DISCOVERING_BUSINESS' });
+    expect(PresetMatcher.prototype.findMatchingPreset).not.toHaveBeenCalled();
+  });
+});
+
+describe('OBS-R2 — log da falha do classificador', () => {
+  it('mensagem literal, com o erro no contexto', async () => {
+    const log = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const error = new Error('API fora');
+    classify.mockRejectedValue(error);
+
+    await confirm('sim');
+
+    expect(log).toHaveBeenCalledWith('[InterviewService] Classificação da entrevista falhou', { error });
   });
 });
 

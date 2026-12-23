@@ -66,7 +66,7 @@ export class InterviewService {
       const answer = await this.openaiService.classifyIntoEnum(input, prompt, options);
       return options.find((option) => option === answer) ?? null;
     } catch (error) {
-      logger.error(`[InterviewService] Classificação da entrevista falhou: ${error}`);
+      logger.error('[InterviewService] Classificação da entrevista falhou', { error });
       return 'error';
     }
   }
@@ -195,11 +195,9 @@ ${replyIn(locale)}`;
         let aiResponse = await this.stageHandlers.getAiResponseWithHistory(`${config.systemPrompt} ${replyIn(locale)}`, messages);
 
         if (!aiResponse) {
-          return {
-            response: tx.aiUnavailable,
-            nextStage: stage,
-            ...(stage === 'CONFIRMING_BUSINESS' ? { choicePrompt: { kind: 'business_summary', reason: 'error' } } : {}),
-          };
+          // A próxima classificação lê a última fala da IA como o resumo: a desculpa não pode tomar o lugar dele.
+          if (stage === 'CONFIRMING_BUSINESS') return this.askSummaryAgain(messages, 'error', locale);
+          return { response: tx.aiUnavailable, nextStage: stage };
         }
 
         let isCompleted = false;
