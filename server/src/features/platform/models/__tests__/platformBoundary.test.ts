@@ -52,3 +52,35 @@ describe('PL1 — features/platform não importa outra feature', () => {
     expect(reprova(BORDA, 'src/features/dp/models/vinculo.ts')).toEqual(['PL1b-platform-country-public-only']);
   });
 });
+
+describe('M1 aceita paises/<cc>/public/ como porta, com as cercas de porta (item 4)', () => {
+  const regra = (name: string): Regra => forbidden.find((r) => r.name === name)!;
+  const PORTA = 'src/features/dp/paises/br/public/tabelas.ts';
+  const DE = 'src/features/accounting/paises/br/services/X.ts';
+  // `$1` do depcruise: o grupo capturado no `from` (a feature de quem importa).
+  const m1Reprova = (alvo: string): boolean => {
+    const { from, to } = regra('M1-cross-feature-via-public');
+    const feature = new RegExp(from.path).exec(DE)![1];
+    return casa({ path: to.path, pathNot: [to.pathNot!].flat().map((p) => p.replace('$1', feature)) }, alvo);
+  };
+
+  it('porta de país passa; o resto de paises/ de outra feature reprova', () => {
+    expect(m1Reprova(PORTA)).toBe(false);
+    expect(m1Reprova('src/features/dp/public/tabelas.ts')).toBe(false);
+    expect(m1Reprova('src/features/dp/paises/br/services/Tabelas.ts')).toBe(true);
+  });
+
+  it('a P1 continua valendo por cima: o centro não alcança a porta de país', () => {
+    const p1 = regra('P1-center-not-country');
+    const centro = 'src/features/platform/models/dates.ts';
+    expect(casa(p1.from, centro) && casa(p1.to, PORTA)).toBe(true);
+  });
+
+  it('M3, M4 e L5/L6 cercam a porta de país como cercam public/', () => {
+    expect(casa(regra('M3-public-no-repository').from, PORTA)).toBe(true);
+    expect(casa(regra('M4-public-types-only-models-dtos').from, 'src/features/dp/paises/br/public/x.types.ts')).toBe(true);
+    for (const nome of ['L5-policy-is-pure', 'L6-model-dto-are-leaves']) {
+      expect(casa(regra(nome).to, PORTA)).toBe(true);
+    }
+  });
+});

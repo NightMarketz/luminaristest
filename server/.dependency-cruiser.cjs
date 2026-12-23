@@ -11,7 +11,9 @@ const PRISMA = '^src/lib/prisma\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MBE-3 (a): arquivo de `public/` que NÃO é `*.types.ts` é porta executável. Policy e
 // models/dtos não a importam (L5/L6); o `*.types.ts` passa: carrega tipo, enum e constante de `models/` e `dtos/` da
 // própria feature e não importa mais nada (regra M4).
-const PUBLIC_EXEC = '^src/features/[^/]+/public/(?!.*\\.types\\.ts$)';
+// F2 do ADR-PAIS-NA-BORDA (item 4): `paises/<cc>/public/` também é porta, com as mesmas cercas (M3, M4, L5/L6).
+const PUBLIC_DIR = '(public|paises/[^/]+/public)/';
+const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
 // F2 do ADR-PAIS-NA-BORDA (PR-F2-1): os caminhos antigos de datas e dinheiro são uma reexportação de uma linha da porta
 // de `platform`, até o PR-F2-5 trocar os importadores. Só esses dois arquivos escapam da L6; a isenção sai com eles.
 const SHIM_F2 = '^src/features/accounting/models/(dates|money)\\.ts$';
@@ -290,10 +292,10 @@ module.exports = {
       name: 'M1-cross-feature-via-public',
       severity: 'error',
       comment:
-        'Import de outra feature só por `features/<x>/public/`. Controller, route, job e lib/factory.ts ficam fora ' +
+        'Import de outra feature só por `features/<x>/public/` ou `features/<x>/paises/<cc>/public/` (a P1 continua: o centro não alcança paises/). Controller, route, job e lib/factory.ts ficam fora ' +
         'do `from` (são a camada de aplicação).',
       from: { path: '^src/features/([^/]+)/', pathNot: TEST },
-      to: { path: '^src/features/[^/]+/', pathNot: ['^src/features/$1/', '^src/features/[^/]+/public/'] },
+      to: { path: '^src/features/[^/]+/', pathNot: ['^src/features/$1/', '^src/features/[^/]+/(public|paises/[^/]+/public)/'] },
     },
     {
       name: 'M2-feature-code-in-layer-folder',
@@ -332,7 +334,7 @@ module.exports = {
       comment:
         'F-MBE-3 (a): `public/` não importa nem reexporta `repositories/` (senão a M1a se paga trocando o caminho ' +
         'do import, não a dependência). Nasce em 0: nunca entra no known-violations.',
-      from: { path: '^src/features/[^/]+/public/', pathNot: TEST },
+      from: { path: `^src/features/[^/]+/${PUBLIC_DIR}`, pathNot: TEST },
       to: { path: '/repositories/' },
     },
     {
@@ -343,8 +345,8 @@ module.exports = {
         'constante de `models/` e `dtos/` da própria feature e não importa mais nada. É o arquivo que a L5/L6 deixam ' +
         'policy, model e dto importarem pelo nome; sem esta regra ele vira porta para código executável. Nasce em 0: ' +
         'nunca entra no known-violations.',
-      from: { path: '^src/features/([^/]+)/public/.*\\.types\\.ts$', pathNot: TEST },
-      to: { pathNot: '^src/features/$1/(models|dtos)/' },
+      from: { path: `^src/features/([^/]+)/${PUBLIC_DIR}.*\\.types\\.ts$`, pathNot: TEST },
+      to: { pathNot: '^src/features/$1/(models|dtos|paises/[^/]+/models|paises/[^/]+/dtos)/' },
     },
     {
       name: 'D2-domain-is-pure',
