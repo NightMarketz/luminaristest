@@ -1,6 +1,6 @@
 import { logger } from '../../../../lib/logger';
 import { OpenAIService } from '../../../../lib/openai/OpenAIService';
-import { IMessage, InterviewStage, IInterviewTurnResult, ProcessableStage, CreationChoice, InterviewModuleOption } from '../../models/InterviewTypes';
+import { IMessage, InterviewStage, IInterviewTurnResult, ProcessableStage, CreationChoice, InterviewModuleOption, SummaryChoice, SummaryChoiceReason, SUMMARY_CONFIRMATION, ENTITIES_SUFFICIENCY } from '../../models/InterviewTypes';
 import { PresetMatcher } from './PresetMatcher';
 import { ModuleSuggester } from './ModuleSuggester';
 import { StageHandlers } from './StageHandlers';
@@ -58,6 +58,30 @@ export class InterviewService {
   }
 
   /**
+   * W3 (F-W3-1): saída fechada do classificador. `null` = não decidiu; `'error'` = a chamada falhou
+   * (o turno não encerra a entrevista, F-W3-C2 a).
+   */
+  private async classifyClosed<T extends string>(input: string, prompt: string, options: readonly T[]): Promise<T | null | 'error'> {
+    try {
+      const answer = await this.openaiService.classifyIntoEnum(input, prompt, options);
+      return options.find((option) => option === answer) ?? null;
+    } catch (error) {
+      logger.error(`[InterviewService] Classificação da entrevista falhou: ${error}`);
+      return 'error';
+    }
+  }
+
+  /** Repete a pergunta de confirmação com o mesmo resumo (a última fala da IA) e os botões. */
+  private askSummaryAgain(messages: IMessage[], reason: SummaryChoiceReason, locale: InterviewLocale): IInterviewTurnResult {
+    const question = messages.filter((m) => m.role === 'assistant').pop()?.content;
+    return {
+      response: question || INTERVIEW_TEXT[locale].confirmSummaryAgain,
+      nextStage: 'CONFIRMING_BUSINESS',
+      choicePrompt: { kind: 'business_summary', reason },
+    };
+  }
+
+  /**
    * Processa um turno da entrevista, avançando o estágio se necessário
    */
   public async processTurn(
@@ -68,7 +92,8 @@ export class InterviewService {
     sessionId?: string,
     choice?: CreationChoice,
     modules?: ModuleSelector[],
-    locale: InterviewLocale = DEFAULT_INTERVIEW_LOCALE
+    locale: InterviewLocale = DEFAULT_INTERVIEW_LOCALE,
+    summaryChoice?: SummaryChoice
   ): Promise<IInterviewTurnResult> {
     const tx = INTERVIEW_TEXT[locale];
     try {
@@ -148,6 +173,15 @@ ${replyIn(locale)}`;
         return await this.customizationService.processCustomizationStep(sessionId, userId, messages, locale);
       }
       
+      // W3 (F-W3-1): o botão decide a confirmação do resumo sem chamar a IA.
+      else if (stage === 'CONFIRMING_BUSINESS' && summaryChoice === 'confirm') {
+        return this.processTurn(stageConfig.CONFIRMING_BUSINESS.nextStage, messages, userId, undefined, undefined, undefined, undefined, locale);
+      }
+
+      else if (stage === 'CONFIRMING_BUSINESS' && summaryChoice === 'correct') {
+        return { response: tx.summaryWhatIsDifferent, nextStage: 'DISCOVERING_BUSINESS' };
+      }
+
       else if (stage === 'CUSTOMIZATION_COMPLETED') {
         return {
           response: tx.customizationCompletedStage,
@@ -163,7 +197,8 @@ ${replyIn(locale)}`;
         if (!aiResponse) {
           return {
             response: tx.aiUnavailable,
-            nextStage: stage
+            nextStage: stage,
+            ...(stage === 'CONFIRMING_BUSINESS' ? { choicePrompt: { kind: 'business_summary', reason: 'error' } } : {}),
           };
         }
 
@@ -171,13 +206,31 @@ ${replyIn(locale)}`;
         if (stage === 'DISCOVERING_BUSINESS') {
           // Verifica se a resposta contém o marcador SUMMARY:, indicando que a IA coletou informações suficientes
           isCompleted = aiResponse.includes('SUMMARY:');
-        } else if (config.completionCheckPrompt) {
-          // Para outros estágios, usa a verificação por IA se um prompt de verificação estiver configurado
-          const checkResult = await this.stageHandlers.getAiResponseWithHistory(
+        } else if (stage === 'CONFIRMING_BUSINESS') {
+          // W3 (F-W3-1): o texto livre passa por classificação estruturada em três saídas.
+          const answer = messages.filter((m) => m.role === 'user').pop()?.content;
+          if (!answer) return this.askSummaryAgain(messages, 'unclear', locale);
+
+          const summary = messages.filter((m) => m.role === 'assistant').pop()?.content ?? '';
+          const verdict = await this.classifyClosed(
+            `Resumo apresentado: ${summary}\nResposta do usuário: ${answer}`,
             config.completionCheckPrompt,
-            [...messages, { role: 'assistant', content: aiResponse }]
+            SUMMARY_CONFIRMATION
           );
-          isCompleted = checkResult?.toLowerCase() === 'true';
+          if (verdict === 'error') return this.askSummaryAgain(messages, 'error', locale);
+          // Negar refaz o resumo: o histórico já leva a correção para a descoberta.
+          if (verdict === 'rejected') {
+            return this.processTurn('DISCOVERING_BUSINESS', messages, userId, undefined, undefined, undefined, undefined, locale);
+          }
+          if (verdict !== 'confirmed') return this.askSummaryAgain(messages, 'unclear', locale);
+          isCompleted = true;
+        } else {
+          const verdict = await this.classifyClosed(
+            messages.map((m) => `${m.role}: ${m.content}`).join('\n'),
+            config.completionCheckPrompt,
+            ENTITIES_SUFFICIENCY
+          );
+          isCompleted = verdict === 'enough';
         }
 
         if (isCompleted) {
@@ -187,7 +240,11 @@ ${replyIn(locale)}`;
             // O template já põe o ponto: o do modelo sairia duplicado ("planilhas.. Isso está correto?").
             const summaryText = aiResponse.substring(summaryIndex + 'SUMMARY:'.length).trim().replace(/[.\s]+$/, '');
             const confirmationQuestion = tx.confirmSummary(summaryText);
-            return { response: confirmationQuestion, nextStage: 'CONFIRMING_BUSINESS' };
+            return {
+              response: confirmationQuestion,
+              nextStage: 'CONFIRMING_BUSINESS',
+              choicePrompt: { kind: 'business_summary', reason: 'initial' },
+            };
           }
           
           // Para outros estágios completos, avança para o próximo estágio configurado
