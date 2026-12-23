@@ -16,8 +16,8 @@ import type { OpenAIService } from '@/lib/openai/OpenAIService';
 process.env.OPENAI_API_KEY ??= 'ci-dummy-openai-key';
 
 const app = makeApp();
-const sm = new StateManager(new InterviewSessionRepository());
-const svc = new CustomizationService(sm, {} as OpenAIService);
+const sm = new StateManager(new InterviewSessionRepository(), presetService);
+const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
 let n = 0;
 const novoUsuario = () => {
   n += 1;

@@ -36,8 +36,8 @@ vi.mock('@/lib/services/chat.service', async (importOriginal) => ({
     },
 }));
 
-import { useChatInstance } from '../useChatInstance';
-import { useChatMessages } from '../useChatMessages';
+import { useDocumentChatInstance } from '../useDocumentChatInstance';
+import { useDocumentChatMessages } from '../useDocumentChatMessages';
 import { useProposalToConfirm } from '../../../shared/hooks/useProposalToConfirm';
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -52,14 +52,14 @@ const deactivated = { current: vi.fn() };
 
 /** O widget de documentos troca de conversa chamando `initializeChat` (callback), não pela prop. */
 function useScreen(initialWidgetId: string) {
-    const inst = useChatInstance({
+    const inst = useDocumentChatInstance({
         currentWidgetInstanceId: initialWidgetId,
         activeChatInstanceIdsRef: activeIds,
         onInstanceActivatedRef: activated,
         onInstanceDeactivatedRef: deactivated,
     });
     const inputRef = useRef<HTMLInputElement>(null);
-    const msgs = useChatMessages({
+    const msgs = useDocumentChatMessages({
         chatInstanceId: inst.chatInstanceId,
         isInstanceLoading: inst.isInstanceLoading,
         messages: inst.messages,

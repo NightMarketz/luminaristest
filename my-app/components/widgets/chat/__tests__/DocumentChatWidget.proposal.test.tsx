@@ -12,7 +12,7 @@ import { render, screen, fireEvent, renderHook, act } from '@testing-library/rea
 const sendMessage = vi.fn();
 vi.mock('@/lib/services/chat.service', () => ({ ChatService: { sendMessage: (...a: unknown[]) => sendMessage(...a) } }));
 
-import { useChatMessages } from '../hooks/useChatMessages';
+import { useDocumentChatMessages } from '../hooks/useDocumentChatMessages';
 
 const PROPOSAL = { id: 'p1', action: 'CREATE' as const, tableName: 'customers', tableLabel: 'Clientes', data: { name: 'Joana' } };
 
@@ -20,7 +20,7 @@ function useHarness() {
   const [messages, setMessages] = useState<Array<Record<string, unknown>>>([]);
   const inputRef = React.createRef<HTMLTextAreaElement>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- o harness aceita o Message estendido do fix
-  const hook = useChatMessages({ chatInstanceId: 'ci_1', isInstanceLoading: false, messages: messages as any, setMessages: setMessages as any, inputRef, selectedDocumentIds: [] });
+  const hook = useDocumentChatMessages({ chatInstanceId: 'ci_1', isInstanceLoading: false, messages: messages as any, setMessages: setMessages as any, inputRef, selectedDocumentIds: [] });
   return { messages, hook };
 }
 
@@ -29,7 +29,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
 });
 
-describe('useChatMessages do DocumentChatWidget — proposta de ação', () => {
+describe('useDocumentChatMessages do DocumentChatWidget — proposta de ação', () => {
   it('guarda type e proposal da resposta ACTION_PROPOSAL na mensagem do assistente', async () => {
     sendMessage.mockResolvedValue({ answer: 'confirme no modal', type: 'ACTION_PROPOSAL', proposal: PROPOSAL });
     const { result } = renderHook(() => useHarness());
@@ -59,8 +59,8 @@ describe('DocumentChatWidget — modal da proposta', () => {
       { role: 'user', content: 'cria a cliente Joana' },
       { role: 'assistant', content: 'confirme no modal', type: 'ACTION_PROPOSAL', proposal: PROPOSAL },
     ];
-    vi.doMock('../hooks/useChatInstance', () => ({
-      useChatInstance: () => ({
+    vi.doMock('../hooks/useDocumentChatInstance', () => ({
+      useDocumentChatInstance: () => ({
         chatInstanceId: 'ci_1', chatTitle: 'Conversa', setMessages: vi.fn(), isInstanceLoading: false, errorInstance: null,
         isDuplicateInstance: false, initializeChat: vi.fn(), resetChat: vi.fn(),
         messages,
@@ -73,8 +73,8 @@ describe('DocumentChatWidget — modal da proposta', () => {
         cancelDeleteConfirmation: vi.fn(), confirmDeleteInstance: vi.fn(), loadInstancesError: null, isLoadingInstances: false,
       }),
     }));
-    vi.doMock('../hooks/useChatMessages', () => ({
-      useChatMessages: () => ({ handleSendMessage, isSendingMessage: false, sendMessageError: null, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
+    vi.doMock('../hooks/useDocumentChatMessages', () => ({
+      useDocumentChatMessages: () => ({ handleSendMessage, isSendingMessage: false, sendMessageError: null, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
     }));
     vi.doMock('../components/DocumentSelector', () => ({ DocumentSelector: () => null }));
     const { default: DocumentChatWidget } = await import('../components/DocumentChatWidget');

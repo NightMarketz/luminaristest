@@ -33,7 +33,7 @@ function suggesterWith(classify: jest.Mock): ModuleSuggester {
 const turn = (picks: string[] | Error) => {
   const classifyIntoEnumSet = picks instanceof Error ? jest.fn().mockRejectedValue(picks) : jest.fn().mockResolvedValue(picks);
   const openai = { classifyIntoEnumSet } as unknown as OpenAIService;
-  return new InterviewService({} as CustomizationService, openai).processTurn('MATCHING_PRESET', b2b, 'u1');
+  return new InterviewService({} as CustomizationService, presetService, openai).processTurn('MATCHING_PRESET', b2b, 'u1');
 };
 
 // BE-INCR-MODULOS-BASE-SUBMODULOS PR-2: PESSOAS e VENDAS entram no registro e no default do salão/clínica (travados).
