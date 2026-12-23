@@ -29,7 +29,7 @@ perfil_evidencia: "BRIEF com 12 PRs de até 15 arquivos; mexe em login (revisor 
 - [`PRE-ADR-ENTREGA`](../../adr/PRE-ADR-ENTREGA.md) — §3.6 (fluxo e bordas), §3.6.1 (liberação pela equipe e destino do aviso), §3.8 (teto de envio)
 - BRIEF do segundo fator (PR #1746): a liberação pela equipe reusa as conferências e os estados de lá
 - BRIEF: [`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md) — 11 PRs; o PR-0, o PR-1 e o PR-2 são a porta de e-mail
-- BRIEF da fatia do funcionário: `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md` — 2 PRs: a equipe gera o link a pedido do dono; depois, o dono gera pela tela
+- BRIEF da fatia do funcionário: [`BE-INCR-RECUPERAR-SENHA-FUNCIONARIO`](../../accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md) — 2 PRs, 7 itens, 14 critérios: a equipe gera o link a pedido do dono; depois, o dono gera pela tela
 
 ## O que é
 
