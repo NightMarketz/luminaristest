@@ -19,16 +19,30 @@ const RFC6238_SHA1: Array<[number, number, string]> = [
   [20000000000, 0x27bc86aa, '65353130'],
 ];
 
-const RFC4226_HOTP = ['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'];
+const RFC4226_HOTP = [
+  '755224',
+  '287082',
+  '359152',
+  '969429',
+  '338314',
+  '254676',
+  '287922',
+  '162583',
+  '399871',
+  '520489',
+];
 
 const at = (seconds: number) => new Date(seconds * 1000);
 
 describe('totp', () => {
-  it.each(RFC6238_SHA1)('RFC 6238: instante %i dá o contador e o código do RFC', (seconds, counter, code8) => {
-    expect(totpCode(RFC_SECRET, counter, 8)).toBe(code8);
-    expect(totpCode(RFC_SECRET, counter)).toBe(code8.slice(-6));
-    expect(matchCounter(RFC_SECRET, code8.slice(-6), at(seconds))).toBe(counter);
-  });
+  it.each(RFC6238_SHA1)(
+    'RFC 6238: instante %i dá o contador e o código do RFC',
+    (seconds, counter, code8) => {
+      expect(totpCode(RFC_SECRET, counter, 8)).toBe(code8);
+      expect(totpCode(RFC_SECRET, counter)).toBe(code8.slice(-6));
+      expect(matchCounter(RFC_SECRET, code8.slice(-6), at(seconds))).toBe(counter);
+    },
+  );
 
   it('RFC 4226: os 6 dígitos dos contadores 0 a 9', () => {
     expect(RFC4226_HOTP.map((_, counter) => totpCode(RFC_SECRET, counter))).toEqual(RFC4226_HOTP);
