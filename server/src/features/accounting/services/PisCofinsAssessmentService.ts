@@ -20,6 +20,7 @@ import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRep
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IPayableRepository } from '../repositories/IPayableRepository';
+import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
 import type { AuditService } from './AuditService';
 import type { PisCofinsConfirmInput, PisCofinsPreviewInput } from '../dtos/PisCofinsDto';
 import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
@@ -29,6 +30,7 @@ import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
 import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
+import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { parametrosUsados, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
@@ -51,11 +53,20 @@ import {
 /** BRIEF item 12: a forma gravada nas linhas de PIS/Cofins. */
 export const FORMA_PIS_COFINS = 'MENSAL';
 
+/** RETENCOES-FONTE item 28: Σ das retenções sofridas gravadas no recebimento, na competência, com os ids das linhas. */
+export interface RetencaoSugerida {
+  tributo: TributoPisCofins;
+  valorCents: string;
+  ids: string[];
+}
+
 export interface PisCofinsPreviewView {
   pis: TaxAssessmentPreviewLinha;
   cofins: TaxAssessmentPreviewLinha;
   provisaoContasConfiguradas: boolean;
   avisos: string[];
+  /** Só quando nenhuma retenção foi informada; é sugestão, não entra no cálculo nem se grava sozinha. */
+  retencoesSugeridas: RetencaoSugerida[];
 }
 
 export interface PisCofinsConfirmView {
@@ -160,18 +171,30 @@ export class PisCofinsAssessmentService {
     private readonly provisao: Pick<TaxAssessmentService, 'provisionarAposConfirmacao'>,
     /** BE-INCR-LEGAL-PARAMS PR-1 (F-LP-4 a): a fotografia das alíquotas de PIS/Cofins que a função pura recebe. */
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
+    /** RETENCOES-FONTE item 28: as retenções sofridas do mês, só leitura. */
+    private readonly retencoesRepo: Pick<ITaxWithholdingRepository, 'findSufferedByCompetencia'>,
   ) {}
 
   /** Item 13 — calcula PIS e Cofins juntos (D1) e não persiste. */
   async preview(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<PisCofinsPreviewView> {
     this.assertRead(scope);
     const c = await this.calcular(scope, input);
+    const retencoes = await this.compararRetencoes(scope, input);
     return {
       pis: toPreviewLinha(c.resultado.PIS, input.periodo),
       cofins: toPreviewLinha(c.resultado.COFINS, input.periodo),
       provisaoContasConfiguradas: c.provisaoContasConfiguradas,
-      avisos: c.avisos,
+      avisos: [...c.avisos, ...retencoes.avisos],
+      retencoesSugeridas: retencoes.sugeridas,
     };
+  }
+
+  /** RETENCOES-FONTE item 28 — sem retenção informada, sugere a soma gravada; com ela, o informado prevalece e a diferença avisa. */
+  private async compararRetencoes(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<{ sugeridas: RetencaoSugerida[]; avisos: string[] }> {
+    const competencia = `${input.anoCalendario}-${String(mesDoPeriodo(input.periodo)).padStart(2, '0')}`;
+    const linhas = await this.retencoesRepo.findSufferedByCompetencia(scope, competencia);
+    const r = compararRetencoes({ tributos: TRIBUTOS_PIS_COFINS, informado: somarInformado(input.retencoes), gravadas: linhas, periodo: competencia });
+    return { sugeridas: r.sugeridas.map((x) => ({ ...x, valorCents: x.valorCents.toString() })), avisos: r.avisos };
   }
 
   /** Item 14 — confirmação, commit 1. */

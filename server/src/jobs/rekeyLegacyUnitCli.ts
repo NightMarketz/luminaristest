@@ -366,6 +366,7 @@ function userContextOf(u: { id: string; name: string | null; username: string; e
   return {
     userId: u.id, id: u.id, name: u.name ?? u.username, username: u.username, email: u.email, role: u.role as Role,
     createdAt: u.createdAt, updatedAt: u.updatedAt, userRole: u.role, userEmail: u.email, userName: u.name ?? u.username,
+    tenantUserId: u.id, actorKind: 'OWNER', access: null, // job de dono (UT-1.2)
   };
 }
 

@@ -1,6 +1,6 @@
 import { apiClient } from '../api/api-client';
 import { notify } from '../notifications/notify';
-import { multipartBaseUrl } from './multipart';
+import { apiBaseUrl } from '../api/session-fetch';
 import type {
   CreatePaymentAccountInput,
   UpdatePaymentAccountInput,
@@ -63,7 +63,7 @@ export function patchTargets(status: PaymentAccountStatus): ReadonlyArray<'ACTIV
  * produção (M8). Se a produção servir a API atrás de proxy com outra origem pública, a URL sai errada: o runbook do
  * M2 confere.
  */
-export function webhookUrlFor(accountId: string, base: string = multipartBaseUrl()): { url: string; warning: boolean } {
+export function webhookUrlFor(accountId: string, base: string = apiBaseUrl()): { url: string; warning: boolean } {
   const trimmed = base.replace(/\/+$/, '');
   const url = `${trimmed}/payment-collection/webhook/MERCADO_PAGO/${encodeURIComponent(accountId)}`;
   let warning = true;

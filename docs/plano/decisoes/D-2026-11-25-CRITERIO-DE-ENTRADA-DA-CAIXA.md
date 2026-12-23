@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Toda lacuna entra com gravidade; só bug, gate e risco fiscal são a meta do dreno, e nit e estilo ficam fora da contagem"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a tabela de gravidade do §1 (bug, gate, fiscal, melhoria, nit, estilo), a meta do dreno do §3 e a classificação do §4; vale a matriz G1 a G5 de .claude/skills/_OPERATING-GATES.md (OPS-007) e de scripts/lacunas.mjs. Nit e estilo fora da conta continuam (G5)."
 autorizacao: "dono, chat, 2026-11-25: \"definir um critério de entrada. Só vira lacuna o que é bug, quebra de gate ou risco fiscal. Nit e estilo vão no texto do PR, sem entrar na contagem. Para a drenagem, a meta passa a ser zerar os itens de bug e de gate, não a caixa inteira.\" Refinado no mesmo chat (questionário): \"Vamos dividir melhor, bug seria defeito? nit e estilo devem tbm ganhar categoria\"; nit e estilo \"Na caixa, fora da conta\"; \"quebra de gate\" = \"Os dois\" (gate automático e gate humano); risco fiscal \"entra na meta\"; débito real, spec, feature e fork sem risco \"como melhoria\"; a sessão de fechamento classifica a caixa atual \"depois do merge\"."
 atualizado: "2026-11-25"
 ---
 # D-2026-11-25-CRITERIO-DE-ENTRADA-DA-CAIXA
+
+> Revogada em parte: a tabela de gravidade do §1 (bug, gate, fiscal, melhoria, nit, estilo), a meta do dreno do §3 e a classificação do §4; vale a matriz G1 a G5 de .claude/skills/_OPERATING-GATES.md (OPS-007) e de scripts/lacunas.mjs. Nit e estilo fora da conta continuam (G5).
 
 **Estado:** `decided`. Emenda a [D-2026-11-11-LACUNA-VAI-AO-MAESTRO](D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md) (§1 item 2,
 §2 e §3), o OPS-007 de `.claude/skills/_OPERATING-GATES.md` e o passo 3b do `.claude/prompts/maestro.md`.

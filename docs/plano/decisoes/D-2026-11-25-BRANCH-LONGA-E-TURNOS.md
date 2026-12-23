@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Branch longa com poucos PRs, revisão extensa à noite e maestro agendado: implementação de dia, um teste bem feito por PR"
 estado: "decided"
+estado_detalhe: "Revogada em parte: §1.7 (fecho no lote do dono), §2.5 (3 rodadas), §2.8 (lotes de até 4) e os horários do §4; hoje valem .claude/prompts/maestro.md (passo 2) e .claude/prompts/revisor-noturno.md, e integration/* é exceção (D-2026-12-11-FILA-E-FICHA-DE-PR §2 e §8). O turno da noite e a passagem de turno seguem em revisor-noturno.md."
 autorizacao: "dono, chat, 2026-11-25: \"Não da pra só criar aqui os bots e colocar eles pra trabalhar?\" (maestro e classificador agendados); \"Agora cria a infraestrutura com implementador, com revisor etc, não seria interessante pegar uma branch pra trabalhar em implementações grandes por dia e fazer a revisão a noite?\"; \"Agora devemos trabalhar em branchs longas com poucos pr's para que tenhamos que testar pouco, mas testar de forma extensa e com qualidade. Para que 1 teste bem feito valha mais que 100 testes pequenos diários\"; questionário de 25/11: hora da revisão = '02:00', PR de regra = 'Sim, abre o PR'"
 atualizado: "2026-12-03"
 ---
 # D-2026-11-25-BRANCH-LONGA-E-TURNOS
+
+> Revogada em parte: §1.7 (fecho no lote do dono), §2.5 (3 rodadas), §2.8 (lotes de até 4) e os horários do §4; hoje valem .claude/prompts/maestro.md (passo 2) e .claude/prompts/revisor-noturno.md, e integration/* é exceção (D-2026-12-11-FILA-E-FICHA-DE-PR §2 e §8). O turno da noite e a passagem de turno seguem em revisor-noturno.md.
 
 > **Emendada em 11/12/2026** por [D-2026-12-11-FILA-E-FICHA-DE-PR](D-2026-12-11-FILA-E-FICHA-DE-PR.md) §2: `integration/*` vira exceção (1 aberta, até 5 dias); PR sai da `main` e volta para ela.
 

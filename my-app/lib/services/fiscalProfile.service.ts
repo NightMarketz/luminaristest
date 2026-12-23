@@ -41,6 +41,8 @@ export interface FiscalProfileView {
   pisCofinsCreditMonofasicoInsumo: boolean;
   icmsRecuperavelAccountId: string | null;
   pisCofinsRecuperavelAccountId: string | null;
+  pisCofinsRetencaoConciliarAccountId: string | null;
+  retencaoConciliarAccountId: string | null;
   insumoExpenseAccountId: string | null;
   irpjDespesaAccountId: string | null;
   csllDespesaAccountId: string | null;

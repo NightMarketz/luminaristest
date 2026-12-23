@@ -2,7 +2,8 @@ import type { Prisma, ReceitaFiscalRecebimento } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 
 export type OrigemRecebimento = 'SALE_SETTLED' | 'PACKAGE_BALANCE';
-export type StatusRecebimento = 'ACTIVE' | 'REVERTED';
+/** ANNULLED (#1680, A2): devolução antes da liquidação — o dinheiro não entrou; a linha sai da base e não volta. */
+export type StatusRecebimento = 'ACTIVE' | 'REVERTED' | 'ANNULLED';
 
 /** BE-INCR-SIMPLES-CAIXA PR-1 (nó X14-CAIXA, item 1) — um recebimento de venda, base do DAS no regime de caixa. */
 export interface ReceitaFiscalRecebimentoData {
@@ -24,7 +25,12 @@ export interface IReceitaFiscalRecebimentoRepository {
   findBySale(scope: AccountingScope, saleId: string): Promise<ReceitaFiscalRecebimento[]>;
   /** ACTIVE → REVERTED com o dia do estorno; devolve quantas linhas mudou (0 se já estava estornada ou não existe). */
   markReverted(scope: AccountingScope, saleId: string, diaEstorno: string): Promise<number>;
-  /** X14-CAIXA PR-2 (item 8) — os recebidos no mês (ACTIVE e REVERTED). */
+  /**
+   * #1680 (A2) — ACTIVE de liquidação com `dia` depois de `diaDevolucao` → ANNULLED, com `diaEstorno` = dia da devolução.
+   * Devolve quantas linhas mudou (0 se já liquidada, já anulada/estornada ou inexistente).
+   */
+  markAnnulled(scope: AccountingScope, saleId: string, diaDevolucao: string): Promise<number>;
+  /** X14-CAIXA PR-2 (item 8) — os recebidos no mês (ACTIVE e REVERTED; o ANNULLED nunca foi recebido). */
   findByCompetenciaCaixa(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<ReceitaFiscalRecebimento[]>;
   /** X14-CAIXA PR-2 (item 14; L1 a) — os estornados no mês (REVERTED com `diaEstorno` no mês). */
   findEstornadosNoMes(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<ReceitaFiscalRecebimento[]>;

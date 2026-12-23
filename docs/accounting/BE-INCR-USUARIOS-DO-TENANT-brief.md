@@ -7,7 +7,22 @@
   escrito sobre as ratificações (§9). Respostas literais em
   [`D-2026-12-12-USUARIOS-DO-TENANT`](../plano/decisoes/D-2026-12-12-USUARIOS-DO-TENANT.md).
 - **Data:** 2026-12-12 · **Código medido em:** `main` `a7df85c30` · **Sessão:** `sessao-planejamento`, papel `planejador`
-- **Estado:** forks ratificados (12/12/2026); sem código. **O `executa` da UT-1 ainda não foi dado**; cada fase pede o seu.
+- **Medido de novo em:** `main` `ffedd30aa` (17/12/2026), só leitura. Nenhum fork nem desenho muda:
+  - migração da UT-1.1 com data depois de `20261221120000` (a do #1677, que vem antes);
+  - regras de fronteira do #1569 (`.dependency-cruiser.cjs`: entre features só por `public/`; `public/*.types.ts` só com
+    tipos, enums e constantes; `public/` sem repositório; policy, model e DTO sem importar porta executável de `public/`).
+    O desenho de `tenantAccess/public/` e a chamada da função pura de acesso pela `DynamicTablePolicy` (UT-4.1) se
+    resolvem na fatia;
+  - `routes/index.ts` tem 45 famílias (eram 43; novas `/proposals` e `/scheduling`): o inventário da UT-1.2 as classifica;
+  - caminhos novos: `accounting/scope/**` virou `accounting/models/AccountingScope.ts`,
+    `accounting/models/resolveAccountingScopeInternal.ts`, `accounting/public/accountingScope.ts`,
+    `accounting/public/accountingScope.types.ts`, `accounting/public/resolveAccountingScopeInternal.ts` e
+    `accounting/services/AccountingScopeResolver.ts`; `accounting/audit/auditCanonical.ts` virou
+    `accounting/domain/audit/auditCanonical.ts`. O `write_set` do nó já usa os novos; o texto abaixo cita os antigos.
+- **Estado:** forks ratificados (12/12/2026); sem código. **`executa` de UT-1 a UT-5 e da PR-PERM-NFCE
+  dado pelo dono em 17/12/2026**, sem merge nem deploy
+  ([`D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA`](../plano/decisoes/D-2026-12-17-USUARIOS-DO-TENANT-EXECUTA.md)). A UT-1.1 espera a vez da migração
+  (depois do #1677 na `main`) e o despacho do Maestro.
 
 ## 0. Contexto fixo
 
@@ -15,8 +30,12 @@
   funcionário, policy por papel nas rotas e telas, trilha por pessoa, desligamento sem apagar histórico, dono vê tudo, e
   o papel como `persona` das telas (E7.6 de MODULOS-DE-PARCEIROS).
 - **Autorização:** dono, questionário, 12/12/2026 — F-MP-24 **(b)** ratificado no BRIEF de MODULOS-DE-PARCEIROS (PR #1583, fechado sem merge em 13/12 e dividido em #1591..#1597: o F-MP-24 vive em `docs/accounting/modulos-de-parceiros/00-base.md` (#1592), o E7.6 em `docs/accounting/modulos-de-parceiros/e7.md` (#1597) e a decisão em `D-2026-12-12-MODULOS-DE-PARCEIROS` (#1591)): "a etapa 'Telas' sai do E7.1 para o E7.6, que só abre depois do nó de usuários de funcionário e papéis do
-  tenant". Lacuna de origem `L-20261212-202114-f7b2` admitida na meta em 12/12 com esse motivo. **Cobre este BRIEF, o
-  PRE-ADR e a nota (só docs). Não é `executa`**: cada fase pede `executa` próprio. Forks ratificados em 12/12/2026; o `executa` da UT-1 ainda não veio.
+  tenant". Lacuna de origem `L-20261212-202114-f7b2` admitida na meta em 12/12 com esse motivo. Essa
+  autorização cobre este BRIEF, o PRE-ADR e a nota (só docs). Forks ratificados em 12/12/2026.
+- **Executa:** dono, chat, 17/12/2026 (~17:46), relatado pelo Maestro: "1 a 3 e 5 como recomendado; 4: o pacote inteiro de usuários e
+  permissões". O item 4 perguntava o alcance do `executa`: vale UT-1 a UT-5 e a PR-PERM-NFCE (§5). Não autoriza merge nem
+  deploy. O [`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md) (§14) registra um ok de 16/12/2026 para o mesmo alcance:
+  "autorizo criar login de funcionario". Os dois ficam citados.
 - **Insumos:** PRE-ADR acima (fatos U1..U18); `PRE-ADR-ACCOUNTANT-GOVERNANCE.md` (precedente `AccountantAssignment`);
   `ADR-INCR-APPROVAL-maker-checker.md` (SoD dinâmica); BRIEF de MODULOS-DE-PARCEIROS (`docs/accounting/modulos-de-parceiros/e7.md`, #1597: item 63;
   `00-base.md`, #1592: §F-MP-24; o #1583 original foi fechado sem merge em 13/12);
@@ -148,6 +167,7 @@ que ficam só com o dono (UT-3.1).
     | `/payables` | `finance.payables` |
     | `/receivables`, `/collection-charges`, `/payment-accounts` (só `GET`) | `finance.receivables` |
     | `/nfe`, `/nfe/dfe`, `/service-fiscal-suggestions` | `fiscal.read`, `fiscal.issue` |
+    | `GET` e `PUT /accounting/nfce-contingencia/:unitId` (exceção à 1ª linha, além das capacidades dela) | `fiscal.issue` |
     | `/accounting/tax-assessments`, `/accounting/simples`, `/accounting/mit-exports`, `/accounting/reinf/batches`, `/lalur` | `fiscal.read`, `fiscal.file` |
     | `/dp` | `dp.manage` |
     | `/sales`, `/package-balances`, `/package-acceptances` | `sales.operate` |
@@ -471,6 +491,7 @@ Verificação pela camada de `docs/operating-manual/TESTES.md`. Enquanto o proje
 3. **Dado** um membro com todas as capacidades, **quando** chama `PUT` do perfil fiscal ou o reset, **então** 403 (só dono) —
    *Verificação:* `memberAccounting.integration.test.ts`
 - [ ] Cada família da tabela do item 20 tem 1 teste de membro com a capacidade (200) e 1 sem (403) — *Verificação:* `memberFamilies.integration.test.ts`
+- [ ] Caixa (`sales.operate` + `fiscal.issue`) por rota: 200 nas rotas que a tabela do §6.1 de `FE-INCR-NFCE-EMENDA-1-brief.md` abre, inclusive a contingência; 403 da policy na inutilização e nas pendências; 403 nas demais rotas de `/accounting` — *Verificação:* `memberFamilies.integration.test.ts`
 - [ ] Jobs e pontes (`resolveAccountingScopeInternal`) seguem com o dono como ator e sem `access` — *Verificação:* `resolveAccountingScopeInternal.test.ts`
 - [ ] **Não funcional:** não se aplica — a mudança é de autorização, sem consulta nova (o acesso já vem no contexto)
 
@@ -531,7 +552,11 @@ entrega; sem PR em cima de PR. A sessão que implementa fecha com handoff ao fim
 | UT-4 | UT-4.1 `DynamicTablePolicy`/serviço/controllers do DT+unidade+`applyRecommendedGrants` (≈10/700) · UT-4.2 CRM, documentos, analytics, visões, layout (≈14/750) · UT-4.3 atividade+índices (≈6/400) | 22–27 | sem serviço novo no motor; posse × autoria; `system` intacto; módulo segue só `ADMIN`; sugestão de tela não desfaz edição do dono | `revisor-independente` em UT-4.1 (toca motor) | opus-medio (UT-4.2/4.3 sonnet-alto) |
 | UT-5 | UT-5.1 página Equipe (≈12/750) · UT-5.2 aceite+menu por acesso+"sem acesso"+atividade (≈10/550) | 28–31 | menu = `/tenant/me`; i18n pt/en | se `classe-risco` pedir | sonnet-alto |
 
-Total: 11 PRs, ≈ 119 arquivos e ≈ 7 000 linhas.
+Total: 11 PRs, ≈ 119 arquivos e ≈ 7 000 linhas, sem contar a PR-PERM-NFCE.
+
+**PR-PERM-NFCE (entre UT-3.1 e UT-3.2; `executa` de 17/12/2026).** Permissões da NFC-e que a UT-3.1 não cobre, para separar
+dono e caixa (fork F-BAL-14, opção b, ratificado em 16/12/2026). A definição (itens, write-set e testes) está no §6.1 da
+[`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md).
 
 **Gates por PR:** `cd server && npx tsc --noEmit`; `cd my-app && npx tsc --noEmit`; `npm run check:arch` (feature
 `tenantAccess` com `public/`; regra I6 continua zero); jest com escopo (`npx jest <caminho> --selectProjects unit`;
@@ -547,6 +572,8 @@ de produção do `my-app` em tela com `withAuth`; `prisma migrate` com prólogo 
 - UT-2.1 · antes de UT-2.2 · desligar e atribuir leem papéis e convites.
 - UT-2.2 · antes de UT-3.2 e UT-4.1 · nenhuma família com dado abre antes de o desligamento funcionar.
 - UT-3.1 · antes de UT-3.2 · abrir família sem a policy por capacidade daria ao membro tudo que o `!!actorUserId` dá.
+- UT-3.1 · antes da PR-PERM-NFCE, e a PR-PERM-NFCE antes de UT-3.2 · as famílias de venda e nota só abrem ao membro com a
+  permissão da NFC-e separada. Depende também da [`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md) na `main`.
 - UT-4.1 · antes de UT-4.2 e UT-4.3 · CRM, visões e atividade leem a posse e a concessão do DT.
 - UT-2.2 e UT-4.1 · antes de UT-5.1/UT-5.2 · o FE lê `/tenant/me` e as concessões.
 - [[GOV-CONTADOR]] (PRs que tocam `AccountingScopeResolver`/`AccountantAssignmentService`) · antes de UT-3.1 · os dois

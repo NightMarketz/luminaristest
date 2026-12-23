@@ -14,9 +14,14 @@ export function useUnitAccountingActivation(unitId: string): UnitAccountingActiv
   const [status, setStatus] = useState<UnitAccountingActivation>({ state: 'loading' });
   const reqRef = useRef(0);
 
-  const reload = useCallback(() => {
-    const req = ++reqRef.current;
+  const [seenUnit, setSeenUnit] = useState(unitId);
+  if (seenUnit !== unitId) {
+    setSeenUnit(unitId);
     setStatus({ state: 'loading' });
+  }
+
+  const load = useCallback(() => {
+    const req = ++reqRef.current;
     accountingBindingService
       .listActive(unitId)
       .then((rows) => {
@@ -30,8 +35,13 @@ export function useUnitAccountingActivation(unitId: string): UnitAccountingActiv
   }, [unitId]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  const reload = useCallback(() => {
+    setStatus({ state: 'loading' });
+    load();
+  }, [load]);
 
   return { ...status, reload };
 }

@@ -63,7 +63,7 @@ test('da construção ao E2E: o envelope do build não serve de revisão nem de 
   c.m.gh.estado = 'MERGED';
   await c.ok('merge_observado');
   for (const [por, velho] of [['saida_lida', impl], ['revisao_pass', pass]] as const) await c.consumido(por, 'e2e_ok', velho);
-  const prova = c.envelope('e2e');
+  const prova = c.envelope('e2e', { papel: 'testador-e2e' });
   await c.entrega('e2e_ok', prova);
   await c.repetido('e2e_ok', prova);
   assert.deepEqual(c.onde(), ['EVIDENCE_READY', 1]);

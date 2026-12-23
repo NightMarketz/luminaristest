@@ -13,7 +13,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from './AuditService';
-import type { ILalurRepository, LalurEntryWithRelations, LalurMovementWithRelations } from '../repositories/ILalurRepository';
+import type { ILalurRepository, LalurEntryWithRelations, LalurMovementWithRelations } from '../paises/br/repositories/ILalurRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
@@ -21,11 +21,11 @@ import type { SpedEcfRealRequestDto } from '../dtos/SpedEcfRealDto';
 import { quarterWindows } from './SpedEcfGenerationService';
 import { serializeEcf, resolveEcfCodVer } from '../../../lib/ecf';
 import { natureToCodNat } from './SpedGenerationService';
-import { LALUR_MESES, findParteBPadrao, isLalurMes, isPrejuizoIndicador, periodoBounds, periodosParteB, type LalurLivro, type LalurMes } from '../models/Lalur.model';
+import { LALUR_MESES, findParteBPadrao, isLalurMes, isPrejuizoIndicador, periodoBounds, periodosParteB, type LalurLivro, type LalurMes } from '../paises/br/models/Lalur.model';
 import { mesesEmAtividade } from '../models/taxAssessmentCalcAnual';
 import { formaEfetiva } from './CompanyFiscalProfileService';
-import { LalurService, describeAjuste } from './LalurService';
-import { toMagnitude } from './lalurParteBBalances';
+import { LalurService, describeAjuste } from '../paises/br/services/LalurService';
+import { toMagnitude } from '../paises/br/services/lalurParteBBalances';
 import { montarY600, type Y600PartnerReader } from './y600FromPartners';
 import {
   buildEcfRealFile,

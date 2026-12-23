@@ -138,6 +138,15 @@ export class DfeTransporteError extends Error {
   }
 }
 
+/**
+ * Uso denegado (110; 301 emitente; 302 destinatário): só existe em nota ANTIGA, por isso só o `consultar` usa. A denegação acabou —
+ * NFC-e desde 04/09/2023 (Ajuste SINIEF 10/23), NF-e pelo Ajuste SINIEF 43/23 (NT 2024.001 v1.20) — e a irregularidade fiscal virou
+ * rejeição (781, 302, 303, 307). A rejeitada não fica arquivada na SEFAZ: se a consulta ACHA a nota com um destes, é denegada antiga.
+ * Com o protocolo a consulta devolve `DENIED`; sem ele, `PROCESSING` com um destes códigos: falta a prova, repetir não a traz, e o
+ * serviço para a consulta e avisa.
+ */
+export const DENEGADA_ANTIGA_CODES: ReadonlySet<string> = new Set(['110', '301', '302']);
+
 export function isFalhaDeComunicacao(error: unknown): error is DfeTransporteError {
   return error instanceof DfeTransporteError;
 }
@@ -215,7 +224,7 @@ export interface EmitirInput {
 
 export interface EmissaoResult {
   /**
-   * `DENIED` = uso denegado (NF-e/NFC-e, cStat 110/301/302): protocolo gravado; terminal, sem reenvio (BE-INCR-DFE-DENIED-SUBSTITUIVEL:
+   * `DENIED` = uso denegado (NF-e/NFC-e, cStat 110/301/302), só de nota antiga achada na consulta (a denegação acabou: Ajustes SINIEF 10/23 e 43/23): protocolo gravado; terminal, sem reenvio (BE-INCR-DFE-DENIED-SUBSTITUIVEL:
    * a venda é liberada por rename da `saleKey`, a reemissão leva número novo). `CANCELLED_AT_FISCO` = a consulta achou a nota já
    * cancelada no fisco (retCancNFe cStat 101/151, `[WS-CSTAT]` ER09) — o fato do fisco: o serviço grava `CANCELLED` (F-DEN-1 a).
    */

@@ -4,7 +4,8 @@
  * ServicesTable - Tabela de servicos com colunas dinamicas
  */
 
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
+import { usePortalTarget } from '../../../../../lib/hooks/usePortalTarget';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { ServiceRow } from './ServiceRow';
@@ -103,7 +104,7 @@ export function ServicesTable({
         { id: 'service',  label: t('database:fields.service', 'Service'),   type: 'string',  defaultVisible: true, defaultWidth: 350, minWidth: 30 },
         ...dataColumns,
         { id: 'status',  label: t('database:fields.status', 'Status'),    type: 'boolean', defaultVisible: true, defaultWidth: 100, minWidth: 30 },
-        { id: 'actions', label: t('actions', 'Actions'),                    type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 },
+        { id: 'actions', label: t('actionsColumn', 'Actions'),                    type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 },
     ], [t, dataColumns, isWidgetMode]);
 
     const { columns, visibleCols, toggleColumn, isVisible, colWidths, tableWidth, onMouseDown, activeResizingColId, moveColumn, resetColumns } = useTableColumnControls(initialColumns, 'lum-services-grid-config');
@@ -115,10 +116,7 @@ export function ServicesTable({
         { colToField: COL_TO_FIELD }
     );
 
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('services-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('services-table-actions-portal');
 
     return (
         <div className="flex flex-col gap-2 h-full">

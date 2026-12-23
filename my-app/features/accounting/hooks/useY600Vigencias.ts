@@ -27,8 +27,8 @@ export function useY600Vigencias(unitId: string, year: number | null): Y600Vigen
   const [error, setError] = useState<unknown>(null);
   const reqRef = useRef(0);
 
-  const reload = useCallback(() => {
-    const req = ++reqRef.current;
+  /** Liga "carregando" (ou zera, sem ano válido) antes da resposta. */
+  const start = useCallback(() => {
     if (!unitId || !isEcfYear(year)) {
       setVigencias([]);
       setSoma(0);
@@ -38,6 +38,18 @@ export function useY600Vigencias(unitId: string, year: number | null): Y600Vigen
     }
     setLoading(true);
     setError(null);
+  }, [unitId, year]);
+
+  const key = `${unitId}|${year}`;
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  if (seenKey !== key) {
+    setSeenKey(key);
+    start();
+  }
+
+  const load = useCallback(() => {
+    const req = ++reqRef.current;
+    if (!unitId || !isEcfYear(year)) return;
     spedService
       .listY600Vigencias(unitId, year)
       .then((view) => {
@@ -57,8 +69,13 @@ export function useY600Vigencias(unitId: string, year: number | null): Y600Vigen
   }, [unitId, year]);
 
   useEffect(() => {
-    reload();
-  }, [reload]);
+    load();
+  }, [load]);
+
+  const reload = useCallback(() => {
+    start();
+    load();
+  }, [start, load]);
 
   return { vigencias, somaParticipacaoFimBp: soma, loading, error, reload };
 }

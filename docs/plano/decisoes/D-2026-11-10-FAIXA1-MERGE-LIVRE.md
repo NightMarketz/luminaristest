@@ -4,11 +4,14 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "PR vermelho da faixa 1 da auditoria de estruturas implícitas entra sem o lote do dono, com revisor PASS e CI verde"
 estado: "decided"
+estado_detalhe: "Revogada; regra vigente em .claude/prompts/maestro.md (tabela VERMELHO)"
 autorizacao: "dono, chat, 2026-11-10: \"Se eu for ficar autorizando cada commit, vou ter que fazer muitas vezes, tem qeu ficar livre isso\"; questionário em seguida: \"Livre só nesta faixa 1 (Recomendado)\""
 atualizado: "2026-11-10"
 emenda: "dono, chat, 2026-11-10, questionário: \"Tirar o GAP-MAP dos PRs (Recomendado)\"; \"Trocar pela linha já na main (Recomendado)\""
 ---
 # D-2026-11-10-FAIXA1-MERGE-LIVRE
+
+> Revogada; regra vigente em .claude/prompts/maestro.md (tabela VERMELHO)
 
 **Estado:** `decided`. Exceção, com escopo fechado, à regra de merge da [D-2026-10-28-FLUXO-AUTONOMO](D-2026-10-28-FLUXO-AUTONOMO.md).
 

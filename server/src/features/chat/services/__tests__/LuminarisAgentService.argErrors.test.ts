@@ -13,7 +13,7 @@ import type { UserContext } from '@/lib/authUtils';
 import { Role } from '@/features/users/models/User.model';
 
 const ana: UserContext = {
-  id: 'ana', userId: 'ana', name: 'ana', username: 'ana', email: 'ana@test.co', userEmail: 'ana@test.co',
+  id: 'ana', userId: 'ana', tenantUserId: 'ana', actorKind: 'OWNER', access: null, name: 'ana', username: 'ana', email: 'ana@test.co', userEmail: 'ana@test.co',
   role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date(),
 };
 

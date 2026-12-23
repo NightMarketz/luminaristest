@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { 
     MdLocationOn, 
     MdAttachMoney, 
@@ -16,6 +16,7 @@ import { useTranslation } from 'next-i18next';
 import { useTableColumnControls } from '../../shared/hooks/useTableColumnControls';
 import { CustomizeColumnsPanel } from '../../../shared/components/CustomizeColumnsPanel';
 import { createPortal } from 'react-dom';
+import { usePortalTarget } from '@/lib/hooks/usePortalTarget';
 import type { SortOption } from '../../shared/SortSelect';
 import { useColumnSort } from '../../shared/hooks/useColumnSort';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
@@ -121,10 +122,7 @@ export function InventoryTable({
     }, [activeLocale, activeCurrency]);
 
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('inventory-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('inventory-table-actions-portal');
 
 
     // --- Table Configuration ---
@@ -133,7 +131,7 @@ export function InventoryTable({
         { id: 'location', label: t('inventory_view:table.location', 'Localização (Unidade)'),           type: 'string', defaultVisible: true, defaultWidth: 200, minWidth: 30 },
         { id: 'price',    label: t('inventory_view:table.unit_value', 'Valor Unit.'),                   type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
         { id: 'balance',  label: t('inventory_view:table.physical_balance', 'Saldo Físico'),            type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
-        { id: 'actions',  label: t('actions', 'Ações'),                                                 type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 100, minWidth: 40 },
+        { id: 'actions',  label: t('actionsColumn', 'Ações'),                                                 type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 100, minWidth: 40 },
         ...extraColumns,
     ], [t, isWidgetMode, extraColumns]);
 

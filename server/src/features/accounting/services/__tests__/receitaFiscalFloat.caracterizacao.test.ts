@@ -3,9 +3,9 @@
  * fiscal: `ratearReceita` (rateio por proporção), `registrarVenda` (cota do profissional) e
  * `ReceitaFiscalRecebimentoService.registrar` (borda da DynamicTable, onde money é float JSON).
  *
- * Estas asserções FIXAM a saída que o código tem antes da correção, com valores que quebram em float (0,1+0,2; 1,005;
+ * Estas asserções FIXAM a saída do código (o sub-centavo virou de propósito no CENTAVOS-EXATOS PR-3), com valores que quebram em float (0,1+0,2; 1,005;
  * quantidade × preço de 0,333 e 2,5). O conversor canônico `reaisToCents` (`lib/saleLine.ts`) arredonda como o
- * `SaleFinalizedMapper` (razão): 1,005 → 100 nos dois lados, e é isso que mantém o tie-out do subrazão em dia.
+ * `SaleFinalizedMapper` (razão): 1,005 → 101 nos dois lados, e é isso que mantém o tie-out do subrazão em dia.
  */
 import { ratearReceita, ReceitaFiscalService, type VendaReconhecida } from '../ReceitaFiscalService';
 import { ReceitaFiscalRecebimentoService, MEIO_PACOTE } from '../ReceitaFiscalRecebimentoService';
@@ -31,8 +31,8 @@ describe('ratearReceita — total da venda (reais float → centavos)', () => {
     expect(cents(r)).toEqual([10, 20]);
   });
 
-  it('1,005 vale 100 centavos (o float de 1,005 é 1,00499999999999989…) — igual ao SaleFinalizedMapper', () => {
-    expect(cents(ratearReceita(1.005, [L('a', 'Service', 1.005)]))).toEqual([100]);
+  it('1,005 vale 101 centavos (meio-para-cima decimal, CENTAVOS-EXATOS PR-3; o float dava 100) — igual ao SaleFinalizedMapper', () => {
+    expect(cents(ratearReceita(1.005, [L('a', 'Service', 1.005)]))).toEqual([101]);
   });
 
   it('sem itens classificáveis: uma linha de serviço com a venda inteira', () => {
@@ -119,9 +119,9 @@ describe('ReceitaFiscalRecebimentoService.registrar — valor do recebimento (bo
     expect(criadas.map((c) => c.valorCents)).toEqual([30n]);
   });
 
-  it('1,005 grava 100 centavos (o mesmo arredondamento do razão)', async () => {
+  it('1,005 grava 101 centavos (o mesmo arredondamento do razão)', async () => {
     await registrar(1.005);
-    expect(criadas.map((c) => c.valorCents)).toEqual([100n]);
+    expect(criadas.map((c) => c.valorCents)).toEqual([101n]);
   });
 
   it('0 e negativo: ValidationError "Valor inválido para o recebimento da venda"', async () => {

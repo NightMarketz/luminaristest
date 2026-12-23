@@ -53,12 +53,13 @@ export interface Releitura {
 export type FiscalDocumentStatus = NonNullable<FiscalDocumentListQueryInput['status']>;
 export type FiscalDocumentPendencia = 'releitura_divergente' | 'sale_cancelled_with_live_document' | 'cancelled_without_replacement';
 export type DfeAmbiente = 'homologacao' | 'producao';
+export type FiscalDocumentKind = 'NFSE' | 'NFE' | 'NFCE';
 
 // espelha server/src/features/accounting/services/FiscalDocumentEmissionService.ts:60-93 (+ PR-1, item 10).
 // O BE declara status/ambiente/pendencias como `string`; aqui são as uniões que ele grava.
 export interface FiscalDocumentView {
   id: string;
-  kind: 'NFSE' | 'NFE';
+  kind: FiscalDocumentKind;
   status: FiscalDocumentStatus;
   saleId: string;
   cTribNac: string;
@@ -86,6 +87,8 @@ export interface FiscalDocumentView {
   attempts: Array<{ attemptNo: number; ref: string; sentAt: string; resultStatus: string | null }>;
   pendencias: FiscalDocumentPendencia[];
   xmlAttachmentId: string | null;
+  /** Ausente = servidor antigo. `false` = o papel não baixa o XML. */
+  podeBaixarXml?: boolean;
   pdfAttachmentId: string | null;
   /** Releitura da TENTATIVA CORRENTE; `null` sem retorno manual (e de novo `null` depois de um reenvio). */
   releitura: Releitura | null;
@@ -113,13 +116,18 @@ export interface PreviewResult {
   tieOut: { vServCents: string; ledgerCents: string; matches: boolean };
 }
 
-// espelha FiscalDocumentEmissionService.ts:145-154
-export interface DfeStatus {
+// espelha `DfeStatusView` de FiscalDocumentEmissionService.ts — o estado de UM tipo de documento.
+export interface DfeStatusDoTipo {
   enabled: boolean;
   partner: string | null;
   ambiente: DfeAmbiente | null;
   reason?: string;
   capabilities?: { numbersDps: boolean; consultar: boolean; cancelar: boolean; webhook: boolean };
+}
+
+/** GET /status: a raiz é a NFS-e; `porTipo` traz cada tipo (NF-e e NFC-e podem ter outro parceiro e ambiente). */
+export interface DfeStatus extends DfeStatusDoTipo {
+  porTipo?: Record<FiscalDocumentKind, DfeStatusDoTipo>;
 }
 
 // espelha FiscalDocumentEmissionService.ts:385-392 — payload validado por DpsManualPayloadSchema antes de persistir (F16).

@@ -1,7 +1,15 @@
 # BE-INCR-E1-DEVOLUCAO-PACOTE — o que sobrou do E-1 depois do #849 (BRIEF)
 
-> **Questionário de decisão (Parte A) e BRIEF da correção (Parte B).** Sessão de planejamento: não traz código nem
-> `executa`, e nenhum fork se auto-ratifica. Todos os forks estão **RATIFICAÇÃO PENDENTE**.
+> **Estado em 22/12/2026: os 9 forks deste questionário estão RATIFICADOS.** F-E1D-1 em 28/11
+> ([nota](../plano/decisoes/D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE.md)); F-E1D-2 a 9 em 22/12, na opção recomendada de
+> cada um ([nota](../plano/decisoes/D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO.md)). Onde o texto abaixo diz "RATIFICAÇÃO
+> PENDENTE", leia "ratificado, opção (a)".
+>
+> **Este arquivo é o questionário de 22/10 e o registro do §B8; não é mais o BRIEF que se executa.** Os caminhos de
+> arquivo do §B1 são os de outubro. A parte de **produto** (F-E1D-2, 8 e 9: estoque e custo) tem BRIEF novo e completo
+> em [`BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md). A parte de **pacote**
+> (F-E1D-1, 3, 4, 5, 6 e 7) ganha BRIEF próprio, em outro PR, depois que o fork novo F-E1D-11 for decidido
+> (o F-E1D-10 foi ratificado em 22/12: o saldo volta ao pacote; nó [`E1-DEVOLUCAO`](../plano/nos/E1-DEVOLUCAO.md)). Até lá, nada de pacote muda no código.
 
 ## 0. Cabeçalho
 
@@ -10,7 +18,7 @@
 | Item a planejar | GAP-MAP Nível 5, linha **E-1** ("Pacote — cancelar ou devolver venda de pacote contabiliza errado", `docs/operating-manual/GAP-MAP.md:171`), na parte que o PR #849 (`8daf6632`, em `main`) deixou aberta: (1) **devolução** (status `Returned`); (2) **pacote já consumido, total ou parcialmente**; (3) **subrazão `InventoryItem`**, que não volta no cancelamento (achado da linha CMV, `GAP-MAP.md:172`). O E-1 não tem nota de nó em `docs/plano/nos/`: o item é a linha do GAP-MAP |
 | Autorização | Dono, chat, **2026-10-22**: *"Autorizo só as de planejamento"*. Escopo: só planejamento, sem código, sem `executa`, e nenhum fork se auto-ratifica. **Cobre exatamente o item?** Sim. As três partes vêm da própria linha E-1/CMV e do commit do #849 ("Devolução e consumo parcial seguem fora"). Instrumentação e correção pedem autorização nova (ORCH-006) |
 | Insumos | `git show 8daf6632`, `saleCancellation.reversalGaps.integration.test.ts`, GAP-MAP E-1 e CMV, `BE-INCR-PACOTE-VALIDADE-brief.md` §2 e F-PV-8, `BE-INCR-DFE-brief.md` 5c (F-DFE-9), `fontes-oficiais/TRANSCRICAO-LC214-art10-pagamento-antecipado-2026-09-27.md`, dossiê legal novo [`pesquisas-legais/e1-devolucao-pacote/relatorio.md`](../../pesquisas-legais/e1-devolucao-pacote/relatorio.md) e o código listado no §B1 |
-| Nós vizinhos | **PACOTE-VALIDADE** (guarda 9.2 / F-PV-8: origem `Returned` bloqueia o vencimento); **INCR-INVENTORY** (D8: `reverseStockForSale` a custo original; D6: tie-out subrazão × 1.1.6); **DFE** (F-DFE-9 `pacoteFatoGerador`; pendência `sale_cancelled_with_live_document`); **X14 PR-3** (subrazão fiscal `registrarEstorno`); **M5-ibs-cbs** (apuração IBS/CBS, diferida: destino do efeito fiscal) |
+| Nós vizinhos | **PACOTE-VALIDADE** (guarda 9.2 / F-PV-8: origem `Returned` bloqueia o vencimento); **INCR-INVENTORY** (D8: `reverseStockForSale` a custo original; D6: tie-out subrazão × 1.1.3.01); **DFE** (F-DFE-9 `pacoteFatoGerador`; pendência `sale_cancelled_with_live_document`); **X14 PR-3** (subrazão fiscal `registrarEstorno`); **M5-ibs-cbs** (apuração IBS/CBS, diferida: destino do efeito fiscal) |
 | Saída | Este documento, o dossiê legal e uma linha de ponteiro no E-1 do GAP-MAP. Nenhum outro arquivo |
 
 ---
@@ -52,14 +60,14 @@ produto e serviço. **RATIFICAÇÃO PENDENTE.**
 
 ### Q2 · F-E1D-2 — Devolução de venda de **produto**: CMV e estoque
 
-**Hoje** (V): o 3.2 entra, mas o `sale.cogs` (D 4.2 / C 1.1.6) fica, e o CMV de um produto que voltou continua no
-resultado. O estoque físico da DynamicTable volta (`stockSync.ts:239-243`), mas nem o razão (1.1.6) nem o subrazão
+**Hoje** (V): o 3.2 entra, mas o `sale.cogs` (D 4.2 / C 1.1.3.01) fica, e o CMV de um produto que voltou continua no
+resultado. O estoque físico da DynamicTable volta (`stockSync.ts:239-243`), mas nem o razão (1.1.3.01) nem o subrazão
 `InventoryItem` voltam.
 
 | Leitura | Lançamento | Efeito fiscal | Custo |
 |---|---|---|---|
-| **(a) Estornar o `sale.cogs`** | `reverseEntry` do `sale.cogs` (D 1.1.6 / C 4.2, a custo original), datado no dia da devolução. Antes dele (tx1), `InventoryService.reverseStockForSale` devolve qtd e valor ao `InventoryItem` | Nenhum direto. CMV não é base de IBS/CBS nem de ISS | Reusa o que o #849 fez no cancelamento e o D8 já pronto (`InventoryService.ts:293`) |
-| (b) Lançamento novo `sale.returned.cogs` | D 1.1.6 / C 4.2 com sourceType próprio. O `sale.cogs` original fica `Posted` | Nenhum | Mapper, evento e binding novos. Simetria com o 3.2 (a devolução é evento novo, D2-Q5) |
+| **(a) Estornar o `sale.cogs`** | `reverseEntry` do `sale.cogs` (D 1.1.3.01 / C 4.2, a custo original), datado no dia da devolução. Antes dele (tx1), `InventoryService.reverseStockForSale` devolve qtd e valor ao `InventoryItem` | Nenhum direto. CMV não é base de IBS/CBS nem de ISS | Reusa o que o #849 fez no cancelamento e o D8 já pronto (`InventoryService.ts:293`) |
+| (b) Lançamento novo `sale.returned.cogs` | D 1.1.3.01 / C 4.2 com sourceType próprio. O `sale.cogs` original fica `Posted` | Nenhum | Mapper, evento e binding novos. Simetria com o 3.2 (a devolução é evento novo, D2-Q5) |
 | (c) Não estornar (perda/avaria) | Produto devolvido baixado como perda | Nenhum | Precisa de flag de avaria: frente nova |
 
 **Recomendação: (a).** No resultado, (a) e (b) dão o mesmo saldo. (a) não cria sourceType, binding nem mapper, e
@@ -150,7 +158,7 @@ entre eles fica para sempre. **RATIFICAÇÃO PENDENTE.**
 ### Q9 · F-E1D-9 — Subrazão `InventoryItem` nas vendas **já canceladas** depois do #849
 
 O #849 estorna o `sale.cogs` no razão sem devolver o subrazão. O tie-out D6 (Σ `StockMovement.valueCentsDelta` ==
-`InventoryItem.totalValueCents` == saldo 1.1.6) quebra a cada cancelamento de produto (I: deduzido do código, não
+`InventoryItem.totalValueCents` == saldo 1.1.3.01) quebra a cada cancelamento de produto (I: deduzido do código, não
 executado). (a) **O reconcile dos cancelamentos chama `reverseStockForSale`** para toda venda `Cancelled` com
 movimento `COGS` e sem `REVERSAL`, o que repara as já canceladas sem migração. (b) Só as novas.
 **Recomendação: (a).** Sem produção, o backfill pelo reconcile é de graça e idempotente (`reversalEventId`).
@@ -192,7 +200,7 @@ movimento `COGS` e sem `REVERSAL`, o que repara as já canceladas sem migração
 **Bloco 2 — devolução de produto (F-E1D-2)**
 3. *(F-E1D-2 a)* O ramo `Returned` estorna o `sale.cogs` (`reverseEntry`, `reversalPostingDate` = dia da devolução,
    o mesmo `returnDay` do 3.2), com o subrazão antes (`reversalEventId: 'sale.returned:<saleId>'`). Teste T1.
-   *(se b)* mapper `SaleReturnedCogsMapper` (`sale.returned.cogs`, D 1.1.6 / C 4.2, `costCents` do subrazão) + binding.
+   *(se b)* mapper `SaleReturnedCogsMapper` (`sale.returned.cogs`, D 1.1.3.01 / C 4.2, `costCents` do subrazão) + binding.
 
 **Bloco 3 — pacote (F-E1D-1, 3, 4, 5, 6)**
 4. *(F-E1D-5)* `PackageBalanceService.residualOfSale(scope, saleId, tx)`: lê o crédito da venda, os créditos vivos do
@@ -295,7 +303,7 @@ asserida antes da ação).
 | # | Caso | Asserção que fica vermelha hoje | Fork |
 |---|---|---|---|
 | T1 | Devolução de produto (estoque 10 un / R$ 40, vende 2) | `4.2` volta a 0 (hoje 800); `InventoryItem` volta a 10 un / 4000; 3.2 = 5000 (controle verde) | F-E1D-2 |
-| T2 | Cancelamento de produto | `InventoryItem` volta a 10 un / 4000 (hoje 8 / 3200); Σ `StockMovement` == saldo 1.1.6 | direto |
+| T2 | Cancelamento de produto | `InventoryItem` volta a 10 un / 4000 (hoje 8 / 3200); Σ `StockMovement` == saldo 1.1.3.01 | direto |
 | T3 | Devolução de pacote não consumido (100) | `2.1.1.01` = 0 (hoje 10000); 3.2 = 0 (hoje 10000); saldo do cliente = 0; `findReversedOrigin` devolve `null` | F-E1D-1 |
 | T4 | Cancelamento de pacote 100 com consumo 40 | saldo = 0 (hoje 6000); `2.1.1.01` = 0 (hoje 6000); 3.1 do consumo = 4000 (controle); sem pendência `PACKAGE_ORIGIN_REVERSED` | F-E1D-3/6 |
 | T5 | Devolução do mesmo caso de T4 | igual a T4 e 3.2 = 0 | F-E1D-1/3 |
@@ -356,6 +364,23 @@ autorizada.
   só-pacote, e a mista lança o `totalAmount` inteiro como receita, sem passivo e sem crédito. Grau I.
 - **A3 — devolução parcial por item:** o DTO devolve a venda inteira (F12).
 - **A4 — saída de caixa do reembolso** na devolução não é modelada: o 1.1.2 fica credor (D2-Q5). Afeta Q6 (a).
+  **Devolução de venda paga liberada (dono, chat, 17/12/2026: "Permitir devolver (Recomendado)"; lacuna
+  L-20261217-201606-cfda).** Venda `Finalized` + `Paid` pode ir a `Returned` (`SalesPlugin.beforeUpdate`); o
+  `SaleReturnedMapper` lança D 3.2 / C 1.1.2 e o 1.1.2.01 fica credor pelo valor da venda, como crédito do cliente,
+  até o reembolso (D2-Q5, D2-Q5a). Cancelar venda paga segue recusado (D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR).
+  O painel da venda paga volta a mostrar Devolver. Ficam fora: o reembolso em si (esta A4) e a devolução de pacote
+  (F-E1D-3/4/5). Prova: `server/src/features/sales/services/__tests__/vendaPagaDevolucao.integration.test.ts`.
+  Seguem barradas com mensagem clara (`accounting/services/bridges/SaleReturnGuard`, laudo r1 do #1680): venda paga com
+  pacote vendido e consumo pago com saldo de pacote (o saldo não volta).
+  **Devolução antes do recebimento (dono, chat, 17/12/2026: "Anular o recebimento (Recomendado)"; achado A2 do laudo
+  r1 do #1680).** No Simples pelo caixa, a venda paga no cartão (D+N) e devolvida antes do crédito da adquirente tem o
+  recebimento anulado: o `ReceitaFiscalRecebimento` vai de `ACTIVE` a `ANNULLED`, com `diaEstorno` = dia da devolução.
+  O dinheiro não entrou, então não vira receita de caixa nem DAS em mês nenhum (sem dedução no mês da devolução e sem
+  recebido no mês do crédito). O recebimento já liquidado (dia do recebimento ≤ dia da devolução) segue o item 14 do
+  BRIEF do caixa: deduz no mês da devolução. Feito pela ponte da devolução (commit 2, não fatal) e refeito pelo reconcile;
+  a linha anulada fica gravada, então o reconcile não a regrava. Base de leitura: Res. CGSN 140 art. 16 § 1º (receita
+  recebida), art. 17 p.ú. e art. 18 § 1º. **Ressalva:** confirmar com o contador antes de usar em apuração real.
+  Prova: o mesmo teste de integração, bloco "A2".
 - **A5 — produto devolvido avariado** (perda em vez de retorno ao estoque): F-E1D-2 (c).
 - **A6 — citação da linha E-1:** "LC 214 art. 10 §3" deve apontar para o § 4º/§ 5º (dossiê §1 item 2).
 

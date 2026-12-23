@@ -106,6 +106,15 @@ sofridas: {
 tributo: string
 totalCents: string
 linhas: number
+documentos: {
+documento: (string | null)
+cliente: string
+titulo: (string | null)
+receivableId: string
+recebimento: string
+estorno: (string | null)
+amountCents: string
+}[]
 }[]
 avisos: string[]
 }

@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { Prisma } from 'generated/prisma';
 import { Role } from '../models/User.model';
-import { IUserRepository } from './IUserRepository';
+import { IUserRepository, type AuthState } from './IUserRepository';
 
 /**
  * Repository implementation for User data access operations.
@@ -20,8 +20,8 @@ export class UserRepository implements IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  public async createUser(data: Prisma.UserCreateInput) {
-    return prisma.user.create({
+  public async createUser(data: Prisma.UserCreateInput, tx: Prisma.TransactionClient = prisma) {
+    return tx.user.create({
       data,
     });
   }
@@ -116,6 +116,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -146,6 +147,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -177,6 +179,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // the version this very write produced (see UserService.updateUserForSession)
       },
     });
 
@@ -192,9 +195,13 @@ export class UserRepository implements IUserRepository {
    * @returns The deleted user
    */
   public async deleteUser(id: string) {
-    return prisma.user.delete({
-      where: { id },
-    });
+    // Papéis e convites do tenant não têm FK para `users`: saem na mesma transação do dono.
+    const [, , user] = await prisma.$transaction([
+      prisma.tenantInvite.deleteMany({ where: { tenantUserId: id } }),
+      prisma.tenantRole.deleteMany({ where: { tenantUserId: id } }),
+      prisma.user.delete({ where: { id } }),
+    ]);
+    return user;
   }
 
   public async getAttachmentStorageKeys(id: string): Promise<string[]> {
@@ -216,6 +223,15 @@ export class UserRepository implements IUserRepository {
     return reviews + assignments + policyVersions > 0;
   }
 
+  /** Vínculos de funcionário do usuário: como funcionário e como dono do tenant (USUARIOS-DO-TENANT item 14). */
+  public async getTenantMembershipLinks(id: string): Promise<{ asMember: boolean; asTenant: boolean }> {
+    const [asMember, asTenant] = await Promise.all([
+      prisma.tenantMembership.count({ where: { memberUserId: id } }),
+      prisma.tenantMembership.count({ where: { tenantUserId: id } }),
+    ]);
+    return { asMember: asMember > 0, asTenant: asTenant > 0 };
+  }
+
   /** Current token version, or null when the user does not exist (§3.4 #3). */
   public async getTokenVersion(id: string): Promise<number | null> {
     const row = await prisma.user.findUnique({ where: { id }, select: { tokenVersion: true } });
@@ -223,8 +239,35 @@ export class UserRepository implements IUserRepository {
   }
 
   /** Token version + timestamps in one read, for the auth middleware (§3.4 #20). */
-  public async getAuthState(id: string): Promise<{ tokenVersion: number; createdAt: Date; updatedAt: Date } | null> {
-    return prisma.user.findUnique({ where: { id }, select: { tokenVersion: true, createdAt: true, updatedAt: true } });
+  public async getAuthState(id: string): Promise<AuthState | null> {
+    // USUARIOS-DO-TENANT UT-1.2 (item 5): a membership e os papéis vêm na mesma chamada (sem segunda ida do middleware).
+    return prisma.user.findUnique({
+      where: { id },
+      select: {
+        tokenVersion: true,
+        createdAt: true,
+        updatedAt: true,
+        tenantMembership: {
+          select: {
+            id: true,
+            tenantUserId: true,
+            status: true,
+            unitIds: true,
+            roles: {
+              select: {
+                role: {
+                  select: { key: true, tenantUserId: true, capabilities: true, tableGrants: true, deletedAt: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    }).then((row) => {
+      if (!row) return null;
+      const { tenantMembership, ...state } = row;
+      return { ...state, membership: tenantMembership };
+    });
   }
 
   /** Bumps the token version, invalidating every JWT issued before (§3.4 #3). */

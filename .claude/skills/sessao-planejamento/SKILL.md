@@ -40,7 +40,7 @@ citação antiga "master map §N"/"SDD §N" resolve em `docs/plano/_ANCORAS.md`.
   Re-fetch `origin/main` antes de citar — a fila muda, e já houve near-miss de planejar sobre `main` stale.
 - **Insumos:** a seção "Docs" da nota (ADR, BRIEFs irmãos em `docs/accounting/`) e o código que o item toca.
 - **Nós vizinhos:** `depende_de` e "Desbloqueia" da nota dão os vizinhos de plano; para os de código, use o
-  codebase-memory para localizar (`search_graph`, `trace_path`) e **confirme lendo o arquivo** — CBM-001:
+  codebase-memory para localizar (`cbm_compact.py busca|impacto|afetados`) e **confirme lendo o arquivo** — CBM-001:
   nenhuma conclusão comportamental se sustenta só no grafo.
 - **Ambiguidade já registrada:** se o nó aparece em `docs/plano/DUVIDAS-INVENTARIO.md` ou numa divergência
   §18.4 de `docs/plano/destino/18-caminho.md`, o ponto é do dono → entra no BRIEF como fork PENDENTE,
@@ -82,21 +82,41 @@ está pronto quando os forks estão LISTADOS, não quando estão decididos.
 Fork de produto passa antes pela skill `consulta-odoo`, que pode devolvê-lo já respondido por decisão do dono.
 Decisão é do dono, fora desta sessão.
 
+### Resumo para o dono (abre todo BRIEF novo)
+BRIEF **novo** abre com um resumo de uma tela, escrito para o dono, antes de qualquer seção técnica. O BRIEF técnico
+segue inteiro embaixo, sem cortes. BRIEF que já existe não muda. É só texto: nenhum gate o confere
+(`scripts/dor-gate.mjs` não muda). Este é o único lugar onde o formato está escrito; `.claude/agents/planejador.md` e o
+[DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md) apontam para cá.
+
+```
+RESUMO PARA O DONO
+O QUE MUDA:     uma frase, sem termo técnico
+POR QUÊ:        até 4 motivos
+VALE PARA:      o que entra e o que fica de fora
+COMO FICA:      desenho do fluxo, antes e depois
+CUSTO E RISCO:  quantos PRs, quantas revisões, o que pode dar errado
+VOCÊ DECIDE:    cada pergunta com a recomendação
+```
+
+Termo técnico que não dá para evitar leva uma explicação de poucas palavras. "VOCÊ DECIDE" repete, em uma linha cada, os
+forks listados no BRIEF com a recomendação de cada um; não ratifica nenhum. Sem fork, a linha diz `nenhuma decisão`.
+
 ### Regras de escopo — invioláveis
 1. Esta sessão NÃO escreve código de aplicação, NÃO cria branch, NÃO
    edita spec existente de outro item. Saída é um documento novo, nada
    mais. Única exceção: completar a seção `Critérios de aceite (DoR)` no BRIEF do próprio item
    (tabela de roteamento acima).
-2. Moratória: planejar item já autorizado é permitido; abrir rodada de
-   descoberta não. Se o planejamento revelar que falta informação que
+2. Escopo de descoberta: planejar item já autorizado é permitido; abrir
+   rodada de descoberta não. Se o planejamento revelar que falta informação que
    exigiria varrer o repo além dos insumos listados, registre como
    "Insumo ausente" no BRIEF e pause esse trecho — não saia varrendo.
 3. Regra de domínio: comportamento que dependa de regra contábil,
    fiscal ou legal só entra no checklist com artefato de origem citado.
    Sem artefato, entra na seção "Pendente de validação externa" do
    BRIEF — nunca no checklist como se fosse decidido.
-4. Qualquer decisão não coberta por este documento deve ser registrada
-   e a execução pausada nesse ponto. Em planejamento, a forma correta
+4. Fork de produto, lei, arquitetura ou irreversível não coberto por este
+   documento deve ser registrado e a execução pausada nesse ponto; escolha
+   de rotina você faz e declara em "Escolhas tomadas". Em planejamento, a forma correta
    de pausar é registrar o fork com recomendação — não escolher.
 5. Não dimensione além do item autorizado: se durante o planejamento
    aparecer frente adjacente que "valeria a pena", registre em "Achados
@@ -129,14 +149,13 @@ Decisão é do dono, fora desta sessão.
    - formato gravado: nome de arquivo e campos que outra rotina lê.
 
    Borda sem resposta entra como fork PENDENTE. Não fica em branco.
-5. BRIEF final com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
+5. BRIEF final, aberto pelo **Resumo para o dono** (seção acima), com as seções: checklist numerado, `## Critérios de aceite (DoR)` (`Dado / Quando / Então` ou checklist binário, seguindo [DOR-TEMPLATE.md](../../../docs/operating-manual/DOR-TEMPLATE.md)), contratos **com as
    bordas**, **fases**, forks pendentes de ratificação, pendências de
    validação externa, insumos ausentes, achados fora de escopo,
    **dependências de merge** (mesmo vazias).
    - **Fases:** quais itens se testam juntos e em que PR, e o que a
      revisão deve conseguir provar em cada uma
-     (`.claude/agents/planejador.md`, `D-2026-11-25-BRANCH-LONGA-E-TURNOS`
-     §2). Cada fase diz onde a sessão que a implementa fecha com handoff
+     (`.claude/agents/planejador.md`). Cada fase diz onde a sessão que a implementa fecha com handoff
      (`CLAUDE.md` §Higiene de contexto).
    - **Dependências de merge:** uma linha por dependência,
      `<arquivo ou PR> · antes | junto | logo depois · o que quebra se a
@@ -147,12 +166,11 @@ Decisão é do dono, fora desta sessão.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). O BRIEF entrega, por PR, a ficha pronta para colar (os 8 campos de
+**Ficha do PR** (dono, 11/12/2026). O BRIEF entrega, por PR, a ficha pronta para colar (os 8 campos de
 `.github/pull_request_template.md`), e o PR só de docs do próprio BRIEF também leva a dele. O robô de
 merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -164,9 +182,9 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 

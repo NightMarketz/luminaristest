@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'next-i18next';
-import { formatDateBR } from '@/features/dashboard/shared/utils/formatters';
+import { useResource } from '@/lib/hooks/useResource';
+import { formatDateNumericBR } from '@/features/dashboard/shared/utils/formatters';
 import { packageAcceptancesService, hasValidity, toAcceptanceInput, type PackageAcceptance } from '@/lib/services/packageAcceptances.service';
 import { packageBalancesService } from '@/lib/services/packageBalances.service';
 import { useValidityNotice } from '../../hooks/sales/useValidityNotice';
@@ -20,43 +21,38 @@ interface PackageSaleValidityProps {
     isFinalized: boolean;
 }
 
-type AcceptanceState = { status: 'loading' } | { status: 'ready'; acceptance: PackageAcceptance | null } | { status: 'error' };
-
 /**
  * Detalhe da venda de pacote (FE-INCR-PACOTE-VALIDADE itens 12 e 13): a validade em destaque, o aceite (quem, quando,
  * versão do texto) ou o selo "aceite não registrado" com o botão que abre o mesmo bloco da venda, e o PDF do comprovante.
  * Com aceite, o texto exibido é o GRAVADO (`textShown`), não um re-render de hoje.
  */
 export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, customerId, isFinalized }: PackageSaleValidityProps) {
-    const { t } = useTranslation(['finance_view', 'common']);
-    const [acceptanceState, setAcceptanceState] = useState<AcceptanceState>({ status: 'loading' });
+    const { t, i18n } = useTranslation(['finance_view', 'common']);
+    // Idioma da tela, não do navegador. A data de validade é só dia (sem hora): parse local, sem deslocar o dia.
+    const locale = i18n?.language || 'pt-BR';
     const [reloadKey, setReloadKey] = useState(0);
-    const [balanceExpiresOn, setBalanceExpiresOn] = useState<string | null>(null);
     const [registering, setRegistering] = useState(false);
     const [accepted, setAccepted] = useState(false);
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        let alive = true;
-        setAcceptanceState({ status: 'loading' });
-        packageAcceptancesService
-            .getBySale(unitId, saleId)
-            .then((acceptance) => { if (alive) setAcceptanceState({ status: 'ready', acceptance }); })
-            .catch(() => { if (alive) setAcceptanceState({ status: 'error' }); }); // erro notificado pelo apiClient
-        return () => { alive = false; };
-    }, [unitId, saleId, reloadKey]);
+    const acceptanceResource = useResource<PackageAcceptance | null>(
+        `${unitId}|${saleId}|${reloadKey}`,
+        () => packageAcceptancesService.getBySale(unitId, saleId), // erro notificado pelo apiClient
+    );
+    const acceptanceState: { status: 'loading' } | { status: 'ready'; acceptance: PackageAcceptance | null } | { status: 'error' } =
+        acceptanceResource.loading ? { status: 'loading' }
+            : acceptanceResource.error !== undefined ? { status: 'error' }
+                : { status: 'ready', acceptance: acceptanceResource.data ?? null };
 
     // F13/I4: o saldo creditado carrega a validade do crédito (a recompra a junta); mostrada ao lado quando difere da da venda.
-    useEffect(() => {
-        setBalanceExpiresOn(null);
-        if (!isFinalized || !customerId) return;
-        let alive = true;
-        packageBalancesService
-            .listBalances(unitId, customerId)
-            .then((rows) => { if (alive) setBalanceExpiresOn(rows.find((b) => b.packageId === packageId)?.expiresOn ?? null); })
-            .catch(() => { /* só informativo */ });
-        return () => { alive = false; };
-    }, [unitId, customerId, packageId, isFinalized, reloadKey]);
+    const balanceResource = useResource(
+        isFinalized && customerId ? `${unitId}|${customerId}|${packageId}|${reloadKey}` : null,
+        () => packageBalancesService
+            .listBalances(unitId, customerId ?? '')
+            .then((rows) => rows.find((b) => b.packageId === packageId)?.expiresOn ?? null),
+    );
+    // Só informativo: carregando ou com erro, não mostra nada (nem a validade da venda anterior).
+    const balanceExpiresOn = balanceResource.loading || balanceResource.error !== undefined ? null : balanceResource.data ?? null;
 
     const needsNotice = acceptanceState.status === 'ready' && acceptanceState.acceptance === null;
     // Sem aceite, o texto vem do servidor agora (mesmo `notice` da venda). Com aceite, nada a buscar.
@@ -124,7 +120,7 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
                     <p data-testid="package-acceptance-record" className="text-xs text-neutral-600 dark:text-neutral-400">
                         {t('finance_view:sales.validity.accepted_by', 'Aceite registrado por {{who}} em {{when}} (texto {{version}})', {
                             who: acceptance.acceptedByLabel,
-                            when: new Date(acceptance.acceptedAt).toLocaleString('pt-BR'),
+                            when: new Date(acceptance.acceptedAt).toLocaleString(locale),
                             version: acceptance.textVersion,
                         })}
                     </p>
@@ -183,12 +179,12 @@ export function PackageSaleValidity({ unitId, saleId, packageId, saleDate, custo
 
             {isFinalized && balanceExpiresOn && expiresOn && balanceExpiresOn !== expiresOn && (
                 <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                    {t('finance_view:sales.validity.balance_differs', 'O saldo do cliente neste pacote vence em {{date}} (junta compras anteriores).', { date: formatDateBR(balanceExpiresOn) })}
+                    {t('finance_view:sales.validity.balance_differs', 'O saldo do cliente neste pacote vence em {{date}} (junta compras anteriores).', { date: formatDateNumericBR(balanceExpiresOn, locale) })}
                 </p>
             )}
             {isFinalized && balanceExpiresOn && !expiresOn && (
                 <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                    {t('finance_view:sales.validity.balance_expires', 'O saldo do cliente neste pacote vence em {{date}}.', { date: formatDateBR(balanceExpiresOn) })}
+                    {t('finance_view:sales.validity.balance_expires', 'O saldo do cliente neste pacote vence em {{date}}.', { date: formatDateNumericBR(balanceExpiresOn, locale) })}
                 </p>
             )}
         </section>

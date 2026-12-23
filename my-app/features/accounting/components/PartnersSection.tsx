@@ -9,7 +9,8 @@ import {
 } from '../../../lib/services/partners.service';
 import { percentToBp } from '../../../lib/services/fixedAssets.service';
 import { Modal } from '../../../components/ui/Modal';
-import { CNPJ_REGEX, CPF_REGEX, stripCnpjMask } from '../../../lib/cnpj';
+import { stripCnpjMask } from '../../../lib/cnpj';
+import { CNPJ_REGEX, CPF_REGEX } from '../../../types/contracts/lib/cnpj.gen';
 import { resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 import { formatBp } from '../lib/simplesGrid';
@@ -103,25 +104,39 @@ export function PartnersSection({ unitId }: { unitId: string }) {
     resolveErrorWithCode(err, tRef.current(fallbackKey, fallback)).message;
 
   const beginList = useLatestRequest();
-  const fetchList = useCallback(async () => {
-    if (!unitId) return;
-    const isCurrent = beginList();
-    setLoading(true);
-    setError(null);
-    try {
-      const rows = await partnersService.list(unitId, filtroData ? { data: filtroData } : { todas: true });
-      if (!isCurrent()) return;
-      setLista(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveErrorWithCode(err, tRef.current('partners.error.load', 'Erro ao carregar os sócios.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
+  // Carregando/erro ligam no render quando unidade ou data mudam; o effect só grava a resposta.
+  const listKey = unitId ? `${unitId}|${filtroData}` : null;
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  if (seenKey !== listKey) {
+    setSeenKey(listKey);
+    if (listKey) {
+      setLoading(true);
+      setError(null);
     }
+  }
+  const fetchList = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
+    const isCurrent = beginList();
+    return partnersService.list(unitId, filtroData ? { data: filtroData } : { todas: true })
+      .then((rows) => {
+        if (isCurrent()) setLista(rows);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) setError(resolveErrorWithCode(err, tRef.current('partners.error.load', 'Erro ao carregar os sócios.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, filtroData, tRef, beginList]);
 
   useEffect(() => { void fetchList(); }, [fetchList]);
-  const refetchList = useLatestCallback(fetchList);
+  const refetchList = useLatestCallback((): Promise<void> => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchList();
+  });
 
   function openNew() {
     setEditando(null);

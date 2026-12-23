@@ -13,13 +13,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { ECF_L12_CATALOG, ECF_L12_CODIGOS_DUPLICADOS, findLinha, findParteBPadrao, linhasDoLivro, vigenteNoAno } from '../Lalur.model';
-import { LalurService } from '../../services/LalurService';
+import { ECF_L12_CATALOG, ECF_L12_CODIGOS_DUPLICADOS, findLinha, findParteBPadrao, linhasDoLivro, vigenteNoAno } from '../../paises/br/models/Lalur.model';
+import { LalurService } from '../../paises/br/services/LalurService';
 import { ValidationError } from '../../../../lib/errors';
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
 const XLSX = path.join(REPO_ROOT, 'docs/accounting/fontes-oficiais/RFB-Tabelas-Dinamicas-ECF-Leiaute-12.xlsx');
-const FIXTURE = path.join(REPO_ROOT, 'server/src/features/accounting/fixtures/ecf-l12-linhas.json');
+const FIXTURE = path.join(REPO_ROOT, 'server/src/features/accounting/paises/br/fixtures/ecf-l12-linhas.json');
 
 const count = (aba: 'M300A' | 'M350A' | 'N500' | 'N630A' | 'N670', tipo: string) =>
   ECF_L12_CATALOG.abas[aba].filter((r) => r.tipo === tipo).length;

@@ -48,16 +48,12 @@ export interface ItemAction {
     droppedY?: number;
     newLayout?: DashboardGridItem[];
     itemId?: string;
-    config?: any;
+    config?: unknown;
     layoutItems?: DashboardGridItem[];
   };
 }
 
 // Tipos para Drag and Drop
-export const ItemTypes = {
-  WIDGET: 'widget',
-} as const;
-
 export interface DraggableItem {
   type: string;
   // Adicione outras propriedades necessárias

@@ -20,6 +20,9 @@ export function getUserContextFromRequest(req: Request): UserContext | null {
   const timeZone = req.headers['x-user-timezone'] as string;
 
   if (userId && username && role) {
+    const access = req.tenantAccess ?? null;
+    const tenantUserId = (req.headers['x-tenant-user-id'] as string) || (access ? '' : userId);
+    if (!tenantUserId) return null; // funcionário sem dono dos dados: sem contexto, nunca cai no userId
     return {
       id: userId,
       userId,
@@ -29,6 +32,9 @@ export function getUserContextFromRequest(req: Request): UserContext | null {
       role,
       createdAt: createdAt ? new Date(createdAt) : new Date(),
       updatedAt: updatedAt ? new Date(updatedAt) : new Date(),
+      tenantUserId,
+      actorKind: access ? 'MEMBER' : 'OWNER',
+      access,
       userRole: role,
       userEmail: email ?? '',
       userName: name ?? undefined,

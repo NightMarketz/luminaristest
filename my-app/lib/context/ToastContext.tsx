@@ -57,7 +57,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {mounted && createPortal(
                 <div
                     id="global-toast-container"
-                    className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-3 pointer-events-none items-end"
+                    // Com uma janela aberta o aviso sobe: embaixo cobria os botões do rodapé, e o de erro fica até ser fechado.
+                    className="fixed bottom-6 right-6 z-[9999] flex flex-col gap-3 pointer-events-none items-end [body:has([aria-modal=true])_&]:bottom-auto [body:has([aria-modal=true])_&]:top-6"
                     style={{ width: 'min(420px, calc(100vw - 48px))' }}
                 >
                     {toasts.map((toast) => (

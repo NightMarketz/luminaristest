@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { usePortalTarget } from '@/lib/hooks/usePortalTarget';
 import { MdHistory, MdLocationOn } from 'react-icons/md';
 import { useTranslation } from 'next-i18next';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
+import { intlLocale } from '@/lib/utils/locale';
 import { useTableColumnControls } from '../../shared/hooks/useTableColumnControls';
 import { CustomizeColumnsPanel } from '../../../shared/components/CustomizeColumnsPanel';
 import type { IDynamicTable, IDynamicTableData, ISchemaField } from '../../../components/shared/dynamic-tables.client';
@@ -32,9 +34,6 @@ const STRUCTURAL = new Set([
     'detailKey'
 ]);
 
-// Module-level locale map — avoids re-creation on each render
-const LOCALE_MAP: Record<string, string> = { en: 'en-US', pt: 'pt-BR', de: 'de-DE' };
-
 // ─────────────────────────────────────────────────────────────
 // Component
 // ─────────────────────────────────────────────────────────────
@@ -48,7 +47,7 @@ export function InventoryHistoryTable({
     movementsTable
 }: InventoryHistoryTableProps) {
     const { t, i18n } = useTranslation(['inventory_view', 'common']);
-    const activeLocale = LOCALE_MAP[i18n.language] || 'en-US';
+    const activeLocale = intlLocale(i18n.language);
     const formatCurrency = useFormatCurrency();
     const renderTypedValue = useRenderTypedValue();
 
@@ -93,10 +92,7 @@ export function InventoryHistoryTable({
 
     // --- Portal for CustomizeColumnsPanel ---
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('inventory-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('inventory-table-actions-portal');
 
     // --- Loading & Empty States ---
     if (isLoading) {

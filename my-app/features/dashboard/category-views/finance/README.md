@@ -89,7 +89,7 @@ Total: **~66 arquivos · ~5000+ LOC** distribuídos em 4 grupos.
 | File | LOC | Concern |
 |---|---|---|
 | `FinanceView.tsx` | ~185 | Root orchestrator (tabs + widget mode) |
-| `services/FinanceService.ts` | ~115 | Flat service layer (createSaleWithItems, updateSale, fetchChartData, etc.) |
+| `services/FinanceService.ts` | ~115 | Flat service layer (updateSale, fetchChartData, etc.) |
 | `hooks/shared/useFinanceData.ts` | ~40 | Discovery de expenses, sales, saleItems tables |
 | `types/common.types.ts` | ~70 | Canonical aliases (SchemaField, TableSchema, DynamicRecord, PeriodFilter) |
 | `utils/normalizers.ts` | ~70 | Flat-record pattern (`normalizeRows<T>`) |
@@ -181,8 +181,7 @@ sequenceDiagram
     SV->>U: abre <SalesCreateModal>
 
     U->>SV: preenche modal Nova Venda + finaliza
-    SV->>FS: createSaleWithItems()
-    FS-->>SV: success
+    SV->>SV: useSalesCreateForm.submit() → salesService.createSale (1× POST /api/sales)
     SV->>SV: refetch + close modal
 ```
 
@@ -192,7 +191,7 @@ sequenceDiagram
 
 | Precisa de... | Vai em... |
 |---|---|
-| Disparar HTTP para sales/expenses | `FinanceService.X()` — nunca chame `DynamicTableService` direto |
+| Disparar HTTP para sales/expenses | `FinanceService.X()` — o padrão. Hoje a exceção é `hooks/expenses/useExpensesData.ts` (delete chama `DynamicTableService.deleteRecord` direto) |
 | Descobrir tabelas (expensesTable, salesTable) | `useFinanceData(tables)` |
 | Formatar valor monetário em chart (sem Context) | `formatBRL(value)` |
 | Formatar em componente React | `useFormatCurrency()` ou `useRenderTypedValue()` |

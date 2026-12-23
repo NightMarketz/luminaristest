@@ -17,10 +17,25 @@ import jwt from 'jsonwebtoken';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { authMiddleware } = require('../auth') as typeof import('../auth');
 
-// §3.4 #3 — the middleware reads User.tokenVersion; null = user not in the DB, version check skipped.
+// §3.4 #3 — the middleware reads User.tokenVersion; null = user not in the DB, which is a 401 (a token
+// without a user row is never valid). Default: an existing user at token version 0.
+const existingUserState = () => ({ tokenVersion: 0, createdAt: new Date(), updatedAt: new Date(), membership: null });
+let mockAuthState: unknown = existingUserState();
+let mockAuthStateError: Error | null = null;
 jest.mock('@/lib/factory', () => ({
-  getFactory: () => ({ getUserService: () => ({ getAuthState: async () => null }) }),
+  getFactory: () => ({
+    getUserService: () => ({
+      getAuthState: async () => {
+        if (mockAuthStateError) throw mockAuthStateError;
+        return mockAuthState;
+      },
+    }),
+  }),
 }));
+afterEach(() => {
+  mockAuthState = existingUserState();
+  mockAuthStateError = null;
+});
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -81,6 +96,50 @@ describe('authMiddleware', () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(next).toHaveBeenCalledWith();
       expect(req.headers!['x-user-id']).toBe('user-123');
+      expect(ctx.statusCode).toBeUndefined();
+    });
+  });
+
+  describe('session without a user row (account deleted, DB failure)', () => {
+    it('returns 401 when the user no longer exists, even with a valid signature and an ADMIN role claim', async () => {
+      mockAuthState = null;
+      const token = signToken({ id: 'ghost', username: 'ghost', role: 'ADMIN' });
+      const req = makeReq('/api/chat', 'GET', `Bearer ${token}`);
+
+      const { ctx, next } = await run(req);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(401);
+      expect(ctx.body).toMatchObject({ code: 'UNAUTHORIZED' });
+      expect(req.headers!['x-user-id']).toBeUndefined();
+      expect(req.headers!['x-user-role']).toBeUndefined();
+    });
+
+    it('answers the same body as any other invalid token (no oracle for "user was deleted")', async () => {
+      mockAuthState = null;
+      const token = signToken({ id: 'ghost', username: 'ghost', role: 'USER' });
+      const ghost = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+      const invalid = await run(makeReq('/api/chat', 'GET', 'Bearer lixo'));
+
+      expect(ghost.ctx.statusCode).toBe(401);
+      expect(ghost.ctx.body).toEqual(invalid.ctx.body);
+    });
+
+    it('fails closed (401, no next) when reading the user state throws', async () => {
+      mockAuthStateError = new Error('db down');
+      const token = signToken({ id: 'user-1', username: 'alice', role: 'ADMIN' });
+      const { ctx, next } = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(401);
+    });
+
+    it('still lets an existing user through (version match)', async () => {
+      mockAuthState = existingUserState();
+      const token = signToken({ id: 'user-1', username: 'alice', role: 'USER' });
+      const { ctx, next } = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+
+      expect(next).toHaveBeenCalledTimes(1);
       expect(ctx.statusCode).toBeUndefined();
     });
   });
@@ -212,6 +271,80 @@ describe('authMiddleware', () => {
       expect(next).toHaveBeenCalledTimes(1);
       expect(req.headers!['x-user-id']).toBe('real-user'); // token wins, not the header
       expect(req.headers!['x-user-role']).toBe('USER');
+    });
+
+    it('UT-1.2: x-tenant-user-id forjado é apagado, com token válido, sem token e em rota pública', async () => {
+      const token = signToken({ id: 'real-user', username: 'alice', role: 'USER' });
+      const withToken = makeReq('/api/chat', 'GET', `Bearer ${token}`, { 'x-tenant-user-id': 'victim-tenant' });
+      await run(withToken);
+      expect(withToken.headers!['x-tenant-user-id']).toBe('real-user'); // o do servidor (dono = o próprio id), nunca o forjado
+
+      const tokenless = makeReq('/api/accounting/post', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
+      const { ctx } = await run(tokenless);
+      expect(ctx.statusCode).toBe(401);
+      expect(tokenless.headers!['x-tenant-user-id']).toBeUndefined();
+
+      const pub = makeReq('/api/auth/login', 'POST', undefined, { 'x-tenant-user-id': 'victim-tenant' });
+      await run(pub);
+      expect(pub.headers!['x-tenant-user-id']).toBeUndefined();
+    });
+
+    describe('UT-1.2: vínculo de funcionário (item 5)', () => {
+      const membership = (status: string) => ({
+        id: 'm1',
+        tenantUserId: 'dono-1',
+        status,
+        unitIds: null,
+        roles: [
+          {
+            role: {
+              key: 'caixa',
+              tenantUserId: 'dono-1',
+              capabilities: ['sales.operate'],
+              tableGrants: [],
+              deletedAt: null,
+            },
+          },
+        ],
+      });
+      const state = (status: string) => ({
+        tokenVersion: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        membership: membership(status),
+      });
+
+      it('ACTIVE: x-tenant-user-id é o dono, x-user-id é a pessoa, e req.tenantAccess é posto', async () => {
+        mockAuthState = state('ACTIVE');
+        const token = signToken({ id: 'ana', username: 'ana', role: 'USER' });
+        const req = makeReq('/api/auth/me', 'GET', `Bearer ${token}`, { 'x-tenant-user-id': 'forjado' });
+        const { next } = await run(req);
+
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(req.headers!['x-user-id']).toBe('ana');
+        expect(req.headers!['x-tenant-user-id']).toBe('dono-1');
+        expect(req.tenantAccess).toBeDefined();
+      });
+
+      it('REVOKED: 401 com o mesmo corpo do token inválido, sem next()', async () => {
+        mockAuthState = state('REVOKED');
+        const token = signToken({ id: 'ana', username: 'ana', role: 'USER' });
+        const { ctx, next } = await run(makeReq('/api/auth/me', 'GET', `Bearer ${token}`));
+        const invalid = await run(makeReq('/api/auth/me', 'GET', 'Bearer lixo'));
+
+        expect(next).not.toHaveBeenCalled();
+        expect(ctx.statusCode).toBe(401);
+        expect(ctx.body).toEqual(invalid.ctx.body);
+      });
+
+      it('dono: sem vínculo, sem req.tenantAccess', async () => {
+        mockAuthState = { ...state('ACTIVE'), membership: null };
+        const token = signToken({ id: 'dono-1', username: 'dono', role: 'USER' });
+        const req = makeReq('/api/chat', 'GET', `Bearer ${token}`);
+        await run(req);
+        expect(req.headers!['x-tenant-user-id']).toBe('dono-1');
+        expect(req.tenantAccess).toBeUndefined();
+      });
     });
 
     it('does NOT strip x-user-timezone — it is client-supplied and carries no authority', async () => {

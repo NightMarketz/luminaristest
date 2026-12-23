@@ -2,7 +2,7 @@
 
 > **Fonte única das regras cross-cutting.** Toda skill de geração/orquestração deste conjunto referencia este arquivo. Ele encoda o que vale para **qualquer** código gerado, independentemente da camada. Cada skill adiciona, por cima, o checklist específico da sua camada — nunca repete estas regras (evita drift, como o `zinc` que divergiu do `neutral`).
 >
-> **Como usar (implementador/skill):** antes de gerar qualquer arquivo, leia este contrato e o bloco da(s) camada(s) que vai tocar. Ao final, todo item aplicável aqui é um gate — se algo deste contrato não foi cumprido, o trabalho não está pronto. O `luminaris-reviewer` valida contra exatamente estas regras.
+> **Como usar (implementador/skill):** antes de gerar qualquer arquivo, leia este contrato e o bloco da(s) camada(s) que vai tocar. Ao final, todo item aplicável aqui é um gate — se algo deste contrato não foi cumprido, o trabalho não está pronto. O `revisor-independente` valida contra estas regras.
 >
 > Documentos irmãos: `docs/claude-skills/GENERATION_CONTRACTS.md` (scaffolding de arquivos por camada — nomes/paths) e `.claude/skills/frontend-design-system/SKILL.md` (linguagem visual detalhada). Este contrato é o **bar de qualidade**; aqueles são o **como/onde**.
 
@@ -76,7 +76,7 @@ Route → Controller → Service → Repository → Prisma
      sobe: o drop silencioso de path com rota já reprova no `route-spec-wiring`. Gate real: `server/src/__tests__/route-spec-wiring.test.ts` (rota Express sem path na spec falha; baseline `KNOWN_UNDOCUMENTED` só encolhe) + `openapi-paths.test.ts` (piso de contagem contra o drop silencioso do swagger-jsdoc)
   - **NÃO edite `middleware/auth.ts` para proteger rota** — o array `protectedApiPaths` não existe mais. Rota **pública** é exceção explícita: regra `{ path, method, match }` no array `publicApiRoutes` do próprio `server/src/middleware/auth.ts` (matching espelha o Express: case-insensitive, whole-segment, SEM percent-decode, HEAD→GET).
 - [ ] **Exclusão de campos sensíveis** (password etc.) via `select` explícito em queries públicas.
-- [ ] **Domínios DynamicTable (leads/ERP/CRM):** service orquestra `DynamicTableService` (não Repository/Policy próprios); resolve tabelas por `internalName` (preset key), nunca por índice `[0]`; o `DynamicTableService` já força `canManageData` em toda escrita.
+- [ ] **Domínios DynamicTable (leads/ERP/CRM):** service orquestra `DynamicTableService` (não Repository/Policy próprios); resolve tabelas por `internalName` (preset key), nunca por índice `[0]`; outra feature lê tabela e linha pelo `DynamicTableReader` (`dynamicTables/public/`), que guarda a posse, nunca pelo `IDynamicTableRepository`; o `DynamicTableService` já força `canManageData` em toda escrita.
 - [ ] **Money:** acumular com `addMoney()` (nunca `+=` — float drift); excluir negativos e status configurados; `previousValue = count>0 ? total/count : undefined` (**undefined quando sem dados, nunca 0**). Single-pass: iterar `rows` uma vez só.
 - [ ] **Escritas via agente de chat** retornam `{ status: 'PROPOSED', proposalId }` — nunca escrevem direto no banco.
 

@@ -20,12 +20,16 @@ import { DashboardGridItem, DashboardLayout } from './types/dashboard-grid.types
 import { DashboardLayoutService } from '@/lib/services/dashboardLayout.service';
 import DashboardTabsBar from './DashboardTabsBar';
 import FloatingAddWidgetButton from './FloatingAddWidgetButton';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 import { getWidgetDimensions } from './utils/dashboard-grid.utils';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
 export default function DashboardGrid() {
   const { t } = useTranslation('common');
+  // Textos de erro lidos por ref e estáveis: `t` nas dependências dos effects recarregaria o layout a cada render.
+  const tRef = useLatestRef(t);
+  const tErro = useCallback((key: string, fallback: string) => tRef.current(key, fallback), [tRef]);
   const { user } = useAuth();
   // Só o id: o AuthContext troca o objeto `user` a cada navegação, e recarregar as abas com a lista ainda em voo
   // criava a aba padrão duas vezes no primeiro login (H2 21-4).
@@ -89,7 +93,7 @@ export default function DashboardGrid() {
         switchingRef.current = true; // this is a programmatic load, not a user edit
         setLayout(active.config.positions || []);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Ocorreu um erro desconhecido');
+        setError(err instanceof Error ? err.message : tErro('dashboardGridErrorUnknown', 'Ocorreu um erro desconhecido'));
         console.error(err);
       } finally {
         setIsLoading(false);
@@ -99,7 +103,7 @@ export default function DashboardGrid() {
     if (userId) {
       loadLayouts();
     }
-  }, [userId, setLayout]);
+  }, [userId, setLayout, tErro]);
 
   useEffect(function saveLayoutOnChange() {
     // Skip during initial load or with no active tab (a failed load leaves no active tab). `error` must NOT gate
@@ -129,7 +133,7 @@ export default function DashboardGrid() {
           widgets: items.map(item => item.type),
         });
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Ocorreu um erro desconhecido ao salvar');
+        setError(err instanceof Error ? err.message : tErro('dashboardGridErrorUnknownSave', 'Ocorreu um erro desconhecido ao salvar'));
         console.error(err);
       }
     }, 1500);
@@ -137,7 +141,7 @@ export default function DashboardGrid() {
     return () => {
       clearTimeout(handler);
     };
-  }, [items, isLoading, activeLayoutId]);
+  }, [items, isLoading, activeLayoutId, tErro]);
 
   // A funcionalidade de carregamento automático do último chat salvo foi removida
 
@@ -183,9 +187,9 @@ export default function DashboardGrid() {
       setLayout([]);
     } catch (error) {
       console.error('Error clearing layout:', error);
-      setError('Falha ao limpar o layout do painel.');
+      setError(tErro('dashboardGridErrorClearLayout', 'Falha ao limpar o layout do painel.'));
     }
-  }, [activeLayoutId, setLayout]);
+  }, [activeLayoutId, setLayout, tErro]);
 
   // --- Tab (layout) handlers ---
   const handleSwitchLayout = useCallback(async (id: string) => {
@@ -198,9 +202,9 @@ export default function DashboardGrid() {
       setLayout(layout.config.positions || []);
     } catch (error) {
       console.error('Error switching layout:', error);
-      setError('Falha ao trocar de aba.');
+      setError(tErro('dashboardGridErrorSwitchTab', 'Falha ao trocar de aba.'));
     }
-  }, [activeLayoutId, setLayout]);
+  }, [activeLayoutId, setLayout, tErro]);
 
   const handleCreateLayout = useCallback(async () => {
     try {
@@ -213,9 +217,9 @@ export default function DashboardGrid() {
       setLayout([]);
     } catch (error) {
       console.error('Error creating layout:', error);
-      setError('Falha ao criar nova aba.');
+      setError(tErro('dashboardGridErrorCreateTab', 'Falha ao criar nova aba.'));
     }
-  }, [layouts.length, setLayout]);
+  }, [layouts.length, setLayout, tErro]);
 
   const handleRenameLayout = useCallback(async (id: string, name: string) => {
     try {
@@ -223,9 +227,9 @@ export default function DashboardGrid() {
       setLayouts(prev => prev.map(l => (l.id === id ? { ...l, name: updated.name } : l)));
     } catch (error) {
       console.error('Error renaming layout:', error);
-      setError('Falha ao renomear a aba.');
+      setError(tErro('dashboardGridErrorRenameTab', 'Falha ao renomear a aba.'));
     }
-  }, []);
+  }, [tErro]);
 
   const handleDeleteLayout = useCallback(async (id: string) => {
     try {
@@ -238,9 +242,9 @@ export default function DashboardGrid() {
       setLayout(active?.config.positions || []);
     } catch (error) {
       console.error('Error deleting layout:', error);
-      setError('Falha ao excluir a aba.');
+      setError(tErro('dashboardGridErrorDeleteTab', 'Falha ao excluir a aba.'));
     }
-  }, [setLayout]);
+  }, [setLayout, tErro]);
 
   // --- Layer 2: Find first free position (infinitely downwards) ---
   const handleAddWidget = useCallback((type: string, position?: { x: number; y: number }) => {
@@ -359,7 +363,7 @@ export default function DashboardGrid() {
           <AnalyticsWidget
             id={item.id}
             onClose={() => removeWidget(item.id)}
-            initialConfig={item.widgetConfig}
+            initialConfig={item.widgetConfig as React.ComponentProps<typeof AnalyticsWidget>['initialConfig']}
             onConfigChange={(config) => updateWidgetConfig(item.id, config)}
           />
         );
@@ -369,7 +373,7 @@ export default function DashboardGrid() {
           <ErpViewWidget
             id={item.id}
             onClose={() => removeWidget(item.id)}
-            initialConfig={item.widgetConfig}
+            initialConfig={item.widgetConfig as React.ComponentProps<typeof ErpViewWidget>['initialConfig']}
             onConfigChange={(config) => updateWidgetConfig(item.id, { ...config })}
           />
         );

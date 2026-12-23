@@ -25,7 +25,7 @@ const policy = new DynamicTablePolicy();
 const service = new DynamicTableService(repo, policy);
 
 function ctxOf(id: string, role: Role = Role.USER): UserContext {
-  return { id, userId: id, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
+  return { id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
 }
 const A = 'ownerA';
 
@@ -174,6 +174,26 @@ describe('item 27 — noOverlap por pessoa e por recurso', () => {
   });
 });
 
+describe('L-20261127-014552-faaa — só agendamento ativo ocupa o horário', () => {
+  const slot = (s: Seed, extra: Record<string, unknown> = {}) => appt(s, at(MON, '10:00'), at(MON, '11:00'), extra);
+  it.each(['Cancelled', 'Completed', 'No-Show'])('%s não impede marcar o mesmo horário', async (status) => {
+    const s = await seed();
+    const first = await create('appointments', slot(s));
+    // Concluir exige horário já terminado; a escrita de sistema leva o registro futuro ao status sob teste.
+    expect(await codeOf(update(first.id, { status }, true))).toBe('OK');
+    expect(await codeOf(create('appointments', slot(s)))).toBe('OK');
+  });
+
+  it('o ativo continua ocupando; remarcar para o horário de um cancelado passa', async () => {
+    const s = await seed();
+    const cancelled = await create('appointments', slot(s));
+    await update(cancelled.id, { status: 'Cancelled' });
+    const other = await create('appointments', appt(s, at(MON, '14:00'), at(MON, '15:00')));
+    expect(await codeOf(update(other.id, { startAt: at(MON, '10:00'), endAt: at(MON, '11:00') }))).toBe('OK');
+    expect(await codeOf(create('appointments', slot(s)))).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('item 28 — os caminhos de escrita passam pelo gate', () => {
   it('rota genérica: update que remarca para fora → OUTSIDE_AVAILABILITY', async () => {
     const s = await seed();
@@ -185,7 +205,7 @@ describe('item 28 — os caminhos de escrita passam pelo gate', () => {
   it('agente do chat: a proposta confirmada passa pelo mesmo serviço', async () => {
     const s = await seed();
     await mondaySchedule({ employeeId: s.employeeId }, s.unitId);
-    const proposals = { findById: async () => ({ id: 'p1', userId: A, action: 'CREATE', tableId: await tableId(A, 'appointments'), data: appt(s, at(TUE, '10:00'), at(TUE, '11:00')) }), delete: async () => undefined, deleteOldProposals: async () => undefined };
+    const proposals = { findById: async () => ({ id: 'p1', userId: A, action: 'CREATE', tableId: await tableId(A, 'appointments'), data: appt(s, at(TUE, '10:00'), at(TUE, '11:00')) }), delete: async () => undefined, deleteOldProposals: async () => undefined, transition: async () => true, runTransaction: (fn: never) => prisma.$transaction(fn) };
     const agent = new LuminarisAgentService(service, proposals as never, policy, { afterDataWrite: () => undefined } as never, {} as never);
     expect(await codeOf(agent.executeProposal(ctxOf(A), 'p1'))).toBe('OUTSIDE_AVAILABILITY');
   });

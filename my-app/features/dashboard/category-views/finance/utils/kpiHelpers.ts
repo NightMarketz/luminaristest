@@ -12,7 +12,7 @@ import type {
   MetricDisplayMode,
   ChartDataPoint,
 } from '../types';
-import { formatBRL } from './formatters';
+import { formatCurrency } from '@/features/dashboard/shared/utils/formatters';
 
 // =============================================================================
 // FORMATTING
@@ -27,16 +27,18 @@ export function formatKpiValue(
   value: number,
   format: MetricFormat,
   currency?: string,
-  customFormatter?: (val: number) => string
+  customFormatter?: (val: number) => string,
+  locale = 'pt-BR'
 ): string {
   switch (format) {
     case 'currency':
-      return customFormatter ? customFormatter(value) : formatBRL(value);
+      // Moeda continua BRL; o idioma da tela define só separadores.
+      return customFormatter ? customFormatter(value) : formatCurrency(value, locale, 'BRL');
     case 'percent':
       return `${value.toFixed(1)}%`;
     case 'number':
     default:
-      return value.toLocaleString('pt-BR', {
+      return value.toLocaleString(locale, {
         maximumFractionDigits: 2,
       });
   }

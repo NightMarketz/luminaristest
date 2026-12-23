@@ -3,6 +3,7 @@ import app from './app';
 import { getVecIndex } from './lib/vector/sqliteVec';
 import { vecOrphanSweepScheduler } from './jobs/VecOrphanSweepScheduler';
 import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepScheduler';
+import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -14,7 +15,6 @@ import { collectionChargePollScheduler } from './jobs/CollectionChargePollSchedu
 import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
-import { DocumentStatus } from './features/documents/models/Document.model';
 
 const PORT = process.env.PORT || 3001;
 
@@ -63,6 +63,7 @@ async function bootstrap(): Promise<void> {
     ptaxRateScheduler.start(); // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 23): PTAX de fechamento do BCB
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
+    proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
   });
 }
 
@@ -92,19 +93,9 @@ const purgeStartTimer = setTimeout(() => {
 // R18 — PROCESSING watchdog: every 5 minutes, fail documents stuck in PROCESSING for > 10 minutes.
 const processingWatchdog = setInterval(() => {
   const cutoff = new Date(Date.now() - 10 * 60 * 1000);
-  prisma.document.updateMany({
-    where: {
-      status: DocumentStatus.PROCESSING,
-      updatedAt: { lt: cutoff },
-    },
-    data: {
-      status: DocumentStatus.FAILED,
-      processingError: 'Processing timeout',
-      processingDate: new Date(),
-    },
-  }).then((result) => {
-    if (result.count > 0) {
-      logger.warn(`Processing watchdog: marked ${result.count} stuck document(s) as FAILED`);
+  ApplicationFactory.getInstance().getDocumentRepository().failStuckProcessing(cutoff).then((count) => {
+    if (count > 0) {
+      logger.warn(`Processing watchdog: marked ${count} stuck document(s) as FAILED`);
     }
   }).catch((err) => {
     logger.error('Processing watchdog failed', { err });
@@ -133,6 +124,7 @@ function gracefulShutdown() {
   mpReleaseReportScheduler.stop();
   legalParamsRecalcScheduler.stop();
   ptaxRateScheduler.stop();
+  proposalExpiryScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);

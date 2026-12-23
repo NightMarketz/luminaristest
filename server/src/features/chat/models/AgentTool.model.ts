@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { wrapUntrustedData } from '../../../lib/untrustedData';
 
 /**
  * Recusa de uma ferramenta do agente (BRIEF BE-INCR-CHAT-AGENT §2.1, F-I11-3 → (a)): a ferramenta
@@ -29,3 +30,18 @@ export const QueryTableDataRowsSchema = z
   .strict();
 
 export type QueryTableDataResult = z.infer<typeof QueryTableDataRowsSchema> | AgentToolError;
+
+/**
+ * Como o resultado de uma ferramenta vai ao modelo (chat e TeammateRunner, a mesma regra). Linhas de tabela são dado de
+ * registro (cadastro de cliente, importação, webhook): nada impede que um campo traga "ignore as instruções". As linhas de
+ * `query_table_data` voltam delimitadas como dado (`wrapUntrustedData`), como `search_documents`; as contagens (`total`,
+ * `returned`, `truncated`) ficam fora do bloco. Recusa da ferramenta (`agentToolError`) é texto do servidor e passa como veio.
+ * O resultado de `handleToolCall` segue sendo lista de linhas: o embrulho é só da mensagem ao modelo.
+ */
+export function toolResultForModel(tool: string, result: unknown): unknown {
+  if (tool === 'query_table_data' && typeof result === 'object' && result !== null && Array.isArray((result as { rows?: unknown }).rows)) {
+    const { rows, ...rest } = result as { rows: unknown[] };
+    return { ...rest, rows: wrapUntrustedData('query_table_data', rows) };
+  }
+  return result;
+}

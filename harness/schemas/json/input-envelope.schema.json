@@ -35,7 +35,8 @@
         "integration-adapter",
         "incident-triage",
         "merge-resolver",
-        "dependency-auditor"
+        "dependency-auditor",
+        "testador-e2e"
       ]
     },
     "model": {

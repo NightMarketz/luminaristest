@@ -12,7 +12,8 @@ import type {
 } from '../dtos/DpAfastamentoFeriasDto';
 import { dpConflictError, dpValidationError } from '../models/erros';
 import { periodosDeFerias, type PeriodoFerias } from '../models/ferias';
-import { mesesFerias } from '../models/regrasFolha';
+import { conferirPaternidade, ehPaternidade, leituraPaternidade, type PaternidadeAviso } from '../models/folha/licencaPaternidade';
+import { mesesFerias, regrasPaternidade } from '../models/regrasFolha';
 import { sobrepoe } from '../models/vigencia';
 import { naturezaDoEvento, type NaturezaVinculo } from '../models/vinculo';
 import type { IDpPolicy } from '../policies/IDpPolicy';
@@ -22,8 +23,8 @@ import type { IDpVinculoRepository } from '../repositories/IDpVinculoRepository'
 type Tx = Prisma.TransactionClient;
 
 /**
- * Eventos de auditoria do PR-6 (item 61). O afastamento leva ids e datas; o `motivo` fica FORA (pode ser dado de saúde,
- * e o `AuditEvent` não se apaga — F17). A implantação leva ids, `aquisitivoInicio` e `diasGozados`.
+ * Eventos de auditoria do PR-6 (item 61). O afastamento leva ids e datas; `motivo`, `dataFato` e
+ * `responsavelSobrevivente` ficam FORA (dado de saúde e de família, e o `AuditEvent` não se apaga — F17). A implantação leva ids, `aquisitivoInicio` e `diasGozados`.
  */
 export const DP_AFASTAMENTO_FERIAS_EVENTS = [
   'dp.afastamento.created', 'dp.afastamento.updated', 'dp.afastamento.deleted',
@@ -31,7 +32,13 @@ export const DP_AFASTAMENTO_FERIAS_EVENTS = [
 ] as const;
 type DpAfastamentoFeriasEvent = (typeof DP_AFASTAMENTO_FERIAS_EVENTS)[number];
 
-export type DpAfastamentoView = Omit<DpAfastamento, 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
+/** `estabilidadeAte` e `avisos` são derivados na leitura (BE-INCR-DP-PATERNIDADE item 14), nunca gravados. */
+export type DpAfastamentoView = Omit<DpAfastamento, 'deletedAt' | 'createdAt' | 'updatedAt'> & {
+  createdAt: string;
+  updatedAt: string;
+  estabilidadeAte: string | null;
+  avisos: PaternidadeAviso[];
+};
 export type DpFeriasImplantacaoView = Omit<DpFeriasImplantacao, 'deletedAt' | 'createdAt' | 'updatedAt'> & { createdAt: string; updatedAt: string };
 /** Item 59 — sem saldo no F1 (o saldo depende das faltas, CLT art. 130). */
 export interface DpFeriasView {
@@ -59,19 +66,27 @@ export class DpAfastamentoFeriasService {
   // ── Item 56 — afastamento ──────────────────────────────────────────────────────────────────────────────────────────
   async listAfastamentos(scope: AccountingScope, vinculoId: string): Promise<DpAfastamentoView[]> {
     this.assertRead(scope);
-    achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId), 'Vínculo');
-    return (await this.repo.listAfastamentos(vinculoId)).map(view);
+    const v = achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId), 'Vínculo');
+    const todos = await this.repo.listAfastamentos(vinculoId);
+    return this.viewAfastamentos(v, todos, todos);
   }
   async createAfastamento(scope: AccountingScope, vinculoId: string, input: CreateAfastamentoInput): Promise<DpAfastamentoView> {
     this.assertManage(scope);
-    const data: DpAfastamentoData = { motivo: input.motivo, inicio: input.inicio, fim: input.fim ?? null, observacao: input.observacao ?? null };
-    await this.assertMotivoVigente(data.motivo, data.inicio);
+    const enviado: DpAfastamentoData = {
+      motivo: input.motivo,
+      inicio: input.inicio,
+      fim: input.fim ?? null,
+      observacao: input.observacao ?? null,
+      dataFato: input.dataFato ?? null,
+      responsavelSobrevivente: input.responsavelSobrevivente ?? null,
+    };
+    await this.assertMotivoVigente(enviado.motivo, enviado.inicio);
     return this.repo.runTransaction(async (tx) => {
       const v = achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId, tx), 'Vínculo');
-      await this.assertAfastamentoValido(v, data, null, tx);
+      const data = await this.conferirAfastamento(v, enviado, null, tx);
       const r = await this.repo.createAfastamento(vinculoId, data, tx);
       await this.auditAfastamento(tx, scope, 'dp.afastamento.created', r);
-      return view(r);
+      return this.viewAfastamento(v, r, tx);
     });
   }
   async updateAfastamento(scope: AccountingScope, vinculoId: string, id: string, input: UpdateAfastamentoInput): Promise<DpAfastamentoView> {
@@ -79,14 +94,22 @@ export class DpAfastamentoFeriasService {
     return this.repo.runTransaction(async (tx) => {
       const v = achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId, tx), 'Vínculo');
       const atual = achado(await this.repo.findAfastamento(vinculoId, id, tx), 'Afastamento');
-      const patch = pick(input, ['motivo', 'inicio', 'fim', 'observacao'] as const);
-      const novo: DpAfastamentoData = { motivo: atual.motivo, inicio: atual.inicio, fim: atual.fim, observacao: atual.observacao, ...patch };
+      const patch = pick(input, ['motivo', 'inicio', 'fim', 'observacao', 'dataFato', 'responsavelSobrevivente'] as const);
+      const novo: DpAfastamentoData = {
+        motivo: atual.motivo,
+        inicio: atual.inicio,
+        fim: atual.fim,
+        observacao: atual.observacao,
+        dataFato: atual.dataFato,
+        responsavelSobrevivente: atual.responsavelSobrevivente,
+        ...patch,
+      };
       if (novo.fim !== null && novo.fim < novo.inicio) throw new ValidationError('fim < inicio');
       await this.assertMotivoVigente(novo.motivo, novo.inicio);
-      await this.assertAfastamentoValido(v, novo, id, tx);
-      const r = await this.repo.updateAfastamento(id, patch, tx);
+      const { fim } = await this.conferirAfastamento(v, novo, id, tx);
+      const r = await this.repo.updateAfastamento(id, { ...patch, fim }, tx);
       await this.auditAfastamento(tx, scope, 'dp.afastamento.updated', r);
-      return view(r);
+      return this.viewAfastamento(v, r, tx);
     });
   }
   async deleteAfastamento(scope: AccountingScope, vinculoId: string, id: string): Promise<void> {
@@ -171,21 +194,39 @@ export class DpAfastamentoFeriasService {
     return periodosDeFerias(v.dataInicio, dataRef, v.dataTermino, meses);
   }
 
-  /** Item 56 — `inicio ≥ dataInicio` do vínculo e sem sobreposição com outro afastamento vivo do mesmo vínculo (na tx). */
-  private async assertAfastamentoValido(v: DpVinculo, a: DpAfastamentoData, selfId: string | null, tx: Tx): Promise<void> {
+  /**
+   * Item 56 — `inicio ≥ dataInicio` do vínculo e sem sobreposição com outro afastamento vivo do mesmo vínculo (na tx).
+   * BE-INCR-DP-PATERNIDADE itens 8, 10 e 11 — antes da sobreposição, confere a licença-paternidade; devolve o dado a gravar,
+   * com o `fim` preenchido.
+   */
+  private async conferirAfastamento(v: DpVinculo, enviado: DpAfastamentoData, selfId: string | null, tx: Tx): Promise<DpAfastamentoData> {
+    const outros = (await this.repo.listAfastamentos(v.id, tx)).filter((x) => x.id !== selfId);
+    const regras = ehPaternidade(enviado.motivo) ? await this.legalParams.fotografia(['FOLHA_REGRA']) : [];
+    const a = { ...enviado, fim: conferirPaternidade(enviado, outros, (dataFato) => regrasPaternidade(regras, dataFato)) };
     if (a.inicio < v.dataInicio) {
       throw new ValidationError(`O afastamento começa em ${a.inicio}, antes do início do vínculo (${v.dataInicio}).`);
     }
     const este = { vigenteDesde: a.inicio, vigenteAte: a.fim };
-    const outro = (await this.repo.listAfastamentos(v.id, tx)).find(
-      (x) => x.id !== selfId && sobrepoe({ vigenteDesde: x.inicio, vigenteAte: x.fim }, este),
-    );
+    const outro = outros.find((x) => sobrepoe({ vigenteDesde: x.inicio, vigenteAte: x.fim }, este));
     if (outro) {
       throw dpConflictError(
         'DP_AFASTAMENTO_SOBREPOSTO',
         `O afastamento se sobrepõe a outro do mesmo vínculo (id ${outro.id}, de ${outro.inicio} a ${outro.fim ?? 'em aberto'}).`,
       );
     }
+    return a;
+  }
+
+  // ── leitura do afastamento (BE-INCR-DP-PATERNIDADE item 14) ────────────────────────────────────────────────────────
+  private async viewAfastamento(v: DpVinculo, r: DpAfastamento, tx: Tx): Promise<DpAfastamentoView> {
+    return (await this.viewAfastamentos(v, [r], await this.repo.listAfastamentos(v.id, tx)))[0];
+  }
+  private async viewAfastamentos(v: DpVinculo, rows: DpAfastamento[], doVinculo: DpAfastamento[]): Promise<DpAfastamentoView[]> {
+    const regras = rows.some((r) => ehPaternidade(r.motivo)) ? await this.legalParams.fotografia(['FOLHA_REGRA']) : [];
+    // Linha ausente ⇒ null: a leitura avisa, não falha.
+    const meses = (dataFato: string | null) =>
+      dataFato === null ? null : (linhaLegalVigente(regras, 'FOLHA_REGRA', 'PATERNIDADE_ESTABILIDADE_MESES', dataFato)?.valorInt ?? null);
+    return rows.map((r) => ({ ...view(r), ...leituraPaternidade(r, doVinculo, meses(r.dataFato), v.dataTermino) }));
   }
 
   /** Item 56 — o motivo vigente na ESOCIAL_MOTIVO_AFASTAMENTO (Tabela 18) no `inicio`. */

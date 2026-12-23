@@ -31,34 +31,51 @@ export function useCrmTable(internalName: string): CrmTableState {
 
   const begin = useLatestRequest();
 
-  const reload = useCallback(async () => {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const load = useCallback((): Promise<void> => {
     const isCurrent = begin();
-    setLoading(true);
-    setError(null);
-    try {
-      const tablesRes = await DynamicTableService.getTables();
-      if (!isCurrent()) return;
-      const tables: DynTable[] = (tablesRes?.data ?? []) as DynTable[];
-      const t = tables.find((x) => x?.internalName === internalName) ?? null;
-      setTable(t);
-      if (!t?.id) {
-        setRows([]);
-        return;
-      }
-      const fetched = (await fetchAllRows(t.id)) as CrmRecord[];
-      if (!isCurrent()) return;
-      setRows(fetched);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setError(e instanceof Error ? e.message : 'Falha ao carregar dados');
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    return Promise.resolve(DynamicTableService.getTables())
+      .then((tablesRes) => {
+        if (!isCurrent()) return;
+        const tables: DynTable[] = (tablesRes?.data ?? []) as DynTable[];
+        const t = tables.find((x) => x?.internalName === internalName) ?? null;
+        setTable(t);
+        if (!t?.id) {
+          setRows([]);
+          return;
+        }
+        return Promise.resolve(fetchAllRows(t.id)).then((fetched) => {
+          if (!isCurrent()) return;
+          setRows(fetched as CrmRecord[]);
+        });
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setError(e instanceof Error ? e.message : 'Falha ao carregar dados');
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [internalName, begin]);
 
+  // Recarga pedida de fora: mostra "carregando" e limpa o erro antes de buscar.
+  const reload = useCallback((): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    return load();
+  }, [load]);
+
+  // Outra carga (novo recorte): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenLoader, setSeenLoader] = useState({ load });
+  if (seenLoader.load !== load) {
+    setSeenLoader({ load });
+    setLoading(true);
+    setError(null);
+  }
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void load();
+  }, [load]);
 
   return { loading, error, table, rows, reload };
 }

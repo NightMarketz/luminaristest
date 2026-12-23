@@ -215,7 +215,11 @@
     "error": {
       "load": "Erro ao carregar as contas a receber.",
       "action": "Não foi possível concluir a operação.",
-      "liveCharge": "Cancele a cobrança do título antes."
+      "liveCharge": "Cancele a cobrança do título antes.",
+      "withholdingExceeds": "O imposto retido precisa ser menor que o saldo da conta.",
+      "withholdingIncomplete": "Informe o valor e o número do comprovante de cada imposto retido.",
+      "withholdingAccount": "Escolha as contas de retenções a conciliar no Perfil fiscal antes de registrar o imposto retido.",
+      "withholdingNotInForce": "Um dos impostos informados não tem retenção em vigor na data do recebimento. Confira a data e o comprovante."
     },
     "createModal": {
       "title": "Nova Conta a Receber",
@@ -262,6 +266,7 @@
       "receiveConfirm": "Confirmar recebimento",
       "receiving": "Registrando…",
       "receiveNote": "Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.",
+      "receiveNoteWithheld": "Será lançado D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido / C Clientes pelo saldo integral. Recebimento parcial não é suportado.",
       "cancelTitle": "Cancelar conta a receber",
       "cancelConfirm": "Confirmar cancelamento",
       "cancelling": "Cancelando…",
@@ -271,7 +276,32 @@
       "undoing": "Desfazendo…",
       "undoNote": "O recebimento será estornado e a conta voltará para “Em aberto”."
     },
-    "viewCharges": "Ver cobranças do título"
+    "viewCharges": "Ver cobranças do título",
+    "withheldSummary": {
+      "open": "Impostos retidos",
+      "title": "Impostos retidos pelos clientes",
+      "subtitle": "Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.",
+      "month": "Mês",
+      "loading": "Carregando…",
+      "empty": "Nenhum imposto retido neste mês.",
+      "error": "Erro ao carregar os impostos retidos.",
+      "count": "Lançamentos: {{total}}",
+      "received": "Recebido em",
+      "reversed": "Estornado em",
+      "customer": "Cliente",
+      "invoice": "Título",
+      "document": "Comprovante",
+      "amount": "Retido"
+    },
+    "withholding": {
+      "title": "Impostos retidos pelo cliente",
+      "tributo": "Imposto retido",
+      "amount": "Valor retido (R$)",
+      "document": "Nº do comprovante",
+      "add": "O cliente reteve imposto",
+      "remove": "Remover {{tributo}}",
+      "summary": "Retido: {{total}} · Entra no banco: {{cash}}. Vale a regra da data do recebimento."
+    }
   },
   "aging": {
     "title": "Aging (Pagar/Receber)",
@@ -2375,6 +2405,7 @@
     }
   },
   "fiscalProfile": {
+    "withheldHint": "Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.",
     "product": {
       "title": "Perfis fiscais dos produtos",
       "subtitle": "NCM, CFOP, tributação e código de atividade do Simples de cada produto. Vale para todas as unidades.",
@@ -2465,7 +2496,8 @@
       "totTrib": "Tributos aproximados (%)",
       "ibsCbs": "IBS/CBS",
       "emissao": "Emissão",
-      "cost": "Custo de compra (NF-e)"
+      "cost": "Custo de compra (NF-e)",
+      "withheld": "Impostos retidos pelos clientes"
     },
     "field": {
       "regimeTributario": "Regime tributário",
@@ -2494,7 +2526,9 @@
       "creditFromSimplesSupplier": "Crédito sobre compra de fornecedor do Simples",
       "creditMonofasicoInsumo": "Crédito de PIS/COFINS do produto monofásico usado como insumo do serviço (IN RFB 2.121 art. 178)",
       "icmsRecuperavelAccountId": "Conta de ICMS a recuperar",
-      "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar"
+      "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar",
+      "pisCofinsRetencaoConciliarAccountId": "Retenções de PIS/COFINS a conciliar",
+      "retencaoConciliarAccountId": "Retenções de IRRF, CSLL e INSS a conciliar"
     },
     "select": "— selecione —",
     "regime": {
@@ -2756,6 +2790,16 @@
     "poll": {
       "deferred": "Assinador local indisponível: a consulta desta nota está adiada desde",
       "deferredHint": "Ligue o assinador; a consulta volta sozinha.",
+      "erro": {
+        "chaveInformada": "Chave informada pela SEFAZ",
+        "codigo": "Código da SEFAZ",
+        "consultaRecusada": "A SEFAZ recusou a consulta desta nota.",
+        "denegadaSemProtocolo": "A SEFAZ respondeu que esta nota está denegada, mas não enviou o protocolo que comprova isso. O número continua reservado.",
+        "desconhecido": "A última consulta desta nota falhou. Se precisar de ajuda, envie o detalhe técnico ao suporte.",
+        "detalhe": "Detalhe técnico",
+        "outraChave": "A SEFAZ já tem este número em uma nota com outra chave de acesso. Esta nota não foi autorizada, e o número segue reservado. Antes de emitir de novo, confira a chave no portal da SEFAZ e fale com o contador.",
+        "semAssinatura": "A nota de uma tentativa anterior desta venda está autorizada na SEFAZ. Reconecte a assinatura para o sistema concluir."
+      },
       "rearm": "Re-armar consulta",
       "rearmError": "Não foi possível re-armar a consulta.",
       "stopped": "A consulta automática desta nota ao parceiro parou",
@@ -2763,7 +2807,10 @@
     },
     "reenviar": {
       "error": "Não foi possível reenviar.",
-      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada."
+      "desligado": "A emissão deste tipo de nota está desligada no servidor; por isso não dá para reenviar.",
+      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.",
+      "hintNfe": "Corrija o motivo acima antes de reenviar. A nota é montada de novo com os dados atuais da venda e do cadastro.",
+      "outroAmbiente": "Esta nota é de outro ambiente (teste ou produção) que não o configurado hoje; por isso não dá para reenviar."
     },
     "rejeicao": {
       "add": "Adicionar erro",

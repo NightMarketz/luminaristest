@@ -2,23 +2,24 @@ import { MODO_REAIS_PARA_CENTAVOS, reaisToCentsHalfUp, reaisToCentsLegado, round
 
 /**
  * CENTAVOS-EXATOS PR-1 (BRIEF `docs/accounting/BE-INCR-CENTAVOS-EXATOS-brief.md` §3 itens 5 e 8; F-CE-1, F-CE-5, F-CE-6,
- * F-CE-9 ratificados em `D-2026-11-24-CENTAVOS-EXATOS-FORKS`). O núcleo tem dois corpos; a constante escolhe o legado e
- * NENHUM valor muda neste PR. O roteamento das bordas está em `decimalMoney.roteamento.test.ts`.
+ * F-CE-9 ratificados em `D-2026-11-24-CENTAVOS-EXATOS-FORKS`). O núcleo tem dois corpos; desde o PR-3 a constante escolhe o
+ * exato. O roteamento das bordas está em `decimalMoney.roteamento.test.ts`.
  */
-describe('CENTAVOS-EXATOS PR-1 — o corte único', () => {
-  it('o modo vigente é o LEGADO: o PR-3 troca esta constante de propósito, junto com splitRevenueCredit e os pins', () => {
-    expect(MODO_REAIS_PARA_CENTAVOS).toBe('FLOAT_LEGADO');
+describe('CENTAVOS-EXATOS PR-3 — o corte único', () => {
+  it('o modo vigente é o EXATO: a virada do PR-3 trocou esta constante de propósito, junto com os pins', () => {
+    expect(MODO_REAIS_PARA_CENTAVOS).toBe('MEIO_PARA_CIMA_DECIMAL');
   });
 
-  it('roundReaisToCents segue o corpo legado (Math.round(x*100)) enquanto o modo for FLOAT_LEGADO', () => {
-    for (const x of [1.005, 0.285, 8.665, 86.655, 0.1 + 0.2, 1500.5, 0.005]) {
-      expect(roundReaisToCents(x)).toBe(reaisToCentsLegado(x));
+  it('roundReaisToCents segue o corpo exato, inclusive no negativo (−1,005 → −101)', () => {
+    for (const x of [1.005, 0.285, 8.665, 86.655, 0.1 + 0.2, 1500.5, 0.005, -1.005]) {
+      expect(roundReaisToCents(x)).toBe(Number(reaisToCentsHalfUp(x)));
     }
-    expect(roundReaisToCents(1.005)).toBe(100);
+    expect(roundReaisToCents(1.005)).toBe(101);
+    expect(roundReaisToCents(-1.005)).toBe(-101);
   });
 });
 
-describe('CENTAVOS-EXATOS PR-1 — reaisToCentsHalfUp (meio-para-cima decimal, ainda sem uso nas bordas)', () => {
+describe('CENTAVOS-EXATOS PR-1 — reaisToCentsHalfUp (meio-para-cima decimal)', () => {
   it.each([
     [1.005, 101n],
     [0.285, 29n],

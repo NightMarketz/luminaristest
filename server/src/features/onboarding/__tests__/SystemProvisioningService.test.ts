@@ -28,7 +28,7 @@ import type {
 } from '../services/SystemProvisioningService';
 
 const ctx: UserContext = {
-  id: 'u1', userId: 'u1', name: 'U', username: 'u', email: 'u@t.local', role: Role.USER, userRole: 'USER', userEmail: 'u@t.local',
+  id: 'u1', userId: 'u1', tenantUserId: 'u1', actorKind: 'OWNER', access: null, name: 'U', username: 'u', email: 'u@t.local', role: Role.USER, userRole: 'USER', userEmail: 'u@t.local',
   createdAt: new Date(0), updatedAt: new Date(0),
 };
 const input = (fiscal?: ProvisionInput['fiscal'], sectorKey?: string | null): ProvisionInput => ({

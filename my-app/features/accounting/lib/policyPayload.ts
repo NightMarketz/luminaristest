@@ -90,6 +90,8 @@ const FIELD_LABEL: Record<string, [string, string]> = {
   pisCofinsCreditMonofasicoInsumo: ['fiscalProfile.field.creditMonofasicoInsumo', 'Crédito de PIS/COFINS do produto monofásico usado como insumo do serviço (IN RFB 2.121 art. 178)'],
   icmsRecuperavelAccountId: ['fiscalProfile.field.icmsRecuperavelAccountId', 'Conta de ICMS a recuperar'],
   pisCofinsRecuperavelAccountId: ['fiscalProfile.field.pisCofinsRecuperavelAccountId', 'Conta de PIS/COFINS a recuperar'],
+  pisCofinsRetencaoConciliarAccountId: ['fiscalProfile.field.pisCofinsRetencaoConciliarAccountId', 'Retenções de PIS/COFINS a conciliar'],
+  retencaoConciliarAccountId: ['fiscalProfile.field.retencaoConciliarAccountId', 'Retenções de IRRF, CSLL e INSS a conciliar'],
   depreciationExpenseAccountId: ['fixedAssets.accounts.depreciationExpense', 'Despesa de depreciação'],
   disposalGainAccountId: ['fixedAssets.accounts.disposalGain', 'Ganho na baixa'],
   disposalLossAccountId: ['fixedAssets.accounts.disposalLoss', 'Perda na baixa'],

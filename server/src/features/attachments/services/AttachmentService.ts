@@ -3,7 +3,7 @@ import type { IUser } from '../../users/public/user.types';
 import { Role } from '../../users/public/user.types';
 import type { IAttachmentRepository } from '../repositories/IAttachmentRepository';
 import type { IAttachmentPolicy } from '../policies/IAttachmentPolicy';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { AttachmentEntityType } from '../models/Attachment.model';
 import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../../lib/errors';
 import * as storage from '../../../lib/attachmentStorage';
@@ -54,7 +54,7 @@ export class AttachmentService {
   constructor(
     private readonly repository: IAttachmentRepository,
     private readonly policy: IAttachmentPolicy,
-    private readonly dynamicTableRepository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
   ) {}
 
   /** Maps a stored row to the client-safe response (drops storageKey + userId). */
@@ -79,9 +79,8 @@ export class AttachmentService {
     if (!actor) throw new UnauthorizedError('Authentication required to upload attachments');
 
     // §3.4 #22 — the parent must be an active row of the actor's own table for that entityType.
-    const table = await this.dynamicTableRepository.findTableByInternalName(actor.id, PARENT_TABLE[input.entityType]);
-    const parent = table ? await this.dynamicTableRepository.findDataById(input.entityId) : null;
-    if (!table || !parent || parent.dynamicTableId !== table.id) {
+    const table = await this.tables.tableOf(actor.id, PARENT_TABLE[input.entityType]);
+    if (!table || !(await this.tables.existsIn(table, input.entityId))) {
       throw new NotFoundError('Parent record not found');
     }
 

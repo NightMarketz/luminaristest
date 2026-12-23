@@ -64,27 +64,34 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   // que o PUT depois grava na unidade nova — review independente, A1). Cada `load` toma um número; resposta velha é descartada.
   const reqRef = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const req = ++reqRef.current;
+    Promise.all([
+      fiscalProfileService.getUnitProfile(unitId),
+      accountingService.getAccounts(unitId).then((r) => r.accounts).catch((): Account[] => []),
+    ])
+      .then(([profile, accs]) => {
+        if (req !== reqRef.current) return;
+        setView(profile);
+        setForm(toFiscalProfileForm(profile));
+        setAccounts(accs.filter((a) => a.nature === 'Asset' && a.acceptsEntries));
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(resolveError(e, tRef.current('fiscalProfile.error.load', 'Não foi possível carregar o perfil fiscal.')));
+      })
+      .finally(() => {
+        if (req === reqRef.current) setLoading(false);
+      });
+  }, [unitId, tRef]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId } | null>(null);
+  if (seenLoad?.unitId !== unitId) {
+    setSeenLoad({ unitId });
     setLoading(true);
     setLoadError(null);
-    try {
-      const [profile, accs] = await Promise.all([
-        fiscalProfileService.getUnitProfile(unitId),
-        accountingService.getAccounts(unitId).then((r) => r.accounts).catch((): Account[] => []),
-      ]);
-      if (req !== reqRef.current) return;
-      setView(profile);
-      setForm(toFiscalProfileForm(profile));
-      setAccounts(accs.filter((a) => a.nature === 'Asset' && a.acceptsEntries));
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(resolveError(e, tRef.current('fiscalProfile.error.load', 'Não foi possível carregar o perfil fiscal.')));
-    } finally {
-      if (req === reqRef.current) setLoading(false);
-    }
-  }, [unitId, tRef]);
-  useEffect(() => { void load(); }, [load]);
+  }
+  useEffect(() => { load(); }, [load]);
 
   // Política versionada (FE-INCR-ACCOUNTING-POLICY-VERSION itens 4–5): com contador ativo o mesmo corpo do PUT vira
   // proposta; o formulário segue mostrando o vigente (F-FE-POL-4 a) e relê o GET depois de propor.
@@ -100,7 +107,9 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
     },
     propose: async (body) => {
       const v = await policyVersionsService.propose(toFiscalProfileProposal(body));
-      void load();
+      setLoading(true);
+      setLoadError(null);
+      load();
       return v;
     },
     saveErrorFallback: t('fiscalProfile.error.save', 'Não foi possível salvar o perfil fiscal.'),
@@ -138,7 +147,10 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   const faltanteLabel = (name: string) => (name in FALTANTE_LABEL ? t(`fiscalProfile.faltante.${name}`, FALTANTE_LABEL[name]) : name);
   const avisos = view?.emissao.avisos ?? [];
   const ibsCbsInformar = form.ibsCbsInformar ?? (regime !== '' && !simples);
-  const accountSelect = (key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId', label: string) => (
+  const accountSelect = (
+    key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId' | 'pisCofinsRetencaoConciliarAccountId' | 'retencaoConciliarAccountId',
+    label: string,
+  ) => (
     <Block label={label}>
       <FixedAssetAccountSelect
         accounts={withStale(accounts, form[key])}
@@ -387,6 +399,17 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {accountSelect('icmsRecuperavelAccountId', t('fiscalProfile.field.icmsRecuperavelAccountId', 'Conta de ICMS a recuperar'))}
                 {accountSelect('pisCofinsRecuperavelAccountId', t('fiscalProfile.field.pisCofinsRecuperavelAccountId', 'Conta de PIS/COFINS a recuperar'))}
+              </div>
+            </fieldset>
+
+            <fieldset className={fieldset}>
+              <legend className={legend}>{t('fiscalProfile.group.withheld', 'Impostos retidos pelos clientes')}</legend>
+              <p className="text-xs text-neutral-500">
+                {t('fiscalProfile.withheldHint', 'Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.')}
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {accountSelect('pisCofinsRetencaoConciliarAccountId', t('fiscalProfile.field.pisCofinsRetencaoConciliarAccountId', 'Retenções de PIS/COFINS a conciliar'))}
+                {accountSelect('retencaoConciliarAccountId', t('fiscalProfile.field.retencaoConciliarAccountId', 'Retenções de IRRF, CSLL e INSS a conciliar'))}
               </div>
             </fieldset>
           </div>

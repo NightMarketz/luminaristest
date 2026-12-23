@@ -59,14 +59,14 @@ Desde 09/11/2026 (`LEGAL-PY-CAPTURAS-brief.md`):
    dedução sobre texto lido). Tabela transcrita de lei confere com a redação vigente.
 6. **Trazer ao dono só o ambíguo**, explicando: as leituras possíveis, o que cada uma implica no produto,
    o que as fontes dizem ou omitem, e qual leitura é mais segura. Só então indicar se vale levar ao
-   contador/advogado — **com a pergunta exata** (pacote via `luminaris-contador-liaison`).
+   contador/advogado — **com a pergunta exata** (modelo: `docs/plano/gates/ENVIO-PEDIDO-CONTADOR.md`).
 7. **Sem a norma no acervo nem em fonte oficial → dizer isso.** Nunca preencher com suposição.
 
 ## Fonte oficial bloqueada → browser embutido
 
 Decisão do dono, chat, 2026-10-12. Se WebFetch/WebSearch falhar no site oficial (403, timeout, página só
-com JS, PDF que não abre, busca interna do portal), **não pare nem pergunte**: abra o browser embutido do
-app (`mcp__Claude_Browser__*`: `navigate`/`preview_start {url}` → `get_page_text`/`read_page`) e navegue
+com JS, PDF que não abre, busca interna do portal), **não pare nem pergunte**: abra o browser embutido da
+sessão e navegue
 manualmente: busca do portal, versão compilada, anexo PDF. Cite o URL final que foi lido.
 
 O browser só é usado para **ler**. CAPTCHA, login, gov.br com senha ou aceite de termos ficam com o dono:

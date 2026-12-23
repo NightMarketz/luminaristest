@@ -6,7 +6,8 @@
  * Os formatos são do guia (PV-2 do RUNBOOK-H2-DFE-MANUAL: o guia dá o tipo do campo, não a máscara — grau INFERIDO).
  */
 
-import { CNPJ_REGEX, CPF_REGEX, stripCnpjMask } from '../../../lib/cnpj';
+import { stripCnpjMask } from '../../../lib/cnpj';
+import { CNPJ_REGEX, CPF_REGEX } from '../../../types/contracts/lib/cnpj.gen';
 
 // atalho: ligar se o runbook mostrar que o portal exige milhar — PV-2
 export const PORTAL_THOUSANDS_SEPARATOR = '';

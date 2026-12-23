@@ -2,7 +2,8 @@ import { useRouter } from 'next/router';
 import { getCookie, deleteCookie } from 'cookies-next';
 import { useAuth } from '../../lib/context/AuthContext';
 import type { IDynamicTable } from '../../features/dashboard/components/shared/dynamic-tables.client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useLatestRef } from '../../lib/hooks/useLatestRef';
 import { DynamicTableService } from '../../lib/services/dynamic-table.service';
 import { DashboardSidebar } from '../../features/dashboard/DashboardSidebar';
 import dynamic from 'next/dynamic';
@@ -16,40 +17,54 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { useTranslation } from 'next-i18next';
 import Head from 'next/head';
 
-const viewLoading = () => <div className="p-4 text-gray-500 dark:text-gray-400">Carregando...</div>;
+const subscribeNever = () => () => { };
+
+function readEnableDevSeed(): boolean {
+  let enabled = process.env.NEXT_PUBLIC_ENABLE_DEV_SEED === 'true';
+  try {
+    if (new URL(window.location.href).searchParams.get('devSeed') === '1') enabled = true;
+    if (window.localStorage.getItem('enable_dev_seed') === 'true') enabled = true;
+  } catch { }
+  return enabled;
+}
+
+function ViewLoading() {
+  const { t } = useTranslation('common');
+  return <div className="p-4 text-gray-500 dark:text-gray-400">{t('dashboardViewLoading', 'Carregando...')}</div>;
+}
 
 const PeopleView = dynamic(
   () => import('../../features/dashboard/category-views/people/PeopleView').then(m => ({ default: m.PeopleView })),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const PlanningView = dynamic(
   () => import('../../features/dashboard/category-views/planning/PlanningView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const KanbanView = dynamic(
   () => import('../../features/dashboard/category-views/kanban/KanbanView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const InternalProductsView = dynamic(
   () => import('../../features/dashboard/category-views/products/InternalProductsView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const ServicesView = dynamic(
   () => import('../../features/dashboard/category-views/services/ServicesView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const InventoryView = dynamic(
   () => import('../../features/dashboard/category-views/inventory/InventoryView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 const FinanceView = dynamic(
   () => import('../../features/dashboard/category-views/finance/FinanceView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 // Usar o novo CategoryView (Tabbed) para visualizações genéricas
 const GenericTabbedView = dynamic(
   () => import('../../features/dashboard/category-views/shared/GenericTabbedView'),
-  { ssr: false, loading: viewLoading }
+  { ssr: false, loading: ViewLoading }
 );
 
 interface DashboardPageProps {
@@ -85,37 +100,30 @@ function DashboardPage({ allTables }: DashboardPageProps) {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
   const { t } = useTranslation('common');
-  const tRef = useRef(t);
-  tRef.current = t;
+  const tRef = useLatestRef(t);
 
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  useEffect(() => {
-    const category = router.query.category;
-    if (router.isReady && typeof category === 'string' && category) {
-      setSelectedCategory(category);
-    }
-  }, [router.isReady, router.query.category]);
+  // `?category=` escolhe a categoria quando a rota fica pronta ou o parâmetro muda (ajuste no render, sem efeito).
+  const categoryFromQuery = router.isReady && typeof router.query.category === 'string' && router.query.category
+    ? router.query.category
+    : null;
+  const [categoryFromQuerySeen, setCategoryFromQuerySeen] = useState<string | null>(null);
+  if (categoryFromQuery !== categoryFromQuerySeen) {
+    setCategoryFromQuerySeen(categoryFromQuery);
+    if (categoryFromQuery !== null) setSelectedCategory(categoryFromQuery);
+  }
   const [tables, setTables] = useState<IDynamicTable[]>(allTables || []);
   const [seeding, setSeeding] = useState(false);
-  const [enableDevSeed, setEnableDevSeed] = useState(false);
-
-  // Decide se o botão de seed deve aparecer sem precisar rebuild:
-  useEffect(() => {
-    let enabled = process.env.NEXT_PUBLIC_ENABLE_DEV_SEED === 'true';
-    if (typeof window !== 'undefined') {
-      try {
-        const url = new URL(window.location.href);
-        if (url.searchParams.get('devSeed') === '1') {
-          window.localStorage.setItem('enable_dev_seed', 'true');
-          enabled = true;
-        }
-        if (window.localStorage.getItem('enable_dev_seed') === 'true') {
-          enabled = true;
-        }
-      } catch { }
-    }
-    setEnableDevSeed(enabled);
+  // Decide se o botão de seed deve aparecer sem precisar rebuild. `false` no servidor e na hidratação, o valor lido
+  // do ambiente/URL/localStorage depois dela (mesmo instante em que o efeito antigo gravava o estado).
+  const enableDevSeed = useSyncExternalStore(subscribeNever, readEnableDevSeed, () => false);
+  useEffect(function rememberDevSeedFlag() {
+    try {
+      if (new URL(window.location.href).searchParams.get('devSeed') === '1') {
+        window.localStorage.setItem('enable_dev_seed', 'true');
+      }
+    } catch { }
   }, []);
 
   // Optional auto-run seed once per session when enabled
@@ -139,7 +147,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(false);
       }
     })();
-  }, [user, tables, seeding, enableDevSeed]);
+  }, [user, tables, seeding, enableDevSeed, tRef]);
 
   useEffect(() => {
     async function fetchTables() {
@@ -215,7 +223,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
 
     // 'leads' redirects to /crm (effect above) — show the loader meanwhile.
     if (selectedCategory.toLowerCase() === 'leads') {
-      return viewLoading();
+      return <ViewLoading />;
     }
 
     if (selectedCategory && filteredTables.length === 0) {

@@ -658,7 +658,7 @@ As 3 arestas são as mesmas nas duas pontas, e saem de dois arquivos:
 2. **Forma da regex.** O `depcruise` recusa quantificador aninhado. A isenção por pasta sai como lista de padrões simples (dois por caso), como acima.
 3. **`pages/hooks/`.** O padrão pede pelo menos uma pasta entre `pages/` e `hooks/`. `pages/` não tem hook (F-VH-7 (a)), então a conta não muda; a regra final decide se cobre `pages/hooks/use*.ts`.
 
-**Consequência: a trava do F-VH-4.** `scripts/baseline-so-encolhe.mjs` compara a contagem de entradas da `U10` no baseline com a da base do PR e reprova quando cresce (linhas 62 a 71; lido). A opção ratificada do 10.5 (b) diz que os hooks fora de `hooks/` "entram no baseline como conhecidos". Com a regra escrita como emenda da `U10`, são 3 entradas a mais, e o PR que só traz a regra reprova na trava. A opção ratificada não diz como isso se resolve: é o fork **F-VH-11** (§7), ratificado em 02/12 na opção (a): o PR da regra move os dois hooks, e nada entra no baseline. O 10.5 já tinha marcado o ponto como "não conferi, e é ponto do 'executa'".
+**Consequência: a trava do F-VH-4.** `scripts/baseline-so-encolhe.mjs` compara a contagem de entradas da `U10` no baseline com a da base do PR e reprova quando cresce (linhas 62 a 71; lido; desde 20/12/2026 conta cada regra dos dois baselines, ADR-ARCH-BOUNDARIES §3.1, e a resolução do F-VH-11 vale igual). A opção ratificada do 10.5 (b) diz que os hooks fora de `hooks/` "entram no baseline como conhecidos". Com a regra escrita como emenda da `U10`, são 3 entradas a mais, e o PR que só traz a regra reprova na trava. A opção ratificada não diz como isso se resolve: é o fork **F-VH-11** (§7), ratificado em 02/12 na opção (a): o PR da regra move os dois hooks, e nada entra no baseline. O 10.5 já tinha marcado o ponto como "não conferi, e é ponto do 'executa'".
 
 **Não medido:**
 
@@ -681,7 +681,7 @@ As 3 arestas são as mesmas nas duas pontas, e saem de dois arquivos:
 8. `P0-8` Se o #1468 estiver na `main`: `skills-archive/README.md` e `GENERATION_RULES_FRONTEND.md` (§2.2). Senão, o item fica registrado no corpo do PR-0 como pendente do #1468.
    - **Estado em 02/12/2026 (verificado, `gh pr view`):** o PR-0 (#1474) entrou na `main` às 18:52:50Z **sem** este item, 21 segundos depois do #1468 (18:52:29Z). A condição passou a valer: o item está devido, em PR próprio, direto na `main`. O que cada arquivo tem hoje, o que o item muda em cada um e o primeiro comando estão no §12.1, item 3. Resumo: o `README.md` tem a frase e os dois IDs (linhas 23 a 27) e muda; o `GENERATION_RULES_FRONTEND.md` não tem nem a frase nem os IDs. **O item esperava o fork F-VH-13 (§7):** o texto literal da FEPAGE-001 pede mais do que o Contrato §3 (página como casca de rota, sem hook definido nela), e o item não dizia o que fazer com essa parte. **O fork foi ratificado em 02/12 na opção (a)** (dono, chat desta sessão: "Ratifico as recomendadas nos três forks"): o item muda só o `README.md`, e pode começar.
 9. `P0-9` `npm run check:arch` verde no CI do PR-0.
-10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova.
+10. `P0-10` (F-VH-4 a) Trava do "só encolhe": `scripts/baseline-so-encolhe.mjs` compara a contagem da `U10` no baseline do PR com a da base; cresceu, falha; base ilegível em PR, falha; a base ainda sem a regra no `.dependency-cruiser.cjs` (o próprio PR-0), dispensa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`, com o caso que reprova. (Escrito para a `U10`; desde 20/12/2026 vale para toda regra dos dois baselines, ADR-ARCH-BOUNDARIES §3.1.)
 11. `P0-11` (F-VH-4 a) Passo no job `frontend` do `ci.yml`, logo depois do `check:arch`, em `pull_request` e `merge_group`. Teste: o passo roda no CI do PR-0 e imprime a dispensa.
 12. `P0-12` (F-VH-4 a) Exceção ao CLAUDE.md §⛔ registrada: linha "Idem (dono, 2026-12-01, F-VH-4…)" no `CLAUDE.md` da raiz e no §4 do `ADR-ARCH-BOUNDARIES.md`.
 13. `P0-13` (F-VH-8, emenda de 02/12/2026) Carregador de servidor no PR-0: Contrato §3 (a linha do `getServerSideProps` e a lista "Pode"), `SSR_LOADER` no `pathNot` da `U10`, regra `U11-ssr-loader-so-da-pagina`, linha `U11` e emenda 2026-12-02 no `ADR-ARCH-BOUNDARIES.md`, a frase do `getServerSideProps` em `GENERATION_CONTRACTS.md` e em `my-app/CLAUDE.md`. Baseline não muda. Teste: plantios, um por caso (carregador com serviço passa; página, outro carregador e teste importando o carregador passam; hook, componente, `lib/` e `components/` importando falham com `U11`; arquivo com o sufixo fora da pasta, na pasta sem o sufixo, em subpasta, em `pages/` ou `.tsx` importando serviço falha com `U10`). **Estado em 02/12:** escrito no #1474 (commit `91c7a72e8`); o F-VH-8 foi ratificado no mesmo dia e o `c336ea80e` tirou do Contrato e do ADR a marca de pendência e o `ce462f47e` tirou do Contrato o "ou o contexto inteiro" (entrada da opção (b) do 8.3, recusada), sem mudar regra, regex nem baseline.
@@ -767,7 +767,7 @@ As duas respostas abaixo chegaram por relato da sessão "Luminaris skills audit"
 
 **`features/dev/seed/**` (condição do F-VH-3 a).** A opção dizia "sai da regra por `pathNot` nomeado, se for confirmado que é ferramenta de desenvolvimento". Lido em `dc761644c` (grau: verificado): o `README` de `features/dev` diz que é só de desenvolvimento, mas `pages/dashboard/index.tsx:12` importa `runDevSeed` de forma estática, e o botão liga por `NEXT_PUBLIC_ENABLE_DEV_SEED`, por `?devSeed=1` na URL ou pela chave `enable_dev_seed` do `localStorage` (linhas 103–117). O código vai no bundle de produção: a condição não se confirmou. O PR-0 **não** põe o `pathNot`; a aresta de `features/dev/seed/utils/ApiClient.ts` fica no baseline (164, não 163). Tirar depois é uma linha na regra e uma entrada a menos no baseline, se o dono confirmar. O seed alcançável em produção é achado fora de escopo: vai descrito no corpo do PR-0 e no relatório (filha fora da meta, a caixa recusa: matriz §8b).
 
-**Trava (F-VH-4 a): o que ela não pega.** Compara contagem, como a opção ratificada descreve. Um PR que tire uma aresta da `U10` e ponha outra passa, e arquivo movido com o baseline regenerado também, embora o Contrato diga que "arquivo movido ou renomeado conta como novo": nesse caso quem pega é o diff do baseline e o `CODEOWNERS`. A comparação por aresta fecharia isso; é mais do que foi ratificado e fica anotada no `destino` da `L-20261202-014355-7fff`, junto com `U1`–`U7` e o server.
+**Trava (F-VH-4 a): o que ela não pega.** Compara contagem, como a opção ratificada descreve. Um PR que tire uma aresta da `U10` e ponha outra passa, e arquivo movido com o baseline regenerado também, embora o Contrato diga que "arquivo movido ou renomeado conta como novo": nesse caso quem pega é o diff do baseline e o `CODEOWNERS`. A comparação por aresta fecharia isso; é mais do que foi ratificado. (Em 20/12/2026 a trava passou a valer para `U1`–`U9` e o server, ADR-ARCH-BOUNDARIES §3.1; a comparação por aresta segue fora.)
 
 **Fases (§4.2).** A tabela é do alcance literal (121 arquivos). Com F-VH-1 b e F-VH-2 b, os arquivos a migrar são os 122 do baseline do PR-0; a distribuição dos 27 de fora de `components/` está no último parágrafo do §4.2. O recorte exato de cada fase sai do baseline no primeiro commit da branch de fase.
 
@@ -926,7 +926,7 @@ A regra candidata, rodada com uma config temporária que troca só o `from` da `
 
 **9.3 Como a regra entra no gate**
 
-O `scripts/baseline-so-encolhe.mjs` conta as entradas pelo nome da regra (`U10-view-via-hook`), reprova se a contagem cresceu contra a base do PR e só dispensa quando a config da base ainda não tem esse nome.
+O `scripts/baseline-so-encolhe.mjs` conta as entradas pelo nome da regra (`U10-view-via-hook`), reprova se a contagem cresceu contra a base do PR e só dispensa quando a config da base ainda não tem esse nome. (Para a `U10`; desde 20/12/2026 o script faz o mesmo por regra nos dois baselines, ADR-ARCH-BOUNDARIES §3.1.)
 
 - **(a) A mesma `U10`, no #1474, antes do merge.** O baseline nasce com 165 (ou 166) em vez de 164, dentro da dispensa que o PR-0 já usa. Vira o item `P0-14`, em commit isolado.
 - **(b) A mesma `U10`, depois que o #1474 estiver na `main`.** A contagem não pode crescer. O PR que alargar a regra tem de corrigir no mesmo diff os arquivos que ela pega, sem entrada nova no baseline.
@@ -1132,7 +1132,7 @@ O texto por pasta que as opções (a) e (b) escrevem:
 **O que está em jogo.** Duas escolhas ratificadas não cabem juntas, pela letra:
 
 - O 10.5 (b): "os hooks com serviço fora de `hooks/` entram no baseline como conhecidos".
-- O F-VH-4: o baseline da `U10` só encolhe, e `scripts/baseline-so-encolhe.mjs` reprova o PR em que a contagem cresce. Não tem exceção nem chave de dispensa (lido).
+- O F-VH-4 (desde 20/12/2026 vale para toda regra dos dois baselines): o baseline da `U10` só encolhe, e `scripts/baseline-so-encolhe.mjs` reprova o PR em que a contagem cresce. Não tem exceção nem chave de dispensa (lido).
 
 A regra por pasta, escrita como emenda da `U10`, põe **3 entradas a mais** no baseline (§5.8, verificado nas duas pontas). O PR que só traz a regra reprova.
 
@@ -1253,7 +1253,7 @@ Nenhuma regra contábil, fiscal ou legal entra neste BRIEF: é refatoração de 
 
 ## 11. Achados fora de escopo
 
-- `L-20261202-014355-7fff` (débito, engenharia, G4 · E4 · silencioso · verificado): "o baseline só encolhe" não tem trava mecânica em nenhum dos dois pacotes; o CI só roda `npm run check:arch`, e `npm run check:arch:baseline` num PR absorve violação nova de qualquer regra. O F-VH-4 trata disso só para a `U10`; `U1`–`U7` e o server ficam com essa lacuna.
+- `L-20261202-014355-7fff` (débito, engenharia, G4 · E4 · silencioso · verificado): "o baseline só encolhe" não tem trava mecânica em nenhum dos dois pacotes; o CI só roda `npm run check:arch`, e `npm run check:arch:baseline` num PR absorve violação nova de qualquer regra. O F-VH-4 tratou disso só para a `U10`; em 20/12/2026 a trava passou a cobrir toda regra dos dois baselines e fechou a lacuna (ADR-ARCH-BOUNDARIES §3.1).
 
 - (02/12, sem id na caixa: saiu P2 de engenharia, fora da meta, e o `add` com `--pai` recusou; matriz §8b) `my-app/lib/context/AuthContext.tsx:72` e `:164` chamam `fetch` direto, sem passar por `lib/services` nem pelo `api-client`. A `R2b` e a `U1` não olham `lib/**`. Classe `spec`, engenharia; o fato é **verificado** (leitura do arquivo), se é desvio ou desenho do bootstrap de sessão é **não avaliado**. Apareceu ao medir o F-VH-9 e não é fechado por ele.
 

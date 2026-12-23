@@ -35,7 +35,7 @@ const accounts: Account[] = [
 const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   unitId: 'u1', regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES',
   pisCofinsCreditExcludesIcms: true, pisCofinsCreditIncludesIpi: false, pisCofinsCreditFromSimplesSupplier: false, pisCofinsCreditMonofasicoInsumo: true,
-  icmsRecuperavelAccountId: null, pisCofinsRecuperavelAccountId: null, insumoExpenseAccountId: null,
+  icmsRecuperavelAccountId: null, pisCofinsRecuperavelAccountId: null, insumoExpenseAccountId: null, pisCofinsRetencaoConciliarAccountId: null, retencaoConciliarAccountId: null,
   irpjDespesaAccountId: null, csllDespesaAccountId: null, irpjRecolherAccountId: null, csllRecolherAccountId: null,
   partnerAccountRef: null, codMun: '3550308', inscricaoMunicipal: null, cnae: null,
   dpsSerie: 7, nfeSerie: 1, nfceSerie: 1, regEspTrib: 0, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: false,
@@ -182,6 +182,16 @@ describe('FiscalProfilePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
     await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalled());
     expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({ icmsRecuperavelAccountId: 'a-icms' });
+  });
+
+  it('RETENCOES-FONTE item 24: as duas contas de retenções a conciliar são escolhidas na tela e vão no PUT', async () => {
+    vi.mocked(fiscalProfileService.putUnitProfile).mockResolvedValue(view());
+    await ready();
+    fireEvent.change(screen.getByLabelText('Retenções de PIS/COFINS a conciliar'), { target: { value: 'a-icms' } });
+    fireEvent.change(screen.getByLabelText('Retenções de IRRF, CSLL e INSS a conciliar'), { target: { value: 'a-icms' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalled());
+    expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({ pisCofinsRetencaoConciliarAccountId: 'a-icms', retencaoConciliarAccountId: 'a-icms' });
   });
 
   it('ISS retido pelo tomador PJ marcado → aviso de que a emissão recusa hoje', async () => {

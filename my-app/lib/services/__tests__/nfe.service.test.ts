@@ -32,15 +32,15 @@ describe('nfeService', () => {
     globalThis.fetch = vi.fn();
   });
 
-  it('previewNfe: POST /nfe/preview with file + unitId only, Bearer header, no Content-Type, no notify', async () => {
+  it('previewNfe: POST /nfe/preview with file + unitId only, sessão no cookie (sem headers), no notify', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(okResponse({ chaveAcesso: 'x' }));
     const out = await nfeService.previewNfe({ unitId: 'u1' }, xml);
     expect(out).toEqual({ chaveAcesso: 'x' });
     const { url, init, form } = lastCall();
     expect(url).toMatch(/\/nfe\/preview$/);
     expect(init.method).toBe('POST');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
-    expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toBeUndefined(); // sessão no cookie, sem Authorization
     expect(Array.from(form.keys()).sort()).toEqual(['file', 'unitId']);
     expect(form.get('unitId')).toBe('u1');
     expect(notify).not.toHaveBeenCalled();

@@ -16,7 +16,8 @@ interface OpportunityCardProps {
 
 /** A pipeline card for a first-class opportunity: name + amount(currency) + win% + owner. */
 export function OpportunityCard({ opportunity, ownerNames, onClick, dragProps, dragRef }: OpportunityCardProps) {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const d = opportunity.data || {};
   const ownerId = String(d.ownerId ?? '');
   const ownerName = ownerId ? ownerNames?.get(ownerId) : undefined;
@@ -34,7 +35,7 @@ export function OpportunityCard({ opportunity, ownerNames, onClick, dragProps, d
       </p>
       {d.amount != null ? (
         <p className="mt-2 text-xs font-bold text-gray-600 dark:text-gray-300">
-          {String(d.currency ?? DEFAULT_CURRENCY)} {Number(d.amount).toLocaleString('pt-BR')}
+          {String(d.currency ?? DEFAULT_CURRENCY)} {Number(d.amount).toLocaleString(locale)}
         </p>
       ) : null}
       <div className="mt-2 flex items-center justify-between gap-2">

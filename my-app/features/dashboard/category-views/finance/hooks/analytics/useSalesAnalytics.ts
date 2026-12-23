@@ -7,6 +7,25 @@ import { parseDayOrInstant } from '../../utils/periodFilters';
 
 import { SaleRecord, SaleItemRecord, SalesAnalytics } from '../../types/sales.types';
 
+/** Venda cancelada ou devolvida não conta como dinheiro recebido nem a receber. */
+function isVoided(sale: SaleRecord): boolean {
+    const status = String(sale.status || '').toLowerCase();
+    return status === 'cancelled' || status === 'returned';
+}
+
+/** Totais pago e a receber das vendas recebidas (quem chama decide o recorte, ex.: os filtros da tela). */
+export function sumSaleTotals(sales: SaleRecord[]): { paidTotal: number; receivableTotal: number } {
+    let paidTotal = 0;
+    let receivableTotal = 0;
+    for (const s of sales) {
+        if (isVoided(s)) continue;
+        const total = Number(s.totalAmount ?? 0);
+        if (String(s.paymentStatus || '').toLowerCase() === 'paid') paidTotal += total;
+        else receivableTotal += total;
+    }
+    return { paidTotal, receivableTotal };
+}
+
 /**
  * Hook to compute analytics from sales and sale items data.
  */
@@ -19,22 +38,12 @@ export function useSalesAnalytics(
 
     const analytics = useMemo(() => {
         const statusCounts: Record<string, number> = {};
-        let paidTotal = 0;
-        let receivableTotal = 0;
-
         for (const s of salesList) {
             const st = String(s.status || 'Draft');
             statusCounts[st] = (statusCounts[st] || 0) + 1;
-
-            const isCancelled = String(s.status || '').toLowerCase() === 'cancelled';
-            const isPaid = String(s.paymentStatus || '').toLowerCase() === 'paid';
-
-            if (isCancelled) continue;
-
-            const total = Number(s.totalAmount ?? 0);
-            if (isPaid) paidTotal += total;
-            else receivableTotal += total;
         }
+
+        const { paidTotal, receivableTotal } = sumSaleTotals(salesList);
 
         // Monthly totals (last 6 months)
         const monthly: Record<string, number> = {};
@@ -46,8 +55,7 @@ export function useSalesAnalytics(
             if (!d || d < start) continue;
 
             const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-            const isCancelled = String(s.status || '').toLowerCase() === 'cancelled';
-            if (isCancelled) continue;
+            if (isVoided(s)) continue;
 
             monthly[key] = (monthly[key] || 0) + Number(s.totalAmount ?? 0);
         }

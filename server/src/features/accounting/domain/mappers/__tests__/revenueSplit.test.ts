@@ -50,6 +50,20 @@ describe('splitRevenueCredit — meio centavo exato vai para cima (centavos inte
     }
   });
 
+  it('base zero: dois pesos abaixo de meio centavo (0,004 + 0,004) caem no crédito único em 3.1, sem dividir por zero', () => {
+    expect(splitRevenueCredit(1, { serviceReais: 0.004, productReais: 0.004 })).toEqual([
+      { accountCode: SERVICE_REVENUE_ACCOUNT, debitCents: 0, creditCents: 1 },
+    ]);
+  });
+
+  it('peso sub-centavo entra pelo corpo exato: 1,005 + 1,005 pesam 101 e 101 (o float dava 100 e 100) e 1,005 + 0,285 somam o total', () => {
+    const iguais = splitRevenueCredit(201, { serviceReais: 1.005, productReais: 1.005 });
+    expect([cents(iguais, SERVICE_REVENUE_ACCOUNT), cents(iguais, RESALE_REVENUE_ACCOUNT)]).toEqual([101, 100]);
+    // 13 000 × 101/130 = 10 100 exato; com pesos do float (100 e 28) seria 10 156.
+    const mista = splitRevenueCredit(13_000, { serviceReais: 1.005, productReais: 0.285 });
+    expect([cents(mista, SERVICE_REVENUE_ACCOUNT), cents(mista, RESALE_REVENUE_ACCOUNT)]).toEqual([10_100, 2_900]);
+  });
+
   it('sem decomposição utilizável continua tudo em 3.1 (compatibilidade)', () => {
     expect(splitRevenueCredit(1234)).toEqual([{ accountCode: SERVICE_REVENUE_ACCOUNT, debitCents: 0, creditCents: 1234 }]);
     expect(splitRevenueCredit(1234, { serviceReais: 0, productReais: 0 })).toEqual([

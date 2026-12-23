@@ -23,6 +23,7 @@ interface QuantityInputProps {
 }
 
 export function QuantityInput({ value, onChange, min = 1, max = 9999 }: QuantityInputProps) {
+    const { t } = useTranslation(['common']);
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const parsed = parseInt(e.target.value, 10);
         if (!isNaN(parsed)) {
@@ -35,6 +36,7 @@ export function QuantityInput({ value, onChange, min = 1, max = 9999 }: Quantity
             <button
                 type="button"
                 onClick={() => onChange(Math.max(min, value - 1))}
+                aria-label={t('actions.decrease', 'Diminuir')}
                 disabled={value <= min}
                 className="w-8 h-8 flex-shrink-0 flex items-center justify-center bg-gray-50 dark:bg-neutral-700/60 text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-600/60 hover:text-gray-700 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
@@ -53,6 +55,7 @@ export function QuantityInput({ value, onChange, min = 1, max = 9999 }: Quantity
             <button
                 type="button"
                 onClick={() => onChange(Math.min(max, value + 1))}
+                aria-label={t('actions.increase', 'Aumentar')}
                 disabled={value >= max}
                 className="w-8 h-8 flex-shrink-0 flex items-center justify-center bg-gray-50 dark:bg-neutral-700/60 text-gray-500 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-neutral-600/60 hover:text-gray-700 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
@@ -87,11 +90,11 @@ export function PaymentTermChips({ value, onChange }: PaymentTermChipsProps) {
     }, [customOpen]);
 
     // Sync customOpen when value is reset externally (e.g. reset do modal Nova Venda)
-    useEffect(() => {
-        if (PRESETS.includes(value)) {
-            setCustomOpen(false);
-        }
-    }, [value]);
+    const [seenValue, setSeenValue] = useState(value);
+    if (!Object.is(seenValue, value)) {
+        setSeenValue(value);
+        if (PRESETS.includes(value)) setCustomOpen(false);
+    }
 
     return (
         <div className="flex flex-wrap gap-2 items-center">
@@ -166,11 +169,15 @@ interface CurrencyInputProps {
 
 export function CurrencyInput({ value, onChange, placeholder, className }: CurrencyInputProps) {
     const formatCurrency = useFormatCurrency();
-    const [displayValue, setDisplayValue] = useState(formatCurrency(value));
+    const formatted = formatCurrency(value);
+    const [displayValue, setDisplayValue] = useState(formatted);
 
-    useEffect(() => {
-        setDisplayValue(formatCurrency(value));
-    }, [value, formatCurrency]);
+    // Valor (ou moeda) mudou: descarta o rascunho e mostra o valor formatado.
+    const [seen, setSeen] = useState({ value, formatted });
+    if (!Object.is(seen.value, value) || seen.formatted !== formatted) {
+        setSeen({ value, formatted });
+        setDisplayValue(formatted);
+    }
 
     const handleBlur = () => {
         const parsed = parseBRL(displayValue);

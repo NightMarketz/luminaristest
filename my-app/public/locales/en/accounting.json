@@ -215,7 +215,11 @@
     "error": {
       "load": "Failed to load accounts receivable.",
       "action": "Could not complete the operation.",
-      "liveCharge": "Cancel the receivable charge first."
+      "liveCharge": "Cancel the receivable charge first.",
+      "withholdingExceeds": "The withheld tax must be lower than the open balance.",
+      "withholdingIncomplete": "Enter the amount and the certificate number for each withheld tax.",
+      "withholdingAccount": "Choose the withholdings to reconcile accounts in the Fiscal profile before recording withheld tax.",
+      "withholdingNotInForce": "One of the taxes has no withholding in force on the receipt date. Check the date and the certificate."
     },
     "createModal": {
       "title": "New Invoice",
@@ -262,6 +266,7 @@
       "receiveConfirm": "Confirm receipt",
       "receiving": "Saving…",
       "receiveNote": "Will post D Bank / C Customers for the full balance. Partial receipt is not supported.",
+      "receiveNoteWithheld": "Will post D Bank for the net amount and D Withholdings to reconcile for the withheld tax / C Customers for the full balance. Partial receipt is not supported.",
       "cancelTitle": "Cancel receivable",
       "cancelConfirm": "Confirm cancellation",
       "cancelling": "Cancelling…",
@@ -271,7 +276,32 @@
       "undoing": "Undoing…",
       "undoNote": "The receipt will be reversed and the invoice will return to “Open”."
     },
-    "viewCharges": "View receivable charges"
+    "viewCharges": "View receivable charges",
+    "withheldSummary": {
+      "open": "Withheld taxes",
+      "title": "Taxes withheld by customers",
+      "subtitle": "The month the money was received is what counts. A reversal is negative in the month it is reversed.",
+      "month": "Month",
+      "loading": "Loading…",
+      "empty": "No tax withheld in this month.",
+      "error": "Failed to load the withheld taxes.",
+      "count": "Entries: {{total}}",
+      "received": "Received on",
+      "reversed": "Reversed on",
+      "customer": "Customer",
+      "invoice": "Invoice",
+      "document": "Document",
+      "amount": "Withheld"
+    },
+    "withholding": {
+      "title": "Taxes withheld by the customer",
+      "tributo": "Withheld tax",
+      "amount": "Withheld amount (R$)",
+      "document": "Certificate no.",
+      "add": "The customer withheld tax",
+      "remove": "Remove {{tributo}}",
+      "summary": "Withheld: {{total}} · Goes to the bank: {{cash}}. The rule in force on the receipt date applies."
+    }
   },
   "aging": {
     "title": "Aging (Payable/Receivable)",
@@ -2375,6 +2405,7 @@
     }
   },
   "fiscalProfile": {
+    "withheldHint": "Holds the tax the customer deducted when paying until you check the certificate. Without these accounts, a receipt with withholding is refused.",
     "product": {
       "title": "Product tax profiles",
       "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
@@ -2490,6 +2521,8 @@
       "pacoteFatoGerador": "Package taxable event",
       "partnerAccountRef": "Account at the issuing partner",
       "pisCofinsRecuperavelAccountId": "Recoverable PIS/COFINS account",
+      "pisCofinsRetencaoConciliarAccountId": "PIS/COFINS withholdings to reconcile",
+      "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
       "regEspTrib": "Special tax regime (0–9)",
@@ -2501,6 +2534,7 @@
     },
     "group": {
       "cost": "Purchase cost (NF-e)",
+      "withheld": "Taxes withheld by customers",
       "emissao": "Issuing",
       "emitente": "NFS-e issuer",
       "ibsCbs": "IBS/CBS",
@@ -2756,6 +2790,16 @@
     "poll": {
       "deferred": "Local signer unavailable: the status check for this invoice has been postponed since",
       "deferredHint": "Turn the signer on; the check resumes by itself.",
+      "erro": {
+        "chaveInformada": "Access key reported by SEFAZ",
+        "codigo": "SEFAZ code",
+        "consultaRecusada": "SEFAZ (the tax authority) refused the status check of this invoice.",
+        "denegadaSemProtocolo": "SEFAZ (the tax authority) replied that this invoice was denied, but did not send the protocol that proves it. The number remains reserved.",
+        "desconhecido": "The last status check of this invoice failed. If you need help, send the technical detail to support.",
+        "detalhe": "Technical detail",
+        "outraChave": "SEFAZ (the tax authority) already has this number on an invoice with a different access key. This invoice was not authorized, and the number remains reserved. Before issuing again, check the key on the SEFAZ portal and talk to your accountant.",
+        "semAssinatura": "The invoice from an earlier attempt of this sale is authorized at SEFAZ (the tax authority). Reconnect the signature so the system can finish."
+      },
       "rearm": "Re-arm check",
       "rearmError": "Could not re-arm the check.",
       "stopped": "The automatic status check of this invoice with the partner has stopped",
@@ -2763,7 +2807,10 @@
     },
     "reenviar": {
       "error": "Could not resend.",
-      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt."
+      "desligado": "Issuing this type of invoice is turned off on the server, so it cannot be resent.",
+      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt.",
+      "hintNfe": "Fix the reason above before resending. The invoice is rebuilt with the current sale and registration data.",
+      "outroAmbiente": "This invoice belongs to a different environment (test or production) than the one configured today, so it cannot be resent."
     },
     "rejeicao": {
       "add": "Add error",

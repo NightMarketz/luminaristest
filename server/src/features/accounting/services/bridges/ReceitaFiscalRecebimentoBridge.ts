@@ -40,7 +40,7 @@ export interface RecebimentoSale {
 export interface RecebimentoReconcileDeps {
   listSales: () => Promise<RecebimentoSale[]>;
   /** Dia (YYYY-MM-DD) do lançamento `sourceType` da venda, ou null se não existe. */
-  entryDay: (scope: AccountingScope, sourceType: 'sale.settled' | 'sale.finalized', saleId: string) => Promise<string | null>;
+  entryDay: (scope: AccountingScope, sourceType: 'sale.settled' | 'sale.finalized' | 'sale.returned', saleId: string) => Promise<string | null>;
   /** Dia do estorno do `sale.settled`, ou null se não foi estornado. */
   settledReversalDay: (scope: AccountingScope, saleId: string) => Promise<string | null>;
 }
@@ -50,6 +50,8 @@ const diaDe = (e: { date: Date } | null) => (e ? e.date.toISOString().slice(0, 1
 /**
  * Itens 3–5 — espelha a liquidação (e o estorno dela) no recebimento. Venda sem `sale.settled` não tem o que espelhar
  * (o passe de liquidações cuida dela antes). Idempotente: gravado fica; ACTIVE estornado vira REVERTED uma vez.
+ * #1680 (A2): venda devolvida (`sale.returned` no razão) antes do dia do recebimento → ANNULLED uma vez; como a linha
+ * anulada segue gravada, `registrado` é true e o reconcile não a ressuscita.
  */
 export async function reconcileReceitaFiscalRecebimentos(deps: RecebimentoReconcileDeps): Promise<RecebimentoReconcileSummary> {
   const svc = getFactory().getReceitaFiscalRecebimentoService();
@@ -75,6 +77,8 @@ export async function reconcileReceitaFiscalRecebimentos(deps: RecebimentoReconc
       }
       const diaEstorno = await deps.settledReversalDay(scope, sale.saleId);
       if (diaEstorno !== null && (await svc.estornar(scope, sale.saleId, diaEstorno)) > 0) mudou = true;
+      const diaDevolucao = await deps.entryDay(scope, 'sale.returned', sale.saleId);
+      if (diaDevolucao !== null && (await svc.anularNaoLiquidado(scope, sale.saleId, diaDevolucao)) > 0) mudou = true;
       if (mudou) summary.synced++;
       else summary.idempotentHits++;
     } catch (error) {
@@ -128,15 +132,19 @@ export async function maybeRecordRecebimento(scope: AccountingScope, sale: Receb
 }
 
 /**
- * Item 4 — backfill sob demanda (antes da apuração CAIXA): TODAS as vendas Finalized+Paid e Cancelled da unidade, sem
- * a janela de watermark do job — cobre as vendas pagas antes deste PR, com o dia original do razão.
+ * Item 4 — backfill sob demanda (antes da apuração CAIXA): TODAS as vendas Finalized+Paid, Returned+Paid (#1680, M1:
+ * a venda paga agora pode ser devolvida) e Cancelled da unidade, sem a janela de watermark do job — cobre as vendas pagas
+ * antes deste PR, com o dia original do razão.
  */
 export async function backfillRecebimentos(scope: AccountingScope): Promise<RecebimentoReconcileSummary> {
   const repo = getFactory().getDynamicTableRepository();
   const salesTable = await repo.findTableByInternalName(scope.ownerUserId, 'sales');
   if (!salesTable) return { total: 0, synced: 0, idempotentHits: 0, failed: 0 };
   const rows = [
-    ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Finalized')).filter((r) => (r.data as Record<string, unknown>).paymentStatus === 'Paid'),
+    ...[
+      ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Finalized')),
+      ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Returned')),
+    ].filter((r) => (r.data as Record<string, unknown>).paymentStatus === 'Paid'),
     ...(await repo.findRowsByFieldValue(salesTable.id, 'status', 'Cancelled')),
   ].filter((r) => (r.data as Record<string, unknown>).unitId === scope.unitId);
   const sales: RecebimentoSale[] = [];

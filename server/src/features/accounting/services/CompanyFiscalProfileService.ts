@@ -9,8 +9,8 @@ import type { IAccountingContactRepository } from '../repositories/IAccountingCo
 import type { AuditService } from './AuditService';
 import type { AccountingReportService } from './AccountingReportService';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
-import type { ILalurRepository } from '../repositories/ILalurRepository';
-import { LALUR_MESES, LALUR_QUARTERS } from '../models/Lalur.model';
+import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
+import { LALUR_MESES, LALUR_QUARTERS } from '../paises/br/models/Lalur.model';
 import { scopeToday } from '../models/dates';
 import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
 import type { PerfilParaPrefill } from '../models/spedPerfilPrefill';

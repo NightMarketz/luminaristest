@@ -1,7 +1,7 @@
 import { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
 import { UserContext } from '../../../lib/authUtils';
 import logger from '../../../lib/logger';
-import { NotFoundError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { ConflictError, NotFoundError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { IActionProposalRepository } from '../repositories/IActionProposalRepository';
 import { IDynamicTablePolicy } from '../../dynamicTables/policies/IDynamicTablePolicy';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
@@ -12,24 +12,16 @@ import type { DocumentSearchService } from '../../documents/services/DocumentSea
 import { SearchDocumentsToolArgsSchema } from '../../documents/dtos/DocumentDto';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import type { RagTurn } from './ragTurn';
-import { SchemaValidator } from '../../dynamicTables/public/schemaValidator';
-import type { ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
-
-const proposalValidator = new SchemaValidator();
+import { assertRowUnchangedSinceProposal, proposalBeforeFrom, proposalBeforeOf, proposalDataIssue } from '../../dynamicTables/public/proposalData';
 
 /**
  * BRD F-57.3: a proposta é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no
  * UPDATE), com o mesmo validador da confirmação. Inválida → recusa ao modelo, nenhuma proposta gravada.
+ * A conferência é a mesma do `TeammateRunner` (`proposalDataIssue`).
  */
 function proposalDataError(data: Record<string, unknown>, schema: unknown, isPartial: boolean, tableName: string) {
-    try {
-        proposalValidator.validateDataAgainstSchema(data, schema as ITableSchema, isPartial);
-        return null;
-    } catch (error) {
-        if (!(error instanceof ValidationError)) throw error;
-        const fields = error.details ? Object.keys(error.details) : [];
-        return agentToolError('DADOS_INVALIDOS', `Os dados não valem para a tabela "${tableName}"${fields.length ? `: confira ${fields.join(', ')}` : ''}.`);
-    }
+    const issue = proposalDataIssue(data, schema, isPartial, tableName);
+    return issue ? agentToolError('DADOS_INVALIDOS', issue) : null;
 }
 
 /** Linhas devolvidas por query_table_data ao modelo (o `total` diz quantas casam no banco). */
@@ -245,6 +237,10 @@ export class LuminarisAgentService {
                 }
                 const updateError = proposalDataError(updateData, table.schema, true, table.name);
                 if (updateError) return updateError;
+                const rowData = { ...updateData, id: recordId };
+                // `payload.before` (valor atual de cada campo alterado, mesmo formato do teammate): a guarda de proposta velha
+                // (`proposalRowGuard`) cobre a confirmação pelo chat e pela caixa. Sem `expiresAt`: a proposta do chat
+                // segue o ciclo de 24 h (L-PR7-3).
                 const proposal = await this.proposalRepository.create({
                     userId: user.userId,
                     action: 'UPDATE',
@@ -252,7 +248,14 @@ export class LuminarisAgentService {
                     tableName: table.name,
                     tableLabel: table.name,
                     status: 'PENDING',
-                    data: { ...updateData, id: recordId } as unknown as Prisma.JsonValue
+                    data: rowData as unknown as Prisma.JsonValue,
+                    payload: {
+                        kind: 'TABLE_ROW',
+                        action: 'UPDATE',
+                        tableId: table.id,
+                        data: rowData,
+                        before: proposalBeforeFrom(record.data, updateData),
+                    } as unknown as Prisma.JsonValue,
                 });
                 return { status: 'PROPOSED', proposalId: proposal.id };
             }
@@ -278,40 +281,52 @@ export class LuminarisAgentService {
 
     /**
      * Executes a previously proposed action after user confirmation.
+     * Só PENDING e no prazo, como a caixa única (dono, 16/12/2026). A reserva é a 1ª instrução da tx que grava o dado:
+     * chat e caixa juntos executam no máximo uma vez; falha ou queda no meio desfaz as duas. A linha fica EXECUTED.
+     * UPDATE de teammate (com `payload.before`) confere o registro dentro da tx, como a caixa: mudou → 409, segue PENDING.
      */
     async executeProposal(user: UserContext, proposalId: string): Promise<any> {
         const proposal = await this.proposalRepository.findById(proposalId);
         if (!proposal) throw new NotFoundError('Proposal not found or expired.');
         if (proposal.userId !== user.userId) throw new ForbiddenError('Unauthorized proposal execution.');
 
+        const due = !!proposal.expiresAt && proposal.expiresAt.getTime() < Date.now();
+        if (proposal.status === 'EXPIRED' || (due && await this.proposalRepository.transition(proposalId, 'PENDING', 'EXPIRED'))) {
+            throw new ConflictError('A proposta expirou.', 'PROPOSTA_EXPIRADA');
+        }
+
         logger.info('Executing confirmed proposal', { proposalId, action: proposal.action });
 
         let result: unknown;
-        try {
+        const reserveAndWrite = async (tx: Prisma.TransactionClient) => {
+            if (!(await this.proposalRepository.transition(proposalId, 'PENDING', 'EXECUTED', tx))) {
+                throw new ConflictError('A proposta já foi decidida.', 'PROPOSTA_NAO_PENDENTE');
+            }
             if (proposal.action === 'CREATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
-                result = await this.dynamicTableService.createTableData(user, proposal.tableId, { data: proposal.data as any });
+                result = await this.dynamicTableService.createTableData(user, proposal.tableId, { data: proposal.data as any }, { tx });
             } else if (proposal.action === 'UPDATE') {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- prisma InputJsonValue: JSON fields require any cast at persistence boundary
                 const { id, ...data } = proposal.data as any;
-                result = await this.dynamicTableService.updateTableData(user, id, { data });
+                // A proposta de UPDATE (do teammate ou do chat) carrega `payload.before`; a mesma guarda da caixa (409 se o registro mudou). Sem `before` (gravada antes desta guarda) confirma como antes.
+                const before = proposalBeforeOf(proposal.payload);
+                if (before) await assertRowUnchangedSinceProposal(this.dynamicTableService, user, id, before, tx);
+                result = await this.dynamicTableService.updateTableData(user, id, { data }, { tx });
             } else {
                 throw new ValidationError(`Unsupported proposal action: ${proposal.action}`);
             }
+        };
+        try {
+            await this.proposalRepository.runTransaction(reserveAndWrite);
         } catch (error: unknown) {
             logger.error(`Failed to execute proposal ${proposalId}`, { error });
             throw error;
         }
         this.writeEffects.afterDataWrite(user.userId);
 
-        // The data write succeeded (and is itself transactional). Cleaning up the proposal is
+        // The data write succeeded (and is itself transactional). Cleaning up old proposals is
         // best-effort: a failure here must not turn a successful operation into an error — stale
         // proposals are reaped by deleteOldProposals.
-        try {
-            await this.proposalRepository.delete(proposalId);
-        } catch (cleanupError) {
-            logger.warn('Failed to delete consumed proposal', { proposalId, error: cleanupError });
-        }
         try {
             await this.proposalRepository.deleteOldProposals(24);
         } catch (reapError) {

@@ -8,7 +8,8 @@
  * Renderiza a lista de produtos com suas respectivas linhas de estoque.
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { usePortalTarget } from '../../../../../lib/hooks/usePortalTarget';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { ProductRow } from './ProductRow';
@@ -124,7 +125,7 @@ export function ProductsTable({
             cols.push({ id: 'price',    label: t('database:fields.salePrice', 'Unit Price'),  type: 'number', defaultVisible: true, defaultWidth: 130, minWidth: 30 });
             cols.push({ id: 'quantity', label: t('database:fields.quantity', 'Quantity'),     type: 'number', defaultVisible: true, defaultWidth: 120, minWidth: 30 });
         }
-        cols.push({ id: 'actions', label: t('actions', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
+        cols.push({ id: 'actions', label: t('actionsColumn', 'Actions'), type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 90, minWidth: 20 });
         return cols;
     }, [t, productDataColumns, hasUnits, hasInventory, isWidgetMode]);
 
@@ -142,10 +143,7 @@ export function ProductsTable({
         { colToField: COL_TO_FIELD }
     );
 
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('products-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('products-table-actions-portal');
 
     return (
         <div className="flex flex-col gap-2 h-full">

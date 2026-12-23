@@ -168,6 +168,10 @@ export async function maybeReverseSale(
     await getFactory().getAccountingSyncService().sync(scope, event);
     // X14 PR-3: subrazão fiscal de receita — linhas negativas no dia da devolução (D 3.2), commit 2, não fatal.
     await maybeRecordEstornoFiscal(scope, row.id, 'DEVOLUCAO', () => returnDay);
+    // #1680 (A2): venda paga devolvida antes do crédito da adquirente — o recebimento é anulado (commit 2, não fatal).
+    if (data.paymentStatus === 'Paid') {
+      await maybeRecordRecebimento(scope, recebimentoSaleFromRow(scope.ownerUserId, { id: row.id, data }, await isAllPackageSale(scope.ownerUserId, row.id)));
+    }
   } catch (reversalError) {
     // Skip ONLY on the shared specific-code list (period-closed / MAX_CENTS poison) — never on a
     // base error class. syncSkipErrorCode reads AppError.errorCode; the old inline check read a

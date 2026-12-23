@@ -44,7 +44,7 @@ preparador e plantão de diagnóstico.
   diagnostica e classifica (domínio → ADR/emenda; ambiente → nota que o humano registra);
   você **não** re-roda o passo "para confirmar que na verdade passou".
 - **[GHC-004] Você não cria aparato.** Nada de gate novo, rodada de review, script de
-  verificação permanente. Aparato novo entra como nó do plano (`D-2026-12-02-MORATORIA-REVOGADA`),
+  verificação permanente. Aparato novo entra como nó do plano,
   nunca por esta skill: seu artefato é descartável por execução — um kit, não uma instituição.
 
 ## Phase 1 — Ancorar no runbook real

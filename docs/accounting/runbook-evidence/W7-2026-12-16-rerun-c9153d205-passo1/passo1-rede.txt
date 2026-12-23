@@ -1,0 +1,32 @@
+POST /api/auth/login -> 200  req: {"identifier":"w7rr-u1","password":"<redigida>","rememberMe":false}
+   res: {"success":true,"data":{"user":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"},"token":"<redigido>"
+GET /api/auth/me -> 200
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/dashboard-layout -> 200
+   res: {"success":true,"data":[{"id":"cmxmw71qm001kci2wautb4ccd","userId":"cmxmw4qdv0000cinc2v69rlk5","name":"Dashboard","isActive":true,"type":"GRID","config":{"columns":12,"widgets":[],"positions":[]},"createdAt":"2026-12-14T06:29:19.630Z","updatedAt":"2026-12-14T06:29:19.649Z"}]}
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/dynamic-tables -> 200
+   res: {"success":true,"data":[]}
+GET /api/dashboard/presets?locale=en -> 200
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventory, sales, financials, and marketing.","category":"services"},{"key":"aestheticClinic","name":"Aesthetic Clinic ERP","description":"Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials.","category":"servic
+GET /api/dashboard/presets?locale=en -> 304
+   res: {"success":true,"data":[{"key":"beautySalon","name":"Advanced Beauty Salon ERP","description":"Complete management solution for salons with scheduling, inventory, sales, financials, and marketing.","category":"services"},{"key":"aestheticClinic","name":"Aesthetic Clinic ERP","description":"Complete management solution for aesthetic clinics: appointments, clinical customer registry, inventory of cosmetics/products, service catalog, prepaid packages, sales, and full financials.","category":"servic
+GET /api/dynamic-tables -> 304
+   res: {"success":true,"data":[]}
+GET /api/dashboard/presets?locale=pt -> 200
+   res: {"success":true,"data":[{"key":"beautySalon","name":"ERP Avançado para Salão de Beleza","description":"Solução completa de gestão para salões, com agenda, estoque, vendas, finanças e marketing.","category":"services"},{"key":"aestheticClinic","name":"ERP para Clínica de Estética","description":"Solução completa de gestão para clínicas de estética: agenda, cadastro clínico de clientes, estoque de cosméticos/produtos, catálogo de serviços, pacotes pré-pagos, vendas e financeiro completo.","categor
+GET /api/auth/me -> 304
+   res: {"success":true,"data":{"id":"cmxmw4qdv0000cinc2v69rlk5","name":"W7 RR U1","username":"w7rr-u1","email":"w7rr-u1@example.com","role":"USER","locale":"pt","currency":"BRL","createdAt":"2026-12-14T06:27:31.604Z","updatedAt":"2026-12-14T06:27:31.604Z"}}
+GET /api/dashboard/presets?locale=pt -> 304
+   res: {"success":true,"data":[{"key":"beautySalon","name":"ERP Avançado para Salão de Beleza","description":"Solução completa de gestão para salões, com agenda, estoque, vendas, finanças e marketing.","category":"services"},{"key":"aestheticClinic","name":"ERP para Clínica de Estética","description":"Solução completa de gestão para clínicas de estética: agenda, cadastro clínico de clientes, estoque de cosméticos/produtos, catálogo de serviços, pacotes pré-pagos, vendas e financeiro completo.","categor
+GET /api/dynamic-tables -> 304
+   res: {"success":true,"data":[]}
+POST /api/dashboard/ai/ChatInterview -> 200  req: {"messages":[],"stage":"GREETING","locale":"pt"}
+   res: {"response":"Olá! Para começarmos, por favor me conte sobre o seu negócio ou projeto para que eu possa entender como melhor ajudá-lo com a configuração do sistema.","nextStage":"DISCOVERING_BUSINESS"}

@@ -155,6 +155,9 @@ export const VERMELHO = [
   // que só toca um deles sairia verde e entraria sem revisão nenhuma.
   ['server/src/lib/factory.ts', 'raiz de composição do server'],
   ['server/src/features/dynamicTables/services/DynamicTableService.ts', 'motor DynamicTable'],
+  // Plugins de regra do DynamicTable: o guarda de status da venda (SalesPlugin e sales/*) decide que lançamentos as pontes
+  // contábeis postam (estorno, recebimento do caixa, base do Simples caixa). #1680 saiu verde (L-20261217-223428-6b29).
+  ['server/src/features/dynamicTables/rules/plugins/**', 'plugin de regra do DynamicTable (venda: o que a ponte posta no razão)'],
   ['server/public/openapi.json', 'contrato público da API'],
   ['**/*dtoShapeSnapshot*', 'teste do snapshot de shape dos DTOs'],
   ['**/__dto-shapes__.json', 'snapshot de shape dos DTOs'],

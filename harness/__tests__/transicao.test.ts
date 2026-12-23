@@ -5,13 +5,14 @@ import { test } from 'node:test';
 import { comTrava, gravarEstado, lerEstado } from '../engine/armazem.ts';
 import { pastaDaTrilha } from '../engine/auditoria.ts';
 import type { Opcoes } from '../engine/contexto.ts';
+import { ErroDoMotor } from '../engine/erros.ts';
 import { lerSpec } from '../engine/no.ts';
 import { campoDoComando, linhaDaTrilha } from '../engine/registro.ts';
 import { transicionar } from '../engine/transicao.ts';
 import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import type { Evento } from '../schemas/evento.ts';
-import { SPEC, tarefa } from './ambiente-falso.ts';
-import { CABECA, DESPACHO, LACUNA, LIBERA, mundo, NO } from './apoio.ts';
+import { BASE, SPEC, tarefa } from './ambiente-falso.ts';
+import { CABECA, DESPACHO, E2E, LACUNA, LIBERA, mundo, NO } from './apoio.ts';
 import { escrever } from './pastas.ts';
 
 type Mundo = ReturnType<typeof mundo>;
@@ -148,13 +149,63 @@ test('teto do dia: soma a caixa com os despachos de nó de hoje, desta rotina, i
   assert.deepEqual(lerEstado(m.amb.raiz, 'OUTRA')?.linha_pendente, espera, 'o estado de outra tarefa só é lido');
 });
 
+test('teto do dia: o `tomar` desta sessão, já contado pela caixa, não a barra; o de outra barra', async () => {
+  const posse = { ferramenta: 't3', ...DESPACHO, modo: 'sessao', desde: '2026-12-03T14:00:00.000Z', ate: '2026-12-04T02:00:00.000Z' };
+  for (const estado of ['PLAN_APPROVED', 'BUILDING'] as const) {
+    for (const pr of [undefined, 7]) {
+      const m = mundo(LACUNA);
+      m.semear({ estado, attempt: 1, pr });
+      const minha = { ...posse, modo: pr ? 'correcao' : 'sessao' };
+      m.caixa.sessoesHoje = 8;
+      for (const alheia of [
+        undefined, { ...minha, sessao: 's2' }, { ...minha, rotina: 'outra' }, { ...minha, ferramenta: 'claude' },
+        { ...minha, modo: pr ? 'sessao' : 'correcao' }, { ...minha, ate: m.relogio.agora.toISOString() }, { ...minha, ate: undefined },
+        { ...minha, desde: '2026-12-02T12:00:00.000Z' }, // de ontem: o pulso de hoje não a contou
+      ]) {
+        m.caixa.posse = alheia;
+        await m.recusa(4, /teto de 8 sessões/, 'despacho', DESPACHO);
+      }
+      m.caixa.posse = minha;
+      m.caixa.sessoesHoje = 9; // as outras oito já enchem o dia
+      await m.recusa(4, /teto de 8 sessões/, 'despacho', DESPACHO);
+      m.caixa.sessoesHoje = 8;
+      await m.passa('BUILDING', 'despacho', DESPACHO);
+      await m.repete('despacho', DESPACHO);
+      await m.recusa(4, /teto de 8 sessões/, 'despacho', { ...DESPACHO, sessao: 's9' });
+    }
+  }
+});
+
+test('a cabeça que o E2E tem de citar é a que merge_observado leu, e não a de antes', async () => {
+  const m = mundo();
+  m.semear({ estado: 'MERGE_QUEUE', attempt: 1, pr: 7, head_sha: BASE });
+  m.gh.estado = 'MERGED';
+  await m.passa('E2E_LOCAL', 'merge_observado');
+  assert.equal(m.estado().head_sha, CABECA);
+  await m.recusa(3, /não é da última versão do PR/, 'e2e_ok', m.envelope({ ...E2E, head_sha: BASE }));
+  const lidas = m.gh.chamadas.length;
+  await m.passa('EVIDENCE_READY', 'e2e_ok', m.envelope(E2E));
+  assert.equal(m.gh.chamadas.length, lidas, 'o e2e_ok provado não lê o GitHub');
+});
+
 test('a caixa recusou: sai com o código dela e nada é gravado; gh ou classe de risco fora do ar é infra', async () => {
   const m = mundo(LACUNA);
   m.semear({ estado: 'PLAN_APPROVED' });
-  for (const status of [3, 4, 9]) {
+  for (const status of [3, 9]) {
     m.caixa.recusa = { comando: 'tomar', status };
     await m.recusa(status === 9 ? 1 : status, /caixa tomar: RECUSA a caixa disse não/, 'despacho', DESPACHO);
   }
+  // o teto de 3 sessões (saída 4) é a exceção: a caixa já pôs a lacuna com o dono, e o motor para junto, com a recusa na trilha
+  m.caixa.recusa = { comando: 'tomar', status: 4 };
+  const trilhaAntes = m.trilha().length;
+  await assert.rejects(m.vai('despacho', DESPACHO), (e) => e instanceof ErroDoMotor && e.codigo === 4 && /RECUSA a caixa/.test(e.message));
+  assert.deepEqual([m.estado().estado, m.estado().attempt], ['CIRCUIT_BREAKER_TRIPPED', 0]);
+  assert.equal(m.trilha().length, trilhaAntes + 1);
+  assert.match(m.trilha().at(-1)?.comando ?? '', /RECUSA a caixa/);
+  assert.match(m.fila(), /teto de 3 sessões da lacuna/);
+  assert.ok(!m.caixa.chamadas.some((c) => c.startsWith('set ')), 'a caixa já pôs a lacuna com o dono: o motor não a muda de novo');
+  m.caixa.recusa = undefined;
+  m.semear({ estado: 'PLAN_APPROVED' });
   m.semear({ estado: 'RED_TEAM', rodada_revisao: 1, pr: 7 });
   m.caixa.recusa = { comando: 'set', status: 3 };
   await m.recusa(3, /caixa set/, 'revisao_reprova');
@@ -196,14 +247,14 @@ test('reprova no teto de rodadas para a tarefa, com o item do dono e a lacuna co
 });
 
 test('envelope trocado depois de consumido é recusado, e não vira repetição', async () => {
-  const declara = { e2e_ok: [{ nome: 'e2e', exit: 0 }], limite: [], revisao_pass: [] };
+  const declara = { e2e_ok: E2E.gates_locais, limite: [], revisao_pass: [] };
   for (const [evento, estado, campos] of [
     ['limite', 'BUILDING', { codigo_declarado: 'NEEDS_HUMAN' }],
     ['revisao_pass', 'RED_TEAM', { papel: 'revisor-independente', head_sha: CABECA }],
-    ['e2e_ok', 'E2E_LOCAL', {}],
+    ['e2e_ok', 'E2E_LOCAL', E2E],
   ] as const) {
     const m = mundo();
-    m.semear({ estado, attempt: 1, pr: 7 });
+    m.semear({ estado, attempt: 1, pr: 7, head_sha: CABECA });
     const tudo = { ...campos, gates_locais: declara[evento] };
     await m.vai(evento, m.envelope(tudo));
     await m.repete(evento, m.envelope(tudo));
@@ -237,7 +288,7 @@ test('e2e com um gate verde e outro vermelho é vermelho; e2e_falhou para com o 
   const m = mundo();
   m.semear({ estado: 'E2E_LOCAL', attempt: 1, pr: 7 });
   for (const saidas of [[0, 1], [1, 0]]) {
-    const misto = m.envelope({ gates_locais: saidas.map((exit) => ({ nome: 'e2e', exit })) });
+    const misto = m.envelope({ ...E2E, gates_locais: saidas.map((exit) => ({ nome: 'e2e', exit })) });
     await m.recusa(3, /E2E vermelho/, 'e2e_ok', misto);
   }
   await m.passa('CIRCUIT_BREAKER_TRIPPED', 'e2e_falhou', { motivo: 'login quebrou' });
@@ -263,8 +314,8 @@ test('dado pessoal no motivo sai mascarado da fila, da trilha e da caixa, colado
   }
 });
 
-test('dono_libera: solta o PR fechado, guarda o aberto, e com o gh fora do ar não decide; a tentativa volta a zero', async () => {
-  for (const [estado, pr] of [['CLOSED', undefined], ['OPEN', 7], ['MERGED', 7]] as const) {
+test('dono_libera: solta o PR fechado ou mergeado, guarda o aberto, e com o gh fora do ar não decide; a tentativa volta a zero', async () => {
+  for (const [estado, pr] of [['CLOSED', undefined], ['OPEN', 7], ['MERGED', undefined]] as const) {
     const m = mundo();
     m.semear({ estado: 'CIRCUIT_BREAKER_TRIPPED', attempt: 3, pr: 7, head_sha: CABECA });
     m.gh.falha = true;

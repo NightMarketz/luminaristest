@@ -18,11 +18,11 @@
 > proteção de produto, não instrumento de auditoria), os consertos de implantação (`docker-compose.yml`,
 > `my-app/Dockerfile`) e este documento.
 >
-> **Regra permanente que sobrevive ao desligamento (F2b):** enquanto houver item do Bloco A (hoje em
+> **Regra F2b, REVOGADA em 02/12/2026 (registro histórico):** enquanto houver item do Bloco A (hoje em
 > `docs/plano/gates/`; ex-`ACCOUNTING-MASTER-MAP.md`, removido) com **oráculo externo** aberto há mais de 14 dias, **não se monta
 > aparato de auditoria novo** — nem gate, nem rodada, nem mais um revisor. Hoje são **4 de 4** abertos.
 >
-> **⚠️ REVOGADA em 2026-12-02 (dono, `D-2026-12-02-MORATORIA-REVOGADA`).** A medida abaixo continua como registro do
+> **⚠️ REVOGADA em 2026-12-02 (dono).** A medida abaixo continua como registro do
 > risco (auditoria sobre o próprio instrumento); a proibição não vale mais.
 >
 > **O custo desta decisão, declarado e não arredondado:** o §4/F1(d) avaliou e **rejeitou** esta opção,
@@ -931,7 +931,7 @@ Cada laço tem cadência própria, e misturá-los é o que trava a fila hoje:
 | Laço | Cadência | Gatilho de parada |
 |---|---|---|
 | **PR** (Atos 1→3) | por mudança | o comando do Ato 1 sai 0 |
-| **Oráculo** (só o dono) | **1 contato por vez**, e o mais velho primeiro | enquanto houver item de Bloco A vencido há >14 dias, **nenhuma rodada nova** (F2b) |
+| **Oráculo** (só o dono) | **1 contato por vez**, e o mais velho primeiro | enquanto houver item de Bloco A vencido há >14 dias, **nenhuma rodada nova** (F2b, revogada em 02/12/2026) |
 | **Ratificação** (só o dono) | sob demanda, uma frase | a fila de forks abertos zera |
 
 #### O caso que não vira comando — e é onde o dono é insubstituível

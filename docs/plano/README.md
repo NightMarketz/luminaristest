@@ -24,7 +24,7 @@ Leia **só o que a tarefa pede**, nesta ordem, e pare assim que tiver a resposta
 3. **Só se a tarefa encostar no assunto:** o trilho travado (`trilhos/T*`), a rejeição (`rejeitadas/`) ou o
    diferido (`diferidos/`) que a nota linka. Colisão com trilho/rejeitada = `DECISÃO ARQUITETURAL` → ADR, não tarefa.
 4. **Só para visão de produto:** `destino/` (uma nota por seção do SDD).
-5. **Nunca por padrão:** o SDD consolidado inteiro. Use a âncora em [[_ANCORAS]] para ir direto à seção.
+5. **Citação antiga do SDD** (removido em 02/12): use a âncora em [[_ANCORAS]] para ir direto à nota.
 
 Citação antiga "master map §5.1" / "§M5.1" / "Bloco A" → [[_ANCORAS]] resolve para as notas.
 
@@ -39,7 +39,7 @@ Citação antiga "master map §5.1" / "§M5.1" / "Bloco A" → [[_ANCORAS]] reso
 | `trilhos/` | T1–T12, decisões travadas |
 | `rejeitadas/` | decisões rejeitadas — reabrir exige ADR + sinal humano |
 | `diferidos/` | domínios diferidos, cada um com ADR/incremento próprio |
-| `destino/` | a visão (SDD Parte I), uma nota por seção; divergências SDD × repo em [[18-caminho]] §18.4 |
+| `destino/` | a visão (ex-SDD Parte I), uma nota por seção; divergências SDD × repo em [[18-caminho]] §18.4 |
 | `FILA-ORDEM.md` | a **ordem** de execução (A–E). Só ordem: o estado de cada linha vive nos nós |
 | `QUESTIONARIO-*`, `PERGUNTAS-DE-LEI-*`, `PROPOSTA-COMPLEMENTO-*`, [[DUVIDAS-INVENTARIO]] | **registros** (`tipo: "registro"`, banner no topo): perguntas feitas ao dono, a proposta do agente e as dúvidas do inventário, como foram feitas. **Não são plano**; as respostas vivem em `decisoes/` |
 | [[REMOVIDOS-2026-12-02]] | planos removidos e arquivos renomeados, com o comando para recuperar |
@@ -53,8 +53,8 @@ de `depende_de`).
 - `estado`: `done` · `inflight` · `ready` · `planned` · `blocked` · `human-open` · `decided` · `rejected` · `deferred`
 - `depende_de`: `["[[C12]]"]` — sufixo `?` = aresta pontilhada (condicional/inferida).
 - `autorizacao`: citação curta + data. **Vazio = não roteia** (ORCH-006).
-- `perfil_previsto` + `perfil_evidencia`: modelo/esforço previsto para o executor, pela taxonomia "Perfil de
-  execução" do `.claude/agents/classificador.md` (`opus-medio` · `opus-baixo` · `sonnet-alto` · `sonnet-medio` ·
+- `perfil_previsto` + `perfil_evidencia`: modelo/esforço previsto para o executor, pela taxonomia
+  (`opus-medio` · `opus-baixo` · `sonnet-alto` · `sonnet-medio` ·
   `precisa-de-planejamento`). É **previsão, não decisão**; a calibração vem do `perfil-previsto` × `custo` dos
   retornos. Só em nó com BRIEF; em nó `done`, refere-se à emenda aberta citada na evidência.
 - `write_set`: `["server/src/features/x/**", "my-app/features/x/**"]` — globs que o nó vai editar ou criar

@@ -7,6 +7,9 @@ Cada linha leva a fonte (artigo), a URL oficial e o SHA-256 do arquivo do dossi�
 dispositivo, como o texto compilado do dossiê a cita (precedente: FGTS_APRENDIZ_BP do F1, desde a Lei 10.097/2000).
 Linhas que são decisão registrada (não lei) começam em 2026-01-01, a 1ª competência com a tabela do INSS na base.
 
+A v1 é congelada (a migração 20261107120000 já foi aplicada e o teste trava o hash). O divisor do salário-hora desde
+16/12/2026 que ela traz foi substituído por legal_parameters_dp_regras_v2.sql, escrita à mão (D-2026-12-19-DP-DIVISOR-SEIS-DIAS).
+
 Uso: python -I pesquisas-legais/brief-pes4-f2/gerar_carga_regras.py > server/prisma/data/legal_parameters_dp_regras_v1.sql
 """
 import json

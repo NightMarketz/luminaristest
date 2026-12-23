@@ -24,7 +24,7 @@ export interface DashboardGridItem {
   static?: boolean;
   isDraggable?: boolean;
   isResizable?: boolean;
-  widgetConfig?: any;
+  widgetConfig?: unknown;
 }
 
 export interface DashboardLayout {

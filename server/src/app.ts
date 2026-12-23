@@ -11,6 +11,7 @@ import fs from 'fs';
 // Routes
 import { router as routes } from './routes';
 import { authMiddleware } from './middleware/auth';
+import { tenantMemberGate } from './middleware/tenantMemberGate';
 import { httpTimingMiddleware } from './middleware/httpTiming';
 import { requestContextMiddleware } from './middleware/requestContext';
 import { accessLogMiddleware } from './middleware/accessLog';
@@ -71,6 +72,8 @@ export function createApp(): express.Express {
 
   // Auth middleware
   app.use(authMiddleware);
+  // USUARIOS-DO-TENANT UT-1.2: funcionário só alcança as famílias abertas na tabela do gate; dono passa direto.
+  app.use(tenantMemberGate);
 
   // Routes
   app.use('/api', routes);

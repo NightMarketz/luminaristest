@@ -32,8 +32,8 @@ A lista é a de referência; o `scripts/fila-docs.mjs` usa a mesma (constante `Q
 2. **TTL: 48 h ou 20 commits atrás.** PR que toca arquivo quente e passou de 48 h aberto ou de 20 commits atrás de
    `main` é **atualizado (rebase) ou listado em "consertar ou fechar"**. Fechar, só com o dono (OPS-005 item 8).
    O contador mede só a idade; "commits atrás" é manual: `git rev-list --count <branch>..origin/main`.
-3. **(Revogada em 11/12 pela `D-2026-12-11-FILA-E-FICHA-DE-PR` §2: pilha é proibida.)** **Pilha só com base declarada.** PR empilhado diz na descrição `Base: #<n>` e aponta a branch base para o PR
-   de baixo. Sem isso, não se empilha.
+3. **Sem pilha.** PR em cima de PR é proibido: toda branch sai da `main` (ou do destino) e volta para ela. Em pilha
+   antiga, a raiz entra primeiro.
 4. **Doc separado de código.** Texto de regra, prompt ou skill não viaja dentro de PR de feature. A feature leva só a
    linha mínima que ela precisa (ex.: o bump de `VERSAO`); o resto vai num PR de doc próprio, pequeno.
 5. **Rebase cedo, não no fim.** Antes de pedir revisão e logo depois de qualquer merge que toque o mesmo arquivo

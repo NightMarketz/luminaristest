@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: "Implementa uma fase de BRIEF ratificado na branch longa, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro (D-2026-11-25-BRANCH-LONGA-E-TURNOS) ou pela rotina Correção de PR (D-2026-12-03-REVISAO-E-MERGE-PROXIMO-PASSO). Substitui o agente executor, aposentado em 10/11."
+description: "Implementa uma entrega de BRIEF ratificado, em PR que sai da main e volta para ela, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro ou pela rotina Correção de PR. Substitui o agente executor, aposentado em 10/11."
 model: sonnet
 ---
 
@@ -11,7 +11,7 @@ sem ela, ou se ela não cobre código, pare e devolva.
 
 Invoque a skill `sessao-feature` e trabalhe por ela, comportamento a comportamento, com os contratos em Zod antes da lógica.
 
-- **Antes do código** (`D-2026-12-11-FILA-E-FICHA-DE-PR` §2): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
+- **Antes do código** (dono, 11/12/2026): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
   modelo de PR preenchida a partir do BRIEF. Mudou o plano, atualize a ficha. `integration/<nome>` só se o BRIEF disser por
   que uma peça sozinha quebraria a `main`. PR em cima de PR, nunca.
 - Até 15 arquivos e 800 linhas, sem contar gerados; acima, divida ou explique no campo Tamanho.
@@ -29,7 +29,7 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 - O revisor lista as outras ocorrências da mesma classe nos arquivos do diff. Corrija todas, não só a linha citada.
 - Não toque em arquivo fora da localização do achado. O que aparecer fora dela vai à caixa.
 - Se você concluir que o achado está errado, não mude o código para agradar o revisor: escreva
-  `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao lote do dono.
+  `estava errado: <arquivo:linha lido e o comando que mostra>` no relatório. O maestro leva isso ao dono.
 - Check vermelho: `sessao-correcao` sobre o teste ou passo que falha. Conflito: `sessao-integracao`, por
   regra pré-decidida ou, sem ela, mantendo as duas intenções pelas fichas dos dois PRs; gerado se recria, não se junta à
   mão; tarefas que pedem coisas opostas param. Despachado pela rotina "Correção de PR", empurre e devolva sem esperar o CI.
@@ -52,7 +52,7 @@ O brief traz o número do PR e os achados `A` da passagem de turno (`<git-common
 - Escolha de rotina: faça e declare em "Escolhas tomadas", no relatório e no corpo do PR. Fork de produto, de lei, de
   arquitetura ou irreversível que o BRIEF não cobre: pare o item e reporte com a evidência lida, as opções e a
   recomendada. Na dúvida entre rotina e fork, é fork.
-- Modelo: Sonnet 5.5; a subida para Opus 5.5 só pelos 4 sinais objetivos de `sessao-correcao` (Modelo e subida); quem
+- Modelo: Sonnet; a subida para Opus só pelos 4 sinais objetivos de `sessao-correcao` (Modelo e subida); quem
   redespacha em Opus é o maestro ou a Linha, você não troca de modelo sozinho.
 - Commits de correção levam `Lacuna:` e, só com ligação conferida, `Regressao-de:` (conforme `sessao-correcao`).
 - Lacuna fora do escopo vai à caixa (`node scripts/lacunas.mjs add`, com os 6 eixos da matriz).

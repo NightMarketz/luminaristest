@@ -4,7 +4,7 @@
  */
 import { APIError } from 'openai';
 import fixture from './fixtures/openai-tool-call.json';
-import { OpenAiLlmProvider, type OpenAiChatRequest, type OpenAiClientLike } from '../OpenAiLlmProvider';
+import { OpenAiLlmProvider, toOpenAiRequest, type OpenAiChatRequest, type OpenAiClientLike } from '../OpenAiLlmProvider';
 import { LlmProviderError, triggersFallback, type LlmCompleteInput } from '../LlmProvider';
 import type { LlmUsage } from '../../openai/llmUsage';
 
@@ -78,5 +78,44 @@ describe('OpenAiLlmProvider (item 5)', () => {
     expect((err as LlmProviderError).kind).toBe('TIMEOUT');
     expect(signal?.aborted).toBe(true);
     expect(triggersFallback(err)).toBe(true);
+  });
+});
+
+/**
+ * `reasoning_effort` no corpo (L-20261219-145940-9c81): o gpt-6-luna recusa com 400 todo pedido com `tools` sem
+ * `reasoning_effort: 'none'`; gpt-4o, gpt-4o-mini e gpt-4.1 recusam o campo. Sem rede: olha só o corpo montado.
+ */
+describe('toOpenAiRequest: reasoning_effort', () => {
+  const comFerramentas = (model: string): OpenAiChatRequest => toOpenAiRequest({ ...input, model });
+  const semFerramentas = (model: string): OpenAiChatRequest => {
+    const { tools: _tools, ...resto } = input;
+    return toOpenAiRequest({ ...resto, model });
+  };
+
+  it('gpt-6-luna com ferramentas leva reasoning_effort: none', () => {
+    expect(comFerramentas('gpt-6-luna').reasoning_effort).toBe('none');
+  });
+
+  it('gpt-6-luna sem ferramentas (campo tools ausente) não leva o campo', () => {
+    expect('reasoning_effort' in semFerramentas('gpt-6-luna')).toBe(false);
+  });
+
+  it('gpt-6-luna com lista de ferramentas vazia não leva o campo', () => {
+    expect('reasoning_effort' in toOpenAiRequest({ ...input, model: 'gpt-6-luna', tools: [] })).toBe(false);
+  });
+
+  it.each(['gpt-4o', 'gpt-4o-mini', 'gpt-4.1'])('%s com ferramentas não leva o campo (a API devolve 400 se vier)', (model) => {
+    expect('reasoning_effort' in comFerramentas(model)).toBe(false);
+  });
+
+  it('modelo desconhecido com ferramentas não leva o campo (comportamento de antes)', () => {
+    expect('reasoning_effort' in comFerramentas('modelo-que-nao-conhecemos')).toBe(false);
+  });
+
+  it('o corpo que chega ao cliente da OpenAI leva o campo (complete, ponta a ponta com cliente falso)', async () => {
+    const seen: { key?: string; body?: OpenAiChatRequest } = {};
+    await new OpenAiLlmProvider(clientReturning(fixture, seen), 1000).complete({ ...input, model: 'gpt-6-luna' });
+    expect(seen.body?.reasoning_effort).toBe('none');
+    expect(seen.body?.tools).toHaveLength(1);
   });
 });

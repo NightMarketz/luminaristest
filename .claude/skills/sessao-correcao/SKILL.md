@@ -97,12 +97,11 @@ que não morde não é pronto.
 
 ## Notas de operação neste repo (aditivas — não alteram as regras acima)
 
-**Ficha do PR** (`docs/plano/decisoes/D-2026-12-11-FILA-E-FICHA-DE-PR.md` §2). Em PR novo, abra-o em draft com commit vazio e a seção `## Ficha`
+**Ficha do PR** (dono, 11/12/2026). Em PR novo, abra-o em draft com commit vazio e a seção `## Ficha`
 preenchida antes da correção; em PR que já existe, atualize a ficha dele se o plano mudou. O robô de
 merge recusa PR sem a ficha completa. A tarefa só está concluída quando o PR foi mergeado.
 
-**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11 —
-`docs/plano/decisoes/D-2026-11-11-LACUNA-VAI-AO-MAESTRO.md`). A regra de não corrigir o que está fora do escopo
+**Achado fora de escopo vai à caixa do maestro, não morre no relatório** — OPS-007 (dono, chat, 2026-11-11). A regra de não corrigir o que está fora do escopo
 continua; muda o destino do achado:
 - O que é da sua tarefa você resolve antes de fechar: caso que a spec pede, teste que o seu diff exige, erro que o seu
   código introduziu. Isso não é "fora de escopo".
@@ -114,19 +113,18 @@ continua; muda o destino do achado:
   --evidencia "…" [--como-provar "…"] [--no <NÓ>] [--pr <n>] [--pai <id>]` (`--pai` = o id da lacuna que originou esta
   sessão, se veio de uma; em spec, feature, fork ou gate, `--impacto` no lugar de `--gravidade`; com G5, nit/estilo, basta
   o domínio). Com `--pai`, entra toda filha: a de fora da meta o `add` registra e ela cai na caixa de expansão
-  (D-2026-12-01-CAIXA-DE-EXPANSAO, que emenda o §8b da MATRIZ; `list --expansao`). O id entra na linha do relatório e no corpo do PR.
+  (`list --expansao`). O id entra na linha do relatório e no corpo do PR.
 - 1ª linha do relatório final: `LACUNAS NA CAIXA: <n> (<ids>)` ou `LACUNAS NA CAIXA: 0`; `<n>` não conta G5 (nit e estilo),
-  que vai ao lado como `· G5: <m>` (matriz: `docs/plano/decisoes/D-2026-11-25-MATRIZ-DE-LACUNAS.md`).
+  que vai ao lado como `· G5: <m>` (eixos e escala: `.claude/skills/_OPERATING-GATES.md`, OPS-007 item 2).
 - **Não envie a lacuna por `SendMessage` ao maestro**: turno aberto por mensagem de sessão não abre sessão, e a cadeia
   para. O maestro lê a caixa quando volta.
 - Lacuna da caixa (id `L-…`) é lacuna mapeada para esta sessão: o campo Lacuna leva o id + o `show` dela, a autorização
-  é a `D-2026-11-11-LACUNA-VAI-AO-MAESTRO`, e o PR não edita o GAP-MAP (a linha é do maestro).
+  é o OPS-007, e o PR não edita o GAP-MAP (a linha é do maestro).
 
-**"PARE e reporte" leva a solução estrutural** (dono, chat, 2026-11-21 —
-`docs/plano/decisoes/D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md`). As regras 1 e 3 continuam: esta sessão não toca
+**"PARE e reporte" leva a solução estrutural** (dono, chat, 2026-11-21). As regras 1 e 3 continuam: esta sessão não toca
 fora da localização. Mas, quando a causa raiz está em outro lugar ou o fix mínimo seria remendo (sobrepor sintoma,
 `!`/override, caso especial no consumidor), o relatório **descreve a correção estrutural** (arquivo/camada dona, o que
-muda, versão incremental se for grande) e ela vai à caixa como `--classe defeito|debito` (com os eixos da matriz, `D-2026-11-25-MATRIZ-DE-LACUNAS`). O fix mínimo desta sessão
+muda, versão incremental se for grande) e ela vai à caixa como `--classe defeito|debito` (com os eixos do OPS-007 item 2). O fix mínimo desta sessão
 só entra se for etapa declarada dela, e o relatório diz isso.
 
 **Autorização quando a lacuna é nó do vault.** Lacuna priorizada pode ter nota em `docs/plano/nos/PASSO-*.md`
@@ -170,7 +168,7 @@ minimalismo, é diff incompleto.
 
 **Cuidado com a classe do achado.** Bug de chave de idempotência, de data-only e de renderização de data
 são **classes** neste repo, não casos isolados — mas varrer a classe inteira é trabalho de outra sessão, que esta
-**propõe como cartão** (o dono inicia; esta sessão não abre sessão, R3 de `D-2026-11-04-RECURSOS-LOCAIS`).
+**propõe como cartão** (o dono inicia; esta sessão não abre sessão, regra do dono, 04/11/2026).
 Aqui: conserte o caso do teste-guarda, e registre a suspeita de classe em "Achados fora de escopo".
 
 **Fix que muda o predicado do gate, não o alvo, é fork de política.** Se o diff mínimo que faz o
@@ -192,10 +190,10 @@ Regressao-de: #1234
 `Lacuna: <id>` leva o id da caixa (ou da linha do GAP-MAP); um por lacuna. `Regressao-de: #<PR>` só entra quando você
 CONFERIU que o defeito foi introduzido por aquele PR (`git log -S` ou `git blame` na linha, e o PR do commit que a
 trouxe); sobreposição de arquivo não conta. Sem a ligação conferida, omita: nunca estime. Nenhum hook, check de CI ou
-revisor recusa commit ou PR por falta de trailer (regra ⛔ do `CLAUDE.md`): é medida do painel, não barreira.
+revisor recusa commit ou PR por falta de trailer (gate novo entra como nó do plano): é medida do painel, não barreira.
 
 **Modelo e subida** (dono, 2026-12-02 — ver "Ratificações do próprio template"). Correção com teste-guarda roda em
-Sonnet 5.5. Sobe para Opus 5.5 uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
+Sonnet. Sobe para Opus uma vez, e só por falha objetiva: (1) o teste-guarda continua vermelho com o fix
 mínimo; (2) check do PR vermelho; (3) lacuna devolvida (volta a `aberta` depois de `em-pr`); (4) FAIL do revisor.
 "Parece difícil", tamanho do diff e domínio da lacuna não são motivo de subida. Registre na ficha da execução
 (`painel-da-linha`): `subiu_para_opus` e `motivo_subida`.
@@ -209,4 +207,3 @@ mínimo; (2) check do PR vermelho; (3) lacuna devolvida (volta a `aberta` depois
   subida' na sessao-correcao: Sonnet 5.5; sobe a Opus 5.5 uma vez, só por teste-guarda não verde com o fix mínimo, check
   vermelho no PR, lacuna devolvida ou FAIL do revisor; 'parece difícil', tamanho do diff e domínio não valem". Base:
   plano de resolução v2 de 01/12 (o v3 não foi lido). A sessao-correcao continua exigindo teste-guarda já falhando.
-  Nota: `docs/plano/decisoes/D-2026-12-02-LINHA-MONTAGEM-DO-PLANO.md`.

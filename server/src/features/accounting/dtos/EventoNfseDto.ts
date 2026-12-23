@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NFSE_CHAVE_REGEX } from '../../../lib/cnpj';
 
 /**
  * BE-INCR-DFE-EVENTOS (nó X11, PR-2, item 18; BRIEF §4, F-EVT-5 b) — contrato materializado do que
@@ -6,7 +7,7 @@ import { z } from 'zod';
  * casa (tipo fora da lista, `dhProc` sem fuso) vira "evento desconhecido" no resumo do tick, nunca uma transição.
  *
  * Tipos (Anexo II v1.01, aba `TIPO EVENTOS DE NFSe`): e101101 [2] · e105102 [3] · e101103 [4] · e105104 [5] ·
- * e105105 [6] · e305101 [15]. `dhProc` é TSDateTimeUTC (com fuso). `chSubstituta` = TSChaveNFSe (50 dígitos);
+ * e105105 [6] · e305101 [15]. `dhProc` é TSDateTimeUTC (com fuso). `chSubstituta` = TSChaveNFSe (50 posições);
  * `cMotivo` do e105102 = TSCodJustSubst (01|02|03|04|05|99, XSD 1.01).
  */
 const DH_PROC = z.string().datetime({ offset: true });
@@ -17,7 +18,7 @@ export const EventoNfseSchema = z.discriminatedUnion('tipo', [
     .object({
       tipo: z.literal('e105102'),
       dhProc: DH_PROC,
-      chSubstituta: z.string().regex(/^\d{50}$/),
+      chSubstituta: z.string().regex(NFSE_CHAVE_REGEX),
       cMotivo: z.enum(['01', '02', '03', '04', '05', '99']),
     })
     .strict(),

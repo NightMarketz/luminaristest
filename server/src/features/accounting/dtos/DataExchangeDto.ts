@@ -29,6 +29,8 @@ export const IMPLEMENTED_EXPORT_KINDS = [
   'EXPORT_IBS_CBS_MEMO',
   // EFICIENCIA-FISCAL PR-4 (item 23): relatório de economia fiscal por competência (só ACCEPTED soma), janela obrigatória.
   'EXPORT_ECONOMIA_FISCAL',
+  // RETENCOES-FONTE PR-4 (item 32): retenções feitas e sofridas por competência, janela obrigatória.
+  'EXPORT_RETENCOES',
 ] as const;
 
 /** Kinds cujo `periodStart`/`periodEnd` são OPCIONAIS (razão: single-account window é opcional,
@@ -38,7 +40,7 @@ const PERIOD_OPTIONAL_KINDS = new Set<string>(['EXPORT_GENERAL_LEDGER']);
 /** Kinds cujo `periodStart`/`periodEnd` são OBRIGATÓRIOS já na fronteira do DTO (C6b PR-2 Passo
  *  8/9): sem janela explícita, conciliação e amostra não têm o que exportar — nunca um scan
  *  sem fim ou um kind "all-time" silencioso (mesma classe que F-C6b-6 a fechou p/ o balancete). */
-const PERIOD_REQUIRED_KINDS = new Set<string>(['EXPORT_BANK_RECONCILIATION', 'EXPORT_ENTRY_SAMPLE', 'EXPORT_TAX_ASSESSMENT_MEMO', 'EXPORT_ISS_BY_COMPETENCE', 'EXPORT_IBS_CBS_MEMO', 'EXPORT_ECONOMIA_FISCAL']);
+const PERIOD_REQUIRED_KINDS = new Set<string>(['EXPORT_BANK_RECONCILIATION', 'EXPORT_ENTRY_SAMPLE', 'EXPORT_TAX_ASSESSMENT_MEMO', 'EXPORT_ISS_BY_COMPETENCE', 'EXPORT_IBS_CBS_MEMO', 'EXPORT_ECONOMIA_FISCAL', 'EXPORT_RETENCOES']);
 
 /**
  * POST /exports body — which report/template to render and in which format.
@@ -158,7 +160,7 @@ export const JobGovernanceQuerySchema = JobScopeQuerySchema.extend({
 /**
  * Query de `GET /jobs/:jobId/rows` — o escopo MAIS o filtro `status`.
  *
- * `status` já era publicado no contrato (docs.paths.ts, enum de 4 valores) e consumido pelo
+ * `status` já era publicado no contrato (routes/docs/accounting.data-exchange.paths.ts, enum de 4 valores) e consumido pelo
  * serviço, mas era lido direto de `req.query` DEPOIS do parse, fora do DTO: chegava como
  * string crua, sem validação de enum. Declarado aqui, ele volta para dentro da fronteira.
  */

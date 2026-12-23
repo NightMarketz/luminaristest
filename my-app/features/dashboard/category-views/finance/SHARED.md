@@ -91,7 +91,6 @@ graph TD
 ```typescript
 class FinanceService {
     // Sales mutations
-    static createSaleWithItems(salesTableId, saleItemsTableId, saleData, items): Promise<string>
     static updateSale(salesTableId, saleId, saleData, successMessage?): Promise<...>
 
     // Analytics queries
@@ -105,23 +104,7 @@ class FinanceService {
 }
 ```
 
-**Padrão crítico — `createSaleWithItems`:**
-
-```typescript
-// 1. Create the Sale record
-const saleResponse = await DynamicTableService.createRecord(salesTableId, { data: saleData });
-const saleId = saleResponse?.data?.id ?? saleResponse?.id;
-
-if (!saleId) throw new Error('Failed to create sale: No ID returned');
-
-// 2. Create Sale Items in parallel
-const itemPromises = items.map(item => DynamicTableService.createRecord(saleItemsTableId, { ... }));
-await Promise.all(itemPromises);
-
-return saleId;
-```
-
-Não usa transação backend — assume que items órfãos são aceitáveis caso o array falhe parcialmente. Aceito (rare edge case).
+**Criar venda** não passa por aqui: `useSalesCreateForm` chama `salesService.createSale` (`POST /api/sales`), que grava venda, itens e finalização numa transação só. `toSaleItemPayload` continua neste arquivo como mapper puro.
 
 **Quando usar `FinanceService` vs `DynamicTableService`:**
 
@@ -356,7 +339,7 @@ Hooks têm overhead de Rules of Hooks + re-renders. Para chamadas one-shot (cria
 
 ```typescript
 // ✅ Em event handler:
-await FinanceService.createSaleWithItems(...);
+await FinanceService.fetchChartData(...);
 
 // ❌ Não faz sentido hookificar:
 // const { create } = useCreateSaleHook(...); // overhead sem ganho
@@ -481,7 +464,6 @@ Critério: deve ser útil **fora da Finance**. Exemplo: se `periodFilters` for �
 ## 8. Known Limitations & Tech Debt
 
 - **`useFinanceData` heurística por substring** (`despesa`, `venda`) — falha para presets em outros idiomas. Aceito (presets atuais cobrem pt-BR + en com `internalName`).
-- **`FinanceService.createSaleWithItems` não tem rollback** — Se 1 item falha, os outros já criados ficam órfãos. Documentado. Em produção a probabilidade é baixa (mesma transação HTTP); aceito.
 - **`formatBRL` hardcoded pt-BR/BRL** — Documentado como limitação intencional. Não usar em componentes React (use `useFormatCurrency`).
 - **`kpiHelpers.ts:KPI_GROUPS_BY_PROCESSOR` hardcoded** — Adicionar processor novo exige edit aqui + backend. Possível futura migração para backend metadata.
 - **`NoDataCard` é Finance-specific** — Já documentado em §6. Pode ser promovido se necessário.
@@ -495,7 +477,7 @@ Critério: deve ser útil **fora da Finance**. Exemplo: se `periodFilters` for �
 - **Hub:** [README.md](./README.md) — overview do Finance
 - **Sibling spokes:** [SALES.md](./SALES.md) · [EXPENSES.md](./EXPENSES.md)
 - **Skill:** [`frontend-architecture-standard`](../../../../../.claude/skills/frontend-architecture-standard) — Flat Service Architecture (canonical: `FinanceService`)
-- **Canonical types source:** `../../../components/shared/dynamic-tables.client.ts`
+- **Canonical types source:** `../../components/shared/dynamic-tables.client.ts`
 - **Dashboard shared (more general):** `features/dashboard/shared/` — utilities used by ALL category-views
 - **Service layer reference:** `lib/services/dynamic-table.service.ts` — backbone usado por `FinanceService`
 

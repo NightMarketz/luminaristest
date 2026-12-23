@@ -1,6 +1,7 @@
 import React from 'react';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { fetchAllRows } from '../../../../lib/dynamicTableFetch';
+import { useLatestCallback, useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
 
 export interface IDynamicTableData {
   id: string;
@@ -35,34 +36,59 @@ export function useTableData(tableId: string): {
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
 
-  const fetchAll = React.useCallback(async () => {
+  // Só o último pedido grava: a tabela anterior, respondendo depois, é descartada.
+  const begin = useLatestRequest();
+
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const load = React.useCallback((): Promise<void> => {
+    const isCurrent = begin();
     // Guard: skip fetch when tableId is missing or empty.
     if (!tableId || typeof tableId !== 'string' || tableId.trim().length === 0) {
-      setTable(null);
-      setRecords([]);
-      setError(null);
-      setIsLoading(false);
-      return;
+      return Promise.resolve().then(() => {
+        if (!isCurrent()) return;
+        setTable(null);
+        setRecords([]);
+        setError(null);
+        setIsLoading(false);
+      });
     }
 
+    return Promise.resolve(DynamicTableService.getTableById(tableId) as unknown as Promise<{ data: IDynamicTable }>)
+      .then((resTable) => {
+        if (!isCurrent()) return [];
+        setTable(resTable.data);
+
+        // Pull every page via the shared loop (lib/dynamicTableFetch) — the
+        // dynamic-tables API caps at 200 and defaults to 50, so without paginating
+        // lists/tables silently truncate. Single source, shared with crmFetch.
+        return fetchAllRows(tableId);
+      })
+      .then((rows) => { if (isCurrent()) setRecords(rows); })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setError(e instanceof Error ? e.message : 'Unexpected error');
+      })
+      .finally(() => {
+        if (isCurrent()) setIsLoading(false);
+      });
+  }, [begin, tableId]);
+
+  // Recarga pedida de fora (refetch): mostra "carregando" e limpa o erro antes de buscar.
+  const fetchAll = useLatestCallback((): Promise<void> => {
     setIsLoading(true);
     setError(null);
-    try {
-      const resTable = await DynamicTableService.getTableById(tableId) as unknown as { data: IDynamicTable };
-      setTable(resTable.data);
+    return load();
+  });
 
-      // Pull every page via the shared loop (lib/dynamicTableFetch) — the
-      // dynamic-tables API caps at 200 and defaults to 50, so without paginating
-      // lists/tables silently truncate. Single source, shared with crmFetch.
-      setRecords(await fetchAllRows(tableId));
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unexpected error');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [tableId]);
+  // Outra tabela: volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenLoader, setSeenLoader] = React.useState({ load });
+  if (seenLoader.load !== load) {
+    setSeenLoader({ load });
+    setIsLoading(true);
+    setError(null);
+  }
 
-  React.useEffect(() => { fetchAll(); }, [fetchAll]);
+  React.useEffect(() => { void load(); }, [load]);
 
   return { table, records, isLoading, error, refetch: fetchAll };
 }

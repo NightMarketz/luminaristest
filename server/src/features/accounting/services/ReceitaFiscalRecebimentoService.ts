@@ -28,7 +28,8 @@ export interface RecebimentoDaVenda {
  * (a linha do recebimento). Nunca "mesma tx": uma falha entre os dois deixa a liquidação no razão sem recebimento, e a
  * passada `reconcileReceitaFiscalRecebimentos` (job de reconcile e backfill sob demanda) regrava — idempotente pela
  * @@unique (PJ, unidade, venda, origem). O estorno segue o mesmo par: commit 1 = reversal do `sale.settled`; commit 2 =
- * `estornar`.
+ * `estornar`. A anulação também (#1680, A2): commit 1 = `sale.returned`; commit 2 = `anularNaoLiquidado`; o reconcile
+ * anula depois se a ponte falhou (teste: vendaPagaDevolucao.integration.test.ts › "ponte da anulação falhou").
  */
 export class ReceitaFiscalRecebimentoService {
   constructor(
@@ -61,6 +62,16 @@ export class ReceitaFiscalRecebimentoService {
   /** Item 5 — o estorno do `sale.settled` (cancelamento da venda paga) marca o recebimento REVERTED, com o dia. */
   async estornar(scope: AccountingScope, saleId: string, diaEstorno: string): Promise<number> {
     return this.repo.markReverted(scope, saleId, diaEstorno);
+  }
+
+  /**
+   * #1680 (A2; decisão do dono 17/12/2026, "Anular o recebimento") — devolução de venda paga ANTES do crédito da
+   * adquirente (cartão D+N): o dinheiro não entrou, então o recebimento é anulado e não vira receita de caixa nem DAS em
+   * mês nenhum. Recebimento já liquidado (dia ≤ devolução) segue o caminho do item 14 (dedução no mês da devolução).
+   * Idempotente: só ACTIVE muda; a linha anulada continua ocupando a @@unique, então o reconcile não a regrava.
+   */
+  async anularNaoLiquidado(scope: AccountingScope, saleId: string, diaDevolucao: string): Promise<number> {
+    return this.repo.markAnnulled(scope, saleId, diaDevolucao);
   }
 
   async registrado(scope: AccountingScope, saleId: string): Promise<boolean> {

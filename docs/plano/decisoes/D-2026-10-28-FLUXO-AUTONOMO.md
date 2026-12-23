@@ -4,10 +4,13 @@ tipo: "decisao"
 dominio: "processo"
 titulo: "Fluxo autônomo: 'executa' por BRIEF inteiro, merge por classe de risco (verde automático, vermelho em lote do dono), revisor-independente só no vermelho e uma sessão maestro diária"
 estado: "decided"
+estado_detalhe: "Revogada em parte: a resposta 2 (merge por classe, lote diário do dono) e a parte da cláusula sobre a maestro não mergear vermelho; a maestro continua sem fazer deploy (é do Engenheiro DevOps); regra vigente em CLAUDE.md (seção PR, merge e deploy)"
 autorizacao: "dono, chat, 2026-10-28: \"Grande parte das minhas tarefas … eu só tenho selecionado o que é recomendado e pedido para continuar … para que as tarefas … fossem de fato concluídas comitadas e mergeadas sem a minha supervisão tão direta.\" Respostas por AskUserQuestion no mesmo turno"
 atualizado: "2026-12-03"
 ---
 # D-2026-10-28-FLUXO-AUTONOMO
+
+> Revogada em parte: a resposta 2 (merge por classe, lote diário do dono) e a parte da cláusula sobre a maestro não mergear vermelho; a maestro continua sem fazer deploy (é do Engenheiro DevOps); regra vigente em CLAUDE.md (seção PR, merge e deploy)
 
 **Estado:** `decided`.
 

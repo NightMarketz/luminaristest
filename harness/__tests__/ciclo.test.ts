@@ -4,7 +4,7 @@ import { lerSpec } from '../engine/no.ts';
 import { hashDoManifestoDeRelease } from '../schemas/manifesto-release.ts';
 import { hashDoManifesto } from '../schemas/manifesto.ts';
 import { SPEC } from './ambiente-falso.ts';
-import { CABECA, DESPACHO, LACUNA, mundo } from './apoio.ts';
+import { CABECA, DESPACHO, E2E, LACUNA, mundo } from './apoio.ts';
 import { escrever } from './pastas.ts';
 
 const TAG = 'release-20261203-1500';
@@ -27,7 +27,7 @@ for (const id of ['DEMO', LACUNA]) {
     await passo('MERGE_QUEUE', 'revisao_pass', m.envelope({ papel: 'revisor-independente', head_sha: CABECA }));
     m.gh.estado = 'MERGED';
     await passo('E2E_LOCAL', 'merge_observado');
-    await passo('EVIDENCE_READY', 'e2e_ok', m.envelope({ gates_locais: [{ nome: 'e2e', exit: 0 }] }));
+    await passo('EVIDENCE_READY', 'e2e_ok', m.envelope(E2E));
 
     const manifesto = {
       versao: 1, task_id: id, spec_id: SPEC, spec_hash: lerSpec(m.amb.repo, SPEC)?.hash as string, pr: 7,
@@ -54,6 +54,6 @@ for (const id of ['DEMO', LACUNA]) {
     assert.ok(m.gh.chamadas.every((a) => a[0] === 'pr' && ['view', 'checks', 'diff'].includes(a[1] ?? '')), 'o motor só lê o gh');
     const tomar = `tomar ${id} --ferramenta t3 --rotina maestro --sessao s1`;
     assert.deepEqual(m.caixa.chamadas.filter((c) => !c.startsWith('pulso')), id === 'DEMO' ? []
-      : [`show ${id}`, tomar, tomar, `set ${id} --estado em-pr --destino PR #7 --pr 7`]);
+      : [`show ${id}`, `show ${id}`, tomar, tomar, `set ${id} --estado em-pr --destino PR #7 --pr 7`, `show ${id}`]);
   });
 }

@@ -4,7 +4,11 @@
  * fotografia → adaptador) devolvem o mesmo valor E a mesma fonte em todas as chaves, nas datas de borda (véspera e
  * dia de cada vigência) e no fim de cada mês de 2025–2027. Só com este teste verde as tabelas TS saíram.
  */
+import fs from 'fs';
+import path from 'path';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
+import { LEGAL_PARAMS_SEED_FILE_LC239_ACRESCIMO } from '@test/helpers/legalParams';
+import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { linhaVigente, tabelaApuracaoDe, type AtividadePresuncao, type ChaveParametro } from '@/features/accounting/models/taxAssessmentParams';
 import { parametroPisCofinsVigente, tabelaPisCofinsDe, type ModalidadePisCofins, type TributoPisCofins } from '@/features/accounting/models/pisCofinsParams';
@@ -25,6 +29,9 @@ const ANTIGA_APURACAO: Antiga[] = [
   { chave: 'COMPENSACAO_TETO', valor: 3000, fonte: 'IN RFB 1.700/2017 art. 64', vigenteDesde: IN_1700 },
   { chave: 'LC224_ACRESCIMO_IRPJ', valor: 1000, fonte: 'IN RFB 2.305/2025 art. 14 e art. 3º I (IRPJ desde 01/01/2026)', vigenteDesde: '2026-01-01' },
   { chave: 'LC224_ACRESCIMO_CSLL', valor: 1000, fonte: 'IN RFB 2.305/2025 art. 14 e art. 3º II (CSLL desde 01/04/2026)', vigenteDesde: '2026-04-01' },
+  // LC 239/2026: nasceram no banco (migração 20261223120000), nunca na tabela em código; entram aqui para a paridade por data seguir exata.
+  { chave: 'LC224_ACRESCIMO_IRPJ', valor: 2000, fonte: 'LC 224/2025 art. 4º § 4º VII (redação da LC 239/2026 art. 4º); LC 239/2026 art. 15 II (IRPJ desde 01/01/2027)', vigenteDesde: '2027-01-01' },
+  { chave: 'LC224_ACRESCIMO_CSLL', valor: 2000, fonte: 'LC 224/2025 art. 4º § 4º VII (redação da LC 239/2026 art. 4º); LC 239/2026 art. 15 I (CSLL desde 01/03/2027)', vigenteDesde: '2027-03-01' },
   { chave: 'LC224_LIMITE_TRIMESTRE_CENTS', valor: 125_000_000, fonte: 'IN RFB 2.305/2025 art. 15 § 2º (redação da IN 2.306/2026)', vigenteDesde: '2026-01-01' },
   { chave: 'PRESUNCAO_IRPJ_REDUZIDA', valor: 1600, fonte: 'IN RFB 1.700/2017 art. 33 § 7º e art. 215 § 10; Lei 9.250/1995 art. 40', vigenteDesde: LEI_9250 },
   { chave: 'RECEITA_LIMITE_REDUZIDA_ANO_CENTS', valor: 12_000_000, fonte: 'IN RFB 1.700/2017 art. 33 § 7º e art. 215 § 10; Lei 9.250/1995 art. 40 (R$ 120.000,00 no ano)', vigenteDesde: LEI_9250 },
@@ -89,6 +96,27 @@ describe('BE-INCR-LEGAL-PARAMS item 6 — paridade tabela em código × banco', 
     // EFICIENCIA-FISCAL PR-5 item 26: as 2 linhas HOSPITALAR (8 %/12 %) também nasceram no banco, sem par na tabela antiga.
     expect(t.linhas.filter((l) => !l.chave.startsWith('PRESUMIDO_TETO_') && l.atividade !== 'HOSPITALAR')).toHaveLength(ANTIGA_APURACAO.length);
     expect(t.linhas.filter((l) => l.atividade === 'HOSPITALAR').map((l) => [l.chave, l.valor])).toEqual([['PRESUNCAO_IRPJ', 800], ['PRESUNCAO_CSLL', 1200]]);
+  });
+
+  it('LC 239/2026: a migração carrega a semente, entra em banco que já tem as linhas de 10% sem tocá-las e, rodada de novo, não muda nada', async () => {
+    const norm = (s: string) => s.replace(/\r\n/g, '\n');
+    const mig = norm(fs.readFileSync(path.resolve(__dirname, '../../../../prisma/migrations/20261223120000_legal_parameters_lc239_acrescimo/migration.sql'), 'utf8'));
+    expect(mig).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_LC239_ACRESCIMO, 'utf8')).trimEnd());
+    const comandos = mig.split('\n').filter((l) => l !== '' && !l.startsWith('--'));
+    expect(comandos).toHaveLength(2);
+    expect(comandos.every((l) => l.startsWith('INSERT OR IGNORE INTO "legal_parameters"'))).toBe(true);
+    const ids = ['lp-lc239-acrescimo-csll', 'lp-lc239-acrescimo-irpj'];
+    const outras = () => prisma.legalParameter.findMany({ where: { id: { notIn: ids } }, orderBy: { id: 'asc' } });
+    const novas = () => prisma.legalParameter.findMany({ where: { id: { in: ids } }, orderBy: { id: 'asc' } });
+    await prisma.legalParameter.deleteMany({ where: { id: { in: ids } } }); // o banco de antes desta migração
+    const antes = await outras();
+    expect(antes.filter((l) => l.chave.startsWith('LC224_ACRESCIMO_')).map((l) => l.valorInt)).toEqual([1000, 1000]);
+    for (const sql of comandos) expect(await prisma.$executeRawUnsafe(sql)).toBe(1);
+    const gravadas = await novas();
+    expect(gravadas.map((l) => [l.id, l.valorInt, l.vigenteDesde])).toEqual([[ids[0], 2000, '2027-03-01'], [ids[1], 2000, '2027-01-01']]);
+    for (const sql of comandos) expect(await prisma.$executeRawUnsafe(sql)).toBe(0);
+    expect(await novas()).toEqual(gravadas);
+    expect(await outras()).toEqual(antes);
   });
 
   it('CSLL_ALIQUOTA: indicadores 1 e 4 com mesmo valor e fonte em toda data apurável; indicador ausente segue ausente', async () => {

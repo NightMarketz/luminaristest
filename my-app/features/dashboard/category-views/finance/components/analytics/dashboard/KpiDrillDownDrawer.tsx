@@ -4,6 +4,7 @@ import { useDrillDownData } from '../../../hooks/analytics/useDrillDownData';
 import { useTableRelationLookups } from '../../../../../shared/hooks/useTableRelationLookups';
 import TableView from './TableView';
 import type { IDynamicTableData } from '../../../../../components/shared/dynamic-tables.client';
+import { useTranslation } from 'next-i18next';
 
 interface KpiDrillDownDrawerProps {
     isOpen: boolean;
@@ -14,6 +15,7 @@ interface KpiDrillDownDrawerProps {
 }
 
 export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds, kpiName }: KpiDrillDownDrawerProps) {
+    const { t } = useTranslation(['finance_view']);
     const [page, setPage] = useState(1);
     const limit = 25; // Use 25 to closely match generic table pagination
 
@@ -53,15 +55,15 @@ export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds
                         </div>
                         <div>
                             <h2 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-                                Registros Brutos (Drill-Down)
+                                {t('analytics.drill_down.title', 'Registros Brutos (Drill-Down)')}
                             </h2>
                             <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
-                                <span>{kpiName || 'Composição do KPI'}</span>
+                                <span>{kpiName || t('analytics.drill_down.composition', 'Composição do KPI')}</span>
                                 {pagination && (
                                     <>
                                         <span className="w-1 h-1 rounded-full bg-gray-300 dark:bg-neutral-700" />
                                         <span className="text-indigo-600 dark:text-indigo-400 font-bold">
-                                            {pagination.totalRecords} encontrados
+                                            {t('analytics.drill_down.found', { count: pagination.totalRecords, defaultValue: '{{count}} encontrados' })}
                                         </span>
                                     </>
                                 )}
@@ -71,7 +73,7 @@ export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds
                     <button
                         onClick={onClose}
                         className="p-2.5 rounded-xl hover:bg-gray-200 dark:hover:bg-neutral-800 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
-                        title="Fechar painel"
+                        title={t('analytics.drill_down.close_panel', 'Fechar painel')}
                     >
                         <MdClose size={24} />
                     </button>
@@ -82,19 +84,19 @@ export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds
                     {loading && data.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full space-y-4">
                             <div className="w-8 h-8 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
-                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Carregando dados da tabela...</p>
+                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{t('analytics.drill_down.loading', 'Carregando dados da tabela...')}</p>
                         </div>
                     ) : error ? (
                         <div className="flex flex-col items-center justify-center h-full">
                             <div className="bg-red-50 dark:bg-red-900/20 p-6 rounded-2xl max-w-md text-center border border-red-100 dark:border-red-900/30">
                                 <MdClose className="w-10 h-10 text-red-500 mx-auto mb-3" />
-                                <h3 className="text-sm font-bold text-red-700 dark:text-red-400 mb-1">Erro de Comunicação</h3>
+                                <h3 className="text-sm font-bold text-red-700 dark:text-red-400 mb-1">{t('analytics.drill_down.communication_error', 'Erro de Comunicação')}</h3>
                                 <p className="text-sm text-red-600 dark:text-red-300">{error}</p>
                             </div>
                         </div>
                     ) : schemaFields.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full">
-                            <p className="text-sm text-gray-500 dark:text-gray-400">O Schema da tabela não pôde ser carregado.</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">{t('analytics.drill_down.schema_error', 'O Schema da tabela não pôde ser carregado.')}</p>
                         </div>
                     ) : (
                         <div className="h-full flex flex-col">
@@ -109,7 +111,7 @@ export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds
                             {pagination && pagination.totalPages > 1 && (
                                 <div className="mt-4 pt-4 border-t border-gray-100 dark:border-neutral-800 flex items-center justify-between">
                                     <span className="text-xs text-gray-500 font-medium">
-                                        Página {pagination.page} de {pagination.totalPages}
+                                        {t('analytics.drill_down.page_of', { page: pagination.page, total: pagination.totalPages, defaultValue: 'Página {{page}} de {{total}}' })}
                                     </span>
                                     <div className="flex gap-2">
                                         <button
@@ -117,14 +119,14 @@ export default function KpiDrillDownDrawer({ isOpen, onClose, tableId, recordIds
                                             disabled={page === 1}
                                             className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors ${page === 1 ? 'text-gray-400 bg-gray-100 dark:bg-neutral-900/50 cursor-not-allowed' : 'text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 shadow-sm dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-700'}`}
                                         >
-                                            Página Anterior
+                                            {t('analytics.drill_down.previous_page', 'Página Anterior')}
                                         </button>
                                         <button
                                             onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))}
                                             disabled={page === pagination.totalPages}
                                             className={`px-4 py-2 rounded-lg text-xs font-bold transition-colors ${page === pagination.totalPages ? 'text-gray-400 bg-gray-100 dark:bg-neutral-900/50 cursor-not-allowed' : 'text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 shadow-sm dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-700'}`}
                                         >
-                                            Próxima Página
+                                            {t('analytics.drill_down.next_page', 'Próxima Página')}
                                         </button>
                                     </div>
                                 </div>

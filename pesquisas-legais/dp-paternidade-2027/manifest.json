@@ -1,0 +1,25 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "L15371",
+      "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15371.htm",
+      "url_final": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/l15371.htm",
+      "orgao": "Presidência - legislação federal",
+      "baixado_em": "2026-12-16T22:09:37-03:00",
+      "sha256": "ef3cc1b3beb590fe0c63baefa60cb37825542ff925ae9f72a19f8dcbca9ab140",
+      "arquivo": "docs/D01_l15371-htm.html",
+      "texto": "docs/D01_l15371-htm.txt",
+      "bytes": 70592,
+      "sha256_texto": "e46d4b4f1af77a54062e052cc0b577290cfb4acbcb0949a40a750d267b249d29",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "importado_de_arquivo": true
+    }
+  ],
+  "buscas": [],
+  "slug": "dp-paternidade-2027",
+  "pergunta": "Duração, acréscimo, estabilidade e vigência da licença-paternidade na Lei 15.371/2026",
+  "criado": "2026-12-16T22:09:37-03:00"
+}

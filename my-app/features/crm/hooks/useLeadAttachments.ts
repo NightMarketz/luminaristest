@@ -24,31 +24,48 @@ export function useLeadAttachments(leadId: string): LeadAttachmentsState {
 
   const begin = useLatestRequest();
 
-  const reload = useCallback(async () => {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const load = useCallback((): Promise<void> => {
     const isCurrent = begin();
     if (!leadId) {
-      setAttachments([]);
-      setLoading(false);
-      return;
+      return Promise.resolve().then(() => {
+        setAttachments([]);
+        setLoading(false);
+      });
     }
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await CrmService.listAttachments('lead', leadId);
-      if (!isCurrent()) return;
-      setAttachments(res?.data ?? []);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setAttachments([]);
-      setError(e instanceof Error ? e.message : 'Falha ao carregar anexos');
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    return Promise.resolve(CrmService.listAttachments('lead', leadId))
+      .then((res) => {
+        if (!isCurrent()) return;
+        setAttachments(res?.data ?? []);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setAttachments([]);
+        setError(e instanceof Error ? e.message : 'Falha ao carregar anexos');
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [leadId, begin]);
 
+  // Recarga pedida de fora: mostra "carregando" e limpa o erro antes de buscar.
+  const reload = useCallback((): Promise<void> => {
+    setLoading(true);
+    setError(null);
+    return load();
+  }, [load]);
+
+  // Outra carga (novo recorte): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenLoader, setSeenLoader] = useState({ load });
+  if (seenLoader.load !== load) {
+    setSeenLoader({ load });
+    setLoading(true);
+    setError(null);
+  }
+
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    void load();
+  }, [load]);
 
   return { loading, error, attachments, reload };
 }

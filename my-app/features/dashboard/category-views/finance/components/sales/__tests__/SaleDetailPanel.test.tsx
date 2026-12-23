@@ -105,12 +105,13 @@ describe('SaleDetailPanel — ações da venda vão às rotas dedicadas (LAC-A)'
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
   });
 
-  // H2 C7 achado 21-2 (03/11): o SalesPlugin recusa com 400 qualquer troca de status de venda paga, exceto finalizar
-  // (`SalesPlugin.ts` beforeUpdate). Decisão: D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR.
-  it('gates de render: venda Finalized e PAGA não mostra Cancelar nem Devolver (a regra recusa os dois)', () => {
-    renderPanel(sale({ paymentStatus: 'Paid' }));
+  // H2 C7 achado 21-2 (03/11): o SalesPlugin recusa cancelar venda paga (D-2026-11-04-H2-21-2-VENDA-PAGA-SEM-CANCELAR).
+  // Devolver venda paga passou a ser aceito (dono, 17/12/2026, L-20261217-201606-cfda): o valor fica como crédito do cliente.
+  it('gates de render: venda Finalized e PAGA mostra Devolver, mas não Cancelar nem Pagar', () => {
+    const { onRequestReturn } = renderPanel(sale({ paymentStatus: 'Paid' }));
     expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Devolver' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Devolver' }));
+    expect(onRequestReturn).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Pagar' })).toBeNull();
   });
 

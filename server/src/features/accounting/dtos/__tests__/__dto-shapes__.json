@@ -357,6 +357,7 @@
               "EXPORT_ISS_BY_COMPETENCE",
               "EXPORT_IBS_CBS_MEMO",
               "EXPORT_ECONOMIA_FISCAL",
+              "EXPORT_RETENCOES",
               "EXPORT_REINF",
               "EXPORT_REINF_RELATORIO"
             ]
@@ -4098,7 +4099,8 @@
             "EXPORT_TAX_ASSESSMENT_MEMO",
             "EXPORT_ISS_BY_COMPETENCE",
             "EXPORT_IBS_CBS_MEMO",
-            "EXPORT_ECONOMIA_FISCAL"
+            "EXPORT_ECONOMIA_FISCAL",
+            "EXPORT_RETENCOES"
           ]
         },
         "format": {
@@ -4839,7 +4841,7 @@
       "properties": {
         "chSubstda": {
           "type": "string",
-          "pattern": "^\\d{50}$"
+          "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
         },
         "cMotivo": {
           "type": "string",
@@ -4877,7 +4879,7 @@
           "properties": {
             "id": {
               "type": "string",
-              "pattern": "^DPS\\d{42}$"
+              "pattern": "^DPS(?:[0-9]{42}|[0-9]{7}2[A-Z0-9]{12}[0-9]{22})$"
             },
             "tpAmb": {
               "anyOf": [
@@ -4928,7 +4930,7 @@
               "properties": {
                 "chSubstda": {
                   "type": "string",
-                  "pattern": "^\\d{50}$"
+                  "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
                 },
                 "cMotivo": {
                   "type": "string",
@@ -5420,7 +5422,7 @@
               "properties": {
                 "chSubstda": {
                   "type": "string",
-                  "pattern": "^\\d{50}$"
+                  "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
                 },
                 "cMotivo": {
                   "type": "string",
@@ -9953,7 +9955,7 @@
       "additionalProperties": false
     }
   },
-  "LalurDto.ts": {
+  "paises/br/LalurDto.ts": {
     "LalurProcessoSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -21358,12 +21360,61 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "documentos": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "documento": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cliente": {
+                      "type": "string"
+                    },
+                    "titulo": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "receivableId": {
+                      "type": "string"
+                    },
+                    "recebimento": {
+                      "type": "string"
+                    },
+                    "estorno": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "amountCents": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "documento",
+                    "cliente",
+                    "titulo",
+                    "receivableId",
+                    "recebimento",
+                    "estorno",
+                    "amountCents"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
               "tributo",
               "totalCents",
-              "linhas"
+              "linhas",
+              "documentos"
             ],
             "additionalProperties": false
           }
@@ -29126,7 +29177,7 @@
             },
             "chSubstituta": {
               "type": "string",
-              "pattern": "^\\d{50}$"
+              "pattern": "^(?:[0-9]{45}|[0-9]{8}2[A-Z0-9]{12}[0-9]{24})[A-Z0-9]{4}[0-9]$"
             },
             "cMotivo": {
               "type": "string",

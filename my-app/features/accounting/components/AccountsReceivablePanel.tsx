@@ -21,11 +21,15 @@ import { Modal } from '../../../components/ui/Modal';
 import { CreateReceivableModal } from './CreateReceivableModal';
 import { ChargeReceivableModal, type ChargeTarget } from './ChargeReceivableModal';
 import { ReceivableChargesDrawer } from './ReceivableChargesDrawer';
+import { SufferedWithholdingFields } from './SufferedWithholdingFields';
+import { useSufferedWithholdings } from '../hooks/useSufferedWithholdings';
 import { SubledgerFilterBar, type SubledgerFilterValue } from './SubledgerFilterBar';
 import { StandardPagination } from '../../dashboard/shared/components/StandardPagination';
 import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { resolveErrorWithCode } from '../lib/resolveError';
+import { buildWithholdings, type WithholdingRow } from '../lib/sufferedWithholding';
+import { formatCentsStr } from '../lib/taxAssessmentGrid';
 import { useAccountingT } from '../lib/useAccountingT';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
@@ -35,6 +39,70 @@ import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLates
 // dropping data past the backend max; ListReceivablesQuerySchema caps `limit` at 200
 // but `total` comes back on every page so StandardPagination has what it needs).
 const RECEIVABLES_PER_PAGE = 50;
+
+/** RETENCOES-FONTE item 27: o que os clientes retiveram no mês (data do recebimento), por imposto e com cada comprovante. */
+export function SufferedWithholdingSummary({ unitId }: { unitId: string }) {
+  const { t } = useAccountingT();
+  const [month, setMonth] = useState(() => scopeToday().slice(0, 7));
+  const { totals, error } = useSufferedWithholdings(unitId, month, t('contasAReceber.withheldSummary.error', 'Erro ao carregar os impostos retidos.'));
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-neutral-800 bg-neutral-900/50 p-4" aria-label={t('contasAReceber.withheldSummary.title', 'Impostos retidos pelos clientes')}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-neutral-200">{t('contasAReceber.withheldSummary.title', 'Impostos retidos pelos clientes')}</h3>
+          <p className="text-xs text-neutral-500">{t('contasAReceber.withheldSummary.subtitle', 'Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.')}</p>
+        </div>
+        <input
+          type="month"
+          aria-label={t('contasAReceber.withheldSummary.month', 'Mês')}
+          value={month}
+          onChange={(e) => setMonth(e.target.value)}
+          className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:border-emerald-500 focus:outline-none"
+        />
+      </div>
+      {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+      {!error && month && !totals && <p className="text-sm text-neutral-500">{t('contasAReceber.withheldSummary.loading', 'Carregando…')}</p>}
+      {totals?.length === 0 && <p className="text-sm text-neutral-500">{t('contasAReceber.withheldSummary.empty', 'Nenhum imposto retido neste mês.')}</p>}
+      {totals?.map((s) => (
+        <details key={s.tributo} className="rounded-xl border border-neutral-800 px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-neutral-200">
+            <span className="font-medium">{s.tributo}</span>
+            <span className="ml-3 tabular-nums">{formatCentsStr(s.totalCents)}</span>
+            <span className="ml-3 text-xs text-neutral-500">{t('contasAReceber.withheldSummary.count', 'Lançamentos: {{total}}', { total: s.linhas })}</span>
+          </summary>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-xs text-neutral-300">
+              <thead>
+                <tr className="text-left text-neutral-500">
+                  <th className="py-1 pr-3 font-medium">{t('contasAReceber.withheldSummary.received', 'Recebido em')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('contasAReceber.withheldSummary.customer', 'Cliente')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('contasAReceber.withheldSummary.invoice', 'Título')}</th>
+                  <th className="py-1 pr-3 font-medium">{t('contasAReceber.withheldSummary.document', 'Comprovante')}</th>
+                  <th className="py-1 text-right font-medium">{t('contasAReceber.withheldSummary.amount', 'Retido')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.documentos.map((d, i) => (
+                  <tr key={`${d.receivableId}-${i}`} className="border-t border-neutral-800">
+                    <td className="py-1 pr-3">
+                      {formatDate(d.recebimento)}
+                      {d.estorno && <span className="block text-red-300">{t('contasAReceber.withheldSummary.reversed', 'Estornado em')} {formatDate(d.estorno)}</span>}
+                    </td>
+                    <td className="py-1 pr-3">{d.cliente || '—'}</td>
+                    <td className="py-1 pr-3">{d.titulo ?? '—'}</td>
+                    <td className="py-1 pr-3">{d.documento ?? '—'}</td>
+                    <td className="py-1 text-right tabular-nums">{formatCentsStr(d.amountCents)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      ))}
+    </section>
+  );
+}
 
 
 // ── status badge ─────────────────────────────────────────────────────────────
@@ -297,6 +365,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   // create modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isWithheldOpen, setIsWithheldOpen] = useState(false);
   const [revenueAccounts, setRevenueAccounts] = useState<Account[]>([]);
   const [counterparties, setCounterparties] = useState<Counterparty[]>([]);
 
@@ -304,6 +373,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   const [action, setAction] = useState<ActionState>(null);
   const [actionDate, setActionDate] = useState<string>(scopeToday);
   const [method, setMethod] = useState<ReceiptMethod>('Pix');
+  const [withheld, setWithheld] = useState<WithholdingRow[]>([]);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -324,13 +394,11 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   const beginReceivables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
-  const fetchReceivables = useCallback(async () => {
-    if (!unitId) return;
+  const fetchReceivables = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginReceivables();
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountsReceivableService.listReceivables({
+    return accountsReceivableService
+      .listReceivables({
         unitId,
         page,
         limit: RECEIVABLES_PER_PAGE,
@@ -339,41 +407,59 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         dueTo: filters.dueTo,
         q: filters.q,
         overdue: filters.overdue,
+      })
+      .then((result) => {
+        if (!isCurrent()) return;
+        setReceivables(result.receivables);
+        setTotal(result.total);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setReceivables(result.receivables);
-      setTotal(result.total);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, tRef, filters, page, beginReceivables]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; filters: typeof filters; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.filters !== filters || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, filters, page });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchReceivables();
   }, [fetchReceivables]);
-  const refetchReceivables = useLatestCallback(fetchReceivables);
+  const refetchReceivables = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchReceivables();
+  });
 
   const beginCounterparties = useLatestRequest();
   // Customers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
-  const fetchCounterparties = useCallback(async () => {
+  const fetchCounterparties = useCallback(() => {
     if (!unitId) return;
     const isCurrent = beginCounterparties();
-    try {
-      const list = await counterpartiesService.listCounterparties({ unitId, type: 'CUSTOMER' });
-      if (!isCurrent()) return;
-      setCounterparties(list);
-    } catch {
-      if (!isCurrent()) return;
-      setCounterparties([]);
-    }
+    counterpartiesService
+      .listCounterparties({ unitId, type: 'CUSTOMER' })
+      .then((list) => {
+        if (isCurrent()) setCounterparties(list);
+      })
+      .catch(() => {
+        if (isCurrent()) setCounterparties([]);
+      });
   }, [unitId, beginCounterparties]);
 
   useEffect(() => {
-    void fetchCounterparties();
+    fetchCounterparties();
   }, [fetchCounterparties]);
 
   // Item 20: lida uma vez por montagem do painel. O BE continua sendo a autoridade (409 do item 15).
@@ -432,6 +518,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
   function openAction(next: ActionState) {
     setActionDate(scopeToday());
     setMethod('Pix');
+    setWithheld([]);
     setReason('');
     setActionError(null);
     setActionPeriodError(false);
@@ -447,21 +534,33 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
     setActionLiveCharge(false);
   }
 
+  // Vazio ⇒ caixa = saldo inteiro, como antes.
+  const received = buildWithholdings(withheld, action?.type === 'receive' ? action.receivable.remainingCents : 0);
+
   // ── run the selected action ──────────────────────────────────────────────────
   async function runAction() {
     if (!action) return;
+    if (action.type === 'receive' && received.error) {
+      setActionPeriodError(false);
+      setActionError(
+        received.error === 'withholdingExceeds'
+          ? t('contasAReceber.error.withholdingExceeds', 'O imposto retido precisa ser menor que o saldo da conta.')
+          : t('contasAReceber.error.withholdingIncomplete', 'Informe o valor e o número do comprovante de cada imposto retido.'),
+      );
+      return;
+    }
     setBusy(true);
     setActionError(null);
     setActionPeriodError(false);
     setActionLiveCharge(false);
     try {
       if (action.type === 'receive') {
-        const remaining = action.receivable.remainingCents;
         await accountsReceivableService.registerReceipt(action.receivable.id, {
           unitId,
           method,
           receivedAt: actionDate,
-          amountCents: remaining,
+          amountCents: received.cashCents,
+          ...(received.withholdings.length > 0 ? { withholdings: received.withholdings } : {}),
         });
       } else if (action.type === 'cancelReceivable') {
         await accountsReceivableService.cancelReceivable(action.receivable.id, {
@@ -485,6 +584,10 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
       if (code === 'receivable_has_live_charge') {
         setActionLiveCharge(true);
         setActionError(t('contasAReceber.error.liveCharge', 'Cancele a cobrança do título antes.'));
+      } else if (code === 'CONTA_RETENCAO_NAO_CONFIGURADA') {
+        setActionError(t('contasAReceber.error.withholdingAccount', 'Escolha as contas de retenções a conciliar no Perfil fiscal antes de registrar o imposto retido.'));
+      } else if (code === 'RETENCAO_SEM_PARAMETRO_VIGENTE') {
+        setActionError(t('contasAReceber.error.withholdingNotInForce', 'Um dos impostos informados não tem retenção em vigor na data do recebimento. Confira a data e o comprovante.'));
       } else {
         setActionError(message);
       }
@@ -526,15 +629,27 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
       {/* Header row: title + new button */}
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-neutral-200">{t('contasAReceber.heading', 'Contas a Receber')}</h2>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:bg-emerald-700"
-        >
-          <FiPlusCircle size={16} />
-          {t('contasAReceber.newReceivable', 'Nova Conta')}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-expanded={isWithheldOpen}
+            onClick={() => setIsWithheldOpen((o) => !o)}
+            className="inline-flex items-center gap-2 rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-200 transition-colors hover:bg-neutral-800"
+          >
+            <FiList size={16} />
+            {t('contasAReceber.withheldSummary.open', 'Impostos retidos')}
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 active:bg-emerald-700"
+          >
+            <FiPlusCircle size={16} />
+            {t('contasAReceber.newReceivable', 'Nova Conta')}
+          </button>
+        </div>
       </div>
+      {isWithheldOpen && <SufferedWithholdingSummary unitId={unitId} />}
 
       {/* Filters (BE-INCR-SUBLEDGER-FILTERS / C4) */}
       <SubledgerFilterBar
@@ -707,6 +822,10 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
             </div>
           )}
 
+          {isReceive && (
+            <SufferedWithholdingFields rows={withheld} onChange={setWithheld} totalCents={received.totalCents} cashCents={received.cashCents} />
+          )}
+
           {/* Date */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold uppercase tracking-widest text-neutral-400">{dateLabel}</label>
@@ -737,7 +856,9 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
           {/* Contextual note */}
           {isReceive && (
             <p className="text-neutral-400">
-              {t('contasAReceber.actionModal.receiveNote', 'Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')}
+              {received.totalCents > 0
+                ? t('contasAReceber.actionModal.receiveNoteWithheld', 'Será lançado D Banco pelo valor líquido e D Retenções a conciliar pelo imposto retido / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')
+                : t('contasAReceber.actionModal.receiveNote', 'Será lançado D Banco / C Clientes pelo saldo integral. Recebimento parcial não é suportado.')}
             </p>
           )}
           {action?.type === 'cancelReceivable' && (

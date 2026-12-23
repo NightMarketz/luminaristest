@@ -105,6 +105,12 @@ export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
       action: z.enum(['CREATE', 'UPDATE', 'DELETE']),
       tableId: z.string(),
       data: z.record(z.string(), z.unknown()),
+      /**
+       * Só no `UPDATE` (do teammate ou do chat): o valor que cada campo de `data` tinha quando a proposta nasceu (ausente → `null`).
+       * Confirmar compara com a linha atual dentro da tx e recusa (409) se um desses campos mudou. Proposta sem `before`
+       * (gravada antes da guarda, sem `payload`) confirma como antes: não há referência para comparar.
+       */
+      before: z.record(z.string(), z.unknown()).optional(),
     })
     .strict(),
   z
@@ -135,6 +141,25 @@ export const ProposalPayloadSchema = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
+/** PR-7 item 31: `GET /proposals?status=` — sem status, a caixa mostra as pendentes. */
+export const ProposalListQuerySchema = z
+  .object({ status: z.enum(['PENDING', 'EXECUTED', 'REJECTED', 'EXPIRED']).default('PENDING') })
+  .strict();
+
+/** PR-7 item 31: o item da caixa única (chat e teammates juntos). */
+export const ProposalReadSchema = z
+  .object({
+    id: z.string(),
+    kind: z.enum(['TABLE_ROW', 'SETTLEMENT_MATCH', 'MCP_TOOL_CALL', 'LIMITE_ATINGIDO']),
+    status: z.enum(['PENDING', 'EXECUTED', 'REJECTED', 'EXPIRED']),
+    payload: ProposalPayloadSchema,
+    teammate: z.object({ id: z.string(), name: z.string().nullable() }).strict().nullable(),
+    channelMessageId: z.string().nullable(),
+    expiresAt: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .strict();
+
 export type TeammateCreateInput = z.infer<typeof TeammateCreateSchema>;
 export type TeammateUpdateInput = z.infer<typeof TeammateUpdateSchema>;
 export type TeammateRead = z.infer<typeof TeammateReadSchema>;
@@ -145,3 +170,6 @@ export type ChannelPostInput = z.infer<typeof ChannelPostSchema>;
 export type McpServerCreateInput = z.infer<typeof McpServerCreateSchema>;
 export type TurnJob = z.infer<typeof TurnJobSchema>;
 export type ProposalPayload = z.infer<typeof ProposalPayloadSchema>;
+export type ProposalKind = ProposalPayload['kind'];
+export type ProposalListQuery = z.infer<typeof ProposalListQuerySchema>;
+export type ProposalRead = z.infer<typeof ProposalReadSchema>;

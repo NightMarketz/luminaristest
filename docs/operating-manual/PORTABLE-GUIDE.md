@@ -58,7 +58,7 @@ Vale para toda skill, agente e sessão: o modelo tende a terminar com débito qu
 1. O que é da sua tarefa você termina: caso que o pedido cobre, teste que o seu diff exige, erro que você introduziu.
    Nada disso é "follow-up".
 2. O que está fora do escopo vai, na hora, a uma fila que alguém lê e despacha (no Luminaris, `scripts/lacunas.mjs`,
-   lida pelo orquestrador), com `arquivo:linha` e evidência. Não corrija fora do escopo; também não deixe só no relatório.
+   lida pela maestro), com `arquivo:linha` e evidência. Não corrija fora do escopo; também não deixe só no relatório.
 3. Subagente sem escrita devolve as lacunas numa seção própria; quem despachou registra.
 4. A 1ª linha da entrega diz quantas lacunas foram registradas, ou 0.
 

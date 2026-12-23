@@ -223,12 +223,11 @@ hook importa `lib/services/`. Spec e forks F-VH-1..7: `docs/architecture/FE-VIEW
     `error U10-view-via-hook: pages/index.tsx → lib/services/accountingKit.service.ts`;
   - contraprova: o import de valor num hook novo `features/crm/usePlantioU10.ts` → exit 0 (e
     `features/accounting/hooks/useUnitKit.ts`, que já importa serviço, não tem entrada no baseline).
-- **Trava do "só encolhe" (F-VH-4 a):** `scripts/baseline-so-encolhe.mjs`, passo "Baseline da U10 só encolhe" no job
-  `frontend` do CI, logo depois do `check:arch`, em `pull_request` e `merge_group`. Compara a **contagem** de entradas
-  `U10` do baseline do checkout com a da ponta da base. Cresceu → falha, nomeando as arestas novas. Base ilegível →
-  falha, não pula. Base ainda sem a regra (o PR que a cria) → dispensa impressa. Teste:
-  `node --test scripts/baseline-so-encolhe.test.mjs`. **Só a `U10`:** `U1`–`U7` e o `server/` seguem por convenção
-  (§3) — lacuna `L-20261202-014355-7fff`.
+- **Trava do "só encolhe" (F-VH-4 a):** `scripts/baseline-so-encolhe.mjs`, passo no job `frontend` do CI, logo depois
+  do `check:arch`, em `pull_request` e `merge_group`. Compara a **contagem** de entradas do baseline do checkout com a
+  da ponta da base. Cresceu → falha, nomeando as arestas novas. Base ilegível → falha, não pula. Base ainda sem a regra
+  (o PR que a cria) → dispensa impressa. Teste: `node --test scripts/baseline-so-encolhe.test.mjs`. Nasceu só para a
+  `U10`; **desde 20/12/2026 vale para toda regra dos dois baselines, `my-app` e `server`** (§3.1).
 - **O que a trava não pega** (declarado): trocar uma aresta por outra mantendo a contagem, e mover ou renomear arquivo
   regenerando o baseline. Para os dois, o que segura continua sendo o diff do baseline no PR e o `CODEOWNERS` do
   arquivo. Comparar aresta a aresta é mais do que o F-VH-4 ratificou; fica na mesma lacuna.
@@ -312,17 +311,30 @@ o `fetchAllRows` dentro de `lib/services` (este último é item da fase 2, não 
 ## 3. Mecânica do gate
 
 - `npm run check:arch` (em `server/` e `my-app/`) — `depcruise … --ignore-known .dependency-cruiser-known-violations.json`. Exit ≠ 0 só com violação fora do baseline.
-- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR. Para a `U10` do `my-app` há trava no CI (emenda 2026-12-01, §2).
+- `npm run check:arch:baseline` — regenera o baseline. **Só ao PAGAR dívida** (o arquivo encolhe). Regenerar para engolir violação nova é burlar o gate; o diff do baseline aparece no PR. Para toda regra dos dois baselines há trava no CI (emenda 2026-12-20, §3.1; nasceu só com a `U10`, emenda 2026-12-01, §2).
 - `npm run check:dead` (knip, `--no-exit-code`) e `npm run check:dup` (jscpd, `--exit-code 0`) — CI com `continue-on-error`. Promover a bloqueante = decisão nova.
 - Prova de que o gate morde (13/10, condição que falha): controller plantado importando `PayableRepository` → `L2` exit 1; componente plantado importando `api-client` → `U1` exit 1; arquivo em `dynamicTables/services/` importando `PostingService` → `B1` exit 1. Sem o plantio: exit 0 com "35/18 known violations ignored".
 
 Números de referência em 13/10 (relatório, não meta): duplicação server 3,53% / my-app 4,29% (jscpd, sem testes e sem `*.gen.ts`); knip server 19 arquivos não usados em `src/`, my-app 24 (contratos `*.gen.ts` ignorados).
 
+### 3.1 Emenda 2026-12-20 — a trava do "só encolhe" vale para toda regra, no `my-app` e no `server`
+
+Decisão do dono (chat, 20/12/2026: "sim para as três", sobre a proposta de levar a trava, além do resumo e dos textos de teste, às regras de arquitetura). A trava do F-VH-4 cobria só a `U10` do `my-app`, e só o job `frontend` a rodava; o `server` (303 entradas) e as outras cinco regras do `my-app` seguiam por convenção. Fecha a lacuna `L-20261202-014355-7fff`.
+
+- **O que muda:** `scripts/baseline-so-encolhe.mjs` compara a contagem de **cada regra, separada**, nos dois baselines (`my-app/.dependency-cruiser-known-violations.json` e `server/.dependency-cruiser-known-violations.json`), nunca o total; uma regra não cresce às custas de outra. Passo novo no job `server-static` (`--escopo server`), ao lado do `check:arch`; o do job `frontend` passa a `--escopo my-app`.
+- **Falha:** regra cresceu (0 → N também, quando a config da base já define a regra); baseline da base ilegível; config ilegível ou sem nenhuma regra; entrada de regra que nenhuma config define.
+- **Dispensa:** só para regra que a **config da base ainda não define** (o PR que cria a regra). O nome é lido de `name: '…'` com os comentários e o conteúdo de strings fora, não por busca de texto; um nome dentro de outro (`M1` dentro de `M1a`) ou em comentário não vale.
+- **Regra renomeada ou dividida:** o nome novo só ganha a dispensa até a soma das entradas que as regras retiradas da config tinham na base; acima disso falha. Regra retirada com 0 entradas dá teto 0 (renomear uma regra zerada e plantar entrada sob o nome novo falha). **Efeito declarado:** o mesmo vale para quem retira uma regra e cria outra, sem relação com a primeira, já com mais entradas do que a retirada tinha: reprova, porque a trava não distingue renome de regra nova. A saída é criar a regra nova sem retirar outra no mesmo PR, ou sem entradas novas.
+- **Sem exceção e sem chave de dispensa**, como no F-VH-4. Emenda que alarga o alcance de uma regra e faria a contagem subir segue o que o F-VH-11 ratificou para a `U10` (dono, 02/12/2026): o PR da regra move os arquivos e nada entra no baseline.
+- **Não pega** (declarado): trocar uma aresta por outra mantendo a contagem da regra; mover ou renomear arquivo regenerando o baseline; regra nova já criada com entradas (a dispensa a aceita, e o que segura é o diff do baseline e o `CODEOWNERS`); regra renomeada sem entradas novas. Comparar aresta a aresta continua fora do ratificado.
+- **Baseline antes/depois: nenhum muda neste PR.** `server` 303 (`M1-cross-feature-via-public` 249, `M1a-no-foreign-repository` 36, `J1-job-is-entrypoint` 15, `X3-no-circular` 3); `my-app` 244 (`U10-view-via-hook` 165, `U9-cross-feature-via-public` 45, `U3-components-not-features` 18, `U8-components-no-domain-service` 11, `U7-no-circular` 4, `U2-lib-not-ui` 1).
+- **Prova de que morde:** uma entrada plantada em cada baseline → exit 1, nomeando a regra e a aresta (`U9` 45 → 46 no `my-app`, `M1` 249 → 250 no `server`); uma `M1` removida e uma `M1a` plantada no `server` (total 303 igual) → exit 1 na `M1a` 36 → 37; sem plantio → exit 0.
+
 ## 4. Exceção à regra ⛔ do CLAUDE.md raiz
 
 A regra "não monte aparato de auditoria novo — nem gate" (bancada desligada em 2026-08-09) foi levantada no checkpoint. Decisão do dono (chat, 13/10): **exceção explícita** — gate estático que lê o código (como o `tsc` e o lint de camada) é ferramenta de produtividade, não bancada de auditoria (rodada/revisor). A exceção cobre **este** gate; não reabre a bancada nem autoriza revisor/rodada nova.
 
-Idem (dono, chat, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): **um** passo a mais no job que já roda o `check:arch` do `my-app`, comparando a contagem de entradas `U10` do baseline com a da base do PR (`scripts/baseline-so-encolhe.mjs`). Cobre só a `U10`; não é rodada nem revisor, e não se estende a outra regra sem decisão nova.
+Idem (dono, chat, 2026-12-01, F-VH-4 de `docs/architecture/FE-VIEW-VIA-HOOK-brief.md`): **um** passo a mais no job que já roda o `check:arch` do `my-app`, comparando a contagem de entradas `U10` do baseline com a da base do PR (`scripts/baseline-so-encolhe.mjs`). Cobria só a `U10`; não é rodada nem revisor. Estendido a toda regra dos dois baselines, com o mesmo passo, pelo dono (chat, 20/12/2026, "sim para as três"; §3.1).
 
 ## 5. Mudar uma fronteira
 

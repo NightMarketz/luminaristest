@@ -125,7 +125,7 @@ Se o dono corrigir um item no lote do #1507, mexa só nas linhas desta tabela qu
 | Configs do `dependency-cruiser` | Só `server/.dependency-cruiser.cjs` e `my-app/.dependency-cruiser.cjs`. Não existe config na raiz | V |
 | Jobs do `ci.yml` | `changes`, `server-static`, `server-tests`, `server-coverage`, `server`, `frontend`, `docker-build`, `skill-governance`, `governance-presence`, `scripts-tests`, `zinc-guard`. Nenhum para `harness/` | V |
 | Agentes em `.claude/agents/` | 4: `classificador`, `implementador`, `planejador`, `revisor-independente` | V |
-| Healthcheck do server | `app.get('/health', …)` em `server/src/app.ts:81` | V |
+| Healthcheck do server | `app.get('/health', …)` em `server/src/app.ts:134` | V |
 | Script de deploy na VPS | Não está no repositório: há `docker-compose.yml`, os 2 `Dockerfile` e `scripts/migrate-deploy.mjs`, e nenhum script de deploy com tag e healthcheck | V (por `git ls-files`) |
 | Mutação | `server/scripts/mutation-common.mjs`, `mutation-diff.mjs` e `mutation-slices.mjs` existem | V |
 | CLI da caixa de lacunas (v10) | `set <id> --estado …`, `tomar <id> --ferramenta --rotina --sessao`, `soltar <id>`, `sincronizar`. Estados: `aberta`, `em-sessao`, `em-pr`, `resolvida`, `com-dono`, `descartada` | V |
@@ -200,7 +200,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 8. `harness/limits.json`, validado por `limites.ts`, com os valores de hoje: posse 12 h, 3 despachos, 8 sessões por
    dia, 2 rodadas, 2 vagas pesadas, 3 builders, e a fórmula do I2 (§4.6).
 9. Os scripts passam a ler o `limits.json`:
-   - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 120–122);
+   - `scripts/lacunas.mjs`: `TETO_DESPACHOS`, `PRAZO_POSSE_H`, `TETO_SESSOES_DIA` (linhas 200–202);
    - `scripts/heavy-slot.cjs`: padrão de vagas. A variável `LUMINARIS_HEAVY_SLOTS` continua vencendo.
    - Leitura com `node:fs` e `JSON.parse`, sem Zod nesses scripts. Arquivo ausente ou inválido = **falha fechada**
      (sai 1 com mensagem). Nunca volta ao valor embutido em silêncio.
@@ -251,7 +251,7 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    - Envelope de outra `attempt` ou de outro `task_id`: recusa com saída 3.
 8. Ponte com a caixa (F-HAR-6 = a): a tabela do §5, chamando `node scripts/lacunas.mjs …` por `execFile`.
    - Ordem: chama a caixa primeiro e grava o estado depois. Se a caixa recusar, o motor sai com o código dela e não
-     grava.
+     grava, salvo o 4 (teto): esse grava antes de sair a parada, o estado, a trilha e a fila (§5, linha `teto-caixa`).
    - Prova: teste com uma caixa falsa que recusa o `tomar`.
 9. Emenda do `maestro.md` (B9 b):
    - o passo que hoje decide estado passa a chamar `npx tsx harness/cli.ts transicao …`;
@@ -282,8 +282,8 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
 2. `harness/hooks/pre-tool-use.mjs`, só com módulos `node:` porque roda em qualquer worktree:
    - Edit/Write fora de `allowed_paths`, ou em caminho de segredo: sai 2 com o motivo;
    - Bash/PowerShell com comando barrado (D3): sai 2.
-   - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** o despacho do
-     motor grava o arquivo, e o hook o lê.
+   - O `allowed_paths` vem do Input Envelope da sessão (`.harness/entrada.json`). **Escolha de rotina:** a própria sessão
+     grava o arquivo com `envelope <task_id> --gravar` (§4.3), e o hook o lê. A opção `--gravar` existe hoje só na branch `integration/harness`; na `main` o comando sai 2 até a fase D entrar.
    - Prova: tabela de casos (comando → esperado) com **todo** comando barrado do D3 e um permitido por papel.
 3. Gate de escopo em `harness/gates/escopo.mjs` (D1, item 3):
    - compara `git diff --name-only <base_sha>...HEAD` com `allowed_paths` e `forbidden_paths`;
@@ -348,8 +348,9 @@ implementador **não** a executa: a fase espera por ela ou registra que ficou pe
    do server e 60% no `my-app` fora de componente só visual. Esse "só visual" é definido por glob e declarado no PR.
 8. Teste novo rodado 3 vezes (contra flaky), com semente e relógio fixos (E3).
 9. Property-based nos invariantes dos críticos: regra para invariante novo e ratchet nos antigos.
-   - A biblioteca (`fast-check` [I]) é dependência nova: entra pelo `dependency-auditor` e pelo container da D quando
-     houver Docker.
+   - A biblioteca (`fast-check` [I]) já é devDependency do `server/` (`^4.11.0`, em `server/package.json`), então não é
+     dependência nova ali. No `my-app` ela ainda não está declarada: aí entra pelo `dependency-auditor` e pelo container da
+     D quando houver Docker.
    - Sem Docker, vai ao dono como dependência nova.
 10. VCR nos adapters novos ou alterados, com injeção de falha (timeout, 5xx, resposta truncada) (A3, E3).
 11. **Handoff:** PR na integração. No PR, a tabela de cada gate com: bloqueia/aviso, baseline inicial e o comando que o
@@ -419,7 +420,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
 
 7. Ligação do builder com o motor: emendar `.claude/agents/implementador.md`, que hoje não cita nenhum dos dois
    envelopes.
-   - Começa por `.harness/entrada.json` (`envelope <task_id> --gravar`) e fica nos `allowed_paths` dele.
+   - Começa por `.harness/entrada.json` (`envelope <task_id> --gravar`, opção que existe hoje só na branch `integration/harness`; na `main` sai 2 até a fase D) e fica nos `allowed_paths` dele.
    - Com `tentativa_anterior` (item 8), continua a branch que ela cita, em vez de começar de novo.
    - Termina com o Output Envelope do item 3, com cada gate rodado em `gates_locais`.
    - Prova: uma tarefa de exemplo vai do envelope de entrada ao de saída, e o motor aceita a saída.
@@ -432,7 +433,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - Se a Fase M (PR #1518) entrar antes, usa as medições e o número de despacho dela, sem criar um segundo.
    - Prova: teste em que a 2ª tentativa recebe o gate que falhou na 1ª, e a 1ª não leva o campo.
 9. Pacote de leitura, o que o `montar.ts` (item 5) entrega. Hoje o `contexto` leva só o caminho do BRIEF
-   (`harness/engine/envelope.ts:155`).
+   (`harness/engine/envelope.ts:73`).
    - Vai no `contexto` do envelope: o BRIEF, os arquivos citados nele que existem e, na 2ª tentativa, os arquivos
      tocados na anterior.
    - **Escolha de rotina:** até 30 entradas, nessa ordem; arquivo com mais de 400 linhas entra por faixas.
@@ -525,7 +526,7 @@ portless"). Entram no mesmo PR, antes do handoff do item 6.
    - O cron fica na VPS.
 8. Telemetria mínima (H6):
    - `server/src/lib/logger.ts` grava `release` (tag ou SHA) em toda linha;
-   - `/health` (`server/src/app.ts:81`) devolve a versão.
+   - `/health` (`server/src/app.ts:134`) devolve a versão.
 9. **Handoff:** PR próprio na `main`, com revisor e aprovação do dono.
 
 ### Fase I — rotinas, orçamento e concorrência (I1–I3, B2, B5)
@@ -650,7 +651,8 @@ export const InputEnvelope = z.object({
   spec_id: z.string(),                         // caminho do BRIEF
   spec_hash: z.string().regex(/^[0-9a-f]{64}$/),
   role: z.enum(['planejador', 'implementador', 'revisor-independente', 'classificador', 'gardening',
-    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor']),
+    'migration-planner', 'integration-adapter', 'incident-triage', 'merge-resolver', 'dependency-auditor',
+    'testador-e2e']),
   model: z.string(),
   attempt: z.number().int().min(1),
   max_attempts: z.number().int().min(1),       // = limits.despachos_max
@@ -665,6 +667,16 @@ export const InputEnvelope = z.object({
 ```
 
 ### 4.4 `OutputEnvelope` (C3, F-HAR-5)
+
+Prova do `e2e_ok` (dono, chat, 2026-12-16):
+
+- **"Papel próprio".** O envelope do E2E declara `papel: testador-e2e`; o de outro papel, inclusive o do implementador,
+  é recusado com saída 3. O papel é declarado por quem escreve o envelope: barra engano, não fraude.
+- **"A última versão do PR".** O `head_sha` do envelope é obrigatório e igual à cabeça do PR (`headRefOid`) que o
+  `merge_observado` já lê e grava na tarefa; o `e2e_ok` não lê o GitHub para isso.
+  - Limite: não é o commit do merge. O que foi testado pode diferir do que entrou na `main`, por exemplo quando a base
+    andou depois do último push do PR.
+- Diff sem superfície de runtime segue valendo `nao_aplicavel`, sem envelope.
 
 ```ts
 export const OutputEnvelope = z.object({
@@ -759,7 +771,7 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 | **Concorrência** | Trava `wx` por tarefa. Duas rotinas na mesma tarefa: a segunda sai 1 sem gravar. A trava de processo morto é retomada |
 | **Uso errado** | Saída 2, com uma linha de uso |
 | **Quem pode** | `dono_libera` e `dono_cancela` exigem `--frase` não vazia, gravada na trilha com `ator: dono`. **O motor não autentica o dono:** registra a frase e quem chamou. Quem chama é a sessão que leu a resposta na fila |
-| **Contagem** | `attempt` sobe no `despacho`. `rodada_revisao` sobe no `revisao_reprova`. Sessão que morreu sem envelope consome a tentativa quando a posse vence (12 h) |
+| **Contagem** | `attempt` sobe no `despacho`. `rodada_revisao` sobe no `revisao_reprova`. Sessão que morreu sem envelope consome a tentativa quando a posse vence (12 h). **Uma parada, um ok (dono, 2026-12-17):** a lacuna tem duas contagens com o mesmo teto de 3, `attempt` no motor e as sessões na caixa, e cada uma pode estourar sozinha (a reprova com re-despacho gasta sessão sem gastar `attempt`). No limite de qualquer uma, a lacuna vai à caixa do dono e o motor para, juntos e na mesma chamada, com o motivo na trilha. Um `dono_libera` zera as duas |
 | **Recusa × limite impresso** | Todo teto **recusa** (saída 4). Nenhum só imprime aviso |
 | **Efeito colateral** | A chamada à caixa vem antes da gravação do estado. Se a caixa aceitou e a gravação falhou, repetir o evento é seguro desde que o `tomar` repetido pela mesma sessão não seja recusado [?]: conferir na fase B e, se for recusado, tratar "já é meu" como sucesso |
 | **Formato gravado** | JSON com `versao`. A trilha é JSONL que só acrescenta |
@@ -768,11 +780,12 @@ O esboço mostra a forma. A tabela do hook (fase D, item 2) é a fonte de verdad
 
 | Evento do motor | Chamada à caixa (só para `tipo: lacuna`) |
 |---|---|
-| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"` |
+| `despacho` (→ `BUILDING`) | `tomar <id> --ferramenta t3 --rotina <r> --sessao "<s>"`. Se o `tomar` sai 4 (4ª sessão), a caixa já pôs a lacuna em `com-dono`, e o motor vai a `CIRCUIT_BREAKER_TRIPPED` na mesma chamada (linha `teto-caixa`: não gasta `attempt`), grava a recusa dela no `comando` da trilha e anota a fila do dono. A chamada sai 4 do mesmo jeito, e um `despacho` repetido sai 3, nunca "repetido". O `dono_libera` leva a `PLAN_APPROVED` com `attempt` 0 |
 | `saida_lida` com PR aberto | `set <id> --estado em-pr --destino "PR #<n>" --pr <n>` |
 | `limite` (→ `CIRCUIT_BREAKER_TRIPPED`) e `NEEDS_HUMAN` | `set <id> --estado com-dono --destino "<motivo>"` |
 | `ambiguidade` (→ `BLOCKED_AMBIGUITY`) | `set <id> --estado com-dono --destino "fork: <pergunta>"` |
-| sessão terminou sem PR | `soltar <id>` |
+| `dono_libera`, e `spec_entregue` depois de `BLOCKED_AMBIGUITY` | Só se a lacuna está `com-dono` (dono, 2026-12-16). Com PR aberto: `set <id> --estado em-pr --destino "PR #<n>, reaberta pelo dono: <frase>" --pr <n>`, e o próximo `tomar` é correção. Sem PR, ou com ele fechado sem merge: `set <id> --estado aberta --destino "reaberta pelo dono: <frase>" --sem-pr`. A caixa trata essa saída de `com-dono` (para `aberta` ou `em-pr`) como o ok do dono, qualquer que tenha sido a parada, e recomeça a conta de 3 sessões (`tetoBase` = despachos até ali); antes só recomeçava se a parada fosse o teto dela. Com o PR já mergeado (dono, 2026-12-17): correção nova, `set <id> --estado aberta --destino "reaberta pelo dono, correção nova depois do PR #<n> mergeado: <frase>" --sem-pr`. Fechado ou mergeado, o PR sai da tarefa e da lacuna, e a tentativa nova publica outro. O `sincronizar` não resolve a `com-dono` que foi ao dono depois do merge: ela espera a resposta |
+| sessão terminou sem PR | `soltar <id> --ferramenta t3 --rotina <r> --sessao "<s>"`: só solta a posse dessa sessão, e a de outra rotina fica (sai 0, "não solta"). A identidade é a da última linha de `despacho` da trilha; sem ela o motor não solta nada, e a posse vence sozinha em 12 h. O `soltar <id>` sem identidade segue soltando qualquer posse, para o dono ou o maestro, a mão |
 | `assinado` (→ `DONE`) | nenhuma: o `sincronizar` já marca `resolvida` pelo merge |
 | `dono_cancela` | `set <id> --estado descartada --destino "<frase>"` |
 

@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import { createHash } from 'crypto';
 import { logger } from '../logger';
 import { toProviderError } from '../llm/OpenAiLlmProvider';
+import { reasoningEffortFor } from '../llm/openAiReasoningEffort';
 import { triggersFallback } from '../llm/LlmProvider';
 import {
   buildEnumResponseFormat,
@@ -302,6 +303,7 @@ export class OpenAIService {
             tools: tools,
             tool_choice: "auto",
             max_completion_tokens: MAX_TOKENS_AGENT,
+            ...reasoningEffortFor(model, tools),
           });
           OpenAIService.reportUsage(completion, onUsage);
           return withTruncatedMessageNotice(completion.choices[0]);

@@ -104,6 +104,8 @@ import { loadPackageValidityDays, loadSaleRevenueLines, loadSalePackageInfo, loa
 import { ledgerDays, reconcileReceitaFiscalRecebimentos, recebimentoSaleFromRow } from '../features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
 import type { PackageCreditCommand } from '../features/packages/services/PackageBalanceService';
 import { saleDayAsWritten } from '../features/accounting/models/dates';
+import { JCP_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
+import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
 import type { ProductLine } from '../features/accounting/services/bridges/saleItems';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../features/accounting/dtos/ReconcilePendingDto';
@@ -2033,6 +2035,9 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
     // is invisible to a Finalized-only pass, so its return would stay pending forever. The revenue pass
     // also covers those; idempotent (hasExistingEntry), and it runs BEFORE the returns pass.
     const revenueCandidates = withReturnedSalesPendingRevenue(classifiedFinalized, await classifySales('Returned'));
+    // #1680 (M1): a PAID sale can now be Returned. If its settlement (or recebimento) bridge failed before the return,
+    // a Finalized-only pass would never re-drive it; the paid candidates are the same Finalized + Returned set.
+    const paidCandidates = revenueCandidates.filter(({ row }) => row.data.paymentStatus === 'Paid');
 
     const crm = await reconcileCrmReceivables({
       listWonOpportunities: async () => {
@@ -2131,8 +2136,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
 
     const settlements = await reconcileSaleSettlements({
       listSettledSales: async () =>
-        classifiedFinalized
-          .filter(({ row }) => row.data.paymentStatus === 'Paid')
+        paidCandidates
           .map(({ ownerUserId, row, isAllPackage }) => ({
             ownerUserId,
             saleId: row.id,
@@ -2238,9 +2242,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
     // X14-CAIXA PR-1 (itens 3–5): recebimento de toda venda liquidada (e o estorno dela) — base do DAS no caixa.
     const receitaFiscalRecebimentos = await reconcileReceitaFiscalRecebimentos({
       listSales: async () => {
-        const out = classifiedFinalized
-          .filter(({ row }) => row.data.paymentStatus === 'Paid')
-          .map(({ ownerUserId, row, isAllPackage }) => recebimentoSaleFromRow(ownerUserId, row, isAllPackage));
+        const out = paidCandidates.map(({ ownerUserId, row, isAllPackage }) => recebimentoSaleFromRow(ownerUserId, row, isAllPackage));
         for (const { ownerUserId, row } of await listSalesByStatus('Cancelled')) {
           out.push(recebimentoSaleFromRow(ownerUserId, row, (await loadSalePackageInfo(ownerUserId, row.id)).kind === 'Package'));
         }
@@ -2737,6 +2739,15 @@ export async function retryOneReconcilePendingItem(
     case 'receipt.cancel': {
       await factory.getReceivableService().redriveReceiptCancellation(scope, pending.sourceId);
       return { outcome: 'resolved' };
+    }
+    // PR-1 (item 1.8, c4d3): JCP e distribuição de lucros presos em CANCELLING.
+    case JCP_CANCEL_PENDING_SOURCE_TYPE: {
+      const result = await factory.getInterestOnEquityService().redriveCancelling(scope, pending.sourceId);
+      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
+    }
+    case PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE: {
+      const result = await factory.getProfitDistributionService().redriveCancelling(scope, pending.sourceId);
+      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
     }
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes

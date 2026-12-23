@@ -2,6 +2,13 @@ import type { UserContext } from '../../../types/UserContext';
 import { Role } from '../models/User.model'; // Use local Role enum
 import { IUserPolicy } from './IUserPolicy';
 
+/** Platform-wide role. Not in the domain `Role` enum on purpose: it is granted only by `grantPlatformAdminCli`. */
+export const PLATFORM_ADMIN_ROLE = 'PLATFORM_ADMIN';
+
+function isPlatformAdmin(role: string): boolean {
+  return String(role) === PLATFORM_ADMIN_ROLE;
+}
+
 /**
  * Defines authorization rules for User-related actions.
  */
@@ -40,33 +47,38 @@ export class UserPolicy implements IUserPolicy {
 
   /**
    * Checks if the actor can update a target user.
-   * ADMINs can update anyone.
-   * USERs can only update themselves.
+   * Everyone can update themselves. ADMINs can also update other accounts, except a PLATFORM_ADMIN
+   * (an account above the ADMIN role: neither its data, e-mail, password nor role is the ADMIN's to change).
+   * `targetRole` is the role stored in the database; a missing value denies.
    */
-  canUpdate(actor: UserContext | null, targetUserId: string): boolean {
-    if (!actor) return false;
-    if (actor.role === Role.ADMIN) return true;
-    return actor.userId === targetUserId;
+  canUpdate(actor: UserContext | null, targetUserId: string, targetRole: string): boolean {
+    if (!actor || !targetRole) return false;
+    if (actor.userId === targetUserId) return true;
+    return actor.role === Role.ADMIN && !isPlatformAdmin(targetRole);
   }
 
   /**
    * Checks if an actor can change a user's role (specifically during an update).
-   * Only ADMINs can change roles.
+   * Only ADMINs can, between USER and ADMIN. Nobody changes the role of a PLATFORM_ADMIN or assigns
+   * PLATFORM_ADMIN through the API: that role is granted only by `grantPlatformAdminCli`.
    */
-  canChangeRole(actor: UserContext | null): boolean {
-    return !!actor && actor.role === Role.ADMIN;
+  canChangeRole(actor: UserContext | null, targetRole: string, newRole: string): boolean {
+    if (!actor || actor.role !== Role.ADMIN || !targetRole || !newRole) return false;
+    return !isPlatformAdmin(targetRole) && !isPlatformAdmin(newRole);
   }
 
   /**
-   * Checks if the actor can delete a target user. ADMIN only.
+   * Checks if the actor can delete a target user. ADMIN only, and never a PLATFORM_ADMIN.
    *
    * Deleting a User is an admin-only lifecycle action: a User row cascade-deletes its business data
    * (documents, dynamic tables, dashboards, chat — see schema `onDelete: Cascade`), so self-service
    * hard-delete is intentionally disallowed. Account offboarding goes through an admin.
    * `targetUserId` is kept for interface symmetry but does not affect the decision.
+   * `targetRole` is the role stored in the database; a missing value denies.
    */
-  canDelete(actor: UserContext | null, targetUserId: string): boolean {
+  canDelete(actor: UserContext | null, targetUserId: string, targetRole: string): boolean {
     void targetUserId;
-    return !!actor && actor.role === Role.ADMIN;
+    if (!actor || !targetRole) return false;
+    return actor.role === Role.ADMIN && !isPlatformAdmin(targetRole);
   }
 } 

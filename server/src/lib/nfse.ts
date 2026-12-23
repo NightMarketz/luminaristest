@@ -1,5 +1,6 @@
 import { XMLParser } from 'fast-xml-parser';
 import { ValidationError } from './errors';
+import { NFSE_CHAVE_REGEX } from './cnpj';
 import { moneyToCents } from './nfe';
 import { verifyNfseSignature } from './nfseSignature';
 import { isValidDateOnly } from '../features/accounting/models/dates';
@@ -15,7 +16,7 @@ import { isValidDateOnly } from '../features/accounting/models/dates';
  */
 
 export interface ParsedNfse {
-  /** `infNFSe/@Id` sem o literal "NFS" — TSChaveNFSe `[0-9]{50}` (transcrição §2). */
+  /** `infNFSe/@Id` sem o literal "NFS" — TSChaveNFSe, `NFSE_CHAVE_REGEX` (transcrição §2). */
   chaveAcesso: string;
   nNFSe: string; // [8]
   ambGer: '1' | '2'; // [15] 2 = Sefin Nacional
@@ -39,7 +40,11 @@ export interface ParsedNfse {
     vDescCondCents?: string; // [253]
     tpRetISSQN: '1' | '2'; // [311]
     pAliqBp?: number; // [312]
-    ibsCbs?: { cst: string; cClassTrib: string }; // [406]/[407]
+    /**
+     * [406]/[407] — lidos nos dois leiautes (ver `lerIbsCbs`). Com os dois lugares preenchidos e diferentes, o valor é
+     * `trib=… | gIBSCBS=…`: nunca iguala um código, então a releitura acusa a divergência e mostra os dois.
+     */
+    ibsCbs?: { cst: string; cClassTrib: string };
     /** BE-INCR-DFE-EVENTOS (nó X11, item 10) — grupo `infDPS/subst` (Anexo I [113]–[116]): a nota substituiu outra. */
     subst?: { chSubstda: string; cMotivo: string; xMotivo?: string };
   };
@@ -82,6 +87,23 @@ const bpOpt = (node: Node | undefined, field: string, path: string): number | un
   return s ? moneyToCents(s, `${path}/${field}`) : undefined;
 };
 
+/**
+ * CST e cClassTrib da DPS. NT 009 (item 2.16; XSD `TCRTCInfoTribIBSCBS`): ficam direto em `IBSCBS/valores/trib`, com
+ * `gIBSCBS` irmão e opcional. Leiaute anterior (XSD `TCRTCInfoTributosSitClas`): dentro de `gIBSCBS`.
+ */
+function lerIbsCbs(ibsCbs: Node | undefined): ParsedNfse['dps']['ibsCbs'] {
+  const trib = obj(obj(ibsCbs?.valores)?.trib);
+  const grupo = obj(trib?.gIBSCBS);
+  const ler = (campo: 'CST' | 'cClassTrib'): string => {
+    const novo = txt(trib?.[campo]);
+    const antigo = txt(grupo?.[campo]);
+    return novo && antigo && novo !== antigo ? `trib=${novo} | gIBSCBS=${antigo}` : novo || antigo;
+  };
+  const cst = ler('CST');
+  const cClassTrib = ler('cClassTrib');
+  return grupo || cst || cClassTrib ? { cst, cClassTrib } : undefined;
+}
+
 export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   const xml = (typeof input === 'string' ? input : input.toString('utf8')).trim();
   if (!xml) fail('documento vazio.');
@@ -102,7 +124,7 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   if (!inf) fail('grupo <infNFSe> não encontrado.');
 
   const id = txt(inf!['@_Id']);
-  if (!/^NFS\d{50}$/.test(id)) fail(`infNFSe/@Id "${id}" fora do formato NFS + 50 dígitos.`);
+  if (!id.startsWith('NFS') || !NFSE_CHAVE_REGEX.test(id.slice(3))) fail(`infNFSe/@Id "${id}" fora do formato NFS + chave de 50 posições.`);
 
   const ambGer = req(inf, 'ambGer', 'infNFSe');
   if (ambGer !== '1' && ambGer !== '2') fail(`infNFSe/ambGer "${ambGer}" inválido.`);
@@ -131,13 +153,13 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
   const vals = obj(dpsInf!.valores);
   const desc = obj(vals?.vDescCondIncond);
   const tribMun = obj(obj(vals?.trib)?.tribMun);
-  const gIBSCBS = obj(obj(obj(obj(dpsInf!.IBSCBS)?.valores)?.trib)?.gIBSCBS);
+  const ibsCbs = lerIbsCbs(obj(dpsInf!.IBSCBS));
   const substNode = obj(dpsInf!.subst);
   let subst: ParsedNfse['dps']['subst'];
   if (substNode) {
-    // [114] TSChaveNFSe 50 dígitos · [115] XSD TSCodJustSubst (01|02|03|04|05|99 — o XSD vence a planilha) · [116] 0-1
+    // [114] TSChaveNFSe 50 posições · [115] XSD TSCodJustSubst (01|02|03|04|05|99 — o XSD vence a planilha) · [116] 0-1
     const chSubstda = req(substNode, 'chSubstda', `${P}/subst`);
-    if (!/^\d{50}$/.test(chSubstda)) fail(`${P}/subst/chSubstda "${chSubstda}" fora do formato de 50 dígitos.`);
+    if (!NFSE_CHAVE_REGEX.test(chSubstda)) fail(`${P}/subst/chSubstda "${chSubstda}" fora do formato da chave de 50 posições.`);
     const cMotivo = req(substNode, 'cMotivo', `${P}/subst`);
     if (!['01', '02', '03', '04', '05', '99'].includes(cMotivo)) fail(`${P}/subst/cMotivo "${cMotivo}" fora do TSCodJustSubst.`);
     const xMotivo = txt(substNode.xMotivo);
@@ -180,7 +202,7 @@ export function parseNfseAutorizada(input: string | Buffer): ParsedNfse {
       vDescCondCents: centsOpt(desc, 'vDescCond', `${P}/valores/vDescCondIncond`),
       tpRetISSQN: tpRet as '1' | '2',
       pAliqBp: bpOpt(tribMun, 'pAliq', `${P}/valores/trib/tribMun`),
-      ...(gIBSCBS ? { ibsCbs: { cst: txt(gIBSCBS.CST), cClassTrib: txt(gIBSCBS.cClassTrib) } } : {}),
+      ...(ibsCbs ? { ibsCbs } : {}),
       ...(subst ? { subst } : {}),
     },
   };

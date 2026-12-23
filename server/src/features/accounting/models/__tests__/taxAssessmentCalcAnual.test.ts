@@ -5,7 +5,7 @@
  */
 import { ValidationError } from '../../../../lib/errors';
 import { monthBounds } from '../dates';
-import { periodoBounds, quarterBounds, type LalurMes } from '../Lalur.model';
+import { periodoBounds, quarterBounds, type LalurMes } from '../../paises/br/models/Lalur.model';
 import { MemoriaCalculoSchema } from '../taxAssessmentCalc';
 import {
   apurarAjusteAnual,
@@ -370,6 +370,32 @@ describe('item 10 — ajuste anual (B6; F-TB-2 b)', () => {
     expect(v(r, 'RETIDO_MESES')).toBe(String(R(1_000)));
     expect(r).toMatchObject({ aPagarCents: 0n, saldoNegativoCents: R(2_500) });
     expect(r.memoria.find((l) => l.codigo === 'SALDO_NEGATIVO')?.fonte).toBe('Lei 9.430/1996 art. 6º § 1º II');
+  });
+
+  it('RETENCOES-FONTE item 31: o ajuste baixa a sobra do retido dos meses só até o que há a recolher, e mês antigo não conta', () => {
+    // A01 retido 7.000 sobre devido 6.000: abateu 6.000, sobraram 1.000 no ativo
+    const comRetido = (memoria: MesConfirmado['memoria']): MesConfirmado[] => {
+      const ms = meses();
+      ms[0] = { ...ms[0], deducoesCents: R(7_000), aPagarCents: 0n, memoria: [...ms[0].memoria, ...memoria] };
+      return ms;
+    };
+    const linhas = [
+      { codigo: 'RETIDO_PERIODO', descricao: 'x', valorCents: String(R(7_000)), fonte: 'x' },
+      { codigo: 'RETIDO_ABATIDO', descricao: 'x', valorCents: String(R(6_000)), fonte: 'x' },
+    ];
+    const irrf = (reais: number) => [{ tributo: 'IRPJ' as const, tipo: 'IRRF' as const, valorCents: String(R(reais)) }];
+    const retido = (r: ResultadoApuracaoAnual) => ['RETIDO_PERIODO', 'RETIDO_EXCEDENTE_MESES', 'RETIDO_ABATIDO'].map((c) => v(r, c));
+
+    // ajuste igual aos meses: nada a recolher, a sobra segue no ativo
+    expect(retido(ajuste({ meses: comRetido(linhas) }))).toEqual(['0', String(R(1_000)), '0']);
+    // ajuste negativo: idem, com o retido do ano
+    expect(retido(ajuste({ meses: comRetido(linhas), resultadoAntesCents: R(300_000), deducoes: irrf(500) }))).toEqual([String(R(500)), String(R(1_000)), '0']);
+    // base 385.200 ⇒ devido +300: baixa 300 dos 1.500 disponíveis
+    expect(retido(ajuste({ meses: comRetido(linhas), resultadoAntesCents: R(385_200), deducoes: irrf(500) }))).toEqual([String(R(500)), String(R(1_000)), String(R(300))]);
+    // estimativa de 6.000 paga por 5.400: os 600 ainda a recolher absorvem 600 da sobra
+    expect(retido(ajuste({ meses: comRetido(linhas), estimativasPagas: [{ periodo: 'A03', tributo: 'IRPJ', valorCents: String(R(5_400)) }] }))).toEqual(['0', String(R(1_000)), String(R(600))]);
+    // mês confirmado antes do item 31 não pôs nada no ativo; sem retido nenhum, nenhuma linha
+    expect(retido(ajuste({ meses: comRetido([]) }))).toEqual([undefined, undefined, undefined]);
   });
 
   it('pré-condições (400): Parte B do A00 aberta; mês em atividade sem confirmação; início em março = 10 meses', () => {

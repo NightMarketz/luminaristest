@@ -31,6 +31,7 @@ presets do P5 segue `deferred`.
 - BRIEF dividido por fase em `docs/accounting/modulos-de-parceiros/` (#1592 a #1597; o arquivo único saiu com o #1583 fechado) — 12/12: BRIEF por
   fase E0..E7 e E5a, com contratos, models, DoR, gates, tamanho e write-set
 - dossiê `repasse-dev-modulo-parceiro/relatorio.md`, fora do repo (cópia local) — base fiscal do F-MP-7
+- 19/12: três assuntos fora do BRIEF ganharam nó: [[COBRANCA-CANAL]], [[PARCEIRO-CESSAO-SOFTWARE]] e [[NFSE-MENSALIDADE]]
 
 ## O que é
 

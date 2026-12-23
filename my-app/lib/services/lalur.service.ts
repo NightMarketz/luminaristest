@@ -9,14 +9,14 @@ import type {
   UpdateLalurEntryInput,
   CreateLalurParteBAccountInput,
   UpdateLalurParteBAccountInput,
-} from '@/types/contracts/accounting/LalurDto.gen';
+} from '@/types/contracts/accounting/paises/br/LalurDto.gen';
 
 /**
  * e-Lalur / e-Lacs service — thin typed client over `/api/lalur/*` (BE-INCR-SPED-ECF-FASE3B
  * item 11, PR #313) + the read-only catalog `GET /api/lalur/catalog` (FE-INCR-LALUR, Fork
  * F-FE-1 → a). FIRST-CLASS Prisma on the backend (`LalurService`); this only shapes requests/
  * responses. Request bodies are the GENERATED contract of `LalurDto.ts`
- * (`@/types/contracts/accounting/LalurDto.gen`, PRE-ADR-FE-CONTRACT-TYPES — the old by-hand mirror is
+ * (`@/types/contracts/accounting/paises/br/LalurDto.gen`, PRE-ADR-FE-CONTRACT-TYPES — the old by-hand mirror is
  * revoked); `valorCents`/`saldoIniCents` travel as integer cents (BigInt on the server, number on the wire). Archive is a COMMAND (POST …/archive),
  * never a DELETE. `includeArchived` is sent as `'true'` or omitted — NEVER `'false'` (the server
  * reads it with `queryBoolean`, same contract as `overdue` in the AP/AR filter bar).
@@ -29,7 +29,7 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-// ── Domain unions (LALUR_* in server/src/features/accounting/models/Lalur.model.ts) ──────────────
+// ── Domain unions (LALUR_* in server/src/features/accounting/paises/br/models/Lalur.model.ts) ──────────────
 export type LalurLivro = 'lalur' | 'lacs' | 'n500' | 'n630' | 'n670';
 export type LalurQuarter = 'T01' | 'T02' | 'T03' | 'T04';
 export type LalurIndRelacao = '1' | '2' | '3' | '4';
@@ -101,7 +101,7 @@ export type {
   UpdateLalurEntryInput,
   CreateLalurParteBAccountInput,
   UpdateLalurParteBAccountInput,
-} from '@/types/contracts/accounting/LalurDto.gen';
+} from '@/types/contracts/accounting/paises/br/LalurDto.gen';
 
 export interface ListLalurEntriesQuery {
   unitId: string;

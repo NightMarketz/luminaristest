@@ -32,6 +32,12 @@ o quê** (§1) e **mudei X, rodo o quê** (§2). O porquê de cada escolha, com 
 5. **Runbook não prova regra.** Passo de runbook que a máquina consegue provar vira teste (régua EXT/DEC · OPS · AUTO
    do inventário). O runbook cita o teste e fica só com o oráculo; a saída do oráculo (XML real, protocolo) vira
    fixture versionada.
+6. **Três perguntas antes de criar um teste:** (a) que erro concreto ele pega? (b) ele quebraria com uma
+   refatoração correta, que não muda o comportamento? (c) outro teste já pega isso? Sem resposta para (a), não crie.
+   "Sim" em (b) ou em (c): faça o teste olhar o comportamento que o dono vê, ou não o crie.
+7. **Comando verde que não rodou nenhum teste não prova nada.** Antes de citar um verde como prova, confira que o
+   comando rodou testes (`Tests: N passed` com N maior que zero) e que o arquivo que você mudou está entre eles.
+   Filtro que não casa com nada, `No tests found` e suíte inteira pulada também saem verdes.
 
 ## 2. Mudei X, rodo o quê
 
@@ -58,8 +64,7 @@ o PC travava na sabotagem do revisor, e o Windows registrou memória virtual ins
 | caso só verificável por oráculo externo | o runbook, só os passos EXT/DEC | — |
 
 **Quem roda o quê numa entrega de agente:** a sessão roda os comandos com escopo enquanto desenvolve; a passada que
-vale como prova é a do CI do PR (o `prova-runner` e o bloco PROVA foram aposentados em 2026-11-10,
-`docs/plano/decisoes/D-2026-11-10-METODO-FABLE-5-2.md`). Repetir localmente a confirmação que o CI já dá é repetição.
+vale como prova é a do CI do PR (o `prova-runner` e o bloco PROVA foram aposentados em 2026-11-10). Repetir localmente a confirmação que o CI já dá é repetição.
 
 ## 3. Mutação (só quando vale)
 

@@ -14,26 +14,45 @@ export function useCrmAnalytics() {
 
   const begin = useLatestRequest();
 
-  const reload = useCallback(async (preset: CrmDatePreset) => {
+  // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  const load = useCallback((preset: CrmDatePreset): Promise<void> => {
     const isCurrent = begin();
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await CrmService.getAnalytics(preset);
-      if (!isCurrent()) return;
-      setData(res?.data ?? EMPTY);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setError(e instanceof Error ? e.message : 'Falha ao carregar analytics do CRM');
-      setData(EMPTY);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    return Promise.resolve(CrmService.getAnalytics(preset))
+      .then((res) => {
+        if (!isCurrent()) return;
+        setData(res?.data ?? EMPTY);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setError(e instanceof Error ? e.message : 'Falha ao carregar analytics do CRM');
+        setData(EMPTY);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [begin]);
 
+  // Recarga pedida de fora: mostra "carregando" e limpa o erro antes de buscar.
+  const reload = useCallback(
+    (preset: CrmDatePreset): Promise<void> => {
+      setLoading(true);
+      setError(null);
+      return load(preset);
+    },
+    [load],
+  );
+
+  // Outro período: volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
+  const [seenPreset, setSeenPreset] = useState(datePreset);
+  if (seenPreset !== datePreset) {
+    setSeenPreset(datePreset);
+    setLoading(true);
+    setError(null);
+  }
+
   useEffect(() => {
-    void reload(datePreset);
-  }, [datePreset, reload]);
+    void load(datePreset);
+  }, [datePreset, load]);
 
   const retry = useCallback(() => reload(datePreset), [reload, datePreset]);
 

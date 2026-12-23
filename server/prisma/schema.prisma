@@ -98,6 +98,8 @@ model User {
   depreciationRates          DepreciationRate[] // Relation to DepreciationRate (BE-INCR-FIXED-ASSETS, nó C8)
   fixedAssets                FixedAsset[] // Relation to FixedAsset (BE-INCR-FIXED-ASSETS, nó C8)
   productDestinationDefaults ProductDestinationDefault[] // Relation to ProductDestinationDefault (ITEM-DESTINATION PR-2, F-ID-2 a)
+  tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
+  tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -3580,8 +3582,8 @@ model ReceitaFiscalRecebimento {
   valorCents       BigInt
   meio             String // Cash | Pix | Debit Card | Credit Card | Package Balance
   origem           String // SALE_SETTLED | PACKAGE_BALANCE
-  status           String   @default("ACTIVE") // ACTIVE | REVERTED
-  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5); null enquanto ACTIVE
+  status           String   @default("ACTIVE") // ACTIVE | REVERTED | ANNULLED (devolvida antes do crédito do cartão)
+  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5) ou da devolução que anulou; null enquanto ACTIVE
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
@@ -4219,6 +4221,9 @@ model DpAfastamento {
   inicio     String // YYYY-MM-DD; ≥ dataInicio do vínculo
   fim        String? // YYYY-MM-DD inclusive; null = em aberto
   observacao String?
+  // BE-INCR-DP-PATERNIDADE PR-2 — os dois ficam fora da auditoria, como o motivo.
+  dataFato   String? // YYYY-MM-DD; nascimento, adoção ou guarda; só nos motivos 46 a 52
+  responsavelSobrevivente Boolean? // só no motivo 48 (F-PAT-11): true = assume a licença do falecido; false = adoção ou guarda
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   deletedAt  DateTime?
@@ -4310,4 +4315,81 @@ model DpOutraRemuneracao {
 
   @@index([vinculoId, competencia])
   @@map("dp_outras_remuneracoes")
+}
+
+/// Funcionário de um tenant — USUARIOS-DO-TENANT UT-1.1 (F-UT-1 a, F-UT-2 a; BRIEF §4.UT-1). `tenantUserId` = dono dos dados;
+/// `memberUserId` = a pessoa (login exclusivo). Encerra (`REVOKED`), não some. `unitIds` nulo = todas as unidades (F-UT-5 b).
+model TenantMembership {
+  id           String             @id @default(cuid())
+  tenantUserId String
+  tenant       User               @relation("MembershipTenant", fields: [tenantUserId], references: [id], onDelete: Restrict)
+  memberUserId String             @unique
+  member       User               @relation("MembershipMember", fields: [memberUserId], references: [id], onDelete: Restrict)
+  status       String // ACTIVE | REVOKED
+  unitIds      Json? // string[] de ids de `units`; null = todas
+  invitedById  String
+  inviteId     String?            @unique
+  revokedById  String?
+  revokedAt    DateTime?
+  revokeReason String? // texto do dono; mascarado na trilha
+  version      Int                @default(0)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  roles        TenantMemberRole[]
+
+  @@index([tenantUserId, status])
+  @@map("tenant_memberships")
+}
+
+/// Papel do tenant — capacidades + concessões por tabela (F-UT-4 b). `key` = persona das telas. Soft-delete: o único model
+/// editável pelo usuário que some; o `@@unique` faz o PUT reviver a linha.
+model TenantRole {
+  id              String             @id @default(cuid())
+  tenantUserId    String
+  key             String // ^[a-z0-9-]{2,40}$
+  label           String
+  capabilities    Json // Capability[]
+  tableGrants     Json // { tableId, access: READ|WRITE, origin: OWNER|SUGGESTED, screenKey?: string }[] (F-UT-6)
+  dismissedGrants Json               @default("[]") // { tableId, screenKey }[]: sugestão removida pelo dono; a sincronização não recria
+  version         Int                @default(0)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  deletedAt       DateTime?
+  members         TenantMemberRole[]
+
+  @@unique([tenantUserId, key])
+  @@map("tenant_roles")
+}
+
+/// Papel atribuído a um funcionário (vários papéis = união, F-UT-4 b).
+model TenantMemberRole {
+  membershipId String
+  membership   TenantMembership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  roleId       String
+  role         TenantRole       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedById String
+  assignedAt   DateTime         @default(now())
+
+  @@id([membershipId, roleId])
+  @@map("tenant_member_roles")
+}
+
+/// Convite de funcionário (F-UT-9 a): só o hash do token é gravado. Expirado = `PENDING` com `expiresAt` vencido.
+model TenantInvite {
+  id                   String    @id @default(cuid())
+  tenantUserId         String
+  tokenHash            String    @unique // sha256(base64url(32 bytes))
+  roleIds              Json // string[] 1..5
+  unitIds              Json? // null = todas
+  label                String? // apelido para o dono reconhecer o convite
+  status               String // PENDING | ACCEPTED | CANCELED
+  expiresAt            DateTime
+  createdById          String
+  acceptedMemberUserId String?
+  acceptedAt           DateTime?
+  canceledById         String?
+  createdAt            DateTime  @default(now())
+
+  @@index([tenantUserId, status])
+  @@map("tenant_invites")
 }

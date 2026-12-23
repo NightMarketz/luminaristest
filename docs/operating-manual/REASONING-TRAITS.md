@@ -15,7 +15,7 @@
 > um subconjunto dos traços como padrões documentados do modelo forte — claims auditados contra
 > tool results (≈ gates 2/4), verificador de contexto fresco > autocrítica (≈ passo 3 do guia),
 > lead-with-outcome (≈ gate 5), fronteira assess-first, memória um-fato-por-arquivo. Convergência
-> independente entre transcript e doc oficial. Tuning modelo-específico (Opus 5.5 ativo; 4.8 e Fable 5 de referência) em
+> independente entre transcript e doc oficial. Tuning modelo-específico (Opus 5.5, Fable 5 e o histórico do 4.8) em
 > `MODEL-TUNING.md` — inclusive a assimetria de prescrição que este doc NÃO cobre.
 
 Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fazer) → **anti-default**
@@ -55,9 +55,8 @@ Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fa
   emparelhado com o "todo bug vira patch de gate" do `PLAYBOOK.md §6` ele forma um laço que se
   alimenta. Medido: 5 rodadas de auditoria, 31 itens triados, **17 deles sobre o próprio
   instrumento**, e 0 linha de código de aplicação alterada. **A regra fica; o limite é: aplique T3
-  UMA vez por artefato e declare o gap.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1. (A cláusula
-  "não converta o gap em rodada nova enquanto houver um oráculo externo por exercer" caiu com a
-  moratória em 02/12/2026 — `D-2026-12-02-MORATORIA-REVOGADA`; gap que vira aparato entra como nó do plano.)
+  UMA vez por artefato e declare o gap.** Diagnóstico em `ORACLE-DEFICIT.md` §2.1. (Gap que vira
+  aparato entra como nó do plano.)
 
 ## T4. Critério antes de conteúdo
 
@@ -84,7 +83,7 @@ Formato de cada traço: **gatilho** (quando dispara) → **política** (o que fa
   ver o que mudou.
 - **Fronteira (dono, 2026-11-21):** T6 trata de **revisar** um artefato já quase certo. Não decide
   entre remendo e correção na causa raiz: essa escolha segue
-  `docs/plano/decisoes/D-2026-11-21-RECOMENDAR-SOLUCAO-ESTRUTURAL.md` (a estrutural é a padrão).
+  a regra do dono de 2026-11-21: a solução estrutural é a padrão.
   "Patch" aqui é a forma da entrega, não o tamanho da solução.
 
 ## T7. Memorável ≠ executável

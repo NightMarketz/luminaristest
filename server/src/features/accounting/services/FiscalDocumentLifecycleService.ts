@@ -41,8 +41,9 @@ import type { PostingService } from './PostingService';
 import type { FiscalDocumentEmissionService, FiscalDocumentView } from './FiscalDocumentEmissionService';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
+import { chaveDoMotivo, DUPLICIDADE_OUTRA_CHAVE, mensagemOutraChave, motivoOutraChave, tentativaDaChave, xmlConfereComChave } from '../models/dfeDuplicidade';
 import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
-import { ambienteFromTpAmb, assertTpAmb, DfeTransporteError, DfeTransporteIndisponivelError, tpAmbFor } from '../ports/DfeEmissorPort';
+import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
 import { bloqueioSessaoPsc } from './DfeAssinaturaResolver';
@@ -133,24 +134,37 @@ function isNaoConsta(result: EmissaoResult): boolean {
  */
 const CONSULTA_INVALIDA_CODES = new Set(['252', '226', '236', '526', '562', '561', '613']);
 
-/** A consulta foi recusada por si (chave/ambiente/idade): repetir não cura. Permanente para o job; 422 na consulta manual. */
+/** A consulta não deu veredito e repetir não cura (recusada por si: chave/ambiente/idade). Permanente para o job; 422 na consulta manual. */
 export class DfeConsultaInvalidaError extends AppError {
   constructor(
     readonly cStat: string,
     readonly xMotivo: string,
+    mensagem?: string,
   ) {
     // Diz só o que a SEFAZ disse (cStat + xMotivo), sem afirmar o motivo nem orientar o operador (BRIEF §6.2/§6.3: o texto de cada
     // código está no Anexo I do MOC, não transcrito).
-    super(`dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
+    super(mensagem ?? `dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
     this.name = 'DfeConsultaInvalidaError';
     Object.setPrototypeOf(this, DfeConsultaInvalidaError.prototype);
   }
 }
 
-function consultaInvalidaDe(result: EmissaoResult): { cStat: string; xMotivo: string } | null {
+/**
+ * O erro da consulta que para o job, ou `null`. Denegação em `PROCESSING` é a que veio sem protocolo (com ele a porta devolve
+ * `DENIED`): a SEFAZ respondeu, só não provou, e a mensagem diz isso em vez de "recusou a consulta".
+ */
+function consultaInvalidaDe(result: EmissaoResult): DfeConsultaInvalidaError | null {
   if (result.status !== 'PROCESSING') return null;
-  const e = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
-  return e ? { cStat: e.code, xMotivo: e.message } : null;
+  const recusada = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
+  if (recusada) return new DfeConsultaInvalidaError(recusada.code, recusada.message);
+  const denegada = result.errors.find((x) => DENEGADA_ANTIGA_CODES.has(x.code));
+  if (!denegada) return null;
+  return new DfeConsultaInvalidaError(
+    denegada.code,
+    denegada.message,
+    `dfe_denegada_sem_protocolo:${denegada.code} — a SEFAZ respondeu que a nota está denegada, mas não enviou o protocolo que comprova isso ` +
+      `(cStat ${denegada.code}: ${denegada.message || 'sem xMotivo'}). O número continua reservado.`,
+  );
 }
 
 export interface NaoConstaContagem {
@@ -427,9 +441,10 @@ export class FiscalDocumentLifecycleService {
    * X10a PR-7 (E-12) — contexto da chamada ao adaptador que assina pelo PSC: a credencial da unidade do DOCUMENTO (o
    * escopo já é o dele) e o payload da tentativa corrente (o `consultar` remonta o `nfeProc`, E-8). Adaptador sem
    * `assinaturaRemota` ⇒ `undefined` (a chamada segue sem contexto, como antes). `exigir` ⇒ sem assinatura viva é 400
-   * (`sessão do PSC`); sem `exigir`, a consulta segue sem assinatura e autoriza pelo protocolo, sem o XML.
+   * (`sessão do PSC`); sem `exigir`, a consulta segue sem assinatura e autoriza pelo protocolo, sem o XML. `chave` ⇒ o payload
+   * é o da tentativa dona dela (539 adotada), não o da corrente: remontar com o payload errado não casa com o protocolo.
    */
-  private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean): Promise<DfeCallContext | undefined> {
+  private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean, chave?: string | null): Promise<DfeCallContext | undefined> {
     if (!port.capabilities.assinaturaRemota) return undefined;
     const a = await this.emissionService.assinaturaDaUnidade(scope, port);
     if (!a.ok && exigir) throw bloqueioSessaoPsc(a.motivo);
@@ -438,7 +453,7 @@ export class FiscalDocumentLifecycleService {
     return {
       ambiente: doc.ambiente as DfeAmbiente,
       ...(a.ok && a.assinatura ? { assinatura: a.assinatura } : {}),
-      payload: JSON.parse(this.currentAttempt(doc).payloadJson) as unknown,
+      payload: JSON.parse((doc.attempts.find((x) => chave && chaveDaTentativa(x.payloadJson) === chave) ?? this.currentAttempt(doc)).payloadJson) as unknown,
       ...(csc ? { csc } : {}),
     };
   }
@@ -446,13 +461,15 @@ export class FiscalDocumentLifecycleService {
   /** Consulta pela porta do documento, com o contexto do PSC quando o adaptador o pede, e aplica o resultado (E-8, F-ADN-8 a). */
   private async consultarEAplicar(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort): Promise<void> {
     const full = port.capabilities.assinaturaRemota ? await this.comTentativas(scope, doc) : null;
+    const outraChave = full ? motivoOutraChave(this.currentAttempt(full).resultJson) : null;
+    if (full && outraChave !== null) return this.resolverOutraChave(scope, full, port, outraChave);
     // E-5/E-8: no emissor próprio o partnerRef é a chave montada localmente — o documento ainda SENT (resposta perdida)
     // não a tem gravada, e a consulta pela chave "não depende de resposta anterior": vem do payload da tentativa.
     const ref = doc.partnerRef ?? (full ? chaveDaTentativa(this.currentAttempt(full).payloadJson) : null) ?? attemptRef(doc.id, doc.currentAttemptNo);
     const ctx = full ? await this.ctxDe(scope, full, port, false) : undefined;
     const result = ctx ? await port.consultar(ref, ctx) : await port.consultar(ref);
     const invalida = consultaInvalidaDe(result);
-    if (invalida) throw new DfeConsultaInvalidaError(invalida.cStat, invalida.xMotivo);
+    if (invalida) throw invalida;
     if (!isNaoConsta(result)) {
       await this.applyResult(scope, doc, result);
       return;
@@ -460,6 +477,37 @@ export class FiscalDocumentLifecycleService {
     const anterior = this.currentAttempt(full ?? (await this.comTentativas(scope, doc))).resultJson;
     const { result: decidido, naoConsta } = naoRecebida(anterior, result, new Date());
     await this.applyResult(scope, doc, decidido, undefined, naoConsta);
+  }
+
+  /**
+   * 539 no envio da tentativa corrente: a nossa chave não existe lá, então a consulta é pela chave que a SEFAZ informou — e só se
+   * ela for de uma tentativa anterior deste documento (`tentativaDaChave`). Sem prova, com XML e protocolo que não casam ou com
+   * resposta sem desfecho, nada é aplicado: o documento fica como está e o erro leva o motivo à tela (nunca `REJECTED`, F-DEN-2 a).
+   */
+  private async resolverOutraChave(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, xMotivo: string): Promise<void> {
+    const parar = (porque: string) => new DfeConsultaInvalidaError(DUPLICIDADE_OUTRA_CHAVE, xMotivo, mensagemOutraChave(xMotivo, porque));
+    const chave = chaveDoMotivo(xMotivo);
+    if (!chave) throw parar('ela não veio na resposta ou veio ilegível');
+    const tentativa = tentativaDaChave(chave, doc.attempts, doc.currentAttemptNo);
+    if (!tentativa) throw parar('não há registro de que ela seja uma tentativa anterior desta venda');
+    const ctx = await this.ctxDe(scope, doc, port, false, chave);
+    const result = await port.consultar(chave, ctx);
+    const disse = result.errors.map((e) => `${e.code} ${e.message}`).join('; ') || 'o XML e o protocolo não conferem';
+    if (result.status === 'AUTHORIZED' && !ctx?.assinatura) {
+      throw new ConflictError(
+        'dfe_duplicidade_sem_assinatura: a nota de uma tentativa anterior desta venda está autorizada na SEFAZ; reconecte a assinatura para o sistema remontar o XML e concluir.',
+        'DFE_DUPLICIDADE_SEM_ASSINATURA',
+      );
+    }
+    if (result.status === 'PROCESSING' && !isNaoConsta(result) && !consultaInvalidaDe(result)) {
+      // ex.: serviço paralisado (108) — não é veredito nem recusa: o job tenta de novo, dentro do teto dele.
+      throw new ConflictError(`dfe_duplicidade_sem_resposta: a consulta da chave da tentativa anterior não trouxe resultado (${disse}).`, 'DFE_DUPLICIDADE_SEM_RESPOSTA');
+    }
+    const desfecho = result.status === 'AUTHORIZED' ? xmlConfereComChave(result.xml, chave) : result.status === 'CANCELLED_AT_FISCO' || result.status === 'DENIED';
+    if (!desfecho) {
+      throw parar(`a consulta dela não confirmou a nota (${disse})`);
+    }
+    await this.applyResult(scope, doc, result, undefined, { chaveAdotada: { attemptNo: tentativa.attemptNo, chave } });
   }
 
   private async comTentativas(scope: AccountingScope, doc: FiscalDocument): Promise<FiscalDocumentWithAttempts> {
@@ -586,9 +634,9 @@ export class FiscalDocumentLifecycleService {
           continue;
         }
         if (error instanceof DfeConsultaInvalidaError) {
-          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota — repetir não cura. Ramo próprio ANTES do
+          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota, ou respondeu denegação sem protocolo — repetir não cura. Ramo próprio ANTES do
           // `dfe_`-skip (que contaria como `skipped` e esconderia o alerta); `isPermanentPollError` desiste na 1ª ocorrência.
-          logger.error('dfe_poll_pending: a SEFAZ recusou a consulta (cStat da própria consulta) — o job para; ação humana', {
+          logger.error('dfe_poll_pending: a consulta não dá veredito e repetir não cura — o job para; ação humana', {
             documentId: doc.id,
             cStat: error.cStat,
             error: message,
@@ -1699,7 +1747,7 @@ export class FiscalDocumentLifecycleService {
           fileName: `${doc.id}.evento-${evento.tipo.slice(1)}.xml`,
           mimeType: 'application/xml',
           buffer: eventoXml,
-        });
+        }, { provaDeCancelamento: true });
         if (evento.tipo === 'e101101' || evento.tipo === 'e105104') {
           await this.repo.transition(scope, doc.id, { status: 'CANCELLED', whenStatusIn: ['CANCELLED'], cancelEventAttachmentId: att.id });
         }
@@ -1889,8 +1937,8 @@ export class FiscalDocumentLifecycleService {
     doc: FiscalDocument,
     result: EmissaoResult,
     manual?: { releitura?: ReleituraJson; serie?: number; insideTx?: (tx: Parameters<Parameters<IFiscalDocumentRepository['runTransaction']>[0]>[0]) => Promise<void> },
-    /** F-ADN-8 a — contagem das consultas "não consta", guardada na tentativa corrente. */
-    naoConsta?: NaoConstaContagem,
+    /** Guardado no resultado da tentativa corrente: a contagem das consultas "não consta" (F-ADN-8 a) ou a chave adotada depois da 539. */
+    extra?: NaoConstaContagem | { chaveAdotada: { attemptNo: number; chave: string } },
   ): Promise<void> {
     if (!isValidResultTransition(doc.status as FiscalDocumentStatus, statusDoResultado(result))) {
       throw new Error(`invalid_transition: ${doc.status} -> ${result.status}`);
@@ -1898,7 +1946,7 @@ export class FiscalDocumentLifecycleService {
     const attemptResult = {
       attemptNo: doc.currentAttemptNo,
       resultStatus: result.status,
-      resultJson: JSON.stringify({ errors: result.errors, valores: result.valores, ...(manual?.releitura ?? {}), ...(naoConsta ?? {}) }),
+      resultJson: JSON.stringify({ errors: result.errors, valores: result.valores, ...(manual?.releitura ?? {}), ...(extra ?? {}) }),
     };
 
     if (result.status === 'PROCESSING') {
@@ -2300,7 +2348,7 @@ export class FiscalDocumentLifecycleService {
           }
           const scope = resolveAccountingScopeInternal({ userId: doc.userId }, doc.unitId);
           // X10a PR-7 (E-8): na NF-e o XML só existe remontando a nota assinada — o contexto vem da unidade do documento.
-          const ctx = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, await this.comTentativas(scope, doc), port, false) : undefined;
+          const ctx = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, await this.comTentativas(scope, doc), port, false, doc.partnerRef) : undefined;
           const partnerRef = doc.partnerRef ?? attemptRef(doc.id, doc.currentAttemptNo);
           const result = ctx ? await port.consultar(partnerRef, ctx) : await port.consultar(partnerRef);
           if (!result.xml) {

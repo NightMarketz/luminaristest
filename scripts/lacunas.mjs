@@ -38,6 +38,7 @@
 //   node scripts/lacunas.mjs set <id> --estado <estado> --destino "<sessão / PR / pergunta / motivo>" [--pr <n>]
 //        (mesmo estado e sem --classe: só regrava o destino; não zera o relógio de --paradas nem conta como despacho)
 //        (--estado em-pr exige --pr, ou um pr já gravado na lacuna) [--classe <classe>]
+//        (--estado aberta --sem-pr: correção nova; o PR antigo sai do campo `pr` e fica só no histórico)
 //        (fork respondido: `set <id> --estado aberta --classe <a que a resposta definiu> --destino "dono, <data>: <resposta>"`)
 //        (--estado em-sessao não marca mais a lacuna: é recusado sem posse própria. Quem abre sessão usa `tomar`; com a
 //        posse, `set <id> --estado em-sessao --destino "…" --sessao "<a mesma sessão>"` só regrava o destino)
@@ -49,16 +50,21 @@
 //        Só o `tomar` conta despacho (campo `despachos`, que `show` e `list --json` imprimem). Teto de 3 despachos a SESSÃO
 //        (a correção com --correcao conta no `despachos`, mas só no teto do PR, da rotina: dono, 04/12, pergunta 7 da
 //        D-2026-12-03; --correcao nunca manda a lacuna a com-dono pelo teto). O 4º pedido de sessão não abre sessão, sai com 4 e "RECUSADO teto de tentativas (3): <id> → com-dono", e a lacuna vai a com-dono com o
-//        destino "teto de tentativas (3): …"; o dono devolve com `set <id> --estado aberta` e a conta de 3 recomeça)
-//   node scripts/lacunas.mjs soltar <id>   (a sessão não abriu, ou terminou sem PR: em-sessao volta a aberta; em correção,
-//        só a marca sai. Sempre sai com 0. A tentativa continua contando)
+//        destino "teto de tentativas (3): …"; o ok do dono, `set <id> --estado aberta` (ou em-pr), recomeça a conta de 3,
+//        qualquer que tenha sido a parada que levou a lacuna a com-dono: uma parada, um ok, dono 2026-12-17)
+//   node scripts/lacunas.mjs soltar <id> [--ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>"]
+//        (a sessão não abriu, ou terminou sem PR: em-sessao volta a aberta; em correção, só a marca sai. Sempre sai com 0.
+//        A tentativa continua contando. Com a identidade da sessão (as três opções juntas, L-20261216-154215-127f) só solta a
+//        posse que é dela: a de outra sessão fica, e sai "não solta: <id> · a posse é de …". O motor sempre a passa.
+//        Sem a identidade solta a posse de quem for, e é do dono ou do maestro, a mão)
 //   node scripts/lacunas.mjs triar [--simular]   (fork, gate e geração > 2 abertos → com-dono; o passo 0 do maestro;
 //        a regra da geração vale só para lacuna despachável: a de expansão fica na caixa de expansão)
 //   node scripts/lacunas.mjs sincronizar [--simular]   (lê o GitHub com `gh`: PR mergeado que toca o arquivo → resolvida;
 //        mergeado sem tocar → só avisa; fechado sem merge → aberta; em-sessao com PR aberto → em-pr;
 //        mergeado numa branch longa (integration/*) só resolve quando o merge chega à main: antes, sai em "branch longa";
 //        PR com mais de 300 arquivos lê a lista pela API de arquivos (o `gh pr diff` responde 406);
-//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main;
+//        com-dono que já teve PR de correção (em-pr no histórico com o mesmo pr) resolve quando ele mergeia na main,
+//        salvo se ela foi ao dono depois do merge: aí espera a resposta dele;
 //        posse vencida (12 h sem PR novo) → em-sessao volta a aberta e a marca de correção sai da em-pr; a tentativa
 //        continua contando)
 //   node scripts/lacunas.mjs pulso [--marcar-dreno] [--rotina <rotina>]   (1ª linha: estados, paradas, dias desde o
@@ -117,7 +123,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomBytes } from 'node:crypto';
 
-export const VERSAO = 18;
+export const VERSAO = 20;
 const EU = fileURLToPath(import.meta.url);
 
 // O limits.json que acompanha o script: no repositório, harness/limits.json; na cópia global, ao lado dela.
@@ -452,10 +458,11 @@ const DESTINO_TETO = `teto de tentativas (${TETO_DESPACHOS}):`;
 // pergunta 7 da D-2026-12-03). O teto da lacuna conta só os despachos a sessão: o total menos as marcas de correção.
 const correcoesAte = (l, fim) => (l.historico ?? []).slice(0, fim).filter(ehCorrecao).length;
 export const sessoesDe = (l) => Math.max(0, despachosDe(l) - correcoesAte(l, Infinity));
-// `tetoBase` é gravado em despachos (total). Em sessões, desconta as correções feitas até a ida ao dono pelo teto.
+// `tetoBase` é gravado em despachos (total), quando a lacuna vai ao dono pelo teto e quando o dono a devolve (uma parada, um
+// ok: dono, 2026-12-17). Em sessões, desconta as correções feitas até a última ida ao dono.
 const baseSessoes = (l) => {
   if (!l.tetoBase) return 0;
-  const i = (l.historico ?? []).findLastIndex((h) => h.estado === 'com-dono' && String(h.destino ?? '').startsWith(DESTINO_TETO));
+  const i = (l.historico ?? []).findLastIndex((h) => h.estado === 'com-dono' && !h.semTransicao);
   return Math.max(0, l.tetoBase - correcoesAte(l, i < 0 ? Infinity : i));
 };
 const recusaTeto = (id) => new Recusa(4, `RECUSADO teto de tentativas (${TETO_DESPACHOS}): ${id} → com-dono`);
@@ -560,10 +567,15 @@ function tomarSemTrava(id, { ferramenta, rotina, sessao, correcao = false } = {}
 export const tomar = travado(tomarSemTrava, 2);
 
 // Libera a posse (a sessão não abriu, ou terminou sem PR). Sem posse, não faz nada. Trava de `tomar` em andamento de
-// outro processo não é tocada.
-function soltarSemTrava(id, dir = pasta(), agora = new Date()) {
+// outro processo não é tocada. `quem` ({ ferramenta, rotina, sessao }) limita a liberação à posse dessa sessão: a posse
+// vence em 12 h e outra rotina pode tê-la tomado desde então (L-20261216-154215-127f). Sem `quem`, solta a de qualquer uma.
+function soltarSemTrava(id, dir = pasta(), agora = new Date(), quem = undefined) {
+  if (quem) validarPosse({ ...quem, desde: agora.toISOString(), ate: new Date(+agora + 1000).toISOString(), modo: 'sessao' });
   const l = ler(dir, id);
   const p = posseDe(l, dir, agora);
+  if (quem && p && !(p.ferramenta === quem.ferramenta && p.rotina === quem.rotina && p.sessao === String(quem.sessao).trim())) {
+    return { l, solta: null, deOutro: p };
+  }
   if (p && l.estado === ESTADO_DO_MODO[p.modo] && (p.implicita || l.posse?.desde === p.desde)) {
     return { l: devolver(l, p, 'posse solta', '', dir, agora), solta: p };
   }
@@ -734,8 +746,12 @@ export function prDaLacuna(l, prs) {
 // `com-dono` que já teve PR de correção (L-20261202-162828-cc5b): a que foi ao dono pelo teto de tentativas leva o PR
 // aberto junto, e o merge dele a resolve. Conta só o PR que aparece no histórico num `em-pr` — o `pr` de nascença (o PR
 // onde o achado apareceu) não é a correção.
+// A que foi ao dono depois do merge (L-20261216-154216-8fb0: E2E vermelho, assinatura recusada) não entra: o PR que está
+// na main é o que não bastou, e quem decide é o dono. Regravar o destino não conta como nova ida ao dono.
 const comDonoComPrProprio = (l) => l.estado === 'com-dono' && !!l.pr
   && (l.historico ?? []).some((h) => h.estado === 'em-pr' && String(h.pr ?? '') === String(l.pr));
+const foiAoDonoDepoisDoMerge = (l, p) =>
+  Date.parse(l.historico.findLast((h) => h.estado === 'com-dono' && !h.semTransicao)?.em) > Date.parse(p.mergedAt);
 
 // PR mergeado só conta quando chegou à branch principal (L-20261204-002313-1471: o #1515 mergeou em integration/harness e
 // três lacunas viraram resolvidas com o código fora da main). Chegou: base = `principal` (lista sem `baseRefName`, de gh ou
@@ -751,6 +767,7 @@ export function sincronizar(dir, { prs, arquivosDoPr, integrados = new Set(), pr
     if (!p) continue;
     // com-dono (L-…-cc5b): só o merge na main a tira de lá; PR aberto, fechado ou numa branch longa não mexe nela
     if (l.estado === 'com-dono' && !(p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || chegouNaMain(n, p)))) continue;
+    if (l.estado === 'com-dono' && foiAoDonoDepoisDoMerge(l, p)) continue;
     const arq = arquivoDe(l.local);
     const porIntegracao = p.state === 'CLOSED' && integrados.has(n);
     const naMain = p.state === 'MERGED' && (!p.baseRefName || p.baseRefName === principal || integrados.has(n) || !!chegouNaMain(n, p));
@@ -964,10 +981,11 @@ export function triar(dir = pasta(), { simular = false, agora = new Date() } = {
 // `classe`: fork ou gate respondido pelo dono volta à fila com a classe que a resposta definiu (defeito, feature…).
 // `em-sessao` não se marca mais por aqui (M2): quem abre sessão usa `tomar`, que decide a corrida. O `set` só regrava
 // o destino de uma posse viva que é de quem chama (`sessao` = a sessão da posse). Sair do estado da posse a encerra.
-function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
+function mudarSemTrava(id, { estado, destino, pr, semPr, classe, sessao, destrava }, dir = pasta(), agora = new Date()) {
   if (!ESTADOS.includes(estado)) throw new Error(`estado inválido: ${estado} (use ${ESTADOS.join(' · ')})`);
   if (!destino || !String(destino).trim()) throw new Error('--destino é obrigatório (sessão, PR, pergunta ou motivo)');
   if (classe !== undefined && !CLASSES.includes(classe)) throw new Error(`classe inválida: ${classe} (use ${CLASSES.join(' · ')})`);
+  if (semPr && (estado !== 'aberta' || pr !== undefined)) throw new Error('--sem-pr só vale com --estado aberta e sem --pr');
   const l = ler(dir, id);
   if (estado === 'em-sessao') {
     const p = posseDe(l, dir, agora);
@@ -988,9 +1006,17 @@ function mudarSemTrava(id, { estado, destino, pr, classe, sessao, destrava }, di
     if (!/^\d+$/.test(n)) throw new Error(`--pr inválido: ${pr} (número do PR)`);
     l.pr = n;
   }
+  if (semPr) l.pr = '';
   if (estado === 'em-pr' && !l.pr) throw new Error('em-pr exige --pr <n>: sem o número a lacuna não se liga ao PR');
   // Mesmo estado e mesma classe: só regrava o destino (d68b). A entrada fica no histórico, mas não conta como transição.
   const semTransicao = estado === l.estado && classe === undefined;
+  // O ok do dono (uma parada, um ok: dono, 2026-12-17): sair de com-dono para a fila ou para o PR recomeça a conta de 3
+  // sessões, qualquer que tenha sido a parada (teto de tentativas, limite do motor, fork). Sem isto, o primeiro `tomar`
+  // depois do ok é recusado de novo (L-20261203-215538-f02f).
+  if (l.estado === 'com-dono' && (estado === 'aberta' || estado === 'em-pr')) {
+    const feitos = despachosDe(l);
+    l.despachos = feitos; l.tetoBase = feitos;
+  }
   l.estado = estado; l.destino = destino;
   l.historico.push({ em: agora.toISOString(), estado, destino, ...(l.pr ? { pr: l.pr } : {}), ...(classe ? { classe } : {}), ...(semTransicao ? { semTransicao: true } : {}) });
   // A lacuna saiu do estado da posse (abriu PR, voltou à fila, foi ao dono…): a posse acabou. Só apaga trava quando
@@ -1601,10 +1627,10 @@ function main() {
     recusarCopiaVelha(cmd);
     recusarCaixaMaisNova(pasta(), cmd);
     carimbar(pasta());
-    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
+    console.log(linha(mudar(f._[0], { estado: f.estado, destino: f.destino, pr: f.pr, semPr: f.semPr, classe: f.classe, sessao: f.sessao, destrava: f.destrava })));
   } else if (cmd === 'tomar' || cmd === 'soltar') {
     if (!f._[0]) {
-      console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ''}`);
+      console.error(`uso: node scripts/lacunas.mjs ${cmd} <id>${cmd === 'tomar' ? ' --ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>" [--correcao]' : ' [--ferramenta <desktop|t3> --rotina <rotina> --sessao "<sessão>"]'}`);
       process.exit(2);
     }
     if (cmd === 'tomar') {
@@ -1614,8 +1640,10 @@ function main() {
       const { posse } = tomar(f._[0], { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao, correcao: !!f.correcao });
       console.log(`posse: ${f._[0]} · ${quemDaPosse(posse)} até ${posse.ate}`);
     } else {
-      const { solta } = soltar(f._[0]);
-      console.log(solta ? `solta: ${f._[0]} · ${quemDaPosse(solta)} desde ${solta.desde}` : `sem posse: ${f._[0]}`);
+      const identificada = [f.ferramenta, f.rotina, f.sessao].some((x) => x !== undefined);
+      const { solta, deOutro } = soltar(f._[0], undefined, undefined, identificada ? { ferramenta: f.ferramenta, rotina: f.rotina, sessao: f.sessao } : undefined);
+      console.log(solta ? `solta: ${f._[0]} · ${quemDaPosse(solta)} desde ${solta.desde}`
+        : deOutro ? `não solta: ${f._[0]} · a posse é de ${quemDaPosse(deOutro)} desde ${deOutro.desde}` : `sem posse: ${f._[0]}`);
     }
   } else if (cmd === 'classificar') {
     console.log(linha(classificar(f._[0], { ...eixosDe(f), motivo: f.motivo, admitir: !!f.admitir })));

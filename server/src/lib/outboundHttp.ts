@@ -23,8 +23,8 @@ export type OutboundIntegration = 'mercado_pago' | 'bcb_ptax' | 'psc' | 'sefaz';
  *   Each attempt leaves its own `integration.call`/`integration.failed` line; the last response/error is the caller's.
  *
  * - deadline (`options.deadlineMs`, opt-in): the TOTAL budget of the call, retries and backoff included. Each attempt's
- *   timeout is capped at what is left of it, and a retry whose backoff would not fit in what is left is not made — the
- *   last response/error is returned/thrown at once. Without it the worst case is `maxAttempts × timeoutMs + backoff`
+ *   timeout is capped at what is left of it, and a retry is not made unless what is left after the backoff still holds a
+ *   useful attempt (`min(timeoutMs, RETRY_MIN_ATTEMPT_MS)`) — the last response/error is returned/thrown at once. Without it the worst case is `maxAttempts × timeoutMs + backoff`
  *   (e.g. 3 × 60 s). A caller `init.signal` still governs and is combined with the deadline, never replaced.
  *
  * Never logged: the URL (it can carry a credential or a query), headers, request or response body (OBS-R7).
@@ -46,7 +46,7 @@ export interface OutboundOptions {
   retry?: false | OutboundRetryPolicy;
   /**
    * Prazo TOTAL da chamada em ms (todas as tentativas e esperas). Opt-in: ausente = só o timeout por tentativa vale. Cada
-   * tentativa recebe no máximo o que resta; retry que não cabe no que resta não é feito (devolve a última resposta/erro).
+   * tentativa recebe no máximo o que resta; sem tempo útil após a espera (`RETRY_MIN_ATTEMPT_MS`), não há retry.
    */
   deadlineMs?: number;
 }
@@ -83,17 +83,19 @@ export type OutboundPolicy = Pick<OutboundOptions, 'timeoutMs' | 'retry' | 'dead
  * Política por ponto de chamada (dono, chat, 2026-11-24 — tabela §6 da proposta de `deadlineMs` por integração; lacunas
  * 1f43/9f14). Cada ponto com retry vem como PAR `{maxAttempts, deadlineMs}`: `maxAttempts: 2` e `deadlineMs = 2 × timeout
  * + 5 s` (5 s = `Retry-After` capado em 4 s + 1 s), de modo que o prazo é só o teto de segurança e nunca corta uma
- * tentativa no meio — com `maxAttempts: 3` o wrapper faria uma 3ª tentativa truncada (lacuna 83be). Ponto de 1 tentativa:
+ * tentativa no meio — com `maxAttempts: 3` o prazo já não comportaria uma 3ª inteira. Ponto de 1 tentativa:
  * o timeout já é o teto, sem deadline. ÚNICA exceção à fórmula: o `pscDiscovery` (dono: "15 s no total", 1 prazo só) tem
  * `deadlineMs = timeoutMs`: também é o par `{maxAttempts: 2, deadlineMs}`, mas a 2ª tentativa só acontece se a 1ª falhou
- * RÁPIDO (5xx/429 ou erro de rede imediato) e o backoff cabe no que resta dos 15 s; a 1ª que estoura o timeout consome o
- * prazo e não há 2ª. O mesmo `getCharge` tem política diferente no webhook (o MP espera 22 s) e no job.
+ * RÁPIDO (5xx/429 ou erro de rede imediato) e, passado o backoff, ainda restam `RETRY_MIN_ATTEMPT_MS` dos 15 s; a 1ª que
+ * estoura o timeout consome o prazo e não há 2ª. O mesmo `getCharge` tem política diferente no webhook (o MP espera 22 s) e no job.
  * PROVISÓRIAS até haver medida (proposta §7): os prazos de criar/cancelar ordem do MP (`MP_ORDER_DEADLINE_MS`) e o da
  * SEFAZ — mude só aqui.
  */
 const RETRY_ONCE: OutboundRetryPolicy = { maxAttempts: 2 };
 /** Folga do prazo de um ponto de 2 tentativas além de `2 × timeout`: `Retry-After` capado em 4 s + 1 s. */
 export const RETRY_BACKOFF_MARGIN_MS = 5_000;
+/** Sob `deadlineMs`, o menor tempo que justifica uma nova tentativa (limitado ao timeout dela). PROVISÓRIO: sem medida. */
+export const RETRY_MIN_ATTEMPT_MS = 4_000;
 export const MP_ORDER_DEADLINE_MS = 35_000; // 2 × 15 s + 5 s — provisório (linhas 1/2/4 da tabela)
 export const MP_REPORT_DEADLINE_MS = 125_000; // 2 × 60 s + 5 s
 export const BCB_PTAX_DEADLINE_MS = 25_000; // 2 × 10 s + 5 s
@@ -113,7 +115,7 @@ export const OUTBOUND_POLICY = {
   mpReportPost: { timeoutMs: 60_000 },
   /** GET da cotação PTAX. */
   bcbPtax: { timeoutMs: 10_000, retry: RETRY_ONCE, deadlineMs: BCB_PTAX_DEADLINE_MS },
-  /** GET certificate-discovery do PSC: prazo explícito de 15 s no total (exceção à fórmula, ver acima), sem `signal` do chamador. */
+  /** GET certificate-discovery do PSC: prazo explícito de 15 s no total (exceção à fórmula, ver acima), sem `signal` do chamador. Com `Retry-After` de 4 s, a 2ª tentativa só cabe se a 1ª falhar até ~7 s (15 − 4 − 4); depois disso não há 2ª. */
   pscDiscovery: { timeoutMs: PSC_DISCOVERY_TIMEOUT_MS, retry: RETRY_ONCE, deadlineMs: PSC_DISCOVERY_TIMEOUT_MS },
 } as const satisfies Record<string, OutboundPolicy>;
 
@@ -152,11 +154,10 @@ export async function outboundFetch(
   const maxAttempts = policy?.maxAttempts ?? 1;
   const deadlineAt = options?.deadlineMs !== undefined && Number.isFinite(options.deadlineMs) && options.deadlineMs > 0 ? Date.now() + options.deadlineMs : null;
   const restante = (): number => (deadlineAt === null ? Number.POSITIVE_INFINITY : deadlineAt - Date.now());
-  const naoCabe = (esperaMs: number): boolean => deadlineAt !== null && restante() <= esperaMs;
+  const naoCabe = (esperaMs: number): boolean => restante() - esperaMs < Math.min(timeoutMs, RETRY_MIN_ATTEMPT_MS);
   const sinalDaTentativa = (): AbortSignal => {
-    const doPrazo = deadlineAt === null ? null : AbortSignal.timeout(Math.max(1, restante()));
-    if (callerSignal) return doPrazo ? AbortSignal.any([callerSignal, doPrazo]) : callerSignal;
-    return AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, restante())));
+    if (!callerSignal) return AbortSignal.timeout(Math.max(1, Math.min(timeoutMs, restante())));
+    return deadlineAt === null ? callerSignal : AbortSignal.any([callerSignal, AbortSignal.timeout(Math.max(1, restante()))]);
   };
 
   for (let attempt = 1; ; attempt += 1) {

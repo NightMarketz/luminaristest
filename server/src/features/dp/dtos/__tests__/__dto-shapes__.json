@@ -22,6 +22,12 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 500
+        },
+        "dataFato": {
+          "type": "string"
+        },
+        "responsavelSobrevivente": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -152,6 +158,18 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "dataFato": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responsavelSobrevivente": {
+          "type": [
+            "boolean",
+            "null"
           ]
         }
       },
@@ -1209,6 +1227,49 @@
             "null"
           ]
         },
+        "dataFato": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responsavelSobrevivente": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "estabilidadeAte": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "avisos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "codigo": {
+                "type": "string",
+                "enum": [
+                  "DURACAO_NAO_CONFERIDA",
+                  "ESTABILIDADE_DA_MATERNIDADE",
+                  "ESTABILIDADE_SEM_DATA",
+                  "TERMINO_NA_ESTABILIDADE"
+                ]
+              },
+              "detalhe": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "codigo",
+              "detalhe"
+            ],
+            "additionalProperties": false
+          }
+        },
         "createdAt": {
           "type": "string"
         },
@@ -1223,6 +1284,10 @@
         "inicio",
         "fim",
         "observacao",
+        "dataFato",
+        "responsavelSobrevivente",
+        "estabilidadeAte",
+        "avisos",
         "createdAt",
         "updatedAt"
       ],

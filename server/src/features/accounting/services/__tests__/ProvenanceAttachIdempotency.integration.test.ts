@@ -33,7 +33,7 @@ import { PostingRepository } from '@/features/accounting/repositories/PostingRep
 import { AccountingPeriodRepository } from '@/features/accounting/repositories/AccountingPeriodRepository';
 import { SourceProvenanceRepository } from '@/features/accounting/repositories/SourceProvenanceRepository';
 import { DimensionRepository } from '@/features/accounting/repositories/DimensionRepository';
-import { LalurRepository } from '@/features/accounting/repositories/LalurRepository';
+import { LalurRepository } from '@/features/accounting/paises/br/repositories/LalurRepository';
 import { ecdChartStructureRule } from '@/features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '@/features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { AuditRepository } from '@/features/accounting/repositories/AuditRepository';

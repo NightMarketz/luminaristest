@@ -55,7 +55,7 @@ export const ProfitDistributionInputSchema = z
     }
   });
 
-/** Item 20 (F-IRD-8) — cancelamento do último evento do mês do sócio. */
+/** Item 20 (F-IRD-8, emenda de 23/12) — cancelamento do último evento registrado do sócio no mês. */
 export const CancelProfitDistributionSchema = z
   .object({ unitId: z.string().min(1), motivo: z.string().trim().min(1).max(500).optional() })
   .strict();

@@ -14,6 +14,9 @@ export function getUserContext(req: Request): UserContext {
   const username = (req.headers['x-user-username'] as string) || '';
 
   if (!userId || !userRole) throw new Error('Missing user context');
+  const access = req.tenantAccess ?? null;
+  const tenantUserId = (req.headers['x-tenant-user-id'] as string) || (access ? '' : userId);
+  if (!tenantUserId) throw new Error('Missing tenant context'); // funcionário sem dono dos dados: nunca cai no userId
 
   return {
     userId,
@@ -25,6 +28,9 @@ export function getUserContext(req: Request): UserContext {
     name: userName || '',
     username,
     role: userRole as Role,
+    tenantUserId,
+    actorKind: access ? 'MEMBER' : 'OWNER',
+    access,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

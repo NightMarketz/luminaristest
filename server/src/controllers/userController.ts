@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { handleApiError } from '../lib/apiUtils';
 import { getFactory } from '@/lib/factory';
 import { getUserContextFromRequest } from '@/lib/authUtils';
+import { generateToken, getAuthToken, verifyToken } from '@/lib/jwt';
+import { setSessionCookie } from '@/lib/sessionCookie';
 import { CreateUserSchema, UpdateUserSchema, ListUsersQuerySchema, UpdatePreferencesSchema } from '@/features/users/dtos/UserDto';
 
 const UserIdSchema = z.object({ id: z.string().cuid({ message: 'Invalid user ID format' }) });
@@ -70,7 +72,23 @@ export const updateUser = async (req: Request, res: Response) => {
     const actor = getUserContextFromRequest(req);
     const service = getFactory().getUserService();
     // Use parse.data directly - any undefined fields are omitted
-    const updated = await service.updateUser(idParsed.data.id, parse.data, actor);
+    const { user: updated, tokenVersion: written } = await service.updateUserForSession(idParsed.data.id, parse.data, actor);
+
+    // Changing one's own password ends every session of the account, this device's included. This device gets a new one
+    // from the same mechanism as login, with the SAME deadline as the session it replaces, so the person stays signed in.
+    // The new session carries the role and the version produced by THIS write. It is issued only when that write is
+    // exactly one step after the version of the token in use: any other value means another write (logout, a reset by an
+    // administrator) got in first or in between, so the password change stands but this device signs in again.
+    if (parse.data.password && actor?.userId === idParsed.data.id) {
+      const current = getAuthToken(req);
+      const claims = current ? verifyToken(current.token) : undefined;
+      const expiresAt = claims?.exp;
+      if (expiresAt !== undefined && written !== undefined && written === (claims?.tokenVersion ?? 0) + 1) {
+        const token = generateToken({ id: updated.id, username: updated.username, role: updated.role, tokenVersion: written }, { expiresAt });
+        setSessionCookie(res, token, expiresAt);
+        return res.json({ success: true, data: updated, session: { token, expiresAt: new Date(expiresAt * 1000).toISOString() } });
+      }
+    }
 
     return res.json({ success: true, data: updated });
   } catch (error) {

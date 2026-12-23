@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsClient } from '../../../../lib/hooks/useIsClient';
 import { useTranslation } from 'next-i18next';
 import { MdViewColumn, MdRestartAlt } from 'react-icons/md';
 import {
@@ -72,9 +73,7 @@ export function CustomizeColumnsPanel({
     const triggerRef = useRef<HTMLButtonElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => { setMounted(true); }, []);
+    const mounted = useIsClient();
 
     // Recompute dropdown position whenever it opens
     useEffect(() => {

@@ -16,7 +16,7 @@ import { packageSaleReceiptHtml } from '../../../lib/packageSaleReceiptHtml';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import { calendarDayAsWritten } from '../../accounting/models/dates';
 import { loadPackageValidityDays, loadSalePackageInfo } from '../../accounting/public/saleItems';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IUserRepository } from '../../users/repositories/IUserRepository';
 import type { CreatePackageAcceptanceInput, PackageAcceptanceResponse, ValidityNoticeResponse } from '../dtos/PackageAcceptanceDto';
 import { expiresAtToDb, expiresOnFromDb } from '../models/validity';
@@ -24,6 +24,7 @@ import { PACKAGE_VALIDITY_NOTICE_VERSION, buildValidityNotice, type ValidityNoti
 import type { IPackageAcceptancePolicy } from '../policies/IPackageAcceptancePolicy';
 import type { IPackageAcceptanceRepository } from '../repositories/IPackageAcceptanceRepository';
 import { roundReaisToCents } from '../../../lib/decimalMoney';
+import { saleTotalsCents } from '../../../lib/saleLine';
 
 /** Metadata + bytes for streaming the generated receipt (same shape as ReceiptService's artifact). */
 export interface PackageSaleReceiptArtifact {
@@ -57,7 +58,7 @@ export class PackageAcceptanceService {
   constructor(
     private readonly repo: IPackageAcceptanceRepository,
     private readonly policy: IPackageAcceptancePolicy,
-    private readonly dynamicTableRepo: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
     private readonly userRepo: IUserRepository,
     /** BE-INCR-LEGAL-PARAMS PR-2 (L-9; F-LP-4 a): fotografia `FERIADO_NACIONAL` + `FERIADO_LOCAL` (F-E4-1 a). */
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
@@ -181,14 +182,14 @@ export class PackageAcceptanceService {
 
   /**
    * Reads the sale under the scope and proves it is an all-Package sale with exactly ONE packageId (reuses the bridge's
-   * classifier — the single source of that decision). Foreign/mismatched sale → 404 (no enumeration; `findDataById` is
-   * NOT tenant-scoped, so the table-membership check is the guard — same stance as RegisterPaymentService).
+   * classifier — the single source of that decision). Foreign/mismatched sale → 404 (no enumeration; the
+   * table-membership guard lives in `DynamicTableReader.rowIn`).
    */
   private async loadPackageSaleFacts(scope: AccountingScope, saleId: string): Promise<PackageSaleFacts> {
-    const salesTable = await this.dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'sales');
-    const saleRow = salesTable ? await this.dynamicTableRepo.findDataById(saleId) : null;
+    const salesTable = await this.tables.tableOf(scope.ownerUserId, 'sales');
+    const saleRow = salesTable ? await this.tables.rowIn(salesTable, saleId) : null;
     const data = (saleRow?.data ?? {}) as Record<string, unknown>;
-    if (!salesTable || !saleRow || saleRow.dynamicTableId !== salesTable.id || data.unitId !== scope.unitId) {
+    if (!saleRow || data.unitId !== scope.unitId) {
       throw new NotFoundError(`Venda '${saleId}' não encontrada.`);
     }
 
@@ -218,28 +219,22 @@ export class PackageAcceptanceService {
    * recalcula, mas o aceite vem ANTES do PUT Finalized (F-PP-6 a) — VP-4.
    */
   private async derivedSaleTotal(scope: AccountingScope, saleId: string, header: Record<string, unknown>): Promise<number> {
-    const itemsTable = await this.dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'saleItems');
-    const rows = itemsTable ? await this.dynamicTableRepo.findRowsByFieldValue(itemsTable.id, 'saleId', saleId) : [];
-    let subtotal = 0;
-    for (const r of rows) {
-      const d = (r.data ?? {}) as Record<string, unknown>;
-      subtotal += Number(d.quantity || 1) * Number(d.unitPrice || 0);
-    }
-    return Math.max(0, subtotal - (Number(header.discountAmount ?? 0) || 0));
+    const itemsTable = await this.tables.tableOf(scope.ownerUserId, 'saleItems');
+    const rows = itemsTable ? await this.tables.rowsByField(itemsTable, 'saleId', saleId) : [];
+    return saleTotalsCents(rows.map((r) => r.data as Record<string, unknown> | null), header.discountAmount).totalCents / 100;
   }
 
   private async assertPackageInCatalog(scope: AccountingScope, packageId: string): Promise<void> {
-    const catalog = await this.dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'packages');
-    if (!catalog || !(await this.dynamicTableRepo.existsByIdInTable(packageId, catalog.id))) {
+    const catalog = await this.tables.tableOf(scope.ownerUserId, 'packages');
+    if (!catalog || !(await this.tables.existsIn(catalog, packageId))) {
       throw new NotFoundError(`Pacote '${packageId}' não encontrado no catálogo.`);
     }
   }
 
   /** `name` of a row of THIS tenant's table (membership-checked — a row id from another tenant never leaks its name). */
   private async nameInTable(scope: AccountingScope, internalName: string, rowId: string): Promise<string> {
-    const table = await this.dynamicTableRepo.findTableByInternalName(scope.ownerUserId, internalName);
-    if (!table || !(await this.dynamicTableRepo.existsByIdInTable(rowId, table.id))) return rowId;
-    const row = await this.dynamicTableRepo.findDataById(rowId);
+    const table = await this.tables.tableOf(scope.ownerUserId, internalName);
+    const row = table ? await this.tables.rowIn(table, rowId) : null;
     const name = (row?.data as Record<string, unknown> | null)?.name;
     return typeof name === 'string' && name ? name : rowId;
   }

@@ -31,7 +31,7 @@ function lifetimeSeconds(token: string): number {
   return exp - iat;
 }
 
-describe('§3.4 #16 — "Lembrar-me 30 dias" × JWT de 7 dias', () => {
+describe('§3.4 #16 — "Lembrar-me 30 dias" × JWT de 24 h sem lembrar', () => {
   async function loginAs(rememberMe?: boolean) {
     await seedUser({ username: 'remember', password: await bcrypt.hash('Passw0rd!', 4) });
     const body = rememberMe === undefined
@@ -46,10 +46,10 @@ describe('§3.4 #16 — "Lembrar-me 30 dias" × JWT de 7 dias', () => {
     expect(lifetimeSeconds(res.body.data.token)).toBe(30 * DAY);
   });
 
-  it('controle: login sem rememberMe segue com JWT de 7 dias', async () => {
+  it('controle: login sem rememberMe emite JWT de 24 h (prazo do cookie da tela)', async () => {
     const res = await loginAs();
     expect(res.status).toBe(200);
-    expect(lifetimeSeconds(res.body.data.token)).toBe(7 * DAY);
+    expect(lifetimeSeconds(res.body.data.token)).toBe(DAY);
   });
 });
 

@@ -39,6 +39,10 @@ Afastamento e férias (PR-6), sem `userId` (a posse vem do vínculo, como a vers
 - `DpAfastamento` (`dp_afastamentos`): `motivo` vigente na `ESOCIAL_MOTIVO_AFASTAMENTO` (Tabela 18) no `inicio`, `inicio`
   ≥ admissão, `fim` inclusivo ou em aberto, `observacao`; sem sobreposição no mesmo vínculo (409
   `DP_AFASTAMENTO_SOBREPOSTO`). Sem CID nem dado clínico; o `motivo` não entra na auditoria.
+- Licença-paternidade (motivos 46 a 52, BE-INCR-DP-PATERNIDADE): `dataFato` obrigatória; `responsavelSobrevivente` obrigatório
+  no 48. Em 46, 48 de adoção ou guarda e 50, as datas seguem os dias vigentes na `dataFato`
+  (`models/folha/licencaPaternidade.ts`) e o `fim` vazio é preenchido; 47, 49, 51, 52 e o sobrevivente entram com aviso. A
+  resposta traz `estabilidadeAte` e `avisos`. Nada disso vai para a auditoria.
 - `DpFeriasImplantacao` (`dp_ferias_implantacoes`): dias já gozados (0..30) de um período aquisitivo, com `fonte` e
   `informadoPorId`; o aquisitivo tem de casar com um período (400 `DP_FERIAS_PERIODO_INEXISTENTE`) e é vivo único por
   vínculo.
@@ -114,8 +118,9 @@ código guarda só a **forma** da regra; o número, a vigência e a fonte chegam
 | Adicionais (HE comum, HE em repouso, noturno), hora noturna, janela noturna | `FOLHA_REGRA` | `regrasFolha` | CCT ou lei que sobe o adicional legal |
 | Dias pagos pela empresa no afastamento, base do mensalista, início da semana do DSR | `FOLHA_REGRA` | `regrasFolha` | Lei que muda os 15 dias |
 | Limite semanal de jornada, mínimo de dias de repouso (EC 141/2026 por vigência) | `FOLHA_REGRA` | `regrasFolha`; aviso no cadastro da jornada | 44 h → 42 h → 40 h; 1 → 2 dias |
-| Divisor do salário-hora (escolha entre as formas em código) | `FOLHA_REGRA` (`valorTexto`) | `regrasFolha` | Regulamentação da EC 141 (F-DPF-1) |
+| Divisor do salário-hora (escolha entre as formas em código) | `FOLHA_REGRA` (`valorTexto`) | `regrasFolha` | Regulamentação da EC 141; hoje `SEMANA_SEIS_DIAS` (D-2026-12-19-DP-DIVISOR-SEIS-DIAS) |
 | Idades e prazos do vínculo, meses de férias | `FOLHA_REGRA` | `regrasIdadeDaCategoria`, `mesesFerias` | Lei que muda a idade do aprendiz |
+| Licença-paternidade: dias, acréscimo por deficiência, Empresa Cidadã e meses de estabilidade (Lei 15.371/2026, pela data do fato) | `FOLHA_REGRA` | `regrasPaternidade` (sem consumidor até o PR-2) | 10 dias em 2027, 15 em 2028; 2029 pede linha nova |
 | O que cada categoria recolhe (INSS de empregado, de CI ou nenhum; qual FGTS) | `DP_CATEGORIA_ENCARGO` | `encargoDaCategoria` | Categoria nova do núcleo |
 | Modo de arredondamento (INSS e demais pontos) | `FOLHA_REGRA` (`valorTexto`) | `regrasFolha` | Contador ou eSocial muda a forma (F-DPF-3) |
 | Escala: dias de trabalho da semana, minutos por dia | `DpJornada.diasTrabalho`/`minutosPorDia` | `escalaDaJornada`, `diasDoMes` | 6×1 → 5×2: jornada nova |

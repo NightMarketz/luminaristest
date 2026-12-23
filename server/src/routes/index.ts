@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import authRoutes from './auth';
+import tenantRoutes from './tenant';
+import tenantInvitesRoutes from './tenant-invites';
 import userRoutes from './users';
 import documentRoutes from './documents';
 import dynamicTableRoutes from './dynamic-tables';
@@ -29,6 +31,7 @@ import entryApprovalRoutes from './entryApprovals';
 import salesRoutes from './sales';
 import savedViewsRoutes from './saved-views';
 import teammatesRoutes from './teammates';
+import proposalsRoutes from './proposals';
 import packageBalanceRoutes from './packageBalances';
 import schedulingRoutes from './scheduling';
 import packageAcceptanceRoutes from './packageAcceptances';
@@ -66,6 +69,8 @@ router.get('/', (req, res) => {
 // Mount sub-routes
 router.use('/auth', authRoutes);
 router.use('/users', userRoutes);
+router.use('/tenant', tenantRoutes); // BE-INCR-USUARIOS-DO-TENANT UT-2
+router.use('/tenant-invites', tenantInvitesRoutes); // UT-2 — convite: preview e aceite públicos
 router.use('/documents', documentRoutes);
 router.use('/dynamic-tables', dynamicTableRoutes);
 router.use('/chat', chatRoutes);
@@ -97,6 +102,7 @@ router.use('/entry-approvals', entryApprovalRoutes);
 router.use('/sales', salesRoutes);
 router.use('/saved-views', savedViewsRoutes);
 router.use('/teammates', teammatesRoutes); // BE-INCR-TEAMMATES PR-1 — credenciais de IA (item 7)
+router.use('/proposals', proposalsRoutes); // BE-INCR-TEAMMATES PR-7 — caixa única de propostas (itens 31–32)
 router.use('/package-balances', packageBalanceRoutes);
 router.use('/scheduling', schedulingRoutes);
 router.use('/package-acceptances', packageAcceptanceRoutes);
