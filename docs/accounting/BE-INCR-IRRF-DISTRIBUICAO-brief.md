@@ -152,6 +152,11 @@ conforme o caso já usado no X7). Fatiamento sugerido em §3.5.
     do `taxId` naquela `competencia` (por `dataEvento`, depois `createdAt`). Estorna (`reverseEntry`) e marca `CANCELLED`.
     Outro evento → 409 com o id que tem de ser cancelado antes. Gate do "último" dentro da tx. O estorno vem depois do
     gate, e não antes (memória "efeito irreversível antes do gate"). Teste: cancelar o do meio → 409; o último → estorno.
+    **Emenda de 23/12/2026** (dono, *"Corrige as duas"*; [[D-2026-10-17-IRRF-DISTRIBUICAO-FORKS]], F-IRD-8): o último é o
+    último **registrado** (`createdAt`, depois `id`), e não o de `dataEvento` mais recente, entre os que somam no mês
+    (`PENDING_POST`, `POSTED`, `CANCELLING`). Evento ainda não lançado → 409 que manda concluir o lançamento e cancelá-lo antes.
+    **Complemento** (dono, 23/12, *"Pode liberar"*; mesma nota): `PENDING_POST` com o lançamento já estornado à mão cancela
+    direto, sem novo estorno, na mesma ordem; a recusa da anterior manda cancelá-lo antes.
 21. **Resumo mensal do DARF (L8).** `GET /accounting/profit-distributions/irrf?competencia=YYYY-MM` devolve, por PJ:
     `codigoReceita: '1841'`, total retido, eventos e `vencimento` = último dia útil do 2º decêndio do mês seguinte, com a
     tabela `FERIADO_NACIONAL`. Teste: competência 2026-03 → vencimento 2026-04-20 (seg); um caso em que o dia 20 cai em
@@ -196,7 +201,10 @@ conforme o caso já usado no X7). Fatiamento sugerido em §3.5.
     lançamento do JCP. Teste: as quatro combinações (forma × com/sem excesso). A soma de despesa líquida de ajustes no
     LALUR = o limite.
 30. **Cancelamento do JCP.** Cancela o cálculo do período: estorna o lançamento e arquiva as linhas `system` da Parte A
-    na mesma operação de serviço. Período fechado → 409. Um JCP pago (passivo já baixado) → 409.
+    na mesma operação de serviço. Período fechado → 409. Um JCP pago (passivo já baixado) → 409. **Emenda de 23/12/2026**
+    (dono, *"Corrige as duas"*; [[D-2026-10-23-IRRF-DISTRIBUICAO-LACUNAS]], L-IRD-4): o estorno de outro JCP na mesma conta
+    não conta como baixa. **Complemento** (dono, 23/12, *"Pode liberar"*; mesma nota): `PENDING_POST` com o lançamento já
+    estornado à mão cancela direto, sem novo estorno; sem lançamento ou com ele vivo → 409 que manda concluir antes.
 31. **Resumo do DARF do JCP (L13).** `GET /accounting/jcp/irrf?competencia=YYYY-MM`: total retido e `codigoReceita: '5706'`
     (L16) e `vencimento` = 3º dia útil depois do decêndio da `dataCredito`. Teste do vencimento nos três decêndios.
 
@@ -289,7 +297,7 @@ Prisma (esboço; nomes finais pelo `GENERATION_CONTRACTS.md`): `Partner` (`@@ind
 Todos **RATIFICADOS** pelo dono em 17/10 (o detalhe e o texto literal estão em [[D-2026-10-17-IRRF-DISTRIBUICAO-FORKS]]):
 F-IRD-1 JCP completo · F-IRD-2 model próprio de sócios · F-IRD-3 reter sempre no Simples · F-IRD-4 primeiro evento ·
 F-IRD-5/5R teto + recusa · F-IRD-6 sai da base, conta no limite · F-IRD-7 recusa o exterior · F-IRD-8 só o último do
-mês · F-IRD-9 lançamento próprio · F-IRD-10 aviso · F-IRD-11 despesa ou PL, com e-Lalur · F-IRD-12 JCP só no Real ·
+mês (emenda de 23/12: o último registrado) · F-IRD-9 lançamento próprio · F-IRD-10 aviso · F-IRD-11 despesa ou PL, com e-Lalur · F-IRD-12 JCP só no Real ·
 F-IRD-13 TJLP em tabela de plataforma · F-IRD-14 mínimo com % · F-IRD-15 mapa no perfil · F-IRD-16 saldo diário ·
 F-IRD-17 por período de apuração · F-IRD-18 (17/10, 2ª rodada) TJLP diária = mensal publicada ÷ dias do mês.
 

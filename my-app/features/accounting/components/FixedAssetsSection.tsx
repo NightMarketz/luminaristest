@@ -86,26 +86,47 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
   const [reconcileResult, setReconcileResult] = useState<ReconcileFixedAssetsResult | null>(null);
 
   const beginAssets = useLatestRequest();
-  const fetchAssets = useCallback(async () => {
-    if (!unitId) return;
+  const fetchAssets = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginAssets();
-    setLoading(true);
-    setError(null);
-    try {
-      const rows = await fixedAssetsService.listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined });
-      if (!isCurrent()) return;
-      setAssets(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveError(err, tRef.current('fixedAssets.error.load', 'Erro ao carregar os bens.')));
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    return fixedAssetsService
+      .listAssets({ unitId, status: statusFilter || undefined, classId: classFilter || undefined })
+      .then((rows) => {
+        if (!isCurrent()) return;
+        setAssets(rows);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveError(err, tRef.current('fixedAssets.error.load', 'Erro ao carregar os bens.')));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, statusFilter, classFilter, tRef, beginAssets]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; statusFilter: typeof statusFilter; classFilter: typeof classFilter } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.statusFilter !== statusFilter || seenLoad?.classFilter !== classFilter) {
+    setSeenLoad({ unitId, statusFilter, classFilter });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => { void fetchAssets(); }, [fetchAssets]);
-  const refetchAssets = useLatestCallback(fetchAssets);
-  useEffect(() => { setPage(1); }, [statusFilter, classFilter]);
+  const refetchAssets = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchAssets();
+  });
+  // Filtro novo volta à 1ª página.
+  const [seenFilters, setSeenFilters] = useState({ statusFilter, classFilter });
+  if (seenFilters.statusFilter !== statusFilter || seenFilters.classFilter !== classFilter) {
+    setSeenFilters({ statusFilter, classFilter });
+    setPage(1);
+  }
 
   const classById = new Map(classes.map((c) => [c.id, c]));
   const totalPages = Math.max(1, Math.ceil(assets.length / ASSETS_PER_PAGE));

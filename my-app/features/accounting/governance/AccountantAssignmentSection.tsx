@@ -57,21 +57,22 @@ export function AccountantAssignmentSection({ unitId }: AccountantAssignmentSect
   }, [unitId, beginContacts]);
 
   const beginRows = useLatestRequest();
-  const load = useCallback(async () => {
-    if (!unitId) return;
+  const load = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginRows();
     beginContacts(); // contatos do escopo anterior ainda em voo deixam de valer
-    try {
-      const list = await accountantAssignmentsService.listByScope(unitId);
-      if (!isCurrent()) return;
-      setRows(list);
-      setError(null);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveError(err, tRef.current('governance.error.load', 'Erro ao carregar as atribuições do contador.')));
-    }
-    if (!isCurrent()) return;
-    await loadContacts();
+    return accountantAssignmentsService
+      .listByScope(unitId)
+      .then((list) => {
+        if (!isCurrent()) return;
+        setRows(list);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveError(err, tRef.current('governance.error.load', 'Erro ao carregar as atribuições do contador.')));
+      })
+      .then(() => (isCurrent() ? loadContacts() : undefined));
   }, [unitId, tRef, loadContacts, beginRows, beginContacts]);
 
   useEffect(() => { void load(); }, [load]);

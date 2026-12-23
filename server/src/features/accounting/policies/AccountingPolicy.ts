@@ -211,7 +211,13 @@ export class AccountingPolicy implements IAccountingPolicy {
     return !!scope.actorUserId && scope.ownerUserId === scope.actorUserId && this.canManageFiscalProfile(scope);
   }
 
+  // Quem emite também vê e imprime a nota (EMENDA-1 BAL-58); o que é apuração fica em canReadFiscalOperation.
   canReadFiscalDocument(scope: AccountingScope): boolean {
+    return scopeCan(scope, 'fiscal.read') || scopeCan(scope, 'fiscal.issue');
+  }
+
+  // Lacunas de numeração e relatório de ISS: não abrem só por emitir.
+  canReadFiscalOperation(scope: AccountingScope): boolean {
     return scopeCan(scope, 'fiscal.read');
   }
 
@@ -226,6 +232,11 @@ export class AccountingPolicy implements IAccountingPolicy {
 
   canCancelFiscalDocument(scope: AccountingScope): boolean {
     return scopeCan(scope, 'fiscal.issue');
+  }
+
+  // Inutilizar numeração é só do lado do dono (EMENDA-1 BAL-54).
+  canVoidFiscalNumber(scope: AccountingScope): boolean {
+    return scopeIsNotMember(scope);
   }
 
   // BE-INCR-REVIEW-LAYER (nó C11, F-C11-1 → a)

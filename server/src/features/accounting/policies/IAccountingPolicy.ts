@@ -142,11 +142,15 @@ export interface IAccountingPolicy {
   /** EFICIENCIA-FISCAL PR-1 (item 7; F-EF-3 a): contador ACTIVE decide; sem ele o dono; CRITERIO_CARGA só o contador. */
   canDecideTaxSuggestion(scope: AccountingScope, active: ActiveAccountant | null, practice: string): boolean;
   canReadFiscalDocument(scope: AccountingScope): boolean;
+  /** EMENDA-1 BAL-58: numeração pendente e relatório de ISS — exige fiscal.read; emitir não basta. */
+  canReadFiscalOperation(scope: AccountingScope): boolean;
 
   /** BE-INCR-FIXED-ASSETS (nó C8, item 11) — mesma régua de quem fecha período (padrão canManageFiscalProfile). */
   canManageFixedAssets(scope: AccountingScope): boolean;
   canEmitFiscalDocument(scope: AccountingScope): boolean;
   canCancelFiscalDocument(scope: AccountingScope): boolean;
+  /** EMENDA-1 BAL-54: inutilizar numeração — nenhuma capacidade abre para funcionário. */
+  canVoidFiscalNumber(scope: AccountingScope): boolean;
 
   /**
    * BE-INCR-REVIEW-LAYER (nó C11, F-C11-1 → a): o profissional é qualquer User do escopo que já

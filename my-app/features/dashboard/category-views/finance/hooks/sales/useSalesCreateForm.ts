@@ -9,6 +9,7 @@
  */
 
 import { useState, useCallback, useMemo, useRef } from 'react';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import type { NewSaleItem, SalesCreateFormState, SaleData, SaleVariant } from '../../types';
 import { salesService, type CreateSalePayload } from '@/lib/services/sales.service';
 import { FinanceService, toSaleItemPayload } from '../../services/FinanceService';
@@ -153,12 +154,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     const [state, setState] = useState<SalesCreateFormState>(createInitialState);
 
     // Ref de snapshot — permite que submit leia o estado atual sem dependência estável quebrada
-    const stateRef = useRef(state);
-    stateRef.current = state;
-    const catalogRef = useRef(packageCatalog);
-    catalogRef.current = packageCatalog;
-    const canFlagRef = useRef(canFlagAboveCatalog);
-    canFlagRef.current = canFlagAboveCatalog;
+    const stateRef = useLatestRef(state);
+    const catalogRef = useLatestRef(packageCatalog);
+    const canFlagRef = useLatestRef(canFlagAboveCatalog);
     const pendingRef = useRef<PendingSale | null>(null);
     const inFlightRef = useRef<Promise<string> | null>(null);
     // Nasce na 1ª tentativa e só troca quando a venda termina ou o formulário recomeça: se a resposta se perde, o novo

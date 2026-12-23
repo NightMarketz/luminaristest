@@ -64,27 +64,34 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   // que o PUT depois grava na unidade nova — review independente, A1). Cada `load` toma um número; resposta velha é descartada.
   const reqRef = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const req = ++reqRef.current;
+    Promise.all([
+      fiscalProfileService.getUnitProfile(unitId),
+      accountingService.getAccounts(unitId).then((r) => r.accounts).catch((): Account[] => []),
+    ])
+      .then(([profile, accs]) => {
+        if (req !== reqRef.current) return;
+        setView(profile);
+        setForm(toFiscalProfileForm(profile));
+        setAccounts(accs.filter((a) => a.nature === 'Asset' && a.acceptsEntries));
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(resolveError(e, tRef.current('fiscalProfile.error.load', 'Não foi possível carregar o perfil fiscal.')));
+      })
+      .finally(() => {
+        if (req === reqRef.current) setLoading(false);
+      });
+  }, [unitId, tRef]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId } | null>(null);
+  if (seenLoad?.unitId !== unitId) {
+    setSeenLoad({ unitId });
     setLoading(true);
     setLoadError(null);
-    try {
-      const [profile, accs] = await Promise.all([
-        fiscalProfileService.getUnitProfile(unitId),
-        accountingService.getAccounts(unitId).then((r) => r.accounts).catch((): Account[] => []),
-      ]);
-      if (req !== reqRef.current) return;
-      setView(profile);
-      setForm(toFiscalProfileForm(profile));
-      setAccounts(accs.filter((a) => a.nature === 'Asset' && a.acceptsEntries));
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(resolveError(e, tRef.current('fiscalProfile.error.load', 'Não foi possível carregar o perfil fiscal.')));
-    } finally {
-      if (req === reqRef.current) setLoading(false);
-    }
-  }, [unitId, tRef]);
-  useEffect(() => { void load(); }, [load]);
+  }
+  useEffect(() => { load(); }, [load]);
 
   // Política versionada (FE-INCR-ACCOUNTING-POLICY-VERSION itens 4–5): com contador ativo o mesmo corpo do PUT vira
   // proposta; o formulário segue mostrando o vigente (F-FE-POL-4 a) e relê o GET depois de propor.
@@ -100,7 +107,9 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
     },
     propose: async (body) => {
       const v = await policyVersionsService.propose(toFiscalProfileProposal(body));
-      void load();
+      setLoading(true);
+      setLoadError(null);
+      load();
       return v;
     },
     saveErrorFallback: t('fiscalProfile.error.save', 'Não foi possível salvar o perfil fiscal.'),

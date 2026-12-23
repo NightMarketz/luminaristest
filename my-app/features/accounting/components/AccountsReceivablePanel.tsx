@@ -394,13 +394,11 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   const beginReceivables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
-  const fetchReceivables = useCallback(async () => {
-    if (!unitId) return;
+  const fetchReceivables = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginReceivables();
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountsReceivableService.listReceivables({
+    return accountsReceivableService
+      .listReceivables({
         unitId,
         page,
         limit: RECEIVABLES_PER_PAGE,
@@ -409,41 +407,59 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
         dueTo: filters.dueTo,
         q: filters.q,
         overdue: filters.overdue,
+      })
+      .then((result) => {
+        if (!isCurrent()) return;
+        setReceivables(result.receivables);
+        setTotal(result.total);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setReceivables(result.receivables);
-      setTotal(result.total);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveErrorWithCode(err, tRef.current('contasAReceber.error.load', 'Erro ao carregar as contas a receber.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, tRef, filters, page, beginReceivables]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; filters: typeof filters; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.filters !== filters || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, filters, page });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchReceivables();
   }, [fetchReceivables]);
-  const refetchReceivables = useLatestCallback(fetchReceivables);
+  const refetchReceivables = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchReceivables();
+  });
 
   const beginCounterparties = useLatestRequest();
   // Customers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
-  const fetchCounterparties = useCallback(async () => {
+  const fetchCounterparties = useCallback(() => {
     if (!unitId) return;
     const isCurrent = beginCounterparties();
-    try {
-      const list = await counterpartiesService.listCounterparties({ unitId, type: 'CUSTOMER' });
-      if (!isCurrent()) return;
-      setCounterparties(list);
-    } catch {
-      if (!isCurrent()) return;
-      setCounterparties([]);
-    }
+    counterpartiesService
+      .listCounterparties({ unitId, type: 'CUSTOMER' })
+      .then((list) => {
+        if (isCurrent()) setCounterparties(list);
+      })
+      .catch(() => {
+        if (isCurrent()) setCounterparties([]);
+      });
   }, [unitId, beginCounterparties]);
 
   useEffect(() => {
-    void fetchCounterparties();
+    fetchCounterparties();
   }, [fetchCounterparties]);
 
   // Item 20: lida uma vez por montagem do painel. O BE continua sendo a autoridade (409 do item 15).

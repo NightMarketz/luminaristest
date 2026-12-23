@@ -488,9 +488,15 @@ function NfeSaleSection({ unitId }: NfePanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<NfeSaleReconciliationReport | null>(null);
 
+  // Unidade nova: a lista anterior sai já no render.
+  const [salesUnit, setSalesUnit] = useState(unitId);
+  if (salesUnit !== unitId) {
+    setSalesUnit(unitId);
+    setSales(null);
+  }
+
   useEffect(() => {
     let alive = true;
-    setSales(null);
     loadFinalizedSales(unitId)
       .then((list) => alive && setSales(list))
       .catch(() => alive && setSales([]));

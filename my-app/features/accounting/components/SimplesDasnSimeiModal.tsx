@@ -37,14 +37,23 @@ export function SimplesDasnSimeiModal({ unitId, ano, isOpen, onClose }: SimplesD
     setContratou(v.digitado ? (v.digitado.contratouEmpregado ? 'sim' : 'nao') : '');
   };
 
+  // Abrir (ou trocar ano/unidade com o modal aberto) limpa o que era da carga anterior, já no render.
+  const aberto = isOpen ? JSON.stringify([unitId, ano]) : null;
+  const [abertoVisto, setAbertoVisto] = useState<string | null>(null);
+  if (abertoVisto !== aberto) {
+    setAbertoVisto(aberto);
+    if (aberto !== null) {
+      setLoading(true);
+      setErroCarga(null);
+      setErro(null);
+      setSalvo(false);
+      setView(null);
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
     const r = ++req.current;
-    setLoading(true);
-    setErroCarga(null);
-    setErro(null);
-    setSalvo(false);
-    setView(null);
     simplesService.obterDasnSimei(ano, { unitId }).then(
       (v) => { if (r === req.current) { aplicar(v); setLoading(false); } },
       (e: unknown) => {
