@@ -6,7 +6,7 @@ import type {
   IEmailMessageRepository,
   NewEmailMessage,
 } from '../repositories/IEmailMessageRepository';
-import { renderEmail, type EmailBody } from '../templates';
+import { renderEmail, type EmailBody } from '../domain/templates';
 import type { MailFailureType, MailSendOutcome, MailTransport } from './MailTransport';
 
 /** De quem é a mensagem e quem a pediu. A porta é de conta, não de unidade. */

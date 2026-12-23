@@ -1,6 +1,4 @@
-import type { EmailTemplate } from '.';
-
-export const passwordReleaseNotice: EmailTemplate = {
+export const passwordReleaseNotice = {
   pt: {
     subject: 'Pedido de liberação da senha da sua conta',
     lines: [

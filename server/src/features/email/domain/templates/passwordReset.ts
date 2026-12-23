@@ -1,6 +1,4 @@
-import type { EmailTemplate } from '.';
-
-export const passwordReset: EmailTemplate = {
+export const passwordReset = {
   pt: {
     subject: 'Troca de senha da sua conta',
     lines: [

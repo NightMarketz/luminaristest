@@ -1,6 +1,4 @@
-import type { EmailTemplate } from '.';
-
-export const passwordChangedNotice: EmailTemplate = {
+export const passwordChangedNotice = {
   pt: {
     subject: 'A senha da sua conta foi trocada',
     lines: [

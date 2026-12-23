@@ -1,6 +1,4 @@
-import type { EmailTemplate } from '.';
-
-export const secondFactorResetNotice: EmailTemplate = {
+export const secondFactorResetNotice = {
   pt: {
     subject: 'Pedido para desligar o segundo fator da sua conta',
     lines: [

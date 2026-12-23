@@ -1,6 +1,4 @@
-import type { EmailTemplate } from '.';
-
-export const recoveryPhoneNotice: EmailTemplate = {
+export const recoveryPhoneNotice = {
   pt: {
     subject: 'Telefone de recuperação da sua conta',
     lines: [
