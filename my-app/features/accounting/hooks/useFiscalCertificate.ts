@@ -37,18 +37,21 @@ export function useFiscalCertificate(unitId: string) {
   // Só a última leitura vale, e uma gravação que deu certo descarta a leitura em voo.
   const reqRef = useRef(0);
 
-  const load = useCallback(async () => {
+  // Cadeia de promise: o estado só muda quando a resposta chega, nunca no corpo do efeito (#1627).
+  const load = useCallback(() => {
     const req = ++reqRef.current;
-    try {
-      const v = await fiscalCertificateService.get(unitId);
-      if (req !== reqRef.current) return;
-      setView(v);
-      setLoaded(true);
-      setLoadError(null);
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(errorText(e, tRef.current, tRef.current('fiscalProfile.certificate.error.load', 'Não foi possível carregar o certificado fiscal.')));
-    }
+    return fiscalCertificateService.get(unitId).then(
+      (v) => {
+        if (req !== reqRef.current) return;
+        setView(v);
+        setLoaded(true);
+        setLoadError(null);
+      },
+      (e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(errorText(e, tRef.current, tRef.current('fiscalProfile.certificate.error.load', 'Não foi possível carregar o certificado fiscal.')));
+      },
+    );
   }, [unitId, tRef]);
 
   useEffect(() => { void load(); }, [load]);
