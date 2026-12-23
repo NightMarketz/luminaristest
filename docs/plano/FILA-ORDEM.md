@@ -29,7 +29,7 @@
 | A7 | [[H2]] → [[M2]] | antes do 1º cliente | Sign-off de browser e 1º deploy. Destrava [[OBS]], [[GOV-AUDITORIA-LACUNAS]], [[GOV-CONTADOR]], [[PACOTE-VALIDADE]] e a prova real do [[F5]] |
 | A8 | Parecer de advogado sobre a guarda do A1 | antes de emitir em produção | Contratar. Vale para [[X10a]], [[X10i]] e [[INTEGRA-CONTADOR]] |
 | A9 | [[X7]] (conferir o ISS com dado real) · [[W6]] (sign-off) | — | Resposta ou conferência do dono |
-| A10 | [[D5]] (emissão com certificado real) e [[D-DFE-DENIED-MOC]] | antes de emitir em produção | Cliente com A1. O gate D-DFE-DENIED-MOC foi assinado pelo dono em 23/12 (registro no #1719, aberto) |
+| A10 | [[D5]] (emissão com certificado real) e [[D-DFE-DENIED-MOC]] | antes de emitir em produção | Cliente com A1. O gate D-DFE-DENIED-MOC foi assinado pelo dono em 23/12 (registro no #1719) |
 | A11 | [[H1]] passo 6 e [[P4]] | por último | Assinar com a ECD do cliente real |
 | A12 | [[H1b]] e [[H3]] | depois do H1 | Runbooks em branco |
 
@@ -88,7 +88,8 @@ Correm em paralelo, dentro do limite de PRs abertos.
 | [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez. TM PR-4 (#1820) e TM PR-7 estão na `main`; próximo RAG-PR-C → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
 | [[GOV-FILA-DOCS]] | F4 e o resto da F3 | regras ratificadas |
 | [[CENTAVOS-EXATOS]] | `executa` dado em 23/12. PR-5 com a trava de ESLint pronto em `dev/centavos-exatos-pr5`, espera vaga; antes do go-live | tem |
-| [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly`): PR-1 (#1776) e PR-2 (#1787) na `main`; PR-3 no #1825 | falta |
+| [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly`): PR-1 (#1776) e PR-2 (#1787) na `main`; PR-3 no #1825 | tem |
+| [[FIX-TESTES]] | Lotes 6 e 7 do item 5 prontos em `dev/mensagens-id-lotes-6-7`, espera vaga | tem |
 | [[W3]] | `executa` dado em 23/12; servidor pronto em `dev/w3-confirmacao-servidor` | tem |
 | `BE-INCR-DP-CONVENCAO` | `executa` dado em 23/12; F-CCT-1 a 7 decididos ([[D-2026-12-19-DP-CONVENCAO]]); PR-1 espera a vez da migração | tem |
 
@@ -100,7 +101,6 @@ espera o [[M2]].
 - **Forks ratificados, falta o `executa`:** [[W8]], [[X10a]] (emissão nativa com o A1 no servidor; a Fase 1 saiu da espera
   em 23/12, as fases com nota real continuam sem `executa`), [[ICMS-EFD]], [[MAQUINA-DE-ESTADOS]], [[LEGAL-REGRAS]],
   [[SIMULACAO-CENARIO]], [[MODULOS-DE-PARCEIROS]], [[BOTADMIN-SYNC]], [[INTEGRA-CONTADOR]].
-- **BRIEF escrito e forks decididos, falta o `executa`:** [[PES-4]]. A parte do motor espera o item 2 do B1. Não muda a ordem de B.
 - **Sem BRIEF:** [[VINCULO-AGENTE-EXTERNO]] (falta autorizar o PRE-ADR), [[BUILDER-VERTICAIS]] P5 (horizonte).
 - **Bloqueado por outro nó ou gate:** [[HARNESS-LGPD]] (depois do [[HARNESS]]), [[X10i]] (parecer do A1 e [[M2]]),
   [[CSLL-RESSEGURADORES]] (leiaute novo da ECF), [[P-IA]] e a fase CNAB do [[F5]] ([[D6]]), [[E9]] ([[D2]]).
