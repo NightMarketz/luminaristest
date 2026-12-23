@@ -267,13 +267,11 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
 
   const beginPayables = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
-  const fetchPayables = useCallback(async () => {
-    if (!unitId) return;
+  const fetchPayables = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginPayables();
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await accountsPayableService.listPayables({
+    return accountsPayableService
+      .listPayables({
         unitId,
         page,
         limit: PAYABLES_PER_PAGE,
@@ -282,41 +280,59 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
         dueTo: filters.dueTo,
         q: filters.q,
         overdue: filters.overdue,
+      })
+      .then((result) => {
+        if (!isCurrent()) return;
+        setPayables(result.payables);
+        setTotal(result.total);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveErrorWithCode(err, tRef.current('contasAPagar.error.load', 'Erro ao carregar as contas a pagar.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setPayables(result.payables);
-      setTotal(result.total);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveErrorWithCode(err, tRef.current('contasAPagar.error.load', 'Erro ao carregar as contas a pagar.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, tRef, filters, page, beginPayables]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; filters: typeof filters; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.filters !== filters || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, filters, page });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchPayables();
   }, [fetchPayables]);
-  const refetchPayables = useLatestCallback(fetchPayables);
+  const refetchPayables = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchPayables();
+  });
 
   const beginCounterparties = useLatestRequest();
   // Suppliers feed both the filter bar's counterparty select and the create modal;
   // a failed fetch must not block either — falls back to an empty list.
-  const fetchCounterparties = useCallback(async () => {
+  const fetchCounterparties = useCallback(() => {
     if (!unitId) return;
     const isCurrent = beginCounterparties();
-    try {
-      const list = await counterpartiesService.listCounterparties({ unitId, type: 'SUPPLIER' });
-      if (!isCurrent()) return;
-      setCounterparties(list);
-    } catch {
-      if (!isCurrent()) return;
-      setCounterparties([]);
-    }
+    counterpartiesService
+      .listCounterparties({ unitId, type: 'SUPPLIER' })
+      .then((list) => {
+        if (isCurrent()) setCounterparties(list);
+      })
+      .catch(() => {
+        if (isCurrent()) setCounterparties([]);
+      });
   }, [unitId, beginCounterparties]);
 
   useEffect(() => {
-    void fetchCounterparties();
+    fetchCounterparties();
   }, [fetchCounterparties]);
 
   // ── create ─────────────────────────────────────────────────────────────────

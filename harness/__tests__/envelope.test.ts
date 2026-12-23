@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { montarEnvelope, SEM_ORCAMENTO } from '../engine/envelope.ts';
@@ -9,6 +9,7 @@ import type { EstadoTarefa } from '../schemas/estado-tarefa.ts';
 import { ambienteFalso, BASE, ok, SPEC, tarefa } from './ambiente-falso.ts';
 import { escrever } from './pastas.ts';
 
+const SEGREDO = (JSON.parse(readFileSync(new URL('../paths.json', import.meta.url), 'utf8')) as { segredo: string[] }).segredo;
 const PAPEL = '.claude/agents/implementador.md';
 const ID = 'L-20261203-000000-0001';
 
@@ -29,7 +30,7 @@ test('o envelope sai do estado, do nó e do papel; nada é digitado', async () =
   assert.deepEqual(await m.montar(), {
     versao: 1, task_id: 'DEMO', no_id: 'DEMO', spec_id: SPEC, spec_hash: lerSpec(m.amb.repo, SPEC)?.hash, role: 'implementador',
     model: 'sonnet', attempt: 1, max_attempts: 3, base_sha: BASE, allowed_paths: ['harness/**', 'docs/a.md'],
-    forbidden_paths: [], token_budget: SEM_ORCAMENTO, regras_jit: [PAPEL], autorizacao: 'executa', contexto: [{ caminho: SPEC }],
+    forbidden_paths: SEGREDO, token_budget: SEM_ORCAMENTO, regras_jit: [PAPEL], autorizacao: 'executa', contexto: [{ caminho: SPEC }],
     lacuna_id: undefined,
   });
   const daLacuna = await m.montar({ task_id: ID, tipo: 'lacuna' });

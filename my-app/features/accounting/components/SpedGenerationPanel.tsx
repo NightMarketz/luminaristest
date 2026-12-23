@@ -280,10 +280,16 @@ export function SpedGenerationPanel({
   const [ecdContactId, setEcdContactId] = useState('');
   const [ecfContactId, setEcfContactId] = useState('');
 
+  // Troca de unidade: liga "carregando" já no render; o effect só busca.
+  const [qualifUnidade, setQualifUnidade] = useState<string | null>(null);
+  if (qualifUnidade !== unitId) {
+    setQualifUnidade(unitId);
+    if (unitId) setQualifLoading(true);
+  }
+
   useEffect(() => {
     if (!unitId) return;
     let cancelled = false;
-    setQualifLoading(true);
     Promise.all([spedService.getQualifAssinante(unitId, 'ECD'), spedService.getQualifAssinante(unitId, 'ECF')])
       .then(([ECD, ECF]) => { if (!cancelled) { setQualif({ ECD, ECF }); setQualifError(null); } })
       .catch((err: unknown) => { if (!cancelled) setQualifError(resolveError(err, t('sped.qualif.loadError', 'Erro ao carregar a tabela de qualificação do assinante.'))); })

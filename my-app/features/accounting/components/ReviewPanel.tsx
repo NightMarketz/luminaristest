@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 import { FiPlusCircle } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
 import {
@@ -94,8 +95,7 @@ export function ReviewPanel({ unitId, onNavigateTab, governance, onAssignmentLos
   const ownerUserId = governance?.ownerUserId;
   const active = useActiveAssignment(unitId, !governance);
   // Ref: o pai pode recriar o callback a cada render; o `fetchReviews` não pode re-disparar por isso.
-  const assignmentLostRef = useRef(onAssignmentLost);
-  assignmentLostRef.current = onAssignmentLost;
+  const assignmentLostRef = useLatestRef(onAssignmentLost);
   const currentYear = Number(scopeToday().slice(0, 4));
   const [year, setYear] = useState(currentYear);
   const [status, setStatus] = useState<ReviewStatus | ''>('');
@@ -106,22 +106,23 @@ export function ReviewPanel({ unitId, onNavigateTab, governance, onAssignmentLos
   const [detailId, setDetailId] = useState<string | null>(null);
 
   const beginReviews = useLatestRequest();
-  const fetchReviews = useCallback(async () => {
-    if (!unitId) return;
+  const fetchReviews = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginReviews();
-    try {
-      const rows = await accountingReviewService.list(unitId, { year, status: status || undefined }, ownerUserId);
-      if (!isCurrent()) return;
-      setReviews(rows);
-      setError(null);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      if (isForbidden(err)) setForbidden(true);
-      const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'), {});
-      if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
-      setError(message);
-    }
-  }, [unitId, year, status, ownerUserId, tRef, beginReviews]);
+    return accountingReviewService.list(unitId, { year, status: status || undefined }, ownerUserId)
+      .then((rows) => {
+        if (!isCurrent()) return;
+        setReviews(rows);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        if (isForbidden(err)) setForbidden(true);
+        const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'), {});
+        if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
+        setError(message);
+      });
+  }, [unitId, year, status, ownerUserId, tRef, beginReviews, assignmentLostRef]);
 
   useEffect(() => { void fetchReviews(); }, [fetchReviews]);
   const refetchReviews = useLatestCallback(fetchReviews);
@@ -253,13 +254,17 @@ function OpenReviewModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setYear(initialYear);
-    setEcdJobId('');
-    setEcfJobId('');
-    setError(null);
-  }, [isOpen, initialYear]);
+  // Reabrir o modal (ou mudar o ano inicial) volta o formulário ao começo.
+  const [seen, setSeen] = useState({ isOpen: false, initialYear });
+  if (seen.isOpen !== isOpen || seen.initialYear !== initialYear) {
+    setSeen({ isOpen, initialYear });
+    if (isOpen) {
+      setYear(initialYear);
+      setEcdJobId('');
+      setEcfJobId('');
+      setError(null);
+    }
+  }
 
   async function submit() {
     setBusy(true);

@@ -1,6 +1,6 @@
 import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
 import { Request } from 'express';
-import { logger } from './logger';
+import { readCookie, readSessionCookie, type SessionCredential } from './sessionCookie';
 
 const _rawSecret = process.env.JWT_SECRET;
 if (!_rawSecret) {
@@ -46,38 +46,22 @@ export function verifyToken(token: string): JWTPayload {
   return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as JWTPayload;
 }
 
-export function getAuthToken(req: Request): string | undefined {
+/** Tira aspas que alguns clientes põem em volta do token. */
+function unquote(value: string | undefined): string {
+  const token = (value ?? '').trim();
+  return token.startsWith('"') && token.endsWith('"') ? token.substring(1, token.length - 1) : token;
+}
+
+/** A sessão do pedido e por onde ela veio. Precedência: `Authorization` > cookie novo > cookie antigo. */
+export function getAuthToken(req: Request): SessionCredential | undefined {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    let token = authHeader.split(' ')[1]?.trim();
-    // Strip potential quotes if present (some clients add them)
-    if (token && token.startsWith('"') && token.endsWith('"')) {
-      token = token.substring(1, token.length - 1);
-    }
-    if (token) {
-      return token;
-    }
+    const token = unquote(authHeader.split(' ')[1]);
+    if (token) return { token, transport: 'bearer' };
   }
-  // Fallback: try reading from cookies if Authorization header is missing
-  const cookieHeader = req.headers.cookie;
-  if (cookieHeader) {
-    try {
-      const cookies = cookieHeader.split(';').map((c) => c.trim());
-      const authCookie = cookies.find((c) => c.startsWith('auth_token='));
-      if (authCookie) {
-        let token = decodeURIComponent(authCookie.split('=')[1] || '').trim();
-        // Strip potential quotes
-        if (token.startsWith('"') && token.endsWith('"')) {
-          token = token.substring(1, token.length - 1);
-        }
-        if (token) {
-          return token;
-        }
-      }
-    } catch (e) {
-      // warn: a malformed cookie is a client condition, not a server defect (F-OBS-2).
-      logger.warn('[jwt] Error parsing cookies', { error: e });
-    }
-  }
+  const token = unquote(readSessionCookie(req));
+  if (token) return { token, transport: 'cookie' };
+  const legacy = unquote(readCookie(req, 'auth_token'));
+  if (legacy) return { token: legacy, transport: 'legacy-cookie' };
   return undefined;
 }

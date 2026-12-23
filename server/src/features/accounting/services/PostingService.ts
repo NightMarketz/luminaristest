@@ -34,6 +34,20 @@ const describeLancamento = (j: { entryNumber: number | null; date: Date; descrip
   return `${j.entryNumber === null ? 'lançamento sem número' : `lançamento nº ${j.entryNumber}`} de ${dmy} — ${j.description}`;
 };
 
+/** Número do lançamento como o Diário mostra (exercício/sequência). */
+export const numeroNoDiario = (j: { fiscalYear: number | null; entryNumber: number | null }) =>
+  j.fiscalYear != null && j.entryNumber != null ? `${j.fiscalYear}/${String(j.entryNumber).padStart(4, '0')}` : null;
+
+/**
+ * Um lançamento e o que vale dele no razão: `LIVE` nunca estornado; `REVERSED` desfeito; `REINSTATED` o estorno foi estornado
+ * e o valor voltou. `last` é o último elo da cadeia de estornos (o próprio lançamento, se `LIVE`).
+ */
+export interface EntryStanding {
+  entry: JournalEntryWithPostings;
+  last: JournalEntryWithPostings;
+  standing: 'LIVE' | 'REVERSED' | 'REINSTATED';
+}
+
 /**
  * Uma linha de lançamento já resolvida (conta-folha + tags de dimensão), pré-tx — shape antes
  * anônimo dentro de `postEntry`, nomeado aqui porque `resolveEntryLines` (F-P1-6b1) agora é
@@ -721,9 +735,7 @@ export class PostingService {
             // Item 36: data do estorno num período fechado e reaberto consigna a razão do registro extemporâneo.
             description: this.historicoExtemporaneo(
               `Estorno do lançamento ${
-                original.fiscalYear != null && original.entryNumber != null
-                  ? `${original.fiscalYear}/${String(original.entryNumber).padStart(4, '0')} (id ${original.id})`
-                  : original.id
+                numeroNoDiario(original) ? `${numeroNoDiario(original)} (id ${original.id})` : original.id
               } de ${this.dataBr(original.date)} — motivo: ${motivo}`,
               input.reversalPostingDate,
               jaFechado,
@@ -838,6 +850,26 @@ export class PostingService {
   }
 
   /**
+   * O lançamento de uma fonte e a situação dele no razão. `reversedById` não basta: o estorno também é estornável pela rota
+   * manual e o original segue marcado como estornado com o valor de volta; só o fim da cadeia decide. Com `tx`, quem chama
+   * decide e grava sobre a mesma leitura.
+   */
+  async findEntryStanding(scope: AccountingScope, sourceType: string, sourceId: string, tx?: Prisma.TransactionClient): Promise<EntryStanding | null> {
+    if (!this.policy.canRead(scope)) return null;
+    const entry = await this.journalEntryRepo.findBySource(scope, sourceType, sourceId, tx);
+    if (!entry) return null;
+    let last = entry;
+    let estornos = 0;
+    for (;;) {
+      const estorno = await this.journalEntryRepo.findBySource(scope, 'reversal', last.id, tx);
+      if (!estorno) break;
+      last = estorno;
+      estornos += 1;
+    }
+    return { entry, last, standing: estornos === 0 ? 'LIVE' : estornos % 2 === 1 ? 'REVERSED' : 'REINSTATED' };
+  }
+
+  /**
    * BE-INCR-PROVENANCE-ATTACH (NFE-X) — attach formal provenance to an ALREADY-POSTED entry
    * WITHOUT re-posting. Creates a SourceDocument + JournalEntrySource + audit event in ONE tx,
    * reusing the exact seam `postEntry` uses (createSourceDocument/linkEntry). Writes NO ledger
@@ -938,9 +970,12 @@ export class PostingService {
    * a trilha de que ALGO esteve anexado sobrevive). `targetType`/`targetId` do evento apontam para
    * o próprio `SourceDocument` (a operação é sobre ele, não sobre o lançamento que o referenciava —
    * um SourceDocument pode estar ligado a mais de um lançamento via `JournalEntrySource`).
+   *
+   * Quem pode cancelar a nota aposenta a proveniência dela sem `accounting.post` (EMENDA-1 §6.1: o caixa cancela no prazo).
+   * Sem rota HTTP: só o ciclo de vida do documento fiscal chama.
    */
   async retireSourceDocument(scope: AccountingScope, sourceDocumentId: string, reason: string): Promise<void> {
-    if (!this.policy.canManage(scope)) {
+    if (!this.policy.canManage(scope) && !this.policy.canCancelFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para retirar proveniência de lançamentos.');
     }
     await this.postingRepo.runTransaction(async (tx) => {

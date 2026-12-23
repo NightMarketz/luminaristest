@@ -4,7 +4,7 @@
  * (subrazão de receita, razão) com o que o cliente digitou; o PUT grava só o digitado. Não transmite nada: o portal é
  * do cliente.
  */
-import { ForbiddenError, ValidationError } from '../../../lib/errors';
+import { DreIncompletaError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -14,7 +14,7 @@ import type { ISimplesApuracaoRepository } from '../repositories/ISimplesApuraca
 import type { ISimplesDeclaracaoRepository } from '../repositories/ISimplesDeclaracaoRepository';
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import type { AccountingReportService } from './AccountingReportService';
+import type { AccountingReportService, IncomeStatementReport } from './AccountingReportService';
 import { anoDoMarco, anoTerminaAntesDoMarco, dataDoMarco, rotuloDoMarco } from '../models/marcoLegal';
 import { limiteIsencaoDefis } from '../models/simplesDefis';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
@@ -98,12 +98,13 @@ export class SimplesDeclaracaoService {
    * 31/12 do ano anterior e do ano. Prazo: 31 de março do ano seguinte (Res. CGSN 140 art. 72 § 1º).
    * BE-INCR-SIMPLES-DEFIS-MANUAL item 7: o lucro vem com o limite do art. 145 § 1º e `informar` (§ 2º; F-DM-1 a, F-DM-2 a
    * — quem usa o razão escritura). Item 8: linha gravada antes dos campos novos lê com 0 / [].
+   * BE-INCR-DRE-MAPEAMENTO item 19: DRE `INVALID` ⇒ 422, porque o lucro sairia sem a conta que não tem seção.
    */
   async defis(scope: AccountingScope, ano: number): Promise<SimplesDefisView> {
     this.assertRead(scope);
     const mesesApurados = await this.exigirDefis(scope, ano);
     const [dre, inicial, final, apuracoes, linhasLegais] = await Promise.all([
-      this.report.incomeStatement(scope, fimDoDia(`${ano}-12-31`)),
+      this.dreDoAno(scope, ano),
       this.report.balancesAsOf(scope, fimDoDia(`${ano - 1}-12-31`)),
       this.report.balancesAsOf(scope, fimDoDia(`${ano}-12-31`)),
       this.apuracaoRepo.findDoAno(scope, ano),
@@ -137,9 +138,18 @@ export class SimplesDeclaracaoService {
   async upsertDefis(scope: AccountingScope, ano: number, input: SimplesDefisUpsert): Promise<SimplesDefisView> {
     this.assertManage(scope);
     await this.exigirDefis(scope, ano);
+    await this.dreDoAno(scope, ano); // recusa ANTES de gravar: o `defis()` abaixo recusaria com o digitado já salvo
     const { unitId: _u, ...digitado } = input;
     await this.repo.upsert(scope, ano, 'DEFIS', SimplesDefisDigitadoSchema.parse(digitado));
     return this.defis(scope, ano);
+  }
+
+  /** A DRE do ano, completa: com conta de resultado sem seção, lança `DreIncompletaError`. */
+  private async dreDoAno(scope: AccountingScope, ano: number): Promise<IncomeStatementReport> {
+    const asOf = fimDoDia(`${ano}-12-31`);
+    const dre = await this.report.incomeStatement(scope, asOf);
+    if (dre.reportStatus === 'INVALID') throw new DreIncompletaError(asOf, dre.diagnostics.unmappedAccounts);
+    return dre;
   }
 
   private async exigirDefis(scope: AccountingScope, ano: number): Promise<string[]> {

@@ -115,17 +115,17 @@ function makeService(opts: {
   const journalEntryRepo = {
     findBySource: jest.fn().mockResolvedValue({ id: ANCHOR_ID, sourceType: opts.anchorSourceType ?? 'sale.finalized', postings: opts.ledgerPostings ?? [] }),
   };
-  const fiscalProfileService = { get: jest.fn().mockResolvedValue(opts.fiscalProfile === undefined ? baseFiscalProfileView() : opts.fiscalProfile) };
+  const fiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue(opts.fiscalProfile === undefined ? baseFiscalProfileView() : opts.fiscalProfile) };
   const serviceFiscalProfileService = {
-    get: jest.fn(async (_scope: unknown, serviceRef: string) => {
+    resolveForEmission: jest.fn(async (_scope: unknown, serviceRef: string) => {
       const p = opts.serviceProfiles?.[serviceRef];
       if (!p) throw new Error('not found');
       return p;
     }),
   };
-  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true };
+  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true };
   const auditService = { append: jest.fn() };
-  const productFiscalProfileService = { list: jest.fn().mockResolvedValue([]) }; // BE-INCR-NFCE PR-3 (só a NFS-e aqui)
+  const productFiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue([]) }; // BE-INCR-NFCE PR-3 (só a NFS-e aqui)
 
   const service = new FiscalDocumentEmissionService(
     repo as never,

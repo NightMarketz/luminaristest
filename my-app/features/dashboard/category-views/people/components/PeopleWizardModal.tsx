@@ -107,15 +107,17 @@ export function PeopleWizardModal({
 
     const activeTab = tabs[activeTabIndex];
 
-    // Reset state when modal opens/closes
-    useEffect(() => {
+    // Reset state when modal opens/closes (ajuste no render; false = também zera se montar aberto)
+    const [seenOpen, setSeenOpen] = useState(false);
+    if (seenOpen !== isOpen) {
+        setSeenOpen(isOpen);
         if (isOpen) {
             setActiveTabIndex(0);
             setFormData({});
             setErrors({});
             setSubmitError('');
         }
-    }, [isOpen]);
+    }
 
     // Close modal on Escape key
     useEffect(() => {

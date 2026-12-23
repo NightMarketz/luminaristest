@@ -101,14 +101,23 @@ export function SimplesDefisModal({ unitId, ano, isOpen, onClose }: SimplesDefis
   const [podeGerir, setPodeGerir] = useState(true);
   const req = useRef(0);
 
+  // Abrir (ou trocar ano/unidade com o modal aberto) limpa o que era da carga anterior, já no render.
+  const aberto = isOpen ? JSON.stringify([unitId, ano]) : null;
+  const [abertoVisto, setAbertoVisto] = useState<string | null>(null);
+  if (abertoVisto !== aberto) {
+    setAbertoVisto(aberto);
+    if (aberto !== null) {
+      setLoading(true);
+      setIndisponivel(null);
+      setErro(null);
+      setSalvo(false);
+      setView(null);
+    }
+  }
+
   useEffect(() => {
     if (!isOpen) return;
     const r = ++req.current;
-    setLoading(true);
-    setIndisponivel(null);
-    setErro(null);
-    setSalvo(false);
-    setView(null);
     void (async () => {
       let v: SimplesDefisView;
       try {

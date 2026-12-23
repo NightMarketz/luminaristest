@@ -20,6 +20,8 @@ import { centsFromDb } from '../models/money';
 import { sampleEntries, type SampleableLeg } from '../models/entrySample';
 import { anosDaJanela, linhaMeta, linhasDaApuracao, MEMO_COLUMNS, selecionarApuracoes } from '../models/taxAssessmentMemoExport';
 import { ECONOMIA_COLUMNS, competenciasDaJanela, linhaMetaEconomia, linhasExportEconomia } from '../models/taxOptimizationReport';
+import { RETENCOES_COLUMNS, linhaMetaRetencoes, linhasExportRetencoes, type RetencoesDaCompetencia } from '../models/retencoesExport';
+import type { WithholdingLineView, WithholdingSummary } from '../dtos/WithholdingDto';
 import type { TaxOptimizationReport } from '../dtos/TaxOptimizationDto';
 import { IBS_CBS_MEMO_COLUMNS, linhaMetaIbsCbs, linhasDaApuracaoIbsCbs, selecionarApuracoesIbsCbs } from '../models/ibsCbsMemoExport';
 import { agregarIssPorCompetencia, ISS_COLUMNS, municipioDeIncidencia, type IssDocInput } from '../models/issCompetencia';
@@ -103,6 +105,13 @@ export interface IIbsCbsAssessmentReader {
  *  satisfeita por `TaxOptimizationReportService` (que aplica a policy dele). */
 export interface IEconomiaFiscalReader {
   relatorio(scope: AccountingScope, competencia: string): Promise<TaxOptimizationReport>;
+}
+
+/** Leitura que `EXPORT_RETENCOES` precisa (RETENCOES-FONTE PR-4 item 32) — satisfeita por `WithholdingService`, que aplica a
+ *  policy dele (canReadPayable) e já entrega as sofridas do mês prontas. */
+export interface IRetencoesReader {
+  linhasFeitas(scope: AccountingScope, competencia: string): Promise<WithholdingLineView[]>;
+  resumo(scope: AccountingScope, competencia: string): Promise<WithholdingSummary>;
 }
 
 /** Leitura que `EXPORT_ISS_BY_COMPETENCE` precisa (X7 Fase C PR-2, BRIEF C item 14) — satisfeita
@@ -195,6 +204,8 @@ export class DataExchangeExportService {
     private readonly ibsCbsAssessments: IIbsCbsAssessmentReader,
     // EFICIENCIA-FISCAL PR-4 (item 23): relatório de economia por competência para EXPORT_ECONOMIA_FISCAL.
     private readonly economiaFiscal: IEconomiaFiscalReader,
+    // RETENCOES-FONTE PR-4 (item 32): retenções feitas e sofridas por competência para EXPORT_RETENCOES.
+    private readonly retencoes: IRetencoesReader,
   ) {}
 
   /**
@@ -470,9 +481,23 @@ export class DataExchangeExportService {
         };
         return { table, period: periodColumns(w.periodStart, w.periodEnd) };
       }
+      case 'EXPORT_RETENCOES': {
+        // RETENCOES-FONTE PR-4 (item 32; ADR §6 item 13): a policy das retenções roda dentro do WithholdingService.
+        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
+        const meses: RetencoesDaCompetencia[] = [];
+        for (const competencia of competenciasDaJanela(w)) {
+          const feitas = await this.retencoes.linhasFeitas(scope, competencia);
+          meses.push({ competencia, feitas, sofridas: (await this.retencoes.resumo(scope, competencia)).sofridas });
+        }
+        const table: OutTable = {
+          headers: [linhaMetaRetencoes(w, meses, new Date())],
+          rows: [[...RETENCOES_COLUMNS], ...meses.flatMap(linhasExportRetencoes)],
+        };
+        return { table, period: periodColumns(w.periodStart, w.periodEnd) };
+      }
       case 'EXPORT_ISS_BY_COMPETENCE': {
         // X7 Fase C PR-2 (BRIEF C itens 13–20). Item 18: além do canRead do export(), a policy do documento fiscal.
-        if (!this.policy.canReadFiscalDocument(scope)) {
+        if (!this.policy.canReadFiscalOperation(scope)) {
           throw new ForbiddenError('Não autorizado a ler documentos fiscais.');
         }
         // DTO superRefine garante a janela para este kind.

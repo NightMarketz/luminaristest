@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { DynamicTableService } from '../../../lib/services/dynamic-table.service';
 import { accountingService } from '../../../lib/services/accounting.service';
 import type { TrialBalanceReport } from '../../../lib/services/accounting.service';
@@ -51,70 +52,105 @@ export function useAccountingData(governance?: GovernanceScope) {
     };
   }, []);
 
-  const loadUnits = useCallback(async () => {
+  // Só grava estado depois da resposta: o efeito de montagem parte de `loadingUnits` ligado e sem erro.
+  const fetchUnits = useCallback((): Promise<void> => {
+    const fail = () => {
+      if (!mountedRef.current) return;
+      setUnitsFailed(true);
+      setError(tRef.current('view.error.units', 'Falha ao carregar as unidades.'));
+      setLoadingUnits(false);
+    };
+    return Promise.resolve()
+      .then(() => DynamicTableService.getTables())
+      .then((tables) => {
+        const list: TableMetaLike[] = Array.isArray(tables?.data) ? (tables.data as TableMetaLike[]) : [];
+        const unitsTable =
+          list.find((t) => t.internalName === 'units') ??
+          list.find((t) => /unidade|units/i.test(String(t.name ?? '')));
+        if (!unitsTable?.id) {
+          if (mountedRef.current) {
+            setUnits([]);
+            setLoadingUnits(false);
+          }
+          return undefined;
+        }
+        return DynamicTableService.getTableData(String(unitsTable.id)).then((rows) => {
+          const data: RowLike[] = Array.isArray(rows?.data) ? (rows.data as RowLike[]) : [];
+          const opts: UnitOption[] = data.map((r) => ({
+            id: String(r.id),
+            label: String(r?.data?.name ?? r?.data?.fantasyName ?? r?.data?.companyName ?? r.id),
+          }));
+          if (mountedRef.current) {
+            setUnits(opts);
+            setUnitId(opts[0]?.id ?? '');
+            setLoadingUnits(false);
+          }
+        });
+      })
+      .catch(fail);
+  }, [tRef]);
+
+  const loadUnits = useCallback(() => {
     setLoadingUnits(true);
     setError(null);
     setUnitsFailed(false);
-    try {
-      const tables = await DynamicTableService.getTables();
-      const list: TableMetaLike[] = Array.isArray(tables?.data) ? (tables.data as TableMetaLike[]) : [];
-      const unitsTable =
-        list.find((t) => t.internalName === 'units') ??
-        list.find((t) => /unidade|units/i.test(String(t.name ?? '')));
-      if (!unitsTable?.id) {
-        if (mountedRef.current) {
-          setUnits([]);
-          setLoadingUnits(false);
-        }
-        return;
-      }
-      const rows = await DynamicTableService.getTableData(String(unitsTable.id));
-      const data: RowLike[] = Array.isArray(rows?.data) ? (rows.data as RowLike[]) : [];
-      const opts: UnitOption[] = data.map((r) => ({
-        id: String(r.id),
-        label: String(r?.data?.name ?? r?.data?.fantasyName ?? r?.data?.companyName ?? r.id),
-      }));
-      if (mountedRef.current) {
-        setUnits(opts);
-        setUnitId(opts[0]?.id ?? '');
-        setLoadingUnits(false);
-      }
-    } catch {
-      if (mountedRef.current) {
-        setUnitsFailed(true);
-        setError(tRef.current('view.error.units', 'Falha ao carregar as unidades.'));
-        setLoadingUnits(false);
-      }
-    }
-  }, [tRef]);
+    return fetchUnits();
+  }, [fetchUnits]);
 
   // Sem `t` nas deps: carrega as unidades UMA vez. Com `t` o efeito re-disparava a cada render sob i18next
   // não-inicializado.
   useEffect(() => {
-    loadUnits();
-  }, [loadUnits]);
+    void fetchUnits();
+  }, [fetchUnits]);
 
-  const loadReport = useCallback(async (uid: string) => {
+  // Só a resposta do último pedido vale: a da unidade anterior, chegando depois, é descartada.
+  const begin = useLatestRequest();
+  const fetchReport = useCallback((uid: string): Promise<void> => {
+    const isCurrent = begin();
     if (!uid || delegated) {
-      setReport(null);
-      return;
+      return Promise.resolve().then(() => {
+        if (!isCurrent()) return;
+        setReport(null);
+        setLoadingReport(false);
+      });
     }
-    setLoadingReport(true);
-    setError(null);
-    try {
-      const r = await accountingService.getTrialBalance({ unitId: uid });
-      setReport(r);
-    } catch {
-      setError(tRef.current('view.error.report', 'Falha ao carregar o balancete.'));
-      setReport(null);
-    } finally {
-      setLoadingReport(false);
-    }
-  }, [tRef, delegated]);
+    return Promise.resolve(accountingService.getTrialBalance({ unitId: uid }))
+      .then((r) => {
+        if (isCurrent()) setReport(r);
+      })
+      .catch(() => {
+        if (!isCurrent()) return;
+        setError(tRef.current('view.error.report', 'Falha ao carregar o balancete.'));
+        setReport(null);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoadingReport(false);
+      });
+  }, [begin, tRef, delegated]);
+
+  // Outro recorte: liga o "carregando" e limpa o erro no render, antes do efeito buscar.
+  const reportKey = unitId && !delegated ? unitId : '';
+  const [seenReportKey, setSeenReportKey] = useState('');
+  if (seenReportKey !== reportKey) {
+    setSeenReportKey(reportKey);
+    setLoadingReport(reportKey !== '');
+    if (reportKey !== '') setError(null);
+  }
 
   useEffect(() => {
-    if (unitId) loadReport(unitId);
-  }, [unitId, loadReport]);
+    if (unitId) void fetchReport(unitId);
+  }, [unitId, fetchReport]);
+
+  // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
+  // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
+  // Estável: um painel que guardou o `reload` antes de um `await` recarrega a unidade de agora, não a do clique.
+  const reload = useLatestCallback(() => {
+    if (unitId && !delegated) {
+      setLoadingReport(true);
+      setError(null);
+    }
+    return fetchReport(unitId);
+  });
 
   return {
     units,
@@ -127,8 +163,6 @@ export function useAccountingData(governance?: GovernanceScope) {
     unitsFailed,
     // Banner, falha ao carregar as unidades (`unitsFailed`): busca-as de novo.
     retryUnits: loadUnits,
-    // Refaz o balancete. É também o onLedgerChange/onSuccess dos painéis e do modal: NUNCA busca unidades (religar
-    // `loadingUnits` tira o livro do cliente da tela no modo contador e remonta os painéis — #1263, rodadas 2 e 3).
-    reload: () => loadReport(unitId),
+    reload,
   };
 }

@@ -75,6 +75,7 @@ model User {
   interestOnEquityCalculations InterestOnEquityCalculation[] // IRRF-DISTRIBUICAO PR-4 (BRIEF item 27)
   taxAssessments             TaxAssessment[] // BE-INCR-TAX-ASSESSMENT Fase A (nó X7, item 12) — apuração IRPJ/CSLL da PJ
   consumptionTaxAssessments  ConsumptionTaxAssessment[] // IBS-CBS-2027 PR-2 (item 8) — apuração mensal de IBS/CBS
+  taxObligationOccurrences   TaxObligationOccurrence[] // CICLO-FISCAL PR-0 (item 5) — calendário de obrigações da PJ
   mitExports                 MitExport[] // BE-INCR-MIT-EXPORT PR-2 (nó X9, item 11) — arquivos do MIT gerados
   reinfBatches               ReinfBatch[] // BE-INCR-EFD-REINF PR-1 (item 10) — lotes da EFD-Reinf gerados
   simplesHistorico           SimplesHistoricoMensal[] // BE-INCR-SIMPLES-NACIONAL PR-2 (nó X14, itens 10–11)
@@ -3395,6 +3396,42 @@ model TaxAssessment {
   @@map("tax_assessments")
 }
 
+/// BE-INCR-CICLO-FISCAL PR-0 (nó CICLO-FISCAL, item 5; F-CF-1 a) — calendário de obrigações: 1 linha por PJ × obrigação ×
+/// período. O estado só muda por CAS (`version`) e pela tabela `OCCURRENCE_TRANSITIONS`. Conceito do centro: `obligation` e
+/// `dueRule` são códigos do país (BR: `paises/br/models/cicloFiscal.ts`).
+model TaxObligationOccurrence {
+  id                 String    @id @default(cuid())
+  userId             String // a PJ
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId             String? // unidade usada na prévia (F-CF-10); null até haver
+  obligation         String
+  period             String // "2026-11" | "2026-T03" | "2026-A05" | "2026-A00" | "2026"
+  fiscalYear         Int
+  dueDate            String // date-only
+  dueRule            String
+  dueRuleParameterId String? // linha de LegalParameter usada (proveniência)
+  dueSource          String
+  state              String // OCCURRENCE_STATES
+  version            Int       @default(0) // CAS da transição
+  prerequisites      Json? // Prerequisite[]
+  preview            Json?
+  previewSha256      String?
+  informedInput      Json? // entrada digitada por ocorrência (F-CF-3 b); validada pelo tratador do país
+  sourceType         String? // o que a cumpriu: 'tax_assessment' | 'consumption_tax_assessment' | 'simples_apuracao' | 'reinf_batch' | 'mit_export' | 'accounting_data_exchange_job'
+  sourceId           String?
+  notice             String?
+  markedById         String? // marcação humana
+  lastRunAt          DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  deletedAt          DateTime?
+
+  @@unique([userId, obligation, period])
+  @@index([userId, fiscalYear, state])
+  @@index([state, dueDate])
+  @@map("tax_obligation_occurrences")
+}
+
 // IBS-CBS-2027 PR-2 (BRIEF docs/accounting/BE-INCR-IBS-CBS-2027-brief.md item 8, contrato §4.1; F-IBS-2 a): apuração
 // MENSAL de IBS/CBS da PJ, uma linha por (ano, mês, tributo). Imutável por CAS (CONFIRMED → SUPERSEDED). Sem dispensaArt348
 // (D9 não implementado — F-IBS-7 b). `provisaoEntryId` fica null até o item 12 (aguarda #794).
@@ -3582,8 +3619,8 @@ model ReceitaFiscalRecebimento {
   valorCents       BigInt
   meio             String // Cash | Pix | Debit Card | Credit Card | Package Balance
   origem           String // SALE_SETTLED | PACKAGE_BALANCE
-  status           String   @default("ACTIVE") // ACTIVE | REVERTED
-  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5); null enquanto ACTIVE
+  status           String   @default("ACTIVE") // ACTIVE | REVERTED | ANNULLED (devolvida antes do crédito do cartão)
+  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5) ou da devolução que anulou; null enquanto ACTIVE
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 

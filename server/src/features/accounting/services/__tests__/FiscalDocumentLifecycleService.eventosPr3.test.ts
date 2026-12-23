@@ -311,7 +311,7 @@ describe('item 20 — modo manual (F-FE-DFE-9 a: o XML do evento é a prova)', (
     const s = make([manual()]);
     await s.service.cancelamentoManual(SCOPE, ID, PEDIDO, e101103());
     expect(s.byId[ID]).toMatchObject({ status: 'CANCEL_ANALYSIS', statusAntesAnalise: 'AUTHORIZED', cancelMotivo: 1, cancelReason: PEDIDO.xMotivo });
-    expect(s.attachments.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ fileName: `${ID}.evento-101103.xml`, targetType: 'FISCAL_DOCUMENT' }));
+    expect(s.attachments.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ fileName: `${ID}.evento-101103.xml`, targetType: 'FISCAL_DOCUMENT' }), { provaDeCancelamento: true });
     expect(transitionsOf(s.repo).some((t) => 'cancelEventAttachmentId' in t)).toBe(false);
   });
 

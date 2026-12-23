@@ -41,3 +41,35 @@ describe('useGovernedSave — PUT direto relê a proposta pendente (H2 23-h1)', 
     expect(result.current.pending).toBeNull();
   });
 });
+
+describe('useGovernedSave — troca de escopo', () => {
+  beforeEach(() => { list.mockReset(); });
+  afterEach(() => cleanup());
+
+  const mount = () =>
+    renderHook(
+      (p: { unitId: string }) =>
+        useGovernedSave<{ x: number }>({ unitId: p.unitId, target: 'FISCAL_PROFILE', put: async () => {}, propose: vi.fn(), saveErrorFallback: 'erro' }),
+      { initialProps: { unitId: 'u1' } },
+    );
+
+  it('limpa pendente e aviso de salvo ao trocar de unidade', async () => {
+    list.mockResolvedValueOnce([orfa]).mockResolvedValueOnce([orfa]).mockImplementation(() => new Promise(() => {}));
+    const { result, rerender } = mount();
+    await waitFor(() => expect(result.current.pending?.id).toBe('pv-orfa'));
+    await act(async () => { await result.current.submit({ x: 1 }); });
+    expect(result.current.savedDirect).toBe(true);
+    rerender({ unitId: 'u2' });
+    expect(result.current.pending).toBeNull();
+    expect(result.current.savedDirect).toBe(false);
+  });
+
+  it('descarta a pendente atrasada da unidade anterior', async () => {
+    let late: (v: unknown) => void = () => {};
+    list.mockImplementationOnce(() => new Promise((r) => { late = r; })).mockResolvedValue([]);
+    const { result, rerender } = mount();
+    rerender({ unitId: 'u2' });
+    await act(async () => { late([orfa]); });
+    expect(result.current.pending).toBeNull();
+  });
+});

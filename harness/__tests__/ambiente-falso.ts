@@ -16,7 +16,7 @@ export function ambienteFalso(muda: Partial<Ambiente> = {}): Ambiente {
   return {
     repo: join(pasta, 'repo'), raiz: join(pasta, 'harness'), turno: join(pasta, 'turno'),
     agora: () => new Date('2026-12-03T15:00:00.000Z'),
-    git: naoUsado, gh: naoUsado, classeRisco: naoUsado, caixa: naoUsado, saida: () => {}, erro: () => {},
+    git: naoUsado, gh: naoUsado, classeRisco: naoUsado, caixa: naoUsado, saida: () => {}, erro: () => {}, origemTrocada: [],
     ...muda,
   };
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { useResource } from '../../../lib/hooks/useResource';
 import { FiRefreshCw } from 'react-icons/fi';
 import { legalParametersService, type RecalcJob, type RecalcJobsPage } from '../../../lib/services/legalParameters.service';
 import { StandardPagination } from '../../dashboard/shared/components/StandardPagination';
@@ -26,29 +27,13 @@ const EVENTO_ROTULO: Record<RecalcJob['evento'], string> = { PUBLISHED: 'Publica
  */
 export function RecalcJobsSection() {
   const { t, tRef } = useAccountingT();
-  const [dados, setDados] = useState<RecalcJobsPage | null>(null);
   const [status, setStatus] = useState<RecalcJob['status'] | ''>('');
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  // Review: troca rápida de filtro/página — só a resposta do pedido mais recente entra na tela.
-  const ultimoPedido = useRef(0);
-
-  const carregar = useCallback(async () => {
-    const pedido = ++ultimoPedido.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const r = await legalParametersService.listRecalcJobs({ ...(status ? { status } : {}), page, pageSize: POR_PAGINA });
-      if (pedido === ultimoPedido.current) setDados(r);
-    } catch (err: unknown) {
-      if (pedido === ultimoPedido.current) setError(resolveError(err, tRef.current('legalParams.recalc.error.load', 'Erro ao carregar os recálculos.')));
-    } finally {
-      if (pedido === ultimoPedido.current) setLoading(false);
-    }
-  }, [status, page, tRef]);
-
-  useEffect(() => { void carregar(); }, [carregar]);
+  // Troca rápida de filtro/página: só a resposta do recorte atual entra na tela.
+  const recorte = useResource(`${status}|${page}`, () =>
+    legalParametersService.listRecalcJobs({ ...(status ? { status } : {}), page, pageSize: POR_PAGINA }));
+  const { data: dados, loading, reload: carregar } = recorte;
+  const error = recorte.error === undefined ? null : resolveError(recorte.error, t('legalParams.recalc.error.load', 'Erro ao carregar os recálculos.'));
 
   const th = 'px-3 py-2.5 font-medium';
   const td = 'px-3 py-2';
@@ -71,7 +56,7 @@ export function RecalcJobsSection() {
           </select>
           <button
             type="button"
-            onClick={() => void carregar()}
+            onClick={carregar}
             className="inline-flex items-center gap-1 rounded-xl border border-neutral-700 bg-neutral-800 px-2.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:bg-neutral-700"
           >
             <FiRefreshCw size={12} />

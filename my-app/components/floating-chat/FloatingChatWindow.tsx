@@ -47,14 +47,16 @@ export function FloatingChatWindow() {
         if (shouldRender && isOpen) windowRef.current?.focus();
     }, [shouldRender, isOpen]);
 
+    // Abrir monta a janela e fechar tira o "animando" já no render; o effect cuida da animação.
+    if (isOpen && !shouldRender) setShouldRender(true);
+    if (!isOpen && isAnimating) setIsAnimating(false);
+
     // Handle mount/unmount animations
     useEffect(() => {
         if (isOpen) {
-            setShouldRender(true);
             currentPos.current = { x: position.x, y: position.y };
             requestAnimationFrame(() => setIsAnimating(true));
         } else {
-            setIsAnimating(false);
             const timer = setTimeout(() => setShouldRender(false), 200);
             return () => clearTimeout(timer);
         }
