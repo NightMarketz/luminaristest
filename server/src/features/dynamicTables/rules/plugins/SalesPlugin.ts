@@ -30,6 +30,7 @@ import {
   readProductUnit,
   ensureReservationAvailability,
   resolveProductUnitId,
+  missingStockError,
   ensureSufficientStock,
   adjustReservationForItemChange,
   processSaleStockUpdate,
@@ -190,10 +191,10 @@ export const SalesPlugin: RulePlugin = {
         const isProduct = (it.data?.type ? String(it.data.type) === 'Product' : !!it.data?.productId);
         if (!isProduct) continue;
         if (hasInventory) {
-          const productUnitId = await resolveProductUnitId(ctx, String(it.data?.productId || ''), String(ctx.after?.unitId || ctx.before?.unitId || ''));
-          if (!productUnitId) {
-            throw new ValidationError('Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.');
-          }
+          const productId = String(it.data?.productId || '');
+          const saleUnit = String(ctx.after?.unitId || ctx.before?.unitId || '');
+          const productUnitId = await resolveProductUnitId(ctx, productId, saleUnit);
+          if (!productUnitId) throw await missingStockError(ctx, productId, saleUnit);
           await ensureSufficientStock(ctx, productUnitId, Number(it.data.quantity || 0));
         }
       }
