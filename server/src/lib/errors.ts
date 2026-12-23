@@ -226,6 +226,28 @@ export class AccountingPeriodNotOpenError extends AppError {
   }
 }
 
+export interface StockShortage {
+  productRef: string;
+  /** Units / cents the valued stock lacks to cover the line; 0 = that side covers it. */
+  missingQty: number;
+  missingValueCents: number;
+}
+
+/**
+ * 409 (ADR-INCR-INVENTORY-AJUSTE D8): the valued stock does not cover an adjustment line. The caller's transaction must
+ * roll back; `shortage` names what is missing.
+ */
+export class StockShortageError extends ConflictError {
+  constructor(
+    message: string,
+    errorCode: 'REVERSAL_NEEDS_STOCK' | 'REVERSAL_NEEDS_VALUE' | 'ADJUSTMENT_NEEDS_STOCK' | 'ADJUSTMENT_NEEDS_VALUE',
+    public readonly shortage: StockShortage,
+  ) {
+    super(message, errorCode);
+    Object.setPrototypeOf(this, StockShortageError.prototype);
+  }
+}
+
 /**
  * BE-INCR-MIT-EXPORT (nó X9, BRIEF itens 4–5; ADR-INCR-DCTFWEB-MIT D7): o PA não tem o que exportar no MIT — sem
  * apuração confirmada, só débitos zero, ou forma ainda não suportada. 422 com código próprio (lacuna do PR-1 decidida

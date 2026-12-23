@@ -152,6 +152,12 @@ class FakeInventoryRepo implements IInventoryRepository {
     return 1;
   }
 
+  async decrementCoveringValue(s: typeof scope, id: string, qty: number, valueCentsDelta: number): Promise<number> {
+    const it = this.items.get(id);
+    if (!it || it.totalValueCents < BigInt(valueCentsDelta)) return 0;
+    return this.decrementForCogs(s, id, qty, valueCentsDelta);
+  }
+
   async incrementForInbound(s: typeof scope, id: string, qty: number, valueCentsDelta: number): Promise<number> {
     const it = this.items.get(id);
     if (!it || it.userId !== s.ownerUserId || it.unitId !== s.unitId || it.deletedAt) return 0;
@@ -312,6 +318,31 @@ describe('multi-item + aggregation', () => {
     await expect(
       service.recordSaleCogs(scope, { saleId: 's', unitId: 'unit-1', occurredAt: D, lines: [{ productRef: 'ghost', qty: 1 }] }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe('EV-1 — applyAdjustmentInTx: o que cada linha exige', () => {
+  const linha = { productRef: 'sku', qtyDelta: 10, valueCents: 12_000, kind: 'INBOUND', sourceId: 'aj-1', occurredAt: D } as const;
+  const tx = {} as Prisma.TransactionClient;
+
+  it.each([
+    ['quantidade zero', { ...linha, qtyDelta: 0 }],
+    ['quantidade fracionada', { ...linha, qtyDelta: 1.5 }],
+    ['entrada sem valor', { ...linha, valueCents: undefined }],
+    ['valor com fração de centavo', { ...linha, valueCents: 0.5 }],
+    ['INBOUND negativo', { ...linha, qtyDelta: -1 }],
+    ['estorno sem o valor original', { ...linha, kind: 'REVERSAL' as const, qtyDelta: -1, valueCents: undefined }],
+    ['saída pelo custo médio com valor informado', { ...linha, kind: 'ADJUSTMENT' as const, qtyDelta: -1, valueCents: 1 }],
+  ])('recusa %s com 400 e não grava nada', async (_caso, params) => {
+    const { service, repo } = build();
+    await expect(service.applyAdjustmentInTx(scope, tx, params)).rejects.toMatchObject({ statusCode: 400 });
+    expect(repo.items.size).toBe(0);
+    expect(repo.movements).toHaveLength(0);
+  });
+
+  it('quem não gerencia estoque recebe Forbidden', async () => {
+    const { service } = build({ canManage: false });
+    await expect(service.applyAdjustmentInTx(scope, tx, linha)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });
 

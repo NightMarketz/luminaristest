@@ -1,5 +1,6 @@
+import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
-import type { ReceiveStockParams, ReverseStockForReceiptParams } from './InventoryService';
+import type { ApplyAdjustmentParams, ReceiveStockParams, ReverseStockForReceiptParams } from './InventoryService';
 
 /**
  * IInventoryService — the seam the AP→estoque bridge (INCR-INVENTORY D3(b) / Body 3) depends on. It
@@ -27,4 +28,13 @@ export interface IInventoryService {
     scope: AccountingScope,
     params: Pick<ReverseStockForReceiptParams, 'sourceType' | 'sourceId' | 'reversalEventId'>,
   ): Promise<boolean>;
+}
+
+/** The seam the stock adjustment document depends on (ADR-INCR-INVENTORY-AJUSTE D2); apart so the AP bridge stays narrow. */
+export interface IInventoryAdjustmentService {
+  applyAdjustmentInTx(
+    scope: AccountingScope,
+    tx: Prisma.TransactionClient,
+    params: ApplyAdjustmentParams,
+  ): Promise<{ valueCents: number }>;
 }
