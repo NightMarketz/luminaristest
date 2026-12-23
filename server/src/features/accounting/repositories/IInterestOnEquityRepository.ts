@@ -68,8 +68,8 @@ export interface IInterestOnEquityRepository {
   existsAlocacaoDoSocio(ownerUserId: string, partnerId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
   /** Item 31 — cálculos com `dataCredito` na competência (YYYY-MM), nos status pedidos. */
   listDaCompetencia(ownerUserId: string, competencia: string, status: readonly string[]): Promise<InterestOnEquityCalculation[]>;
-  /** Commit 2 (CAS): `PENDING_POST` sem lançamento → `POSTED` com `entryId`. false = outra chamada já vinculou. */
-  markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean>;
+  /** Commit 2 (CAS): `PENDING_POST` sem lançamento → `POSTED` com `entryId`. false = outra chamada já vinculou. Com `tx`, dentro do cancelamento do preso. */
+  markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean>;
   /** Commit 3 (CAS dentro da tx): `lalurEntryIds` null → as linhas gravadas. false = já gravadas. */
   setLalurEntryIds(ownerUserId: string, id: string, ids: string[], tx: Prisma.TransactionClient): Promise<boolean>;
   /** CANCELLING PR-1 (CAS dentro da tx): `POSTED` → `CANCELLING` com quem pediu, gravado ANTES do estorno. false = o status mudou. */
@@ -79,6 +79,7 @@ export interface IInterestOnEquityRepository {
   /**
    * Item 30 (L-IRD-4, emenda de 23/12) — Σ dos débitos na conta com data ≥ `desde`, de lançamentos em `status` que não são
    * `fora.entryId`, nem o estorno dele, nem o estorno de outro lançamento da fonte `fora.fonte` (todas as unidades do dono).
+   * Estorno de estorno segue a fonte do lançamento na raiz da cadeia.
    */
   debitosNaContaDesde(
     ownerUserId: string,
