@@ -14,6 +14,7 @@ const policy = new UserPolicy();
 const actor = (role: Role, userId = 'self'): UserContext => ({
   id: userId,
   userId,
+  tenantUserId: userId, actorKind: 'OWNER', access: null,
   name: 'n',
   username: 'u',
   email: 'u@test.co',

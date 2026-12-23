@@ -15,6 +15,7 @@ const policy = new DocumentPolicy();
 const actor = (role: Role, userId: string): UserContext => ({
   id: userId,
   userId,
+  tenantUserId: userId, actorKind: 'OWNER', access: null,
   name: 'n',
   username: 'u',
   email: 'u@test.co',

@@ -14,6 +14,7 @@ const policy = new ChatInstancePolicy();
 const ctx = (userId: string, role: Role = Role.USER): UserContext => ({
   id: userId,
   userId,
+  tenantUserId: userId, actorKind: 'OWNER', access: null,
   name: 'n',
   username: 'u',
   email: 'u@test.co',

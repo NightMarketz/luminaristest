@@ -1,4 +1,5 @@
 import type { UserContext } from '../../../lib/authUtils';
+import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import { NotFoundError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
@@ -307,7 +308,7 @@ export class SaleFiscalGuardService {
     return serializedPorItem(itemId, async () => {
       const antes = await gravado();
       if (antes !== null) return antes;
-      const owner = { userId: scope.ownerUserId, id: scope.ownerUserId } as UserContext;
+      const owner = systemOwnerContext(scope.ownerUserId);
       try {
         await this.dynamicTableService.updateTableData(owner, itemId, { data: { custoSnapshotCents: Number(custo) } }, { isSystem: true });
       } catch (e) {

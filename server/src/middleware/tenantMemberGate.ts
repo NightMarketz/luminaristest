@@ -43,9 +43,10 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
   },
   {
     // BRIEF §3 item 7: `GET|PUT /api/users/me…`. Hoje só `PATCH /api/users/me/preferences` é rota própria: `GET` e `PUT
-    // /api/users/me` ainda caem em `/:id` do `routes/users.ts` (id "me", não é cuid → 400), então o gate os deixa passar
-    // mas o funcionário NÃO edita perfil nem senha por eles. Decisão do dono (18/12/2026): perfil e senha do funcionário
-    // são a rota NOVA `PUT /api/users/me`, só para a própria pessoa (a UT-2.1 ou fatia própria; a tela passa a usá-la).
+    // /api/users/me` ainda caem em `/:id` do `routes/users.ts` (id "me"). O gate os deixa passar, mas o funcionário não
+    // lê nem edita perfil ou senha por eles: o `GET` dá 403 já no `auth.ts` (`GET /api/users` é só `ADMIN`) e o `PUT` dá
+    // 400 ("me" não é cuid). Decisão do dono (18/12/2026): perfil e senha do funcionário são a rota NOVA
+    // `PUT /api/users/me`, só para a própria pessoa (a UT-2.1 ou fatia própria; a tela passa a usá-la).
     // Sem exceção de comparação de id aqui: `PUT /api/users/<id>` continua fechado ao funcionário.
     family: 'users',
     kind: 'aberta',
