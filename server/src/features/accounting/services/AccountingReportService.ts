@@ -337,39 +337,26 @@ export class AccountingReportService {
     return { accounts, totalCents: String(total) };
   }
 
-  /** Builds diagnostics for a set of rows classified under `statement`. */
+  /**
+   * Contas com saldo que nenhum demonstrativo mostra: sem regra na DRE e sem regra no BP — na prática, conta de resultado
+   * sem seção. É o que deixa o relatório `INVALID` e o que o LAIR recusa (BE-INCR-DRE-MAPEAMENTO itens 18 e 20): um
+   * detector só. A conta que vive no outro demonstrativo não entra, nem a removida (natureza `?`, que dá `WARNING`).
+   */
+  private contasSemRegraDre(rows: TrialBalanceRow[]): DiagnosticsShape['unmappedAccounts'] {
+    return rows
+      .filter((r) => r.nature !== '?' && r.balanceCents !== 0 && !findDreRule(r, new Set()) && !findMappingRule(r.nature, r.code, 'BP'))
+      .map(({ accountId, code, name, nature, balanceCents }) => ({ accountId, code, name, nature, balanceCents }));
+  }
+
+  /** Builds the diagnostics shared by BP and DRE: the unmapped set is the same for both (see `contasSemRegraDre`). */
   private buildDiagnostics(
     rows: TrialBalanceRow[],
-    statement: 'BP' | 'DRE',
     priorYearResultCents: number,
   ): { diagnostics: DiagnosticsShape; reportStatus: 'OK' | 'WARNING' | 'INVALID' } {
-    const unmappedAccounts: DiagnosticsShape['unmappedAccounts'] = [];
-    const removedAccountsReferenced: DiagnosticsShape['removedAccountsReferenced'] = [];
-
-    for (const row of rows) {
-      if (row.nature === '?') {
-        if (row.balanceCents !== 0) {
-          removedAccountsReferenced.push({ accountId: row.accountId, balanceCents: row.balanceCents });
-        }
-        continue;
-      }
-      const rule = statement === 'DRE' ? findDreRule(row, new Set()) : findMappingRule(row.nature, row.code, statement);
-      if (!rule && row.balanceCents !== 0) {
-        // For BP diagnostics: Revenue/Expense accounts are DRE accounts represented via
-        // netResultLine — they are not "unmapped", they just live on the other statement.
-        if (statement === 'BP' && findDreRule(row, new Set())) continue;
-        // For DRE diagnostics: Asset/Liability/Equity accounts are BP accounts representing
-        // patrimonial position — they are not "unmapped", they just live on the other statement.
-        if (statement === 'DRE' && findMappingRule(row.nature, row.code, 'BP')) continue;
-        unmappedAccounts.push({
-          accountId: row.accountId,
-          code: row.code,
-          name: row.name,
-          nature: row.nature,
-          balanceCents: row.balanceCents,
-        });
-      }
-    }
+    const unmappedAccounts = this.contasSemRegraDre(rows);
+    const removedAccountsReferenced = rows
+      .filter((r) => r.nature === '?' && r.balanceCents !== 0)
+      .map(({ accountId, balanceCents }) => ({ accountId, balanceCents }));
 
     const hasUnclosedPriorYearResult = priorYearResultCents !== 0;
     const warnings: string[] = [];
@@ -738,7 +725,7 @@ export class AccountingReportService {
       // balanced: A = P + PL + Resultado do Exercício (inteiro exato)
       const balanced = assetsCents === liabilitiesCents + equityCents + dreNetCents;
 
-      const { diagnostics, reportStatus } = this.buildDiagnostics(allRows, 'BP', priorNetCents);
+      const { diagnostics, reportStatus } = this.buildDiagnostics(allRows, priorNetCents);
 
       const report: BalanceSheetReport = {
         unitId: scope.unitId,
@@ -854,7 +841,7 @@ export class AccountingReportService {
       const { netCents: dreNetCents } = this.computeDreNet(dreRows, custoServicos);
       const { netCents: priorNetCents } = this.computeDreNet(priorRows);
 
-      const { diagnostics, reportStatus } = this.buildDiagnostics(dreRows, 'DRE', priorNetCents);
+      const { diagnostics, reportStatus } = this.buildDiagnostics(dreRows, priorNetCents);
 
       const report: IncomeStatementReport = {
         unitId: scope.unitId,
