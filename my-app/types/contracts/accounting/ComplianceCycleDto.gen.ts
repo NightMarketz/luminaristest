@@ -59,6 +59,7 @@ calculatedAt: string
 sourceType: (string | null)
 sourceId: (string | null)
 notice: (string | null)
+marked: boolean
 }
 export interface TaxObligationScopeInput {
 unitId: string

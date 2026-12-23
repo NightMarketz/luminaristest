@@ -38966,7 +38966,7 @@
     "/api/accounting/tax-obligations/{id}": {
       "patch": {
         "summary": "Mark a tax obligation fulfilled outside the system, or waive it (CICLO-FISCAL item 14)",
-        "description": "Vale de qualquer estado nao final. Obrigacao com registro proprio (DAS, EFD-Reinf) recusa com TAX_OBLIGATION_HAS_OWN_RECORD. COMPLETED e WAIVED sao finais. WAIVED exige motivo.",
+        "description": "COMPLETED (entregue ou pago) so depois do fim do periodo; WAIVED a qualquer momento, com motivo. Obrigacao com registro proprio (DAS, EFD-Reinf) recusa com TAX_OBLIGATION_HAS_OWN_RECORD. Ja marcada: 409; desfaz-se em /unmark.",
         "tags": [
           "Accounting"
         ],
@@ -39036,7 +39036,7 @@
             "description": "TaxObligationView"
           },
           "400": {
-            "description": "corpo invalido ou TAX_OBLIGATION_HAS_OWN_RECORD"
+            "description": "corpo invalido, TAX_OBLIGATION_HAS_OWN_RECORD ou TAX_OBLIGATION_PERIOD_OPEN"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"
@@ -39049,6 +39049,69 @@
           },
           "409": {
             "description": "TAX_OBLIGATION_INVALID_TRANSITION ou TAX_OBLIGATION_TRANSITION_CONFLICT"
+          }
+        }
+      }
+    },
+    "/api/accounting/tax-obligations/{id}/unmark": {
+      "post": {
+        "summary": "Undo a mark made by a person (CICLO-FISCAL)",
+        "description": "A obrigacao volta a EXPECTED e a rotina a refaz na passada seguinte. So vale para o que uma pessoa marcou (marked = true); o que o registro proprio concluiu so muda pelo registro.",
+        "tags": [
+          "Accounting"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unitId"
+                ],
+                "properties": {
+                  "unitId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "TaxObligationView"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/ForbiddenError"
+          },
+          "404": {
+            "description": "Obrigacao ou unidade nao encontrada"
+          },
+          "409": {
+            "description": "TAX_OBLIGATION_NOT_MARKED ou TAX_OBLIGATION_TRANSITION_CONFLICT"
           }
         }
       }

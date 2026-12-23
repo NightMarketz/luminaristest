@@ -4304,6 +4304,9 @@
             "string",
             "null"
           ]
+        },
+        "marked": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4320,7 +4323,8 @@
         "preview",
         "sourceType",
         "sourceId",
-        "notice"
+        "notice",
+        "marked"
       ],
       "additionalProperties": false
     },

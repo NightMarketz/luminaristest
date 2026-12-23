@@ -112,6 +112,9 @@ export class ComplianceCycleService {
       if ([...this.deps.handlers, ...this.deps.records].some((p) => p.ownRecordState && p.obligations.includes(row.obligation))) {
         throw new ValidationError('Esta obrigação é concluída pelo registro dela no sistema (DAS registrado, lote da EFD-Reinf transmitido), não à mão.', null, 'TAX_OBLIGATION_HAS_OWN_RECORD');
       }
+      if (to === 'COMPLETED' && this.deps.calendar.periodBounds(row.period).end >= scopeToday(scope)) {
+        throw new ValidationError('O período desta obrigação ainda não acabou: ela só pode ser marcada como entregue ou paga depois dele. Se não é devida, dispense com o motivo.', null, 'TAX_OBLIGATION_PERIOD_OPEN');
+      }
       const notice = kind === 'WAIVED' ? null : `${kind === 'FILED' ? 'Entregue' : 'Pago'}${receipt ? ` — recibo ${receipt}` : ''}.`;
       const updated = await this.close(scope.ownerUserId, row, to, { prerequisites: [], notice, markedById: scope.actorUserId }, tx, reason);
       await this.deps.audit.append(tx, scope, {
@@ -124,6 +127,35 @@ export class ComplianceCycleService {
       return updated;
     });
     return (await this.views(scope, [marked]))[0];
+  }
+
+  /**
+   * Desfaz a marcação de uma pessoa (dono, 23/12/2026). A obrigação volta a `EXPECTED`, sem o que a marcação trouxe, e a
+   * rotina refaz o resto na passada seguinte. O que o registro próprio concluiu só muda pelo registro.
+   */
+  async unmark(scope: AccountingScope, id: string): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const reopened = await this.deps.repo.runTransaction(async (tx) => {
+      const row = await this.find(scope, id, tx);
+      const from = row.state as OccurrenceState;
+      if (!row.markedById || !isFinal(from)) throw new ConflictError('Não há marcação para desfazer nesta obrigação.', 'TAX_OBLIGATION_NOT_MARKED');
+      const updated = await this.deps.repo.transition(
+        scope.ownerUserId,
+        row.id,
+        { from, to: 'EXPECTED', version: row.version },
+        { markedById: null, notice: null, sourceType: null, sourceId: null },
+        tx,
+      );
+      await this.deps.audit.append(tx, scope, {
+        actorUserId: scope.actorUserId,
+        eventType: 'fiscal.tax_obligation.unmarked',
+        targetType: 'tax_obligation_occurrence',
+        targetId: row.id,
+        payload: { occurrenceId: row.id, obligation: row.obligation, period: row.period, from, to: updated.state },
+      });
+      return updated;
+    });
+    return (await this.views(scope, [reopened]))[0];
   }
 
   /**
@@ -356,5 +388,6 @@ function toView(row: TaxObligationOccurrence, today: string, businessDaysToDue: 
     sourceType,
     sourceId,
     notice,
+    marked: row.markedById !== null,
   });
 }

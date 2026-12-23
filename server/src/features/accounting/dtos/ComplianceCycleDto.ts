@@ -47,11 +47,12 @@ export const TaxObligationViewSchema = z
     sourceType: z.string().nullable(),
     sourceId: z.string().nullable(),
     notice: z.string().nullable(),
+    marked: z.boolean(), // uma pessoa a marcou, e pode desfazer
   })
   .strict();
 export type TaxObligationView = z.infer<typeof TaxObligationViewSchema>;
 
-/** Item 13 — o corpo do reprocessamento: `unitId` resolve escopo e policy. */
+/** Item 13 — o corpo de reprocessar e de desfazer a marcação: `unitId` resolve escopo e policy. */
 export const TaxObligationScopeSchema = z.object({ unitId: z.string().min(1) }).strict();
 
 /** Item 14 — a pessoa marca o que cumpriu fora do sistema (entregue ou pago) ou dispensa a obrigação com motivo. */

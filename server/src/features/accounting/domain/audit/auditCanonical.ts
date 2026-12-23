@@ -230,6 +230,7 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'company_fiscal_profile.deleted': ['anoCalendario'],
   // CICLO-FISCAL PR-2 (item 14) — a marcação humana de uma obrigação; `receipt` é texto livre (mascarado).
   'fiscal.tax_obligation.marked': ['occurrenceId', 'obligation', 'period', 'from', 'to', 'receipt'],
+  'fiscal.tax_obligation.unmarked': ['occurrenceId', 'obligation', 'period', 'from', 'to'],
   // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7, item 22) — só ids, enum e centavos como string; sem PII. O documento
   // da dedução (texto livre) e a memória ficam FORA do evento.
   'tax.assessment.confirmed': ['assessmentId', 'tributo', 'periodo', 'anoCalendario', 'aPagarCents', 'devidoCents', 'tabelaVersao',

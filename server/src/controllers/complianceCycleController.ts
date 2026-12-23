@@ -46,6 +46,20 @@ export const markTaxObligation = async (req: Request, res: Response) => {
   }
 };
 
+/** POST /api/accounting/tax-obligations/:id/unmark — desfaz a marcação da pessoa (CICLO-FISCAL; dono, 23/12/2026). */
+export const unmarkTaxObligation = async (req: Request, res: Response) => {
+  try {
+    const user = getUserContextFromRequest(req);
+    if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const body = TaxObligationScopeSchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ success: false, error: body.error.flatten() });
+    const scope = await getFactory().getAccountingScopeResolver().resolve(user, body.data.unitId, { access: 'write' });
+    return res.json({ success: true, data: await getFactory().getComplianceCycleService().unmark(scope, req.params.id) });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
 /** PUT /api/accounting/tax-obligations/:id/input — a entrada da ocorrência (CICLO-FISCAL, BRIEF item 15). */
 export const setTaxObligationInput = async (req: Request, res: Response) => {
   try {
