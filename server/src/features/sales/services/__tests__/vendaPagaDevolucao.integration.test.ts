@@ -184,6 +184,14 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
     beforeAll(async () => {
       // nov/2026: o D+30 cai em dez, ainda no ano do perfil CAIXA (o caixa vale até 31/12/2026)
       jest.useFakeTimers({ now: new Date('2026-11-17T15:00:00.000Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask', 'hrtime', 'performance'] });
+      // Os meses do cenário, abertos aqui: o preparo geral só abre os vizinhos do mês real e deixaria nov/2026 fechado em 2027.
+      for (const month of [11, 12]) {
+        await prisma.accountingPeriod.upsert({
+          where: { userId_unitId_year_month: { userId: user.id, unitId, year: 2026, month } },
+          create: { userId: user.id, unitId, year: 2026, month, status: 'OPEN', openedAt: new Date() },
+          update: {},
+        });
+      }
       const perfil = await request(app)
         .put('/api/accounting/company-fiscal-profile/2026')
         .set(authHeader(user))
@@ -236,6 +244,30 @@ describe('Devolução de venda paga (L-20261217-201606-cfda)', () => {
       expect((await rota('return', id)).status).toBe(200);
       expect(await recebimentos(id)).toMatchObject([{ dia: '2026-11-17', status: 'ACTIVE', diaEstorno: null }]);
       expect(await bases()).toEqual({ nov: antes.nov - 1500, dez: antes.dez });
+    }, 60000);
+
+    // #1692 M2: o crédito da adquirente já caiu (D+N vencido) e só depois a venda volta. Item 14: o recebido fica no mês em
+    // que entrou e a devolução deduz no mês dela; nada é anulado, nem pelo reconcile.
+    it.each([
+      { meio: 'Debit Card', dia: '2026-11-18', recebidoEm: 'nov' as const },
+      { meio: 'Credit Card', dia: '2026-12-17', recebidoEm: 'dez' as const },
+    ])('$meio já liquidado em $dia e devolvido em 20/12: linha ACTIVE e dedução em dezembro', async ({ meio, dia, recebidoEm }) => {
+      const semVenda = await bases();
+      const id = await vendaPaga({ pay: { paymentMethod: meio } });
+      const pago = [{ dia, valorCents: 1500n, status: 'ACTIVE', diaEstorno: null }];
+      expect(await recebimentos(id)).toMatchObject(pago);
+      const antes = await bases();
+      expect(antes).toEqual({ ...semVenda, [recebidoEm]: semVenda[recebidoEm] + 1500 });
+
+      jest.setSystemTime(new Date('2026-12-20T15:00:00.000Z'));
+      try {
+        expect((await rota('return', id)).status).toBe(200);
+        await runAccountingSyncReconcile();
+        expect(await recebimentos(id)).toMatchObject(pago);
+        expect(await bases()).toEqual({ nov: antes.nov, dez: antes.dez - 1500 });
+      } finally {
+        jest.setSystemTime(new Date('2026-11-17T15:00:00.000Z'));
+      }
     }, 60000);
   });
 });

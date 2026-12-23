@@ -11,7 +11,6 @@ import { hasValidity, packageAcceptancesService, toAcceptanceInput, type Validit
 
 vi.mock('../../api/api-client', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('../multipart', () => ({
-  multipartBaseUrl: () => 'http://api.test/api',
   multipartStreamDownload: vi.fn(async () => undefined),
 }));
 
@@ -71,7 +70,7 @@ describe('packageAcceptancesService', () => {
   it('downloadReceipt chama a URL certa do PDF, pelo helper de GET binário compartilhado', async () => {
     await packageAcceptancesService.downloadReceipt('u 1', 's/1');
     expect(multipartStreamDownload).toHaveBeenCalledWith(
-      'http://api.test/api/package-acceptances/s%2F1/receipt?unitId=u%201',
+      '/package-acceptances/s%2F1/receipt?unitId=u%201',
       'comprovante-pacote-s/1.pdf',
     );
   });

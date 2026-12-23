@@ -5,6 +5,7 @@
  *
  * Cada `it` afirma o comportamento correto; antes do fix falha na asserção final.
  */
+import { DynamicTableReaderService } from '../../dynamicTables/services/DynamicTableReaderService';
 import { KnowledgeGraphService } from '../services/KnowledgeGraphService';
 import type { KnowledgeGraphData } from '../models/KnowledgeGraph.model';
 import { ChatInstanceService } from '@/features/chatInstances/services/ChatInstanceService';
@@ -30,7 +31,7 @@ describe('#19 — o mapa de conhecimento do agente diz quais campos não aceitam
         ] },
       }]),
     };
-    const svc = new KnowledgeGraphService(repo as any, tables as any);
+    const svc = new KnowledgeGraphService(repo as any, new DynamicTableReaderService(tables as any));
     /* eslint-enable @typescript-eslint/no-explicit-any */
 
     const prompt = await svc.getGraphPrompt('user_A');
