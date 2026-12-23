@@ -28,8 +28,9 @@ describe('ComplianceCycleService.process', () => {
   let chamada: number;
   const preview = jest.fn<Promise<PreviewOutcome>, [{ unitId: string; actorUserId: string }, { obligation: string; period: string }]>();
   const lastConfirmedUnit = jest.fn<Promise<string | null>, [string, number]>();
+  const undoEstimates = jest.fn<Promise<void>, [string, number, readonly string[], unknown]>();
   const tratador = (family: string, obligations: string[]) => ({
-    family, obligations, preview, lastConfirmedUnit,
+    family, obligations, preview, lastConfirmedUnit, undoEstimates,
     toPrerequisite: (e: unknown) => (e instanceof FaltaAliquota ? { code: 'LEGAL_PARAMETER_MISSING', detail: e.message } : null),
   });
   const servico = new ComplianceCycleService({
@@ -67,6 +68,7 @@ describe('ComplianceCycleService.process', () => {
     chamada = 0;
     apagadas = [];
     lastConfirmedUnit.mockReset().mockResolvedValue(null);
+    undoEstimates.mockReset().mockResolvedValue(undefined);
     preview.mockReset().mockImplementation(async () => ({ preview: previa('100', `hora-${++chamada}`), prerequisites: [] }));
   });
   afterAll(() => prisma.$disconnect());
@@ -237,6 +239,24 @@ describe('ComplianceCycleService.process', () => {
       { period: '2026-11', state: 'AWAITING_PREREQUISITE', dueDate: '2026-12-21', prerequisites: [{ code: 'NO_PROFILE_FOR_YEAR' }] },
       { period: '2026-12', state: 'EXPECTED', dueDate: '2027-01-20', notice: pendingQuestion },
     ]);
+  });
+
+  it('adoção no meio do ano: o que acabou antes do mês escolhido sai; o do mês fica; o já confirmado não some; limpar traz de volta', async () => {
+    const desde = (complianceTrackingSince: string | null) => prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { complianceTrackingSince } });
+    const vivas = async () => (await linhas()).filter((l) => l.deletedAt === null).map((l) => `${l.obligation} ${l.period}`);
+    expected = [espera('TA', '2026-08'), espera('TA', '2026-09'), espera('TA', '2026-10'), espera('TB', '2026-09')];
+    await servico.process(HOJE);
+    await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj, obligation: 'TB' }, data: { state: 'CONFIRMED', sourceType: 'tax_assessment', sourceId: 'a1' } });
+    await desde('2026-10');
+    undoEstimates.mockClear();
+    await servico.process(HOJE);
+    expect(await vivas()).toEqual(['TA 2026-10', 'TB 2026-09']);
+    // Fora do calendário não é "a lei não pede mais": a estimada de agosto e a de setembro não se estornam.
+    const devidos = undoEstimates.mock.calls.filter(([, ano]) => ano === 2026).map(([, , periodos]) => [...new Set(periodos)].sort());
+    expect(devidos).toEqual([['2026-08', '2026-09', '2026-10'], ['2026-09']]);
+    await desde(null);
+    await servico.process(HOJE);
+    expect(await vivas()).toEqual(['TA 2026-08', 'TA 2026-09', 'TA 2026-10', 'TB 2026-09']);
   });
 
   it('a confirmada e a concluída não são da rotina: nem recalcula, nem retira', async () => {

@@ -65,6 +65,10 @@ interface FiscalYear {
   fiscalYear: number;
   rows: TaxObligationOccurrence[];
   hasProfile: boolean;
+  /** AAAA-MM em que a empresa passou a usar o sistema; `null` = o ano inteiro. */
+  trackingSince: string | null;
+  /** Tudo que a lei espera no ano, com o que veio antes de `trackingSince`; `null` = o calendário não se pronunciou. */
+  expected: readonly ExpectedOccurrence[] | null;
   /** Já passou o último prazo e nada novo apareceu: a rotina não mexe nele, mas a ordem entre períodos ainda o enxerga. */
   idle: boolean;
   /** Ano vencido reaberto por fato novo: ao fim da passada se carimba que foi olhado. */
@@ -388,8 +392,10 @@ export class ComplianceCycleService {
 
   /** Item 6 — materializa o ano e o lê. */
   private async openYear(ownerUserId: string, fiscalYear: number, today: string, summary: ComplianceCycleSummary): Promise<FiscalYear> {
-    const expected = await this.deps.calendar.expectedOccurrences(ownerUserId, fiscalYear);
-    const year = await this.readYear(ownerUserId, fiscalYear);
+    const year = { ...(await this.readYear(ownerUserId, fiscalYear)), expected: await this.deps.calendar.expectedOccurrences(ownerUserId, fiscalYear) };
+    // Dono, 23/12/2026: o que acabou antes do mês de adoção foi cumprido fora do sistema; sai do calendário sem se dizer pago.
+    const since = year.trackingSince;
+    const expected = since ? (year.expected?.filter((o) => this.deps.calendar.periodBounds(o.period).end >= since) ?? null) : year.expected;
     // Vencido o último prazo, o ano anterior só volta se uma pessoa gravou um fato dele depois da última olhada.
     const over = fiscalYear < Number(today.slice(0, 4)) && (expected ?? year.rows).every((o) => o.dueDate < today);
     if (over && !(await this.hasNewFacts(ownerUserId, fiscalYear, year.rows))) return { ...year, idle: true };
@@ -413,6 +419,8 @@ export class ComplianceCycleService {
       fiscalYear,
       rows: await this.deps.repo.findByYear(ownerUserId, fiscalYear),
       hasProfile: profile !== null,
+      trackingSince: profile?.complianceTrackingSince ?? null,
+      expected: null,
       idle: false,
       enabledSince: Object.fromEntries(on.filter((family) => since[family]).map((family) => [family, since[family]])),
       cutoffOf: profile && on.length > 0 ? await this.deps.calendar.cutoffDays(ownerUserId, profile.complianceCutoffBusinessDay) : () => '',
@@ -459,8 +467,8 @@ export class ComplianceCycleService {
   private async undoEstimates(handler: ObligationHandlerPort, ownerUserId: string, years: readonly FiscalYear[]): Promise<boolean> {
     let ok = true;
     if (!handler.undoEstimates) return ok;
-    for (const { fiscalYear, rows } of years.filter((y) => !y.idle)) {
-      const owed = rows.filter((r) => handler.obligations.includes(r.obligation)).map((r) => r.period);
+    for (const { fiscalYear, rows, expected } of years.filter((y) => !y.idle)) {
+      const owed = [...rows, ...(expected ?? [])].filter((r) => handler.obligations.includes(r.obligation)).map((r) => r.period);
       ok = (await this.attempt({ ownerUserId, fiscalYear, family: handler.family }, () => handler.undoEstimates!(ownerUserId, fiscalYear, owed, (unitId) => platformScope(ownerUserId, unitId)))) && ok;
     }
     return ok;

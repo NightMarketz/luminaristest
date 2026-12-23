@@ -2071,6 +2071,7 @@ model CompanyFiscalProfile {
   complianceAutoConfirmSince       Json? // família -> AAAA-MM-DD em que foi ligada; só o serviço grava
   complianceCutoffBusinessDay      Int     @default(5) // n-ésimo dia útil do mês seguinte à competência
   assessmentUnitId                 String? // unidade que a rotina usa; null = a da última apuração confirmada
+  complianceTrackingSince          String? // AAAA-MM do ano: adoção no meio do ano; o que acabou antes fica fora do calendário
   createdById                      String?
   updatedById                      String?
   createdAt                        DateTime           @default(now())

@@ -93,6 +93,9 @@
 >     do ano novo nascem com o prazo do regime do ano anterior, e cada uma pede o cadastro do perfil. Nada é calculado nem
 >     confirmado antes dele. Empresa encerrada ou com saída do Simples marcada no ano anterior não tem regime a repetir: espera o
 >     perfil. Cadastrado o perfil, a rotina acerta ou retira o que o regime novo muda.
+> 15. **Adoção no meio do ano** (item 6; `L-20261223-135005-90bb`): *"Escolher desde quando"*. O perfil ganha
+>     `complianceTrackingSince` (mês do próprio ano). O que acabou antes sai do calendário, sem se dizer pago; as anuais ficam, e o
+>     já confirmado ou marcado não some. É do ano da adoção: copiar o perfil para o ano seguinte o deixa vazio.
 >
 > Pela execução, sem mudar decisão: o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai
 > sem o resultado encerrado.

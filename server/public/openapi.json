@@ -37299,6 +37299,12 @@
                     "type": "string",
                     "nullable": true,
                     "description": "Unit the compliance routine uses; must belong to the company (404). Absent keeps the stored value"
+                  },
+                  "complianceTrackingSince": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "2026-10",
+                    "description": "YYYY-MM of the profile year (400 otherwise): what ended before it leaves the compliance calendar, without being marked as paid. Absent keeps the stored value"
                   }
                 }
               }

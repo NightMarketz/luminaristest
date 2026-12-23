@@ -67,6 +67,7 @@ export function dataDaLinha(linha: Pick<LinhaLegal, 'valorJson'>): string | null
 /** Último dia (date-only) do período — a data em que a vigência da linha é consultada. */
 export function ultimoDiaDoPeriodo(periodo: string): string {
   const { ano, mes } = fimDoPeriodo(periodo);
+  if (periodo.endsWith('-13')) return `${ano}-12-01`;
   return periodo.length === 10 ? periodo : fimDoMes(ano, mes);
 }
 
@@ -79,11 +80,11 @@ export function primeiroDiaDoPeriodo(periodo: string): string {
 
 /**
  * Ano e último mês do período: `2026-11` · `2026-T03` · `2026-A05` · `2026-A00` e `2026` (o ano inteiro) · `2026-13` (o 13º,
- * no código do eSocial) · `2026-03-20` (situação especial: do começo do ano ao dia do evento). O 13º acaba em novembro: o
- * prazo dele é 20/12, e só se marca a obrigação de período já acabado.
+ * no código do eSocial) · `2026-03-20` (situação especial: do começo do ano ao dia do evento). O 13º conta
+ * como acabado em 1º/12: vence em 20/12, só se marca período já acabado, e quem acompanha desde dezembro ainda o entrega.
  */
 function fimDoPeriodo(periodo: string): { ano: number; mes: number } {
-  if (/^\d{4}-13$/.test(periodo)) return { ano: Number(periodo.slice(0, 4)), mes: 11 };
+  if (/^\d{4}-13$/.test(periodo)) return { ano: Number(periodo.slice(0, 4)), mes: 12 };
   const m = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])(?:-\d{2})?|T0([1-4])|A(0\d|1[0-2])))?$/.exec(periodo);
   if (!m) throw new Error(`período inválido: '${periodo}' (esperado AAAA, AAAA-MM, AAAA-MM-DD, AAAA-13, AAAA-T0n ou AAAA-Ann)`);
   return { ano: Number(m[1]), mes: Number(m[2] ?? (m[3] ? Number(m[3]) * 3 : m[4])) || 12 };

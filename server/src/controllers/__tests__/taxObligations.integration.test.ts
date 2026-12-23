@@ -133,14 +133,16 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
   const marcar = (quem: Dono, id: string, body: object) => request(app).patch(`${URL}/${id}`).set(authHeader(quem)).send({ unitId: quem.unitId, ...body });
   const ocorrencia = (dono: Dono, obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
 
-  it('DCTFWeb do 13º: a rotina de dezembro deixa a pergunta de pé, e ela se marca a partir de 01/12, antes do prazo', async () => {
+  it('DCTFWeb do 13º: a rotina de dezembro deixa a pergunta de pé, também para quem acompanha desde dezembro, e ela se marca antes do prazo', async () => {
     const dono = await novoDono('PRESUMIDO');
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: dono.id }, data: { complianceTrackingSince: '2026-12' } });
     expect(await getFactory().getComplianceCycleService().process('2026-12-10')).toMatchObject({ failures: 0 });
+    expect(await prisma.taxObligationOccurrence.count({ where: { userId: dono.id, period: '2026-11', deletedAt: null } })).toBe(0);
     const do13 = await ocorrencia(dono, 'DCTFWEB', '2026-13');
     expect(do13).toMatchObject({ state: 'EXPECTED', dueDate: '2026-12-18', notice: expect.stringContaining('13º salário') });
-    naData('2026-11-30T15:00:00.000Z');
-    expect((await marcar(dono, do13.id, { state: 'COMPLETED', kind: 'FILED' })).body.code).toBe('TAX_OBLIGATION_PERIOD_OPEN');
     naData('2026-12-01T15:00:00.000Z');
+    expect((await marcar(dono, do13.id, { state: 'COMPLETED', kind: 'FILED' })).body.code).toBe('TAX_OBLIGATION_PERIOD_OPEN');
+    naData('2026-12-02T15:00:00.000Z');
     expect((await marcar(dono, do13.id, { state: 'COMPLETED', kind: 'FILED', receipt: 'R-13' })).body.data).toMatchObject({ state: 'COMPLETED', notice: 'Entregue — recibo R-13.' });
   }, 60_000);
 
@@ -329,12 +331,14 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     await seedUnit({ userId: dono.id, id: outraUnidade });
     await prisma.fiscalProfile.create({ data: { userId: dono.id, unitId: outraUnidade, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' } });
     const perfil = (corpo: object, ano = 2026) => request(app).put(`/api/accounting/company-fiscal-profile/${ano}`).set(authHeader(dono)).send({ unitId: dono.unitId, regime: 'PRESUMIDO', ...corpo });
-    const politica = { complianceAutoConfirmFamilies: ['PIS_COFINS', 'IRPJ_CSLL'], complianceCutoffBusinessDay: 7, assessmentUnitId: outraUnidade };
+    const politica = { complianceAutoConfirmFamilies: ['PIS_COFINS', 'IRPJ_CSLL'], complianceCutoffBusinessDay: 7, assessmentUnitId: outraUnidade, complianceTrackingSince: '2026-01' };
 
     for (const [corpo, status] of [
       [{ complianceAutoConfirmFamilies: ['REINF'] }, 400],
       [{ complianceAutoConfirmFamilies: ['X9'] }, 400],
       [{ complianceCutoffBusinessDay: 0 }, 400],
+      [{ complianceTrackingSince: '2026-13' }, 400],
+      [{ complianceTrackingSince: '2025-12' }, 400], // o mês é do ano do perfil
       [{ assessmentUnitId: (await novoDono()).unitId }, 404],
     ] as const) expect([corpo, (await perfil(corpo)).status]).toEqual([corpo, status]);
 
@@ -349,15 +353,15 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await perfil({})).body.data).toMatchObject(politica); // a tela que não conhece os campos não os apaga
     expect((await prisma.taxAssessment.findMany({ where: { userId: dono.id } })).map((a) => a.status)).toEqual(['CONFIRMED', 'CONFIRMED']);
     const eventos = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'company_fiscal_profile.updated' }, orderBy: { seq: 'asc' } });
-    expect(JSON.parse(eventos.at(-1)!.payload)).toMatchObject({ complianceAutoConfirmFamilies: 'PIS_COFINS,IRPJ_CSLL', complianceCutoffBusinessDay: '7', assessmentUnitId: outraUnidade });
+    expect(JSON.parse(eventos.at(-1)!.payload)).toMatchObject({ complianceAutoConfirmFamilies: 'PIS_COFINS,IRPJ_CSLL', complianceCutoffBusinessDay: '7', assessmentUnitId: outraUnidade, complianceTrackingSince: '2026-01' });
 
     await ciclo.process('2026-12-10');
     expect((await ocorrencia(dono, 'PIS', '2026-02')).unitId).toBe(outraUnidade); // vence a da apuração confirmada
 
     const copia = await request(app).post('/api/accounting/company-fiscal-profile/2027/copiar-de/2026').set(authHeader(dono)).query({ unitId: dono.unitId }).send({ unitId: dono.unitId });
-    expect(copia.body.data).toMatchObject(politica);
+    expect(copia.body.data).toMatchObject({ ...politica, complianceTrackingSince: null }); // é do ano em que a empresa começou a usar
     await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
-    expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null });
+    expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null, complianceTrackingSince: null });
     // L-20261223-152720-de6e: unidade apagada depois — a cópia zera a referência; escolhê-la de novo continua recusado.
     await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
     await prisma.dynamicTableData.update({ where: { id: outraUnidade }, data: { deletedAt: new Date() } });

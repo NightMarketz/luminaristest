@@ -12,6 +12,7 @@ export interface CompanyFiscalProfileData {
   complianceAutoConfirmSince?: Prisma.InputJsonValue;
   complianceCutoffBusinessDay?: number;
   assessmentUnitId?: string | null;
+  complianceTrackingSince?: string | null;
   regime: string;
   grandePorte: boolean | null;
   inativa: boolean;

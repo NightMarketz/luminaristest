@@ -91,6 +91,7 @@ export interface CompanyFiscalProfileView {
   complianceAutoConfirmSince: Record<string, string>; // item 17: família → dia em que foi ligada
   complianceCutoffBusinessDay: number;
   assessmentUnitId: string | null;
+  complianceTrackingSince: string | null; // AAAA-MM; o calendário começa neste mês
   updatedAt: string;
 }
 
@@ -219,6 +220,9 @@ export class CompanyFiscalProfileService {
         throw new ValidationError(`Ocupação do MEI fora do Anexo XI da Res. CGSN 140: ${inexistentes.join(', ')}.`, { meiOcupacoes: inexistentes });
       }
     }
+    if (data.complianceTrackingSince && !data.complianceTrackingSince.startsWith(`${ano}-`)) {
+      throw new ValidationError(`O mês de início do acompanhamento tem de ser de ${ano}.`, { complianceTrackingSince: data.complianceTrackingSince });
+    }
     return this.repo.runTransaction(async (tx) => {
       const atual = await this.repo.findByYear(scope, ano, tx);
       if (atual?.regimeTravadoEm && atual.regime !== data.regime) {
@@ -234,6 +238,7 @@ export class CompanyFiscalProfileService {
         complianceAutoConfirmFamilies: data.complianceAutoConfirmFamilies ?? [],
         complianceCutoffBusinessDay: data.complianceCutoffBusinessDay ?? 5,
         assessmentUnitId: data.assessmentUnitId ?? null,
+        complianceTrackingSince: data.complianceTrackingSince ?? null,
       };
       const gravar = atual ? data : { ...data, ...politicaPadrao };
       const row = await this.repo.upsert(scope, ano, { ...gravar, ...(await this.confirmaDesde(scope, ano, gravar, atual, tx)) }, tx);
@@ -379,7 +384,7 @@ export class CompanyFiscalProfileService {
         throw new ConflictError(`company_fiscal_profile_exists: já existe perfil fiscal da empresa para ${ano} — edite pelo PUT.`);
       }
       // PRESUMIDO-TETO-78MI item 5 (invariante 7): a receita declarada é do ano de origem — nunca se copia.
-      const data: CompanyFiscalProfileData = { ...rowToData(origem), ecdNumOrd: null, receitaTotalAnoAnteriorCents: null };
+      const data: CompanyFiscalProfileData = { ...rowToData(origem), ecdNumOrd: null, receitaTotalAnoAnteriorCents: null, complianceTrackingSince: null };
       // Unidade apagada depois do ano de origem = não escolhida: a cópia não a leva (o PUT continua recusando).
       if (data.assessmentUnitId && (await this.ciclo.units.findUnitRowState(scope.ownerUserId, data.assessmentUnitId)) !== 'live') data.assessmentUnitId = null;
       if (data.simplesRegimeApuracao === 'CAIXA') assertCaixaAntesDoFim(ano, data, dataDoMarco(marcos, 'FIM_REGIME_CAIXA_SIMPLES', `${ano}-01-01`));
@@ -565,6 +570,7 @@ export class CompanyFiscalProfileService {
         complianceAutoConfirmSince: Object.entries((row.complianceAutoConfirmSince as Record<string, string> | null) ?? {}).map(([f, d]) => `${f}:${d}`).join(','),
         complianceCutoffBusinessDay: String(row.complianceCutoffBusinessDay),
         assessmentUnitId: row.assessmentUnitId ?? '',
+        complianceTrackingSince: row.complianceTrackingSince ?? '',
         ...(copiadoDe === undefined ? {} : { copiadoDe: String(copiadoDe) }),
       },
     });
@@ -678,6 +684,7 @@ function toData(input: UpsertCompanyFiscalProfileInput): CompanyFiscalProfileDat
     complianceAutoConfirmFamilies: input.complianceAutoConfirmFamilies && [...new Set(input.complianceAutoConfirmFamilies)],
     complianceCutoffBusinessDay: input.complianceCutoffBusinessDay,
     assessmentUnitId: input.assessmentUnitId,
+    complianceTrackingSince: input.complianceTrackingSince,
   };
 }
 
@@ -779,6 +786,7 @@ function toView(row: CompanyFiscalProfile): CompanyFiscalProfileView {
     complianceAutoConfirmSince: (row.complianceAutoConfirmSince as Record<string, string> | null) ?? {},
     complianceCutoffBusinessDay: row.complianceCutoffBusinessDay,
     assessmentUnitId: row.assessmentUnitId,
+    complianceTrackingSince: row.complianceTrackingSince,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

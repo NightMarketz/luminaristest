@@ -172,6 +172,7 @@ export const UpsertCompanyFiscalProfileSchema = z
     complianceAutoConfirmFamilies: z.array(z.string().min(1).max(32)).max(20).optional(),
     complianceCutoffBusinessDay: z.number().int().min(1).max(23).optional(),
     assessmentUnitId: z.string().min(1).nullable().optional(),
+    complianceTrackingSince: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Informe o mês no formato AAAA-MM.').nullable().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {

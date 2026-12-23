@@ -76,7 +76,7 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
   });
 
   it('a vigência é consultada no último dia do período; período malformado é recusado', () => {
-    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13', '2026-03-20'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-11-30', '2026-03-20']);
+    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13', '2026-03-20'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-12-01', '2026-03-20']);
     for (const ruim of ['2026-14', '2026-A14', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '2026-13-01', '2026-03-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
   });
 
