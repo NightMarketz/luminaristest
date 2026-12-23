@@ -188,7 +188,7 @@ Regras que limitam a tela:
 ## 5. Certificado A1
 
 - **BAL-35.** Cartão com CNPJ, validade e dias restantes, vindos de `FiscalCertificateView`. Nunca devolver arquivo ou senha.
-- **BAL-36.** Envio multipart `.pfx`/`.p12` + senha (1 a 128). Campo `password`, `autoComplete="new-password"`; limpar arquivo e senha ao terminar, **com sucesso ou erro**. Nada em URL, log, telemetria, `localStorage` ou estado global.
+- **BAL-36.** Envio multipart `.pfx`/`.p12` + senha (1 a 128). Campo `senha` no corpo (contrato do servidor), input com `autoComplete="new-password"`; limpar arquivo e senha ao terminar, **com sucesso ou erro**. Nada em URL, log, telemetria, `localStorage` ou estado global.
 - **BAL-37.** Substituir e remover pedem confirmação. A remoção explica que a emissão para.
 - **BAL-38.** Aviso em ≤30 dias; vencido ou ausente trava com `emissao_bloqueada` (EN-9). A regra é do servidor e chega com a Fase 1; até lá a tela só avisa.
 - **BAL-39.** Erros distintos para senha errada, arquivo inválido, vencido e CNPJ diferente do emitente. O servidor já os distingue em 422: `certificado_senha_invalida`, `certificado_ilegivel`, `certificado_chave_nao_corresponde`, `certificado_sem_cnpj`, `certificado_cnpj_divergente`, `certificado_vencido`, `unidade_sem_cnpj`. Sem chaveiro no servidor: 503 `dfe_cert_key_missing`. A comparação é com o CNPJ da **unidade**. (V)
