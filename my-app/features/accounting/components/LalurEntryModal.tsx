@@ -89,38 +89,46 @@ export function LalurEntryModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load/reset when opened.
-  useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    if (editing) {
-      setYear(editing.year);
-      setQuarter(editing.quarter);
-      setLivro(editing.livro);
-      setCodigo(editing.codigo);
-      setValor((editing.valorCents / 100).toFixed(2).replace('.', ','));
-      setIndRelacao(editing.indRelacao ?? '');
-      setParteBId(editing.parteBId ?? '');
-      setAccountId(editing.accountId ?? '');
-      setHist(editing.histLancamento ?? '');
-    } else {
-      setYear(yearProp);
-      setQuarter(quarterProp);
-      setLivro('lalur');
-      setCodigo('');
-      setValor('');
-      setIndRelacao('');
-      setParteBId('');
-      setAccountId('');
-      setHist('');
+  // Load/reset when opened (ajuste no render).
+  const [seenOpen, setSeenOpen] = useState({ isOpen: false, editing, yearProp, quarterProp });
+  if (seenOpen.isOpen !== isOpen || seenOpen.editing !== editing || seenOpen.yearProp !== yearProp || seenOpen.quarterProp !== quarterProp) {
+    setSeenOpen({ isOpen, editing, yearProp, quarterProp });
+    if (isOpen) {
+      setError(null);
+      if (editing) {
+        setYear(editing.year);
+        setQuarter(editing.quarter);
+        setLivro(editing.livro);
+        setCodigo(editing.codigo);
+        setValor((editing.valorCents / 100).toFixed(2).replace('.', ','));
+        setIndRelacao(editing.indRelacao ?? '');
+        setParteBId(editing.parteBId ?? '');
+        setAccountId(editing.accountId ?? '');
+        setHist(editing.histLancamento ?? '');
+      } else {
+        setYear(yearProp);
+        setQuarter(quarterProp);
+        setLivro('lalur');
+        setCodigo('');
+        setValor('');
+        setIndRelacao('');
+        setParteBId('');
+        setAccountId('');
+        setHist('');
+      }
     }
-  }, [isOpen, editing, yearProp, quarterProp]);
+  }
 
   // Catalog of the livro for the exercício — linhas E vigentes (item 7).
+  const catalogKey = isOpen ? `${unitId}|${livro}|${year}` : null;
+  const [seenCatalogKey, setSeenCatalogKey] = useState<string | null>(null);
+  if (seenCatalogKey !== catalogKey) {
+    setSeenCatalogKey(catalogKey);
+    if (catalogKey !== null) setCatalogLoading(true);
+  }
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    setCatalogLoading(true);
     lalurService
       .getCatalog(unitId, livro, year)
       .then((rows) => {

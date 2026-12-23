@@ -280,13 +280,14 @@
     "withheldSummary": {
       "open": "Impostos retidos",
       "title": "Impostos retidos pelos clientes",
-      "subtitle": "Vale o mês em que o dinheiro foi recebido.",
-      "month": "Mês do recebimento",
+      "subtitle": "Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.",
+      "month": "Mês",
       "loading": "Carregando…",
       "empty": "Nenhum imposto retido neste mês.",
       "error": "Erro ao carregar os impostos retidos.",
-      "count": "Comprovantes: {{total}}",
+      "count": "Lançamentos: {{total}}",
       "received": "Recebido em",
+      "reversed": "Estornado em",
       "customer": "Cliente",
       "invoice": "Título",
       "document": "Comprovante",
@@ -2404,6 +2405,43 @@
     }
   },
   "fiscalProfile": {
+    "certificate": {
+      "title": "Certificado fiscal (A1)",
+      "subtitle": "Certificado A1 da unidade, para o servidor assinar as notas. Só o titular, ou alguém autorizado por ele, deve enviar o arquivo. A senha é enviada uma vez e não fica na tela.",
+      "none": "Esta unidade ainda não tem certificado fiscal.",
+      "cnpj": "CNPJ do certificado",
+      "validity": "Validade",
+      "daysLeft": "Dias para vencer",
+      "expired": "O certificado está vencido e não serve mais para assinar notas. Envie um certificado válido.",
+      "expiring": "O certificado vence em até 30 dias. Renove com a certificadora e envie o novo arquivo.",
+      "file": "Arquivo do certificado (.pfx ou .p12)",
+      "senha": "Senha do certificado",
+      "send": "Enviar certificado",
+      "replace": "Substituir certificado",
+      "remove": "Remover certificado",
+      "retry": "Tentar de novo",
+      "replaceConfirm": {
+        "title": "Substituir o certificado?",
+        "message": "O certificado atual sai de uso e o novo passa a valer para esta unidade.",
+        "confirm": "Sim, substituir"
+      },
+      "removeConfirm": {
+        "title": "Remover o certificado?",
+        "message": "Sem certificado, o servidor não assina as notas desta unidade: a emissão que depende dele para até você enviar outro.",
+        "confirm": "Sim, remover"
+      },
+      "error": {
+        "load": "Não foi possível carregar o certificado fiscal.",
+        "upload": "Não foi possível enviar o certificado.",
+        "remove": "Não foi possível remover o certificado.",
+        "keyMissing": "O servidor ainda não está preparado para guardar certificados. Fale com o suporte.",
+        "file": "O arquivo não é um certificado A1 válido. Escolha o .pfx ou .p12 emitido pela certificadora."
+      },
+      "formError": {
+        "fileRequired": "Escolha o arquivo do certificado (.pfx ou .p12).",
+        "senhaRequired": "Informe a senha do certificado."
+      }
+    },
     "withheldHint": "Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.",
     "product": {
       "title": "Perfis fiscais dos produtos",

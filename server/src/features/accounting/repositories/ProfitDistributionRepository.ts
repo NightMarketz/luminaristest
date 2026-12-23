@@ -23,7 +23,7 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
   public async listDoMes(ownerUserId: string, taxId: string, competencia: string, status: readonly string[], tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent[]> {
     return this.db(tx).profitDistributionEvent.findMany({
       where: { userId: ownerUserId, taxId, competencia, status: { in: [...status] }, deletedAt: null },
-      orderBy: [{ dataEvento: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -40,15 +40,15 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
     });
   }
 
-  public async markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean> {
-    const r = await prisma.profitDistributionEvent.updateMany({
+  public async markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+    const r = await this.db(tx).profitDistributionEvent.updateMany({
       where: { id, userId: ownerUserId, status: 'PENDING_POST', entryId: null, deletedAt: null },
       data: { status: 'POSTED', entryId },
     });
     return r.count === 1;
   }
 
-  public async markCancelled(
+  public async casStartCancelling(
     ownerUserId: string,
     id: string,
     data: { cancelledById: string; cancelReason: string | null },
@@ -56,7 +56,15 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
   ): Promise<boolean> {
     const r = await tx.profitDistributionEvent.updateMany({
       where: { id, userId: ownerUserId, status: 'POSTED', deletedAt: null },
-      data: { status: 'CANCELLED', cancelledAt: new Date(), ...data },
+      data: { status: 'CANCELLING', ...data },
+    });
+    return r.count === 1;
+  }
+
+  public async markCancelled(ownerUserId: string, id: string, tx: Prisma.TransactionClient): Promise<boolean> {
+    const r = await tx.profitDistributionEvent.updateMany({
+      where: { id, userId: ownerUserId, status: 'CANCELLING', deletedAt: null },
+      data: { status: 'CANCELLED', cancelledAt: new Date() },
     });
     return r.count === 1;
   }

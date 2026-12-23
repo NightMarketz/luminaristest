@@ -3,8 +3,9 @@
  * `workSchedule` aceitava nos dias `active`, com o processo em `TZ=UTC` e em `TZ=America/Sao_Paulo`.
  *
  * O `assertWithinEmployeeHours` antigo lia `getHours()` (fuso do processo). Agora o horário é o da unidade (item 11); sem
- * fuso na unidade, o do processo — os dois casos estão aqui. O `TZ` muda em tempo de execução (o Node relê o fuso do ICU
- * ao atribuir `process.env.TZ`); a guarda abaixo prova que a troca pegou antes de cada caso.
+ * fuso na unidade, o do processo — os dois casos estão aqui. O jest entrega a cada arquivo uma cópia de `process.env`:
+ * trocar `TZ` aqui muda o que o gate lê, não o fuso do processo. Por isso o instante esperado vem de um deslocamento
+ * escrito no teste, e o caso do fuso real usa `new Date(ano, mês, dia, hora)`, o mesmo relógio do `getHours()`.
  *
  * Run: npx jest src/features/scheduling/__tests__/workScheduleRegression.integration.test.ts --selectProjects integration --runInBand
  */
@@ -17,8 +18,6 @@ import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
 import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
 import { WorkScheduleMigrationService } from '@/features/scheduling/services/WorkScheduleMigrationService';
-import { fromZonedTime } from 'date-fns-tz';
-import { processTimeZone } from '@/features/scheduling/models/timeZone';
 import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 
@@ -42,8 +41,8 @@ afterAll(async () => {
   await disconnectDb();
 });
 
-/** Instante de `hh:00` locais do processo (`TZ`) em 2027-01-04 (segunda), como o `getHours()` antigo o lia. */
-const processLocal = (h: number) => fromZonedTime(`2027-01-04T${String(h).padStart(2, '0')}:00:00`, processTimeZone()).toISOString();
+/** Instante de `hh:00` em 2027-01-04 (segunda) no deslocamento dado, sem passar pelo código conferido. */
+const at = (offset: string) => (h: number) => new Date(`2027-01-04T${String(h).padStart(2, '0')}:00:00${offset}`).toISOString();
 const saoPaulo = (hhmm: string) => `2027-01-04T${hhmm}:00-03:00`;
 
 async function setup(unitTimeZone?: string) {
@@ -58,10 +57,10 @@ async function setup(unitTimeZone?: string) {
   return { book };
 }
 
-describe.each(['UTC', 'America/Sao_Paulo'])('item 30 — processo em TZ=%s', (tz) => {
+describe.each([['UTC', '+00:00'], ['America/Sao_Paulo', '-03:00']])('item 30 — processo em TZ=%s', (tz, offset) => {
+  const processLocal = at(offset);
   beforeEach(() => {
     process.env.TZ = tz;
-    expect(processTimeZone()).toBe(tz);
   });
 
   it('unidade sem fuso: 09:00–18:00 locais do processo continuam aceitos, como no workSchedule; 18:00–19:00 recusado', async () => {
@@ -75,5 +74,16 @@ describe.each(['UTC', 'America/Sao_Paulo'])('item 30 — processo em TZ=%s', (tz
     const { book } = await setup('America/Sao_Paulo');
     expect(await codeOf(book(saoPaulo('09:00'), saoPaulo('10:00')))).toBe('OK');
     expect(await codeOf(book(saoPaulo('08:00'), saoPaulo('09:00')))).toBe('OUTSIDE_AVAILABILITY');
+  });
+});
+
+describe('item 30 — fuso real do processo, sem TZ no ambiente', () => {
+  it('unidade sem fuso: aceita o mesmo relógio que o getHours() antigo lia', async () => {
+    delete process.env.TZ;
+    const { book } = await setup();
+    const clock = (h: number) => new Date(2027, 0, 4, h).toISOString();
+    expect(await codeOf(book(clock(9), clock(10)))).toBe('OK');
+    expect(await codeOf(book(clock(17), clock(18)))).toBe('OK');
+    expect(await codeOf(book(clock(18), clock(19)))).toBe('OUTSIDE_AVAILABILITY');
   });
 });

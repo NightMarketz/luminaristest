@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useResource } from '../../../lib/hooks/useResource';
 import { FiClock, FiPlusCircle } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
 import { useAuth } from '../../../lib/context/AuthContext';
@@ -46,13 +47,10 @@ export function LegalParametersPanel() {
   const { user } = useAuth();
   const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN';
 
-  const [linhas, setLinhas] = useState<LegalParameter[]>([]);
   const [tabela, setTabela] = useState('');
   const [status, setStatus] = useState<LegalParameterStatus | ''>('');
   const [busca, setBusca] = useState('');
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [historico, setHistorico] = useState<LegalParameter | null>(null);
   const [proposta, setProposta] = useState<PropostaForm | null>(null);
@@ -62,20 +60,18 @@ export function LegalParametersPanel() {
   const [busy, setBusy] = useState(false);
 
   // A lista vem inteira (todas as tabelas/status): a situação "substituída" e o histórico precisam das vizinhas.
-  const carregar = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setLinhas(await legalParametersService.list());
-    } catch (err: unknown) {
-      setError(resolveError(err, tRef.current('legalParams.error.load', 'Erro ao carregar os parâmetros legais.')));
-    } finally {
-      setLoading(false);
-    }
-  }, [tRef]);
+  const lista = useResource('legal-parameters', () => legalParametersService.list());
+  const { loading, reload: carregar } = lista;
+  const linhas = useMemo<LegalParameter[]>(() => lista.data ?? [], [lista.data]);
+  const error = lista.error === undefined ? null : resolveError(lista.error, t('legalParams.error.load', 'Erro ao carregar os parâmetros legais.'));
 
-  useEffect(() => { void carregar(); }, [carregar]);
-  useEffect(() => { setPage(1); }, [tabela, status, busca]);
+  // Filtro novo volta à primeira página.
+  const filtroAtual = JSON.stringify([tabela, status, busca]);
+  const [filtroVisto, setFiltroVisto] = useState(filtroAtual);
+  if (filtroVisto !== filtroAtual) {
+    setFiltroVisto(filtroAtual);
+    setPage(1);
+  }
 
   const filtradas = useMemo(() => {
     const q = busca.trim().toLowerCase();
@@ -102,7 +98,7 @@ export function LegalParametersPanel() {
     try {
       await legalParametersService.propose(paraProposta(proposta));
       setProposta(null);
-      void carregar();
+      carregar();
     } catch (err: unknown) {
       setPropostaError(resolveError(err, tRef.current('legalParams.error.propose', 'Não foi possível propor a linha.')));
     } finally {
@@ -118,7 +114,7 @@ export function LegalParametersPanel() {
       if (acao.tipo === 'publish') await legalParametersService.publish(acao.linha.id);
       else await legalParametersService.revoke(acao.linha.id);
       setAcao(null);
-      void carregar();
+      carregar();
     } catch (err: unknown) {
       setAcaoError(resolveError(err, tRef.current(`legalParams.error.${acao.tipo}`, 'Não foi possível concluir a ação.')));
     } finally {

@@ -4,7 +4,11 @@ import { useState, useMemo, useCallback } from 'react';
 import { filterByQuery } from '../../../shared/utils/formatters';
 import { SortOption, sortRecords } from '../../shared/SortSelect';
 import { getSearchableFields } from '../../shared/utils/sortUtils';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 import type { DynamicRecord, ProductData } from './useProductsData';
+
+/** Situação do produto na lista. */
+export type ProductStatusFilter = 'active' | 'inactive' | 'all';
 
 interface UseProductsLogicProps {
     products: DynamicRecord<ProductData>[];
@@ -18,6 +22,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
     const [categoryFilter, setCategoryFilter] = useState('');
     const [brandFilter, setBrandFilter] = useState('');
     const [usageTypeFilter, setUsageTypeFilter] = useState('');
+    const [statusFilter, setStatusFilter] = useState<ProductStatusFilter>('active');
     const [sortConfig, setSortConfig] = useState<SortOption | null>(null);
 
     // --- View State ---
@@ -29,6 +34,9 @@ export function useProductsLogic({ products, productRelationLookups, productSche
         const searchableFields = getSearchableFields(productSchema?.schema);
         let result = filterByQuery(products, query, searchableFields);
 
+        if (statusFilter !== 'all') {
+            result = result.filter(r => isActiveProduct(r) === (statusFilter === 'active'));
+        }
         if (categoryFilter) {
             result = result.filter(r => String(r.data?.category) === categoryFilter);
         }
@@ -43,7 +51,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
         result = sortRecords(result, sortConfig, productRelationLookups);
 
         return result;
-    }, [products, query, categoryFilter, brandFilter, usageTypeFilter, sortConfig, productRelationLookups, productSchema]);
+    }, [products, query, categoryFilter, brandFilter, usageTypeFilter, statusFilter, sortConfig, productRelationLookups, productSchema]);
 
     // --- Pagination Logic ---
     const totalPages = Math.ceil(filteredProducts.length / itemsPerPage);
@@ -57,6 +65,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
     const handleCategoryChange = useCallback((val: string) => { setCategoryFilter(val); setCurrentPage(1); }, []);
     const handleBrandChange = useCallback((val: string) => { setBrandFilter(val); setCurrentPage(1); }, []);
     const handleUsageTypeChange = useCallback((val: string) => { setUsageTypeFilter(val); setCurrentPage(1); }, []);
+    const handleStatusChange = useCallback((val: ProductStatusFilter) => { setStatusFilter(val); setCurrentPage(1); }, []);
     const handleSortChange = useCallback((sort: SortOption | null) => { setSortConfig(sort); setCurrentPage(1); }, []);
 
     // --- Stats ---
@@ -75,6 +84,8 @@ export function useProductsLogic({ products, productRelationLookups, productSche
         setBrandFilter: handleBrandChange,
         usageTypeFilter,
         setUsageTypeFilter: handleUsageTypeChange,
+        statusFilter,
+        setStatusFilter: handleStatusChange,
         sortConfig,
         setSortConfig: handleSortChange,
         currentPage,

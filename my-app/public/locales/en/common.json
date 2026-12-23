@@ -234,7 +234,25 @@
       "all_types": "All",
       "sale": "Sale",
       "internal_use": "Internal Use"
-    }
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "all": "All"
+    },
+    "inactivate": "Deactivate",
+    "reactivate": "Reactivate",
+    "delete": "Delete",
+    "inactivate_title": "Deactivate \"{{name}}\"?",
+    "inactivate_message": "The product leaves the list and cannot be added to new sales. Open sales that include it continue, and you can reactivate it at any time.",
+    "inactivate_error": "The product could not be deactivated.",
+    "stock_kept": "Balance that stays in stock:",
+    "no_stock": "No balance in any unit.",
+    "delete_title": "Delete product?",
+    "delete_message": "The product is removed from the catalog. To just stop selling it and be able to undo, use Deactivate.",
+    "delete_confirm": "Yes, delete",
+    "delete_error": "The product could not be deleted.",
+    "delete_blocked": "This product cannot be deleted because it has stock or is used in sales or other records."
   },
   "kanban_view": {
     "title": "Kanban Board",
@@ -665,6 +683,7 @@
   },
 
   "actions": {
+    "clear": "Clear",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",

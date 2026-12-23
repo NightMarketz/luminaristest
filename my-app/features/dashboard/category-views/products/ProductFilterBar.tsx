@@ -2,12 +2,13 @@
 
 import React, { useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
-import { MdSearch, MdCategory, MdBrandingWatermark, MdLabel } from 'react-icons/md';
+import { MdSearch, MdCategory, MdBrandingWatermark, MdLabel, MdCheckCircle } from 'react-icons/md';
 import { FilterBar } from '../shared/components/FilterBar';
 import { FilterGroup } from '../shared/components/FilterGroup';
 import { SortSelect, SortOption } from '../shared/SortSelect';
 import { getSchemaAllowedSortFields } from '../shared/utils/sortUtils';
 import { isTableSchema } from '../../components/shared/dynamic-tables.client';
+import type { ProductStatusFilter } from './hooks/useProductsLogic';
 
 interface ProductFilterBarProps {
     isOpen?: boolean;
@@ -19,6 +20,8 @@ interface ProductFilterBarProps {
     setBrandFilter: (b: string) => void;
     usageTypeFilter: string;
     setUsageTypeFilter: (u: string) => void;
+    statusFilter: ProductStatusFilter;
+    setStatusFilter: (s: ProductStatusFilter) => void;
     categories: string[];
     brands: string[];
     totalProducts: number;
@@ -38,6 +41,8 @@ export function ProductFilterBar({
     setBrandFilter,
     usageTypeFilter,
     setUsageTypeFilter,
+    statusFilter,
+    setStatusFilter,
     categories,
     brands,
     totalProducts,
@@ -81,6 +86,20 @@ export function ProductFilterBar({
                 fieldLabels={fieldLabels}
                 allowedFields={allowedFields}
             />
+
+            {/* Status */}
+            <FilterGroup label={t('database:fields.status')} icon={<MdCheckCircle size={14} />}>
+                <select
+                    aria-label={t('database:fields.status')}
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as ProductStatusFilter)}
+                    className="w-full px-3 py-2 text-xs font-bold rounded-xl appearance-none bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all shadow-sm"
+                >
+                    <option value="active">{t('products_view.status.active', 'Ativos')}</option>
+                    <option value="inactive">{t('products_view.status.inactive', 'Inativos')}</option>
+                    <option value="all">{t('products_view.status.all', 'Todos')}</option>
+                </select>
+            </FilterGroup>
 
             {/* Category */}
             {categories.length > 0 && (

@@ -2,7 +2,7 @@ import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import { maybeSyncSaleSettled } from '../../accounting/public/saleSettlementBridge';
 import { resolveAccountingScopeInternal } from '../../accounting/public/resolveAccountingScopeInternal';
@@ -31,7 +31,7 @@ import { roundReaisToCents } from '../../../lib/decimalMoney';
 export class RegisterPaymentService {
   constructor(
     private readonly dynamicTableService: DynamicTableService,
-    private readonly repository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
     private readonly packageBalanceService: PackageBalanceService,
     private readonly writeEffects: IDynamicTableWriteEffects,
   ) {}
@@ -44,20 +44,20 @@ export class RegisterPaymentService {
    */
   async registerPayment(user: UserContext, input: RegisterPaymentInput) {
     // Resolve THIS tenant's `sales` table (tenant-scoped via user.userId → NotFoundError).
-    const salesTable = await this.repository.findTableByInternalName(user.userId, 'sales');
+    const salesTable = await this.tables.tableOf(user.userId, 'sales');
     if (!salesTable) {
       throw new NotFoundError(`Sales table 'sales' is not installed for this user.`);
     }
 
-    // Cross-tenant read guard (mirrors SalesCancellationService): findDataById is NOT tenant-scoped,
-    // so a foreign/mismatched saleId is treated as non-existent (no PII leak, no enumeration). Also
+    // Cross-tenant read guard (mirrors SalesCancellationService): `rowIn` only returns a row of this
+    // table, so a foreign/mismatched saleId is treated as non-existent (no PII leak, no enumeration). Also
     // assert the client-supplied tableId matches the authoritative one.
-    const saleRow = await this.repository.findDataById(input.saleId);
-    if (!saleRow || saleRow.dynamicTableId !== salesTable.id || salesTable.id !== input.tableId) {
+    const saleRow = await this.tables.rowIn(salesTable, input.saleId);
+    if (!saleRow || salesTable.id !== input.tableId) {
       throw new NotFoundError(`Sale '${input.saleId}' não foi encontrada.`);
     }
 
-    const data = saleRow.data as Record<string, unknown>;
+    const data = saleRow.data;
 
     // Only a Finalized sale can be paid (D0: source state = Finalized).
     if (data.status !== 'Finalized') {
@@ -102,7 +102,7 @@ export class RegisterPaymentService {
       }
       if (!unitId) throw new ValidationError('Venda sem unitId — saldo de pacote não pode ser consumido.');
       if (!customerId) throw new ValidationError('Venda sem cliente — saldo de pacote não pode ser consumido.');
-      const amountCents = await this.toCents(data.totalAmount, () => describeSale(this.repository, user.userId, input.saleId, data));
+      const amountCents = await this.toCents(data.totalAmount, () => describeSale(this.tables, user.userId, input.saleId, data));
       const scope = resolveAccountingScopeInternal(user, unitId);
       await this.packageBalanceService.assertSufficient(scope, customerId, input.packageId, amountCents);
     }

@@ -1,0 +1,121 @@
+import { FERIADOS_SEMENTE, legalParamsSeedRows, LEGAL_PARAMS_SEED_FILES, SIMPLES_SEED_FILES } from '@test/helpers/legalParams';
+import type { LinhaLegal } from '../../../../../legalParameters/models/legalParameter';
+import type { ExpectedOccurrence } from '../../../../models/complianceCycle';
+import { matrizObrigacoesDe } from '../../../../models/obrigacoesPorRegime';
+import type { PerfilDoAno } from '../../models/cicloFiscal';
+import { ocorrenciasEsperadas } from '../ocorrenciasEsperadas';
+
+const LINHAS: readonly LinhaLegal[] = legalParamsSeedRows([...LEGAL_PARAMS_SEED_FILES, ...SIMPLES_SEED_FILES]);
+const PERFIL: PerfilDoAno = {
+  regime: 'PRESUMIDO',
+  formaApuracaoIrpjCsll: null,
+  inicioAtividadeEm: null,
+  encerramentoAtividadeEm: null,
+  inativa: false,
+  condicoes: { aporteInvestidorAnjo: false, livroCaixaSemEscrituracao: false, distribuicaoAcimaBase: false },
+  derivadas: { ingressoComReceitasAnteriores: false },
+  codMun: null,
+};
+const esperadas = (p: Partial<PerfilDoAno>, ano: number, linhas = LINHAS): ExpectedOccurrence[] =>
+  ocorrenciasEsperadas({ ...PERFIL, ...p }, matrizObrigacoesDe(linhas, `${ano}-12-31`), linhas, FERIADOS_SEMENTE, ano);
+const contagem = (os: readonly ExpectedOccurrence[]): Record<string, number> =>
+  os.reduce<Record<string, number>>((acc, o) => ({ ...acc, [o.obligation]: (acc[o.obligation] ?? 0) + 1 }), {});
+const uma = (os: readonly ExpectedOccurrence[], obligation: string, period: string) => os.find((o) => o.obligation === obligation && o.period === period);
+const linha = (over: Partial<LinhaLegal>): LinhaLegal => ({
+  id: 'x', tabela: 'PRAZO_OBRIGACAO', chave: 'ECF', discriminador: 'ANUAL', valorInt: null, valorTexto: null, valorJson: null,
+  fonte: 'IN RFB de teste', vigenteDesde: '2026-12-31', vigenteAte: '2026-12-31', status: 'PUBLISHED', supersedesId: null, ...over,
+});
+
+describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
+  it('Simples 2026: 12 DAS e a DEFIS em 31/03/2027; nada de guia do lucro nem do bloco anual novo', () => {
+    const os = esperadas({ regime: 'SIMPLES' }, 2026);
+    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 12, REINF: 16, DEFIS: 1 });
+    expect(uma(os, 'DEFIS', '2026')).toMatchObject({ dueDate: '2027-03-31', dueRuleParameterId: 'prz-defis-anual' });
+    expect(uma(os, 'DAS', '2026-11')).toMatchObject({ dueDate: '2026-12-21', dueRule: 'DIA_20_ADIA', dueSource: expect.stringContaining('art. 40') });
+  });
+
+  it('Simples 2027: a DEFIS sai e entra o bloco anual do PGDAS-D, até 31/03/2028', () => {
+    const os = esperadas({ regime: 'SIMPLES' }, 2027);
+    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 12, REINF: 16, PGDAS_D_ANUAL: 1 });
+    expect(uma(os, 'PGDAS_D_ANUAL', '2027')?.dueDate).toBe('2028-03-31');
+  });
+
+  it('Presumido trimestral 2026: 4×2 DARF, 12 PIS, 12 COFINS, 12 DCTFWeb, ECD e ECF', () => {
+    const os = esperadas({}, 2026);
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, PIS: 12, COFINS: 12, DCTFWEB: 12, REINF: 16, ECD: 1, ECF: 1 });
+    expect(uma(os, 'DARF_IRPJ', '2026-T03')?.dueDate).toBe('2026-10-30');
+  });
+
+  it('Presumido 2027: PIS e COFINS acabam e CBS e IBS começam, com a regra da linha de vencimento de cada um', () => {
+    const os = esperadas({}, 2027);
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, CBS: 12, IBS: 12, DCTFWEB: 12, REINF: 16, ECD: 1, ECF: 1 });
+    expect(uma(os, 'CBS', '2027-01')).toMatchObject({ dueRule: 'ULTIMO_DIA_UTIL_SEGUNDO_MES_SEGUINTE', dueDate: '2027-03-31', dueRuleParameterId: 'ibscbs-cbs-vencimento-2027-ato15-jan-mai' });
+  });
+
+  it('a ocorrência do IBS só nasce com a linha de vencimento publicada', () => {
+    const semIbs = LINHAS.filter((l) => !(l.tabela === 'IBS_CBS' && l.chave === 'IBS' && l.discriminador === 'VENCIMENTO'));
+    expect(contagem(esperadas({}, 2027, semIbs))).toMatchObject({ CBS: 12 });
+    expect(contagem(esperadas({}, 2027, semIbs))).not.toHaveProperty('IBS');
+  });
+
+  it('Real anual: 12 estimativas e o ajuste (A00) em 31/03 do ano seguinte, para cada tributo', () => {
+    const os = esperadas({ regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' }, 2026);
+    expect(contagem(os)).toMatchObject({ DARF_IRPJ: 13, DARF_CSLL: 13 });
+    expect(uma(os, 'DARF_CSLL', '2026-A00')).toMatchObject({ dueRule: 'ULTIMO_DIA_UTIL_MARCO_ANO_SEGUINTE', dueDate: '2027-03-31' });
+    expect(uma(os, 'DARF_IRPJ', '2026-A11')?.dueDate).toBe('2026-12-30');
+  });
+
+  it('MEI 2026: DASN-SIMEI em 05/2027 e nenhum DAS (o prazo do DAS-MEI ainda não foi lido na lei)', () => {
+    const os = esperadas({ regime: 'MEI' }, 2026);
+    expect(contagem(os)).toEqual({ DCTFWEB: 12, REINF: 16, DASN_SIMEI: 1 });
+    expect(uma(os, 'DASN_SIMEI', '2026')?.dueDate).toBe('2027-05-31');
+  });
+
+  it('CONDICIONAL aparece com a pergunta pendente; sem resposta sobre a ECD, ela aparece e pergunta', () => {
+    const os = esperadas({ condicoes: { ...PERFIL.condicoes, aporteInvestidorAnjo: null, livroCaixaSemEscrituracao: true } }, 2026);
+    expect(uma(os, 'REINF', '2026-07')?.pendingQuestion).toEqual(expect.any(String));
+    expect(uma(os, 'ECD', '2026')?.pendingQuestion).toEqual(expect.any(String));
+    expect(uma(os, 'ECF', '2026')).not.toHaveProperty('pendingQuestion');
+  });
+
+  it('só os períodos em atividade: início em maio tira os meses de antes; ano sem atividade não espera nada', () => {
+    const os = esperadas({ inicioAtividadeEm: '2026-05-10' }, 2026);
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 3, DARF_CSLL: 3, PIS: 8, COFINS: 8, DCTFWEB: 8, REINF: 8 + 3, ECD: 1, ECF: 1 });
+    expect(esperadas({ inicioAtividadeEm: '2027-01-01' }, 2026)).toEqual([]);
+  });
+
+  it('empresa encerrada no ano: a declaração anual leva a pergunta sobre o prazo de situação especial', () => {
+    const os = esperadas({ encerramentoAtividadeEm: '2026-03-20' }, 2026);
+    expect(uma(os, 'ECD', '2026')?.pendingQuestion).toContain('2026-03-20');
+    expect(contagem(os)).toMatchObject({ PIS: 3, DARF_IRPJ: 1 });
+  });
+
+  it('prorrogação: a linha de vigência estreita rege só aquele ano; sem ela, o último dia útil de julho', () => {
+    const com = [...LINHAS, linha({ valorJson: '{"data":"2027-08-31"}' })];
+    expect(uma(esperadas({}, 2026, com), 'ECF', '2026')).toMatchObject({ dueDate: '2027-08-31', dueRule: 'DATA_DA_LINHA', dueSource: 'IN RFB de teste', dueRuleParameterId: 'x' });
+    expect([uma(esperadas({}, 2025, com), 'ECF', '2025')?.dueDate, uma(esperadas({}, 2027, com), 'ECF', '2027')?.dueDate]).toEqual(['2026-07-31', '2028-07-31']);
+    expect(uma(esperadas({}, 2026), 'ECF', '2026')?.dueDate).toBe('2027-07-30');
+  });
+
+  it('calamidade: a linha do município rege só a empresa dele, só nas competências cobertas', () => {
+    const com = [...LINHAS, linha({ chave: 'DAS', discriminador: 'MENSAL@3550308', valorJson: '{"data":"2026-12-30"}', vigenteDesde: '2026-06-01', vigenteAte: '2026-06-30' })];
+    const das = (codMun: string | null, periodo: string) => uma(esperadas({ regime: 'SIMPLES', codMun }, 2026, com), 'DAS', periodo)?.dueDate;
+    expect([das('3550308', '2026-06'), das('3550308', '2026-07'), das('3304557', '2026-06'), das(null, '2026-06')]).toEqual(['2026-12-30', '2026-08-20', '2026-07-20', '2026-07-20']);
+  });
+
+  it('prazo sem nenhuma linha publicada é erro nomeado, não obrigação que some do calendário', () => {
+    const semEcf = LINHAS.filter((l) => !(l.tabela === 'PRAZO_OBRIGACAO' && l.chave === 'ECF'));
+    expect(() => esperadas({}, 2026, semEcf)).toThrow(expect.objectContaining({ errorCode: 'PARAMETRO_LEGAL_AUSENTE' }));
+  });
+
+  it('linha com regra que o código não calcula é erro que cita a linha', () => {
+    const ruim = LINHAS.map((l) => (l.id === 'prz-ecf-anual' ? { ...l, valorTexto: 'DIA_99' } : l));
+    expect(() => esperadas({}, 2026, ruim)).toThrow("prz-ecf-anual: regra desconhecida 'DIA_99'");
+  });
+
+  it('sai por vencimento, sem repetir obrigação × período', () => {
+    const os = esperadas({}, 2026);
+    expect(os.map((o) => o.dueDate)).toEqual([...os.map((o) => o.dueDate)].sort());
+    expect(new Set(os.map((o) => `${o.obligation}|${o.period}`)).size).toBe(os.length);
+  });
+});

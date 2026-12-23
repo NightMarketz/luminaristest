@@ -13,6 +13,7 @@ import SliderDiscrete from './dynamic-form-fields/SliderDiscrete';
 import CepAddressField from './dynamic-form-fields/CepAddressField';
 import { useTranslation } from 'next-i18next';
 import { notify } from '@/lib/notifications/notify';
+import { isActiveProduct } from '../../shared/utils/isActiveProduct';
 import { scopeToday } from '../../shared/utils/formatters';
 
 // `datetime` chega do servidor como ISO UTC ('…Z', z.coerce.date no motor), que o `datetime-local` não aceita:
@@ -64,6 +65,7 @@ interface FieldComponentProps {
   targetTable?: string;
   displayField?: string;
   multiple?: boolean;
+  filterRecord?: (record: { data?: object | null }) => boolean;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;
 }
@@ -179,6 +181,11 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
 // Heurística: se o campo parece ser monetário, usar CurrencyField para visual elegante BRL
 const currencyFieldNames = new Set(['price', 'salePrice', 'unitPrice', 'cost', 'amount', 'discount', 'subtotal', 'total', 'sellingPrice']);
 
+// Campo de relação que não oferece registro inativo (CP-6); o já escolhido continua no campo.
+const RELATION_FILTERS: Record<string, ((record: { data?: object | null }) => boolean) | undefined> = {
+  associatedProducts: isActiveProduct,
+};
+
 function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors = {}, formError, onChange, isSubmitting }: DynamicFormProps) {
   const { t, i18n } = useTranslation(['database', 'common']);
   // Criação (sem initialData): campo vazio nasce com o `defaultValue` do schema.
@@ -207,6 +214,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
     if (e) e.preventDefault();
     const payload: Record<string, unknown> = {};
     const errors: Record<string, string> = {};
+    const isEditing = Object.keys(initialData).length > 0;
 
     for (const field of schema.fields) {
       if (TECHNICAL_FIELDS.includes(field.name)) continue;
@@ -217,8 +225,10 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
       const key = field.name;
       const value = formData[key];
 
-      // Validation logic
-      const isEmpty = value === null || value === undefined || value === '';
+      // Validation logic. Na edição, relação múltipla sem nenhum item também é vazio.
+      const blank = (v: unknown) => v === null || v === undefined || v === ''
+        || (isEditing && field.type === 'relation' && Array.isArray(v) && v.length === 0);
+      const isEmpty = blank(value);
       if (field.required && isEmpty) {
         errors[key] = t('common:field_required', 'This field is required');
       }
@@ -237,7 +247,9 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
         continue;
       }
 
-      if (value === null || value === undefined || value === '') {
+      if (isEmpty) {
+        // O servidor junta o envio ao registro gravado: o que tinha valor e foi apagado só some se for como null.
+        if (isEditing && !field.hidden && !blank(initialData[key])) payload[key] = null;
         continue;
       }
 
@@ -273,7 +285,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
 
     setLocalErrors({});
     onSubmit(payload);
-  }, [schema, formData, onSubmit, t]);
+  }, [schema, formData, initialData, onSubmit, t]);
 
 
   // Address grouping helpers
@@ -337,6 +349,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
         targetTable: field.relation?.targetTable || '',
         displayField: (field.relation as { displayField?: string } | undefined)?.displayField || 'name',
         multiple: Boolean(field.relation?.allowMultiple),
+        filterRecord: RELATION_FILTERS[field.name],
       }),
     };
     const combinedErrors = { ...localErrors, ...fieldErrors };

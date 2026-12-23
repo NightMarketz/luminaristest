@@ -9,10 +9,16 @@ export function useSufferedWithholdings(unitId: string, month: string, errorFall
   const [error, setError] = useState<string | null>(null);
   const begin = useLatestRequest();
 
-  useEffect(() => {
-    const isCurrent = begin();
+  const key = `${unitId}|${month}|${errorFallback}`;
+  const [seenKey, setSeenKey] = useState(key);
+  if (seenKey !== key) {
+    setSeenKey(key);
     setTotals(null);
     setError(null);
+  }
+
+  useEffect(() => {
+    const isCurrent = begin();
     if (!month) return;
     withholdingsService.summary(unitId, month).then(
       (s) => {

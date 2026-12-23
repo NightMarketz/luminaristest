@@ -51,7 +51,7 @@ export class FiscalNumberVoidService {
   ) {}
 
   async inutilizar(scope: AccountingScope, input: Omit<VoidNumberRangeInput, 'unitId'>): Promise<FiscalNumberVoidView> {
-    if (!this.policy.canCancelFiscalDocument(scope)) {
+    if (!this.policy.canVoidFiscalNumber(scope)) {
       throw new ForbiddenError('Você não tem permissão para inutilizar numeração de documento fiscal.');
     }
     return this.pedir(scope, input);
@@ -186,7 +186,7 @@ export class FiscalNumberVoidService {
 
   /** Item 25 + E3-2 (a) — lacunas de todas as séries e ambientes do tipo, com o aviso da UF na data de hoje. */
   async pendentes(scope: AccountingScope, kind: 'NFE' | 'NFCE'): Promise<LacunaDeNumeracaoView[]> {
-    if (!this.policy.canReadFiscalDocument(scope)) {
+    if (!this.policy.canReadFiscalOperation(scope)) {
       throw new ForbiddenError('Você não tem permissão para ler documentos fiscais.');
     }
     const [sequencias, documentos, homologadas, fp] = await Promise.all([

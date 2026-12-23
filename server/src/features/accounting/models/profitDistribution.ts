@@ -11,10 +11,18 @@ export const PROFIT_DISTRIBUTION_EVENTOS = ['CREDITO', 'PAGAMENTO', 'EMPREGO', '
 export type ProfitDistributionEvento = (typeof PROFIT_DISTRIBUTION_EVENTOS)[number];
 export const ORIGENS_LUCRO = ['CORRENTE', 'TRANSICAO'] as const;
 export type OrigemLucro = (typeof ORIGENS_LUCRO)[number];
-export const PROFIT_DISTRIBUTION_STATUS = ['PENDING_POST', 'POSTED', 'CANCELLED'] as const;
+/** `CANCELLING` (BE-INCR-CANCELAMENTO-CANCELLING PR-1, c4d3) = intenção de cancelar gravada ANTES do estorno; só vai a `CANCELLED`. */
+export const PROFIT_DISTRIBUTION_STATUS = ['PENDING_POST', 'POSTED', 'CANCELLING', 'CANCELLED'] as const;
 export type ProfitDistributionStatus = (typeof PROFIT_DISTRIBUTION_STATUS)[number];
-/** Item 12 — os eventos que contam na soma do mês. */
-export const STATUS_QUE_SOMAM: readonly ProfitDistributionStatus[] = ['PENDING_POST', 'POSTED'];
+/**
+ * Item 12 + F-CX-3 (a) — os eventos que contam na soma do mês: em cancelamento segue vivo para a leitura fiscal até `CANCELLED`.
+ * É também a régua do "último registrado" (F-IRD-8, emenda de 23/12): quem somou os outros sai primeiro.
+ */
+export const STATUS_QUE_SOMAM: readonly ProfitDistributionStatus[] = ['PENDING_POST', 'POSTED', 'CANCELLING'];
+/** F-CX-3 (a) — evento já lançado e ainda não cancelado: o fato que a EFD-Reinf declara. */
+export const STATUS_LANCADO: readonly ProfitDistributionStatus[] = ['POSTED', 'CANCELLING'];
+/** `sourceType` da pendência do cancelamento na bandeja de reconcile. */
+export const PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE = 'profit_distribution.cancel';
 
 /** Item 21 (L8) — DARF do IRRF sobre lucros e dividendos (P&R RFB itens 11 e 23 [D08]). */
 export const CODIGO_RECEITA_DIVIDENDOS = '1841';

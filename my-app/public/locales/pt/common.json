@@ -234,7 +234,25 @@
       "all_types": "Todos",
       "sale": "Venda",
       "internal_use": "Uso Interno"
-    }
+    },
+    "status": {
+      "active": "Ativos",
+      "inactive": "Inativos",
+      "all": "Todos"
+    },
+    "inactivate": "Inativar",
+    "reactivate": "Reativar",
+    "delete": "Apagar",
+    "inactivate_title": "Inativar \"{{name}}\"?",
+    "inactivate_message": "O produto sai da lista e não entra em venda nova. Vendas abertas com ele continuam, e dá para reativar quando quiser.",
+    "inactivate_error": "Não foi possível inativar o produto.",
+    "stock_kept": "Saldo que continua no estoque:",
+    "no_stock": "Sem saldo em nenhuma unidade.",
+    "delete_title": "Apagar produto?",
+    "delete_message": "O produto sai do cadastro. Para só parar de vender e poder voltar atrás, use Inativar.",
+    "delete_confirm": "Sim, apagar",
+    "delete_error": "Não foi possível apagar o produto.",
+    "delete_blocked": "Este produto não pode ser apagado porque tem estoque ou está em uso em vendas ou outros cadastros."
   },
   "kanban_view": {
     "title": "Quadro Kanban",
@@ -664,6 +682,7 @@
   },
 
   "actions": {
+    "clear": "Limpar",
     "save": "Salvar",
     "cancel": "Cancelar",
     "delete": "Excluir",

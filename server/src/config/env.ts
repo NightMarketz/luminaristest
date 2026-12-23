@@ -97,6 +97,15 @@ try {
 // `buildEnvSchema` / `validateEnv` are exported as pure functions so the rules are unit-testable
 // without the import-time side effect below.
 
+/** Exatamente o que o navegador manda em `Origin`: barra final, caminho ou porta padrão escrita recusariam todo login. */
+function isBareOrigin(value: string): boolean {
+  try {
+    return new URL(value).origin === value;
+  } catch {
+    return false;
+  }
+}
+
 /** Builds the env schema; production tightens JWT_SECRET to required. */
 export function buildEnvSchema(nodeEnv: string) {
   const isProduction = nodeEnv === 'production';
@@ -104,6 +113,10 @@ export function buildEnvSchema(nodeEnv: string) {
     .object({
       NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
       PORT: z.coerce.number().int().positive().optional(),
+      // Funcionários do tenant (lidas em features/tenantAccess/domain/tenantMembersConfig.ts). Desligado por padrão:
+      // só o texto 'true' liga. Teto de membros + convites pendentes; ausente ou inválido vale 50.
+      TENANT_MEMBERS_ENABLED: z.string().optional(),
+      TENANT_MAX_MEMBERS: z.string().optional(),
       DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
       JWT_SECRET: z.string().min(1).optional(),
       JWT_EXPIRES_IN: z.string().optional(),
@@ -112,8 +125,18 @@ export function buildEnvSchema(nodeEnv: string) {
       ANTHROPIC_API_KEY: z.string().optional(),
       VECTOR_DB_PATH: z.string().optional(),
       REDIS_URL: z.string().optional(),
+      // Origem da tela: o CORS e a guarda de origem da sessão em cookie comparam texto com o `Origin` do navegador.
+      ALLOWED_ORIGIN: z.string().optional(),
     })
     .superRefine((val, ctx) => {
+      if (val.ALLOWED_ORIGIN && !isBareOrigin(val.ALLOWED_ORIGIN)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ALLOWED_ORIGIN'],
+          message:
+            'ALLOWED_ORIGIN must be only scheme, host and port (e.g. https://cliente.exemplo), with no trailing slash or path',
+        });
+      }
       if (isProduction && !val.JWT_SECRET) {
         ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production' });
       }

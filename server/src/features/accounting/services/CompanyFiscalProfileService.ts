@@ -11,6 +11,7 @@ import type { AccountingReportService } from './AccountingReportService';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import { LALUR_MESES, LALUR_QUARTERS } from '../paises/br/models/Lalur.model';
+import { formaEfetiva } from '../paises/br/models/periodosEsperados';
 import { scopeToday } from '../models/dates';
 import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
 import type { PerfilParaPrefill } from '../models/spedPerfilPrefill';
@@ -531,13 +532,8 @@ export function ibsCbsNoDas(perfil: { ibsCbsOpcaoS1: string | null; ibsCbsOpcaoS
   return opcao !== 'REGULAR';
 }
 
-/**
- * ADR D1: REAL com a forma nula ⇒ TRIMESTRAL efetivo; PRESUMIDO só é trimestral. Usado pela trava (null ×
- * 'TRIMESTRAL' nesses regimes não é troca).
- */
-export function formaEfetiva(regime: string, forma: string | null): string | null {
-  return forma ?? (regime === 'REAL' || regime === 'PRESUMIDO' ? 'TRIMESTRAL' : null);
-}
+/** Mora na borda (`periodosEsperados`, BE-INCR-CICLO-FISCAL PR-0); reexportada para quem já a lê daqui. */
+export { formaEfetiva };
 
 /**
  * X7 item 1 (D2, F-X7-5 a): com `formaApuracaoTravadaEm` preenchido, o PUT não troca forma, regime nem
