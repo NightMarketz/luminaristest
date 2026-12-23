@@ -4,7 +4,7 @@
  * Applies manual inventory movements (In/Out) to Product Units, excluding those
  * generated via sales (which are handled atomically by SalesPlugin).
  *
- * - beforeCreate: validates the movement row and refuses the manual entry of a sale product
+ * - beforeCreate: validates the movement row, refuses a system key and the manual entry of a sale product
  * - beforeUpdate: refuses editing system rows and movements of sale products
  * - afterCreate: applies the stock delta
  * - afterUpdate: reverts previous effect and applies new effect
@@ -41,6 +41,10 @@ export const StockMovementsApplyPlugin: RulePlugin = {
     if (!unitId) throw new ValidationError('unitId é obrigatório para movimentações.');
     if (!(type === 'In' || type === 'Out')) throw new ValidationError('type inválido para movimentação.');
     if (!(quantity > 0)) throw new ValidationError('quantity deve ser maior que zero.');
+
+    // EV-22 (i): a chave é como o Contas a Pagar e o ajuste sabem que a linha já existe. Uma imitação de `:reversal` faria
+    // o estorno de verdade ser pulado, e a linha imitada não poderia mais ser apagada.
+    if (ctx.isSystem !== true && isSystemRow(ctx.after)) throw new ValidationError(RESERVED_KEY_MESSAGE);
 
     // Entradas vindas do Payable de inventário (BE-INCR-PURCHASE-PHYSICAL-SYNC) já nasceram
     // valoradas no razão (D 1.1.6 × C 2.1.2 + receiveStock) e trazem fornecedor via Counterparty.
@@ -179,6 +183,8 @@ export const StockMovementsApplyPlugin: RulePlugin = {
 
 const SYSTEM_ROW_MESSAGE =
   'Esta movimentação foi gerada pelo Contas a Pagar ou pelo Estoque inicial e não pode ser alterada nem apagada: faça o estorno na origem.';
+const RESERVED_KEY_MESSAGE =
+  'O detailKey começado por ACCOUNTING_ é reservado às movimentações geradas pelo Contas a Pagar e pelo Estoque inicial.';
 const SALE_MOVEMENT_MESSAGE =
   'Movimentação de produto de venda não pode ser editada nem apagada. Para dar entrada, use o Estoque inicial ou, na compra, o Contas a Pagar.';
 
