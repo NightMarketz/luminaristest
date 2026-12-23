@@ -2,7 +2,7 @@ import prisma from '../../../lib/prisma';
 import type { FiscalCertificate, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
-import type { IFiscalCertificateRepository, UpsertFiscalCertificateData } from './IFiscalCertificateRepository';
+import type { FiscalCertificateSecrets, IFiscalCertificateRepository, UpsertFiscalCertificateData } from './IFiscalCertificateRepository';
 
 /** unitId da linha apagada: libera o @@unique([userId, unitId]) para o próximo certificado (padrão deletedServiceRef). */
 export function deletedUnitId(id: string, unitId: string): string {
@@ -25,19 +25,25 @@ export class FiscalCertificateRepository implements IFiscalCertificateRepository
 
   public async writeSecret(
     id: string,
-    data: UpsertFiscalCertificateData & { keyCiphertext: Uint8Array; certCiphertext: Uint8Array },
+    data: UpsertFiscalCertificateData & FiscalCertificateSecrets,
     tx: Prisma.TransactionClient,
   ): Promise<FiscalCertificate> {
     return tx.fiscalCertificate.update({
       where: { id },
-      data: { ...data, keyCiphertext: Buffer.from(data.keyCiphertext), certCiphertext: Buffer.from(data.certCiphertext), setAt: new Date() },
+      data: {
+        ...data,
+        keyCiphertext: Buffer.from(data.keyCiphertext),
+        certCiphertext: Buffer.from(data.certCiphertext),
+        chainCiphertext: data.chainCiphertext ? Buffer.from(data.chainCiphertext) : null,
+        setAt: new Date(),
+      },
     });
   }
 
   public async softDelete(id: string, unitId: string, tx: Prisma.TransactionClient): Promise<FiscalCertificate> {
     return tx.fiscalCertificate.update({
       where: { id },
-      data: { deletedAt: new Date(), unitId: deletedUnitId(id, unitId), keyCiphertext: null, certCiphertext: null },
+      data: { deletedAt: new Date(), unitId: deletedUnitId(id, unitId), keyCiphertext: null, certCiphertext: null, chainCiphertext: null },
     });
   }
 

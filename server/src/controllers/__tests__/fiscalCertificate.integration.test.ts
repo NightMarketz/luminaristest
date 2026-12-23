@@ -4,14 +4,14 @@
  * item 5 (PFX em memória; senha, chave×certificado, CNPJ, validade ⇒ 422 nomeado; senha fora do log),
  * item 6 (view sem segredo, DELETE zera o ciphertext, audit na allowlist). F-ADN-11 a: 14 dígitos.
  */
-import { randomBytes } from 'node:crypto';
+import { X509Certificate, randomBytes } from 'node:crypto';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { loadKeyring, open } from '@/lib/secretBox';
 import { DFE_CERT_KEYRING } from '@/features/accounting/models/FiscalCertificate.model';
 import { FiscalCertificateViewSchema } from '@/features/accounting/dtos/FiscalCertificateDto';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
-import { makeTestPfx } from '@test/helpers/fiscalCertificate';
+import { makeTestCa, makeTestPfx } from '@test/helpers/fiscalCertificate';
 
 const app = makeApp();
 const CNPJ = '11444777000161';
@@ -125,6 +125,18 @@ describe('X10i PR-1 — certificado fiscal por unidade', () => {
     expect(old.keyCiphertext).toBeNull();
   });
 
+  it('EN-2: .pfx com AC intermediária ⇒ cadeia cifrada na linha, fora da view; sem ela a coluna fica nula', async () => {
+    withKey();
+    expect((await live())[0].chainCiphertext).toBeNull();
+    const ac = makeTestCa('AC INTERMEDIARIA TESTE', makeTestCa('AC RAIZ TESTE'));
+    const r = await put(makeTestPfx({ cnpj: CNPJ, password: SENHA, cadeia: { emissor: ac, noArquivo: [ac.certPem] } }));
+    expect(r.status).toBe(200);
+    FiscalCertificateViewSchema.parse(r.body.data); // .strict(): a cadeia não entra na view
+    const [row] = await live();
+    const cadeia = JSON.parse(open(row.chainCiphertext!, row.id, row.keyVersion!, loadKeyring(process.env, DFE_CERT_KEYRING))) as string[];
+    expect(cadeia.map((b64) => new X509Certificate(Buffer.from(b64, 'base64')).subject)).toEqual(['CN=AC INTERMEDIARIA TESTE']);
+  });
+
   it('item 6: DELETE ⇒ 204, ciphertext zerado na mesma tx, audit sem segredo; GET ⇒ 404; novo upload volta a valer', async () => {
     const [row] = await live();
     const r = await request(app).delete(`${BASE}/${unitId}`).set(authHeader(dono));
@@ -132,7 +144,9 @@ describe('X10i PR-1 — certificado fiscal por unidade', () => {
     const gone = await prisma.fiscalCertificate.findUniqueOrThrow({ where: { id: row.id } });
     expect(gone.deletedAt).not.toBeNull();
     expect(gone.keyCiphertext).toBeNull();
+    expect(row.chainCiphertext).not.toBeNull(); // o do EN-2, acima
     expect(gone.certCiphertext).toBeNull();
+    expect(gone.chainCiphertext).toBeNull();
     const [ev] = await eventos('fiscal_certificate.removed');
     expect(Object.keys(payloadOf(ev.payload)).sort()).toEqual(['fingerprintSha256', 'notAfter', 'unitId']);
     expect((await request(app).get(`${BASE}/${unitId}`).set(authHeader(dono))).status).toBe(404);

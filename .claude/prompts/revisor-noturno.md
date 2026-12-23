@@ -18,7 +18,7 @@ JANELA, pela hora local em que você começa: de 00:00 a 10:59 é a NOITE; de 11
 um só, com UMA linha por janela: a execução seguinte da mesma janela atualiza os números da linha, somando. A linha `NOITE` é
 sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca reescreve a `NOITE`. Ninguém apaga bloco. Onde este texto diz "NOITE" no resumo, a janela do meio-dia escreve "MEIO-DIA".
 
-0. Trava. Se outro thread "Revisor noturno" ou "Revisor do meio-dia" **além deste** estiver em execução, ou
+0. Trava. Se **dois** outros threads "Revisor noturno" ou "Revisor do meio-dia" **além deste** estiverem em execução (até 2 revisores ao mesmo tempo, um por PR: dono, 23/12/2026), ou
    `node scripts/heavy-slot.cjs status` mostrar vaga com rótulo `revisor`, termine sem escrever na
    passagem: quem está rodando escreve. Fila vazia: só garanta que a linha da janela existe (com zeros) e termine.
 
@@ -54,7 +54,7 @@ sempre a 1ª do arquivo; o MEIO-DIA tem a linha própria `MEIO-DIA …` e nunca 
 
 3. Ordem: rodadas 2 antes das rodadas 1 (fechar o que está aberto); depois o PR mais antigo.
 
-4. Despacho, UM POR VEZ (espere voltar antes do próximo; nunca dois revisores na máquina). Sempre o agente
+4. Despacho, ATÉ DOIS revisores ao mesmo tempo, um por PR, com teste pesado de um só por vez (dono, 23/12/2026: "2 iguais, fila única"; um terceiro só quando um volta). Sempre o agente
    `revisor-independente` com isolation worktree, o BRIEF do nó no prompt e `rodada: <k>`. Se esse tipo de agente
    não carregar na sessão agendada (aconteceu com o maestro em 25/11), despache um filho em **Opus** (em PR fiscal/contábil/schema/auth; **Sonnet** fora de frente fiscal), em worktree
    isolada, com a instrução de seguir `.claude/agents/revisor-independente.md` ao pé da letra, e anote isso no bloco
@@ -82,6 +82,6 @@ FIM DA JANELA: a NOITE reescreve a 1ª linha da passagem; o MEIO-DIA acrescenta 
 `<NOITE|MEIO-DIA> <data> · revisados <n> · PASS <a> · FAIL <b> · BLOCKED <c> · ficaram <números>`
 e repita essa linha no chat, com os PRs em FAIL e um achado por linha.
 
-NUNCA: mergear; gravar status com contexto diferente de `revisao`; corrigir o código revisado; dois revisores ao mesmo tempo; `npm ci`, suíte inteira ou build
+NUNCA: mergear; gravar status com contexto diferente de `revisao`; corrigir o código revisado; três revisores ao mesmo tempo, dois no mesmo PR ou mais de um teste pesado por vez (dono, 23/12/2026); `npm ci`, suíte inteira ou build
 (regras de máquina do `revisor-independente`); PASS sem exit code; preencher gate humano.
 ```

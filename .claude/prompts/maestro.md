@@ -68,7 +68,7 @@ CICLO
      Achado `P` (pré-existente) não segura o PR: o revisor o põe na caixa e ele segue pelo passo 3b (OPS-007).
      **Recuo:** se não existe `revisao-<ontem ou hoje>.md` com linha `NOITE`, ou a linha `NOITE` mais nova diz `PULADA`, a
      noite não rodou: despache você o
-     `revisor-independente` (isolation worktree, BRIEF do nó no prompt, **um por vez na máquina**: 5 sobrepostos em
+     `revisor-independente` (isolation worktree, BRIEF do nó no prompt, **até dois na máquina, um por PR, com teste pesado de um só por vez** (dono, 23/12/2026): 5 sobrepostos em
      07/11, e o dono relata que o PC trava na sabotagem), nas fatias e lotes do passo 4 do `revisor-noturno.md`, no
      máximo 2 rodadas por PR, e escreva os blocos em `revisao-<hoje>.md`, no mesmo formato.
    - **Um próximo passo e um responsável:** todo PR fora de draft sai do seu resumo com os dois.

@@ -36,6 +36,8 @@ export interface UploadFiscalCertificateCommand {
 interface OpenedPfx {
   keyPem: string; // PKCS#8
   certDer: Buffer;
+  /** Intermediários que vieram no arquivo, do emissor do usuário final para cima, sem a raiz (F-NE-6 a). */
+  chainDer: Buffer[];
 }
 
 /**
@@ -107,9 +109,18 @@ export class FiscalCertificateService {
       const shell = await this.repo.createShell(scope, projections, tx);
       const key = seal(opened.keyPem, shell.id, keyring);
       const cert = seal(opened.certDer.toString('base64'), shell.id, keyring);
+      const chain = opened.chainDer.length
+        ? seal(JSON.stringify(opened.chainDer.map((der) => der.toString('base64'))), shell.id, keyring)
+        : null;
       const saved = await this.repo.writeSecret(
         shell.id,
-        { ...projections, keyVersion: key.keyVersion, keyCiphertext: key.blob, certCiphertext: cert.blob },
+        {
+          ...projections,
+          keyVersion: key.keyVersion,
+          keyCiphertext: key.blob,
+          certCiphertext: cert.blob,
+          chainCiphertext: chain?.blob ?? null,
+        },
         tx,
       );
       await this.audit(tx, scope, FISCAL_CERTIFICATE_SET, saved.id, {
@@ -135,10 +146,13 @@ export class FiscalCertificateService {
     if (row.notAfter <= today(this.now())) {
       throw new AppError(`Certificado vencido em ${row.notAfter}.`, 422, CERTIFICADO_VENCIDO);
     }
+    const cadeia = row.chainCiphertext
+      ? (JSON.parse(open(row.chainCiphertext, row.id, row.keyVersion, keyring)) as string[])
+      : []; // linha anterior ao EN-2, ou .pfx só com o certificado final
     return {
       chavePrivadaPem: open(row.keyCiphertext, row.id, row.keyVersion, keyring),
       certificadoPem: derBase64ToPem(open(row.certCiphertext, row.id, row.keyVersion, keyring)),
-      cadeiaPem: [],
+      cadeiaPem: cadeia.map(derBase64ToPem),
       cnpj: row.cnpjCertificado,
       notAfter: row.notAfter,
       fingerprintSha256: row.fingerprintSha256,
@@ -234,7 +248,7 @@ function openPfx(pfx: Buffer, senha: string): OpenedPfx {
   if (!key || certBags.length === 0) {
     throw new AppError('O arquivo não contém chave privada e certificado.', 422, CERTIFICADO_ILEGIVEL);
   }
-  // Certificado do usuário final = o que tem a mesma chave pública da chave privada; a cadeia (ACs) é descartada.
+  // Certificado do usuário final = o que tem a mesma chave pública da chave privada; dos demais só fica a cadeia dele.
   const endEntity =
     certBags.find((b) => {
       const pub = b.cert?.publicKey as forge.pki.rsa.PublicKey | undefined;
@@ -243,8 +257,40 @@ function openPfx(pfx: Buffer, senha: string): OpenedPfx {
   if (!endEntity) throw new AppError('O arquivo não contém certificado legível.', 422, CERTIFICADO_ILEGIVEL);
 
   const keyPem = forge.pki.privateKeyInfoToPem(forge.pki.wrapRsaPrivateKey(forge.pki.privateKeyToAsn1(key)));
-  const certDer = Buffer.from(forge.asn1.toDer(forge.pki.certificateToAsn1(endEntity)).getBytes(), 'binary');
-  return { keyPem, certDer };
+  const certDer = derDe(forge.pki.certificateToAsn1(endEntity));
+  // `b.asn1` é o certificado que a forge não interpreta (chave que não é RSA): o node:crypto lê do mesmo jeito.
+  const outros = certBags
+    .filter((b) => b.cert !== endEntity)
+    .flatMap((b) => (b.cert ? [derDe(forge.pki.certificateToAsn1(b.cert))] : b.asn1 ? [derDe(b.asn1)] : []));
+  return { keyPem, certDer, chainDer: montarCadeia(certDer, outros) };
+}
+
+function derDe(asn1: forge.asn1.Asn1): Buffer {
+  return Buffer.from(forge.asn1.toDer(asn1).getBytes(), 'binary');
+}
+
+/**
+ * EN-2 (F-NE-6 a) — do certificado final para cima, só os intermediários que de fato assinam o anterior. Fora: a raiz (o
+ * servidor já a conhece) e certificado que não é da cadeia. Cadeia incompleta no arquivo ⇒ fica o trecho que existe.
+ */
+function montarCadeia(finalDer: Buffer, outrosDer: Buffer[]): Buffer[] {
+  const assinadoPor = (filho: X509Certificate, pai: X509Certificate) => filho.checkIssued(pai) && filho.verify(pai.publicKey);
+  let atual: X509Certificate;
+  let restantes: X509Certificate[];
+  try {
+    atual = new X509Certificate(finalDer);
+    restantes = outrosDer.map((der) => new X509Certificate(der));
+  } catch {
+    throw new AppError('O arquivo traz um certificado ilegível.', 422, CERTIFICADO_ILEGIVEL);
+  }
+  const cadeia: Buffer[] = [];
+  for (;;) {
+    const pai = restantes.find((c) => assinadoPor(atual, c));
+    if (!pai || assinadoPor(pai, pai)) return cadeia;
+    cadeia.push(pai.raw);
+    restantes = restantes.filter((c) => c !== pai);
+    atual = pai;
+  }
 }
 
 /** Item 5 (i): a chave assina um desafio que a chave pública do certificado verifica (node:crypto, não a forge). */
