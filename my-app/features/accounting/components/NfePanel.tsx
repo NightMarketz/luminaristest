@@ -12,6 +12,7 @@ import {
 } from '../../../lib/services/nfe.service';
 import { fixedAssetsService, type FixedAssetClass } from '../../../lib/services/fixedAssets.service';
 import { nonEmpty } from '../../../lib/utils/nonEmpty';
+import { fetchAllRows } from '../../../lib/dynamicTableFetch';
 import { loadProductOptions, type ProductOption } from '../lib/loadProductOptions';
 import { forgetNfeMapping, recallNfeMappings, rememberNfeMappings } from '../lib/nfeMappingMemory';
 import type { FixedAssetsSectionId } from './FixedAssetsPanel';
@@ -98,8 +99,8 @@ export async function loadFinalizedSales(unitId: string): Promise<SaleOption[]> 
   const tables = await DynamicTableService.getTables();
   const sales = (tables.data ?? []).find((tbl) => (tbl as { internalName?: string }).internalName === 'sales');
   if (!sales) return [];
-  const rows = await DynamicTableService.getTableData(sales.id, 'limit=500');
-  return ((rows.data ?? []) as Array<{ id?: string; data?: Record<string, unknown> }>)
+  const rows = await fetchAllRows(sales.id);
+  return rows
     .filter((r) => String(r.data?.unitId ?? '') === unitId)
     .filter((r) => String(r.data?.status ?? '').toLowerCase() === 'finalized')
     .map((r) => {
