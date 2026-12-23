@@ -10,6 +10,7 @@
  * Fora do job: JCP/distribuição em `PENDING_POST` com o lançamento estornado à mão. Só a pessoa o encerra, pelo cancelamento.
  */
 import logger, { type EventLogger } from '../lib/logger';
+import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 import { getFactory } from '../lib/factory';
 import {
   PAYABLE_CANCEL_PENDING_SOURCE_TYPE,
@@ -27,6 +28,8 @@ import { readMsEnv } from './readMsEnv';
 
 const JOB = 'subledger_redrive';
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Itens por passada no alerta por idade; o excedente sai na passada seguinte. */
+const AGED_PER_PASS = 200;
 
 type RedriveRepository = ReturnType<ReturnType<typeof getFactory>['getSubledgerRedriveRepository']>;
 type StuckItem = Awaited<ReturnType<RedriveRepository['payablesCancelling']>>[number];
@@ -79,6 +82,7 @@ export interface SubledgerRedriveConfig {
   intervalMs: number;
   graceMs: number;
   maxPerPass: number;
+  alertAgeMs: number;
 }
 
 /** Env inválida lança (`readMsEnv`); o agendador a lê no `start()`, então o erro aparece ao subir. */
@@ -87,6 +91,7 @@ export function readSubledgerRedriveConfig(): SubledgerRedriveConfig {
     intervalMs: readMsEnv('SUBLEDGER_REDRIVE_INTERVAL_MS', 300_000, 1),
     graceMs: readMsEnv('SUBLEDGER_REDRIVE_GRACE_MS', 120_000, 0),
     maxPerPass: readMsEnv('SUBLEDGER_REDRIVE_MAX_PER_PASS', 50, 2),
+    alertAgeMs: readMsEnv('SUBLEDGER_REDRIVE_ALERT_AGE_MS', 3_600_000, 1),
   };
 }
 
@@ -96,6 +101,7 @@ export interface SubledgerRedriveDeps {
   /** Consultado entre um item e outro: o processo encerrando não começa item novo. */
   shouldStop: () => boolean;
   log: EventLogger;
+  alert: (payload: AlertPayload) => void;
 }
 
 export interface SubledgerRedriveSummary {
@@ -105,6 +111,9 @@ export interface SubledgerRedriveSummary {
   stillPending: number;
   /** Pendências abertas de motivo permanente, que o job não tenta. */
   skippedPermanent: number;
+  /** Transitórias abertas há mais que o limite de idade, e quantas delas alertaram agora. */
+  aged: number;
+  alerted: number;
   /** Itens que lançaram fora do serviço (banco, escopo). */
   failed: number;
   byDriver: Record<SubledgerRedriveDriver, number>;
@@ -128,12 +137,15 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
   const now = deps.now ?? (() => new Date());
   const shouldStop = deps.shouldStop ?? (() => false);
   const log = deps.log ?? logger;
+  const alert = deps.alert ?? sendAlertWebhook;
   const repo = getFactory().getSubledgerRedriveRepository();
   const summary: SubledgerRedriveSummary = {
     scanned: 0,
     resolved: 0,
     stillPending: 0,
     skippedPermanent: 0,
+    aged: 0,
+    alerted: 0,
     failed: 0,
     byDriver: { ap_cancelling: 0, settlement_in_transit: 0, reverse_direction: 0, jcp_cancelling: 0, pd_cancelling: 0, jcp_pending_post: 0, pd_pending_post: 0 },
   };
@@ -174,8 +186,28 @@ export async function runSubledgerRedrive(deps: Partial<SubledgerRedriveDeps> = 
 
   if (!shouldStop()) {
     summary.skippedPermanent = await repo.countPending({ sourceType: { in: SOURCE_TYPES }, reasonCode: { notIn: TRANSIENT.in } });
+    await alertAged(repo, config, now(), alert, summary);
   }
-  // Um driver que nem consegue buscar é falha do job, não de um item: sobe depois que os outros terminaram.
+  // Um driver que nem consegue buscar é falha do job, não de um item: sobe depois que os outros terminaram, e o agendador alerta.
   if (broken.length > 0) throw new Error(`Re-drive do subrazão: busca falhou em ${broken.join(', ')}.`);
   return summary;
+}
+
+/** 2.5 — dinheiro parado há mais que o limite: um alerta por motivo (com os ids), e o mesmo item só volta a alertar 24 h depois. Sem PII. */
+async function alertAged(repo: RedriveRepository, config: SubledgerRedriveConfig, at: Date, alert: (payload: AlertPayload) => void, summary: SubledgerRedriveSummary): Promise<void> {
+  const alertedBefore = new Date(at.getTime() - DAY_MS);
+  const aged = { sourceType: { in: SOURCE_TYPES }, reasonCode: TRANSIENT, firstSeenAt: { lt: new Date(at.getTime() - config.alertAgeMs) } };
+  summary.aged = await repo.countPending(aged);
+  const groups = new Map<string, { sourceType: string; reasonCode: string; sourceIds: string[]; ageMs: number }>();
+  for (const item of await repo.pending({ ...aged, OR: [{ alertedAt: null }, { alertedAt: { lt: alertedBefore } }] }, AGED_PER_PASS)) {
+    const scope = resolveAccountingScopeInternal({ userId: item.userId }, item.unitId);
+    if ((await repo.tray.markAgedAlerted(scope, item, { now: at, alertedBefore })) !== 1) continue;
+    const key = `${item.sourceType}|${item.reasonCode}`;
+    const group = groups.get(key) ?? { sourceType: item.sourceType, reasonCode: item.reasonCode, sourceIds: [], ageMs: 0 };
+    group.sourceIds.push(item.sourceId);
+    group.ageMs = Math.max(group.ageMs, at.getTime() - item.firstSeenAt.getTime());
+    groups.set(key, group);
+    summary.alerted += 1;
+  }
+  for (const group of groups.values()) alert({ source: 'subledger_redrive', event: 'stuck_item_aged', timestamp: at.toISOString(), ...group });
 }
