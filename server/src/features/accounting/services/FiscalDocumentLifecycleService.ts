@@ -90,6 +90,20 @@ function isDfeSkippableError(error: unknown): boolean {
   return error instanceof AppError && error.message.startsWith('dfe_');
 }
 
+/**
+ * Falha que só diz respeito à tentativa CONSULTADA: a SEFAZ calou ou recusou a consulta, o transporte local caiu, a contingência não
+ * entrou ou a escrita achou a nota mudada. Defeito de código e erro do banco ficam de fora: sobem mesmo com a nota já resolvida.
+ */
+function isFalhaDaConsulta(error: unknown): boolean {
+  return (
+    isFalhaDeComunicacao(error) ||
+    error instanceof DfeTransporteIndisponivelError ||
+    error instanceof DfeContingenciaFalhouError ||
+    isDfeSkippableError(error) ||
+    (error instanceof Error && error.message.startsWith('fiscal_document_status_changed'))
+  );
+}
+
 const PENDING_STATUSES: readonly FiscalDocumentStatus[] = ['SENT', 'PROCESSING'];
 /**
  * De onde um RESULTADO da porta pode chegar: os pendentes ou — só para o documento que está nela — a NFC-e off-line que o
@@ -492,11 +506,27 @@ export class FiscalDocumentLifecycleService {
   }
 
   /**
-   * Consulta pela porta do documento, com o contexto do PSC quando o adaptador o pede, e aplica o resultado (E-8, F-ADN-8 a).
-   * Devolve quando o job deve consultar de novo, ou `null` para a cadência normal. `now` só vem do teste: sem ele cada passo lê o
-   * relógio na hora, porque o tick consulta muitas notas e o início dele não é o instante desta falha.
+   * Consulta e aplica o resultado. Devolve quando o job deve consultar de novo, ou `null` para a cadência normal. Na NFC-e que pode
+   * contingenciar, job e tela consultam a mesma nota juntos, e a que termina depois acha a nota já resolvida: não é falha dela,
+   * responda ou falhe a consulta (lacuna e1f3). É aqui, e só aqui, que essa corrida é reconhecida. Nas demais notas, status que
+   * mudou no meio da consulta segue subindo como alerta.
    */
   private async consultarEAplicar(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, now?: Date): Promise<Date | null> {
+    try {
+      return await this.consultarNaPorta(scope, doc, port, now);
+    } catch (error) {
+      if (!isFalhaDaConsulta(error) || !this.podeContingenciar(doc, port)) throw error;
+      const agora = await this.repo.findById(scope, doc.id);
+      if (!agora || !this.outraConsultaResolveu(doc, agora, error)) throw error;
+      return null;
+    }
+  }
+
+  /**
+   * Consulta pela porta do documento, com o contexto do PSC quando o adaptador o pede, e aplica o resultado (E-8, F-ADN-8 a). `now` só
+   * vem do teste: sem ele cada passo lê o relógio na hora, porque o tick consulta muitas notas e o início dele não é o instante desta falha.
+   */
+  private async consultarNaPorta(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, now?: Date): Promise<Date | null> {
     const full = port.capabilities.assinaturaRemota ? await this.comTentativas(scope, doc) : null;
     const outraChave = full ? motivoOutraChave(this.currentAttempt(full).resultJson) : null;
     if (full && outraChave !== null) {
@@ -519,7 +549,7 @@ export class FiscalDocumentLifecycleService {
     const invalida = consultaInvalidaDe(result);
     if (invalida) throw invalida;
     if (!isNaoConsta(result)) {
-      await this.aplicarConsulta(scope, doc, port, result);
+      await this.applyResult(scope, doc, result);
       return null;
     }
     const atual = full ?? (await this.comTentativas(scope, doc));
@@ -527,41 +557,27 @@ export class FiscalDocumentLifecycleService {
     const agora = now ?? new Date();
     const { result: decidido, naoConsta } = naoRecebida(this.currentAttempt(atual).resultJson, result, agora);
     if (!naoConsta || !this.podeContingenciar(doc, port) || !this.isEmissaoNormal(atual)) {
-      await this.aplicarConsulta(scope, doc, port, decidido, naoConsta);
+      await this.applyResult(scope, doc, decidido, undefined, naoConsta);
       return null;
     }
     // NFC-e normal: a contagem fica gravada, a nota nunca vira `REJECTED` por 217, e a 2ª resposta espaçada contingencia.
     if (naoConsta.naoConsta < NAO_CONSTA_ANTES_DA_CONTINGENCIA) {
-      const gravou = await this.aplicarConsulta(scope, doc, port, result, naoConsta);
-      return gravou ? new Date(Date.parse(naoConsta.naoConstaEm) + NAO_CONSTA_ESPACO_MS) : null;
+      await this.applyResult(scope, doc, result, undefined, naoConsta);
+      return new Date(Date.parse(naoConsta.naoConstaEm) + NAO_CONSTA_ESPACO_MS);
     }
     await this.contingenciar(scope, atual, port, ctx, () => this.applyResult(scope, doc, result, undefined, naoConsta));
     return null;
   }
 
   /** `agora` é a releitura de `doc`: a nota saiu do polling ou já está em outra tentativa, então o desfecho gravado é o que vale. */
-  private outraConsultaResolveu(doc: FiscalDocument, agora: FiscalDocument): boolean {
+  private outraConsultaResolveu(doc: FiscalDocument, agora: FiscalDocument, error?: unknown): boolean {
     if (agora.currentAttemptNo === doc.currentAttemptNo && POLL_STATUS_ABERTOS.includes(agora.status as FiscalDocumentStatus)) return false;
-    logger.info('dfe_consulta: outra consulta já resolveu a nota — nada a fazer', { documentId: doc.id, status: agora.status });
+    logger.info('dfe_consulta: outra consulta já resolveu a nota — nada a fazer', {
+      documentId: doc.id,
+      status: agora.status,
+      ...(error ? { falha: descreverErroDePoll(error) } : {}),
+    });
     return true;
-  }
-
-  /**
-   * Aplica o que a SEFAZ respondeu. Na NFC-e que pode contingenciar, job e tela consultam a mesma nota juntos, e a que termina depois acha a
-   * nota já resolvida: não é falha dela (lacuna e1f3). Só o erro da guarda da escrita conta como corrida, e só nessa nota; nas demais, status
-   * que mudou no meio da consulta segue subindo como alerta. `false` ⇒ nada foi gravado aqui.
-   */
-  private async aplicarConsulta(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, result: EmissaoResult, extra?: NaoConstaContagem): Promise<boolean> {
-    try {
-      await this.applyResult(scope, doc, result, undefined, extra);
-      return true;
-    } catch (error) {
-      const corrida = error instanceof Error && error.message.startsWith('fiscal_document_status_changed');
-      if (!corrida || !this.podeContingenciar(doc, port)) throw error;
-      const agora = await this.repo.findById(scope, doc.id);
-      if (!agora || !this.outraConsultaResolveu(doc, agora)) throw error;
-      return false;
-    }
   }
 
   /** O documento é uma NFC-e que ainda espera a SEFAZ e a contingência off-line está ligada nesta instalação. */
@@ -576,7 +592,7 @@ export class FiscalDocumentLifecycleService {
 
   /**
    * A consulta da NFC-e normal falhou por COMUNICAÇÃO com a SEFAZ. A 1ª falha marca `pollCommFailingSince`, as seguintes só leem, e a
-   * que completa `CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS` contingencia. `true` ⇒ a nota já saiu do polling. Não contam a falha do
+   * que completa `CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS` contingencia. `true` ⇒ contingenciou aqui. Não contam a falha do
    * transporte local (`DfeTransporteIndisponivelError`) nem erro de código: neles não foi a SEFAZ que calou. Relê o documento porque
    * outra consulta pode ter zerado o relógio depois que o tick o leu.
    */
@@ -605,8 +621,8 @@ export class FiscalDocumentLifecycleService {
 
   /**
    * Re-emite a venda off-line pelo MESMO handler do envio (decisão 4: número novo, a normal vira órfã). `antes` grava a evidência que
-   * levou até aqui. Duas consultas simultâneas (job e tela) podem chegar juntas: a transação da 2ª falha e desfaz tudo, e se a nota já
-   * saiu daqui não há mais o que fazer (lacuna e1f3). Qualquer outra falha sobe tipada (F-PD-4 a).
+   * levou até aqui. Duas consultas simultâneas (job e tela) podem chegar juntas: a transação da 2ª falha e desfaz tudo, e
+   * `consultarEAplicar` reconhece a corrida. Toda falha sobe tipada (F-PD-4 a).
    */
   private async contingenciar(
     scope: AccountingScope,
@@ -629,8 +645,6 @@ export class FiscalDocumentLifecycleService {
         ...(ctx ? { ctx: { ...ctx, payload } } : {}),
       });
     } catch (error) {
-      const agora = await this.repo.findById(scope, doc.id);
-      if (agora && this.outraConsultaResolveu(doc, agora)) return;
       throw new DfeContingenciaFalhouError(error);
     }
   }
@@ -904,7 +918,13 @@ export class FiscalDocumentLifecycleService {
       }
       if (desiste) {
         const definitivo = now.getTime() - doc.createdAt.getTime() >= POLL_IDADE_MAX_MS;
-        await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + POLL_BACKOFF_MAX_MS), ...EPISODIO_ENCERRADO });
+        const gravou = await this.repo.updatePollStateWhen(
+          scope,
+          doc.id,
+          { statusIn: POLL_STATUS_ABERTOS },
+          { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + POLL_BACKOFF_MAX_MS), ...EPISODIO_ENCERRADO },
+        );
+        if (!gravou) return null; // a nota foi resolvida no meio da consulta: não há desistência a alertar
         logger.error('dfe_poll_pending: teto de tentativas — alerta devido; o job só para de consultar o documento depois que o webhook entregar (consulta manual segue valendo)', {
           documentId: doc.id,
           attempts,
@@ -916,7 +936,7 @@ export class FiscalDocumentLifecycleService {
       }
       const delay = Math.min(POLL_BACKOFF_BASE_MS * 2 ** (attempts - 1), POLL_BACKOFF_MAX_MS);
       const nextPollAt = new Date(Math.min(now.getTime() + delay, prazo?.getTime() ?? Infinity));
-      await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt, ...EPISODIO_ENCERRADO });
+      await this.repo.updatePollStateWhen(scope, doc.id, { statusIn: POLL_STATUS_ABERTOS }, { pollAttempts: attempts, pollLastError: lastError, nextPollAt, ...EPISODIO_ENCERRADO });
       return null;
     } catch (error) {
       logger.error('dfe_poll_pending: não gravou o controle de retentativa — o documento volta no próximo tick', {

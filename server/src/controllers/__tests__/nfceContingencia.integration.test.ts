@@ -12,6 +12,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { SefazTransporteError } from '@/features/accounting/adapters/dfe/sefaz/SefazSoapClient';
+import { DfeTransporteIndisponivelError } from '@/features/accounting/ports/DfeEmissorPort';
 import { POLL_MAX_ATTEMPTS } from '@/features/accounting/services/FiscalDocumentLifecycleService';
 import { inputNfce } from '@/features/accounting/models/__tests__/nfeMontagem.fixture';
 import { montarNfe, numerarNfe } from '@/features/accounting/models/nfeMontagem';
@@ -211,7 +212,7 @@ describe('X10a PR-9 — contingência off-line da NFC-e por unidade', () => {
       const consultarPor = { job: () => poll(0), tela: () => lifecycle().consultarUm(scope(), docId) };
       let docId: string;
 
-      /** Põe a lenta para esperar a SEFAZ, roda `outra` até o fim e só então entrega `resposta` à lenta. */
+      /** Põe a lenta para esperar a SEFAZ, roda `outra` até o fim e só então entrega `resposta` à lenta (`Error` ⇒ a consulta dela falha). */
       async function corrida(resposta: unknown, outra: () => Promise<unknown>) {
         let entregar!: () => void;
         const liberada = new Promise<void>((r) => (entregar = r));
@@ -220,6 +221,7 @@ describe('X10a PR-9 — contingência off-line da NFC-e por unidade', () => {
         consultar.mockImplementationOnce(async () => {
           chegou();
           await liberada;
+          if (resposta instanceof Error) throw resposta;
           return resposta;
         });
         const perdedora = consultarPor[lenta]();
@@ -276,6 +278,86 @@ describe('X10a PR-9 — contingência off-line da NFC-e por unidade', () => {
         expect(await docDe(docId)).toMatchObject({ status: 'SENT', currentAttemptNo: 2, cancelledAt: null, nextPollAt: null });
         expect((await tentativas(docId)).map((t) => t.resultJson)).toEqual([null, null]);
       });
+
+      const aOutra = () => consultarPor[lenta === 'job' ? 'tela' : 'job']();
+      const contingenciaPelosCincoMin = async () => {
+        consultar.mockRejectedValueOnce(new SefazTransporteError('sefaz_timeout', 'total'));
+        await aOutra();
+      };
+      const canceladaNaSefaz = async () => {
+        consultar.mockResolvedValueOnce({ status: 'CANCELLED_AT_FISCO', partnerRef: null, errors: [] });
+        await aOutra();
+      };
+
+      // A consulta que perde nem sempre recebe resposta: a falha dela também é da tentativa que já teve desfecho.
+      describe.each([
+        ['contingenciado', contingenciaPelosCincoMin, 'CONTINGENCY'],
+        ['achado a nota cancelada', canceladaNaSefaz, 'CANCELLED'],
+      ])('depois de a outra ter %s', (_nome, outra, status) => {
+        it.each([
+          ['falha de comunicação', new SefazTransporteError('sefaz_timeout', 'total')],
+          ['transporte local fora do ar', new DfeTransporteIndisponivelError('dfe_assinador_fora', 'assinador fora')],
+          ['consulta recusada pela SEFAZ', { status: 'PROCESSING', partnerRef: null, errors: [{ code: '526', message: 'Consulta a uma chave muito antiga' }] }],
+        ])('%s: nada a fazer, a nota fica como a outra deixou', async (_falha, resposta) => {
+          docId = (await notaEnviada()).id;
+          await prisma.fiscalDocument.update({ where: { id: docId }, data: { pollCommFailingSince: new Date(Date.now() - 6 * MIN) } });
+          const { antes, resultado } = await corrida(resposta, outra);
+          expect(antes.status).toBe(status);
+          naoErrou(resultado, status);
+          expect(await docDe(docId)).toMatchObject({ status, pollAttempts: 0, pollLastError: null, nextPollAt: null, pollDeferredSince: null });
+          expect(await orfasDe(docId)).toHaveLength(status === 'CONTINGENCY' ? 1 : 0);
+        });
+
+        it('defeito de código sobe mesmo assim, mas a falha não é gravada na nota já resolvida', async () => {
+          docId = (await notaEnviada()).id;
+          await prisma.fiscalDocument.update({ where: { id: docId }, data: { pollCommFailingSince: new Date(Date.now() - 6 * MIN) } });
+          const perdida = corrida(new TypeError('x is not a function'), outra);
+          if (lenta === 'job') expect((await perdida).resultado).toMatchObject({ failed: 1, updated: 0 });
+          else await expect(perdida).rejects.toThrow('x is not a function');
+          expect(await docDe(docId)).toMatchObject({ status, pollAttempts: 0, pollLastError: null, nextPollAt: null });
+        });
+      });
+
+      it('duplicidade 539: as duas acham a tentativa anterior, uma grava e a outra encerra sem erro', async () => {
+        const nota = await notaEnviada();
+        docId = nota.id;
+        const reenviada = numerarNfe(montarNfe(inputNfce({ ambiente: 'homologacao' })), n, String(28151623 + n));
+        await prisma.fiscalDocumentAttempt.create({
+          data: {
+            documentId: docId, attemptNo: 2, ref: `${docId}:2`, payloadJson: JSON.stringify(reenviada), resultStatus: 'PROCESSING',
+            resultJson: JSON.stringify({ errors: [{ code: '539', message: `Duplicidade de NF-e, com diferenca na Chave de Acesso [chNFe:${nota.chave}]` }] }),
+          },
+        });
+        await prisma.fiscalDocument.update({ where: { id: docId }, data: { currentAttemptNo: 2 } });
+        (mockPorta.current as { capabilities: { assinaturaRemota: boolean } }).capabilities.assinaturaRemota = true;
+        const emissao = getFactory().getFiscalDocumentEmissionService();
+        const dubles = [
+          jest.spyOn(emissao, 'assinaturaDaUnidade').mockResolvedValue({ ok: false, motivo: 'SEM_CREDENCIAL' }),
+          jest.spyOn(emissao, 'cscDaUnidade').mockResolvedValue(undefined),
+        ];
+        const { antes, resultado } = await corrida({ status: 'CANCELLED_AT_FISCO', partnerRef: nota.chave, errors: [] }, canceladaNaSefaz).finally(() => dubles.forEach((d) => d.mockRestore()));
+        expect(antes.status).toBe('CANCELLED');
+        naoErrou(resultado, 'CANCELLED');
+        expect(await docDe(docId)).toMatchObject({ status: 'CANCELLED', pollAttempts: 0, pollLastError: null, nextPollAt: null });
+      });
+    });
+
+    it('lacuna e1f3: aos 5 min job e tela falham juntos, em ordem livre ⇒ uma contingência, uma órfã, e nenhum dos dois erra', async () => {
+      const nota = await notaEnviada();
+      await prisma.fiscalDocument.update({ where: { id: nota.id }, data: { pollCommFailingSince: new Date(Date.now() - 6 * MIN) } });
+      let chegaram = 0;
+      let soltar!: () => void;
+      const juntas = new Promise<void>((r) => (soltar = r));
+      consultar.mockImplementation(async () => {
+        if (++chegaram === 2) soltar();
+        await juntas;
+        throw new SefazTransporteError('sefaz_timeout', 'total');
+      });
+      const [tick, tela] = await Promise.all([poll(0), lifecycle().consultarUm(scope(), nota.id)]);
+      expect(tick).toMatchObject({ updated: 1, failed: 0, skipped: 0 });
+      expect(tela.status).toBe('CONTINGENCY');
+      expect(await docDe(nota.id)).toMatchObject({ status: 'CONTINGENCY', currentAttemptNo: 2, pollAttempts: 0, pollLastError: null, nextPollAt: null });
+      expect(await orfasDe(nota.id)).toHaveLength(1);
     });
 
     it('erro que não é da corrida sobe: a consulta conta como falha e a nota segue no polling', async () => {
