@@ -35,6 +35,8 @@ describe('DynamicTableService.updateTableData — update parcial não aplica def
     // options.tx: a escrita vai direto por este tx (sem abrir transação própria) e é capturada aqui.
     const tx = {
       dynamicTableData: {
+        // Com `options.tx`, a tabela e a linha são lidas pelo mesmo tx.
+        findFirst: jest.fn(async () => ({ ...existing, dynamicTable: await repository.findTableByDataId() })),
         findUnique: jest.fn(async () => ({ ...existing })),
         update: jest.fn(async ({ where, data }: any) => ({ id: where.id, dynamicTableId: 'tbl-1', data: data.data })),
       },

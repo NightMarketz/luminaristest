@@ -32,6 +32,11 @@ export class TeammateRepository implements ITeammateRepository {
     return toDomain(await tx.teammate.findUniqueOrThrow({ where: { id } }));
   }
 
+  public async setStatus(userId: string, id: string, status: 'ACTIVE' | 'PAUSED', tx: Prisma.TransactionClient): Promise<void> {
+    const { count } = await tx.teammate.updateMany({ where: { id, userId, deletedAt: null }, data: { status } });
+    if (count === 0) throw new NotFoundError('Teammate não encontrado.');
+  }
+
   public async softDelete(userId: string, id: string): Promise<void> {
     const { count } = await prisma.teammate.updateMany({ where: { id, userId, deletedAt: null }, data: { deletedAt: new Date() } });
     if (count === 0) throw new NotFoundError('Teammate não encontrado.');

@@ -11,9 +11,8 @@ import { INVENTORY_ITEM_STATUSES } from '../models/Inventory.model';
  * schema is `.strict()` so a typo'd field fails loud instead of being silently dropped.
  *
  * Valuation is booked in cents (`totalValueCents` = the TOTAL valued cost of the receipt — the
- * moving average is derived `totalValueCents ÷ qtyOnHand` in-tx, never a per-unit float, D6). There
- * is NO HTTP surface this increment (F-INV2 deferred): these schemas validate the seed/import
- * entry-point and lock the shape the future controller will reuse.
+ * moving average is derived `totalValueCents ÷ qtyOnHand` in-tx, never a per-unit float, D6). HTTP
+ * surface: GET /api/accounting/inventory (BE-INCR-ESTOQUE-COM-VALOR, EV-2).
  */
 
 const cents = z
@@ -45,13 +44,39 @@ export const ReceiveStockSchema = z
   })
   .strict();
 
-/** List DTO for the inventory items of a unit (reads only, F-INV2 deferred surface). */
-export const ListInventoryQuerySchema = z.object({
-  unitId: z.string().min(1),
-  status: z.enum(INVENTORY_ITEM_STATUSES).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
-});
+/** Query of GET /api/accounting/inventory. */
+export const ListInventoryQuerySchema = z
+  .object({
+    unitId: z.string().min(1),
+    status: z.enum(INVENTORY_ITEM_STATUSES).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict();
+
+export const InventoryListItemSchema = z
+  .object({
+    id: z.string(),
+    productRef: z.string(),
+    description: z.string().nullable(),
+    qtyOnHand: z.number().int(),
+    totalValueCents: z.number().int(),
+    /** Derived (HALF_UP), never stored; null with nothing on hand. */
+    averageCostCents: z.number().int().nullable(),
+  })
+  .strict();
+
+/** Response of GET /api/accounting/inventory. The two balances are of the whole unit, not of the page. */
+export const InventoryListViewSchema = z
+  .object({
+    items: z.array(InventoryListItemSchema),
+    total: z.number().int().nonnegative(),
+    /** Ledger − subledger, the `inventory` check of the tie-out. */
+    ledgerDifferenceCents: z.number().int(),
+    /** Credit balance of the provisional opening account; null while the unit does not have it. */
+    openingToClassifyCents: z.number().int().nullable(),
+  })
+  .strict();
 
 /** Query DTO for a single inventory item — unitId required (scope key). */
 export const InventoryScopeQuerySchema = z.object({
@@ -60,4 +85,6 @@ export const InventoryScopeQuerySchema = z.object({
 
 export type ReceiveStockInput = z.infer<typeof ReceiveStockSchema>;
 export type ListInventoryQueryInput = z.infer<typeof ListInventoryQuerySchema>;
+export type InventoryListItem = z.infer<typeof InventoryListItemSchema>;
+export type InventoryListView = z.infer<typeof InventoryListViewSchema>;
 export type InventoryScopeQueryInput = z.infer<typeof InventoryScopeQuerySchema>;

@@ -80,6 +80,15 @@ describe('item 9 — reserva', () => {
     expect(g.calls).toHaveLength(0);
   });
 
+  it('item 23: reserva com o orçamento do mês esgotado não é chamada; sobe o erro do primário', async () => {
+    const a = fakeProvider('anthropic', async () => { throw new LlmProviderError('SERVER', 'a', 'anthropic'); });
+    const g = fakeProvider('gemini', async () => ok('gemini-y'));
+    const caller = new TeammateLlmCaller(keysOf({ anthropic: 'k1', gemini: 'k2' }), { anthropic: a.provider, gemini: g.provider }, async () => false);
+    const out = await caller.complete('u1', teammate, req).catch((e: unknown) => e);
+    expect((out as LlmProviderError).provider).toBe('anthropic');
+    expect(g.calls).toHaveLength(0);
+  });
+
   it('reserva também falha → uma tentativa só; sobe o erro da reserva', async () => {
     const a = fakeProvider('anthropic', async () => { throw new LlmProviderError('SERVER', 'a', 'anthropic'); });
     const g = fakeProvider('gemini', async () => { throw new LlmProviderError('SERVER', 'g', 'gemini'); });

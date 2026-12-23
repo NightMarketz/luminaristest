@@ -2,7 +2,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import type OpenAI from 'openai';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
-import { LlmProviderError, type LlmMessage, type LlmProviderId, type LlmToolCall, type LlmToolDef } from '../../../lib/llm/LlmProvider';
+import { LlmProviderError, triggersFallback, type LlmMessage, type LlmProviderId, type LlmToolCall, type LlmToolDef } from '../../../lib/llm/LlmProvider';
 import type { LlmUsage } from '../../../lib/openai/llmUsage';
 import { toTurnUsage } from '../../../lib/openai/llmUsage';
 import { AppError, NotFoundError } from '../../../lib/errors';
@@ -113,10 +113,14 @@ export class TeammateRunner {
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  async runTurn(turnId: string): Promise<TeammateTurnOutcome> {
+  /**
+   * `finalAttempt: false` (worker, PR-4 item 21): erro transitório do provedor na 1ª chamada, sem token gasto nem efeito,
+   * devolve o turno a `PENDING` e sobe o erro, para a fila tentar de novo. Fora disso o turno fecha aqui.
+   */
+  async runTurn(turnId: string, attempt: { finalAttempt: boolean } = { finalAttempt: true }): Promise<TeammateTurnOutcome> {
     const turn = await this.turns.findById(turnId);
     if (!turn) throw new NotFoundError('Turno não encontrado.');
-    const claimed = await this.turns.runTransaction((tx) => this.turns.claim(turnId, tx));
+    const claimed = await this.turns.runTransaction((tx) => this.turns.claim(turnId, this.clock(), tx));
     if (!claimed) return { status: 'SKIPPED' };
 
     const usage: LlmUsage[] = [];
@@ -130,6 +134,8 @@ export class TeammateRunner {
         promptTokens: usage.length ? sum.promptTokens : null,
         completionTokens: usage.length ? sum.completionTokens : null,
         error: outcome.status === 'FAILED' ? outcome.error : null,
+        output: outcome.status === 'DONE' ? outcome.answer : null,
+        warning: outcome.status === 'DONE' ? (outcome.warning ?? null) : null,
         finishedAt: this.clock(),
       };
       return this.turns.runTransaction(async (tx: Prisma.TransactionClient) => {
@@ -227,6 +233,10 @@ export class TeammateRunner {
       }
       return await finish({ status: 'DONE', answer: null, warning: TURN_ROUND_LIMIT_WARNING });
     } catch (error) {
+      if (!attempt.finalAttempt && usage.length === 0 && triggersFallback(error)) {
+        await this.turns.runTransaction((tx) => this.turns.release(turnId, tx));
+        throw error;
+      }
       // `error.message` não vai para `AgentTurn.error`: a mensagem de uma dependência pode trazer valor de registro (nome,
       // CPF, e-mail) e a do provedor, trecho do pedido ou da chave. Grava código, classe e etapa (`describeFailure`).
       return finish({ status: 'FAILED', error: describeFailure(error, step) });
@@ -373,7 +383,7 @@ function failureIdentity(error: unknown): { name: string; code: string | undefin
 }
 
 /** Texto de `AgentTurn.error`: `[CÓDIGO: ]Classe (etapa X)`; o do provedor leva também o provedor. Nunca `error.message`. */
-function describeFailure(error: unknown, step: string): string {
+export function describeFailure(error: unknown, step: string): string {
   const { name, code } = failureIdentity(error);
   const provider = error instanceof LlmProviderError && error.provider ? `${error.provider}, ` : '';
   return `${code ? `${code}: ` : ''}${name} (${provider}etapa ${step})`;

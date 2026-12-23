@@ -82,6 +82,10 @@ describe('ListInventoryQuerySchema', () => {
     expect(ListInventoryQuerySchema.safeParse({ unitId: 'u1', status: 'DELETED' }).success).toBe(false);
   });
 
+  it('recusa campo desconhecido em vez de ignorar (.strict)', () => {
+    expect(ListInventoryQuerySchema.safeParse({ unitId: 'u1', pagina: 2 }).success).toBe(false);
+  });
+
   it('defaults page/limit and caps limit at 200 (paginação não é aberta)', () => {
     const parsed = ListInventoryQuerySchema.safeParse({ unitId: 'u1' });
     expect(parsed.success).toBe(true);

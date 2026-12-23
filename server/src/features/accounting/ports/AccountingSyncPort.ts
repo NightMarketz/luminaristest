@@ -120,12 +120,15 @@ export const CRM_LEGACY_SOURCE_TYPE = 'crm.opportunity.won';
  *   • UNKNOWN_EVENT_KEY — nenhum kit declara o evento (bug de fiação de quem o emite; KIT-SETOR PR-6 item 47). Pulado
  *     por decisão do dono, contra a recomendação (D-2026-10-14-I4-I5-LACUNAS-EXECUCAO L-2) — mesmo raciocínio do
  *     F-I5-3 a: a pendência com código próprio é o sinal.
+ *   • STOCK_NOT_VALUED — a venda baixou produto sem valor no estoque contábil: falha até alguém valorar o produto
+ *     (BE-INCR-ESTOQUE-COM-VALOR EV-3; `StockNotValuedError`).
  */
 export const SYNC_SKIP_ERROR_CODES = [
   'ACCOUNTING_PERIOD_NOT_OPEN',
   'MAX_CENTS_EXCEEDED',
   'NO_MAPPER_FOR_UNIT',
   'UNKNOWN_EVENT_KEY',
+  'STOCK_NOT_VALUED',
 ] as const;
 
 /**
