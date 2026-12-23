@@ -1,0 +1,325 @@
+/**
+ * BE-INCR-CICLO-FISCAL PR-3 (itens 19, 20 e 22) — a rotina gera a EFD-Reinf e o arquivo do MIT pelos serviços donos de verdade
+ * (pela factory) sobre SQLite real, e avisa o passo humano das declarações feitas no portal.
+ */
+import request from 'supertest';
+import type { Prisma } from 'generated/prisma';
+import prisma from '@/lib/prisma';
+import { getFactory } from '@/lib/factory';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
+import { MitExportService } from '@/features/accounting/services/MitExportService';
+import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA } from '@/features/accounting/services/TaxAssessmentRecalcService';
+import { PisCofinsConfirmSchema } from '@/features/accounting/dtos/PisCofinsDto';
+import { TaxAssessmentConfirmSchema } from '@/features/accounting/dtos/TaxAssessmentDto';
+import { authHeader, makeApp, pushTestSchema, seedUnit } from '@test/helpers';
+
+const CONTAS: Record<string, [code: string, nature: string]> = {
+  caixa: ['1.1.1', 'Asset'], servico: ['3.1', 'Revenue'],
+  irpjD: ['4.9.1', 'Expense'], csllD: ['4.9.2', 'Expense'], pisD: ['4.9.3', 'Expense'], cofinsD: ['4.9.4', 'Expense'],
+  irpjR: ['2.1.9.1', 'Liability'], csllR: ['2.1.9.2', 'Liability'], pisR: ['2.1.9.3', 'Liability'], cofinsR: ['2.1.9.4', 'Liability'],
+  irpjN: ['1.2.9.1', 'Asset'], csllN: ['1.2.9.2', 'Asset'], ibsR: ['2.1.8.1', 'Liability'], cbsR: ['2.1.8.2', 'Liability'],
+  recuperar: ['1.1.5', 'Asset'], retido: ['1.1.6', 'Asset'], conciliar: ['2.1.6', 'Liability'],
+};
+const NOV = '2026-11';
+type Pj = { id: string; unitId: string; scope: ReturnType<typeof resolveAccountingScopeInternal> };
+
+const naData = (iso: string) =>
+  jest.useFakeTimers({ now: new Date(iso), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'performance', 'hrtime'] });
+/** A rotina no dia `hoje`, com o relógio nele. */
+const passar = (hoje: string) => {
+  naData(`${hoje}T15:00:00.000Z`);
+  return getFactory().getComplianceCycleService().process(hoje);
+};
+
+let seq = 0;
+async function novaPj(familias: Record<string, string> = {}, { regime = 'PRESUMIDO', ano = 2026, ...perfil }: Partial<Prisma.CompanyFiscalProfileUncheckedCreateInput> & { ano?: number } = {}): Promise<Pj> {
+  const nome = `ciclo-arq-${(seq += 1)}`;
+  const { id } = await prisma.user.create({ data: { name: nome, username: nome, email: `${nome}@test.local`, password: 'x', role: 'USER' } });
+  const unitId = `u-${nome}`;
+  await seedUnit({ userId: id, id: unitId });
+  const c: Record<string, string> = {};
+  for (const [chave, [code, nature]] of Object.entries(CONTAS)) c[chave] = (await prisma.account.create({ data: { userId: id, unitId, code, name: chave, nature, acceptsEntries: true } })).id;
+  for (const year of [2026, 2027]) for (let month = 1; month <= 12; month++) await prisma.accountingPeriod.create({ data: { userId: id, unitId, year, month, status: 'OPEN', openedAt: new Date() } });
+  await prisma.companyFiscalProfile.create({
+    data: { userId: id, anoCalendario: ano, regime, ...(regime === 'REAL' ? { lucroRealObrigatorio: false } : {}), ecfIndAliqCsll: '1', ecfIndRecReceita: '2', complianceAutoConfirmFamilies: Object.keys(familias), complianceAutoConfirmSince: familias, ...perfil },
+  });
+  await prisma.fiscalProfile.create({
+    data: {
+      userId: id, unitId, regimeTributario: regime, pisCofinsRegime: regime === 'REAL' ? 'NAO_CUMULATIVO' : 'CUMULATIVO',
+      irpjDespesaAccountId: c.irpjD, csllDespesaAccountId: c.csllD, pisDespesaAccountId: c.pisD, cofinsDespesaAccountId: c.cofinsD,
+      irpjRecolherAccountId: c.irpjR, csllRecolherAccountId: c.csllR, pisRecolherAccountId: c.pisR, cofinsRecolherAccountId: c.cofinsR,
+      irpjSaldoNegativoAccountId: c.irpjN, csllSaldoNegativoAccountId: c.csllN, ibsRecolherAccountId: c.ibsR, cbsRecolherAccountId: c.cbsR,
+      pisCofinsRecuperavelAccountId: c.recuperar, pisCofinsRetidoCompensarAccountId: c.retido, pisCofinsRetencaoConciliarAccountId: c.conciliar,
+    },
+  });
+  return { id, unitId, scope: resolveAccountingScopeInternal({ userId: id }, unitId) };
+}
+
+const receita = ({ unitId, scope }: Pj, date: string, cents = 100_000_00) =>
+  getFactory().getPostingService().postEntry(scope, {
+    unitId, date, sourceType: 'manual', description: 'Serviço',
+    lines: [{ accountCode: '1.1.1', debitCents: cents, creditCents: 0 }, { accountCode: '3.1', debitCents: 0, creditCents: cents }],
+  });
+const oc = (pj: Pj, obligation: string, period = NOV) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: pj.id, obligation, period } });
+const apuracoes = (pj: Pj, status?: string) => prisma.taxAssessment.findMany({ where: { userId: pj.id, ...(status ? { status } : {}) }, orderBy: [{ anoCalendario: 'asc' }, { periodo: 'asc' }, { tributo: 'desc' }, { confirmedAt: 'asc' }] });
+/** "M11 PIS 65000", só as vivas. */
+const vivas = async (pj: Pj) => (await apuracoes(pj, 'CONFIRMED')).map((r) => `${r.periodo} ${r.tributo} ${r.aPagarCents}`);
+
+const CNPJ_PJ = '12345678000195';
+const CNPJ_FORN = '11222333000181';
+const app = makeApp();
+const obrigacoes = (pj: Pj) => prisma.taxObligationOccurrence.findMany({ where: { userId: pj.id }, orderBy: { id: 'asc' } });
+const mits = (pj: Pj) => prisma.mitExport.findMany({ where: { userId: pj.id }, orderBy: { createdAt: 'asc' } });
+const lotes = (pj: Pj) => prisma.reinfBatch.findMany({ where: { userId: pj.id }, orderBy: { createdAt: 'asc' } });
+const pisCofins = (pj: Pj, p = 'M11', pis = '65000', cofins = '300000') =>
+  getFactory().getPisCofinsAssessmentService().confirm(pj.scope, PisCofinsConfirmSchema.parse({ unitId: pj.unitId, anoCalendario: 2026, periodo: p, expectedAPagarCents: { PIS: pis, COFINS: cofins } }));
+const irpjCsll = (pj: Pj, p: string, irpj: string, csll: string) =>
+  getFactory().getTaxAssessmentService().confirm(pj.scope, TaxAssessmentConfirmSchema.parse({ unitId: pj.unitId, anoCalendario: 2026, periodo: p, expectedAPagarCents: { IRPJ: irpj, CSLL: csll } }));
+const servico = () => getFactory().getComplianceCycleService();
+
+/** Um contador com CPF, o CNPJ do declarante: o que o MIT e o R-1000 pedem do perfil. */
+async function cadastro(pj: Pj, falta: 'nada' | 'contador' | 'cnpj' = 'nada') {
+  const contador = await prisma.accountingContact.create({ data: { userId: pj.id, unitId: pj.unitId, name: 'Ana Contadora', email: 'ana@contab.test', cpf: '52998224725', crcNumber: 'SP-000777/O-1', crcUf: 'SP' } });
+  await prisma.companyFiscalProfile.updateMany({
+    where: { userId: pj.id },
+    // Sem esta resposta a ECD fica condicional e o R-1000 não se monta.
+    data: { livroCaixaSemEscrituracao: false, ...(falta === 'contador' ? {} : { contadorContactId: contador.id }), ...(falta === 'cnpj' ? {} : { declarante: { cnpj: CNPJ_PJ } }) },
+  });
+}
+const presumida = async (familias: Record<string, string> = {}) => {
+  const pj = await novaPj(familias);
+  await cadastro(pj);
+  return pj;
+};
+
+/** Uma nota de serviço de fornecedor, com IRRF e CSRF, lançada pela API (o fato real que a Reinf declara). */
+async function notaComRetencao(pj: Pj, date = '2026-11-10') {
+  const dono = await prisma.user.findUniqueOrThrow({ where: { id: pj.id } });
+  const auth = authHeader(dono as Parameters<typeof authHeader>[0]);
+  await request(app).get('/api/accounting/accounts').set(auth).query({ unitId: pj.unitId });
+  const conta = async (code: string, nature: string) =>
+    (await prisma.account.findFirst({ where: { userId: pj.id, unitId: pj.unitId, code } })) ??
+    prisma.account.create({ data: { userId: pj.id, unitId: pj.unitId, code, name: `Conta ${code}`, nature, acceptsEntries: true } });
+  const despesa = (await conta('4.1', 'Expense')).id;
+  await prisma.fiscalProfile.updateMany({
+    where: { userId: pj.id },
+    data: {
+      retencaoIrrfRecolherAccountId: (await conta('2.1.7.03', 'Liability')).id, retencaoCsrfRecolherAccountId: (await conta('2.1.99.01', 'Liability')).id,
+      retencaoInssRecolherAccountId: (await conta('2.1.99.02', 'Liability')).id, retencaoIssRecolherAccountId: (await conta('2.1.99.03', 'Liability')).id,
+    },
+  });
+  const cp = await request(app).post('/api/counterparties').set(auth).send({ unitId: pj.unitId, type: 'SUPPLIER', name: 'Fisio Ltda', taxId: CNPJ_FORN, regimeTributario: 'PRESUMIDO' });
+  expect(cp.status).toBe(201);
+  const wp = await request(app).post('/api/accounting/withholding-profiles').set(auth).send({
+    unitId: pj.unitId, counterpartyId: cp.body.data.id, naturezaServico: 'SERVICO_PROFISSIONAL', natRend: '15022', irrf: true, csrf: true, inss: false, issRetido: false,
+    fonte: 'RIR/2018 art. 714 § 1º', vigenteDesde: '2026-01-01',
+  });
+  expect(wp.status).toBe(201);
+  const nf = await request(app).post('/api/payables').set(auth).send({
+    unitId: pj.unitId, supplierName: 'Fisio Ltda', counterpartyId: cp.body.data.id, documentNumber: 'NF-1', description: 'fisioterapia', issueDate: date, dueDate: date, amountCents: 100_000, expenseAccountId: despesa,
+  });
+  expect(nf.status).toBe(201);
+}
+
+describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
+  beforeAll(() => pushTestSchema(), 120_000);
+  afterEach(async () => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    await prisma.taxObligationOccurrence.deleteMany();
+    await prisma.companyFiscalProfile.deleteMany();
+  });
+  afterAll(() => prisma.$disconnect());
+
+  describe('item 20 — DCTFWeb pelo arquivo do MIT', () => {
+    const DCTF = (pj: Pj, p = NOV) => oc(pj, 'DCTFWEB', p);
+
+    it('período aberto: nada; com apuração por confirmar: nomeia o que falta; confirmadas: 1 arquivo da plataforma; a 2ª passada não escreve', async () => {
+      const pj = await presumida();
+      await receita(pj, '2026-11-10');
+      await passar('2026-11-30');
+      expect(await DCTF(pj)).toMatchObject({ state: 'EXPECTED', sourceId: null });
+
+      await passar('2026-12-02');
+      expect(await DCTF(pj)).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'MIT_APURACAO_PENDENTE', detail: 'Falta confirmar a apuração: COFINS 2026-M11, PIS 2026-M11.' }] });
+      expect(await mits(pj)).toEqual([]);
+
+      await pisCofins(pj);
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0 });
+      const [arquivo, ...mais] = await mits(pj).then((l) => l.filter((m) => m.mes === 11));
+      expect(mais).toEqual([]);
+      expect(arquivo.geradoPorId).toBe(ATOR_PLATAFORMA);
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'mit_export', sourceId: arquivo.id, prerequisites: [], notice: expect.stringMatching(/MIT/) });
+
+      const antes = [await obrigacoes(pj), await mits(pj)];
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 0 });
+      await passar('2026-12-04');
+      expect([await obrigacoes(pj), await mits(pj)]).toEqual(antes);
+    }, 60_000);
+
+    it('cai entre gerar e gravar a ocorrência: a passada seguinte adota o arquivo, sem um 2º', async () => {
+      const pj = await presumida();
+      await receita(pj, '2026-11-10');
+      await pisCofins(pj);
+      const original = TaxObligationOccurrenceRepository.prototype.transition;
+      const queda = jest.spyOn(TaxObligationOccurrenceRepository.prototype, 'transition').mockImplementation(async function (this: TaxObligationOccurrenceRepository, ...args) {
+        if (args[2].to === 'FILE_GENERATED') throw new Error('queda');
+        return original.apply(this, args);
+      });
+      expect(await passar('2026-12-02')).toMatchObject({ failures: 1 });
+      const [arquivo] = (await mits(pj)).filter((m) => m.mes === 11);
+      expect(await DCTF(pj)).toMatchObject({ state: 'EXPECTED' });
+      queda.mockRestore();
+      expect(await passar('2026-12-02')).toMatchObject({ failures: 0, files: 0 });
+      expect((await mits(pj)).filter((m) => m.mes === 11)).toHaveLength(1);
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: arquivo.id });
+    }, 60_000);
+
+    it('a pessoa gerou antes: adota o dela; marcar entregue e desfazer reencontra o mesmo arquivo; apuração substituída gera outro', async () => {
+      const pj = await presumida();
+      await receita(pj, '2026-11-10');
+      await pisCofins(pj);
+      naData('2026-12-02T15:00:00.000Z');
+      const dela = await getFactory().getMitExportService().gerar(pj.scope, { unitId: pj.unitId, anoCalendario: 2026, mes: 11 });
+      expect(await passar('2026-12-02')).toMatchObject({ failures: 0, files: 0 });
+      const linha = await DCTF(pj);
+      expect(linha).toMatchObject({ state: 'FILE_GENERATED', sourceId: dela.id });
+
+      await servico().mark(pj.scope, linha.id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' });
+      await passar('2026-12-03');
+      expect(await DCTF(pj)).toMatchObject({ state: 'COMPLETED' });
+      await servico().unmark(pj.scope, linha.id);
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 0 });
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: dela.id });
+
+      await receita(pj, '2026-11-20', 10_000_00);
+      const vivasAgora = await apuracoes(pj, 'CONFIRMED');
+      await getFactory().getPisCofinsAssessmentService().confirm(pj.scope, PisCofinsConfirmSchema.parse({ unitId: pj.unitId, anoCalendario: 2026, periodo: 'M11', expectedAPagarCents: { PIS: '71500', COFINS: '330000' }, supersedesIds: vivasAgora.map((a) => a.id) }));
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 0, files: 1 });
+      const [, novo] = (await mits(pj)).filter((m) => m.mes === 11);
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: novo.id });
+    }, 60_000);
+
+    it('a pessoa marca no meio da passada: a marcação fica', async () => {
+      const pj = await presumida();
+      await receita(pj, '2026-11-10');
+      await pisCofins(pj);
+      const original = MitExportService.prototype.gerarPeloSistema;
+      jest.spyOn(MitExportService.prototype, 'gerarPeloSistema').mockImplementation(async function (this: MitExportService, scope, input) {
+        const gerado = await original.call(this, scope, input);
+        if (input.mes === 11) await servico().mark(pj.scope, (await DCTF(pj)).id, { unitId: pj.unitId, state: 'WAIVED', kind: 'WAIVED', reason: 'entregue por fora' });
+        return gerado;
+      });
+      await passar('2026-12-02');
+      expect(await DCTF(pj)).toMatchObject({ state: 'WAIVED', notice: 'entregue por fora', sourceId: null });
+    }, 60_000);
+
+    it('reprocessar faz o mesmo que a rotina', async () => {
+      const pj = await presumida();
+      await receita(pj, '2026-11-10');
+      await passar('2026-12-02');
+      await pisCofins(pj);
+      expect(await servico().processOne(pj.scope, (await DCTF(pj)).id)).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'mit_export' });
+    }, 60_000);
+
+    it('trimestral: o IRPJ/CSLL só entra no 3º mês; sem contador, o que falta é o cadastro', async () => {
+      const pj = await novaPj();
+      await prisma.companyFiscalProfile.updateMany({ where: { userId: pj.id }, data: { declarante: { cnpj: CNPJ_PJ } } });
+      for (const m of ['10', '12']) await receita(pj, `2026-${m}-10`);
+      await passar('2027-01-08');
+      expect(await DCTF(pj, '2026-10')).toMatchObject({ prerequisites: [{ code: 'MIT_APURACAO_PENDENTE', detail: 'Falta confirmar a apuração: COFINS 2026-M10, PIS 2026-M10.' }] });
+      expect((await DCTF(pj, '2026-12')).prerequisites).toEqual([
+        { code: 'MIT_APURACAO_PENDENTE', detail: expect.stringMatching(/CSLL 2026-T04, IRPJ 2026-T04/) },
+      ]);
+      await pisCofins(pj, 'M10');
+      await passar('2027-01-08');
+      expect(await DCTF(pj, '2026-10')).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'MIT_CADASTRO_INCOMPLETO' }] });
+    }, 60_000);
+
+    // Dono 07/10 ("entregue = entrou num arquivo MIT") junto do item 20: a rotina confirma e gera o MIT na mesma passada.
+    it('confirmada e posta no MIT na mesma passada: a venda atrasada já não refaz a apuração, só avisa', async () => {
+      const pj = await presumida({ PIS_COFINS: '2026-11-20' });
+      await receita(pj, '2026-11-10');
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0, confirmed: 1 });
+      expect(await DCTF(pj)).toMatchObject({ state: 'FILE_GENERATED' });
+      await receita(pj, '2026-11-20', 10_000_00);
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, confirmed: 0, files: 0 });
+      expect(await vivas(pj)).toEqual(['M11 PIS 65000', 'M11 COFINS 300000']);
+      expect(await oc(pj, 'PIS')).toMatchObject({ state: 'CONFIRMED', notice: AVISO_VALOR_MUDOU_APOS_ENTREGA });
+      expect((await mits(pj)).filter((m) => m.mes === 11)).toHaveLength(1);
+    }, 60_000);
+
+    it('Simples: a DCTFWeb não tem arquivo nosso e a rotina não escreve nela', async () => {
+      const pj = await novaPj({}, { regime: 'SIMPLES' });
+      await cadastro(pj);
+      await passar('2026-12-02');
+      expect(await DCTF(pj)).toMatchObject({ state: 'EXPECTED', version: 0, prerequisites: null });
+    }, 60_000);
+  });
+
+  describe('item 19 — EFD-Reinf', () => {
+    const REINF = (pj: Pj, p = NOV) => oc(pj, 'REINF', p);
+
+    it('sem fato: dispensada, citando a IN; cadastro incompleto é pré-requisito', async () => {
+      const semFato = await presumida();
+      const [semCnpj, semContato] = [await novaPj(), await novaPj()];
+      await cadastro(semCnpj, 'cnpj');
+      await cadastro(semContato, 'contador');
+      for (const pj of [semCnpj, semContato]) await notaComRetencao(pj);
+      await passar('2026-12-02');
+      expect(await REINF(semFato)).toMatchObject({ state: 'WAIVED', notice: expect.stringMatching(/IN RFB 2\.043 art\. 4º/), sourceId: null, markedById: null });
+      expect(await REINF(semCnpj)).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'REINF_SEM_CNPJ_DECLARANTE' }] });
+      expect(await REINF(semContato)).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'REINF_SEM_CONTATO' }] });
+      // A trimestral (lucros isentos) não tem lote próprio: fica como o calendário a deixou.
+      expect(await prisma.taxObligationOccurrence.findMany({ where: { userId: semFato.id, obligation: 'REINF', period: { contains: 'T' }, state: { not: 'EXPECTED' } } })).toEqual([]);
+      expect(await lotes(semFato)).toEqual([]);
+    }, 60_000);
+
+    it('com retenção: 1 lote da plataforma; só gera outro com o lote defasado; transmitido conclui; lote sem fato depois de gerado não é dispensado', async () => {
+      const pj = await presumida();
+      await notaComRetencao(pj);
+      const resumo = await passar('2026-12-02');
+      expect([await REINF(pj)]).toMatchObject([{ prerequisites: [] }]);
+      expect(resumo).toMatchObject({ failures: 0, files: 1 });
+      const [lote] = await lotes(pj);
+      expect(lote.geradoPorId).toBe(ATOR_PLATAFORMA);
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'reinf_batch', sourceId: lote.id });
+      const antes = [await obrigacoes(pj), await lotes(pj)];
+      await passar('2026-12-03');
+      expect([await obrigacoes(pj), await lotes(pj)]).toEqual(antes);
+
+      // Uma origem do lote deixa de ser retenção ativa: é o que o estorno faz com a leitura `defasado`.
+      const eventos = (lote.eventos as Array<{ origemIds: string[] }>).map((e) => (e.origemIds.length ? { ...e, origemIds: [...e.origemIds, 'estornada'] } : e));
+      await prisma.reinfBatch.update({ where: { id: lote.id }, data: { eventos, createdAt: new Date('2026-12-01T00:00:00.000Z') } });
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 0, files: 1 });
+      const novo = (await lotes(pj))[1];
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: novo.id });
+
+      await prisma.reinfBatch.update({ where: { id: novo.id }, data: { status: 'TRANSMITIDO' } });
+      await passar('2026-12-05');
+      expect(await REINF(pj)).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: novo.id });
+    }, 90_000);
+  });
+
+  describe('item 22 — declaração no portal', () => {
+    it('depois do ano: aviso do passo humano, uma vez; marcar e desfazer volta ao aviso; nenhum arquivo', async () => {
+      const pj = await novaPj({}, { regime: 'SIMPLES' });
+      const DEFIS = () => oc(pj, 'DEFIS', '2026');
+      await passar('2026-12-31');
+      expect(await DEFIS()).toMatchObject({ state: 'EXPECTED' });
+      await passar('2027-01-04');
+      const linha = await DEFIS();
+      expect(linha).toMatchObject({ state: 'AWAITING_HUMAN', notice: expect.stringMatching(/Portal do Simples/), sourceId: null });
+      // A ECD não é declaração de portal: quem a gera é outra porta.
+      expect(await oc(pj, 'ECD', '2026')).toMatchObject({ state: 'EXPECTED' });
+      await passar('2027-01-05');
+      expect(await DEFIS()).toEqual(linha);
+      await servico().mark(pj.scope, linha.id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' });
+      await servico().unmark(pj.scope, linha.id);
+      expect(await DEFIS()).toMatchObject({ state: 'EXPECTED', notice: null });
+      await passar('2027-01-06');
+      expect(await DEFIS()).toMatchObject({ state: 'AWAITING_HUMAN', notice: linha.notice });
+    }, 60_000);
+  });
+});

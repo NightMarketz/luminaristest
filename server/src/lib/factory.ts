@@ -123,6 +123,7 @@ import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/
 import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
 import { ReinfObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfObrigacaoAdapter';
 import { MitObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/MitObrigacaoAdapter';
+import { DeclaracoesNoPortalAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/DeclaracoesNoPortalAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
@@ -2714,7 +2715,7 @@ export class ApplicationFactory {
           new ReinfObrigacaoAdapter(this.repositories.reinfBatch, reinfService),
           new MitObrigacaoAdapter(mitExportService, this.repositories.taxAssessment, this.repositories.companyFiscalProfile, obligationCalendar),
         ],
-        declarations: [],
+        declarations: [new DeclaracoesNoPortalAdapter()],
         audit: auditService,
         policy: this.policies.accounting,
       }),
