@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useIsClient } from '../../../../../lib/hooks/useIsClient';
 
 /**
  * useTableColumnControls - Gold Standard hook for table column management.
@@ -124,8 +125,10 @@ export function useTableColumnControls(initialColumns: ColumnDefinition[], persi
     // --- Initial Load from LocalStorage (Avoiding Server Hydration error) ---
     const [hasLoaded, setHasLoaded] = useState(false);
 
-    useEffect(() => {
-        if (!persistenceKey || typeof window === 'undefined' || hasLoaded) return;
+    // Ajuste no render (uma única vez), já no navegador: o primeiro render bate com o HTML do servidor.
+    const isClient = useIsClient();
+    if (isClient && persistenceKey && !hasLoaded) {
+        setHasLoaded(true);
         try {
             const raw = window.localStorage.getItem(persistenceKey);
             if (raw) {
@@ -149,22 +152,18 @@ export function useTableColumnControls(initialColumns: ColumnDefinition[], persi
             }
         } catch (e) {
             console.error('Failed to restore table column preferences:', e);
-        } finally {
-            setHasLoaded(true);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [persistenceKey]);
+    }
 
     // Colunas que chegam depois do mount (ex.: relação, que depende do schema) entram com o seu default
-    const knownIdsRef = useRef(new Set(initialColumns.map(c => c.id)));
-    useEffect(() => {
-        const added = initialColumns.filter(c => !knownIdsRef.current.has(c.id));
-        if (added.length === 0) return;
-        added.forEach(c => knownIdsRef.current.add(c.id));
+    const [knownIds, setKnownIds] = useState(() => new Set(initialColumns.map(c => c.id)));
+    const added = initialColumns.filter(c => !knownIds.has(c.id));
+    if (added.length > 0) {
+        setKnownIds(new Set(Array.from(knownIds).concat(added.map(c => c.id))));
         setOrderedColumns(prev => [...prev, ...added]);
         setColWidths(prev => ({ ...Object.fromEntries(added.map(c => [c.id, c.defaultWidth])), ...prev }));
         setVisibleCols(prev => new Set(Array.from(prev).concat(added.filter(c => c.defaultVisible).map(c => c.id))));
-    }, [initialColumns]);
+    }
 
     // --- Continuous Save Listeners (Auto-Save) ---
     useEffect(() => {

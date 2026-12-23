@@ -2,7 +2,7 @@ import type { UserContext } from '../../../lib/authUtils';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import { maybeReverseSale } from '../../accounting/public/saleReversalBridge';
 import { assertPaidSaleReturnable } from '../../accounting/public/saleReturnGuard';
@@ -28,7 +28,7 @@ import type { CancelSaleInput, ReturnSaleInput } from '../dtos/SalesCancellation
 export class SalesCancellationService {
   constructor(
     private readonly dynamicTableService: DynamicTableService,
-    private readonly repository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
     private readonly writeEffects: IDynamicTableWriteEffects,
   ) {}
 
@@ -52,16 +52,16 @@ export class SalesCancellationService {
     target: 'Cancelled' | 'Returned',
   ) {
     // Resolve THIS tenant's `sales` table (tenant-scoped via user.userId → NotFoundError).
-    const salesTable = await this.repository.findTableByInternalName(user.userId, 'sales');
+    const salesTable = await this.tables.tableOf(user.userId, 'sales');
     if (!salesTable) {
       throw new NotFoundError(`Sales table 'sales' is not installed for this user.`);
     }
 
-    // Cross-tenant read guard (mirrors CrmPipelineService FIX 1, Contract §2): findDataById is
-    // NOT tenant-scoped, so a foreign/mismatched saleId is treated as non-existent (no PII leak,
+    // Cross-tenant read guard (mirrors CrmPipelineService FIX 1, Contract §2): `rowIn` only
+    // returns a row of this table, so a foreign/mismatched saleId is non-existent (no PII leak,
     // no enumeration). We also assert the client-supplied tableId matches the authoritative one.
-    const saleRow = await this.repository.findDataById(input.saleId);
-    if (!saleRow || saleRow.dynamicTableId !== salesTable.id || salesTable.id !== input.tableId) {
+    const saleRow = await this.tables.rowIn(salesTable, input.saleId);
+    if (!saleRow || salesTable.id !== input.tableId) {
       throw new NotFoundError(`Sale '${input.saleId}' não foi encontrada.`);
     }
 

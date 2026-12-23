@@ -5,6 +5,8 @@ import {
   type PolicyVersionView,
 } from '../../../lib/services/policyVersions.service';
 import { useAccountingT } from '../lib/useAccountingT';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { resolveGovernanceError } from './governanceError';
 import { useActiveAssignment, type ActiveAssignment } from './useActiveAssignment';
 
@@ -58,18 +60,23 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
   const [proposed, setProposed] = useState<PolicyVersionView | null>(null);
   const [savedDirect, setSavedDirect] = useState(false);
   const lastBody = useRef<B | null>(null);
-  const optsRef = useRef(opts);
-  optsRef.current = opts;
+  const optsRef = useLatestRef(opts);
 
-  const reloadPending = useCallback(async () => {
-    if (!unitId) return;
-    try {
-      const rows = await policyVersionsService.list({ unitId, target, status: 'PROPOSED' });
-      setPending(rows[0] ?? null);
-    } catch {
-      setPending(null);
-    }
-  }, [unitId, target]);
+  const beginPending = useLatestRequest();
+  const loadPending = useCallback((): Promise<void> => {
+    const isCurrent = beginPending();
+    if (!unitId) return Promise.resolve();
+    return policyVersionsService
+      .list({ unitId, target, status: 'PROPOSED' })
+      .then((rows) => {
+        if (isCurrent()) setPending(rows[0] ?? null);
+      })
+      .catch(() => {
+        if (isCurrent()) setPending(null);
+      });
+  }, [unitId, target, beginPending]);
+  // Depois do envio: relê o escopo atual, não o do clique.
+  const refetchPending = useLatestCallback(loadPending);
 
   const reset = useCallback(() => {
     setError(null);
@@ -79,11 +86,22 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
     lastBody.current = null;
   }, []);
 
-  useEffect(() => {
-    reset();
+  // Troca de escopo: zera no próprio render (o `busy` não é tocado).
+  const scopeKey = `${unitId}|${target}`;
+  const [seenScope, setSeenScope] = useState(scopeKey);
+  if (seenScope !== scopeKey) {
+    setSeenScope(scopeKey);
+    setError(null);
+    setOffer(null);
+    setProposed(null);
+    setSavedDirect(false);
     setPending(null);
-    void reloadPending();
-  }, [reloadPending, reset]);
+  }
+
+  useEffect(() => {
+    lastBody.current = null;
+    void loadPending();
+  }, [loadPending]);
 
   const run = useCallback(
     async (route: 'propose' | 'put', body: B) => {
@@ -97,12 +115,12 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         if (route === 'propose') {
           const v = await optsRef.current.propose(body);
           setProposed(v);
-          await reloadPending();
+          await refetchPending();
         } else {
           await optsRef.current.put(body);
           setSavedDirect(true);
           // O PUT direto marca a PROPOSED órfã como SUPERSEDED no servidor (BRIEF POLICY-VERSION item 11; H2 23-h1).
-          await reloadPending();
+          await refetchPending();
         }
       } catch (err: unknown) {
         const { message, code } = resolveGovernanceError(err, tRef.current, optsRef.current.saveErrorFallback);
@@ -113,7 +131,7 @@ export function useGovernedSave<B>(opts: GovernedSaveOptions<B>): GovernedSave<B
         setBusy(false);
       }
     },
-    [reloadPending, tRef],
+    [refetchPending, tRef, optsRef],
   );
 
   const submit = useCallback((body: B) => run(active ? 'propose' : 'put', body), [active, run]);

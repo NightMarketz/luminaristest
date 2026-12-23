@@ -40,22 +40,30 @@ export function PresumidoServicosSection({ unitId }: PresumidoServicosSectionPro
   const [saving, setSaving] = useState(false);
   const reqRef = useRef(0);
 
-  const load = useCallback(async () => {
-    const req = ++reqRef.current;
+  // Carregando/erros ligam no render quando unidade ou ano mudam; o effect só grava a resposta.
+  const chave = `${unitId}|${ano}`;
+  const [chaveVista, setChaveVista] = useState(chave);
+  if (chaveVista !== chave) {
+    setChaveVista(chave);
     setLoading(true);
     setLoadError(null);
     setSaveError(null);
-    try {
-      const perfil = await companyFiscalProfileService.get(ano, unitId);
-      if (req !== reqRef.current) return;
-      setView(perfil);
-      setForm(perfil && regimeComPresumidoServicos(perfil.regime) ? toPresumidoServicosForm(perfil) : null);
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(resolveError(e, tRef.current('fiscalProfile.presumido.error.load', 'Não foi possível carregar o perfil fiscal do ano.')));
-    } finally {
-      if (req === reqRef.current) setLoading(false);
-    }
+  }
+  const load = useCallback((): Promise<void> => {
+    const req = ++reqRef.current;
+    return companyFiscalProfileService.get(ano, unitId)
+      .then((perfil) => {
+        if (req !== reqRef.current) return;
+        setView(perfil);
+        setForm(perfil && regimeComPresumidoServicos(perfil.regime) ? toPresumidoServicosForm(perfil) : null);
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(resolveError(e, tRef.current('fiscalProfile.presumido.error.load', 'Não foi possível carregar o perfil fiscal do ano.')));
+      })
+      .finally(() => {
+        if (req === reqRef.current) setLoading(false);
+      });
   }, [unitId, ano, tRef]);
   useEffect(() => { void load(); }, [load]);
 

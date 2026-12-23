@@ -35,10 +35,17 @@ export function ProviderFeeAccountSection({ unitId, accounts }: ProviderFeeAccou
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
+  // "Carregando" liga no render quando a unidade muda ou quando se pede releitura.
+  const loadKey = `${unitId}|${reloadTick}`;
+  const [seenKey, setSeenKey] = useState(loadKey);
+  if (seenKey !== loadKey) {
+    setSeenKey(loadKey);
+    if (unitId) setLoading(true);
+  }
+
   useEffect(() => {
     if (!unitId) return;
     let cancelled = false;
-    setLoading(true);
     accountingService
       .getSettings(unitId)
       .then((s) => {

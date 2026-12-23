@@ -1,7 +1,7 @@
 # Relatório de pesquisa legal — e1-devolucao-pacote
 
 **Pergunta:** Efeito fiscal (IBS/CBS, ISS/NFS-e) da devolução e do cancelamento de venda de serviço/produto/pacote pré-pago; momento do fato gerador do pacote
-**Aberto em:** 2026-10-22T22:11:23-03:00 · **Atualizado em:** 2026-10-22T22:15:13-03:00
+**Aberto em:** 2026-10-22T22:11:23-03:00 · **Atualizado em:** 2026-12-22T09:46:07-03:00
 **Método:** acervo ctresb/leis como fonte primária (texto convertido de fonte oficial); fonte oficial
 conferida quando há evidência de texto mais novo. Documentos salvos com hash para referência.
 
@@ -66,8 +66,11 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
   saldo não usado exige cancelar e substituir a nota pelo valor consumido?"
 
 ## 5. Lacunas
-- Lei e regulamento do ISS de São Paulo sobre cancelamento ou substituição de NFS-e e sobre a base do ISS na devolução
-  de serviço: não lidos.
+- Regulamento do ISS de São Paulo, lido em 22/12/2026 ([D06] Dec. municipal 53.151/2012, portal da Prefeitura, fora do
+  acervo): art. 17, a base é o preço "sem nenhuma dedução", salvo desconto ou abatimento sem condição; art. 94 e § 1º,
+  a NFS-e é cancelável pelo emitente antes do pagamento do imposto e, depois, por processo administrativo ou pelo
+  sistema, nas condições da Secretaria; § 2º, não cancela nem substitui NFS-e "recebidas e aceitas pelo responsável tributário". Nenhum dos dois diz se devolver o dinheiro de serviço prestado autoriza
+  cancelar. As instruções da Secretaria que regulam o art. 94 e a Lei 13.701/2003: não lidas.
 - Regulamento do IBS: não lido.
 <!-- /ANALISE -->
 
@@ -92,6 +95,9 @@ conferida quando há evidência de texto mais novo. Documentos salvos com hash p
 - **[D05]** d12955 — Presidência - legislação federal  
   Link oficial: <https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/decreto/d12955.htm>  
   Baixado em 2026-10-22T22:12:21-03:00 · arquivo local `docs/D05_d12955-htm.html` · SHA-256 `6394469359a533b6e08574c2cd5aa259808c68d5ef4b4f06af448eb4575d83f9`
+- **[D06]** DECRETO Nº 53.151 DE 17 DE MAIO DE 2012 « Catálogo de Legislação Municipal — Órgãos federais (Receita, ANPD, INSS, etc.)  
+  Link oficial: <https://legislacao.prefeitura.sp.gov.br/decreto-53151-de-17-de-maio-de-2012>  
+  Baixado em 2026-12-22T09:38:40-03:00 · arquivo local `docs/D06_decreto-53151-de-17-de-maio-de-2012.html` · SHA-256 `61fd9b18c6e7813aefe21a18d0de2ed0a849d1534e3814401218c327b976285f`
 
 ## Registro de buscas
 _Nenhuma busca registrada._

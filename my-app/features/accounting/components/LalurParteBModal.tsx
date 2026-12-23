@@ -64,39 +64,47 @@ export function LalurParteBModal({ isOpen, onClose, unitId, year, editing, onSuc
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load/reset the form when opened (edit → prefill; create → defaults).
-  useEffect(() => {
-    if (!isOpen) return;
-    setError(null);
-    if (editing) {
-      setCodCtaB(editing.codCtaB);
-      setDescricao(editing.descricao);
-      setCodTributo(editing.codTributo);
-      setCodPbRfb(editing.codPbRfb);
-      setDtCriacao(editing.dtCriacao.slice(0, 10));
-      setDtLimite(editing.dtLimite ? editing.dtLimite.slice(0, 10) : '');
-      setSaldoIni((editing.saldoIniCents / 100).toFixed(2).replace('.', ','));
-      setIndSaldoIni(editing.indSaldoIni);
-      setCnpjSitEsp(editing.cnpjSitEsp ?? '');
-    } else {
-      setCodCtaB('');
-      setDescricao('');
-      setCodTributo('I');
-      setCodPbRfb('');
-      setDtCriacao(scopeToday());
-      setDtLimite('');
-      setSaldoIni('');
-      setIndSaldoIni('D');
-      setCnpjSitEsp('');
+  // Load/reset the form when opened (edit → prefill; create → defaults), ajuste no render.
+  const [seenOpen, setSeenOpen] = useState({ isOpen: false, editing });
+  if (seenOpen.isOpen !== isOpen || seenOpen.editing !== editing) {
+    setSeenOpen({ isOpen, editing });
+    if (isOpen) {
+      setError(null);
+      if (editing) {
+        setCodCtaB(editing.codCtaB);
+        setDescricao(editing.descricao);
+        setCodTributo(editing.codTributo);
+        setCodPbRfb(editing.codPbRfb);
+        setDtCriacao(editing.dtCriacao.slice(0, 10));
+        setDtLimite(editing.dtLimite ? editing.dtLimite.slice(0, 10) : '');
+        setSaldoIni((editing.saldoIniCents / 100).toFixed(2).replace('.', ','));
+        setIndSaldoIni(editing.indSaldoIni);
+        setCnpjSitEsp(editing.cnpjSitEsp ?? '');
+      } else {
+        setCodCtaB('');
+        setDescricao('');
+        setCodTributo('I');
+        setCodPbRfb('');
+        setDtCriacao(scopeToday());
+        setDtLimite('');
+        setSaldoIni('');
+        setIndSaldoIni('D');
+        setCnpjSitEsp('');
+      }
     }
-  }, [isOpen, editing]);
+  }
 
   // PARTEB_PADRAO filtered by the tributo — the server refuses a code of the other tributo
   // (REGRA_M010_COD_PB_RFB_TRIBUTO). No year: the write path applies no vigência to COD_PB_RFB.
+  const padraoKey = isOpen ? `${unitId}|${codTributo}` : null;
+  const [seenPadraoKey, setSeenPadraoKey] = useState<string | null>(null);
+  if (seenPadraoKey !== padraoKey) {
+    setSeenPadraoKey(padraoKey);
+    if (padraoKey !== null) setPadraoLoading(true);
+  }
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
-    setPadraoLoading(true);
     lalurService
       .getParteBPadrao(unitId, codTributo)
       .then((rows) => {

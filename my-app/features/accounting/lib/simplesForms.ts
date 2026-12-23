@@ -8,6 +8,7 @@ import type {
 } from '../../../lib/services/simples.service';
 import { parseBrl } from './parseBrl';
 import { formatPctHundredths, parsePctHundredths } from './fiscalProfileForm';
+import { CNPJ_REGEX } from '../../../types/contracts/lib/cnpj.gen';
 
 /**
  * Formulários de escrita do Simples (FE-INCR-SIMPLES PR-B, itens 9–10). Os limites espelham o DTO do BE
@@ -278,7 +279,6 @@ export function toDefisForm(d: SimplesDefisDigitadoInput | null): DefisForm {
 export function normalizarCnpj(s: string): string {
   return s.replace(/[.\-/\s]/g, '').toUpperCase();
 }
-const CNPJ_FORMA = /^[A-Z0-9]{12}\d{2}$/;
 
 /** Dinheiro ≥ 0; vazio = 0 (o portal parte de zero). `null` = formato inválido. */
 function centsOuZero(s: string): number | null {
@@ -348,7 +348,7 @@ export function toDefisUpsert(unitId: string, f: DefisForm): { ok: true; body: S
   for (let i = 0; i < f.exportacaoComercial.length; i++) {
     const e = f.exportacaoComercial[i];
     const cnpj = normalizarCnpj(e.cnpj);
-    if (!CNPJ_FORMA.test(cnpj)) return { ok: false, error: { campo: 'exportacaoCnpj', linha: i + 1 } };
+    if (!CNPJ_REGEX.test(cnpj)) return { ok: false, error: { campo: 'exportacaoCnpj', linha: i + 1 } };
     const valorCents = centsOuZero(e.valor);
     if (valorCents === null || valorCents <= 0) return { ok: false, error: { campo: 'exportacaoValor', linha: i + 1 } };
     exportacaoComercial.push({ cnpj, valorCents });
@@ -358,7 +358,7 @@ export function toDefisUpsert(unitId: string, f: DefisForm): { ok: true; body: S
   for (let i = 0; i < f.doacoesEleitorais.length; i++) {
     const d = f.doacoesEleitorais[i];
     const cnpj = normalizarCnpj(d.cnpj);
-    if (!CNPJ_FORMA.test(cnpj)) return { ok: false, error: { campo: 'doacaoCnpj', linha: i + 1 } };
+    if (!CNPJ_REGEX.test(cnpj)) return { ok: false, error: { campo: 'doacaoCnpj', linha: i + 1 } };
     if (d.tipoBeneficiario === '') return { ok: false, error: { campo: 'doacaoTipo', linha: i + 1 } };
     if (d.formaDoacao === '') return { ok: false, error: { campo: 'doacaoForma', linha: i + 1 } };
     const valorCents = centsOuZero(d.valor);

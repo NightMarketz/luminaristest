@@ -90,11 +90,11 @@ export function PaymentTermChips({ value, onChange }: PaymentTermChipsProps) {
     }, [customOpen]);
 
     // Sync customOpen when value is reset externally (e.g. reset do modal Nova Venda)
-    useEffect(() => {
-        if (PRESETS.includes(value)) {
-            setCustomOpen(false);
-        }
-    }, [value]);
+    const [seenValue, setSeenValue] = useState(value);
+    if (!Object.is(seenValue, value)) {
+        setSeenValue(value);
+        if (PRESETS.includes(value)) setCustomOpen(false);
+    }
 
     return (
         <div className="flex flex-wrap gap-2 items-center">
@@ -169,11 +169,15 @@ interface CurrencyInputProps {
 
 export function CurrencyInput({ value, onChange, placeholder, className }: CurrencyInputProps) {
     const formatCurrency = useFormatCurrency();
-    const [displayValue, setDisplayValue] = useState(formatCurrency(value));
+    const formatted = formatCurrency(value);
+    const [displayValue, setDisplayValue] = useState(formatted);
 
-    useEffect(() => {
-        setDisplayValue(formatCurrency(value));
-    }, [value, formatCurrency]);
+    // Valor (ou moeda) mudou: descarta o rascunho e mostra o valor formatado.
+    const [seen, setSeen] = useState({ value, formatted });
+    if (!Object.is(seen.value, value) || seen.formatted !== formatted) {
+        setSeen({ value, formatted });
+        setDisplayValue(formatted);
+    }
 
     const handleBlur = () => {
         const parsed = parseBRL(displayValue);

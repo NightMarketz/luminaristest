@@ -4,6 +4,7 @@ import { handleApiError } from '../lib/apiUtils';
 import { getFactory } from '@/lib/factory';
 import { getUserContextFromRequest } from '@/lib/authUtils';
 import { generateToken, getAuthToken, verifyToken } from '@/lib/jwt';
+import { setSessionCookie } from '@/lib/sessionCookie';
 import { CreateUserSchema, UpdateUserSchema, ListUsersQuerySchema, UpdatePreferencesSchema } from '@/features/users/dtos/UserDto';
 
 const UserIdSchema = z.object({ id: z.string().cuid({ message: 'Invalid user ID format' }) });
@@ -80,10 +81,11 @@ export const updateUser = async (req: Request, res: Response) => {
     // administrator) got in first or in between, so the password change stands but this device signs in again.
     if (parse.data.password && actor?.userId === idParsed.data.id) {
       const current = getAuthToken(req);
-      const claims = current ? verifyToken(current) : undefined;
+      const claims = current ? verifyToken(current.token) : undefined;
       const expiresAt = claims?.exp;
       if (expiresAt !== undefined && written !== undefined && written === (claims?.tokenVersion ?? 0) + 1) {
         const token = generateToken({ id: updated.id, username: updated.username, role: updated.role, tokenVersion: written }, { expiresAt });
+        setSessionCookie(res, token, expiresAt);
         return res.json({ success: true, data: updated, session: { token, expiresAt: new Date(expiresAt * 1000).toISOString() } });
       }
     }

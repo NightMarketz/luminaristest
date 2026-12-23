@@ -1,5 +1,5 @@
 import { apiClient } from '../api/api-client';
-import { multipartBaseUrl, multipartStreamDownload } from './multipart';
+import { multipartStreamDownload } from './multipart';
 import type { CreatePackageAcceptanceInput } from '@/types/contracts/packages/PackageAcceptanceDto.gen';
 
 /**
@@ -75,7 +75,7 @@ export const packageAcceptancesService = {
   /** Downloads the receipt PDF (binary → plain fetch, like the accounting receipt). */
   async downloadReceipt(unitId: string, saleId: string): Promise<void> {
     await multipartStreamDownload(
-      `${multipartBaseUrl()}/package-acceptances/${encodeURIComponent(saleId)}/receipt?unitId=${encodeURIComponent(unitId)}`,
+      `/package-acceptances/${encodeURIComponent(saleId)}/receipt?unitId=${encodeURIComponent(unitId)}`,
       `comprovante-pacote-${saleId}.pdf`,
     );
   },

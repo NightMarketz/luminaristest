@@ -122,7 +122,7 @@ function make(docs: Doc[], opts: { janela?: ReturnType<typeof JANELA> | JanelaEv
   };
   const documentAttachmentService = { upload: jest.fn(async (_s: unknown, a: { fileName: string }) => ({ id: `att:${a.fileName}` })) };
   const postingService = { attachSourceDocument: jest.fn(async () => ({ id: 'src-new' })), retireSourceDocument: jest.fn(async () => undefined) };
-  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, ...opts.policy };
+  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, ...opts.policy };
   const auditService = { append: jest.fn() };
   const service = new FiscalDocumentLifecycleService(repo as never, emissionService as never, documentAttachmentService as never, postingService as never, policy as never, auditService as never, { findOverlapping: async () => [] } as never);
   return { service, repo, emissionService, documentAttachmentService, postingService, auditService, byId };
@@ -218,7 +218,7 @@ describe('item 7 — cancelamento manual guarda a prova', () => {
     await s.service.cancelamentoManual(SCOPE, 'orig', { cMotivo: 1, xMotivo: 'valor digitado errado no portal' }, evento());
     const [cancel, anexo] = transitionsOf(s.repo, 'orig');
     expect(cancel).toMatchObject({ status: 'CANCELLED', cancelledAt: new Date('2026-09-16T10:00:00-03:00') });
-    expect(s.documentAttachmentService.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ targetType: 'FISCAL_DOCUMENT', targetId: 'orig', fileName: 'orig.evento-101101.xml' }));
+    expect(s.documentAttachmentService.upload).toHaveBeenCalledWith(SCOPE, expect.objectContaining({ targetType: 'FISCAL_DOCUMENT', targetId: 'orig', fileName: 'orig.evento-101101.xml' }), { provaDeCancelamento: true });
     expect(anexo).toMatchObject({ status: 'CANCELLED', whenStatusIn: ['CANCELLED'], cancelEventAttachmentId: 'att:orig.evento-101101.xml' });
   });
 

@@ -36,11 +36,20 @@ export function SimplesSegregacaoSection({ unitId, competencia, onSalvo }: Simpl
   const [podeGerir, setPodeGerir] = useState(true);
   const req = useRef(0);
 
+  // Abrir (ou trocar o recorte aberto) liga "carregando" e limpa o erro já no render; o effect só busca.
+  const recorte = aberta ? JSON.stringify([competencia, unitId]) : null;
+  const [recorteVisto, setRecorteVisto] = useState<string | null>(null);
+  if (recorteVisto !== recorte) {
+    setRecorteVisto(recorte);
+    if (recorte !== null) {
+      setLoading(true);
+      setErro(null);
+    }
+  }
+
   useEffect(() => {
     if (!aberta) return;
     const r = ++req.current;
-    setLoading(true);
-    setErro(null);
     simplesService.obterSegregacao(competencia, { unitId }).then(
       (v) => {
         if (r !== req.current) return;
