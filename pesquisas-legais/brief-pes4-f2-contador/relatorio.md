@@ -14,6 +14,11 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 > [`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`](../../docs/plano/decisoes/D-2026-12-19-DP-DIVISOR-SEIS-DIAS.md)). Os divisores 240 e 252 (pela escala) são a
 > decisão de 06/11, **superada**. Nenhum contador com CRC confirmou o divisor: a pergunta segue aberta. As contas de 06/11
 > ficam como foram feitas; o que ficou para trás está marcado **[superado em 19/12]**.
+>
+> **Atualização de 23/12/2026: o arredondamento do INSS também mudou.** O dono revisou a F-DPF-3 em 06/11/2026, à vista desta
+> pesquisa, para *"Truncar como o eSocial"* (cédula [`D-2026-11-06-DP-BRIEF-F2`](../../docs/plano/decisoes/D-2026-11-06-DP-BRIEF-F2.md);
+> valor `TRUNCAR_POR_FAIXA`). A forma (a), meio-para-cima só no total, está **superada**. Nenhum contador com CRC confirmou a regra
+> (pergunta 2). As contas por (a) ficam como foram feitas, marcadas **[superado em 06/11]**, com o valor vigente ao lado.
 
 ## Resumo
 
@@ -21,18 +26,18 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 |---|---|---|---|
 | 1 | F-DPF-1 divisor | **ambíguo** | **Decisão vigente do dono: 200 para 40 h e 210 para 42 h** (`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`). **[superado em 19/12]** A decisão do dono (min/dia × 30 → 240 para 40 h/5 dias) é a **letra do CLT art. 64**; a **Súm. 431 diz 200 para 40 h** sem distinguir a escala. Depois da EC 141 a lógica da 431 dá 240, mas o art. 2º da EC (sem redução "de qualquer espécie") é um risco: a hora fica menor que a de 220. |
 | 2 | F-DPF-2 dias do DSR | resolvido a partir de 16/12/2026; **ambíguo antes** | Desde 16/12/2026, CF art. 7º XV: 2 dias de repouso remunerado, logo (a) segue a letra. Antes disso, numa escala 5×2, o sábado é dia útil não trabalhado (Lei 605 art. 1º: um repouso de 24 h), e não repouso. |
-| 3 | F-DPF-3 arredondamento do INSS | resolvido pelo eSocial; **contradiz a decisão do dono** | Nenhuma lei fala em arredondamento. O MOS do S-5001, item 2.13, diz: duas casas, **truncamento em cada faixa** da tabela progressiva. A decisão (a), meio-para-cima só no total, diverge dele em 1 a 3 centavos. |
+| 3 | F-DPF-3 arredondamento do INSS | resolvido pelo eSocial; **o dono adotou a regra do eSocial em 06/11** (truncar por faixa) | Nenhuma lei fala em arredondamento. O MOS do S-5001, item 2.13, diz: duas casas, **truncamento em cada faixa** da tabela progressiva. A primeira decisão (a), meio-para-cima só no total **[superado em 06/11]**, divergia dele em 1 a 3 centavos. |
 | 4 | F-DPF-6 piso proporcional | resolvido (inferido) | OJ 358 SDI-1: piso proporcional é lícito em qualquer jornada contratada abaixo do limite constitucional, não só no tempo parcial. EC 141 art. 2º, parágrafo único, e art. 4º: a redução da jornada pela EC não reduz piso. A decisão (a) é mais restritiva que a OJ, e isso é seguro. |
 | 5 | IN RFB 2.110/2022, mais de um vínculo | resolvido; **muda o item 78 do BRIEF** | Arts. 36 e 49 § 2º II "a": cada empregador, **na ordem da declaração do segurado (Anexo VIII)**, aplica as alíquotas continuando das faixas já tributadas nos anteriores, até o teto. A conta é feita sobre a **remuneração** dos anteriores, não sobre a contribuição deles. |
 | 6 | IN SRF 15/2001, adiantamento | resolvido; **a IN SRF 15 foi revogada** | Foi revogada pela IN RFB 1.500/2014 art. 114. A regra vigente é a IN 1.500 art. 63: não se retém no adiantamento se o mês for todo pago no próprio mês. Se não for (§ 1º), o imposto se calcula **de imediato sobre o adiantamento**. Pela regra de hoje, a pendência bloqueante do F-DPF-10 não precisa existir. |
 | 7 | Salário-família 2026 | resolvido (órgão) | A partir de 01/01/2026: remuneração até **R$ 1.980,38**, cota de **R$ 67,54** por filho (Portaria Interministerial MPS/MF 13/2026). Lido no INSS; o texto da Portaria no DOU não foi lido (a conexão falhou). |
 | 8 | Dec. 3.048 art. 75, nova incapacidade | resolvido (texto do decreto alterador) | Mesmo motivo dentro de 60 dias da cessação do benefício: a empresa **não paga** de novo os 15 dias, porque o benefício anterior é prorrogado (§ 3º). Afastamento de até 15 dias, retorno e novo afastamento em 60 dias: o auxílio começa no novo afastamento (§§ 4º e 5º). |
 | 9 | Rubricas S-1010 | proposta com fonte; **5 pontos ambíguos** | Tabela 03 e domínios do S-1010 (S-1.3, NT 07/2026). Achado: a natureza 1002 (DSR) **acabou em 30/04/2024**, então use 1012. Achado: **falta a rubrica do salário-família** (1409, CP 51) entre as 18. |
-| 10 | Goldens item 46 | calculados pelo agente; **conferência externa pendente** | São 11 cenários com a conta linha a linha (§10). G9 mostra que o IRRF de dois vínculos do mesmo empregador **soma no mês**: B retém R$ 1.184,45, e não zero. |
+| 10 | Goldens item 46 | calculados pelo agente; **conferência externa pendente** | São 11 cenários com a conta linha a linha (§10). G9 mostra que o IRRF de dois vínculos do mesmo empregador **soma no mês**: B retém R$ 1.184,45 **[superado em 06/11]** (R$ 1.184,44 na regra vigente do INSS), e não zero. |
 
 **Só isto vai ao contador ou advogado** (o resto tem fonte):
 1. **Advogado ou contador:** divisor do salário-hora depois de 16/12/2026. Os candidatos são 200 (letra da Súm. 431, **decisão vigente do dono**) e 240 (CLT art. 64, decisão de 06/11, superada), à luz do art. 2º da EC 141. Pergunta atual: *"Com 2 dias de repouso remunerado e 8 h por dia, o divisor do mensalista de 40 h continua 200, como o sistema usa, ou passa a 240? E o de 42 h em 5 dias na transição: 210 ou 252?"* Pergunta de 06/11 **[superado em 19/12]**: *"Com 2 dias de repouso remunerado e 8 h por dia, o divisor do mensalista de 40 h passa de 200 para 240? Isso conta como redução salarial vedada pelo art. 2º da EC 141, porque a hora fica menor que a de 220?"*
-2. **Contador:** arredondamento do INSS. Pergunta: *"O desconto do INSS na folha pode ser arredondado no total, se o S-5001 calcula truncando por faixa? Ou alinhamos com o eSocial para não dar diferença entre vrDescSeg e vrCpSeg?"*
+2. **Contador:** confirmar a regra em uso no arredondamento do INSS. Pergunta: *"A folha trunca o INSS ao centavo em cada faixa e depois soma, como o S-5001 (MOS S-1.3, item 2.13). O senhor confirma essa regra para o desconto do segurado?"* A pergunta original, feita quando valia a forma (a), era **[superado em 06/11]**: *"O desconto do INSS na folha pode ser arredondado no total, se o S-5001 calcula truncando por faixa? Ou alinhamos com o eSocial para não dar diferença entre vrDescSeg e vrCpSeg?"*
 3. **Contador:** competência 12/2026 dividida em 1–15 (regra antiga) e 16–31 (2 repousos, 42 h). Pergunta: como o DSR e a hora extra se fatiam nela. (Nota de 23/12: o divisor já não muda em 16/12, porque a forma é a mesma nas duas partes; a pergunta segue pelo repouso e pela jornada.)
 4. **Contador:** DSR sobre variáveis de escala 5×2 **antes** de 16/12/2026: o sábado não trabalhado é dia útil ou repouso?
 5. **Contador:** o complemento até o mínimo do comissionista compara o mínimo com comissão + DSR (G4) ou só com a comissão (G4')?
@@ -79,9 +84,10 @@ e a WebFetch; o DOU (in.gov.br) recusou a conexão. Não houve browser embutido 
 - MOS S-1.3 (consolidado até a NO 12/2026) [`brief-pes4-f0-f1/docs/D11`], S-5001, item 2.13: *"Para efeito de apuração dos valores tributados são consideradas duas casas decimais sem arredondamentos. O truncamento é realizado em todos os cálculos dos eventos totalizadores, inclusive em cada uma das faixas de alíquota da tabela progressiva."* **Verificado.**
 - IN 2.110 art. 35 II [S03]: alíquotas aplicadas "de forma progressiva", sem regra de centavo. Verificado.
 - O S-5001 devolve `vrCpSeg` (o que o eSocial calcula) ao lado de `vrDescSeg` (o que a folha descontou) (MOS, S-5011 itens 2.1 e 2.2). Que efeito a diferença tem na DCTFWeb **não foi lido**. Grau: aberto.
-- **Contradiz a decisão do dono:** (a) "soma exata, um arredondamento meio-para-cima no total" não é a conta do eSocial. Nos goldens: R$ 3.000,00 dá 248,60 por (a) e 248,58 pelo eSocial; R$ 6.000,00 dá 641,51 contra 641,50. A diferença chega a 2 centavos no G1. O BRIEF dizia "máximo 1 centavo por faixa", e isso confere: há 3 faixas com fração. A forma "trunca por faixa" já cabe como **valor** da linha `ARREDONDAMENTO` (item 65), se o código tiver as duas formas. Vai ao contador (pergunta 2), com a recomendação de alinhar ao eSocial.
+- **Regra vigente:** truncar cada faixa ao centavo e somar (`ARREDONDAMENTO_INSS` = `TRUNCAR_POR_FAIXA`), decisão do dono de 06/11 na cédula `D-2026-11-06-DP-BRIEF-F2`. R$ 3.000,00 dá 121,57 + 115,36 + 11,65 = **248,58**. Falta a confirmação do contador (pergunta 2).
+- **[superado em 06/11]** **Contradizia a primeira decisão do dono:** (a) "soma exata, um arredondamento meio-para-cima no total" não é a conta do eSocial. Nos goldens: R$ 3.000,00 dá 248,60 por (a) e 248,58 pelo eSocial; R$ 6.000,00 dá 641,51 contra 641,50. A diferença chega a 2 centavos no G1. O BRIEF dizia "máximo 1 centavo por faixa", e isso confere: há 3 faixas com fração. A forma "trunca por faixa" já cabe como **valor** da linha `ARREDONDAMENTO` (item 65), se o código tiver as duas formas. Vai ao contador (pergunta 2), com a recomendação de alinhar ao eSocial.
 
-**Caso adversarial tentado:** "o MOS só vale para os totalizadores, não para a folha". O texto diz "eventos totalizadores", mas é exatamente o cálculo contra o qual o desconto da folha é comparado. Não há norma que obrigue o empregador a truncar; daí a pergunta ao contador.
+**Caso adversarial tentado:** "o MOS só vale para os totalizadores, não para a folha". O texto diz "eventos totalizadores", mas é exatamente o cálculo contra o qual o desconto da folha é comparado. Não há norma que obrigue o empregador a truncar; daí a pergunta ao contador, que agora pede só a confirmação da regra em uso.
 
 ## 4. F-DPF-6: piso proporcional com jornada menor
 
@@ -182,16 +188,17 @@ Caso adversarial tentado: rubrica de 723/901 com CP em [25, 26, 51], que o item 
 - FGTS: 8%, e 2% para o aprendiz.
 
 **Como as contas foram feitas:**
-- Valores intermediários com meio-para-cima ao centavo. O INSS sai em três formas: (a) total meio-para-cima (decisão do dono), eSocial (trunca por faixa) e meio-para-cima por faixa.
+- Valores intermediários com meio-para-cima ao centavo. O INSS sai em três formas: (a) total meio-para-cima (primeira decisão do dono, **[superado em 06/11]**), eSocial (trunca por faixa, **regra vigente**) e meio-para-cima por faixa.
+- Os valores em negrito de INSS e líquido foram fechados por (a). Onde a regra vigente muda o centavo, o valor por (a) está marcado **[superado em 06/11]** e o vigente vem ao lado. Sem marca, o valor é igual nas duas regras.
 - Março de 2026 tem 31 dias, começa num domingo e não tem feriado nacional: 5 domingos e 26 dias de segunda a sábado (conferido com `python3 -I`).
 - As entradas são propostas do agente (o BRIEF só nomeia os cenários).
 
 **G1. Mensalista simples, 03/2026, salário R$ 3.000,00, 0 dependente, pago em 31/03 ou 05/04/2026**
-- INSS: 1.621,00 × 7,5% = 121,5750; (2.902,84 − 1.621,00) × 9% = 115,3656; (3.000,00 − 2.902,84) × 12% = 11,6592. Soma 248,5998, que dá **248,60** por (a), 248,58 pelo eSocial e 248,61 por faixa meio-para-cima.
+- INSS: 1.621,00 × 7,5% = 121,5750; (2.902,84 − 1.621,00) × 9% = 115,3656; (3.000,00 − 2.902,84) × 12% = 11,6592. Soma 248,5998, que dá **248,60** por (a) **[superado em 06/11]**, 248,58 pelo eSocial e 248,61 por faixa meio-para-cima. **Vigente (trunca por faixa):** 121,57 + 115,36 + 11,65 = **248,58**.
 - IRRF: o simplificado (607,20) é maior que o INSS, então base = 3.000,00 − 607,20 = 2.392,80, na faixa zero: **0,00**.
 - FGTS: 3.000 × 8% = **240,00**.
-- **Líquido: 2.751,40.**
-- Com 2 dependentes: a dedução legal é 379,18 + 248,60 = 627,78; base 2.372,22; IRRF 0; mesmo líquido.
+- **Líquido: 2.751,40** **[superado em 06/11]**. **Vigente (trunca por faixa):** 3.000,00 − 248,58 = **2.751,42**.
+- Com 2 dependentes: a dedução legal é 379,18 + 248,60 = 627,78; base 2.372,22 **[superado em 06/11]**; IRRF 0; mesmo líquido. **Vigente (trunca por faixa):** dedução 379,18 + 248,58 = 627,76; base 2.372,24; IRRF 0; líquido 2.751,42.
 
 **G2. Admissão em 15/03/2026, salário R$ 3.000,00 (F-DPF-4 (a))**
 - Dias = 30 − 15 + 1 = 16, então salário = 3.000 × 16/30 = **1.600,00**. Em dias corridos seria 17/31 × 3.000 = 1.645,16.
@@ -205,25 +212,25 @@ Caso adversarial tentado: rubrica de 723/901 com CP em [25, 26, 51], que o item 
 - Noturno: 20 h × 60/52,5 = 22,857143 h noturnas × 15 × 20% = **68,57**.
 - DSR sobre as variáveis: (225,00 + 68,57)/26 × 5 = 56,4558, que dá **56,46**.
 - Bruto: **3.760,03**.
-- INSS: 121,5750 + 115,3656 + (3.760,03 − 2.902,84) × 12% = 102,8628. Total 339,8034, que dá **339,80** por (a) e 339,79 pelo eSocial.
+- INSS: 121,5750 + 115,3656 + (3.760,03 − 2.902,84) × 12% = 102,8628. Total 339,8034, que dá **339,80** por (a) **[superado em 06/11]** e 339,79 pelo eSocial. **Vigente (trunca por faixa):** 121,57 + 115,36 + 102,86 = **339,79**.
 - IRRF: base 3.760,03 − 607,20 = 3.152,83; × 15% − 394,16 = 78,76. A redução do art. 3º-A (rendimento ≤ 5.000) leva o imposto a **0,00**.
 - FGTS: **300,80**.
-- **Líquido: 3.420,23.**
+- **Líquido: 3.420,23** **[superado em 06/11]**. **Vigente (trunca por faixa):** 3.760,03 − 339,79 = **3.420,24**.
 
 **G4. Comissionista, comissão R$ 1.200,00, escala 6×1**
 - DSR: 1.200/26 × 5 = 230,7692, que dá **230,77** (Súm. 27).
 - Complemento até o mínimo: 1.621,00 − (1.200,00 + 230,77) = **190,23**.
 - Bruto: **1.621,00**.
-- INSS: **121,58** por (a) (121,5750; o eSocial dá 121,57). IRRF: **0**. FGTS: **129,68**.
-- **Líquido: 1.499,42.**
-- Variante G4', em que o mínimo se compara só com a comissão: complemento 421,00; bruto 1.851,77; INSS 142,34 (eSocial 142,33); FGTS 148,14; líquido 1.709,43. **Ambíguo** (pergunta 5 ao contador): o CLT art. 78, parágrafo único, garante "o salário mínimo", e o mínimo mensal já remunera o repouso, o que favorece G4 (inferido).
+- INSS: **121,58** por (a) **[superado em 06/11]** (121,5750; o eSocial dá 121,57). **Vigente (trunca por faixa):** **121,57**. IRRF: **0**. FGTS: **129,68**.
+- **Líquido: 1.499,42** **[superado em 06/11]**. **Vigente (trunca por faixa):** 1.621,00 − 121,57 = **1.499,43**.
+- Variante G4', em que o mínimo se compara só com a comissão: complemento 421,00; bruto 1.851,77; INSS 142,34 **[superado em 06/11]** (eSocial 142,33); FGTS 148,14; líquido 1.709,43 **[superado em 06/11]**. **Vigente (trunca por faixa):** INSS 121,57 + 20,76 = 142,33; líquido 1.851,77 − 142,33 = 1.709,44. **Ambíguo** (pergunta 5 ao contador): o CLT art. 78, parágrafo único, garante "o salário mínimo", e o mínimo mensal já remunera o repouso, o que favorece G4 (inferido).
 
 **G5. Afastamento por doença de 10/03 a 20/04/2026, mensalista de R$ 3.000,00**
 - Março:
   - saldo de 1 a 9/03: 9/30 × 3.000 = **900,00**;
   - `AFASTAMENTO_EMPRESA_15D` de 10 a 24/03: 15/30 × 3.000 = **1.500,00** (Lei 8.213 art. 60 § 3º; Dec. 3.048 art. 75);
   - de 25/03 em diante o benefício é do INSS (fora da folha).
-  - Bruto **2.400,00**. INSS: 121,5750 + (2.400 − 1.621) × 9% = 70,11, total **191,69** (eSocial 191,68). IRRF **0**. FGTS **192,00**. **Líquido 2.208,31.**
+  - Bruto **2.400,00**. INSS: 121,5750 + (2.400 − 1.621) × 9% = 70,11, total **191,69** **[superado em 06/11]** (eSocial 191,68). IRRF **0**. FGTS **192,00**. **Líquido 2.208,31** **[superado em 06/11]**. **Vigente (trunca por faixa):** INSS 121,57 + 70,11 = **191,68**; líquido 2.400,00 − 191,68 = **2.208,32**.
 - Abril:
   - de 1 a 20/04 é INSS; retorno em 21/04 (feriado, mas é dia de salário no mês comercial): 10/30 × 3.000 = **1.000,00**.
   - INSS **75,00**. IRRF **0**. FGTS **80,00**. **Líquido 925,00.**
@@ -246,37 +253,39 @@ Caso adversarial tentado: rubrica de 723/901 com CP em [25, 26, 51], que o item 
 - **Líquido: 7.482,81.**
 
 **G9. Dois vínculos 101 do mesmo CPF na mesma empresa: A de R$ 6.000,00 (o primeiro), B de R$ 4.000,00**
-- INSS de A: 121,5750 + 115,3656 + 174,1716 + (6.000 − 4.354,27) × 14% = 230,4022. Total 641,5144, que dá **641,51** (eSocial 641,50).
-- INSS de B, continuando as faixas a partir de 6.000 até o teto (IN 2.110 art. 49 § 2º II "a"): (8.475,55 − 6.000,00) × 14% = 346,577, que dá **346,58** (eSocial 346,57).
-- Conferência: A + B = 988,09 = INSS sobre o teto.
+- INSS de A: 121,5750 + 115,3656 + 174,1716 + (6.000 − 4.354,27) × 14% = 230,4022. Total 641,5144, que dá **641,51** **[superado em 06/11]** (eSocial 641,50). **Vigente (trunca por faixa):** 121,57 + 115,36 + 174,17 + 230,40 = **641,50**.
+- INSS de B, continuando as faixas a partir de 6.000 até o teto (IN 2.110 art. 49 § 2º II "a"): (8.475,55 − 6.000,00) × 14% = 346,577, que dá **346,58** **[superado em 06/11]** (eSocial 346,57). **Vigente (trunca por faixa):** **346,57**.
+- Conferência: A + B = 988,09 = INSS sobre o teto **[superado em 06/11]**. **Vigente (trunca por faixa):** 641,50 + 346,57 = **988,07**, igual ao teto truncado (121,57 + 115,36 + 174,17 + 576,97).
 - **IRRF:** a mesma fonte soma os pagamentos do mês (Lei 7.713 art. 7º § 1º [D06 anterior]; IN 1.500 art. 59 § 2º para matriz e filial [S04]).
-  - A, pago primeiro: base 6.000 − 641,51 = 5.358,49; × 27,5% − 908,73 = 564,85; redução 978,62 − 0,133145 × 6.000 = 179,75; retém **385,10**.
-  - B: total do mês 10.000; deduções do mês 988,09; base 9.011,91; × 27,5% − 908,73 = 1.569,55; sem redução (rendimento > 7.350); B retém 1.569,55 − 385,10 = **1.184,45**.
+  - A, pago primeiro: base 6.000 − 641,51 = 5.358,49; × 27,5% − 908,73 = 564,85; redução 978,62 − 0,133145 × 6.000 = 179,75; retém **385,10** **[superado em 06/11]**.
+    - **Vigente (trunca por faixa):** base 6.000 − 641,50 = 5.358,50; × 27,5% − 908,73 = 564,86; redução 179,75; retém **385,11**.
+  - B: total do mês 10.000; deduções do mês 988,09; base 9.011,91; × 27,5% − 908,73 = 1.569,55; sem redução (rendimento > 7.350); B retém 1.569,55 − 385,10 = **1.184,45** **[superado em 06/11]**.
+    - **Vigente (trunca por faixa):** deduções do mês 988,07; base 9.011,93; × 27,5% − 908,73 = 1.569,55; B retém 1.569,55 − 385,11 = **1.184,44**.
   - Se o motor calcular B sozinho, a retenção sai **0,00**, errada.
   - Nota de implementação (inferida): o `calcularIrrfPf` deduz `previdenciaCents` do **total** do mês. O adaptador do item 8 deve passar a previdência acumulada do mês (A + B), não só a de B, e contar os dependentes uma vez.
 - FGTS: A 480,00; B 320,00.
-- Líquidos: A **4.973,39**; B 4.000 − 346,58 − 1.184,45 = **2.468,97**.
+- Líquidos: A **4.973,39**; B 4.000 − 346,58 − 1.184,45 = **2.468,97** **[superado em 06/11]**. **Vigente (trunca por faixa):** A 6.000 − 641,50 − 385,11 = **4.973,39** (não muda); B 4.000 − 346,57 − 1.184,44 = **2.468,99**.
 
 **G10. Adiantamento de 40% e desconto na mensal, salário R$ 3.000,00**
 - Adiantamento de 3.000 × 40% = **1.200,00**, pago em 20/03, sem INSS e sem FGTS. IRRF 0 (IN 1.500 art. 63 caput; mensal paga em 31/03).
-- Mensal: bruto 3.000,00; INSS **248,60**; IRRF **0**; `DESCONTO_ADIANTAMENTO` 1.200,00; FGTS 240,00. **Líquido: 1.551,40.**
+- Mensal: bruto 3.000,00; INSS **248,60** **[superado em 06/11]**; IRRF **0**; `DESCONTO_ADIANTAMENTO` 1.200,00; FGTS 240,00. **Líquido: 1.551,40** **[superado em 06/11]**. **Vigente (trunca por faixa):** INSS **248,58**; líquido 3.000,00 − 248,58 − 1.200,00 = **1.551,42**.
 - Variante com a mensal paga em 06/04: o IRRF sobre o adiantamento isolado sai 0 (base abaixo da faixa zero), e o saldo entra no IRRF de abril, somado aos pagamentos de abril da mesma fonte (art. 63 § 1º).
 
 **G11. 12/2026, salário R$ 3.000,00, escala 5×2 de 42 h (504 min/dia; pressupõe CCT, ver §1), 10 h de HE depois de 16/12, pagamento em 30/12/2026**
 - Fatia de 16 a 31/12: 11 dias úteis e 5 de repouso (fins de semana e 25/12).
 - Divisor 252 (escala, decisão de 06/11) **[superado em 19/12]**, com todos os valores deste bloco:
   - hora 11,904762; HE 10 × 1,5 = **178,57**; DSR 178,57/11 × 5 = **81,17**; bruto **3.259,74**;
-  - INSS **279,77** (eSocial 279,75); IRRF 0 (redução do art. 3º-A); FGTS **260,78**;
-  - **líquido 2.979,97**.
+  - INSS **279,77** **[superado em 06/11]** (eSocial 279,75); IRRF 0 (redução do art. 3º-A); FGTS **260,78**;
+  - **líquido 2.979,97** **[superado em 06/11]**. Só pela regra do INSS seria 3.259,74 − 279,75 = 2.979,99, mas o divisor 252 também está superado.
 - Divisor 210 (seis dias), **decisão vigente do dono** (`D-2026-12-19-DP-DIVISOR-SEIS-DIAS`), sem conferência de contador:
   - hora 14,285714; HE **214,29**; DSR **97,40**; bruto **3.311,69**;
-  - INSS **286,00** (eSocial 285,99); IRRF 0; FGTS **264,94**;
-  - **líquido 3.025,69**.
+  - INSS **286,00** **[superado em 06/11]** (eSocial 285,99); IRRF 0; FGTS **264,94**;
+  - **líquido 3.025,69** **[superado em 06/11]**. **Vigente (trunca por faixa):** INSS 121,57 + 115,36 + 49,06 = **285,99**; líquido 3.311,69 − 285,99 = **3.025,70**.
 - Com DSR pelo mês inteiro (22 dias úteis e 9 de repouso), seria 73,05 (conta feita com o divisor 252 **[superado em 19/12]**), o que mostra o efeito do fatiamento (pergunta 3).
 
 **Golden de troca de regra (item 47):** o mesmo G1 com `HE_ADICIONAL_BP` = 6000 não muda o G1, que não tem HE. Para o teste valer, ele precisa de um vínculo com HE: use o G3, em que a HE vira 10 × 15 × 1,6 = 240,00. O resto se recalcula pelo mesmo roteiro. Não fechei a conta inteira; fica ao executor.
 
-**Caso adversarial tentado nos goldens:** cada INSS foi recalculado nas três formas de arredondamento, e o G9 foi conferido pela soma A + B = INSS do teto (988,09). Uma checagem que teria falhado se o IRRF de dois vínculos não somasse: o G9 dá 0,00 contra 1.184,45.
+**Caso adversarial tentado nos goldens:** cada INSS foi recalculado nas três formas de arredondamento, e o G9 foi conferido pela soma A + B = INSS do teto (988,09 por (a) **[superado em 06/11]**; **988,07** na regra vigente). Uma checagem que teria falhado se o IRRF de dois vínculos não somasse: o G9 dá 0,00 contra 1.184,45 **[superado em 06/11]** (**1.184,44** na regra vigente).
 
 ---
 
