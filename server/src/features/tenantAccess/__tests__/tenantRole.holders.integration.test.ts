@@ -51,3 +51,10 @@ it('convite pendente dentro do alcance, cancelado ou vencido não impede a ediç
   }
   expect((await editClerk(t.manager.user)).status).toBe(200);
 });
+
+it('papel de funcionário com acesso fora do alcance do gerente: edição é 403', async () => {
+  const t = await seedTenant();
+  const worker = await seedMember(t.owner, 'ana', t.clerk.id);
+  await prisma.tenantMemberRole.create({ data: { membershipId: worker.membership.id, roleId: t.finance.id, assignedById: t.owner.id } });
+  expect((await editClerk(t.manager.user)).status).toBe(403);
+});
