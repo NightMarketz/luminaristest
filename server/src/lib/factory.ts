@@ -121,7 +121,7 @@ import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapter
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/adapters/CalendarioObrigacoesBrAdapter';
 import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
-import { ReinfRegistroProprioAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfRegistroProprioAdapter';
+import { ReinfObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfObrigacaoAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
@@ -2708,8 +2708,10 @@ export class ApplicationFactory {
           new IbsCbsObrigacaoAdapter(ibsCbsAssessmentService, this.repositories.consumptionTaxAssessment),
           new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
         ],
-        records: [new ReinfRegistroProprioAdapter(this.repositories.reinfBatch)],
-        files: [],
+        records: [],
+        files: [
+          new ReinfObrigacaoAdapter(this.repositories.reinfBatch, reinfService),
+        ],
         declarations: [],
         audit: auditService,
         policy: this.policies.accounting,

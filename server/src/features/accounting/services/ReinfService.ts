@@ -112,6 +112,23 @@ export class ReinfService {
   /** Itens 10–11 — POST /api/accounting/reinf/batches. */
   async gerar(scope: AccountingScope, input: ReinfBatchRequest): Promise<ReinfBatchCreated> {
     if (!this.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Você não tem permissão para gerar a EFD-Reinf.');
+    return this.gerarLote(scope, input);
+  }
+
+  /** CICLO-FISCAL PR-3 (item 19) — porta da plataforma: a mesma geração, sem policy de usuário; o autor é o do escopo. */
+  async gerarPeloSistema(scope: AccountingScope, input: ReinfBatchRequest): Promise<ReinfBatchCreated> {
+    return this.gerarLote(scope, input);
+  }
+
+  /** CICLO-FISCAL PR-3 — o lote que vale na competência (o último) e se uma origem dele foi estornada depois. */
+  async vigentePeloSistema(scope: AccountingScope, competencia: string): Promise<{ id: string; defasado: boolean } | null> {
+    const [ultimo] = await this.repo.findByCompetencia(scope.ownerUserId, competencia);
+    if (!ultimo) return null;
+    const [ativos, prazo] = await this.ativosEPrazo(scope, competencia);
+    return { id: ultimo.id, defasado: toView(ultimo, ativos, prazo).defasado };
+  }
+
+  private async gerarLote(scope: AccountingScope, input: ReinfBatchRequest): Promise<ReinfBatchCreated> {
     const { competencia } = input;
     const agora = this.agora();
     if (competencia > scopeDay(scope, agora).slice(0, 7)) {

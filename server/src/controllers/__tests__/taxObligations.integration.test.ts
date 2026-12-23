@@ -372,6 +372,9 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
   it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
     const dono = await novoDono('SIMPLES');
     const ciclo = getFactory().getComplianceCycleService();
+    const lote = (status: string) => prisma.reinfBatch.create({ data: { userId: dono.id, competencia: '2026-10', tpAmb: 2, eventos: [], sha256: status, status, geradoPorId: dono.id } });
+    // Um lote gerado e ainda não transmitido: a rotina o adota (sem ele, sem fato, ela dispensaria a competência).
+    const gerado = await lote('GERADO');
     await ciclo.process('2026-12-10');
     const das = await ocorrencia(dono, 'DAS', '2026-10');
     const recusa = async (id: string) => {
@@ -392,11 +395,9 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
 
     const reinf = await ocorrencia(dono, 'REINF', '2026-10');
     await recusa(reinf.id);
-    const lote = (status: string) => prisma.reinfBatch.create({ data: { userId: dono.id, competencia: '2026-10', tpAmb: 2, eventos: [], sha256: status, status, geradoPorId: dono.id } });
-    await lote('GERADO');
     naData('2026-12-10T15:00:00.000Z');
     const reprocessar = () => request(app).post(`${URL}/${reinf.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
-    expect((await reprocessar()).body.data.state).toBe('EXPECTED');
+    expect((await reprocessar()).body.data).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'reinf_batch', sourceId: gerado.id });
     const transmitido = await lote('TRANSMITIDO');
     expect((await reprocessar()).body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: transmitido.id });
   }, 60_000);

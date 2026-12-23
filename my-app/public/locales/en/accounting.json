@@ -4091,7 +4091,12 @@
       "REINF_SEM_CNPJ_DECLARANTE": "Enter the filer's CNPJ in the company tax profile.",
       "REINF_SEM_CONTATO": "Enter the EFD-Reinf contact.",
       "SPED_SEM_GERACAO_ANTERIOR": "Generate the first file of the year on the SPED screen.",
-      "SPED_ENTRADA_INVALIDA": "Fix the data used to generate the SPED file."
+      "SPED_ENTRADA_INVALIDA": "Fix the data used to generate the SPED file.",
+      "REINF_CLASSTRIB_PENDENTE": "Set the Simples tax classification for EFD-Reinf in the fiscal profile.",
+      "REINF_ECD_INDEFINIDA": "Answer in the fiscal profile whether the company must file the ECD: EFD-Reinf reports it.",
+      "REINF_SEM_EVENTO_GERAVEL": "There is something to report to EFD-Reinf that the system does not generate yet. Check with the accountant.",
+      "REINF_ENTRADA_INVALIDA": "EFD-Reinf could not be generated with the current data. Fix what the detail says.",
+      "REINF_FATOS_ESTORNADOS": "The events behind the EFD-Reinf batch were reversed and nothing is left to report. If the batch was sent, check the removal."
     },
     "notice": {
       "AVISO_DA_APURACAO": "Assessment notice",
