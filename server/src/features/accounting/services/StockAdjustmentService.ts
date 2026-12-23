@@ -26,6 +26,8 @@
  *              the close `REVERSING` → `REVERSED`. Same lease, same resume(); nothing is redone, whatever the interval it stopped in
  *              teste: StockAdjustmentService.estorno.integration.test.ts › "queda em cada intervalo do estorno: a retomada termina sem repetir nada"
  *              teste: StockAdjustmentService.estorno.integration.test.ts › "período fecha depois da intenção: REVERSING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, o mesmo pedido termina"
+ *              The live entries of the opening-balance guard (EV-16) are reversed first, one by one, and the entry itself last
+ *              teste: OpeningOverlapService.integration.test.ts › "o mês fecha no meio do estorno da carga: a guarda já foi desfeita, e com data nova o resto termina sem repetir"
  */
 import { createHash, randomUUID } from 'crypto';
 import { Prisma, type StockAdjustment } from 'generated/prisma';
@@ -35,7 +37,7 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
 import { StockAdjustmentMapper } from '../domain/mappers/StockAdjustmentMapper';
-import { OPENING_GUARD_SOURCE_TYPES } from '../domain/openingOverlapPlan';
+import { guardEntriesToUndo, OPENING_GUARD_SOURCE_TYPES } from '../domain/openingOverlapPlan';
 import {
   ADJUSTMENT_INTENT_STATUSES,
   ADJUSTMENT_LEASE_MS,
@@ -51,7 +53,7 @@ import {
   type StockAdjustmentKind,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
-import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
+import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_COGS_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../models/Inventory.model';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type {
@@ -71,6 +73,7 @@ import type { IReconcilePendingRepository } from '../repositories/IReconcilePend
 import type { AdjustmentLease, IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
 import type { AuditService } from './AuditService';
 import type { IInventoryAdjustmentService } from './IInventoryService';
+import type { OpeningOverlapService } from './OpeningOverlapService';
 import type { IPhysicalStockAdjustmentSync } from './PhysicalStockSync';
 import type { PostingService } from './PostingService';
 import type { ReconcilePendingService } from './ReconcilePendingService';
@@ -114,11 +117,12 @@ export class StockAdjustmentService {
     private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved' | 'resolvePending'>,
     private readonly pendingService: Pick<ReconcilePendingService, 'rescan'>,
     private readonly postingRepo: Pick<IPostingRepository, 'sumLiveBalanceBySource'>,
-    private readonly journalEntryRepo: Pick<IJournalEntryRepository, 'findBySource'>,
+    private readonly journalEntryRepo: Pick<IJournalEntryRepository, 'findAccountEffectBySource' | 'findBySource'>,
     private readonly inventoryService: IInventoryAdjustmentService,
     private readonly origin: StockOriginReader,
     private readonly physicalSync: IPhysicalStockAdjustmentSync,
     private readonly postingService: Pick<PostingService, 'assertOnDemandAccountsFree' | 'assertPeriodOpenFor' | 'ensureOnDemandAccounts' | 'postEntry' | 'reverseEntry'>,
+    private readonly openingOverlap: Pick<OpeningOverlapService, 'settleOne'>,
     private readonly auditService: Pick<AuditService, 'append'>,
     private readonly policy: IAccountingPolicy,
   ) {}
@@ -177,13 +181,19 @@ export class StockAdjustmentService {
   }
 
   /**
-   * Runs the steps an intent (`APPLYING` or `REVERSING`) still has: the "try again" of EV-12, also what the reconcile calls. Finished:
-   * returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. `date` moves the entry still to be posted to an open month, together with
-   * the possession: refused, neither happens.
+   * Runs the steps an intent (`APPLYING` or `REVERSING`) still has: the "try again" of EV-12, also what the reconcile calls. Held by
+   * somebody else: 409 `ADJUSTMENT_BUSY`. `date` moves the entry still to be posted to an open month, together with the possession:
+   * refused, neither happens. Applied: tries again the entry the opening-balance guard could not post (EV-16), on `date` if there is
+   * one; with nothing stopped, and once reversed, returns it as it is.
    */
   async resume(scope: AccountingScope, id: string, { date }: Pick<RetryStockAdjustmentInput, 'date'> = {}): Promise<StockAdjustmentResponse> {
     this.assertCanManage(scope);
-    if (date && this.isIntent(await this.get(scope, id))) await this.postingService.assertPeriodOpenFor(scope, date);
+    const before = await this.get(scope, id);
+    if (before.status === 'APPLIED') {
+      await this.openingOverlap.settleOne(scope, id, date);
+      return this.toResponse(await this.get(scope, id));
+    }
+    if (date && this.isIntent(before)) await this.postingService.assertPeriodOpenFor(scope, date);
     const lease = this.newLease();
     const won = await this.adjustmentRepo.runTransaction(async (tx) => {
       const claimed = await this.adjustmentRepo.claimLease(scope, id, lease, tx);
@@ -282,7 +292,10 @@ export class StockAdjustmentService {
         : await this.adjustmentRepo.markApplied(scope, id, owner, entryId, tx);
       if (!closed) throw new AdjustmentBusyError();
       await this.pendingRepo.resolvePending(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id, tx);
-      if (adjustment.status === 'REVERSING') return;
+      if (adjustment.status === 'REVERSING') {
+        await this.pendingRepo.resolvePending(scope, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE, id, tx);
+        return;
+      }
       await this.audit(scope, tx, 'inventory.adjustment_applied', adjustment, {
         occurredOn: adjustment.occurredOn,
         coveredCents: String(adjustment.coveredCents),
@@ -340,26 +353,31 @@ export class StockAdjustmentService {
   /**
    * The entry is found by its source, not by `entryId`: a load that stopped between the ledger and the close has one and does not
    * know it. No entry (covered by the opening balance, or stopped before the ledger): nothing to reverse. `reverseEntry` is
-   * idempotent. The typed reason goes to the entry (ITG 2000, item 32) and stays out of the audit trail.
+   * idempotent. The typed reason goes to the entry (ITG 2000, item 32) and stays out of the audit trail. The entries of the
+   * opening-balance guard go first: the day of the reversal can still change while the entry of the adjustment stands.
    */
   private async ledgerReversalStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<string | null> {
     const { id, unitId, reversalReason } = adjustment;
-    const entry = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id);
-    if (!entry) return null;
     const auditReason = `Estorno do ajuste de estoque ${id}`;
-    const { reversal } = await this.postingService.reverseEntry(
-      scope,
-      {
-        automaticWriter: true,
-        unitId,
-        lancamentoId: entry.id,
-        reversalPostingDate: this.reversalDateOf(adjustment),
-        reason: reversalReason ?? auditReason,
-        auditReason,
-      },
-      { guardInTx: (tx) => this.renewLease(scope, id, owner, tx) },
-    );
-    return reversal.id;
+    const reverse = async (lancamentoId: string): Promise<string> => {
+      const { reversal } = await this.postingService.reverseEntry(
+        scope,
+        {
+          automaticWriter: true,
+          unitId,
+          lancamentoId,
+          reversalPostingDate: this.reversalDateOf(adjustment),
+          reason: reversalReason ?? auditReason,
+          auditReason,
+        },
+        { guardInTx: (tx) => this.renewLease(scope, id, owner, tx) },
+      );
+      return reversal.id;
+    };
+    const guards = await this.journalEntryRepo.findAccountEffectBySource(scope, OPENING_GUARD_SOURCE_TYPES, ESTOQUES_CODE);
+    for (const guard of guardEntriesToUndo(guards, id)) await reverse(guard.id);
+    const entry = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id);
+    return entry && reverse(entry.id);
   }
 
   private newLease(): AdjustmentLease {
