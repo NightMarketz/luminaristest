@@ -28,7 +28,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from './AuditService';
-import type { ImportKind, ValidatedRow } from '../models/DataExchange.model';
+import { OPENING_BALANCE_IMPORT_SOURCE_TYPE, type ImportKind, type ValidatedRow } from '../models/DataExchange.model';
 import { validateImport, ImportHeaderError, type AccountLike } from './dataExchangeValidators';
 import {
   toJobResponse,
@@ -305,7 +305,7 @@ export class DataExchangeImportService {
         unitId: scope.unitId,
         date: first.postingDate,
         description: 'Saldos iniciais (importação)',
-        sourceType: 'ACCOUNTING_OPENING_BALANCE_IMPORT',
+        sourceType: OPENING_BALANCE_IMPORT_SOURCE_TYPE,
         extemporaneousReason: first.extemporaneousReason,
         // Deterministic on file content (one opening-balance entry per file), mirroring
         // journalSourceId — re-upload of identical bytes dedups on the @@unique.

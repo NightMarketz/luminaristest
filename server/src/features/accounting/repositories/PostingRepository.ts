@@ -129,6 +129,23 @@ export class PostingRepository implements IPostingRepository {
     return centsFromDb(result._sum.creditCents ?? 0n);
   }
 
+  public async sumLiveBalanceBySource(
+    scope: AccountingScope,
+    accountCode: string,
+    sourceType: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<number> {
+    const { _sum } = await (tx ?? prisma).posting.aggregate({
+      where: {
+        ...accountingScopeWhere(scope),
+        account: { code: accountCode },
+        entry: { sourceType, status: { in: ['Posted', 'Reconciled'] } },
+      },
+      _sum: { debitCents: true, creditCents: true },
+    });
+    return centsFromDb((_sum.debitCents ?? 0n) - (_sum.creditCents ?? 0n));
+  }
+
   public async groupByAccountAndDimension(
     scope: AccountingScope,
     statuses: string[],
