@@ -1,7 +1,15 @@
 # BE-INCR-E1-DEVOLUCAO-PACOTE — o que sobrou do E-1 depois do #849 (BRIEF)
 
-> **Questionário de decisão (Parte A) e BRIEF da correção (Parte B).** Sessão de planejamento: não traz código nem
-> `executa`, e nenhum fork se auto-ratifica. Todos os forks estão **RATIFICAÇÃO PENDENTE**.
+> **Estado em 22/12/2026: os 9 forks deste questionário estão RATIFICADOS.** F-E1D-1 em 28/11
+> ([nota](../plano/decisoes/D-2026-11-28-F-E1D-1-DEVOLUCAO-PACOTE.md)); F-E1D-2 a 9 em 22/12, na opção recomendada de
+> cada um ([nota](../plano/decisoes/D-2026-12-22-F-E1D-2-A-9-DEVOLUCAO.md)). Onde o texto abaixo diz "RATIFICAÇÃO
+> PENDENTE", leia "ratificado, opção (a)".
+>
+> **Este arquivo é o questionário de 22/10 e o registro do §B8; não é mais o BRIEF que se executa.** Os caminhos de
+> arquivo do §B1 são os de outubro. A parte de **produto** (F-E1D-2, 8 e 9: estoque e custo) tem BRIEF novo e completo
+> em [`BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md`](BE-INCR-E1-DEVOLUCAO-PRODUTO-brief.md). A parte de **pacote**
+> (F-E1D-1, 3, 4, 5, 6 e 7) ganha BRIEF próprio, em outro PR, depois que o fork novo F-E1D-11 for decidido
+> (o F-E1D-10 foi ratificado em 22/12: o saldo volta ao pacote; nó [`E1-DEVOLUCAO`](../plano/nos/E1-DEVOLUCAO.md)). Até lá, nada de pacote muda no código.
 
 ## 0. Cabeçalho
 
