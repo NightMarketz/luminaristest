@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { loadFinalizedSales } from '../../components/NfePanel';
 import { loadServiceOptions } from '../loadServiceOptions';
+import { loadProductOptions } from '../loadProductOptions';
 
 vi.mock('../../../../lib/services/dynamic-table.service', () => ({
   DynamicTableService: { getTables: vi.fn(), getTableData: vi.fn() },
@@ -68,6 +69,27 @@ describe('loadServiceOptions — L-20261203-131901-acad', () => {
       { id: 'b', name: 'Barba' },
       { id: 'sem-nome', name: 'sem-nome' },
       { id: 'a', name: 'Corte' },
+    ]);
+  });
+});
+
+describe('loadProductOptions — L-20261222-123505-bec8', () => {
+  it('devolve os 201 produtos', async () => {
+    serveRows('products', many(201, { name: 'Shampoo' }));
+    expect(await loadProductOptions()).toHaveLength(201);
+  });
+
+  it('erro na 2ª página rejeita, sem lista parcial', async () => {
+    serveRows('products', many(201, { name: 'Shampoo' }), 2);
+    await expect(loadProductOptions()).rejects.toThrow('página 2');
+  });
+
+  it('com 3 produtos mantém a ordem e o rótulo (cai no id sem nome)', async () => {
+    serveRows('products', [{ id: 'b', data: { name: 'Pente' } }, { id: 'sem-nome', data: {} }, { id: 'a', data: { name: 'Shampoo' } }]);
+    expect(await loadProductOptions()).toEqual([
+      { id: 'b', name: 'Pente' },
+      { id: 'sem-nome', name: 'sem-nome' },
+      { id: 'a', name: 'Shampoo' },
     ]);
   });
 });
