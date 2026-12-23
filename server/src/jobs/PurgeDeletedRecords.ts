@@ -17,12 +17,14 @@
  *   - InterviewSession — janela própria de 7 dias, e também a sessão EXPIRADA (`expiresAt`), não só a apagada
  *     (BE-INCR-INTERVIEW-SESSION item 9, F-W4-5 b: minimização LGPD — o `state` guarda texto livre do negócio).
  *
- * Fora da allowlist (model sem `deletedAt`, BE-INCR-RECUPERAR-SENHA): AuthThrottle, janela começada há mais de 24 h.
+ * Fora da allowlist (model sem `deletedAt`, BE-INCR-RECUPERAR-SENHA): AuthThrottle, janela começada há mais de 24 h, e
+ * PasswordResetToken, vencido há mais de 24 h.
  */
 
 import prisma from '../lib/prisma';
 import { logger } from '../lib/logger';
 import * as storage from '../lib/attachmentStorage';
+import { PasswordResetTokenRepository } from '../features/users/repositories/PasswordResetTokenRepository';
 import { AuthThrottleRepository } from '../features/users/repositories/AuthThrottleRepository';
 import { AUTH_THROTTLE_RETENTION_MS } from '../features/users/services/AuthThrottleService';
 import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
@@ -115,6 +117,9 @@ const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 /** F-W4-5 b (dono, questionário, 2026-10-16): sessão da entrevista expirada ou apagada some em 7 dias. */
 export const INTERVIEW_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Link de troca de senha vencido há mais que isto é apagado (BE-INCR-RECUPERAR-SENHA item 24). */
+const RESET_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 const JOB = 'PurgeDeletedRecords';
 
 export interface PurgeDeps {
@@ -186,5 +191,10 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
   await step('AuthThrottle', async () => {
     const purged = await new AuthThrottleRepository().deleteBefore(new Date(Date.now() - AUTH_THROTTLE_RETENTION_MS));
     logger.info(`[PurgeJob] AuthThrottle: purged ${purged} window(s)`);
+  });
+
+  await step('PasswordResetToken', async () => {
+    const purged = await new PasswordResetTokenRepository().deleteExpired(new Date(Date.now() - RESET_TOKEN_RETENTION_MS));
+    logger.info(`[PurgeJob] PasswordResetToken: purged ${purged} expired link(s)`);
   });
 }

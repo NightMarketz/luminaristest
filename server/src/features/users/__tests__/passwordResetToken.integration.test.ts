@@ -1,10 +1,12 @@
 /**
- * BE-INCR-RECUPERAR-SENHA itens 17 e 24: link de troca de senha e marca da conta. SQLite real.
+ * BE-INCR-RECUPERAR-SENHA itens 17 e 24: link de troca de senha, marca da conta, trilha e purga. SQLite real.
  */
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { accountMark, digest } from '@/lib/authDigest';
+import { PAYLOAD_ALLOWLIST } from '@/features/accounting/domain/audit/auditCanonical';
+import { purgeOldDeletedRecords } from '@/jobs/PurgeDeletedRecords';
 import { PasswordResetTokenRepository } from '../repositories/PasswordResetTokenRepository';
 
 const repo = () => new PasswordResetTokenRepository();
@@ -142,5 +144,24 @@ describe('marca da conta', () => {
   it('não confunde onde a senha acaba e o e-mail começa; cada rótulo dá um resumo diferente', () => {
     expect(accountMark('ab', 'c@x.com')).not.toBe(accountMark('a', 'bc@x.com'));
     expect(digest('pwd:ip', '1.2.3.4')).not.toBe(digest('pwd:id', '1.2.3.4'));
+  });
+});
+
+describe('trilha e purga', () => {
+  it('os dois eventos só deixam passar userId e origin', () => {
+    expect(PAYLOAD_ALLOWLIST['password.reset_requested']).toEqual(['userId', 'origin']);
+    expect(PAYLOAD_ALLOWLIST['password.reset_completed']).toEqual(['userId', 'origin']);
+  });
+
+  it('a purga apaga o link vencido há mais de 24 h e deixa o mais novo', async () => {
+    const user = await newUser();
+    const hours = (n: number) => new Date(Date.now() - n * 3_600_000);
+    await issue(user.id, newSecret(), hours(25));
+    await issue(user.id, newSecret(), hours(23));
+
+    await purgeOldDeletedRecords({ alert: () => {} });
+
+    await expect(prisma.passwordResetToken.count()).resolves.toBe(1);
+    await expect(prisma.passwordResetToken.findFirstOrThrow({ where: { expiresAt: { lt: hours(24) } } })).rejects.toThrow();
   });
 });
