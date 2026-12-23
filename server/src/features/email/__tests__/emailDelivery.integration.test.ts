@@ -131,3 +131,79 @@ describe('enqueue (item 5)', () => {
     expect(await prisma.emailMessage.count()).toBe(0);
   });
 });
+
+describe('assumir o envio (item 7)', () => {
+  const repo = new EmailMessageRepository();
+  const NOW = new Date('2026-12-23T12:00:00.000Z');
+  const DAY = 24 * 60 * 60 * 1000;
+  const quota = { since: new Date(NOW.getTime() - DAY), platformCap: 40, resetCap: 30 };
+
+  /** Linhas já assumidas, escritas pelo cliente Prisma: o SQL do teto precisa ler o mesmo formato de data. */
+  async function claimedRows(n: number, purpose: string, claimedAt = new Date(NOW.getTime() - 60_000)) {
+    await prisma.emailMessage.createMany({
+      data: Array.from({ length: n }, () => ({
+        userId: 'owner-x', sender: 'PLATFORM', purpose, idempotencyKey: `seed:${++seq}`, recipients: '[]',
+        templateKey: 'x', locale: 'pt', status: 'SENT', claimedAt,
+      })),
+    });
+  }
+  async function queued(purpose: string): Promise<string> {
+    const created = await repo.create({
+      userId: 'owner-1', sender: 'PLATFORM', purpose, idempotencyKey: `q:${++seq}`, recipients: '[]',
+      templateKey: 'x', locale: 'pt', transient: false, body: null, contactRefKind: null, contactRefId: null,
+      requestedBy: 'SYSTEM',
+    });
+    return created!.id;
+  }
+
+  it('QUEUED vira SENDING com claimedAt e uma tentativa; a segunda vez não muda nada', async () => {
+    const id = await queued('PASSWORD_CHANGED_NOTICE');
+    expect(await repo.claim(id, NOW, quota)).toBe(true);
+    expect(await row(id)).toMatchObject({ status: 'SENDING', claimedAt: NOW, attempts: 1 });
+    expect(await repo.claim(id, NOW, quota)).toBe(false);
+    expect((await row(id)).attempts).toBe(1);
+  });
+
+  it('dois ao mesmo tempo sobre a mesma linha: um assume', async () => {
+    const id = await queued('PASSWORD_CHANGED_NOTICE');
+    const claims = await Promise.all(Array.from({ length: 6 }, () => repo.claim(id, NOW, quota)));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('30 links em 24 h: o 31º não é assumido; o aviso ainda é; a 41ª de qualquer tipo não', async () => {
+    await claimedRows(30, 'PASSWORD_RESET');
+    expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(false);
+    expect(await repo.claim(await queued('PASSWORD_CHANGED_NOTICE'), NOW, quota)).toBe(true);
+    await claimedRows(9, 'RECOVERY_PHONE_NOTICE');
+    expect(await repo.claim(await queued('PASSWORD_CHANGED_NOTICE'), NOW, quota)).toBe(false);
+    expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(false);
+  });
+
+  it('a janela é móvel: o que foi assumido há mais de 24 h não conta', async () => {
+    await claimedRows(40, 'PASSWORD_RESET', new Date(NOW.getTime() - DAY - 1000));
+    expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(true);
+  });
+
+  it('teto por concorrência: com 39 assumidas, 8 linhas diferentes ao mesmo tempo deixam passar 1', async () => {
+    await claimedRows(39, 'PASSWORD_CHANGED_NOTICE');
+    const ids = await Promise.all(Array.from({ length: 8 }, () => queued('PASSWORD_CHANGED_NOTICE')));
+    const claims = await Promise.all(ids.map((id) => repo.claim(id, NOW, quota)));
+    expect(claims.filter(Boolean)).toHaveLength(1);
+  });
+
+  it('nova tentativa da mesma mensagem não gasta vaga a mais', async () => {
+    await claimedRows(39, 'PASSWORD_CHANGED_NOTICE');
+    const id = await queued('PASSWORD_CHANGED_NOTICE');
+    expect(await repo.claim(id, NOW, quota)).toBe(true);
+    await prisma.emailMessage.update({ where: { id }, data: { status: 'QUEUED' } });
+    expect(await repo.claim(id, NOW, quota)).toBe(true);
+  });
+
+  it('failIfQueued só mexe em linha QUEUED e apaga o corpo', async () => {
+    const id = await queued('PASSWORD_RESET');
+    await prisma.emailMessage.update({ where: { id }, data: { body: '{}' } });
+    expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(true);
+    expect(await row(id)).toMatchObject({ status: 'FAILED', failureType: 'platform_quota_instance', body: null });
+    expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(false);
+  });
+});
