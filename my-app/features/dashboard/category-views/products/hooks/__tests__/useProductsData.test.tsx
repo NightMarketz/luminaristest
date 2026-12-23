@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   schemas: {} as Record<string, unknown>,
   refetch: vi.fn(),
   deleteRecord: vi.fn(),
+  updateRecord: vi.fn(),
 }));
 
 vi.mock('@/features/dashboard/components/shared/dynamic-tables.client', () => ({
@@ -20,7 +21,7 @@ vi.mock('@/features/dashboard/shared/hooks/useTableRelationLookups', () => ({
   useTableRelationLookups: () => ({ relationLookups: {}, isLoadingRelations: false }),
 }));
 vi.mock('@/lib/services/dynamic-table.service', () => ({
-  DynamicTableService: { deleteRecord: mocks.deleteRecord },
+  DynamicTableService: { deleteRecord: mocks.deleteRecord, updateRecord: mocks.updateRecord },
 }));
 
 const table = (id: string, name: string, category = '', internalName = '') =>
@@ -64,7 +65,16 @@ describe('useProductsData', () => {
   it('excluir apaga o produto e recarrega', async () => {
     const { result } = renderHook(() => useProductsData(tables));
     await act(() => result.current.deleteProduct({ id: 'p1', data: {} }));
-    expect(mocks.deleteRecord).toHaveBeenCalledWith('t-p', 'p1');
+    expect(mocks.deleteRecord).toHaveBeenCalledWith('t-p', 'p1', { silent: true });
+    expect(mocks.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('inativar grava só isActive e recarrega; sem o campo na tabela, a ação não existe', async () => {
+    expect(renderHook(() => useProductsData(tables)).result.current.setProductActive).toBeUndefined();
+    mocks.schemas = { 't-p': { schema: { fields: [{ name: 'name' }, { name: 'isActive' }] } } };
+    const { result } = renderHook(() => useProductsData(tables));
+    await act(() => result.current.setProductActive!({ id: 'p1', data: {} }, false));
+    expect(mocks.updateRecord).toHaveBeenCalledWith('t-p', 'p1', { isActive: false });
     expect(mocks.refetch).toHaveBeenCalledTimes(1);
   });
 

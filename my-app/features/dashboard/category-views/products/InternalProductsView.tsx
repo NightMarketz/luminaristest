@@ -64,6 +64,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     hasInventory,
     hasUnits,
     deleteProduct,
+    setProductActive,
     productRelationLookups,
   } = useProductsData(tables);
 
@@ -73,6 +74,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     categoryFilter, setCategoryFilter,
     brandFilter, setBrandFilter,
     usageTypeFilter, setUsageTypeFilter,
+    statusFilter, setStatusFilter,
     sortConfig, setSortConfig,
     currentPage, setCurrentPage,
     paginatedProducts,
@@ -90,8 +92,9 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     if (categoryFilter) count++;
     if (brandFilter) count++;
     if (usageTypeFilter) count++;
+    if (statusFilter !== 'active') count++;
     return count;
-  }, [query, categoryFilter, brandFilter, usageTypeFilter]);
+  }, [query, categoryFilter, brandFilter, usageTypeFilter, statusFilter]);
 
   // --- Empty State ---
   if (!productTableId && !isLoading) {
@@ -151,6 +154,8 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
           setBrandFilter={setBrandFilter}
           usageTypeFilter={usageTypeFilter}
           setUsageTypeFilter={setUsageTypeFilter}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
           categories={categories}
           brands={brands}
           totalProducts={stats.total}
@@ -191,6 +196,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
                   onProductEdit={refetchProducts}
                   onInventoryEdit={refetchInventory}
                   onDeleteConfirm={deleteProduct}
+                  onSetActive={setProductActive}
                   activeSortConfig={sortConfig}
                   onSortChange={setSortConfig}
                   isWidgetMode={isWidgetMode}

@@ -39,6 +39,8 @@ interface RowActionsCellProps {
     /** undefined = sem botão de delete */
     onDeleteClick?: () => void;
     deleteTitle?: string;
+    /** Botões próprios da tabela, entre editar e apagar */
+    extraActions?: React.ReactNode;
 
     // ── Layout ────────────────────────────────────────────────
     isWidgetMode?: boolean;
@@ -60,6 +62,7 @@ export function RowActionsCell({
     tableInternalName,
     onDeleteClick,
     deleteTitle,
+    extraActions,
     isWidgetMode = false,
     stopPropagation = false,
     tdClassName = '',
@@ -87,6 +90,7 @@ export function RowActionsCell({
                     tableInternalName={tableInternalName}
                     className="text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30"
                 />
+                {extraActions}
                 {onDeleteClick && (
                     <button
                         onClick={(e) => {
