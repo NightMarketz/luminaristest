@@ -5,7 +5,7 @@ import { useLatestRequest } from '@/lib/hooks/useLatestRequest';
 // Importação de persistência de chat removida
 
 /**
- * Props para o hook useChatInstance.
+ * Props para o hook useDocumentChatInstance.
  */
 interface UseChatInstanceProps {
   /** ID da instância do widget atual à qual este chat está associado. */
@@ -19,7 +19,7 @@ interface UseChatInstanceProps {
 }
 
 /**
- * Valores retornados pelo hook useChatInstance.
+ * Valores retornados pelo hook useDocumentChatInstance.
  */
 interface UseChatInstanceReturn {
   /** ID da instância de chat atualmente carregada. Null se nenhuma estiver carregada ou durante o carregamento inicial. */
@@ -54,7 +54,7 @@ interface UseChatInstanceReturn {
  * - Lidar com a ativação e desativação de instâncias para evitar duplicatas.
  * - Manter o estado da instância (ID, título, mensagens, estado de carregamento, erros).
  */
-export function useChatInstance({
+export function useDocumentChatInstance({
   currentWidgetInstanceId,
   activeChatInstanceIdsRef,
   onInstanceActivatedRef,
@@ -104,7 +104,7 @@ export function useChatInstance({
     try {
       // Desativa a instância anterior gerenciada por ESTE hook para ESTE widget, se não era duplicata.
       if (previousChatIdForThisWidget && !wasDuplicateForThisWidget) {
-        // console.debug(`useChatInstance (${widgetIdToInitialize}): Deactivating previous instance ${previousChatIdForThisWidget}.`);
+        // console.debug(`useDocumentChatInstance (${widgetIdToInitialize}): Deactivating previous instance ${previousChatIdForThisWidget}.`);
         onInstanceDeactivatedRef.current?.(previousChatIdForThisWidget);
       }
 
@@ -113,7 +113,7 @@ export function useChatInstance({
       const instance = await ChatService.getOrCreateInstance<ChatInstance>({ widgetInstanceId: widgetIdToInitialize, type: 'DOCUMENT' });
       if (!isCurrent()) return; // Resposta atrasada de uma conversa que já não é a pedida: descarta.
       newChatInstanceId = instance.id;
-      // console.debug(`useChatInstance (${widgetIdToInitialize}): Obtained instance ID ${newChatInstanceId}.`);
+      // console.debug(`useDocumentChatInstance (${widgetIdToInitialize}): Obtained instance ID ${newChatInstanceId}.`);
 
       // Verifica se a instância recém-obtida já está ativa em outro lugar.
       // Log das instâncias ativas para diagnóstico
@@ -136,7 +136,7 @@ export function useChatInstance({
         internalPreviousChatIdRef.current = newChatInstanceId;
         internalWasPreviouslyDuplicateRef.current = true;
       } else if (newChatInstanceId) { // Procede se newChatInstanceId não for nulo e não for duplicata
-        // console.debug(`useChatInstance (${widgetIdToInitialize}): Instance ${newChatInstanceId} is NOT a duplicate. Activating.`);
+        // console.debug(`useDocumentChatInstance (${widgetIdToInitialize}): Instance ${newChatInstanceId} is NOT a duplicate. Activating.`);
         setIsDuplicateInstance(false);
         internalWasPreviouslyDuplicateRef.current = false;
         internalPreviousChatIdRef.current = newChatInstanceId;
@@ -194,7 +194,7 @@ export function useChatInstance({
       }
     } catch (err: unknown) {
       if (!isCurrent()) return;
-      // console.error(`useChatInstance (${widgetIdToInitialize}): Error during chat initialization:`, err);
+      // console.error(`useDocumentChatInstance (${widgetIdToInitialize}): Error during chat initialization:`, err);
       setErrorInstance(err instanceof Error ? err.message : 'Falha ao inicializar o chat.');
       setMessages([{ role: 'assistant', content: `Erro: ${err instanceof Error ? err.message : 'Falha ao inicializar o chat.'}` }]);
       if (newChatInstanceId) internalPreviousChatIdRef.current = newChatInstanceId;

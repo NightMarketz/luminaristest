@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useCallback, useRef, useEffect } from 'react';
-import { useChatInstance } from '../hooks/useChatInstance';
-import { useChatMessages } from '../hooks/useChatMessages';
+import { useDocumentChatInstance } from '../hooks/useDocumentChatInstance';
+import { useDocumentChatMessages } from '../hooks/useDocumentChatMessages';
 import { useChatInput } from '../hooks/useChatInput';
 import { useChatInstances } from '../../shared/hooks/useChatInstances';
 import { useProposalToConfirm } from '../../shared/hooks/useProposalToConfirm';
@@ -68,7 +68,7 @@ function DocumentChatWidget({
     isDuplicateInstance,
     initializeChat,
     resetChat,
-  } = useChatInstance({
+  } = useDocumentChatInstance({
     currentWidgetInstanceId: widgetInstanceId,
     activeChatInstanceIdsRef,
     onInstanceActivatedRef,
@@ -111,7 +111,7 @@ function DocumentChatWidget({
     isSendingMessage,
     sendMessageError,
     messagesEndRef,
-  } = useChatMessages({
+  } = useDocumentChatMessages({
     chatInstanceId,
     isInstanceLoading,
     messages,

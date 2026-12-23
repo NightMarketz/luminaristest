@@ -1,0 +1,226 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "Lei nº 12.592 de 18/01/2012",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "url_final": "https://github.com/ctresb/leis/blob/a31cf3cd12073c7b195933a53e733b85c00cfe02/federal/leis-ordinarias/2012/lei-12592-2012-01-18.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2012-01-18;12592",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "a31cf3cd12073c7b195933a53e733b85c00cfe02",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:00:39-03:00",
+      "sha256": "ae4c4aae44ba1bd08493c05fd82e366cdd2f3bf263b93383f93b1f936541fd00",
+      "arquivo": "docs/D01_lei-12592-2012-01-18.md",
+      "texto": "docs/D01_lei-12592-2012-01-18.txt",
+      "bytes": 7614,
+      "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba",
+      "captura": {
+        "anterior": {
+          "slug": "simples-6-02-6-03-fator-r",
+          "id": "D13",
+          "baixado_em": "2026-11-24T01:48:30-03:00",
+          "sha256_texto": "31185ae8508e1a64836cd8a4e6bee29072f2c9c6492fb7ae78ac0eb935c8f2ba"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Lei nº 6.404 de 15/12/1976",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/1976/lei-6404-1976-12-15.md",
+      "url_final": "https://github.com/ctresb/leis/blob/93b36bd206c427bbc1105b9d267654e75e7e6f56/federal/leis-ordinarias/1976/lei-6404-1976-12-15.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:1976-12-15;6404",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "93b36bd206c427bbc1105b9d267654e75e7e6f56",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:00:41-03:00",
+      "sha256": "5d16d68dae24463ba09ac3b4557d4a2b4b2004d0abee18d0783446f79e6fcb27",
+      "arquivo": "docs/D02_lei-6404-1976-12-15.md",
+      "texto": "docs/D02_lei-6404-1976-12-15.txt",
+      "bytes": 319134,
+      "sha256_texto": "4ca5fc34844f72f030dd687ca991d28f8a69558962ca1c1a42ca9b75a6382357",
+      "captura": {
+        "anterior": {
+          "slug": "triagem-contador-2026-10-30",
+          "id": "D12",
+          "baixado_em": "2026-10-30T02:25:51-03:00",
+          "sha256_texto": "4ca5fc34844f72f030dd687ca991d28f8a69558962ca1c1a42ca9b75a6382357"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Lei nº 10.406 de 10/01/2002",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "url_final": "https://github.com/ctresb/leis/blob/40fe0ecf521a6ae5e22077bcc927c90a9477d3a5/federal/leis-ordinarias/2002/lei-10406-2002-01-10.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei:2002-01-10;10406",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "40fe0ecf521a6ae5e22077bcc927c90a9477d3a5",
+      "alertas": [],
+      "baixado_em": "2026-12-22T12:00:43-03:00",
+      "sha256": "be0cd7d8a1eaacb21cb64f07086929db91f43ad3149b3c721cd33873d328c32c",
+      "arquivo": "docs/D03_lei-10406-2002-01-10.md",
+      "texto": "docs/D03_lei-10406-2002-01-10.txt",
+      "bytes": 678720,
+      "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47",
+      "captura": {
+        "anterior": {
+          "slug": "ecd-presumido-real-in2003",
+          "id": "D03",
+          "baixado_em": "2026-11-24T01:33:46-03:00",
+          "sha256_texto": "0e4b7cd2a2318cc8b363fc81c0eeb25e87d904d1d01439ed3c62c8718ccc8a47"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D04",
+      "titulo": "Lei Complementar nº 123 de 14/12/2006",
+      "url": "https://raw.githubusercontent.com/ctresb/leis/main/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "url_final": "https://github.com/ctresb/leis/blob/394a7e97c8604703a3ea6638df61ab1873cecc6e/federal/leis-complementares/2006/lcp-123-2006-12-14.md",
+      "orgao": "Acervo ctresb/leis (espelho de fonte oficial)",
+      "acervo": true,
+      "fonte_oficial": "https://normas.leg.br/?urn=urn:lex:br:federal:lei.complementar:2006-12-14;123",
+      "versao_texto": "compilada (texto vigente)",
+      "acervo_baixado_em": "2026-10-13",
+      "commit": "394a7e97c8604703a3ea6638df61ab1873cecc6e",
+      "alertas": [
+        "CORREÇÃO CONHECIDA: DESATUALIZADO quanto à LC 238/2026 (21/10/2026): o cabeçalho diz 'compilada (texto vigente)', mas o texto não traz as mudanças. MEI, receita bruta anual (art. 18-A, § 1º): o arquivo diz R$ 81 mil, que vale só até 31/12/2026; em 2027 o limite é R$ 110 mil (LC 238, art. 2º; início de atividade: R$ 9.166,67 por mês) e a partir de 01/01/2028, R$ 140 mil (§ 2º: R$ 11.666,67 por mês). Também alterados, com efeito desde 01/01/2027: art. 18-A, § 3º, V; art. 18-C (caput, § 2º e § 3º, I); art. 48, I e IV; art. 49, III. Texto oficial da LC 238 no complemento local: federal/leis-complementares/2026/lcp-238-2026-10-21.md (https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp238.htm). Outras alterações posteriores à cópia não foram conferidas."
+      ],
+      "baixado_em": "2026-12-22T12:00:44-03:00",
+      "sha256": "62ae5f126e5d6a0bf1e149614362aeca97730684067c128251c92cc1f732bdd9",
+      "arquivo": "docs/D04_lcp-123-2006-12-14.md",
+      "texto": "docs/D04_lcp-123-2006-12-14.txt",
+      "bytes": 255709,
+      "sha256_texto": "b88e53d46978e27b2d1087c98d45e295958791aae98a10e0b3a15ad08fe72adc",
+      "captura": {
+        "anterior": {
+          "slug": "simples-cgsn-196-brief",
+          "id": "D01",
+          "baixado_em": "2026-11-26T17:54:11-03:00",
+          "sha256_texto": "b88e53d46978e27b2d1087c98d45e295958791aae98a10e0b3a15ad08fe72adc"
+        },
+        "tipo": "IGUAL"
+      }
+    },
+    {
+      "id": "D05",
+      "titulo": "Instrução Normativa SRF nº 459, de 18 de outubro de 2004",
+      "url": "rfb:15365",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/15365/visao/multivigente",
+      "id_normativo": "rfb:15365",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:37:43-03:00",
+      "sha256": "507d6e1460d5b06b5b60e19cb4f6bbfae0aac79259b30f502b7dec63b27bd7a3",
+      "arquivo": "docs/D05_rfb-15365-multivigente.json",
+      "texto": "docs/D05_rfb-15365-multivigente.txt",
+      "bytes": 54328,
+      "sha256_texto": "0b2467ddacefdbd997ce9d294a9607afa115b33358c9f2e739ed0dd09c56bd79",
+      "anexos": [
+        {
+          "nome": "Anexo I.doc (versão substituída)",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19669"
+        },
+        {
+          "nome": "Anexo I.doc",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/15365/anexo/19672"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "2 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    },
+    {
+      "id": "D06",
+      "titulo": "Instrução Normativa RFB nº 2356, de 15 de dezembro de 2026",
+      "url": "rfb:155214",
+      "url_final": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/visao/multivigente",
+      "orgao": "Receita Federal - Sistema Normas (API)",
+      "fonte_oficial": "https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/155214/visao/multivigente",
+      "id_normativo": "rfb:155214",
+      "visao": "multivigente",
+      "baixado_em": "2026-12-22T14:37:59-03:00",
+      "sha256": "7c8213196b284bc4a0591122ec2c370eae1c7dd6292455e405cdcb808b2d1ae3",
+      "arquivo": "docs/D06_rfb-155214-multivigente.json",
+      "texto": "docs/D06_rfb-155214-multivigente.txt",
+      "bytes": 846338,
+      "sha256_texto": "ad647673458691ea9a922a183e5f0126d55aeb4fadf0e5e2cfbccadc18df7d3a",
+      "anexos": [
+        {
+          "nome": "Anexo I.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87777"
+        },
+        {
+          "nome": "Anexo II.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87778"
+        },
+        {
+          "nome": "Anexo III.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87779"
+        },
+        {
+          "nome": "Anexo IV.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87780"
+        },
+        {
+          "nome": "Anexo V.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87781"
+        },
+        {
+          "nome": "Anexo VI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87782"
+        },
+        {
+          "nome": "Anexo VII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87783"
+        },
+        {
+          "nome": "Anexo VIII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87784"
+        },
+        {
+          "nome": "Anexo IX.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87785"
+        },
+        {
+          "nome": "Anexo X.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87786"
+        },
+        {
+          "nome": "Anexo XI.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87787"
+        },
+        {
+          "nome": "Anexo XII.pdf",
+          "url": "https://normasinternet2.receita.fazenda.gov.br/api/consulta-externa/ato/155214/anexo/87788"
+        }
+      ],
+      "captura": {
+        "tipo": "PRIMEIRA"
+      },
+      "alertas": [
+        "12 anexos binários não baixados (o texto integral pode estar neles): as URLs estão no fim do texto e no campo 'anexos'; baixe com 'legal.py baixar' os que a pesquisa citar"
+      ]
+    }
+  ],
+  "buscas": [],
+  "slug": "pre-adr-dinheiro",
+  "pergunta": "Tesouraria, adquirente e alcada: (1) a cota-parte do profissional-parceiro e obrigacao de repasse do salao e fica fora da receita bruta? (2) adiantamento a fornecedor e ativo? (3) requisitos da compensacao entre dividas reciprocas",
+  "criado": "2026-12-22T12:00:28-03:00"
+}
