@@ -2103,7 +2103,7 @@ export class ApplicationFactory {
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
-      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact),
+      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
