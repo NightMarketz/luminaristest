@@ -23,6 +23,8 @@ import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext
 import type { IDynamicTable, IDynamicTableData, ISchemaField } from '../../../components/shared/dynamic-tables.client';
 import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { RelationCell } from '../../shared/components/RelationCell';
+import { InactiveBadge } from '../../shared/components/InactiveBadge';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 
 import { sortableThProps } from '../../shared/hooks/a11yProps';
 const STRUCTURAL = new Set(['productId', 'unitId', 'stock', 'reserved', 'salePrice']);
@@ -239,6 +241,7 @@ export function InventoryTable({
                             const sku = String(d.sku || '');
                             const category = String(d.category || '');
                             const pid = String(prod.id);
+                            const isActive = isActiveProduct(prod);
                             const productUnits = inventoryLookup[pid] || {};
                             const isExpanded = expandedProducts.has(pid);
 
@@ -273,6 +276,7 @@ export function InventoryTable({
                                                             <div role="button" tabIndex={0} className="flex flex-col cursor-pointer hover:underline decoration-blue-500/30 underline-offset-4" onClick={(e) => { e.stopPropagation(); onSelectProduct?.(prod); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSelectProduct?.(prod); } }}>
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight truncate max-w-[200px]">{name}</span>
+                                                                    {!isActive && <InactiveBadge />}
                                                                     {sku && <span className="text-[10px] font-mono font-bold text-gray-400 bg-gray-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded tracking-tighter">{sku}</span>}
                                                                 </div>
                                                                 {category && <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest mt-0.5">{category}</span>}
