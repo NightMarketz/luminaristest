@@ -93,6 +93,11 @@ export interface ObligationHandlerPort extends ObligationRecordPort {
   provisionEstimate?(scope: AccountingScope, occurrence: OccurrenceRef, preview: OccurrencePreview): Promise<void>;
   /** PR-2 item 17b — com o registro próprio feito, deixa a provisão no valor dele. Repetir não duplica. */
   settleProvision?(scope: AccountingScope, occurrence: OccurrenceRef): Promise<void>;
+  /**
+   * PR-2 item 17b — a obrigação deixou de existir com a estimada lançada: desfaz as do ano cujo período não está em `owed`
+   * (os que ainda têm a obrigação). Vale com a família desligada: só desfaz o que a rotina lançou. Repetir não duplica.
+   */
+  undoEstimates?(ownerUserId: string, fiscalYear: number, owed: readonly string[], scopeOf: (unitId: string) => AccountingScope): Promise<void>;
   /** Erro nomeado do serviço dono → pré-requisito; `null` = não é pré-requisito, e o erro sobe como falha da PJ. */
   toPrerequisite(error: unknown): Prerequisite | null;
 }

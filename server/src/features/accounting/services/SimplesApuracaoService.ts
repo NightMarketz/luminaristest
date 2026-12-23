@@ -14,6 +14,8 @@
  *              teste: simplesProvisaoEstimada.integration.test.ts › "a prévia mudou antes do DAS: a v1 é estornada e a v2 fica viva"
  *              o DAS chegou: competência aberta ⇒ estorna a estimada e lança a oficial; fechada ⇒ a estimada fica e só a
  *              diferença vai ao 1º período aberto ('simples.das.provision.adjust', sourceId=<id da apuração>)
+ *              o DAS não vem mais (a empresa saiu do Simples) ⇒ a rotina estorna a estimada, achada pelo razão
+ *              teste: simplesProvisaoEstimada.integration.test.ts › "saiu do Simples: a rotina estorna a estimada, mesmo desligada; de volta ao Simples, lança outra"
  *              teste: simplesProvisaoEstimada.integration.test.ts › "DAS com a competência aberta: a estimada é estornada e só a oficial fica viva"
  *              teste: simplesProvisaoEstimada.integration.test.ts › "DAS com a competência fechada: a estimada fica e a diferença, com sinal, vai ao 1º período aberto"
  *   commit 2 — subrazão: CAS provisaoEntryId `where null` (a oficial, o ajuste ou, sem diferença, a própria estimada)
@@ -380,7 +382,7 @@ export class SimplesApuracaoService {
     /** L-20261121-200757-976c: outra unidade da PJ com movimento na janela ⇒ 400, como o IRPJ (`TaxAssessmentService`). */
     private readonly postingRepo: Pick<IPostingRepository, 'unitIdsWithMovement'>,
     /** CICLO-FISCAL item 17b: as provisões que o razão já tem na competência, e o período que recebe a próxima. */
-    private readonly journalRepo: Pick<IJournalEntryRepository, 'findManyBySource' | 'findById'>,
+    private readonly journalRepo: Pick<IJournalEntryRepository, 'findManyBySource' | 'findLiveBySourceOfYear' | 'findById'>,
     private readonly periodRepo: Pick<IAccountingPeriodRepository, 'findByYearMonth' | 'findFirstOpenFrom'>,
   ) {}
 
@@ -1352,6 +1354,19 @@ export class SimplesApuracaoService {
     await this.acertarProvisao(scope, competencia);
   }
 
+  /**
+   * CICLO-FISCAL item 17b (dono, 23/12/2026) — o DAS que a estimada esperava não vem mais, porque a empresa saiu do Simples: a
+   * rotina estorna o que ela lançou. `esperadas` = as competências que ainda têm DAS a registrar. Com DAS registrado, a estimada
+   * é da provisão dele e fica. Acha pelo razão: a obrigação, a troca de regime já apagou.
+   */
+  async estornarEstimadasPeloSistema(ownerUserId: string, ano: number, esperadas: readonly string[], scopeOf: (unitId: string) => AccountingScope): Promise<void> {
+    for (const estimada of await this.journalRepo.findLiveBySourceOfYear(ownerUserId, SIMPLES_DAS_ESTIMATE_SOURCE_TYPE, ano)) {
+      const competencia = estimada.date.toISOString().slice(0, 7);
+      if (esperadas.includes(competencia) || (await this.repo.findUltimaConfirmadaDaPj(ownerUserId, competencia))) continue;
+      await this.estornar(scopeOf(estimada.unitId), [estimada], `${mesAno(competencia)} não tem mais DAS a registrar`);
+    }
+  }
+
   /** Leva a provisão ao valor do DAS vigente; outro DAS registrado no meio ⇒ de novo, pelo dele. Repetir não duplica. */
   private async acertarProvisao(scope: AccountingScope, competencia: string): Promise<void> {
     let acertado: string | null = null;
@@ -1411,7 +1426,7 @@ export class SimplesApuracaoService {
   }
 
   /** Cada um no próprio dia ou, se o período dele fechou, no 1º aberto; sem onde estornar um deles, não estorna nenhum. */
-  private async estornar(scope: AccountingScope, entries: readonly JournalEntryWithPostings[], reason: string): Promise<void> {
+  private async estornar(scope: AccountingScope, entries: readonly Pick<JournalEntryWithPostings, 'id' | 'date'>[], reason: string): Promise<void> {
     const dias: string[] = [];
     for (const e of entries) dias.push(await this.diaAberto(scope, e.date.toISOString().slice(0, 10)));
     for (const [i, e] of entries.entries()) {

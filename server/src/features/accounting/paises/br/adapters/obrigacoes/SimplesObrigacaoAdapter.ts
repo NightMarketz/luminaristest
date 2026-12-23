@@ -16,7 +16,7 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
   readonly toPrerequisite = preRequisitoDoErro;
 
   constructor(
-    private readonly service: Pick<SimplesApuracaoService, 'calcularPeloSistema' | 'provisionarEstimativaPeloSistema' | 'reconcileProvisaoPeloSistema'>,
+    private readonly service: Pick<SimplesApuracaoService, 'calcularPeloSistema' | 'provisionarEstimativaPeloSistema' | 'reconcileProvisaoPeloSistema' | 'estornarEstimadasPeloSistema'>,
     private readonly repo: Pick<ISimplesApuracaoRepository, 'findUltimaConfirmadaDaPj'>,
   ) {}
 
@@ -38,6 +38,10 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
   async settleProvision(scope: AccountingScope, { period }: OccurrenceRef): Promise<void> {
     const registrado = await this.repo.findUltimaConfirmadaDaPj(scope.ownerUserId, period);
     if (registrado) await this.service.reconcileProvisaoPeloSistema({ ...scope, unitId: registrado.unitId }, period);
+  }
+
+  undoEstimates(ownerUserId: string, fiscalYear: number, owed: readonly string[], scopeOf: (unitId: string) => AccountingScope): Promise<void> {
+    return this.service.estornarEstimadasPeloSistema(ownerUserId, fiscalYear, owed, scopeOf);
   }
 
   async preview(scope: AccountingScope, { period, dueDate }: OccurrenceRef): Promise<PreviewOutcome> {

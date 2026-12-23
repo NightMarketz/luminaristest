@@ -141,7 +141,10 @@ export class ComplianceCycleService {
       for (const fiscalYear of [year - 1, year]) {
         ok = (await this.attempt({ ownerUserId, fiscalYear }, async () => void years.push(await this.openYear(ownerUserId, fiscalYear, today, summary)))) && ok;
       }
-      for (const handler of this.deps.handlers) ok = (await this.runFamily(handler, ownerUserId, years, today, summary)) && ok;
+      for (const handler of this.deps.handlers) {
+        ok = (await this.undoEstimates(handler, ownerUserId, years)) && ok;
+        ok = (await this.runFamily(handler, ownerUserId, years, today, summary)) && ok;
+      }
       for (const port of this.deps.records) ok = (await this.runRecords(port, ownerUserId, years, today, summary)) && ok;
       if (!ok) summary.failures += 1;
     }
@@ -391,6 +394,17 @@ export class ComplianceCycleService {
           })) && ok;
         if (only && !redone) break;
       }
+    }
+    return ok;
+  }
+
+  /** Item 17b — depois de materializar: a estimada de uma obrigação que o calendário retirou. */
+  private async undoEstimates(handler: ObligationHandlerPort, ownerUserId: string, years: readonly FiscalYear[]): Promise<boolean> {
+    let ok = true;
+    if (!handler.undoEstimates) return ok;
+    for (const { fiscalYear, rows } of years.filter((y) => !y.idle)) {
+      const owed = rows.filter((r) => handler.obligations.includes(r.obligation)).map((r) => r.period);
+      ok = (await this.attempt({ ownerUserId, fiscalYear, family: handler.family }, () => handler.undoEstimates!(ownerUserId, fiscalYear, owed, (unitId) => platformScope(ownerUserId, unitId)))) && ok;
     }
     return ok;
   }

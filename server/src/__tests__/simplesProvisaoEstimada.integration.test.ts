@@ -262,6 +262,51 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
     }, 60_000);
   });
 
+  describe('a empresa saiu do Simples', () => {
+    // Só o razão é olhado aqui: as famílias do regime novo pedem um perfil que esta PJ não tem.
+    const regime = ({ id }: Pj, para: string, familias: string[] = ['SIMPLES']) =>
+      prisma.companyFiscalProfile.updateMany({ where: { userId: id, anoCalendario: 2026 }, data: { regime: para, complianceAutoConfirmFamilies: familias } });
+
+    it('saiu do Simples: a rotina estorna a estimada, mesmo desligada; de volta ao Simples, lança outra', async () => {
+      const pj = await comEstimada();
+      await regime(pj, 'PRESUMIDO', []);
+      await passar('2026-12-08');
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([[], {}]);
+      expect((await lancamentos(pj)).map((e) => e.createdById)).toEqual([ATOR_PLATAFORMA]);
+      const antes = (await foto(pj)).lancamentos;
+      await passar('2026-12-09');
+      expect((await foto(pj)).lancamentos).toEqual(antes);
+
+      await regime(pj, 'SIMPLES');
+      await passar('2026-12-10');
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['estimada v2 2026-11-30'], { [NOV]: CALCULADO }]);
+    }, 60_000);
+
+    it('com a competência fechada, o estorno vai ao 1º período aberto; a queda no meio se completa na passada seguinte', async () => {
+      const pj = await comEstimada();
+      await periodo(pj, NOV, 'SOFT_CLOSED');
+      await regime(pj, 'PRESUMIDO');
+      const reverseEntry = jest.spyOn(PostingService.prototype, 'reverseEntry').mockRejectedValueOnce(new Error('queda simulada'));
+      await passar('2026-12-08');
+      expect(reverseEntry).toHaveBeenCalledTimes(1);
+      expect(await vivos(pj)).toEqual(['estimada v1 2026-11-30']);
+      await passar('2026-12-09');
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([[], { [NOV]: CALCULADO, '2026-12': -CALCULADO }]);
+    }, 60_000);
+
+    it('com o DAS já registrado, a estimada e o ajuste ficam', async () => {
+      const pj = await comEstimada();
+      await periodo(pj, NOV, 'SOFT_CLOSED');
+      naData('2026-12-15T15:00:00.000Z');
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(false);
+      const antes = (await foto(pj)).lancamentos;
+      await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj.id, obligation: 'DAS', period: NOV }, data: { deletedAt: new Date() } });
+      await regime(pj, 'PRESUMIDO');
+      await passar('2026-12-16');
+      expect((await foto(pj)).lancamentos).toEqual(antes);
+    }, 60_000);
+  });
+
   describe('o DAS chegou', () => {
     it('DAS com a competência aberta: a estimada é estornada e só a oficial fica viva; repetir o registro não escreve nada', async () => {
       const pj = await comEstimada();
