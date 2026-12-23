@@ -120,7 +120,7 @@ export class TaxAssessmentPeriodosService {
   /**
    * Item 6 (F-P2 a): competências do ano para SIMPLES e MEI — o MEI é apurado pelo X14 (SIMEI, BE-INCR-SIMPLES-NACIONAL
    * item 25, mesma `SimplesApuracao` com `regime = 'MEI'`), então não cai em `REGIME_MEI` (BRIEF item 6 / §4). Atividade
-   * pelo `inicioAtividadeEm` do perfil, como o X14 lê (competência anterior ao mês de início ⇒ fora). F-P4 (a) no DAS:
+   * pelo início e pelo encerramento do perfil, como em X7 e X8. F-P4 (a) no DAS:
    * `aPagarCents` = valor do DAS oficial registrado (o que a provisão do X14 lança).
    */
   private async familiaSimples(scope: AccountingScope, perfil: CompanyFiscalProfile, ano: number): Promise<FamiliaPeriodos> {

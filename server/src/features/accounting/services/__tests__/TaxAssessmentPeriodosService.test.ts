@@ -98,6 +98,10 @@ describe('TaxAssessmentPeriodosService', () => {
       expect(estados(anual, 'IRPJ').filter(([p, e]) => p !== 'A00' && e !== 'FORA_DA_ATIVIDADE').map(([p]) => Number(String(p).slice(1)))).toEqual(mesesEmAtividade(2026, ini, fim));
       const x8 = familia(await make({ perfil: perfil({ inicioAtividadeEm: ini, encerramentoAtividadeEm: fim }) }).svc.listar(scope, { unitId: 'u', anoCalendario: 2026 }), 'X8');
       expect(estados(x8, 'PIS').filter(([, e]) => e !== 'FORA_DA_ATIVIDADE').map(([p]) => Number(String(p).slice(1)))).toEqual(mesesEmAtividade(2026, ini, fim));
+      for (const regime of ['SIMPLES', 'MEI']) {
+        const das = familia(await make({ perfil: perfil({ regime, inicioAtividadeEm: ini, encerramentoAtividadeEm: fim }) }).svc.listar(scope, { unitId: 'u', anoCalendario: 2026 }), 'SIMPLES');
+        expect(estados(das, 'DAS').filter(([, e]) => e !== 'FORA_DA_ATIVIDADE').map(([p]) => Number(String(p).slice(5)))).toEqual(mesesEmAtividade(2026, ini, fim));
+      }
     }
   });
 

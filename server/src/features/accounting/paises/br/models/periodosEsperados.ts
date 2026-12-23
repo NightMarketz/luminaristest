@@ -67,10 +67,9 @@ export function periodosPisCofins(
   return { modalidade, periodos };
 }
 
-/** Simples e MEI: as 12 competências do ano; anterior ao mês de início ⇒ fora da atividade. */
+/** Simples e MEI: as 12 competências do ano, como no lucro: antes do mês de início ou depois do de encerramento ⇒ fora da atividade. */
 export function periodosSimples(perfil: PerfilPeriodos, ano: number): PeriodoDoAno[] | null {
   if (perfil.regime !== 'SIMPLES' && perfil.regime !== 'MEI') return null;
-  const inicio = perfil.inicioAtividadeEm ? perfil.inicioAtividadeEm.slice(0, 7) : null;
-  return Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`)
-    .map((periodo) => ({ periodo, ativo: !(inicio && periodo < inicio) }));
+  const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm);
+  return Array.from({ length: 12 }, (_, i) => ({ periodo: `${ano}-${String(i + 1).padStart(2, '0')}`, ativo: meses.includes(i + 1) }));
 }
