@@ -17,7 +17,7 @@ export interface EmailScope {
 
 export interface EmailDeliveryOptions {
   /** Falha que a equipe precisa ver. Recebe só o tipo e o id: nunca destinatário, assunto ou corpo. */
-  alert?: (failureType: MailFailureType, messageId: string) => void;
+  alert?: (failureType: MailFailureType, messageId: string, reason?: string) => void;
   now?: () => Date;
   /** Mensagens `PLATFORM` assumidas em 24 h móveis, e quantas delas o link de senha pode usar. */
   platformDailyCap?: number;
@@ -41,7 +41,7 @@ const ALERTED: ReadonlySet<MailFailureType> = new Set([
 ]);
 
 export class EmailDeliveryService {
-  private readonly alert: (failureType: MailFailureType, messageId: string) => void;
+  private readonly alert: (failureType: MailFailureType, messageId: string, reason?: string) => void;
   private readonly now: () => Date;
   private readonly platformDailyCap: number;
   private readonly resetDailyCap: number;
@@ -132,7 +132,7 @@ export class EmailDeliveryService {
     const outcome = this.outcomeOf(sent, message.transient, attempts, now);
     await this.messages.finish(messageId, outcome);
     if (!sent.ok && sent.kind === 'REFUSED' && ALERTED.has(sent.failureType)) {
-      this.alert(sent.failureType, messageId);
+      this.alert(sent.failureType, messageId, sent.reason);
     }
     return { messageId, status: outcome.status };
   }
