@@ -85,18 +85,17 @@ Baseline atual do my-app (23 entradas): `U2` 1 · `U3` 18 · `U7` 4. Sem mudanç
 |---|---|---|
 | Models no schema | 146 | **146** (151 em 22/12, `grep -c "^model " server/prisma/schema.prisma`) |
 | Models com escrita em produção | 138 | **138** |
-| Chamadas de escrita | — | 382 (368 em `repositories/`, 14 fora) |
+| Chamadas de escrita | — | 382 (368 em `repositories/`, 14 fora) em 24/11; **393 em 23/12** (380 em `repositories/`, 13 fora; medido em `origin/main` `3d249a42f`, mesma regex do §1.4) |
 | Model escrito por `repositories/` de mais de uma feature | 0 | **0** |
 | Acesso dinâmico ao delegate (`prisma[x]`) | — | 0 |
 | `$executeRaw*` que grava | 1 | 1 (`jobs/rekeyLegacyUnitCli.ts:413`); os outros 25 `$queryRaw*` são `SELECT`/`PRAGMA` (25 `$queryRaw*` em `server/src` fora de testes, em 22/12; tipo de cada uma não reconferido) |
 
-**Baseline nominal** (as 14 chamadas fora de `repositories/`, mais a de SQL cru):
+**Baseline nominal** (as 13 chamadas fora de `repositories/` medidas em 23/12, mais a de SQL cru; `JobWatermarkRepository` já está em `jobs/repositories/` e saiu desta lista):
 
 | Arquivo:linha | Model.operação | Tratamento proposto |
 |---|---|---|
 | `features/dynamicTables/services/DynamicTableService.ts:501` | `User.updateMany` | exceção nominal (já comentada no código; T0 do onboarding na tx do install) |
 | `features/onboarding/services/SystemProvisioningService.ts:226` | `CompanyFiscalProfile.upsert` | **falso positivo da regex**: o receptor é o serviço `this.companyFiscalProfile`, não o Prisma (lido). Decide a forma da regra (F-MBE-10) |
-| `jobs/JobWatermarkRepository.ts:20` | `JobWatermark.upsert` | some quando o arquivo for para `jobs/repositories/` (dono do model = `jobs`) |
 | `jobs/PurgeDeletedRecords.ts:136,144,151,156,175` | `DynamicTableData`, `InterviewSession`, `CrmReportDefinition`, `SavedTableView`, `CrmAttachment` `.deleteMany` | baseline; paga quando o job passar por `lib/factory` (J1) |
 | `jobs/migratePlano4NiveisCli.ts:103,115,127,188` | `Account.update` ×2, `Account.create`, `KitInstallation.update` | exceção nominal (CLI de migração única, F-MB-6) |
 | `jobs/seedAccountingFixtureCli.ts:240,414` | `User.create`, `FiscalProfile.upsert` | exceção nominal (F-MB-6) |
