@@ -22824,6 +22824,108 @@
         }
       }
     },
+    "/api/auth/password-reset/request": {
+      "post": {
+        "summary": "Ask for a password reset link by e-mail (public)",
+        "description": "Always answers 200 with the same body, whether the account exists or a limit was reached. The account is looked up and the e-mail sent after the response.\n",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "loginId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "loginId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254,
+                    "description": "Username or email address"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Request accepted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequestError"
+          },
+          "403": {
+            "description": "CSRF_ORIGIN_MISMATCH – Origin header from another address"
+          },
+          "429": {
+            "description": "Too many requests from this address"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/auth/password-reset/confirm": {
+      "post": {
+        "summary": "Set a new password with the secret of the e-mailed link (public)",
+        "description": "Does not open a session and ends the ones the account had.",
+        "tags": [
+          "Auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "newPassword"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 6
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "password_reset_invalid (link used",
+            "expired": null,
+            "replaced or unknown) or validation error": null
+          },
+          "403": {
+            "description": "CSRF_ORIGIN_MISMATCH – Origin header from another address"
+          },
+          "429": {
+            "description": "Too many requests from this address"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/api/auth/me": {
       "get": {
         "summary": "Get the currently authenticated user profile",
