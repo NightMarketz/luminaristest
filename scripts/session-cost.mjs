@@ -76,6 +76,8 @@ function readJsonl(file) {
 //   um bloco `## #<n> · <SHA> · rodada <k> · PASS|FAIL|BLOCKED` por PR, com os achados `- **A1** ·`, `- **P1** ·`, `- **M1** ·`.
 // - maestro-AAAA-MM-DD.md (resumo do dia): no LOTE VERMELHO, abaixo de cada `- #<n> · …`, um achado por linha
 //   `<A|P><k> · arquivo:linha · classe · <destino>` (`.claude/prompts/maestro.md`, LOTE VERMELHO).
+// A linha NOITE só é comparada com os blocos da noite: ficam de fora os que vêm depois do começo do dia no corpo
+// (linha `MEIO-DIA` ou `## Janela MEIO-DIA`) e os que se declaram do dia no título (L-20261208-210650-7e3e).
 // Destino fora da lista, ou vazio, conta como "sem destino" — nunca é adivinhado de prosa.
 export const DESTINOS = ['corrigido', 'estava errado', 'era intencional', 'não importava'];
 
@@ -85,9 +87,13 @@ export function parseRevisao(text) {
   const header = h ? { revisados: +h[1], PASS: +h[2], FAIL: +h[3], BLOCKED: +h[4] } : null;
   const blocks = [];
   let cur = null;
-  for (const l of lines) {
+  let meioDia = false;
+  let corpo = false; // linha `MEIO-DIA` colada na NOITE é resumo do topo e não marca onde o dia começa
+  for (const [i, l] of lines.entries()) {
+    if (i > 0 && l.trim() && !/^MEIO-DIA\s/.test(l)) corpo = true;
+    if ((corpo && /^MEIO-DIA\s/.test(l)) || /^## Janela (do )?MEIO-DIA/.test(l)) meioDia = true;
     const b = l.match(/^## #(\d+)\s*·\s*([0-9a-f]{7,40})\s*·\s*rodada\s+(\d)\s*·\s*(PASS|FAIL|BLOCKED)\b/);
-    if (b) { cur = { pr: +b[1], sha: b[2], rodada: +b[3], veredito: b[4], achados: { A: 0, P: 0, M: 0 } }; blocks.push(cur); continue; }
+    if (b) { cur = { pr: +b[1], sha: b[2], rodada: +b[3], veredito: b[4], dia: meioDia || /\(revisor de dia|fora da contagem da NOITE|execução MEIO-DIA/.test(l), achados: { A: 0, P: 0, M: 0 } }; blocks.push(cur); continue; }
     if (/^## /.test(l)) { cur = null; continue; }
     const a = cur && l.match(/^\s*-\s+\*\*([APM])\d+\*\*/);
     if (a) cur.achados[a[1]] += 1;
@@ -125,8 +131,9 @@ export function desfechos(files) {
         for (const k of Object.keys(achados)) achados[k] += b.achados[k];
       }
       if (!header) { avisos.push(`${f.name}: sem a linha NOITE no topo`); continue; }
-      const prs = new Set(blocks.map((b) => b.pr)).size;
-      const n = (v) => blocks.filter((b) => b.veredito === v).length;
+      const noite = blocks.filter((b) => !b.dia);
+      const prs = new Set(noite.map((b) => b.pr)).size;
+      const n = (v) => noite.filter((b) => b.veredito === v).length;
       if (prs !== header.revisados || n('PASS') !== header.PASS || n('FAIL') !== header.FAIL || n('BLOCKED') !== header.BLOCKED) {
         avisos.push(`${f.name}: a linha NOITE diz revisados ${header.revisados} · PASS ${header.PASS} · FAIL ${header.FAIL} · BLOCKED ${header.BLOCKED}; os blocos dão ${prs} · ${n('PASS')} · ${n('FAIL')} · ${n('BLOCKED')}`);
       }

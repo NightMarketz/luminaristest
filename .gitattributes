@@ -14,10 +14,7 @@ scripts/git-hooks/*.sh text eol=lf
 # XSD oficiais da EFD-Reinf: cópia byte a byte do zip da RFB (CRLF incluso) — sem normalização de fim de linha.
 server/src/lib/reinf/xsd/*.xsd -text
 
-# Artefatos GERADOS: conflito neles nunca se resolve à mão. O driver `regen` mantém o lado
-# atual sem conflito; depois do merge/rebase rode `scripts/regen-generated.sh` e comite.
-# O driver precisa ser registrado 1x por clone: `scripts/regen-generated.sh --setup`
-# (sem ele o git ignora o atributo e cai no merge de texto normal — degrada, não quebra).
-server/public/openapi.json                                         merge=regen
-server/src/features/*/dtos/__tests__/__dto-shapes__.json           merge=regen
-my-app/types/contracts/**/*.gen.ts                                 merge=regen
+# Artefatos GERADOS (server/public/openapi.json, __dto-shapes__.json, my-app/types/contracts/**/*.gen.ts) usam o merge
+# de texto normal do git: linhas diferentes se juntam e a mesma linha dá conflito. Conflito neles não se resolve à mão:
+# rode `scripts/regen-generated.sh` e comite. O antigo driver `merge=regen` mantinha um lado sem avisar
+# (L-20261124-225332-83f6) e não deve voltar; `scripts/regen-generated.test.mjs` cobre.
