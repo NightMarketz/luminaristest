@@ -1,6 +1,6 @@
 import { Prisma, type EmailMessage } from 'generated/prisma';
 import prisma from '../../../lib/prisma';
-import type { DeliveryOutcome, IEmailMessageRepository, NewEmailMessage, PlatformQuota } from './IEmailMessageRepository';
+import type { ClosedMessage, DeliveryOutcome, IEmailMessageRepository, NewEmailMessage, PlatformQuota } from './IEmailMessageRepository';
 
 /** Único lugar com `prisma.emailMessage.*` e com o SQL da tabela `email_messages`. */
 export class EmailMessageRepository implements IEmailMessageRepository {
@@ -63,15 +63,17 @@ export class EmailMessageRepository implements IEmailMessageRepository {
     });
   }
 
-  public async markStaleSendingUncertain(claimedBefore: Date): Promise<void> {
-    await prisma.emailMessage.updateMany({
+  public async markStaleSendingUncertain(claimedBefore: Date): Promise<ClosedMessage[]> {
+    return prisma.emailMessage.updateManyAndReturn({
+      select: { id: true, purpose: true },
       where: { status: 'SENDING', claimedAt: { lt: claimedBefore } },
       data: { status: 'UNCERTAIN', nextAttemptAt: null, body: null },
     });
   }
 
-  public async failLostTransient(createdBefore: Date): Promise<void> {
-    await prisma.emailMessage.updateMany({
+  public async failLostTransient(createdBefore: Date): Promise<ClosedMessage[]> {
+    return prisma.emailMessage.updateManyAndReturn({
+      select: { id: true, purpose: true },
       where: { status: 'QUEUED', transient: true, createdAt: { lt: createdBefore } },
       data: { status: 'FAILED', failureType: 'transient_lost' },
     });
