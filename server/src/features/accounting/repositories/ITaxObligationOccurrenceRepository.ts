@@ -48,6 +48,8 @@ export interface ITaxObligationOccurrenceRepository {
   reschedule(ownerUserId: string, row: OccurrenceRead, expected: ExpectedOccurrence, notice: string | null): Promise<void>;
   /** A obrigação deixou de ser esperada (o perfil mudou): soft-delete. */
   retire(ownerUserId: string, row: OccurrenceRead): Promise<void>;
+  /** Carimba `lastRunAt` nas linhas do ano: a rotina olhou o ano inteiro até `at`. Não muda estado nem versão. */
+  stampLooked(ownerUserId: string, fiscalYear: number, at: Date): Promise<void>;
   /** Atualiza os dados sem mudar de estado. */
   refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData, tx?: Prisma.TransactionClient): Promise<void>;
   /**

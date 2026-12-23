@@ -9,6 +9,8 @@ import type { PreviewOutcome } from '@/features/accounting/ports/ObligationHandl
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { FiscalProfileRepository } from '@/features/accounting/repositories/FiscalProfileRepository';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
+import { ComplianceFactRepository } from '../../repositories/ComplianceFactRepository';
+import { ATOR_PLATAFORMA } from '../TaxAssessmentRecalcService';
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { pushTestSchema, resetDb } from '@test/helpers/db';
 import { seedUser } from '@test/helpers/seed';
@@ -36,6 +38,7 @@ describe('ComplianceCycleService.process', () => {
     units: new FiscalProfileRepository(),
     unitRows: { findUnitRowState: async (_owner: string, unitId: string) => (apagadas.includes(unitId) ? 'deleted' : 'live') },
     pendings: new ReconcilePendingRepository(),
+    facts: new ComplianceFactRepository(),
     calendar: {
       countryPrerequisites: [],
       expectedOccurrences: async (_owner, ano) => (ano === 2026 ? expected : null),
@@ -141,6 +144,33 @@ describe('ComplianceCycleService.process', () => {
     apagadas = ['un-1', 'un-2', 'un-3'];
     await servico.process(HOJE);
     expect((await linhas())[0]).toMatchObject({ unitId: null, prerequisites: [{ code: 'UNIT_NOT_DEFINED' }] });
+  });
+
+  // L-20261223-210944-f80a: vencido o último prazo, o ano anterior só volta com fato novo de uma pessoa.
+  it('ano vencido: lançamento de pessoa o reabre uma vez; o da rotina não; sem fato novo nada é escrito', async () => {
+    await servico.process(HOJE);
+    const antes = new Date(Date.now() - 3_600_000);
+    await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj }, data: { lastRunAt: antes } });
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { updatedAt: new Date(antes.getTime() - 1000) } });
+    const lancar = (createdById: string) => prisma.journalEntry.create({ data: { userId: pj, unitId: 'un-1', date: new Date('2026-11-15T00:00:00.000Z'), description: 'fato', createdById } });
+
+    preview.mockClear();
+    await lancar(ATOR_PLATAFORMA);
+    let linhasAntes = await linhas();
+    await servico.process('2027-02-01');
+    expect(preview).not.toHaveBeenCalled();
+    expect(await linhas()).toEqual(linhasAntes);
+
+    await lancar(pj);
+    expect(await servico.process('2027-02-01')).toMatchObject({ failures: 0 });
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect((await linhas())[0].lastRunAt!.getTime()).toBeGreaterThan(antes.getTime());
+
+    preview.mockClear();
+    linhasAntes = await linhas();
+    await servico.process('2027-02-01');
+    expect(preview).not.toHaveBeenCalled();
+    expect(await linhas()).toEqual(linhasAntes);
   });
 
   it('unidade: duas sem apuração confirmada ⇒ UNIT_NOT_DEFINED; com uma confirmada, é ela, procurada no ano e no anterior', async () => {

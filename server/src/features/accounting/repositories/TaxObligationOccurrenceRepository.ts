@@ -69,6 +69,10 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
     await this.compareAndSet(asRead(ownerUserId, row), { deletedAt: new Date() });
   }
 
+  public async stampLooked(ownerUserId: string, fiscalYear: number, at: Date): Promise<void> {
+    await prisma.taxObligationOccurrence.updateMany({ where: { userId: ownerUserId, fiscalYear, deletedAt: null }, data: { lastRunAt: at } });
+  }
+
   public async refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData, tx?: Prisma.TransactionClient): Promise<void> {
     await this.compareAndSet(asRead(ownerUserId, row), toColumns(data), tx);
   }

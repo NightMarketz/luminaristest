@@ -80,6 +80,7 @@ import { PscProviderPolicy } from '../features/accounting/policies/PscProviderPo
 import { CollectionChargeRepository } from '../features/accounting/repositories/CollectionChargeRepository';
 import { TaxAssessmentRepository } from '../features/accounting/repositories/TaxAssessmentRepository';
 import { TaxObligationOccurrenceRepository } from '../features/accounting/repositories/TaxObligationOccurrenceRepository';
+import { ComplianceFactRepository } from '../features/accounting/repositories/ComplianceFactRepository';
 import { ConsumptionTaxAssessmentRepository } from '../features/accounting/repositories/ConsumptionTaxAssessmentRepository';
 import type { IConsumptionTaxAssessmentRepository } from '../features/accounting/repositories/IConsumptionTaxAssessmentRepository';
 import { MitExportRepository } from '../features/accounting/repositories/MitExportRepository';
@@ -2710,6 +2711,7 @@ export class ApplicationFactory {
         units: this.repositories.fiscalProfile,
         unitRows: this.repositories.dynamicTable,
         pendings: this.repositories.reconcilePending,
+        facts: new ComplianceFactRepository(),
         calendar: obligationCalendar,
         handlers: [
           new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport, taxAssessmentService),

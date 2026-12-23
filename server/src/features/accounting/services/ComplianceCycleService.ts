@@ -12,6 +12,7 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
 import type { UnitRowPort } from '../ports/OriginPorts';
 import type { ConfirmedAssessment, ObligationConfirmationPort, ObligationDeclarationPort, ObligationFilePort, ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
+import type { IComplianceFactRepository } from '../repositories/IComplianceFactRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
@@ -47,6 +48,7 @@ interface Deps {
   /** O perfil fiscal sobrevive à unidade apagada: quem diz se ela existe é o cadastro. */
   unitRows: Pick<UnitRowPort, 'findUnitRowState'>;
   pendings: Pick<IReconcilePendingRepository, 'countOpenSince'>;
+  facts: IComplianceFactRepository;
   calendar: ObligationCalendarPort;
   handlers: readonly ObligationHandlerPort[];
   /** Quem só sabe do registro próprio, sem prévia. */
@@ -63,8 +65,10 @@ interface FiscalYear {
   fiscalYear: number;
   rows: TaxObligationOccurrence[];
   hasProfile: boolean;
-  /** Já passou o último prazo: a rotina não mexe mais nele, mas a ordem entre períodos ainda o enxerga. */
+  /** Já passou o último prazo e nada novo apareceu: a rotina não mexe nele, mas a ordem entre períodos ainda o enxerga. */
   idle: boolean;
+  /** Ano vencido reaberto por fato novo: ao fim da passada se carimba que foi olhado. */
+  woken?: boolean;
   /** Família → dia em que foi ligada; quem não está aqui não se confirma sozinha. */
   enabledSince: Readonly<Record<string, string>>;
   cutoffOf: (period: string) => string;
@@ -145,6 +149,7 @@ export class ComplianceCycleService {
     const year = Number(today.slice(0, 4));
     for (const ownerUserId of await this.companies([year - 1, year])) {
       summary.companies += 1;
+      const lookedAt = new Date(); // antes de ler: fato gravado durante a passada é visto na seguinte
       const years: FiscalYear[] = [];
       let ok = true;
       for (const fiscalYear of [year - 1, year]) {
@@ -157,6 +162,8 @@ export class ComplianceCycleService {
       for (const port of this.deps.records) ok = (await this.runRecords(port, ownerUserId, years, today, summary)) && ok;
       const open = years.filter((y) => !y.idle);
       ok = (await this.files.run(ownerUserId, open.flatMap((y) => y.rows), new Set(open.filter((y) => y.hasProfile).map((y) => y.fiscalYear)), today, summary)) && ok;
+      // Só o que deu certo se carimba: com falha, a passada seguinte tenta de novo.
+      if (ok) for (const y of open.filter((o) => o.woken)) ok = (await this.attempt({ ownerUserId, fiscalYear: y.fiscalYear }, () => this.deps.repo.stampLooked(ownerUserId, y.fiscalYear, lookedAt))) && ok;
       if (!ok) summary.failures += 1;
     }
     return summary;
@@ -383,11 +390,19 @@ export class ComplianceCycleService {
   private async openYear(ownerUserId: string, fiscalYear: number, today: string, summary: ComplianceCycleSummary): Promise<FiscalYear> {
     const expected = await this.deps.calendar.expectedOccurrences(ownerUserId, fiscalYear);
     const year = await this.readYear(ownerUserId, fiscalYear);
-    // O ano anterior só interessa até o último prazo dele.
-    if (fiscalYear < Number(today.slice(0, 4)) && (expected ?? year.rows).every((o) => o.dueDate < today)) return { ...year, idle: true };
+    // Vencido o último prazo, o ano anterior só volta se uma pessoa gravou um fato dele depois da última olhada.
+    const over = fiscalYear < Number(today.slice(0, 4)) && (expected ?? year.rows).every((o) => o.dueDate < today);
+    if (over && !(await this.hasNewFacts(ownerUserId, fiscalYear, year.rows))) return { ...year, idle: true };
     const changes = expected ? await this.materialize(ownerUserId, fiscalYear, expected, year.rows) : 0;
     summary.materialized += changes;
-    return { ...year, hasProfile: expected !== null, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
+    return { ...year, woken: over, hasProfile: expected !== null, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
+  }
+
+  /** A olhada mais antiga entre as linhas do ano: o reprocessamento de uma só não esconde o fato das outras. */
+  private async hasNewFacts(ownerUserId: string, fiscalYear: number, rows: readonly TaxObligationOccurrence[]): Promise<boolean> {
+    if (rows.length === 0) return false;
+    const since = Math.min(...rows.map((r) => (r.lastRunAt ?? r.createdAt).getTime()));
+    return this.deps.facts.hasFactsSince(ownerUserId, fiscalYear, new Date(since), ATOR_PLATAFORMA);
   }
 
   private async readYear(ownerUserId: string, fiscalYear: number): Promise<FiscalYear> {
