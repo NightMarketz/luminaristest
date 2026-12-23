@@ -1,0 +1,132 @@
+import type { Prisma } from 'generated/prisma';
+import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
+import {
+  ACCOUNT_SECURITY_UNIT_ID,
+  MAX_PREVIOUS_PHONES,
+  PREVIOUS_PHONE_WINDOW_MS,
+  RECOVERY_PHONE_CHANGED,
+  RECOVERY_PHONE_SET,
+  RecoveryPhoneSchema,
+  type IRecoveryContact,
+} from '../models/RecoveryContact.model';
+import type { IRecoveryContactRepository } from '../repositories/IRecoveryContactRepository';
+
+type Tx = Prisma.TransactionClient;
+
+/** O que o serviço usa da trilha encadeada; a Factory injeta o `AuditService`. */
+export interface IRecoveryAuditPort {
+  append(
+    tx: Tx,
+    scope: AccountingScope,
+    input: { actorUserId: string; eventType: string; targetType: string; targetId: string; payload: Record<string, unknown> },
+  ): Promise<void>;
+}
+
+/**
+ * Telefone de recuperação da conta (BRIEF BE-INCR-SEGUNDO-FATOR-LOGIN, item 3b). Age só sobre a própria conta: quem
+ * confere senha ou código é o chamador, antes, na mesma transação — por isso `set` e `change` aceitam a `tx` dele e, com
+ * ela, não abrem outra. Nenhuma mensagem de erro leva o número.
+ */
+export class RecoveryContactService {
+  constructor(
+    private readonly repo: IRecoveryContactRepository,
+    private readonly audit: IRecoveryAuditPort,
+  ) {}
+
+  /** Grava o primeiro número. */
+  public async set(userId: string, phone: string, tx?: Tx): Promise<void> {
+    const digits = this.parse(phone);
+    await this.within(tx, async (t) => {
+      const exists = await this.repo.touch(userId, t);
+      await this.assertOwner(userId, t);
+      if (exists) throw new ConflictError('Telefone de recuperação já cadastrado', 'PHONE_ALREADY_SET');
+      await this.repo.create(userId, digits, t);
+      await this.record(t, userId, RECOVERY_PHONE_SET);
+    });
+  }
+
+  /** Troca o número, guardando o anterior no histórico. */
+  public async change(userId: string, phone: string, tx?: Tx): Promise<void> {
+    const digits = this.parse(phone);
+    await this.within(tx, async (t) => {
+      const exists = await this.repo.touch(userId, t);
+      await this.assertOwner(userId, t);
+      const contact = exists ? await this.repo.findByUserId(userId, t) : null;
+      if (!contact) throw new ConflictError('Não há telefone de recuperação para trocar', 'PHONE_NOT_SET');
+      if (contact.phone === digits) throw new ConflictError('O telefone é o mesmo', 'PHONE_UNCHANGED');
+
+      const now = new Date();
+      // Voltar a um número da lista é sempre aceito: ele sai dela e o atual entra no lugar.
+      const previous = await this.listPrevious(userId, contact.phone, now, t);
+      if (!previous.includes(digits) && previous.length >= MAX_PREVIOUS_PHONES) {
+        throw new ConflictError('Limite de trocas de telefone atingido', 'PHONE_CHANGE_LIMIT');
+      }
+
+      await this.repo.addHistory(userId, contact.phone, now, t);
+      await this.repo.updatePhone(userId, digits, t);
+      await this.record(t, userId, RECOVERY_PHONE_CHANGED);
+    });
+  }
+
+  /** Número inteiro: quem responde ao cliente mostra só os 4 últimos dígitos. */
+  public read(userId: string, tx?: Tx): Promise<IRecoveryContact | null> {
+    return this.repo.findByUserId(userId, tx);
+  }
+
+  /** Números que deixaram de valer nos últimos 30 dias, diferentes do atual e sem repetição. */
+  public async previousPhones(userId: string, now: Date, tx?: Tx): Promise<string[]> {
+    const contact = await this.repo.findByUserId(userId, tx);
+    return contact ? this.listPrevious(userId, contact.phone, now, tx) : [];
+  }
+
+  /** Purga diária: apaga as linhas de histórico com mais de 30 dias. */
+  public clearStalePreviousPhones(now: Date): Promise<number> {
+    return this.repo.deleteReplacedBefore(new Date(now.getTime() - PREVIOUS_PHONE_WINDOW_MS));
+  }
+
+  /** Trilha só com o id da conta (nunca o número). Só a conta dona chega aqui, então ela é o dono do escopo. */
+  private record(tx: Tx, userId: string, eventType: string): Promise<void> {
+    const scope: AccountingScope = {
+      ownerUserId: userId,
+      actorUserId: userId,
+      unitId: ACCOUNT_SECURITY_UNIT_ID,
+      ledgerCode: 'DEFAULT',
+      baseCurrencyCode: 'BRL',
+      timeZone: 'America/Sao_Paulo',
+    };
+    return this.audit.append(tx, scope, {
+      actorUserId: userId,
+      eventType,
+      targetType: 'user',
+      targetId: userId,
+      payload: { userId },
+    });
+  }
+
+  private async listPrevious(userId: string, current: string, now: Date, tx?: Tx): Promise<string[]> {
+    const since = new Date(now.getTime() - PREVIOUS_PHONE_WINDOW_MS);
+    return (await this.repo.findReplacedSince(userId, since, tx)).filter((p) => p !== current);
+  }
+
+  private within<T>(tx: Tx | undefined, fn: (t: Tx) => Promise<T>): Promise<T> {
+    return tx ? fn(tx) : this.repo.runTransaction(fn);
+  }
+
+  private parse(phone: string): string {
+    const parsed = RecoveryPhoneSchema.safeParse(phone);
+    if (!parsed.success) {
+      throw new ValidationError('Telefone inválido: informe 10 ou 11 dígitos com DDD', null, 'PHONE_INVALID');
+    }
+    return parsed.data;
+  }
+
+  /** O funcionário não informa telefone (escolha 18): quem o libera é o dono ou a Luminaris. */
+  private async assertOwner(userId: string, tx: Tx): Promise<void> {
+    const kind = await this.repo.findAccountKind(userId, tx);
+    if (!kind) throw new NotFoundError('Conta não encontrada');
+    if (kind === 'member') {
+      throw new ValidationError('Conta de funcionário não tem telefone de recuperação', null, 'PHONE_NOT_ALLOWED');
+    }
+  }
+}
