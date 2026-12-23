@@ -4,7 +4,7 @@ import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import { requestContext } from '@/lib/requestContext';
 import { accessFromMembership } from '@/features/tenantAccess/public';
-import { setSessionCookie } from '@/lib/sessionCookie';
+import { clearSessionCookie, setSessionCookie } from '@/lib/sessionCookie';
 import { rejectForeignOrigin } from './originGuard';
 import { isApiPath, matchesSegmentPrefix, normalizeForMatch, routedMethod } from './requestRouting';
 
@@ -125,9 +125,17 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   }
   const { token, transport } = credential;
   const fromCookie = transport !== 'bearer';
+  // Sessão recusada que veio por cookie: o navegador não a apaga sozinho (o script não a alcança).
+  const rejectSession = (): void => {
+    if (fromCookie) clearSessionCookie(res);
+    res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+  };
+  // Falha de leitura no banco não é token ruim: responde 401 como antes, mas não apaga a sessão.
+  let tokenRead = false;
 
   try {
     const payload = verifyToken(token);
+    tokenRead = true;
 
     // §3.4 #3 — a token issued before the last logout, password change or role change carries an older version. A user that no
     // longer exists has no valid session either: every token this API issues (login, register) belongs to
@@ -136,7 +144,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // §3.4 #20 — the same read carries the user's real createdAt/updatedAt (no second query).
     const authState = await getFactory().getUserService().getAuthState(String(payload.id || payload.userId || ''));
     if (authState === null || (payload.tokenVersion ?? 0) !== authState.tokenVersion) {
-      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+      rejectSession();
       return;
     }
 
@@ -153,7 +161,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         })
       : null;
     if (member && member.status !== 'ACTIVE') {
-      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
+      rejectSession();
       return;
     }
 
@@ -214,6 +222,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     // warn, not error: a bad token is a client condition (F-OBS-2). The raw JWT error message is left
     // out on purpose (item 8) — the route is enough to investigate.
     logger.event('warn', 'auth.denied', '[authMiddleware] 401: Invalid or expired token', { method, route: pathname });
+    if (!tokenRead) {
+      rejectSession();
+      return;
+    }
     res.status(401).json({ code: 'UNAUTHORIZED', message: 'Invalid or expired token' });
   }
 }
