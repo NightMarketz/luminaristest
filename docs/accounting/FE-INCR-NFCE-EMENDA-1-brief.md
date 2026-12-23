@@ -470,6 +470,25 @@ Nada do porte foi compilado ou testado sobre a main.
 
 Mocks não provam aceitação pela SEFAZ. Nada disto foi executado.
 
+## Critérios de aceite (DoR)
+
+Resumo do §12 e do §4 no formato do gate; o detalhe está lá. Nada disto foi executado.
+
+- [ ] Certificado: senha e arquivo somem da tela após sucesso e após erro, e nenhuma resposta traz segredo. *Verificação:* `vitest`.
+- [ ] Certificado: o aviso de validade aparece certo com 31, 30, 0 e −1 dias. *Verificação:* `vitest`.
+- [ ] Emissão: duplo clique gera uma nota só, e falha depois da finalização não desfaz a venda. *Verificação:* `*.integration.test.ts`.
+- [ ] Emissão: resposta atrasada de outra unidade é ignorada, e estado desconhecido não mostra ação perigosa. *Verificação:* `vitest`.
+- [ ] Código `PESQUISADO` ou sem revisão: o aviso aparece antes do clique e a nota sai sem passo extra; `REPROVADO` não emite em produção. *Verificação:* `*.integration.test.ts` e `vitest`.
+- [ ] Acesso: certificado, revisão e cupom de outra unidade são recusados; o caixa recebe 403 ao configurar ou inutilizar. *Verificação:* `*.integration.test.ts`.
+- [ ] **Não funcional:** senha do certificado com no máximo 128 caracteres e cupom sem corte em papel de 58 e de 80 mm. *Verificação:* `vitest` e `runbook-tela`.
+
+## Fora de escopo
+
+- OK de merge, de produção ou de deploy: o `executa` não dá nenhum deles (§0).
+- A Fase 1 nativa (`BE-INCR-EMISSAO-NATIVA-A1`), que é outro BRIEF e não tem `executa` (§0 e §11.3).
+- Abrir a produção: os gates do `BE-INCR-EMISSAO-NATIVA-A1` continuam valendo (§0).
+- Na primeira fatia (PR-A1): `server/**`, CSC, perfil fiscal, contratos gerados e `package.json` (§11.5).
+
 ## 13. Dependências e pendências
 
 - **Fase 1 do servidor:** envio nativo, XSD, EN-9/EN-11 e NT 2026.005. A venda do Simples para em **01/03/2027** se a PR-C do servidor não entrar.
