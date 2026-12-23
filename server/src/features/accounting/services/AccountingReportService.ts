@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from '../../../lib/errors';
+import { DreIncompletaError, ForbiddenError, NotFoundError } from '../../../lib/errors';
 import { metrics } from '../../../lib/monitoring';
 import { REPORT_WARN_THRESHOLDS_MS } from '../../../lib/reportThresholds';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -772,6 +772,9 @@ export class AccountingReportService {
   /**
    * EMENDA RASTREIO do X7 (item 2, F-RT-1 a): o mesmo resultado de `resultadoAntesIrpjCsll`, com a contribuição de cada
    * conta analítica (sinal da DRE: todas as regras dão crédito − débito) — uma leitura, a soma das contas é o `netCents`.
+   *
+   * BE-INCR-DRE-MAPEAMENTO item 20 (lacuna 4747; F-DRM-4 a): o retorno não tem `reportStatus`, então o LEITOR recusa a base
+   * incompleta (`DreIncompletaError`). Apuração, recálculo do sistema e simulação de regime recusam juntos.
    */
   async resultadoAntesIrpjCsllPorConta(
     scope: AccountingScope,
@@ -784,6 +787,8 @@ export class AccountingReportService {
     }
     const excluir = new Set(excluirAccountIds);
     const rows = (await this.getAccountBalances(scope, from, to, [CLOSING_SOURCE_TYPE])).filter((r) => !excluir.has(r.accountId));
+    const semRegra = this.contasSemRegraDre(rows);
+    if (semRegra.length > 0) throw new DreIncompletaError(to, semRegra);
     const contas = rows.flatMap((r) => {
       const rule = findDreRule(r, new Set());
       const cents = rule ? applySign(r.balanceCents, rule.sign) : 0;
