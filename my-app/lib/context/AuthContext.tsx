@@ -36,6 +36,40 @@ interface AuthProviderProps {
   children: ReactNode;
 }
 
+/** Quem é a sessão do cookie, segundo o servidor. `expired` = o token foi recusado (401). */
+async function requestAuthState(signal: AbortSignal): Promise<{ user: AuthUser | null; expired: boolean }> {
+  const token = getCookie('auth_token');
+
+  // Sanitize token
+  let sanitizedToken = typeof token === 'string' ? token.trim() : '';
+  if (sanitizedToken.startsWith('"') && sanitizedToken.endsWith('"')) {
+    sanitizedToken = sanitizedToken.substring(1, sanitizedToken.length - 1);
+  }
+
+  if (!sanitizedToken) return { user: null, expired: false };
+
+  const response = await fetch(`${API_BASE_URL}/auth/me`, {
+    headers: {
+      'authorization': `Bearer ${sanitizedToken}`
+    },
+    signal,
+  });
+  if (!response.ok) return { user: null, expired: response.status === 401 };
+  const { data: userData } = await response.json();
+  return {
+    expired: false,
+    user: {
+      id: userData.id,
+      username: userData.username,
+      email: userData.email,
+      name: userData.name || '',
+      role: userData.role,
+      locale: userData.locale || 'en',
+      currency: userData.currency || 'BRL',
+    },
+  };
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true); // Start loading
@@ -45,63 +79,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Check initial auth state (e.g., by calling a /api/me endpoint)
   // This ensures the state is correct even after a page refresh.
-  const checkAuthState = useCallback(async (options?: { silent?: boolean }) => {
+  // Cadeia de promises: o estado só é gravado depois da resposta. `isLoading` já nasce ligado para a
+  // checagem da montagem, e as revalidações `silent` (troca de rota) nunca mexem nele.
+  const checkAuthState = useCallback((options?: { silent?: boolean }) => {
     // `silent` re-validations (on route change) must NOT toggle the global
     // loading gate — otherwise every navigation flashes "Authenticating…" and,
     // combined with the locale-sync redirect, can keep the spinner up forever.
     const silent = options?.silent ?? false;
-    if (!silent) setIsLoading(true);
     // Backstop: a hung/blocked request must never leave the UI stuck on
     // "Authenticating…". Abort after 8s so `finally` always resolves isLoading.
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      const token = getCookie('auth_token');
-
-      // Sanitize token
-      let sanitizedToken = typeof token === 'string' ? token.trim() : '';
-      if (sanitizedToken.startsWith('"') && sanitizedToken.endsWith('"')) {
-        sanitizedToken = sanitizedToken.substring(1, sanitizedToken.length - 1);
-      }
-
-      if (!sanitizedToken) {
-        if (isMountedRef.current) setUser(null);
-        return;
-      }
-
-      const response = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: {
-          'authorization': `Bearer ${sanitizedToken}`
-        },
-        signal: controller.signal,
-      });
-      if (!isMountedRef.current) return;
-      if (response.ok) {
-        const { data: userData } = await response.json();
-        setUser({
-          id: userData.id,
-          username: userData.username,
-          email: userData.email,
-          name: userData.name || '',
-          role: userData.role,
-          locale: userData.locale || 'en',
-          currency: userData.currency || 'BRL',
-        });
-      } else {
+    return requestAuthState(controller.signal)
+      .then(({ user: next, expired }) => {
+        if (!isMountedRef.current) return;
+        setUser(next);
+        if (expired) deleteCookie('auth_token', { path: '/' });
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to fetch auth state:", error);
         setUser(null);
-        if (response.status === 401) {
-          deleteCookie('auth_token', { path: '/' });
-        }
-      }
-    } catch (error) {
-      console.error("Failed to fetch auth state:", error);
-      setUser(null);
-    } finally {
-      clearTimeout(timeout);
-      // Unconditional: the initial check MUST resolve or the UI sticks on
-      // "Authenticating…". Silent re-checks never touched isLoading, so leave it.
-      if (!silent) setIsLoading(false);
-    }
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        // Unconditional: the initial check MUST resolve or the UI sticks on
+        // "Authenticating…". Silent re-checks never touched isLoading, so leave it.
+        if (!silent) setIsLoading(false);
+      });
   }, []);
 
   // Verificar o estado de autenticação ao montar o componente
