@@ -217,7 +217,7 @@ Regra de produto consultada no Odoo 20.0 (`addons/auth_signup`, commit `6f8e8e4`
 | Ponto | Odoo | Aqui |
 |---|---|---|
 | Validade do link | 4 horas por padrão (`res_partner.py:186-188`) | **1 hora** (escolha 1: mais curto; quem perdeu o prazo pede outro) |
-| Uso único | o link morre quando a pessoa entra: a data do último login faz parte do que é assinado (`res_partner.py:182-192`) | o link morre no uso, no login seguinte e quando outro link é pedido |
+| Uso único | o link morre quando a pessoa entra: a data do último login faz parte do que é assinado (`res_partner.py:182-192`) | o link morre no uso, no login seguinte, quando outro link é pedido e quando a senha ou o e-mail da conta muda por qualquer caminho |
 | Servidor de e-mail fora | erro "Could not contact the mail server" a quem pediu (`res_users.py:161-163`) | a tela responde igual em todos os casos (não revela se a conta existe); a falha vai ao alerta da equipe |
 | Reserva | o administrador gera o link para **outro** usuário, nunca para si (`res_users.py:165-176`) | o dono gera um link para o funcionário e nunca digita nem vê a senha dele. Hoje ele não consegue nem trocar a senha pela tela: só a própria pessoa ou o papel `ADMIN` altera um usuário (`UserPolicy.ts:54-58`, V). O desenho fica para o BRIEF do nó `RECUPERAR-SENHA`, ainda não mergeado, e espera a tela de funcionários (UT-2.2); o dono da conta: F-EN-2 |
 
@@ -262,7 +262,7 @@ espera de 24 horas, comando no servidor com registro. Conferi o texto com o BRIE
 | Ponto | O que o BRIEF do segundo fator diz | O que vale para a senha |
 |---|---|---|
 | Comando | `second-factor:reset abrir`; **conta sem fator ligado: não escreve, sai 0** (item 46). "Esqueci a senha" está fora dele (linha 21) | O comando de lá não serve. O BRIEF de senha traz um comando irmão, com as mesmas conferências, os mesmos estados e a mesma espera. Depende do PR-8 de lá |
-| Um pedido por conta, cancelável por quem está logado, com a senha | itens 45 e 49 | Igual. Quem ainda tem a senha entra, vê a faixa e cancela |
+| Um pedido por conta, cancelável por quem está logado, com a senha | itens 45 e 49 | Igual. Quem ainda tem a senha entra, vê a faixa e cancela. Trocar a senha ou o e-mail da conta também cancela |
 | Efetivar | desliga o fator depois de `availableAt` (item 47) | **Não define senha.** Imprime um link de uso único, válido por 1 hora, o mesmo do §3.6. O operador entrega o link à pessoa numa segunda chamada. A equipe nunca conhece a senha |
 | Segundo fator | — | A troca de senha não desliga o fator. Quem perdeu os dois abre os dois pedidos na mesma conferência |
 | Telefone do aviso | pedido ao ligar o fator (item 18) | **Telefone de recuperação da conta**, de todo dono, com ou sem segundo fator (resposta abaixo). Os dois fluxos leem o mesmo dado |
