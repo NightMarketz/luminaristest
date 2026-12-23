@@ -10,7 +10,7 @@ import dynamic from 'next/dynamic';
 import { isNavigable } from '../../features/dashboard/category-views/shared/utils/presentationUtils';
 import DashboardOverview from '../../features/dashboard/components/DashboardOverview';
 import { GetServerSideProps } from 'next';
-import { runDevSeed } from '../../features/dev/seed';
+import { useDevSeed } from '../../features/dev/hooks/useDevSeed';
 import { notify } from '../../lib/notifications/notify';
 import { wasNotified } from '../../lib/notifications/notified';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
@@ -117,6 +117,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
   const [seeding, setSeeding] = useState(false);
   // Decide se o botão de seed deve aparecer sem precisar rebuild. `false` no servidor e na hidratação, o valor lido
   // do ambiente/URL/localStorage depois dela (mesmo instante em que o efeito antigo gravava o estado).
+  const runDevSeed = useDevSeed();
   const enableDevSeed = useSyncExternalStore(subscribeNever, readEnableDevSeed, () => false);
   useEffect(function rememberDevSeedFlag() {
     try {
@@ -147,7 +148,7 @@ function DashboardPage({ allTables }: DashboardPageProps) {
         setSeeding(false);
       }
     })();
-  }, [user, tables, seeding, enableDevSeed, tRef]);
+  }, [user, tables, seeding, enableDevSeed, tRef, runDevSeed]);
 
   useEffect(() => {
     async function fetchTables() {
