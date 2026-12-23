@@ -261,6 +261,18 @@ export function AccountingView() {
     if (seenTab === 'contas-a-pagar' && unitId) setInventoryPurchaseSeed(null);
   }
 
+  // Outra unidade: os seeds foram pedidos para a anterior e o painel remontado os releria. A primeira unidade a chegar
+  // não conta (o link direto precisa do seed depois que as unidades carregam).
+  const [seedUnitId, setSeedUnitId] = useState(unitId);
+  if (unitId && seedUnitId !== unitId) {
+    setSeedUnitId(unitId);
+    if (seedUnitId) {
+      setInventoryPurchaseSeed(null);
+      setPendingCounterpartyFilter(null);
+      setPendingChargesSeed(null);
+    }
+  }
+
   // Identidade do que está na tela: unidade e livro (próprio ou de um cliente). Nada montado sob uma sobrevive à outra.
   const scopeKey = `${contextKey}:${unitId}`;
   const scopeKeyRef = useLatestRef(scopeKey);
