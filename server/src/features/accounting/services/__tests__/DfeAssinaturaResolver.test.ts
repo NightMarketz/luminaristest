@@ -2,7 +2,7 @@ import { PscAssinador } from '../../adapters/dfe/psc/PscAssinador';
 import type { AccountingScope } from '../../models/AccountingScope';
 import { DfeAssinaturaResolver } from '../DfeAssinaturaResolver';
 
-const scope: AccountingScope = { ownerUserId: 'dono', actorUserId: 'dono', unitId: 'u1', ledgerCode: 'DEFAULT' };
+const scope: AccountingScope = { ownerUserId: 'dono', actorUserId: 'dono', unitId: 'u1', ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };
 const PORTA = { capabilities: { assinaturaRemota: true } } as Parameters<DfeAssinaturaResolver['paraUnidade']>[1];
 
 describe('DfeAssinaturaResolver — EN-4: o segredo não entra no DfeCallContext', () => {

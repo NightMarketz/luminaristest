@@ -116,7 +116,7 @@
  *                 saleId: { type: string }
  *                 kind: { type: string, enum: [NFSE, NFE, NFCE] }
  *       responses:
- *         '200': { description: '{ ok, faltantes, competenciaAlerta, payloads, tieOut }' }
+ *         '200': { description: '{ ok, faltantes, competenciaAlerta, avisos?, payloads, tieOut }' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
