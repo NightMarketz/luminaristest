@@ -515,10 +515,11 @@ inativar (o filtro já tira o inativo da conta).
 
 ## 7. Pendente de validação externa
 
-1. **Código de uso interno na nota (só para o CP-19).** Código de 13 dígitos começado em 2 tem dígito válido, mas é
-   de circulação restrita. **Não pesquisei** se a SEFAZ o rejeita no `cEAN`. Antes do CP-PR-4: `legal.py` no Ajuste
-   SINIEF 07/05 e na nota técnica de validação do GTIN. Até lá o CP-19 manda o código como está, e a tela orienta a
-   pôr código da própria loja no `sku`.
+1. **Código de uso interno na nota (só para o CP-19): respondido em 23/12/2026**, em
+   `pesquisas-legais/gtin-uso-interno-nfe/relatorio.md`. A SEFAZ não o rejeita (as faixas 020–029, 040–049 e 200–299
+   estão na tabela de prefixos), mas ele não é a "Numeração Global" que o Ajuste SINIEF 7/05 manda informar. O CP-19
+   imprime `SEM GTIN` quando o código do **cadastro** é de circulação restrita; o que está digitado no perfil fiscal
+   segue como está. A tela orienta a pôr código da própria loja no `sku`.
 2. **Norma sanitária de produto vencido** (ANVISA, vigilância local): não pesquisada. Não muda o CP-11, que já recusa.
 
 ## 8. Insumos ausentes e achados fora de escopo
