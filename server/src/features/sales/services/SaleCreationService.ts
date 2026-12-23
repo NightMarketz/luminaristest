@@ -17,6 +17,23 @@ function derivedId(...parts: string[]): string {
   return 'c' + BigInt('0x' + hash).toString(36).padStart(50, '0').slice(-24);
 }
 
+const attemptQueue = new Map<string, Promise<unknown>>();
+
+/**
+ * Pedidos simultâneos com o mesmo código entram um de cada vez. Quem garante uma venda só é a chave primária; a fila evita
+ * que as repetições disputem a trava do SQLite, espera que em servidor de poucos núcleos segura quem está gravando até o
+ * limite de 5 s e devolve erro. Vale no processo, como a fila por tabela do `DynamicTableService`.
+ */
+function oneAtATime<T>(saleId: string, fn: () => Promise<T>): Promise<T> {
+  const run = (attemptQueue.get(saleId) ?? Promise.resolve()).then(fn);
+  // A recusa chega ao chamador por `run`; aqui ela só não pode parar quem vem atrás.
+  const settled = run.then(() => undefined, () => undefined).then(() => {
+    if (attemptQueue.get(saleId) === settled) attemptQueue.delete(saleId);
+  });
+  attemptQueue.set(saleId, settled);
+  return run;
+}
+
 /**
  * SaleCreationService — venda + itens (+ finalização) numa única transação (L-20261222-123136-84e1): ou grava tudo, ou
  * nada, inclusive a reserva de estoque. Sem Repository/Policy próprios, como `RegisterPaymentService`: toda escrita passa
@@ -49,6 +66,10 @@ export class SaleCreationService {
     }
 
     const saleId = derivedId(sales.id, input.attemptKey);
+    return oneAtATime(saleId, () => this.record(user, input, sales, saleItems, saleId));
+  }
+
+  private async record(user: UserContext, input: CreateSaleInput, sales: { id: string }, saleItems: { id: string }, saleId: string) {
     const firstItemId = derivedId(saleId, JSON.stringify([input.sale, input.items, input.finalize]));
 
     let draft: IDynamicTableData;
