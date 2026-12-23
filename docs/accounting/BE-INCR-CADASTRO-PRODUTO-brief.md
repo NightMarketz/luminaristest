@@ -1,7 +1,7 @@
 # BE-INCR-CADASTRO-PRODUTO — produto inativo, estoque mínimo, código de barras, unidade, variação e validade (BRIEF)
 
 > **Verdade:** hoje o produto já vendido não sai da lista nem da venda, o "estoque baixo" é um 5 fixo na tela, e código de
-> barras e unidade de medida só existem no perfil fiscal. Este BRIEF planeja os seis pontos em 6 PRs, servidor e tela.
+> barras e unidade de medida só existem no perfil fiscal. Este BRIEF planeja os seis pontos em 7 PRs, servidor e tela.
 > **Risco:** o CP-PR-4 mexe na emissão da nota e recria a tabela do perfil fiscal; reverter exige desfazer o repasse antes
 > (§4). A recusa de produto vencido usa uma data digitada: data errada trava a venda até alguém corrigir (CP-11).
 > Lote e validade por lote **não cabem** aqui: ficam em BRIEF próprio (§9). Nenhum fork aberto. Só documento. Não há `executa`.
@@ -29,7 +29,8 @@ Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; 
   produto e a venda de balcão?". Resposta: **"Sim, planejar os dois"**. Cobre nó e BRIEF da lacuna
   `L-20261222-123507-8430` (produto inativo, estoque mínimo, código de barras, variação, unidade de medida e
   validade). Não é `executa`: nenhum código.
-- **Fronteira (não rediscutir):** produto é tabela dinâmica e continua. `DynamicTableService.ts` fica **sem diff**.
+- **Fronteira (não rediscutir):** produto é tabela dinâmica e continua. `DynamicTableService.ts` fica **sem diff**;
+  no motor só muda a conferência de data do `SchemaValidator.ts` (CP-0).
   Nenhum serviço Prisma entra no motor, no `RuleContext` nem em `RulePlugin` (`_ARCHITECTURE-CONTRACT.md` §2.1).
   O que cruza catálogo e fiscal sobe para serviço de integração e controller.
 - **Insumos lidos:** a tabela do §1; `BE-INCR-IMPORTACAO-PLANILHA-brief.md` (main);
@@ -48,8 +49,8 @@ Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; 
 | `productUnits` (produto × unidade do negócio): `salePrice`, `stock`, `reserved`; único por par | `ProductModule.ts:76-98` |
 | `sku`: texto, opcional, único | `TextPresets.ts:138-144` |
 | Campo `isActive` pronto (booleano, padrão `true`), usado em serviços, funcionários, recursos e unidades | `BooleanPresets.ts:11-18`; `ServiceModule.ts:40` |
-| Campo `reorderPoint` pronto (inteiro ≥ 0, opcional). Nenhum módulo usa | `NumberPresets.ts:220-228`; busca `reorderPoint` nos presets = só a definição |
-| Estoque é inteiro (`numberFormat: 'integer'`) | `NumberPresets.ts:210-218` |
+| Campo `reorderPoint` pronto (número ≥ 0, opcional). Nenhum módulo usa. **O motor aceita decimal:** `numberFormat: 'integer'` é só rótulo; o que se confere é mínimo e máximo | `NumberPresets.ts:220-228`; `SchemaValidator.ts:103-112`; busca `reorderPoint` nos presets = só a definição |
+| Estoque é rotulado inteiro (`numberFormat: 'integer'`), sem conferência no motor | `NumberPresets.ts:210-218`; `SchemaValidator.ts:103-112` |
 | Tela: "estoque baixo" é `(stock - reserved) <= 5`, fixo | `useInventoryLogic.tsx:75` e `:120` |
 | Tela de produtos já trata `isActive` como coluna estrutural | `ProductsTable.tsx:34` |
 | Seletor da venda só filtra pacote inativo; produto não tem filtro | `SaleItemsManager.tsx:23` e `:184` |
@@ -62,7 +63,8 @@ Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; 
 | `cEAN` (I03): GTIN de 8, 12, 13 ou 14 dígitos, ou o literal "SEM GTIN" | `fontes-oficiais/TRANSCRICAO-MOC70-NFCe-NFe-saida-2026-10-26.md:99` |
 | Campo novo de preset não chega a tabela já instalada; quem leva é o `PresetSyncService`, só aditivo | `PresetSyncService.ts:25-40`, `:135`, `:165-173` |
 | `unique` pula valor ausente; `compositeUnique` só vale com todos os campos presentes | `GovernanceEngine.ts:188`, `:230` |
-| Campo `date` passa por `z.coerce.date()` (grava instante UTC) | `SchemaValidator.ts:119-121` |
+| Campo `date` passa por `z.coerce.date()` (grava instante UTC). **Dia que não existe vira outro dia:** `2027-02-30` é aceito e gravado como 02/03/2027 (rodado no Node em 22/12) | `SchemaValidator.ts:119-121`; `datetime` com `Z` faz o mesmo (`:122-132`) |
+| Os plugins rodam **depois** da validação: veem o número como veio (2.5) e a data já trocada (2 de março) | `DynamicTableService.ts:798` e `:820` |
 | Gravar linha aceita transação de fora: `createTableData(user, tableId, dto, { tx })` | `DynamicTableService.ts:577` |
 | Busca exata por valor de campo: `findRowsByFieldValue` (`json_extract`, sem índice próprio) | `DynamicTableRepository.ts:356-368` |
 | `ValidationError` responde 400 | `lib/errors.ts:66-79` |
@@ -74,6 +76,19 @@ Graus: `verificado` = linha aberta nesta sessão, na `origin/main` `98529498b`; 
 ## 2. Checklist de comportamentos
 
 Cada item é um commit, com o id no título.
+
+### CP-PR-0 — data que não existe é recusada (motor de tabelas)
+
+- **CP-0. Dia conferido antes de converter.** Em `SchemaValidator.ts`, nos tipos `date` e `datetime`: se o valor é texto
+  e começa por `AAAA-MM-DD`, esses 10 caracteres passam por `isValidDateOnly` (`lib/dateOnly.ts:9`) **antes** do
+  `z.coerce.date()`. Dia que não existe → `ValidationError` 400, com o nome do campo. Fecha `L-20261223-032702-7b64`.
+  - **Por que no motor e não no plugin:** o plugin recebe a data já convertida; ali 30 de fevereiro é um 2 de março válido.
+  - **Alcance declarado:** todo campo de data de **toda** tabela dinâmica, em toda gravação que passa pelo
+    `SchemaValidator` (criar, editar, proposta do assistente, importação). Por isso é PR próprio, com revisão.
+  - **Não muda:** o formato gravado (instante UTC); valor que não começa por `AAAA-MM-DD` (data já convertida, número,
+    `12/31/2026`); e a recusa de `datetime` sem fuso.
+  - **Dado antigo:** nada é relido nem corrigido. O que já rolou está gravado como dia válido e segue passando, também na
+    revalidação de linhas ao mudar o esquema (`DynamicTableService.ts:289-298`). Não há como saber quais datas rolaram.
 
 ### CP-PR-1 — produto inativo
 
@@ -100,7 +115,9 @@ Cada item é um commit, com o id no título.
   com confirmação que mostra o saldo por unidade (dado já carregado) e diz que vendas abertas continuam. Ação
   "Reativar". Quando apagar falhar por venda ligada (`ProductModule.ts:52-55`), a mensagem oferece "Inativar".
 - **CP-6. Seletores e estoque.** `SaleItemsManager.tsx:184` passa `filterRecord` que esconde produto inativo. O
-  seletor de `associatedProducts` do serviço também. Na aba de estoque, inativo **com saldo** aparece com selo;
+  seletor de `associatedProducts` do serviço também: ele é desenhado pelo formulário genérico
+  (`components/forms/DynamicForm.tsx:336-340`), que hoje não passa filtro. O formulário ganha um mapa de filtro por nome
+  de campo, só com `associatedProducts`; produto inativo que já estava escolhido continua visível no campo. Na aba de estoque, inativo **com saldo** aparece com selo;
   inativo zerado some da lista padrão. Inativo não conta em "estoque baixo".
 
 ### CP-PR-2 — estoque mínimo e validade (versão pequena)
@@ -108,6 +125,12 @@ Cada item é um commit, com o id no título.
 - **CP-7. Mínimo por produto e unidade.** `productUnitModule.fields` ganha `reorderPoint` (preset de
   `NumberPresets.ts:220`, rótulo pt "Estoque mínimo"). Editável na linha da unidade (`UnitStockRow.tsx`) e na aba
   de estoque. Duas unidades do negócio têm mínimos diferentes porque a linha é por par.
+  **Inteiro:** o motor não confere (§1). O `ProductCatalogPlugin` (CP-PR-1) passa a valer também para `productUnits`:
+  em `beforeCreate` e `beforeUpdate`, `reorderPoint` presente, não nulo e **diferente do gravado** tem de ser inteiro;
+  senão 400 `REORDER_POINT_INVALID` e nada é gravado. Negativo o motor já recusa (`minValue: 0`). A regra fica no plugin,
+  e não em todo campo `integer` do motor, para não travar linha antiga com decimal em outras tabelas. Só confere quando
+  o valor muda porque a conta pode já ter um campo com esse nome (CP-2).
+  **Limpar** grava `null` e volta ao padrão do CP-8. A tela nunca manda texto vazio: o motor o leria como 0.
 - **CP-8. Regra de "baixo".** Função pura `isLowStock(stock, reserved, reorderPoint)` em
   `my-app/features/dashboard/category-views/inventory/lowStock.ts`: `(stock - reserved) <= mínimo`. Mínimo ausente
   vale **5** (`DEFAULT_REORDER_POINT`, o número de hoje). Mínimo `0` gravado só acusa com disponível ≤ 0.
@@ -116,6 +139,7 @@ Cada item é um commit, com o id no título.
   opcional): "a validade mais próxima na prateleira", digitada à mão. **Leitura:** sempre o dia escrito
   (`String(valor).slice(0, 10)`), nunca `new Date(...)` no fuso do processo (`SchemaValidator.ts:119-121` grava
   instante UTC; armadilha do nó `FIX-SALE-DATE-AS-WRITTEN`). "Hoje" é o dia no fuso da unidade (`UnitsModule.ts:43`).
+  **Dia que não existe** é recusado pelo CP-0, que entra antes. Limpar grava `null`.
 - **CP-10. Tela de estoque.** Filtros "Vencendo em 30 dias" (`EXPIRY_WARNING_DAYS = 30`) e "Vencidos". Selo na linha.
   Vencido: data menor que hoje. Vencendo: de hoje até hoje + 30 dias. Contador no cabeçalho ao lado do de estoque baixo. Limpar a data tira o produto das duas listas.
 - **CP-11. Venda recusa produto vencido (F-CP-2, resposta do dono).** `sales/expiryGuard.ts` (novo):
@@ -187,7 +211,10 @@ Cada item é um commit, com o id no título.
   cadastro) vem antes do que anula. Caiu entre os passos: a próxima execução vê "igual" e termina. `--undo <relatório>`
   devolve os valores anteriores.
 - **CP-21. Tela fiscal.** Em `ProductFiscalProfilesPanel.tsx`, `cEan` e `uCom` ficam opcionais e mostram
-  "do cadastro: 7891000315507" quando vazios.
+  "do cadastro: 7891000315507" quando vazios. `toUpsertProductFiscalProfile` (`productFiscalProfileForm.ts:98`) hoje
+  devolve `null`, e a tela não salva, se um dos dois está vazio: os dois saem dessa condição e o vazio vai como `null`,
+  como os outros campos opcionais. Os tipos `uCom`/`cEan` passam a `string | null` em `productFiscalProfile.service.ts:27-28`
+  e, no servidor, em `IProductFiscalProfileRepository.ts:11-12` e `ProductFiscalProfileService.ts:20-21`.
 
 ### CP-PR-5 — variação (cor e tamanho)
 
@@ -198,7 +225,12 @@ Cada item é um commit, com o id no título.
   transação só (`createTableData(…, { tx })`): confere as combinações que o grupo já tem, cria as que faltam, copia
   `brand`, `category`, `description`, `usageType` e `unitOfMeasure` do produto de origem, monta o nome
   (`<nome> <cor> <tamanho>`) e copia o `salePrice` de cada unidade para a linha de `productUnits` que o
-  `ProductAutoStockPlugin` criou. O produto de origem recebe `variantGroup` = o próprio id e, se vierem, `color` e
+  `ProductAutoStockPlugin` criou (hoje ele cria com saldo e reserva 0, sem preço).
+  **Por onde grava o preço:** não por `updateTableData(…, { tx })`. Ele procura a linha fora da transação
+  (`DynamicTableService.ts:775` e `:799`) e responderia 404 para linha recém-criada. O serviço lê a linha com
+  `repository.withTransaction(tx)` (molde de `CrmPipelineService.ts:206`) e grava com `updateData` do mesmo repositório,
+  no contexto de versão do ator (`withVersionContext`, origem `RULE`), mandando a linha **inteira** mais o `salePrice`
+  (`updateData` troca o objeto todo). O valor vem de linha já validada da mesma tabela. O produto de origem recebe `variantGroup` = o próprio id e, se vierem, `color` e
   `size`. **Ele continua sendo o mesmo produto:** vendas, saldo e notas dele não se movem. Falhou uma linha, nenhuma
   fica. Combinação que já existe é pulada e listada.
 - **CP-24. Perfil fiscal das variações.** Depois do commit do CP-23, passo separado no mesmo serviço de integração:
@@ -222,6 +254,11 @@ Cada item é um commit, com o id no título.
 
 ## Critérios de aceite (DoR)
 
+**Data que não existe (CP-PR-0)**
+
+- [ ] `POST` e `PUT` em tabela dinâmica qualquer, com campo `date` = `2027-02-30`, `2027-04-31` ou `2027-02-29`, e `datetime` = `2027-02-30T10:00:00.000Z`: 400 com o nome do campo, e a linha fica como estava — *Verificação:* `SchemaValidator.impossibleDate.test.ts`
+- [ ] Controle: `2028-02-29`, `2027-01-31`, data já gravada (`2027-01-31T00:00:00.000Z`), objeto `Date` e `null` em campo opcional passam e gravam o mesmo valor de hoje — *Verificação:* `SchemaValidator.impossibleDate.test.ts`
+
 **Inativo (CP-PR-1)**
 
 1. **Dado** um produto com 2 itens em vendas finalizadas e saldo 7, **quando** `isActive` é gravado `false`, **então** responde 200, as vendas, o saldo e as linhas de `productUnits` ficam iguais, e a lista padrão de produtos não o mostra — *Verificação:* `productCatalogPlugin.integration.test.ts`
@@ -240,9 +277,9 @@ Cada item é um commit, com o id no título.
 
 10. **Dado** o mesmo produto com mínimo 10 na unidade A e 2 na unidade B, e disponível 6 nas duas, **quando** o filtro "estoque baixo" é ligado, **então** aparece só a linha da unidade A — *Verificação:* `vitest` (`lowStock.test.ts`)
 11. **Dado** uma linha sem mínimo gravado, **quando** o disponível é 5, **então** é baixo; com 6, não é; **e dado** mínimo `0` gravado e disponível 1, **então** não é baixo — *Verificação:* `vitest` (`lowStock.test.ts`)
-12. **Dado** mínimo `-1` ou `2,5`, **quando** gravado, **então** 400 e o valor anterior fica — *Verificação:* `productUnits.fields.integration.test.ts`
+12. **Dado** mínimo `-1` ou `2.5`, **quando** gravado, **então** 400 (`2.5` com código `REORDER_POINT_INVALID`) e o valor anterior fica; **e dado** mínimo `null`, **então** 200 e a linha volta ao padrão 5; **e dado** uma linha com `2.5` já gravado, **quando** só a validade muda, **então** 200 — *Verificação:* `productUnits.fields.integration.test.ts`
 13. **Dado** validade `2027-01-31` gravada numa unidade de fuso `America/Sao_Paulo`, **quando** o relógio marca 2027-02-01 01:30 UTC (dia 31 em São Paulo), **então** o produto está em "vencendo" e não em "vencidos"; às 03:30 UTC, está em "vencidos" — *Verificação:* `vitest` (`expiry.test.ts`, relógio fixo)
-14. **Dado** validade `2027-02-30`, **quando** gravada, **então** 400 — *Verificação:* `productUnits.fields.integration.test.ts`
+14. **Dado** validade `2027-02-30`, **quando** gravada, **então** 400 e a validade anterior fica (regra do CP-0) — *Verificação:* `productUnits.fields.integration.test.ts`
 - [ ] Aba de estoque: filtros "Vencendo em 30 dias" e "Vencidos", selo na linha, contador no cabeçalho; limpar a data tira das duas listas; produto sem data nunca aparece — *Verificação:* `vitest`
 
 **Código de barras, unidade e busca (CP-PR-3)**
@@ -405,6 +442,8 @@ const CreateVariantsResponse = z.object({
 
 | Teste | Hoje |
 |---|---|
+| Data que não existe (CP-0) | `2027-02-30` é aceito e gravado como 2 de março |
+| Critério 12 (`REORDER_POINT_INVALID`) | o motor aceita `2.5` em campo `integer` |
 | Critério 36 (`PRODUCT_EXPIRED` ao finalizar) | a venda finaliza: nada lê validade |
 | Critério 2 (`PRODUCT_INACTIVE`) | o item é gravado: não há leitura de `isActive` em `saleItems.ts` |
 | Critério 10 (mínimos diferentes por unidade) | as duas linhas aparecem ou somem juntas (5 fixo) |
@@ -486,7 +525,8 @@ inativar (o filtro já tira o inativo da conta).
 
 - **Não verificado, vira checagem do item:**
   - CP-23: se o `afterCreate` do `ProductAutoStockPlugin` grava dentro da transação recebida em `{ tx }`. O critério
-    30 prova. Se não gravar, a criação das linhas de `productUnits` sobe para o serviço, na mesma transação.
+    30 prova. Se não gravar, a criação das linhas de `productUnits` sobe para o serviço, na mesma transação. O mesmo
+    critério prova que o preço copiado some junto quando uma linha falha.
   - CP-12: custo do `findRowsByFieldValue` com 5.000 produtos (não há índice por campo). O critério não funcional
     mede. Estourando, a saída é índice de expressão por migration, em PR próprio.
   - CP-24: como a emissão recusa produto sem perfil fiscal (li o desenho para serviço, `:850`; para produto é
@@ -511,6 +551,7 @@ movimentos, e toca o subrazão do estoque com valor. Não cabe neste BRIEF nem e
 
 | PR | Itens | Testam-se juntos porque | Handoff da sessão |
 |---|---|---|---|
+| **CP-PR-0** data que não existe | CP-0 | uma regra só, no motor de tabelas | no fim |
 | **CP-PR-1** inativo | CP-1 a CP-6 | o campo, a recusa na venda e os filtros são um efeito só | após o critério 9 |
 | **CP-PR-2** mínimo e validade | CP-7 a CP-11 | os dois campos vivem em `productUnits`; a recusa na venda só se prova com a data gravada | após o critério 14 (tela) e de novo após o 42 (venda) |
 | **CP-PR-3** código, unidade e busca | CP-12 a CP-17 | a busca só se prova com o campo e a validação | após o critério 22 |
@@ -525,6 +566,7 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 
 | PR | Comportamento | Comando | Invariantes |
 |---|---|---|---|
+| CP-PR-0 | os 2 itens "Data que não existe" | `cd server && npx jest src/features/dynamicTables/services/__tests__/SchemaValidator --selectProjects unit` | a conferência vem antes da conversão; valor já gravado segue válido; formato gravado igual ao de hoje; `DynamicTableService.ts` sem diff |
 | CP-PR-1 | critérios 1 a 9 | `cd server && npx jest src/features/dynamicTables/rules/plugins --selectProjects integration --runInBand` e `npm run check:arch` | `DynamicTableService.ts` sem diff; o plugin novo só usa `ctx.repository`; nenhuma linha apagada; `isActive` ausente = ativo em toda leitura |
 | CP-PR-2 | critérios 10 a 14 e 35 a 42 | `cd my-app && npx vitest run features/dashboard/category-views/inventory` e `cd server && npx jest src/features/dynamicTables/rules/plugins/__tests__/salesPlugin.expiredProduct --selectProjects integration --runInBand` | nenhum `5` literal na regra de baixo; data lida pelo dia escrito; "hoje" no fuso da unidade; a recusa vem antes de qualquer gravação; devolução e cancelamento nunca são recusados; venda finalizada não muda |
 | CP-PR-3 | critérios 15 a 22 e o não funcional | `cd server && npx jest src/features/integration/services/__tests__/productCatalog --selectProjects integration --runInBand` | policy antes da leitura; conta alheia responde 404; família fechada no gate; nenhum serviço Prisma no plugin |
@@ -536,16 +578,18 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 
 | PR | Branch | Destino | Sobreposição | Dependências | Tamanho | Aprovação | Depois de pronto | Se der errado |
 |---|---|---|---|---|---|---|---|---|
-| CP-PR-1 | `dev/cadastro-produto-inativo` | `main` | PRs do estoque com valor (aba de estoque, `StockMovementsApplyPlugin`); PRs que editem `SalesPlugin.ts` (venda parcelada, pagamento misto) | nenhuma | 14 arquivos, ~700 linhas | verde; revisor se `classe-risco` pedir | Produto pode ser inativado. Rodar `product-catalog-rollout` uma vez no servidor | `git revert`; os campos ficam órfãos e os inativos voltam a aparecer |
-| CP-PR-2 | `dev/cadastro-produto-minimo-validade` | `main` | aba de estoque (estoque com valor); `ProductModule.ts` (CP-PR-1, 3 e 5); `SalesPlugin.ts` (CP-PR-1, venda parcelada, pagamento misto, venda de balcão) | CP-PR-1 na `main` (script de rollout e `SalesPlugin.ts`) | 15 arquivos, ~790 linhas | revisor: regra de venda com base em lei | Mínimo e validade por unidade; produto vencido não entra em venda. Rodar o rollout de novo e avisar o salão antes: data antiga errada passa a travar | `git revert`; o 5 fixo volta e a venda deixa de conferir validade (as datas ficam gravadas) |
+| CP-PR-0 | `dev/cadastro-produto-data-inexistente` | `main` | qualquer PR que edite `SchemaValidator.ts` (a hora gravada sem fuso, `L-20261223-034449-c316`, mexe no mesmo trecho) | nenhuma | 2 arquivos, ~70 linhas | revisor: motor de tabelas, alcança todos os módulos | Data que não existe passa a dar erro em qualquer tabela | `git revert`; volta a aceitar e trocar o dia |
+| CP-PR-1 | `dev/cadastro-produto-inativo` | `main` | PRs do estoque com valor (aba de estoque, `StockMovementsApplyPlugin`); PRs que editem `SalesPlugin.ts` (venda parcelada, pagamento misto) | nenhuma | 15 arquivos, ~720 linhas | verde; revisor se `classe-risco` pedir | Produto pode ser inativado. Rodar `product-catalog-rollout` uma vez no servidor | `git revert`; os campos ficam órfãos e os inativos voltam a aparecer |
+| CP-PR-2 | `dev/cadastro-produto-minimo-validade` | `main` | aba de estoque (estoque com valor); `ProductModule.ts` (CP-PR-1, 3 e 5); `SalesPlugin.ts` (CP-PR-1, venda parcelada, pagamento misto, venda de balcão) | CP-PR-0 e CP-PR-1 na `main` (recusa da data; script de rollout, `ProductCatalogPlugin.ts` e `SalesPlugin.ts`) | 16 arquivos, ~810 linhas (1 arquivo e 10 linhas acima do teto: a conferência do inteiro mora no plugin; dividir separaria o campo da regra que o guarda) | revisor: regra de venda com base em lei | Mínimo e validade por unidade; produto vencido não entra em venda. Rodar o rollout de novo e avisar o salão antes: data antiga errada passa a travar | `git revert`; o 5 fixo volta e a venda deixa de conferir validade (as datas ficam gravadas) |
 | CP-PR-3 | `dev/cadastro-produto-codigo-busca` | `main` | `routes/index.ts`, `factory.ts`, `tenantMemberGate.ts` (importação, sessão segura); `ProductModule.ts` | CP-PR-1 na `main` | 15 arquivos, ~780 linhas | revisor: rota nova e acesso | Código de barras e unidade no cadastro; busca por código pronta para o balcão. Rodar o rollout | `git revert`; os valores digitados ficam órfãos |
-| CP-PR-4 | `dev/cadastro-produto-nota-le-cadastro` | `main` | `FiscalDocumentEmissionService.ts` e `schema.prisma` (qualquer PR fiscal aberto) | CP-PR-3 na `main` | 12 arquivos, ~650 linhas | revisor obrigatório: fiscal e migration | Migration antes do código. Depois: `--dry-run` do repasse, ler o relatório, rodar de verdade e guardar o relatório com o backup | `--undo` com o relatório e **depois** `git revert`; a migration fica (aceitar nulo não perde dado) |
+| CP-PR-4 | `dev/cadastro-produto-nota-le-cadastro` | `main` | `FiscalDocumentEmissionService.ts` e `schema.prisma` (qualquer PR fiscal aberto) | CP-PR-3 na `main` | 15 arquivos, ~690 linhas, fora os contratos gerados | revisor obrigatório: fiscal e migration | Migration antes do código. Depois: `--dry-run` do repasse, ler o relatório, rodar de verdade e guardar o relatório com o backup | `--undo` com o relatório e **depois** `git revert`; a migration fica (aceitar nulo não perde dado) |
 | CP-PR-5 | `dev/cadastro-produto-variacoes` | `main` | `ProductModule.ts`; lista de produtos (CP-PR-1 e 3); `auditCanonical.ts` | CP-PR-1 e CP-PR-3 na `main` (copia `unitOfMeasure`) | 15 arquivos, ~790 linhas | revisor: rota nova e escrita no perfil fiscal | "Criar variações" na lista. Rodar o rollout | `git revert`; as variações criadas ficam como produtos soltos |
 | CP-PR-6 | `dev/cadastro-produto-planilha` | `main` | arquivos do PR-2 da importação por planilha | código da importação (PR-2 de lá) e CP-PR-1 a 3 na `main` | 5 arquivos, ~250 linhas | verde | Planilha de produtos aceita 4 colunas novas | `git revert` |
 
 ## 11. Dependências de merge
 
-- CP-PR-1 · antes · dos outros: traz o script de rollout e o `ProductCatalogPlugin`, que os outros estendem.
+- CP-PR-0 · antes · do CP-PR-2: sem ele a validade `30/02` é gravada como 2 de março e o critério 14 não passa. Não depende de nenhum e pode sair primeiro.
+- CP-PR-1 · antes · do CP-PR-2 ao CP-PR-6: traz o script de rollout e o `ProductCatalogPlugin`, que os outros estendem.
 - CP-PR-2 · antes · da tela de recusa da venda de balcão: o código `PRODUCT_EXPIRED` e o campo `expired` nascem aqui (o `expired` da busca, no CP-PR-3).
 - CP-PR-3 · antes · do CP-PR-4: a emissão leria um campo que não existe e toda nota sairia `SEM GTIN`.
 - Migration do CP-18 · antes · do código do CP-PR-4: o serviço gravaria nulo em coluna obrigatória.
@@ -555,6 +599,8 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 
 ## 12. Write-set
 
+- **CP-PR-0:** `server/src/features/dynamicTables/services/SchemaValidator.ts`,
+  `server/src/features/dynamicTables/services/__tests__/SchemaValidator.impossibleDate.test.ts` (novo).
 - **CP-PR-1:** `server/src/features/dynamicTables/domain/presets/modules/product/ProductModule.ts`,
   `server/src/features/dynamicTables/rules/plugins/ProductCatalogPlugin.ts` (novo),
   `server/src/features/dynamicTables/rules/plugins/sales/saleItems.ts`,
@@ -564,8 +610,9 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
   `…/integration/services/__tests__/`, `my-app/features/dashboard/category-views/products/**`,
   `my-app/features/dashboard/category-views/inventory/**`,
   `my-app/features/dashboard/category-views/finance/components/sales/create/SaleItemsManager.tsx`,
+  `my-app/features/dashboard/components/forms/DynamicForm.tsx` (filtro do CP-6),
   `my-app/public/locales/pt/*.json` e `en/*.json`.
-- **CP-PR-2:** `ProductModule.ts`, `server/src/features/dynamicTables/rules/plugins/sales/expiryGuard.ts` (novo),
+- **CP-PR-2:** `ProductModule.ts`, `ProductCatalogPlugin.ts` (inteiro do CP-7), `server/src/features/dynamicTables/rules/plugins/sales/expiryGuard.ts` (novo),
   `SalesPlugin.ts`, `sales/saleItems.ts`, `SaleItemsManager.tsx`,
   `my-app/features/dashboard/category-views/inventory/**` (com `lowStock.ts` e `expiry.ts` novos), `my-app/features/dashboard/category-views/products/components/UnitStockRow.tsx`, locales.
 - **CP-PR-3:** `ProductModule.ts`, `ProductCatalogPlugin.ts`, `server/src/lib/gtin.ts` (novo),
@@ -580,7 +627,10 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
   `server/src/features/accounting/services/ProductFiscalProfileService.ts`,
   `server/src/features/accounting/services/FiscalDocumentEmissionService.ts`,
   `server/src/scripts/product-catalog-fiscal-backfill.ts` (novo),
-  `my-app/features/accounting/components/ProductFiscalProfilesPanel.tsx`, locales.
+  `server/src/features/accounting/repositories/IProductFiscalProfileRepository.ts` (tipo),
+  `my-app/features/accounting/components/ProductFiscalProfilesPanel.tsx`,
+  `my-app/features/accounting/lib/productFiscalProfileForm.ts`, `my-app/lib/services/productFiscalProfile.service.ts`,
+  contratos gerados (`my-app/types/contracts/accounting/ProductFiscalProfileDto.gen.ts`), locales.
 - **CP-PR-5:** `ProductModule.ts`, `ProductCatalogService.ts`, `ProductCatalogDto.ts`, `productCatalogController.ts`,
   `routes/productCatalog.ts`, `routes/docs/product-catalog.paths.ts`,
   `my-app/features/dashboard/category-views/products/**`, locales.
@@ -591,4 +641,4 @@ código de barras existe em dois lugares e a nota ainda lê o perfil; é etapa d
 
 ## 13. Frase de `executa`
 
-> Executa o BE-INCR-CADASTRO-PRODUTO: CP-PR-1 a CP-PR-6, na ordem do §11.
+> Executa o BE-INCR-CADASTRO-PRODUTO: CP-PR-0 a CP-PR-6, na ordem do §11.
