@@ -17,12 +17,16 @@
  *   - InterviewSession — janela própria de 7 dias, e também a sessão EXPIRADA (`expiresAt`), não só a apagada
  *     (BE-INCR-INTERVIEW-SESSION item 9, F-W4-5 b: minimização LGPD — o `state` guarda texto livre do negócio).
  *   - UserRecoveryPhoneHistory — 30 dias desde a troca (sem `deletedAt`; BE-INCR-SEGUNDO-FATOR-LOGIN item 3b)
+ *
+ * Fora da allowlist (model sem `deletedAt`, BE-INCR-RECUPERAR-SENHA): AuthThrottle, janela começada há mais de 24 h.
  */
 
 import prisma from '../lib/prisma';
 import { logger } from '../lib/logger';
 import { getFactory } from '../lib/factory';
 import * as storage from '../lib/attachmentStorage';
+import { AuthThrottleRepository } from '../features/users/repositories/AuthThrottleRepository';
+import { AUTH_THROTTLE_RETENTION_MS } from '../features/users/services/AuthThrottleService';
 import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 
 export type PurgeClass = 'operacional' | 'contabil-fiscal';
@@ -186,5 +190,11 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
     }
     const crmAttachmentResult = await prisma.crmAttachment.deleteMany({ where: { id: { in: removedIds } } });
     logger.info(`[PurgeJob] CrmAttachment: purged ${crmAttachmentResult.count} record(s) and binaries`);
+  });
+
+  // BE-INCR-RECUPERAR-SENHA itens 18 e 24: sem `deletedAt` (fora da `PURGE_CLASS`), prazo de 24 h.
+  await step('AuthThrottle', async () => {
+    const purged = await new AuthThrottleRepository().deleteBefore(new Date(Date.now() - AUTH_THROTTLE_RETENTION_MS));
+    logger.info(`[PurgeJob] AuthThrottle: purged ${purged} window(s)`);
   });
 }
