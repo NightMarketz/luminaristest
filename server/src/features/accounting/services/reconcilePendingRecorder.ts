@@ -16,10 +16,12 @@
  */
 import logger from '../../../lib/logger';
 import { sendAlertWebhook, type AlertPayload } from '../../../lib/alertWebhook';
+import { AppError } from '../../../lib/errors';
 import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../dtos/ReconcilePendingDto';
+import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
 
 export type PendingAlertMode = 'permanent' | 'none';
 
@@ -33,6 +35,22 @@ export interface RecordPendingInput {
 }
 
 const MAX_DETAIL_LENGTH = 500;
+
+/** Desfecho do re-drive de UM item em cancelamento (o que o `rescan` e o job de re-drive consomem). */
+export interface CancelRedriveResult {
+  outcome: 'completed' | 'still_pending' | 'blocked';
+  code?: string;
+}
+
+/** `blocked` = determinístico: código das pontes (período fechado, …) ou `poison` do próprio item; o resto pode sumir sozinho. */
+export function cancelFailureResult(error: unknown, poison: readonly ReconcilePendingReasonCodeValue[]): CancelRedriveResult {
+  const code = syncSkipErrorCode(error) ?? poisonCode(error, poison);
+  return code ? { outcome: 'blocked', code } : { outcome: 'still_pending' };
+}
+
+function poisonCode(error: unknown, poison: readonly ReconcilePendingReasonCodeValue[]): ReconcilePendingReasonCodeValue | undefined {
+  return error instanceof AppError ? poison.find((c) => c === error.errorCode) : undefined;
+}
 
 export class ReconcilePendingRecorder {
   constructor(
@@ -68,6 +86,27 @@ export class ReconcilePendingRecorder {
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  /**
+   * A falha de um cancelamento cuja intenção (`CANCELLING`) já está gravada, no alfabeto da bandeja (BRIEF CANCELLING §4.4): código em
+   * `poison` só o operador resolve ⇒ alerta na 1ª captura; período fechado e o resto são transitórios, sem alerta. Um só mapa para o
+   * título do AP, o JCP e a distribuição de lucros.
+   */
+  async recordCancelFailure(
+    scope: AccountingScope,
+    item: { sourceType: string; sourceId: string },
+    error: unknown,
+    poison: readonly ReconcilePendingReasonCodeValue[],
+  ): Promise<void> {
+    const permanente = poisonCode(error, poison);
+    const periodoFechado = error instanceof AppError && error.errorCode === 'ACCOUNTING_PERIOD_NOT_OPEN';
+    await this.record(scope, {
+      ...item,
+      reasonCode: permanente ?? (periodoFechado ? 'ACCOUNTING_PERIOD_NOT_OPEN' : 'CANCEL_REDRIVE_FAILED'),
+      reasonDetail: error instanceof Error ? error.message : String(error),
+      alert: permanente ? 'permanent' : 'none',
+    });
   }
 
   /**

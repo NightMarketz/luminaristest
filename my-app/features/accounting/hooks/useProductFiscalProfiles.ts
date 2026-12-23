@@ -49,13 +49,19 @@ export function useProductFiscalProfiles(unitId: string) {
 
   const patch = useCallback((p: Partial<ProductProfileEditor>) => setEditor((e) => (e ? { ...e, ...p } : e)), []);
 
-  useEffect(() => {
-    const req = ++loadReq.current;
-    editReq.current += 1;
+  // Troca de unidade: fecha o editor e volta a "carregando" no próprio render.
+  const [seenUnit, setSeenUnit] = useState(unitId);
+  if (seenUnit !== unitId) {
+    setSeenUnit(unitId);
     setEditor(null);
     setReadOnly(false);
     setLoading(true);
     setLoadError(null);
+  }
+
+  useEffect(() => {
+    const req = ++loadReq.current;
+    editReq.current += 1;
     Promise.all([loadProductOptions(), productFiscalProfileService.list(unitId)])
       .then(([options, list]) => {
         if (req !== loadReq.current) return;

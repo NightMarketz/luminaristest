@@ -8,6 +8,7 @@ import { fetchRelatedTableData, formatRelatedDisplayValue } from '@/features/das
 import { formatDate } from '../lib/formatDate';
 import { formatPctHundredths } from '../lib/fiscalProfileForm';
 import { resolveError } from '../lib/resolveError';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { parceriaVazia, toParceriaForm, toParceriaInput, type ParceriaForm, type ParceriaFormError } from '../lib/simplesForms';
 import { useAccountingT } from '../lib/useAccountingT';
 import { Field, inputClass } from './SpedGenerationPanel';
@@ -48,32 +49,49 @@ export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
   const { confirm, confirmNode } = useConfirmModal();
   const req = useRef(0);
 
-  const carregar = useCallback(async () => {
+  const buscar = useCallback(() => {
     const r = ++req.current;
+    return Promise.all([
+      simplesService.listParcerias({ unitId }),
+      DynamicTableService.getTables().catch(() => null),
+    ])
+      .then(([lista, tabelas]) => {
+        if (r !== req.current) return undefined;
+        setLinhas(lista);
+        const metas: TableMetaLike[] = Array.isArray(tabelas?.data) ? (tabelas.data as TableMetaLike[]) : [];
+        const emp = metas.find((m) => m.internalName === 'employees');
+        const id = emp?.id ? String(emp.id) : null;
+        setEmployeesTable(id);
+        if (!id) return undefined;
+        return fetchRelatedTableData(id)
+          .catch(() => [])
+          .then((rows) => {
+            if (r === req.current) setNomes(Object.fromEntries(rows.map((row) => [String(row.id), formatRelatedDisplayValue(row)])));
+          });
+      })
+      .catch((e: unknown) => {
+        if (r === req.current) setErro(resolveError(e, tRef.current('simples.parceria.error.load', 'Erro ao carregar as parcerias.')));
+      })
+      .finally(() => {
+        if (r === req.current) setLoading(false);
+      });
+  }, [unitId, tRef]);
+
+  // Troca de unidade: liga "carregando" e limpa o erro já no render; o effect só busca.
+  const [unidadeVista, setUnidadeVista] = useState<string | null>(null);
+  if (unidadeVista !== unitId) {
+    setUnidadeVista(unitId);
     setLoading(true);
     setErro(null);
-    try {
-      const [lista, tabelas] = await Promise.all([
-        simplesService.listParcerias({ unitId }),
-        DynamicTableService.getTables().catch(() => null),
-      ]);
-      if (r !== req.current) return;
-      setLinhas(lista);
-      const metas: TableMetaLike[] = Array.isArray(tabelas?.data) ? (tabelas.data as TableMetaLike[]) : [];
-      const emp = metas.find((m) => m.internalName === 'employees');
-      const id = emp?.id ? String(emp.id) : null;
-      setEmployeesTable(id);
-      if (id) {
-        const rows = await fetchRelatedTableData(id).catch(() => []);
-        if (r === req.current) setNomes(Object.fromEntries(rows.map((row) => [String(row.id), formatRelatedDisplayValue(row)])));
-      }
-    } catch (e: unknown) {
-      if (r === req.current) setErro(resolveError(e, tRef.current('simples.parceria.error.load', 'Erro ao carregar as parcerias.')));
-    } finally {
-      if (r === req.current) setLoading(false);
-    }
-  }, [unitId, tRef]);
-  useEffect(() => { void carregar(); }, [carregar]);
+  }
+  useEffect(() => { void buscar(); }, [buscar]);
+
+  // Recarga depois de salvar/remover: sempre com a unidade da tela AGORA, não a do clique.
+  const recarregar = useLatestCallback(() => {
+    setLoading(true);
+    setErro(null);
+    return buscar();
+  });
 
   const set = <K extends keyof ParceriaForm>(k: K, v: ParceriaForm[K]) => setForm((f) => ({ ...f, [k]: v }));
   const abrirNova = () => { setForm(parceriaVazia()); setFormErro(null); setEditando({ id: null }); };
@@ -97,7 +115,7 @@ export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
       if (editando.id) await simplesService.atualizarParceria(editando.id, b.body);
       else await simplesService.criarParceria(b.body);
       setEditando(null);
-      await carregar();
+      await recarregar();
     } catch (e: unknown) {
       // 409 = outro contrato do profissional vigente no período — o texto do BE diz qual.
       setFormErro(tratar403(e, tRef.current('simples.parceria.error.save', 'Não foi possível salvar a parceria.')));
@@ -115,7 +133,7 @@ export function SimplesParceriasPanel({ unitId }: { unitId: string }) {
       onConfirm: async () => {
         try {
           await simplesService.removerParceria(p.id, { unitId });
-          await carregar();
+          await recarregar();
         } catch (e: unknown) {
           setErro(tratar403(e, tRef.current('simples.parceria.error.remove', 'Não foi possível remover a parceria.')));
         }

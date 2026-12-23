@@ -8,7 +8,8 @@
  * Renderiza a lista de produtos com suas respectivas linhas de estoque.
  */
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import { usePortalTarget } from '../../../../../lib/hooks/usePortalTarget';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { ProductRow } from './ProductRow';
@@ -191,10 +192,7 @@ export function ProductsTable({
         { colToField: COL_TO_FIELD }
     );
 
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('products-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('products-table-actions-portal');
 
     return (
         <div className="flex flex-col gap-2 h-full">

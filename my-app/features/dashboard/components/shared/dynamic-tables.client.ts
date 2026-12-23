@@ -1,6 +1,7 @@
 import React from 'react';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { fetchAllRows } from '../../../../lib/dynamicTableFetch';
+import { useLatestCallback, useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
 
 export interface IDynamicTableData {
   id: string;
@@ -35,11 +36,16 @@ export function useTableData(tableId: string): {
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
 
+  // Só o último pedido grava: a tabela anterior, respondendo depois, é descartada.
+  const begin = useLatestRequest();
+
   // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
   const load = React.useCallback((): Promise<void> => {
+    const isCurrent = begin();
     // Guard: skip fetch when tableId is missing or empty.
     if (!tableId || typeof tableId !== 'string' || tableId.trim().length === 0) {
       return Promise.resolve().then(() => {
+        if (!isCurrent()) return;
         setTable(null);
         setRecords([]);
         setError(null);
@@ -49,6 +55,7 @@ export function useTableData(tableId: string): {
 
     return Promise.resolve(DynamicTableService.getTableById(tableId) as unknown as Promise<{ data: IDynamicTable }>)
       .then((resTable) => {
+        if (!isCurrent()) return [];
         setTable(resTable.data);
 
         // Pull every page via the shared loop (lib/dynamicTableFetch) — the
@@ -56,21 +63,22 @@ export function useTableData(tableId: string): {
         // lists/tables silently truncate. Single source, shared with crmFetch.
         return fetchAllRows(tableId);
       })
-      .then((rows) => { setRecords(rows); })
+      .then((rows) => { if (isCurrent()) setRecords(rows); })
       .catch((e: unknown) => {
+        if (!isCurrent()) return;
         setError(e instanceof Error ? e.message : 'Unexpected error');
       })
       .finally(() => {
-        setIsLoading(false);
+        if (isCurrent()) setIsLoading(false);
       });
-  }, [tableId]);
+  }, [begin, tableId]);
 
   // Recarga pedida de fora (refetch): mostra "carregando" e limpa o erro antes de buscar.
-  const fetchAll = React.useCallback((): Promise<void> => {
+  const fetchAll = useLatestCallback((): Promise<void> => {
     setIsLoading(true);
     setError(null);
     return load();
-  }, [load]);
+  });
 
   // Outra tabela: volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
   const [seenLoader, setSeenLoader] = React.useState({ load });

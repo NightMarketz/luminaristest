@@ -184,6 +184,12 @@ describe('FiscalDocumentsSection', () => {
     expect(within(card('comId')).queryByRole('button', { name: /Baixar DANFSe/ })).not.toBeInTheDocument();
   });
 
+  it('podeBaixarXml false ⇒ sem o botão do XML', async () => {
+    renderSection([doc({ id: 'caixa', status: 'AUTHORIZED', ambiente: 'producao', nNFSe: '77', xmlAttachmentId: 'ax', podeBaixarXml: false })]);
+    await screen.findByTestId('fiscal-doc-caixa');
+    expect(within(card('caixa')).queryByRole('button', { name: /Baixar XML/ })).not.toBeInTheDocument();
+  });
+
   it('retorno 200 DIVERGENTE → tabela com 1 linha; recarregar → a mesma tabela vinda do GET (view.releitura)', async () => {
     vi.mocked(dfeService.retornoManual).mockResolvedValue(doc({ status: 'AUTHORIZED_DIVERGENT', releitura: divergente, pendencias: ['releitura_divergente'] }));
     const first = renderSection([doc()]);

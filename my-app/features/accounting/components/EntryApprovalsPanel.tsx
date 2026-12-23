@@ -237,46 +237,61 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   const beginQueue = useLatestRequest();
   // ── fetch ──────────────────────────────────────────────────────────────────
   // Returns the freshly read rows so a caller (the 409 path) can re-point at its own row.
-  const fetchAll = useCallback(async () => {
-    if (!unitId) return null;
+  const fetchAll = useCallback(() => {
+    if (!unitId) return Promise.resolve(null);
     const isCurrent = beginQueue();
-    setLoading(true);
-    setError(null);
-    try {
-      // The pending queue has its own status-scoped endpoint (`/entry-approvals/pending`,
-      // findManyByStatus) with a real per-status `total` — paginated below via StandardPagination.
-      // Drafts do NOT have that: GET /accounting/entries has no `status` filter and its `total`
-      // counts ALL statuses, not just Draft (PostingDto.ts ListEntriesQuerySchema; PostingService
-      // .listEntries → journalEntryRepo.findManyByUnit). atalho: one page of 200 (backend max)
-      // remains for drafts — a unit with >200 entries can push an old draft off this page.
-      // Upgrade path: add a `status` filter to GET /accounting/entries (the repository already
-      // has a status-scoped read, `findManyByStatus` — JournalEntryRepository.ts:99 — it just
-      // isn't wired to this endpoint yet) so drafts can get their own total and be paginated too.
-      const [all, queue] = await Promise.all([
-        accountingService.listEntries({ unitId, limit: 200 }),
-        entryApprovalsService.listPending({ unitId, page: pendingPage, limit: PENDING_PER_PAGE }),
-      ]);
-      if (!isCurrent()) return null;
-      const nextDrafts = all.entries.filter((e) => e.status === 'Draft');
-      setDrafts(nextDrafts);
-      setPending(queue.entries);
-      setPendingTotal(queue.total);
-      return { drafts: nextDrafts, pending: queue.entries };
-    } catch (err: unknown) {
-      if (!isCurrent()) return null;
-      setError(
-        resolveErrorWithCode(err, tRef.current('approvals.error.load', 'Erro ao carregar a fila de aprovação.')).message,
-      );
-      return null;
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    // The pending queue has its own status-scoped endpoint (`/entry-approvals/pending`,
+    // findManyByStatus) with a real per-status `total` — paginated below via StandardPagination.
+    // Drafts do NOT have that: GET /accounting/entries has no `status` filter and its `total`
+    // counts ALL statuses, not just Draft (PostingDto.ts ListEntriesQuerySchema; PostingService
+    // .listEntries → journalEntryRepo.findManyByUnit). atalho: one page of 200 (backend max)
+    // remains for drafts — a unit with >200 entries can push an old draft off this page.
+    // Upgrade path: add a `status` filter to GET /accounting/entries (the repository already
+    // has a status-scoped read, `findManyByStatus` — JournalEntryRepository.ts:99 — it just
+    // isn't wired to this endpoint yet) so drafts can get their own total and be paginated too.
+    return Promise.all([
+      accountingService.listEntries({ unitId, limit: 200 }),
+      entryApprovalsService.listPending({ unitId, page: pendingPage, limit: PENDING_PER_PAGE }),
+    ])
+      .then(([all, queue]) => {
+        if (!isCurrent()) return null;
+        const nextDrafts = all.entries.filter((e) => e.status === 'Draft');
+        setDrafts(nextDrafts);
+        setPending(queue.entries);
+        setPendingTotal(queue.total);
+        return { drafts: nextDrafts, pending: queue.entries };
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return null;
+        setError(
+          resolveErrorWithCode(err, tRef.current('approvals.error.load', 'Erro ao carregar a fila de aprovação.')).message,
+        );
+        return null;
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, tRef, pendingPage, beginQueue]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; pendingPage: typeof pendingPage } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.pendingPage !== pendingPage) {
+    setSeenLoad({ unitId, pendingPage });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
-  const refetchAll = useLatestCallback(fetchAll);
+  const refetchAll = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchAll();
+  });
 
   // ── editor ─────────────────────────────────────────────────────────────────
   function openEditor(entry: ApprovalEntry | null) {

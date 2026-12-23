@@ -73,15 +73,13 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
   // Catalog import state (Fork F-COMP2-3 → (a): section hidden for non-ADMIN below).
   // Fork F-COMP2-5 → (b): pre-filled from the mapping `version` field, editable, not locked —
   // tracks whether the operator has touched it so it stops following `version` once they have.
-  const [catalogVersion, setCatalogVersion] = useState('');
+  const [typedCatalogVersion, setCatalogVersion] = useState('');
   const [catalogVersionTouched, setCatalogVersionTouched] = useState(false);
   const [catalogBusy, setCatalogBusy] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const catalogFileInputRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!catalogVersionTouched) setCatalogVersion(version);
-  }, [version, catalogVersionTouched]);
+  const catalogVersion = catalogVersionTouched ? typedCatalogVersion : version;
 
   const beginCoverage = useLatestRequest();
   const loadCoverage = useCallback(
@@ -116,13 +114,18 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
   const refetchCoverage = useLatestCallback(loadCoverage);
 
   // Reset when the unit changes (unitId is the second tenancy axis).
-  useEffect(() => {
-    beginCoverage(); // a carga da unidade anterior em voo deixa de valer
+  const [seenUnitId, setSeenUnitId] = useState(unitId);
+  if (seenUnitId !== unitId) {
+    setSeenUnitId(unitId);
     setLoading(false);
     setCoverage(null);
     setLoadedVersion(null);
     setDrafts({});
     setError(null);
+  }
+  // A carga da unidade anterior em voo deixa de valer (mexe em ref: só em efeito).
+  useEffect(() => {
+    beginCoverage();
   }, [unitId, beginCoverage]);
 
   function setDraft(accountId: string, field: 'referentialCode' | 'label', value: string) {

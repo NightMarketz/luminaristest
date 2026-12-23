@@ -97,7 +97,9 @@ class ApiClient {
       const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
       let response: Response;
       try {
-        response = await fetch(url, { ...init, headers, signal });
+        // `credentials: 'include'`: com a API em outra origem (dev), sem isto o navegador descarta o `Set-Cookie` da
+        // sessão e não manda o cookie. Mesma origem: igual ao padrão. O `Authorization` acima segue valendo mais.
+        response = await fetch(url, { ...init, headers, signal, credentials: 'include' });
       } catch (networkError) {
         if (networkError instanceof DOMException && networkError.name === 'TimeoutError') {
           const timeoutMsg = mensagemDeRede('apiTimeoutMessage', API_TIMEOUT_MESSAGE);

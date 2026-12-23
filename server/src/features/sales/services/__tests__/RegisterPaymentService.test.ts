@@ -11,6 +11,7 @@ jest.mock('../../../../lib/logger', () => ({
 }));
 
 import { RegisterPaymentService } from '../RegisterPaymentService';
+import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { NotFoundError, ValidationError } from '../../../../lib/errors';
 import type { RegisterPaymentInput } from '../../dtos/RegisterPaymentDto';
 
@@ -46,7 +47,7 @@ function buildService(over: { dts?: any; repo?: any; pkg?: any } = {}) {
   };
   const svc = new RegisterPaymentService(
     dynamicTableService as any,
-    repository as any,
+    new DynamicTableReaderService(repository as any),
     packageBalanceService as any,
     { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() },
   );
@@ -216,6 +217,19 @@ describe('RegisterPaymentService.registerPayment', () => {
       await svc.registerPayment(user, pbInput);
       expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
       expect(packageBalanceService.debitForConsumption).toHaveBeenCalledTimes(1);
+    });
+
+    it('cliente de outro dono não aparece no rótulo da venda (valor inválido)', async () => {
+      const sale = finalizedSaleRow({ customerId: 'cust-alheio', totalAmount: 'x' });
+      const customer = { id: 'cust-alheio', dynamicTableId: 'someone-else-customers', data: { name: 'Nome Alheio' } };
+      const { svc, dynamicTableService } = buildService({
+        repo: {
+          findTableByInternalName: jest.fn(async (_u: string, name: string) => ({ id: name === 'sales' ? SALES_TABLE_ID : 'customers-table' })),
+          findDataById: jest.fn(async (id: string) => (id === 'sale-1' ? sale : customer)),
+        },
+      });
+      await expect(svc.registerPayment(user, pbInput)).rejects.toThrow("Valor da venda 'sale-1' inválido para consumo de saldo de pacote.");
+      expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
     });
 
     it('persists paidWithPackageId (P6) so reconcile can re-drive the debit', async () => {

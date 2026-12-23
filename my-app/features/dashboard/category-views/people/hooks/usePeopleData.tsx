@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useLatestRequest } from '../../../../../lib/hooks/useLatestRequest';
 import type { IDynamicTable, ITableSchema, ISchemaField } from '../../../components/shared/dynamic-tables.client';
 import { isTableSchema } from '../../../components/shared/dynamic-tables.client';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
@@ -83,9 +84,9 @@ const extractAvatar = (data: Record<string, unknown>) =>
  * usePeopleData aggregates multiple tables categorized as 'people'.
  *
  * Design notes:
- * - Cannot use hooks in a loop (Rules of Hooks) → imperative async pattern inside useEffect
+ * - Cannot use hooks in a loop (Rules of Hooks) → imperative promise chain inside useEffect
  * - Schema is taken from `table.schema` (already in props) — no extra getTableById HTTP call
- * - `isCancelled` flag prevents setState after unmount / re-render
+ * - `useLatestRequest` discards stale responses (re-render / unmount)
  * - `refreshKey` counter drives explicit refetch without duplicating async code
  * - `defaultDisplayField` respected when resolving relation display labels
  */
@@ -113,59 +114,64 @@ export function usePeopleData(tables: IDynamicTable[]) {
     }, [peopleTables]);
 
     // ── Main data fetch ──────────────────────────────────────
-    useEffect(() => {
+    // Liga "carregando" e limpa o erro no render quando a lista de tabelas muda ou há refetch.
+    const [seen, setSeen] = useState<{ tables: IDynamicTable[]; refreshKey: number } | null>(null);
+    if (!seen || seen.tables !== tables || seen.refreshKey !== refreshKey) {
+        setSeen({ tables, refreshKey });
         if (peopleTables.length === 0) {
             setIsLoading(false);
             setAggregatedData([]);
-            return;
+        } else {
+            setIsLoading(true);
+            setError(null);
         }
+    }
 
-        let cancelled = false;
-        setIsLoading(true);
-        setError(null);
+    const begin = useLatestRequest();
+    useEffect(() => {
+        const isCurrent = begin();
+        if (peopleTables.length === 0) return;
 
-        (async () => {
+        // 1. Fetch records for every people table in parallel
+        const results: PersonRecord[] = [];
+        // BRD F-73.2: tabela que falha não pode aparecer como tabela vazia.
+        let failedTables = 0;
+        Promise.all(peopleTables.map(async (table) => {
             try {
-                // 1. Fetch records for every people table in parallel
-                const results: PersonRecord[] = [];
-                // BRD F-73.2: tabela que falha não pode aparecer como tabela vazia.
-                let failedTables = 0;
-                await Promise.all(peopleTables.map(async (table) => {
-                    try {
-                        const res = await DynamicTableService.getTableData(table.id);
-                        const records = (res?.data ?? []) as RawRecord[];
-                        for (const record of records) {
-                            const data: Record<string, unknown> = record.data || {};
-                            results.push({
-                                id: record.id,
-                                tableId: table.id,
-                                tableName: table.name,
-                                tableCategory: table.category || 'people',
-                                data,
-                                name: extractName(data),
-                                email: extractEmail(data),
-                                phone: extractPhone(data),
-                                isActive: extractStatus(data),
-                                role: extractRole(data),
-                                avatarUrl: extractAvatar(data),
-                                createdAt: record.createdAt || null,
-                                tableInternalName: table.internalName || table.id,
-                            });
-                        }
-                    } catch (e) {
-                        console.error(`Error processing table ${table.name}:`, e);
-                        failedTables++;
-                    }
-                }));
-
-                if (cancelled) return;
+                const res = await DynamicTableService.getTableData(table.id);
+                const records = (res?.data ?? []) as RawRecord[];
+                for (const record of records) {
+                    const data: Record<string, unknown> = record.data || {};
+                    results.push({
+                        id: record.id,
+                        tableId: table.id,
+                        tableName: table.name,
+                        tableCategory: table.category || 'people',
+                        data,
+                        name: extractName(data),
+                        email: extractEmail(data),
+                        phone: extractPhone(data),
+                        isActive: extractStatus(data),
+                        role: extractRole(data),
+                        avatarUrl: extractAvatar(data),
+                        createdAt: record.createdAt || null,
+                        tableInternalName: table.internalName || table.id,
+                    });
+                }
+            } catch (e) {
+                console.error(`Error processing table ${table.name}:`, e);
+                failedTables++;
+            }
+        }))
+            .then(() => {
+                if (!isCurrent()) return undefined;
                 if (failedTables > 0) setError('Error loading people data');
                 results.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
                 setAggregatedData(results);
 
                 // 2. Build relation lookups — respects defaultDisplayField on the target table
                 const newLookups: Record<string, Record<string, Map<string, string>>> = {};
-                await Promise.all(Object.entries(schemaByTableId).map(async ([tableId, schema]) => {
+                return Promise.all(Object.entries(schemaByTableId).map(async ([tableId, schema]) => {
                     if (!schema?.fields) return;
                     type RelationField = ISchemaField & { relation: { targetTable: string } };
                     const relFields = schema.fields.filter(
@@ -189,24 +195,21 @@ export function usePeopleData(tables: IDynamicTable[]) {
                         } catch { /* target table may not exist yet */ }
                     }));
                     newLookups[tableId] = fieldLookups;
-                }));
-
-                if (cancelled) return;
-                setRelationLookups(newLookups);
-            } catch (err: unknown) {
-                if (!cancelled) {
-                    console.error('Error fetching people data:', err);
-                    setError(err instanceof Error ? err.message : 'Error loading people data');
-                }
-            } finally {
-                if (!cancelled) setIsLoading(false);
-            }
-        })();
-
-        return () => { cancelled = true; };
+                }))
+                .then(() => {
+                    if (isCurrent()) setRelationLookups(newLookups);
+                });
+            })
+            .catch((err: unknown) => {
+                if (!isCurrent()) return;
+                console.error('Error fetching people data:', err);
+                setError(err instanceof Error ? err.message : 'Error loading people data');
+            })
+            .finally(() => {
+                if (isCurrent()) setIsLoading(false);
+            });
         // refreshKey intentionally included so `refetch()` re-triggers this effect
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [peopleTables, schemaByTableId, tables, refreshKey]);
+    }, [peopleTables, schemaByTableId, tables, refreshKey, begin]);
 
     // ── Stats ────────────────────────────────────────────────
     const stats = useMemo((): PeopleStats => {

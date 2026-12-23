@@ -18,7 +18,7 @@ describe('cobertura do catálogo (item 9)', () => {
     const registradas = LEGAL_PARAMETER_FORMATS.map((r) => r.table);
     expect(new Set(registradas).size).toBe(registradas.length);
     expect([...registradas].sort()).toEqual([...ACCOUNTING_LEGAL_TABLES, ...DP_LEGAL_TABLES].sort());
-    expect(registradas).toHaveLength(50);
+    expect(registradas).toHaveLength(51);
   });
 
   it('item 13 (F-F3-1 a): cada borda registra exatamente os nomes que o centro do seu domínio declara; o que o DP lê da contabilidade é dela', () => {
@@ -36,7 +36,7 @@ describe('cobertura do catálogo (item 9)', () => {
     expect(dono('dp')).toEqual(
       ['DP_CATEGORIA_ENCARGO', 'ESOCIAL_CATEGORIA', 'ESOCIAL_INCIDENCIA_RUBRICA', 'ESOCIAL_MOTIVO_AFASTAMENTO', 'ESOCIAL_NATUREZA_RUBRICA', 'ESOCIAL_TIPO_DEPENDENTE', 'FOLHA_REGRA', 'INSS_EMPREGADO'],
     );
-    expect(dono('accounting')).toHaveLength(42);
+    expect(dono('accounting')).toHaveLength(43);
     for (const t of ['FERIADO_NACIONAL', 'FERIADO_LOCAL', 'SALARIO_MINIMO', 'IRRF_PF_MENSAL', 'ENCARGO_FOLHA']) expect(dono('accounting')).toContain(t);
     expect(new Set(registry.tables().map((t) => t.country))).toEqual(new Set(['br']));
   });
@@ -69,7 +69,7 @@ describe('fallback do PR-1 vira registração explícita (item 4)', () => {
     expect(registry.endRequiredError({ tabela: 'ISS_LIMITE', chave: 'ALIQUOTA_MAX_BP', vigenteAte: null })).toMatch(/^ISS_LIMITE\/ALIQUOTA_MAX_BP: vigenteAte é obrigatório/);
     expect(registry.endRequiredError({ tabela: 'ISS_LIMITE', chave: 'ALIQUOTA_MIN_BP', vigenteAte: null })).toBeNull();
     const comFim = LEGAL_PARAMETER_FORMATS.filter((r) => r.endRequired).map((r) => r.table).sort();
-    expect(comFim).toEqual(['ISS_LIMITE', 'PIS_COFINS']);
+    expect(comFim).toEqual(['ISS_LIMITE', 'PIS_COFINS', 'PRAZO_OBRIGACAO']);
   });
 });
 

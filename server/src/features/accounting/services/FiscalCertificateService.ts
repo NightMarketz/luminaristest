@@ -2,7 +2,7 @@ import { X509Certificate, createHash, createPrivateKey, randomBytes, sign, verif
 import forge from 'node-forge';
 import type { FiscalCertificate, Prisma } from 'generated/prisma';
 import { AppError, ForbiddenError, NotFoundError } from '../../../lib/errors';
-import { loadKeyring, seal } from '../../../lib/secretBox';
+import { loadKeyring, open, seal } from '../../../lib/secretBox';
 import { readCertFacts } from '../../../lib/nfeSignature';
 import {
   CERTIFICADO_CHAVE_NAO_CORRESPONDE,
@@ -15,6 +15,7 @@ import {
   FISCAL_CERTIFICATE_REMOVED,
   FISCAL_CERTIFICATE_SET,
   UNIDADE_SEM_CNPJ,
+  type CertificadoParaUso,
 } from '../models/FiscalCertificate.model';
 import type { FiscalCertificateView } from '../dtos/FiscalCertificateDto';
 import type { IFiscalCertificateRepository } from '../repositories/IFiscalCertificateRepository';
@@ -48,6 +49,7 @@ interface OpenedPfx {
  *   (iii) CNPJ do certificado = CNPJ da unidade nos 14 dígitos (F-ADN-11 a; FAQ NFS-e v1.1 17.7/28.2);
  *   (iv) `notAfter` no futuro. Falha ⇒ 422 com o motivo nomeado.
  * - Cifra com AAD = id da linha; trocar o certificado apaga (soft) a linha viva e cria outra na mesma tx.
+ * - `abrirParaUso` é o ÚNICO leitor do ciphertext (BE-INCR-EMISSAO-NATIVA-A1 EN-1): em memória, sem rota.
  * - DELETE: soft-delete com ciphertext zerado na mesma tx; audit sem segredo nem CNPJ.
  */
 export class FiscalCertificateService {
@@ -119,6 +121,30 @@ export class FiscalCertificateService {
     });
   }
 
+  /**
+   * EN-1 — abre o A1 vivo da unidade, em memória, para assinar ou autenticar uma chamada. Sem policy de propósito: quem
+   * autoriza é o caso de uso que chama (o job de consulta não tem usuário). NUNCA expor em rota, DTO ou log.
+   * Sem chaveiro ⇒ 503 antes de ler o banco; sem linha ⇒ 404; vencido ⇒ 422 `certificado_vencido`, sem decifrar.
+   */
+  async abrirParaUso(scope: AccountingScope): Promise<CertificadoParaUso> {
+    const keyring = loadKeyring(this.env, DFE_CERT_KEYRING);
+    const row = await this.repo.findLive(scope);
+    if (!row?.keyCiphertext || !row.certCiphertext || row.keyVersion == null) {
+      throw new NotFoundError('Esta unidade não tem certificado fiscal.');
+    }
+    if (row.notAfter <= today(this.now())) {
+      throw new AppError(`Certificado vencido em ${row.notAfter}.`, 422, CERTIFICADO_VENCIDO);
+    }
+    return {
+      chavePrivadaPem: open(row.keyCiphertext, row.id, row.keyVersion, keyring),
+      certificadoPem: derBase64ToPem(open(row.certCiphertext, row.id, row.keyVersion, keyring)),
+      cadeiaPem: [],
+      cnpj: row.cnpjCertificado,
+      notAfter: row.notAfter,
+      fingerprintSha256: row.fingerprintSha256,
+    };
+  }
+
   async remove(scope: AccountingScope): Promise<void> {
     this.assertManage(scope);
     await this.repo.runTransaction(async (tx) => {
@@ -171,6 +197,10 @@ export class FiscalCertificateService {
 
 function today(now: Date): string {
   return now.toISOString().slice(0, 10);
+}
+
+function derBase64ToPem(derB64: string): string {
+  return new X509Certificate(Buffer.from(derB64, 'base64')).toString();
 }
 
 function daysBetween(fromYmd: string, toYmd: string): number {
