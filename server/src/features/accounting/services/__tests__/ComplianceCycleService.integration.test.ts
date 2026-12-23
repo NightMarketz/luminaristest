@@ -39,6 +39,7 @@ describe('ComplianceCycleService.process', () => {
       expectedOccurrences: async (_owner, ano) => (ano === 2026 ? expected : null),
       periodBounds: (p) => ({ start: `${p}-01`, end: `${p}-30` }),
       businessDayCounter: async () => () => 9,
+      cutoffDays: async () => () => '2026-12-07',
     },
     handlers: [tratador('A', ['TA', 'TA2']), tratador('B', ['TB'])],
     records: [],
@@ -63,12 +64,12 @@ describe('ComplianceCycleService.process', () => {
   afterAll(() => prisma.$disconnect());
 
   it('cria, calcula com a unidade única e o ator da plataforma, e a 2ª passada não grava nada', async () => {
-    expect(await servico.process(HOJE)).toEqual({ companies: 1, failures: 0, materialized: 1, previews: 1, awaiting: 0, unchanged: 0, completed: 0 });
+    expect(await servico.process(HOJE)).toEqual({ companies: 1, failures: 0, materialized: 1, previews: 1, awaiting: 0, unchanged: 0, completed: 0, confirmed: 0 });
     const [antes] = await linhas();
     expect(antes).toMatchObject({ state: 'PREVIEW_CALCULATED', unitId: 'un-1', version: 1, prerequisites: [] });
     expect(preview.mock.calls[0][0]).toMatchObject({ unitId: 'un-1', ownerUserId: pj });
     expect(preview.mock.calls[0][0].actorUserId).not.toBe(pj);
-    expect(await servico.process(HOJE)).toEqual({ companies: 1, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 1, completed: 0 });
+    expect(await servico.process(HOJE)).toEqual({ companies: 1, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 1, completed: 0, confirmed: 0 });
     expect(await linhas()).toEqual([antes]); // só a hora do cálculo mudou, e ela não conta
   });
 

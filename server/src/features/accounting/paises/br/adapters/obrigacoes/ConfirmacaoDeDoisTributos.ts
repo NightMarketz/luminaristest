@@ -1,0 +1,96 @@
+import type { TaxAssessment } from 'generated/prisma';
+import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { ConfirmedAssessment, ObligationConfirmationPort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
+import type { IMitExportRepository } from '../../../../repositories/IMitExportRepository';
+import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';
+import type { OccurrencePreview } from '../../../../models/complianceCycle';
+import { ATOR_PLATAFORMA, AVISO_VALOR_MUDOU_APOS_ENTREGA, entrouNoMit } from '../../../../services/TaxAssessmentRecalcService';
+import type { TaxAssessmentService } from '../../../../services/TaxAssessmentService';
+
+export interface Confirmacao<C> {
+  chain: ObligationConfirmationPort['chain'];
+  /** Obrigação do calendário → tributo da apuração. */
+  tributos: Readonly<Record<string, string>>;
+  /** "2026-T03" → o ano e o período do serviço dono. */
+  alvo(period: string): { anoCalendario: number; periodo: string };
+  confirmSchema: { parse(raw: unknown): C };
+  service: {
+    confirmarPeloSistema(scope: AccountingScope, input: C, aviso: string | null): Promise<unknown>;
+  };
+  provisao: Pick<TaxAssessmentService, 'reconcileProvisaoPeloSistema'>;
+  repo: Pick<ITaxAssessmentRepository, 'findMany'>;
+  mit: Pick<IMitExportRepository, 'findByYear'>;
+}
+
+/** CICLO-FISCAL PR-2 (item 17) — IRPJ e CSLL, ou PIS e Cofins: duas linhas de `TaxAssessment` confirmadas numa chamada. */
+export class ConfirmacaoDeDoisTributos<C> implements ObligationConfirmationPort {
+  readonly joint = true;
+  readonly chain: ObligationConfirmationPort['chain'];
+
+  constructor(private readonly de: Confirmacao<C>) {
+    this.chain = de.chain;
+  }
+
+  async find(ownerUserId: string, { period }: OccurrenceRef): Promise<ConfirmedAssessment | null> {
+    const versoes = await this.versoes(ownerUserId, period);
+    const vivas = versoes.filter((r) => r.status === 'CONFIRMED');
+    const linhas = vivas.length > 0 ? vivas : this.ultimas(versoes);
+    if (linhas.length === 0) return null;
+    return {
+      live: vivas.length > 0,
+      unitId: linhas[0].unitId,
+      input: linhas[0].entradaInformada as Record<string, unknown> | null,
+      records: Object.fromEntries(
+        Object.entries(this.de.tributos).flatMap(([obrigacao, tributo]) =>
+          linhas.filter((r) => r.tributo === tributo).map((r) => [obrigacao, { sourceType: 'tax_assessment', sourceId: r.id, preview: valores(r) }]),
+        ),
+      ),
+      confirmedByPersonAt: ultimaPessoa(versoes),
+      notice: linhas.find((r) => r.avisoParametroLegal)?.avisoParametroLegal ?? null,
+      provisionPending: vivas.length < versoes.length || vivas.some((r) => !r.provisaoEntryId),
+    };
+  }
+
+  async confirm(scope: AccountingScope, items: Parameters<ObligationConfirmationPort['confirm']>[1]): Promise<void> {
+    const { informedInput, period } = items[0].occurrence;
+    const valor = Object.assign({}, ...items.map((i) => i.preview.taxes)) as OccurrencePreview['taxes'];
+    const expectedAPagarCents = Object.fromEntries(Object.values(this.de.tributos).map((t) => [t, valor[t]?.payableCents]));
+    const pedido = { ...((informedInput ?? {}) as object), unitId: scope.unitId, ...this.de.alvo(period), expectedAPagarCents };
+    await this.de.service.confirmarPeloSistema(scope, this.de.confirmSchema.parse(pedido), null);
+  }
+
+  async provision(scope: AccountingScope, { records }: ConfirmedAssessment): Promise<void> {
+    for (const { sourceId } of Object.values(records)) await this.de.provisao.reconcileProvisaoPeloSistema(scope, sourceId);
+  }
+
+  async delivered(ownerUserId: string, { period }: OccurrenceRef): Promise<string | null> {
+    return (await entrouNoMit(this.de.mit, ownerUserId, await this.versoes(ownerUserId, period))) ? AVISO_VALOR_MUDOU_APOS_ENTREGA : null;
+  }
+
+  private async versoes(ownerUserId: string, period: string): Promise<TaxAssessment[]> {
+    const tributos = Object.values(this.de.tributos);
+    return (await this.de.repo.findMany(ownerUserId, this.de.alvo(period))).filter((r) => tributos.includes(r.tributo));
+  }
+
+  /** A última versão de cada tributo. */
+  private ultimas(versoes: readonly TaxAssessment[]): TaxAssessment[] {
+    const recentes = [...versoes].sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime());
+    return Object.values(this.de.tributos).flatMap((t) => recentes.filter((r) => r.tributo === t).slice(0, 1));
+  }
+}
+
+const valores = ({ tributo, baseCents, devidoCents, aPagarCents, parametrosSha256, confirmedAt }: TaxAssessment): OccurrencePreview | null =>
+  parametrosSha256 === null
+    ? null
+    : {
+        taxes: { [tributo]: { baseCents: baseCents.toString(), dueCents: devidoCents.toString(), payableCents: aPagarCents.toString() } },
+        parametersSha256: parametrosSha256,
+        notices: [],
+        calculatedAt: confirmedAt.toISOString(),
+      };
+
+/** A última confirmação que não foi da plataforma. */
+export function ultimaPessoa(versoes: ReadonlyArray<{ confirmedById: string; confirmedAt: Date }>): Date | null {
+  const datas = versoes.filter((r) => r.confirmedById !== ATOR_PLATAFORMA).map((r) => r.confirmedAt.getTime());
+  return datas.length > 0 ? new Date(Math.max(...datas)) : null;
+}

@@ -55,7 +55,7 @@ export const PRE_REQUISITOS_BR = [
 ] as const;
 
 /** Avisos que os adaptadores do ciclo acrescentam aos dos serviços donos. */
-export const AVISOS_CICLO_BR = ['AVISO_DA_APURACAO', 'RETENCAO_NAO_INFORMADA', 'MODO_MENSAL_PRESUMIDO', 'DOCUMENTOS_SEM_GRUPO'] as const;
+export const AVISOS_CICLO_BR = ['AVISO_DA_APURACAO', 'RETENCAO_NAO_INFORMADA', 'MODO_MENSAL_PRESUMIDO', 'DOCUMENTOS_SEM_GRUPO', 'SALDO_CREDOR_NAO_INFORMADO'] as const;
 
 /** Famílias que a política de confirmação automática aceita (BRIEF item 16). */
 export const FAMILIAS_POLITICA_BR = ['IRPJ_CSLL', 'PIS_COFINS', 'IBS_CBS', 'SIMPLES'] as const;

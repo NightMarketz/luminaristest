@@ -198,7 +198,22 @@ export class IbsCbsAssessmentService {
   /** Item 9 — confirmação (commit único); a reclassificação do item 12 vem depois, em 2 commits. */
   async confirm(scope: AccountingScope, input: IbsCbsAssessmentConfirmInput): Promise<IbsCbsConfirmView> {
     this.assertManage(scope);
+    return this.confirmar(scope, input, null);
+  }
+
+  /**
+   * CICLO-FISCAL item 17 — a confirmação da rotina, SEM a policy de usuário (autor PLATFORM). Nunca substitui uma viva, e só
+   * vale se o saldo ainda for o da prévia que a rotina viu. Só o adaptador do ciclo chama.
+   */
+  async confirmarPeloSistema(scope: AccountingScope, input: IbsCbsAssessmentPreviewInput, expectedSaldoCents: string): Promise<IbsCbsConfirmView> {
+    return this.confirmar(scope, { ...input, expectedSupersedesId: null }, expectedSaldoCents);
+  }
+
+  private async confirmar(scope: AccountingScope, input: IbsCbsAssessmentConfirmInput, expectedSaldoCents: string | null): Promise<IbsCbsConfirmView> {
     const c = await this.calcular(scope, input);
+    if (expectedSaldoCents !== null && c.resultado.saldoCents.toString() !== expectedSaldoCents) {
+      throw new ConflictError(`o saldo de ${input.tributo} mudou desde a prévia — refaça a prévia.`, 'IBS_CBS_ASSESSMENT_STALE');
+    }
     const { anoCalendario: ano, mes, tributo } = input;
     const owner = scope.ownerUserId;
 
@@ -284,6 +299,15 @@ export class IbsCbsAssessmentService {
    */
   async reconcileIbsCbsProvisao(scope: AccountingScope, id: string): Promise<IbsCbsAssessmentView> {
     this.assertManage(scope);
+    return this.completarProvisao(scope, id);
+  }
+
+  /** CICLO-FISCAL item 17 — o mesmo reconcile, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async reconcileProvisaoPeloSistema(scope: AccountingScope, id: string): Promise<IbsCbsAssessmentView> {
+    return this.completarProvisao(scope, id);
+  }
+
+  private async completarProvisao(scope: AccountingScope, id: string): Promise<IbsCbsAssessmentView> {
     const row = await this.repo.findById(scope.ownerUserId, id);
     if (!row) throw new NotFoundError(`Apuração de IBS/CBS '${id}' não encontrada.`);
     if (row.status !== 'CONFIRMED') {

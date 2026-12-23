@@ -29,6 +29,39 @@ export interface ObligationRecordPort {
   ownRecordState?(ownerUserId: string, occurrence: OccurrenceRef): Promise<OwnRecord | null>;
 }
 
+/** A apuração confirmada de um período, como o centro a vê. */
+export interface ConfirmedAssessment {
+  /** `false` = foi substituída ou caiu com a de um período anterior, e nenhuma está no lugar dela. */
+  live: boolean;
+  unitId: string;
+  /** Com que entrada foi confirmada; `null` = confirmada antes de o sistema guardá-la. */
+  input: Record<string, unknown> | null;
+  /** O registro de cada obrigação do período. */
+  records: Readonly<Record<string, OwnRecord & { preview: OccurrencePreview | null }>>;
+  /** A última vez que uma pessoa confirmou este período, em qualquer versão; `null` = só a plataforma. */
+  confirmedByPersonAt: Date | null;
+  /** O que o serviço dono já avisou nela. */
+  notice: string | null;
+  /** Falta provisão nesta, ou pode ter sobrado a de uma versão anterior. */
+  provisionPending: boolean;
+}
+
+/** CICLO-FISCAL PR-2 (itens 17 e 18) — a confirmação de uma família, sempre pelo serviço dono e pela porta da plataforma. */
+export interface ObligationConfirmationPort {
+  /** `true` = as obrigações da família num período são uma apuração só, e se confirmam numa chamada. */
+  readonly joint: boolean;
+  /** Os períodos se encadeiam só dentro do ano, ou de um ano para o outro. */
+  readonly chain: 'YEAR' | 'CONTINUOUS';
+  /** A apuração do período: a viva ou, sem ela, a última que valeu. `null` = nunca confirmado. */
+  find(ownerUserId: string, occurrence: OccurrenceRef): Promise<ConfirmedAssessment | null>;
+  /** Confirma com o valor de cada prévia; o serviço dono recusa se ele já mudou. */
+  confirm(scope: AccountingScope, items: ReadonlyArray<{ occurrence: OccurrenceRef; preview: OccurrencePreview }>): Promise<void>;
+  /** Completa a provisão: estorna a que sobrou e lança a que falta. Repetir não duplica. */
+  provision(scope: AccountingScope, assessment: ConfirmedAssessment): Promise<void>;
+  /** Alguma versão do período já saiu do sistema: devolve o aviso para quando o valor muda depois disso. */
+  delivered(ownerUserId: string, occurrence: OccurrenceRef): Promise<string | null>;
+}
+
 /**
  * BE-INCR-CICLO-FISCAL PR-1 (BRIEF itens 6 a 8) — quem cumpre uma família de obrigações, com o serviço dono por trás. A
  * lista é fixa no `lib/factory.ts` e a ordem dela é a de processamento; não há registro dinâmico (ADR-DOMAIN-MOTOR-rejected).
@@ -42,6 +75,8 @@ export interface ObligationHandlerPort extends ObligationRecordPort {
    * ⇒ 400), e devolve o que guardar. Ausente = a família não aceita entrada.
    */
   parseInput?(raw: unknown, occurrence: OccurrenceRef): Record<string, unknown>;
+  /** Ausente = nada da família se confirma pela rotina. */
+  readonly confirmation?: ObligationConfirmationPort;
   /** Erro nomeado do serviço dono → pré-requisito; `null` = não é pré-requisito, e o erro sobe como falha da PJ. */
   toPrerequisite(error: unknown): Prerequisite | null;
 }

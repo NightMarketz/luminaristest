@@ -4058,7 +4058,8 @@
       "AVISO_DA_APURACAO": "Aviso da apuração",
       "RETENCAO_NAO_INFORMADA": "Há imposto retido nos recebimentos que não foi informado na apuração.",
       "MODO_MENSAL_PRESUMIDO": "Estimativa calculada sobre a receita bruta.",
-      "DOCUMENTOS_SEM_GRUPO": "Há documentos sem os valores de IBS e CBS."
+      "DOCUMENTOS_SEM_GRUPO": "Há documentos sem os valores de IBS e CBS.",
+      "SALDO_CREDOR_NAO_INFORMADO": "O saldo credor do mês anterior não foi informado."
     }
   }
 }
