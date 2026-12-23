@@ -7,6 +7,7 @@ const deleteManyDynamic = jest.fn();
 const deleteManyInterview = jest.fn();
 const deleteManyReport = jest.fn();
 const deleteManyView = jest.fn();
+const deleteManyPhoneHistory = jest.fn();
 const findManyAttachment = jest.fn();
 const deleteManyAttachment = jest.fn();
 jest.mock('../../lib/prisma', () => ({
@@ -16,6 +17,7 @@ jest.mock('../../lib/prisma', () => ({
     interviewSession: { deleteMany: (...a: unknown[]) => deleteManyInterview(...a) },
     crmReportDefinition: { deleteMany: (...a: unknown[]) => deleteManyReport(...a) },
     savedTableView: { deleteMany: (...a: unknown[]) => deleteManyView(...a) },
+    userRecoveryPhoneHistory: { deleteMany: (...a: unknown[]) => deleteManyPhoneHistory(...a) },
     crmAttachment: {
       findMany: (...a: unknown[]) => findManyAttachment(...a),
       deleteMany: (...a: unknown[]) => deleteManyAttachment(...a),
@@ -33,6 +35,7 @@ beforeEach(() => {
   deleteManyInterview.mockResolvedValue({ count: 0 });
   deleteManyReport.mockResolvedValue({ count: 0 });
   deleteManyView.mockResolvedValue({ count: 0 });
+  deleteManyPhoneHistory.mockResolvedValue({ count: 0 });
   findManyAttachment.mockResolvedValue([]);
   deleteManyAttachment.mockResolvedValue({ count: 0 });
 });
@@ -46,8 +49,9 @@ describe('EFX F-19.1 — passo da purga que falha não bloqueia os outros', () =
       interviewSession: deleteManyInterview.mock.calls.length,
       crmReportDefinition: deleteManyReport.mock.calls.length,
       savedTableView: deleteManyView.mock.calls.length,
+      phoneHistory: deleteManyPhoneHistory.mock.calls.length,
       crmAttachment: findManyAttachment.mock.calls.length,
-    }).toEqual({ interviewSession: 1, crmReportDefinition: 1, savedTableView: 1, crmAttachment: 1 });
+    }).toEqual({ interviewSession: 1, crmReportDefinition: 1, savedTableView: 1, phoneHistory: 1, crmAttachment: 1 });
     expect(sendAlertWebhook).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'job_failed', step: 'DynamicTableData' }),
     );

@@ -490,6 +490,10 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'llm_credential.created': ['credentialId', 'provider', 'monthlyTokenBudget'],
   'llm_credential.deleted': ['credentialId', 'provider'],
   'teammate.alcada_changed': ['teammateId', 'allowedTools', 'toolOverrides', 'previousAllowedTools', 'previousToolOverrides'],
+  // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (item 3c) — telefone de recuperação, no escopo da conta (`unitId`
+  // 'conta-seguranca'). Só o id: o número é dado pessoal e nunca entra na trilha.
+  'recovery_phone.set': ['userId'],
+  'recovery_phone.changed': ['userId'],
 };
 
 /**

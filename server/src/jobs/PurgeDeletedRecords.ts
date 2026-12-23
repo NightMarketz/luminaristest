@@ -16,10 +16,12 @@
  *   - CrmAttachment — 90 dias, linha E binário em disco (§3.4 #11: o DELETE só marca `deletedAt`)
  *   - InterviewSession — janela própria de 7 dias, e também a sessão EXPIRADA (`expiresAt`), não só a apagada
  *     (BE-INCR-INTERVIEW-SESSION item 9, F-W4-5 b: minimização LGPD — o `state` guarda texto livre do negócio).
+ *   - UserRecoveryPhoneHistory — 30 dias desde a troca (sem `deletedAt`; BE-INCR-SEGUNDO-FATOR-LOGIN item 3b)
  */
 
 import prisma from '../lib/prisma';
 import { logger } from '../lib/logger';
+import { getFactory } from '../lib/factory';
 import * as storage from '../lib/attachmentStorage';
 import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 
@@ -157,6 +159,11 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
   await step('SavedTableView', async () => {
     const savedTableViewResult = await prisma.savedTableView.deleteMany({ where: { deletedAt: { lt: cutoffDate } } });
     logger.info(`[PurgeJob] SavedTableView: purged ${savedTableViewResult.count} record(s)`);
+  });
+
+  await step('UserRecoveryPhoneHistory', async () => {
+    const count = await getFactory().getRecoveryContactService().clearStalePreviousPhones(new Date());
+    logger.info(`[PurgeJob] UserRecoveryPhoneHistory: purged ${count} record(s) replaced more than 30 days ago`);
   });
 
   // §3.4 #11 — o binário sai antes da linha: se o disco falhar, a linha fica e a próxima rodada tenta de novo.
