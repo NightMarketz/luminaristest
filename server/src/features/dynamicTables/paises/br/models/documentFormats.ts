@@ -23,7 +23,7 @@ const cnpj: DocumentFormat = {
     const stripped = stripCnpjMask(value);
     return stripped.length === 0 || isValidCnpj(stripped);
   },
-  message: 'CNPJ inválido. Deve conter 14 dígitos numéricos.',
+  message: 'CNPJ inválido. Deve conter 14 posições: 12 letras ou números e 2 dígitos',
 };
 
 /** Telefone brasileiro: 10 ou 11 dígitos, com ou sem máscara. */
