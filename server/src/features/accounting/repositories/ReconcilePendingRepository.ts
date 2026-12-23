@@ -82,11 +82,12 @@ export class ReconcilePendingRepository implements IReconcilePendingRepository {
     scope: AccountingScope,
     sourceType: string,
     sourceId: string,
+    reason?: Pick<ReconcilePendingCapture, 'reasonCode' | 'reasonDetail'>,
     tx?: Prisma.TransactionClient,
   ): Promise<number> {
     const result = await (tx ?? prisma).reconcilePendingItem.updateMany({
       where: { ...accountingScopeWhere(scope), sourceType, sourceId, resolvedAt: null },
-      data: { attempts: { increment: 1 } },
+      data: { attempts: { increment: 1 }, reasonCode: reason?.reasonCode, reasonDetail: reason?.reasonDetail },
     });
     return result.count;
   }
