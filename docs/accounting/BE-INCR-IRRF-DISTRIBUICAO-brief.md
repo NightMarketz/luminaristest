@@ -155,6 +155,8 @@ conforme o caso já usado no X7). Fatiamento sugerido em §3.5.
     **Emenda de 23/12/2026** (dono, *"Corrige as duas"*; [[D-2026-10-17-IRRF-DISTRIBUICAO-FORKS]], F-IRD-8): o último é o
     último **registrado** (`createdAt`, depois `id`), e não o de `dataEvento` mais recente, entre os que somam no mês
     (`PENDING_POST`, `POSTED`, `CANCELLING`). Evento ainda não lançado → 409 que manda concluir o lançamento e cancelá-lo antes.
+    **Complemento** (dono, 23/12, *"Pode liberar"*; mesma nota): `PENDING_POST` com o lançamento já estornado à mão cancela
+    direto, sem novo estorno, na mesma ordem; a recusa da anterior manda cancelá-lo antes.
 21. **Resumo mensal do DARF (L8).** `GET /accounting/profit-distributions/irrf?competencia=YYYY-MM` devolve, por PJ:
     `codigoReceita: '1841'`, total retido, eventos e `vencimento` = último dia útil do 2º decêndio do mês seguinte, com a
     tabela `FERIADO_NACIONAL`. Teste: competência 2026-03 → vencimento 2026-04-20 (seg); um caso em que o dia 20 cai em

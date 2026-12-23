@@ -70,3 +70,13 @@ e para sócio PJ, que não retém: nele a ordem não muda imposto.
 
 **Lei:** o art. 6º-A § 2º da Lei 9.250 manda recalcular a retenção pelo total do mês (dossiê, tabela de regras e §4.4). Desfazer
 na ordem inversa do registro deixa nas que ficam o mesmo IRRF de recalcular o mês do zero.
+
+**Complemento de 23/12/2026 — distribuição presa com o lançamento já estornado à mão.** Autorização: dono, chat, 2026-12-23,
+*"Pode liberar"*, em resposta a *"Libero o cancelamento do JCP e da distribuição que já foram estornados à mão?"*. O texto que
+ele leu dizia: *"Recomendo permitir o cancelamento direto nesse caso, sem novo estorno, porque o lançamento já foi desfeito."*
+Lacuna `L-20261223-051806-bfe4`. A distribuição em `PENDING_POST` (queda entre o lançamento e o vínculo) cujo lançamento foi
+estornado no razão não se concluía nem se cancelava, e travava as anteriores do sócio no mês. Agora o cancelamento a leva direto
+a `CANCELLED`, sem lançamento novo e mesmo com o período fechado. A ordem de registro vale para ela também, e a recusa da
+anterior passa a mandar cancelá-la antes, e não concluir o lançamento. Sem lançamento ou com ele vivo → 409
+`DISTRIBUICAO_NAO_POSTADA`, que manda concluir e depois cancelar; estorno também estornado (o valor voltou ao razão) → o mesmo
+409, que nomeia o lançamento a estornar antes.

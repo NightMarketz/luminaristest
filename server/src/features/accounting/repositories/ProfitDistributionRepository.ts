@@ -40,8 +40,8 @@ export class ProfitDistributionRepository implements IProfitDistributionReposito
     });
   }
 
-  public async markPosted(ownerUserId: string, id: string, entryId: string): Promise<boolean> {
-    const r = await prisma.profitDistributionEvent.updateMany({
+  public async markPosted(ownerUserId: string, id: string, entryId: string, tx?: Prisma.TransactionClient): Promise<boolean> {
+    const r = await this.db(tx).profitDistributionEvent.updateMany({
       where: { id, userId: ownerUserId, status: 'PENDING_POST', entryId: null, deletedAt: null },
       data: { status: 'POSTED', entryId },
     });
