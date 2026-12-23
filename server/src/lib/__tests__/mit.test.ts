@@ -87,6 +87,7 @@ describe('item 1 — apuracoesDoPa (D2/D4; invariantes 5 e 6)', () => {
     expect(apuracoesDoPa(linhas, 2026, 4)).toEqual([linha('A04')]);
     expect(apuracoesDoPa(linhas, 2027, 3)).toEqual([linha('A00')]);
     expect(apuracoesDoPa(linhas, 2026, 12)).toEqual([]);
+    expect(apuracoesDoPa([linha('A12'), linha('T04'), linha('A00', { anoCalendario: 2025 }), linha('M12')], 2026, 13)).toEqual([]); // a DCTFWeb do 13º não leva apuração
   });
 
   it('PR-3 (item 18): M0m do ano Y ⇒ PA (Y, m), ao lado do T0q no mês do trimestre', () => {

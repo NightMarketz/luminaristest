@@ -68,7 +68,7 @@ export interface OccurrencePreview {
 /** Uma obrigação que a lei do país espera da PJ num período, com o vencimento e a proveniência da regra. */
 export interface ExpectedOccurrence {
   obligation: string;
-  period: string; // "2026-11" | "2026-T03" | "2026-A05" | "2026-A00" (ajuste anual) | "2026"
+  period: string; // "2026-11" | "2026-T03" | "2026-A05" | "2026-A00" (ajuste anual) | "2026"; a lista toda é do país (paises/br/models/prazoObrigacao.ts)
   dueDate: string; // date-only
   dueRule: string;
   dueSource: string;

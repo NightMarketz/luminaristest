@@ -61,6 +61,8 @@ export function ocorrenciasEsperadas(
     switch (o.obrigacao) {
       case 'DCTFWEB':
         incluir('DCTFWEB', 'MENSAL', competencias, o.perguntaPendente);
+        // Encerrada antes de dezembro, o 13º saiu na rescisão e vai na DCTFWeb do mês dela (Decreto 3.048/1999 art. 216 § 3º).
+        if (meses.includes(12)) incluir('DCTFWEB', 'ANUAL', [`${ano}-13`], PERGUNTA_DO_13);
         break;
       case 'REINF':
         incluir('REINF', 'MENSAL', competencias, o.perguntaPendente);
@@ -85,6 +87,9 @@ export function ocorrenciasEsperadas(
   }
   return esperadas.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.obligation.localeCompare(b.obligation) || a.period.localeCompare(b.period));
 }
+
+/** A DCTFWeb anual só se entrega com valor a declarar (IN RFB 2.237/2024 art. 7º § 2º), e o sistema não sabe se houve 13º. */
+const PERGUNTA_DO_13 = 'A empresa pagou 13º salário a empregado neste ano? Se pagou, transmita a DCTFWeb do 13º até este prazo; se não, dispense com esse motivo.';
 
 /** CBS e IBS: só com a linha de vencimento publicada para a competência. */
 function guiasIbsCbs(competencias: readonly string[], prazos: readonly LinhaLegal[], feriados: readonly LinhaLegal[], codMun: string | null): ExpectedOccurrence[] {

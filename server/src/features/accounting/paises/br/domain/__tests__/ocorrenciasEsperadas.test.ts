@@ -29,26 +29,26 @@ const linha = (over: Partial<LinhaLegal>): LinhaLegal => ({
 describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
   it('Simples 2026: 12 DAS e a DEFIS em 31/03/2027; nada de guia do lucro nem do bloco anual novo', () => {
     const os = esperadas({ regime: 'SIMPLES' }, 2026);
-    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 12, REINF: 16, DEFIS: 1 });
+    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 13, REINF: 16, DEFIS: 1 });
     expect(uma(os, 'DEFIS', '2026')).toMatchObject({ dueDate: '2027-03-31', dueRuleParameterId: 'prz-defis-anual' });
     expect(uma(os, 'DAS', '2026-11')).toMatchObject({ dueDate: '2026-12-21', dueRule: 'DIA_20_ADIA', dueSource: expect.stringContaining('art. 40') });
   });
 
   it('Simples 2027: a DEFIS sai e entra o bloco anual do PGDAS-D, até 31/03/2028', () => {
     const os = esperadas({ regime: 'SIMPLES' }, 2027);
-    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 12, REINF: 16, PGDAS_D_ANUAL: 1 });
+    expect(contagem(os)).toEqual({ DAS: 12, DCTFWEB: 13, REINF: 16, PGDAS_D_ANUAL: 1 });
     expect(uma(os, 'PGDAS_D_ANUAL', '2027')?.dueDate).toBe('2028-03-31');
   });
 
-  it('Presumido trimestral 2026: 4×2 DARF, 12 PIS, 12 COFINS, 12 DCTFWeb, ECD e ECF', () => {
+  it('Presumido trimestral 2026: 4×2 DARF, 12 PIS, 12 COFINS, 12 DCTFWeb e a do 13º, ECD e ECF', () => {
     const os = esperadas({}, 2026);
-    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, PIS: 12, COFINS: 12, DCTFWEB: 12, REINF: 16, ECD: 1, ECF: 1 });
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, PIS: 12, COFINS: 12, DCTFWEB: 13, REINF: 16, ECD: 1, ECF: 1 });
     expect(uma(os, 'DARF_IRPJ', '2026-T03')?.dueDate).toBe('2026-10-30');
   });
 
   it('Presumido 2027: PIS e COFINS acabam e CBS e IBS começam, com a regra da linha de vencimento de cada um', () => {
     const os = esperadas({}, 2027);
-    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, CBS: 12, IBS: 12, DCTFWEB: 12, REINF: 16, ECD: 1, ECF: 1 });
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 4, DARF_CSLL: 4, CBS: 12, IBS: 12, DCTFWEB: 13, REINF: 16, ECD: 1, ECF: 1 });
     expect(uma(os, 'CBS', '2027-01')).toMatchObject({ dueRule: 'ULTIMO_DIA_UTIL_SEGUNDO_MES_SEGUINTE', dueDate: '2027-03-31', dueRuleParameterId: 'ibscbs-cbs-vencimento-2027-ato15-jan-mai' });
   });
 
@@ -67,7 +67,7 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
 
   it('MEI 2026: DASN-SIMEI em 05/2027 e nenhum DAS (o prazo do DAS-MEI ainda não foi lido na lei)', () => {
     const os = esperadas({ regime: 'MEI' }, 2026);
-    expect(contagem(os)).toEqual({ DCTFWEB: 12, REINF: 16, DASN_SIMEI: 1 });
+    expect(contagem(os)).toEqual({ DCTFWEB: 13, REINF: 16, DASN_SIMEI: 1 });
     expect(uma(os, 'DASN_SIMEI', '2026')?.dueDate).toBe('2027-05-31');
   });
 
@@ -80,8 +80,20 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
 
   it('só os períodos em atividade: início em maio tira os meses de antes; ano sem atividade não espera nada', () => {
     const os = esperadas({ inicioAtividadeEm: '2026-05-10' }, 2026);
-    expect(contagem(os)).toEqual({ DARF_IRPJ: 3, DARF_CSLL: 3, PIS: 8, COFINS: 8, DCTFWEB: 8, REINF: 8 + 3, ECD: 1, ECF: 1 });
+    expect(contagem(os)).toEqual({ DARF_IRPJ: 3, DARF_CSLL: 3, PIS: 8, COFINS: 8, DCTFWEB: 8 + 1, REINF: 8 + 3, ECD: 1, ECF: 1 });
     expect(esperadas({ inicioAtividadeEm: '2027-01-01' }, 2026)).toEqual([]);
+  });
+
+  it('DCTFWeb do 13º: vence em 20/12 do próprio ano, antecipado, sempre com a pergunta; encerrada antes de dezembro, não aparece', () => {
+    const do13 = (p: Partial<PerfilDoAno>, ano = 2026) => uma(esperadas(p, ano), 'DCTFWEB', `${ano}-13`);
+    expect(do13({})).toEqual({
+      obligation: 'DCTFWEB', period: '2026-13', dueRule: 'DIA_20_DEZEMBRO_ANTECIPA', dueDate: '2026-12-18', dueSource: expect.stringContaining('art. 7º I'),
+      dueRuleParameterId: 'prz-dctfweb-anual', pendingQuestion: expect.stringContaining('13º salário'),
+    });
+    expect([do13({}, 2027)?.dueDate, do13({ regime: 'SIMPLES' })?.dueDate, do13({ regime: 'MEI' })?.dueDate]).toEqual(['2027-12-20', '2026-12-18', '2026-12-18']);
+    expect(do13({ encerramentoAtividadeEm: '2026-11-30' })).toBeUndefined();
+    expect(do13({ encerramentoAtividadeEm: '2026-12-01' })).toBeDefined();
+    expect(uma(esperadas({}, 2026), 'DCTFWEB', '2026-12')).toMatchObject({ dueDate: '2027-01-29' }); // a de dezembro continua
   });
 
   it('empresa encerrada no ano: a declaração anual leva a pergunta sobre o prazo de situação especial', () => {

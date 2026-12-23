@@ -29,6 +29,7 @@ export class MitObrigacaoAdapter implements ObligationFilePort {
 
   async generateFile(scope: AccountingScope, { period }: OccurrenceRef): Promise<FileOutcome> {
     const [ano, mes] = period.split('-').map(Number);
+    if (mes === 13) return { kind: 'AWAITING_PREREQUISITE', prerequisites: [] }; // a do 13º vem da folha, sem MIT
     const perfil = await this.companyProfiles.findByYear(scope, ano);
     // Simples e MEI não informam no MIT (IN 2.237 art. 8º § 4º): a DCTFWeb deles não tem arquivo nosso.
     if (perfil && perfil.regime !== 'PRESUMIDO' && perfil.regime !== 'REAL') return { kind: 'AWAITING_PREREQUISITE', prerequisites: [] };

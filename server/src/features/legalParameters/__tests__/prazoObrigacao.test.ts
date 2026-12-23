@@ -1,24 +1,27 @@
 /** BE-INCR-CICLO-FISCAL PR-0 (BRIEF item 1) — tabela PRAZO_OBRIGACAO: semente, migração e formato. */
 import fs from 'fs';
 import path from 'path';
-import { LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO, LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO_V2, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { createFormatRegistry } from '../models/formatRegistry';
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../accounting/paises/br/legalParameters';
 
 const formatos = createFormatRegistry(ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS);
-const MIGRATION = path.resolve(__dirname, '../../../../prisma/migrations/20261226120000_compliance_cycle_pr0/migration.sql');
+const migracao = (pasta: string) => path.resolve(__dirname, `../../../../prisma/migrations/${pasta}/migration.sql`);
 const norm = (s: string) => s.replace(/\r\n/g, '\n');
 const erro = (chave: string, discriminador: string, valor: { valorTexto?: string; valorJson?: unknown }) =>
   formatos.formatError({ tabela: 'PRAZO_OBRIGACAO', chave, discriminador, ...valor });
 
 describe('PRAZO_OBRIGACAO', () => {
-  const rows = legalParamsSeedRows(LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO);
+  const rows = legalParamsSeedRows([LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO, LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO_V2]);
 
-  it('a migração carrega o texto da semente, byte a byte', () => {
-    expect(norm(fs.readFileSync(MIGRATION, 'utf8'))).toContain(norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO, 'utf8')).trimEnd());
+  it.each([
+    ['20261226120000_compliance_cycle_pr0', LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO],
+    ['20261230120000_legal_parameters_prazo_obrigacao_v2', LEGAL_PARAMS_SEED_FILE_PRAZO_OBRIGACAO_V2],
+  ])('a migração %s carrega o texto da semente, byte a byte', (pasta, semente) => {
+    expect(norm(fs.readFileSync(migracao(pasta), 'utf8'))).toContain(norm(fs.readFileSync(semente, 'utf8')).trimEnd());
   });
 
-  it('17 linhas publicadas, com fonte, hash e no formato; CBS e IBS não têm linha aqui', () => {
+  it('linhas publicadas, com fonte, hash e no formato; CBS e IBS não têm linha aqui', () => {
     expect(rows.map((r) => `${r.chave}/${r.discriminador}=${r.valorTexto}`)).toEqual([
       'DAS/MENSAL=DIA_20_ADIA',
       'DARF_IRPJ/TRIMESTRAL=ULTIMO_DIA_UTIL_BANCARIO_MES_SEGUINTE',
@@ -37,6 +40,7 @@ describe('PRAZO_OBRIGACAO', () => {
       'DEFIS/ANUAL=DATA_FIXA_31_MARCO_ANO_SEGUINTE',
       'PGDAS_D_ANUAL/ANUAL=JANELA_JAN_MAR',
       'DASN_SIMEI/ANUAL=DATA_FIXA_ULTIMO_DIA_MAIO',
+      'DCTFWEB/ANUAL=DIA_20_DEZEMBRO_ANTECIPA',
     ]);
     for (const r of rows) {
       expect([r.id, r.tabela, r.status, r.fonteSha256?.length, !!r.fonteUrl]).toEqual([r.id, 'PRAZO_OBRIGACAO', 'PUBLISHED', 64, true]);

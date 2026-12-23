@@ -132,6 +132,18 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
 
   const marcar = (quem: Dono, id: string, body: object) => request(app).patch(`${URL}/${id}`).set(authHeader(quem)).send({ unitId: quem.unitId, ...body });
   const ocorrencia = (dono: Dono, obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
+
+  it('DCTFWeb do 13º: a rotina de dezembro deixa a pergunta de pé, e ela se marca a partir de 01/12, antes do prazo', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    expect(await getFactory().getComplianceCycleService().process('2026-12-10')).toMatchObject({ failures: 0 });
+    const do13 = await ocorrencia(dono, 'DCTFWEB', '2026-13');
+    expect(do13).toMatchObject({ state: 'EXPECTED', dueDate: '2026-12-18', notice: expect.stringContaining('13º salário') });
+    naData('2026-11-30T15:00:00.000Z');
+    expect((await marcar(dono, do13.id, { state: 'COMPLETED', kind: 'FILED' })).body.code).toBe('TAX_OBLIGATION_PERIOD_OPEN');
+    naData('2026-12-01T15:00:00.000Z');
+    expect((await marcar(dono, do13.id, { state: 'COMPLETED', kind: 'FILED', receipt: 'R-13' })).body.data).toMatchObject({ state: 'COMPLETED', notice: 'Entregue — recibo R-13.' });
+  }, 60_000);
+
   const marcadas = (dono: Dono) => prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'fiscal.tax_obligation.marked' }, orderBy: { seq: 'asc' } });
 
   it('marcar: entrega e dispensa gravam estado, quem marcou e auditoria juntos; final não muda; corpo ruim 400; outra PJ 404; sem permissão 403', async () => {

@@ -43,6 +43,12 @@ describe('MIT', () => {
     expect(await mit({ calendario }).adapter.generateFile(scope, ref('2027-04'))).toMatchObject({ prerequisites: [{ detail: 'Falta confirmar a apuração: PIS 2027-M04.' }] });
   });
 
+  it('a DCTFWeb do 13º não tem MIT: não gera nem pede nada', async () => {
+    const { adapter, gerarPeloSistema } = mit({ calendario });
+    expect(await adapter.generateFile(scope, ref('2027-13'))).toEqual({ kind: 'AWAITING_PREREQUISITE', prerequisites: [] });
+    expect(gerarPeloSistema).not.toHaveBeenCalled();
+  });
+
   it.each([
     [new MitNadaAExportarError('Nenhum débito a exportar neste mês.'), 'MIT_SEM_DEBITO'],
     [new ConflictError('Liminar.', 'MIT_LC224_LIMINAR'), 'MIT_LC224_LIMINAR'],

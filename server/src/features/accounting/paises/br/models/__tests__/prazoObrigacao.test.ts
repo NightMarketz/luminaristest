@@ -23,6 +23,9 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
     ['DATA_FIXA_31_MARCO_ANO_SEGUINTE', '2026', '2027-03-31', 'DEFIS'],
     ['DATA_FIXA_ULTIMO_DIA_MAIO', '2026', '2027-05-31', 'DASN-SIMEI'],
     ['JANELA_JAN_MAR', '2027', '2028-03-31', 'fim da janela do bloco anual'],
+    ['DIA_20_DEZEMBRO_ANTECIPA', '2025-13', '2025-12-19', 'DCTFWeb do 13º: 20/12 é sábado, antecipa'],
+    ['DIA_20_DEZEMBRO_ANTECIPA', '2026-13', '2026-12-18', '20/12 é domingo: antecipa'],
+    ['DIA_20_DEZEMBRO_ANTECIPA', '2027-13', '2027-12-20', '20/12 é segunda'],
   ])('%s de %s vence em %s (%s)', (regra, periodo, esperado) => {
     expect(v(regra, periodo)).toBe(esperado);
   });
@@ -51,8 +54,8 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
   });
 
   it('a vigência é consultada no último dia do período; período malformado é recusado', () => {
-    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31']);
-    for (const ruim of ['2026-13', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
+    expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-11-30']);
+    for (const ruim of ['2026-14', '2026-A14', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
   });
 
   it('DATA_DA_LINHA sem a data é erro, nunca uma data inventada', () => {
