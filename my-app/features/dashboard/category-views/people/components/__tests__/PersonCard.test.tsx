@@ -24,7 +24,7 @@ describe('PersonCard', () => {
     for (const text of ['Bruna Lima', 'Gerente', 'Clientes', 'Ativo', 'bruna@exemplo.test', '1111']) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
-    view.rerender(<PersonCard person={{ ...person, isActive: false, email: undefined, phone: undefined }} />);
+    view.rerender(<PersonCard person={{ ...person, isActive: false, email: null, phone: null }} />);
     expect(screen.getByText('Inativo')).toBeInTheDocument();
     expect(screen.getByText('Sem contato cadastrado')).toBeInTheDocument();
   });
