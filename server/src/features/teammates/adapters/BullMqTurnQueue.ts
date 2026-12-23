@@ -16,9 +16,19 @@ import {
 /** Retenção do job encerrado. Passado o prazo, quem impede rodar de novo é o `claim` do `AgentTurn` (só `PENDING`). */
 const KEEP_FINISHED_S = 7 * 24 * 60 * 60;
 
-/** Só a classe do erro: a mensagem de conexão traz host e, às vezes, usuário. */
-const onConnectionError = (where: string) => (error: Error) =>
-  logger.warn('Teammate: erro na conexão da fila de turnos', { where, errorName: error.name });
+/**
+ * Só a classe do erro: a mensagem de conexão traz host e, às vezes, usuário. Um aviso por queda: o cliente tenta de
+ * novo a cada poucos segundos.
+ */
+const connectionWarner = (where: string, connection: Redis) => {
+  let warned = false;
+  connection.on('ready', () => (warned = false));
+  return (error: Error) => {
+    if (warned) return;
+    warned = true;
+    logger.warn('Teammate: erro na conexão da fila de turnos', { where, errorName: error.name });
+  };
+};
 
 /**
  * Fila BullMQ (item 19). Sem Redis a aplicação sobe: a conexão tenta sozinha em segundo plano e, enquanto não está
@@ -32,9 +42,10 @@ export class BullMqTurnQueue implements TurnQueue {
 
   constructor(private readonly url: string) {
     this.connection = new Redis(url, { enableOfflineQueue: false, maxRetriesPerRequest: 1 });
-    this.connection.on('error', onConnectionError('queue'));
+    const warn = connectionWarner('queue', this.connection);
+    this.connection.on('error', warn);
     this.queue = new Queue<TurnJob>(TURN_QUEUE_NAME, { connection: this.connection });
-    this.queue.on('error', onConnectionError('queue'));
+    this.queue.on('error', warn);
   }
 
   async enqueue(turnId: string, opts: EnqueueOptions = {}): Promise<void> {
@@ -52,12 +63,13 @@ export class BullMqTurnQueue implements TurnQueue {
   consume(handler: TurnJobHandler): void {
     if (this.worker) return;
     this.workerConnection = new Redis(this.url, { maxRetriesPerRequest: null });
-    this.workerConnection.on('error', onConnectionError('worker'));
+    const warn = connectionWarner('worker', this.workerConnection);
+    this.workerConnection.on('error', warn);
     this.worker = new Worker<TurnJob>(TURN_QUEUE_NAME, (job: Job<TurnJob>) => this.run(handler, job), {
       connection: this.workerConnection,
       concurrency: 1,
     });
-    this.worker.on('error', onConnectionError('worker'));
+    this.worker.on('error', warn);
     // `stalled` é da BullMQ: o job volta à fila uma vez e, na segunda, chega aqui como falha sem repetição.
     this.worker.on('failed', (job, error) => {
       if (!job) return;
