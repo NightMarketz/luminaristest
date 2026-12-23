@@ -167,18 +167,27 @@ export function FixedAssetFormModal({ isOpen, onClose, unitId, classes, editing,
 
   const set = <K extends keyof AssetFormState>(key: K, value: AssetFormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
-  useEffect(() => {
-    if (!isOpen) return;
-    setForm(editing ? assetToForm(editing) : emptyAssetForm());
-    setError(null);
-    setBusy(false);
-  }, [isOpen, editing]);
+  // Cada abertura parte do bem editado (ou do formulário vazio).
+  const [seenOpen, setSeenOpen] = useState<{ isOpen: boolean; editing: typeof editing } | null>(null);
+  if (seenOpen?.isOpen !== isOpen || seenOpen.editing !== editing) {
+    setSeenOpen({ isOpen, editing });
+    if (isOpen) {
+      setForm(editing ? assetToForm(editing) : emptyAssetForm());
+      setError(null);
+      setBusy(false);
+    }
+  }
+
+  const [seenRates, setSeenRates] = useState<{ isOpen: boolean; unitId: string } | null>(null);
+  if (seenRates?.isOpen !== isOpen || seenRates.unitId !== unitId) {
+    setSeenRates({ isOpen, unitId });
+    if (isOpen && unitId) setRatesLoading(true);
+  }
 
   // Catálogo de taxas visíveis (o 1º GET semeia o Anexo III no BE — carregamento normal).
   useEffect(() => {
     if (!isOpen || !unitId) return;
     let cancelled = false;
-    setRatesLoading(true);
     fixedAssetsService
       .listRates(unitId)
       .then((rows) => { if (!cancelled) setRates(rows); })

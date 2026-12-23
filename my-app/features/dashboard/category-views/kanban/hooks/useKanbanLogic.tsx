@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { DragEndEvent, DragStartEvent } from '@dnd-kit/core';
 import { arrayMove } from '@dnd-kit/sortable';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
@@ -27,10 +27,12 @@ export function useKanbanLogic({ tasks, activeTabId, schema, onTabChangeCallback
     // Optimistic UI state for tasks
     const [localTasks, setLocalTasks] = useState<Task[]>([]);
 
-    // Sync local tasks when props change
-    useEffect(() => {
+    // Sync local tasks when props change (ajuste no render, com a lista anterior em estado)
+    const [seenTasks, setSeenTasks] = useState<Task[] | null>(null);
+    if (seenTasks !== tasks) {
+        setSeenTasks(tasks);
         setLocalTasks(tasks);
-    }, [tasks]);
+    }
 
     // --- Columns Extraction ---
     const columns = useMemo(() => {

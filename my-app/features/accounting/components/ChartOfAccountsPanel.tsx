@@ -85,29 +85,45 @@ export function ChartOfAccountsPanel({ unitId, canManage }: ChartOfAccountsPanel
 
   const beginAccounts = useLatestRequest();
   // ── Data fetching ──────────────────────────────────────────────────────────
-  const fetchAccounts = useCallback(async () => {
-    if (!unitId) return;
+  const fetchAccounts = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginAccounts();
-    setLoading(true);
-    setError(null);
-    try {
-      // accountingService.getAccounts will be wired by the integration agent
-      const res = await accountingService.getAccounts(unitId);
-      if (!isCurrent()) return;
-      setAccounts(res.accounts);
-    } catch (err) {
-      if (!isCurrent()) return;
-      const msg = err instanceof Error ? err.message : tRef.current('chartOfAccounts.error.load', 'Erro ao carregar contas.');
-      setError(msg);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
+    // accountingService.getAccounts will be wired by the integration agent
+    return accountingService
+      .getAccounts(unitId)
+      .then((res) => {
+        if (!isCurrent()) return;
+        setAccounts(res.accounts);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        const msg = err instanceof Error ? err.message : tRef.current('chartOfAccounts.error.load', 'Erro ao carregar contas.');
+        setError(msg);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, tRef, beginAccounts]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId } | null>(null);
+  if (seenLoad?.unitId !== unitId) {
+    setSeenLoad({ unitId });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts]);
-  const refetchAccounts = useLatestCallback(fetchAccounts);
+  const refetchAccounts = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchAccounts();
+  });
 
   // ── Handlers ───────────────────────────────────────────────────────────────
   const handleAddSubmit = async (e: React.FormEvent) => {

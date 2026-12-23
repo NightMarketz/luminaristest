@@ -87,6 +87,8 @@ export interface FiscalDocumentView {
   attempts: Array<{ attemptNo: number; ref: string; sentAt: string; resultStatus: string | null }>;
   pendencias: FiscalDocumentPendencia[];
   xmlAttachmentId: string | null;
+  /** Ausente = servidor antigo. `false` = o papel não baixa o XML. */
+  podeBaixarXml?: boolean;
   pdfAttachmentId: string | null;
   /** Releitura da TENTATIVA CORRENTE; `null` sem retorno manual (e de novo `null` depois de um reenvio). */
   releitura: Releitura | null;

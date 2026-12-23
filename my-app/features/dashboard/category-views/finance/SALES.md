@@ -130,7 +130,7 @@ sequenceDiagram
     U->>W: clicks "Finalizar Venda"
     W->>W: submit() reads stateRef.current
     W->>W: recompute totals from snapshot (avoid stale closure)
-    W->>W: salesService.createSale: 1× POST /api/sales (venda + itens + finalização numa transação)
+    W->>W: salesService.createSale: 1× POST /api/sales (venda + itens + finalização numa transação; `attemptKey` repetido no reenvio devolve a mesma venda)
     Note over W: com aceite de validade: cria rascunho, grava o aceite e só então PUT Finalized
     W->>V: onCreated() → refetch + close
 ```

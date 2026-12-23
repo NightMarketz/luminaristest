@@ -197,6 +197,7 @@
       "type_package": "Package"
     },
     "table": {
+      "load_failed": "The list could not be refreshed. A sale you just saved may not appear here. Refresh before creating another one.",
       "list_title": "Sales list",
       "date": "Date",
       "customer": "Customer",

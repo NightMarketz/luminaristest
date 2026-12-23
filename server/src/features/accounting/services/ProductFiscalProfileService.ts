@@ -43,6 +43,11 @@ export class ProductFiscalProfileService {
 
   async list(scope: AccountingScope): Promise<ProductFiscalProfileView[]> {
     if (!this.policy.canReadFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para ler o perfil fiscal de produtos.');
+    return this.resolveForEmission(scope);
+  }
+
+  /** Só a emissão chama, depois da policy do documento fiscal (EMENDA-1 BAL-56). Nenhum controller expõe. */
+  async resolveForEmission(scope: AccountingScope): Promise<ProductFiscalProfileView[]> {
     return (await this.repo.listByOwner(scope)).map((r) => this.toView(r));
   }
 
