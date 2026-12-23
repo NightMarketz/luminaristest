@@ -4,7 +4,7 @@ import { accountingService } from '../accounting.service';
 /**
  * FE-INCR-NFE V1 — guarda do movimento dos helpers multipart para `lib/services/multipart.ts`:
  * `importBankStatement` continua enviando EXATAMENTE os mesmos campos (obrigatórios + opcionais só quando
- * dados), o Bearer do cookie, nenhum Content-Type manual, e o erro `{ ...body, status }`.
+ * dados), a sessão pelo cookie, nenhum Content-Type manual, e o erro `{ ...body, status }`.
  */
 vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
@@ -36,8 +36,8 @@ describe('accountingService.importBankStatement (multipart helpers movidos)', ()
     const { url, init, form } = lastCall();
     expect(url).toMatch(/\/accounting\/reconciliation\/statements$/);
     expect(init.method).toBe('POST');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
-    expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+    expect(init.credentials).toBe('include');
+    expect(init.headers).toBeUndefined(); // sem Authorization e sem Content-Type à mão
     expect(Array.from(form.keys()).sort()).toEqual(
       ['closingBalanceCents', 'file', 'glAccountId', 'openingBalanceCents', 'periodEnd', 'periodStart', 'statementRef', 'unitId'],
     );
