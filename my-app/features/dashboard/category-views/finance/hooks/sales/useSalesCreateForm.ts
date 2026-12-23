@@ -101,6 +101,16 @@ export interface UseSalesCreateFormOptions {
 
 const EMPTY_CATALOG: PackageCatalog = {};
 
+/** Venda já gravada cuja finalização falhou (caminho com aceite): a nova tentativa a reaproveita. */
+interface PendingSale {
+    saleId: string;
+    /** Unidade, variante e itens gravados — mudou, não há como reaproveitar (editar item é outra entrega). */
+    itemsKey: string;
+    /** Cliente e data que o aceite registrou. */
+    proofKey: string;
+    proven: boolean;
+}
+
 /**
  * Hook para gerenciar o modal Nova Venda
  */
@@ -116,6 +126,8 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     catalogRef.current = packageCatalog;
     const canFlagRef = useRef(canFlagAboveCatalog);
     canFlagRef.current = canFlagAboveCatalog;
+    const pendingRef = useRef<PendingSale | null>(null);
+    const inFlightRef = useRef<Promise<string> | null>(null);
 
     // ─────────────────────────────────────────────────────────────
     // Header Setters
@@ -248,10 +260,10 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     // Submission — useRef snapshot pattern: deps vazios, referência estável
     // ─────────────────────────────────────────────────────────────
 
-    const submit = useCallback(async (
+    const save = useCallback(async (
         salesTableId: string,
         saleItemsTableId: string,
-        finalize: boolean = false,
+        finalize: boolean,
         beforeFinalize?: (saleId: string) => Promise<void>
     ): Promise<string> => {
         const s = stateRef.current;
@@ -284,15 +296,47 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
                 ...(s.variant === 'packages' && canFlagRef.current ? { aboveCatalogPrice: aboveCatalog } : {}),
             };
 
-            const saleId = await FinanceService.createSaleWithItems(salesTableId, saleItemsTableId, saleData, s.items);
-            if (finalize && beforeFinalize) {
-                let proven = true;
-                try { await beforeFinalize(saleId); } catch { proven = false; }
-                // Totais no corpo: a ponte contábil lê a linha antes do afterUpdate (PUT sem totalAmount não lança nada).
-                if (proven) await FinanceService.updateSale(salesTableId, saleId, { status: 'Finalized', subtotal: sub, totalAmount: total });
-            } else if (finalize) {
-                await FinanceService.updateSale(salesTableId, saleId, { status: 'Finalized' });
+            const itemsKey = JSON.stringify([s.unitId, s.variant, s.items]);
+            const proofKey = JSON.stringify([s.customerId, s.date]);
+            const retry = pendingRef.current;
+            let pending = retry;
+            if (!pending) {
+                // Sem aceite, venda + itens + finalização vão juntos: ou grava tudo, ou nada.
+                const atomic = finalize && !beforeFinalize;
+                const saleId = await FinanceService.createSaleWithItems(salesTableId, saleItemsTableId, saleData, s.items, atomic);
+                if (atomic || !finalize) {
+                    setState(prev => ({ ...prev, isSubmitting: false }));
+                    return saleId;
+                }
+                pending = pendingRef.current = { saleId, itemsKey, proofKey, proven: false };
+            } else if (pending.itemsKey !== itemsKey || (pending.proven && pending.proofKey !== proofKey)) {
+                throw new Error('Esta venda já foi gravada como rascunho e não dá para trocar itens, unidade ou o que já teve aceite. Finalize ou exclua o rascunho pela lista de vendas antes de criar outra.');
             }
+
+            const { saleId } = pending;
+            let proven = true;
+            if (finalize && beforeFinalize && !pending.proven) {
+                try {
+                    await beforeFinalize(saleId);
+                    pending.proven = true;
+                    pending.proofKey = proofKey;
+                } catch {
+                    proven = false; // a venda fica rascunho de propósito (o modal avisa)
+                }
+            }
+            if (proven) {
+                // Totais no corpo: a ponte contábil lê a linha antes do afterUpdate (PUT sem totalAmount não lança nada).
+                // Na nova tentativa o cabeçalho corrigido (desconto, pagamento, observação) vai junto.
+                const header = retry
+                    ? { ...saleData, status: undefined, paymentStatus: undefined, discountAmount: s.discountAmount || 0, notes: s.notes }
+                    : { subtotal: sub, totalAmount: total };
+                try {
+                    await FinanceService.updateSale(salesTableId, saleId, { ...header, ...(finalize ? { status: 'Finalized' } : {}) });
+                } catch (err) {
+                    throw new Error(`A venda foi gravada como rascunho e NÃO foi finalizada: ${err instanceof Error ? err.message : 'erro desconhecido'}`);
+                }
+            }
+            pendingRef.current = null;
             setState(prev => ({ ...prev, isSubmitting: false }));
             return saleId;
         } catch (err) {
@@ -302,7 +346,20 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
         }
     }, []); // eslint-disable-line react-hooks/exhaustive-deps -- stateRef.current always fresh
 
+    // Segundo clique antes do re-render devolve a mesma gravação em voo (não grava outra venda).
+    const submit = useCallback((
+        salesTableId: string,
+        saleItemsTableId: string,
+        finalize: boolean = false,
+        beforeFinalize?: (saleId: string) => Promise<void>
+    ): Promise<string> => {
+        inFlightRef.current ??= save(salesTableId, saleItemsTableId, finalize, beforeFinalize)
+            .finally(() => { inFlightRef.current = null; });
+        return inFlightRef.current;
+    }, [save]);
+
     const reset = useCallback(() => {
+        pendingRef.current = null;
         setState(createInitialState());
     }, []);
 

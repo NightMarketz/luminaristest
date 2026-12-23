@@ -16,7 +16,9 @@ vi.mock('../../../services/FinanceService', () => ({
 describe('useSalesCreateForm — finalizar (INV F-40.2)', () => {
     afterEach(() => cleanup());
 
-    it('INV F-40.2: finalize cria a venda em Draft e finaliza por updateSale depois dos itens', async () => {
+    // L-20261222-123136-84e1: a ordem rascunho → itens → finalizar passou para o servidor, numa transação só
+    // (guarda em SaleCreationService.integration.test.ts). A tela manda `Draft` e o pedido de finalizar.
+    it('INV F-40.2: finalize manda a venda em Draft e pede a finalização na mesma requisição', async () => {
         const { result } = renderHook(() => useSalesCreateForm());
         act(() => {
             result.current.setUnitId('u1');
@@ -28,10 +30,9 @@ describe('useSalesCreateForm — finalizar (INV F-40.2)', () => {
 
         await act(async () => { await result.current.submit('sales-t', 'items-t', true); });
 
-        const created = vi.mocked(FinanceService.createSaleWithItems).mock.calls.at(-1)![2] as SaleData;
-        expect(created.status).toBe('Draft');
-        expect(FinanceService.updateSale).toHaveBeenCalledWith('sales-t', 'sale-1', expect.objectContaining({ status: 'Finalized' }));
-        expect(vi.mocked(FinanceService.createSaleWithItems).mock.invocationCallOrder[0])
-            .toBeLessThan(vi.mocked(FinanceService.updateSale).mock.invocationCallOrder[0]);
+        const call = vi.mocked(FinanceService.createSaleWithItems).mock.calls.at(-1)!;
+        expect((call[2] as SaleData).status).toBe('Draft');
+        expect(call[4]).toBe(true);
+        expect(FinanceService.updateSale).not.toHaveBeenCalled();
     });
 });

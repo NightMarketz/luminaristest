@@ -7,12 +7,13 @@
  */
 
 import { DynamicTableService } from '@/lib/services/dynamic-table.service';
+import { salesService, type CreateSalePayload } from '@/lib/services/sales.service';
 import type { SaleData, SaleItemData, NewSaleItem } from '@/features/dashboard/category-views/finance/types/sales.types';
 import { lineQuantity } from '../utils/packageSale';
 
 /** Item do modal Nova Venda → linha da tabela de itens (função com retorno declarado, regra do mapper do my-app/CLAUDE.md).
  *  atalho: `SaleItemData` tem index signature — o retorno declarado não barra chave extra; o shape é este literal. */
-export function toSaleItemPayload(saleId: string, item: NewSaleItem): SaleItemData {
+export function toSaleItemPayload(saleId: string | undefined, item: NewSaleItem): SaleItemData {
     return {
         saleId,
         productId: item.productId ?? undefined,
@@ -30,30 +31,24 @@ export function toSaleItemPayload(saleId: string, item: NewSaleItem): SaleItemDa
 
 export class FinanceService {
     /**
-     * Creates a complete Sale with its items
+     * Creates a complete Sale with its items (and optionally finalizes it) in ONE server transaction
      */
     static async createSaleWithItems(
         salesTableId: string,
         saleItemsTableId: string,
         saleData: SaleData,
-        items: NewSaleItem[]
+        items: NewSaleItem[],
+        finalize = false
     ): Promise<string> {
-        // 1. Create the Sale record
-        const saleResponse = await DynamicTableService.createRecord(salesTableId, { data: saleData }) as { data?: { id?: string }; id?: string };
-        const saleId = saleResponse?.data?.id ?? saleResponse?.id;
-
-        if (!saleId) {
-            throw new Error('Failed to create sale: No ID returned');
-        }
-
-        // 2. Create Sale Items in parallel (or sequential if preferred for reliability)
-        const itemPromises = items.map(item =>
-            DynamicTableService.createRecord(saleItemsTableId, { data: toSaleItemPayload(saleId, item) })
-        );
-
-        await Promise.all(itemPromises);
-
-        return saleId;
+        const sale = await salesService.createSale({
+            salesTableId,
+            saleItemsTableId,
+            sale: saleData,
+            // O tipo gerado é tupla não-vazia (`.min(1)`); `canSubmit` da tela garante, e o servidor recusa lista vazia.
+            items: items.map(item => toSaleItemPayload(undefined, item)) as CreateSalePayload['items'],
+            finalize,
+        });
+        return sale.id;
     }
 
     /**

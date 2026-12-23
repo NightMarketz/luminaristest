@@ -130,9 +130,10 @@ sequenceDiagram
     U->>W: clicks "Finalizar Venda"
     W->>W: submit() reads stateRef.current
     W->>W: recompute totals from snapshot (avoid stale closure)
-    W->>FS: createSaleWithItems(saleData, items)
-    FS->>FS: 1× createRecord (sale) + N× createRecord (items) in Promise.all
+    W->>FS: createSaleWithItems(saleData, items, finalize)
+    FS->>FS: 1× POST /api/sales (venda + itens + finalização numa transação)
     FS-->>W: saleId
+    Note over W: com aceite de validade: cria rascunho, grava o aceite e só então PUT Finalized
     W->>V: onCreated() → refetch + close
 ```
 
