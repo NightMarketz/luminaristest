@@ -45,6 +45,8 @@ export const login = async (req: Request, res: Response) => {
     // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
+    // Quem abre sessão sabe a senha: os links de troca abertos morrem antes da resposta (RECUPERAR-SENHA, item 21).
+    await getFactory().getPasswordResetService().invalidateLinks(user.id);
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
     return res.json({ success: true, data: { user, token } });
