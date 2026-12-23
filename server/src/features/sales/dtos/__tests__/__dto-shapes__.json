@@ -1,4 +1,50 @@
 {
+  "CreateSaleDto.ts": {
+    "CreateSaleSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "salesTableId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "saleItemsTableId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sale": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        },
+        "items": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "finalize": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "salesTableId",
+        "saleItemsTableId",
+        "sale",
+        "items",
+        "finalize"
+      ],
+      "additionalProperties": false
+    }
+  },
   "FiscalCheckDto.ts": {
     "FiscalCheckBodySchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

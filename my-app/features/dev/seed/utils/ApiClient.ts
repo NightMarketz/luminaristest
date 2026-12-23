@@ -1,5 +1,4 @@
 
-import { getCookie } from 'cookies-next';
 import { DynamicTableService } from '@/lib/services/dynamic-table.service';
 
 /** apiClient rejeita resposta não-2xx com `{ ...corpo, status }`; sem status = não houve resposta (erro nativo). */
@@ -14,13 +13,6 @@ function httpFailure(err: unknown): { status: number; body: Record<string, unkno
  * não solta um toast por linha que falha; o dump de erro (`logError`/`getErrorMsg`) recebe o status e o corpo de erro.
  */
 export class ApiClient {
-    private token: string;
-
-    constructor() {
-        this.token = getCookie('auth_token') as string;
-        if (!this.token) throw new Error('Sem token de autenticação');
-    }
-
     async getRows(tableId: string): Promise<unknown[]> {
         try {
             const body = await DynamicTableService.getTableData(tableId, '', { silent: true });

@@ -2,7 +2,7 @@ import type { UserContext } from '../../../types/UserContext';
 import { ReportNotFoundError, ReportTooLargeError, ValidationError } from '../../../lib/errors';
 import { moduleNotInstalled } from './CrmPipelineService';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
-import type { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTable, ISchemaField, ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
 import type { AnalyticsProcessorContext, ChartDataPoint, TableDataRow } from '../../analytics/public/processor';
 import type { Dimension, Filter, Measure, PipelineSpec } from '../../analytics/public/processor';
@@ -126,7 +126,7 @@ const isEmptyCurrency = (v: unknown): boolean => v == null || v === '' || v === 
 export class CrmReportService {
   constructor(
     private readonly dynamicTableService: DynamicTableService,
-    private readonly dynamicTableRepository: IDynamicTableRepository,
+    private readonly tables: DynamicTableReader,
     private readonly repository: ICrmReportDefinitionRepository,
     private readonly policy: ICrmReportDefinitionPolicy,
     private readonly ptaxRateRepository: IPtaxRateRepository,
@@ -334,7 +334,7 @@ export class CrmReportService {
   }
 
   private async resolveTable(ownerId: string, internalName: CrmReportSource): Promise<IDynamicTable> {
-    const table = await this.dynamicTableRepository.findTableByInternalName(ownerId, internalName);
+    const table = await this.tables.tableOf(ownerId, internalName);
     if (!table) throw moduleNotInstalled(internalName);
     return table;
   }
@@ -408,11 +408,11 @@ export class CrmReportService {
       if (ref.startsWith('@@PRESET_TABLE_KEY::')) {
         const key = ref.replace('@@PRESET_TABLE_KEY::', '');
         if (byInternalName.has(key)) continue;
-        const t = await this.dynamicTableRepository.findTableByInternalName(ownerId, key);
+        const t = await this.tables.tableOf(ownerId, key);
         if (t) byInternalName.set(key, await this.load(actor, t, budget)); // ausente: o agregador mostra o id cru
       } else if (!ref.startsWith('@@') && !byId.has(ref)) {
-        const t = await this.dynamicTableRepository.findTableById(ref);
-        if (t && t.userId === ownerId) byId.set(ref, await this.load(actor, t, budget));
+        const t = await this.tables.tableById(ownerId, ref);
+        if (t) byId.set(ref, await this.load(actor, t, budget));
       }
     }
     return { byInternalName, byId };

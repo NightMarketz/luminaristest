@@ -3582,8 +3582,8 @@ model ReceitaFiscalRecebimento {
   valorCents       BigInt
   meio             String // Cash | Pix | Debit Card | Credit Card | Package Balance
   origem           String // SALE_SETTLED | PACKAGE_BALANCE
-  status           String   @default("ACTIVE") // ACTIVE | REVERTED
-  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5); null enquanto ACTIVE
+  status           String   @default("ACTIVE") // ACTIVE | REVERTED | ANNULLED (devolvida antes do crédito do cartão)
+  diaEstorno       String? // YYYY-MM-DD do estorno do `sale.settled` (item 5) ou da devolução que anulou; null enquanto ACTIVE
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
