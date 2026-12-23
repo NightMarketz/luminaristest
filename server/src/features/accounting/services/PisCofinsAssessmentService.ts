@@ -129,7 +129,7 @@ export function saldoAnterior(
   const cofins = prev.find((r) => r.tributo === 'COFINS');
   if (pis && cofins) {
     if (informado) {
-      throw new ValidationError(`saldoCredorAnterior só no 1º mês apurado no sistema: ${periodoDoMes(mPrev)}/${anoPrev} está confirmado e o saldo credor é lido dele (BRIEF X8 F-PCB-2 a).`);
+      throw new ValidationError(`saldoCredorAnterior só no 1º mês apurado no sistema: ${periodoDoMes(mPrev)}/${anoPrev} está confirmado e o saldo credor é lido dele (BRIEF X8 F-PCB-2 a).`, null, 'ASSESSMENT_INPUT_INVALID');
     }
     return {
       origem: { tipo: 'LIDO', periodo: periodoDoMes(mPrev), ano: anoPrev, PIS: pis.saldoNegativoCents, COFINS: cofins.saldoNegativoCents },
@@ -373,20 +373,20 @@ export class PisCofinsAssessmentService {
     const tabela = tabelaPisCofinsDe(linhasLegais);
     exigirLinhaPisCofinsVigente(tabela, ano, periodo);
     const perfil = await this.companyProfileRepo.findByYear(scope, ano);
-    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar PIS/Cofins.`);
+    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar PIS/Cofins.`, null, 'COMPANY_PROFILE_MISSING');
     const modalidade = modalidadeDoRegime(perfil.regime); // SIMPLES/MEI ⇒ 400 (DAS)
     const janela = janelaDoPeriodo(ano, periodo);
     const parametros = parametrosUsados(linhasLegais, janela.de, janela.ate);
     parametrosDoMes(tabela, ano, periodo, modalidade); // por modalidade (a função pura repete; a recusa vem antes de ler o razão)
     if (perfil.ecfIndRecReceita === '1') {
-      throw new ValidationError('regime de caixa (ecf.indRecReceita = 1): PIS/Cofins seguem o critério do IRPJ/CSLL e o caixa está fora (IN RFB 2.121/2022 art. 127; ADR-INCR-PIS-COFINS D6).');
+      throw new ValidationError('regime de caixa (ecf.indRecReceita = 1): PIS/Cofins seguem o critério do IRPJ/CSLL e o caixa está fora (IN RFB 2.121/2022 art. 127; ADR-INCR-PIS-COFINS D6).', null, 'CASH_BASIS_NOT_SUPPORTED');
     }
     const fp = await this.fiscalProfileRepo.findByScope(scope);
-    if (!fp) throw new ValidationError('perfil fiscal da unidade ausente — cadastre-o (pisCofinsRegime) antes de apurar PIS/Cofins.');
+    if (!fp) throw new ValidationError('perfil fiscal da unidade ausente — cadastre-o (pisCofinsRegime) antes de apurar PIS/Cofins.', null, 'UNIT_PROFILE_INCOMPLETE');
     if (fp.pisCofinsRegime !== modalidade) {
       throw new ValidationError(
         `pisCofinsRegime da unidade (${fp.pisCofinsRegime}) diverge da modalidade do regime ${perfil.regime} da empresa em ${ano} (${modalidade}) — ` +
-          'corrija o perfil fiscal da unidade (IN RFB 2.121/2022 arts. 122 e 145; F-X8-3 a).',
+          'corrija o perfil fiscal da unidade (IN RFB 2.121/2022 arts. 122 e 145; F-X8-3 a).', null, 'UNIT_PROFILE_INCOMPLETE',
       );
     }
 
@@ -395,7 +395,7 @@ export class PisCofinsAssessmentService {
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento em ${periodo}/${ano}: a apuração centralizada de várias unidades fica fora (ADR-INCR-PIS-COFINS D5; F-X7-7 a).`, {
         unidadesComMovimento: outras,
-      });
+      }, 'OTHER_UNIT_HAS_MOVEMENT');
     }
 
     const v = await this.vizinhos(scope.ownerUserId, ano, periodo);

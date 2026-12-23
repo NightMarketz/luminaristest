@@ -575,7 +575,7 @@ export class SimplesApuracaoService {
     const ano = Number(competencia.slice(0, 4));
     const perfil = await this.companyProfileRepo.findByYear(scope, ano, tx);
     if (!perfil || perfil.regime !== 'SIMPLES') {
-      throw new ValidationError(`Cadastre o perfil fiscal de ${ano} com regime SIMPLES antes de apurar o Simples Nacional (o MEI é apurado pelo SIMEI).`);
+      throw new ValidationError(`Cadastre o perfil fiscal de ${ano} com regime SIMPLES antes de apurar o Simples Nacional (o MEI é apurado pelo SIMEI).`, null, perfil ? 'REGIME_WITHOUT_ASSESSMENT' : 'COMPANY_PROFILE_MISSING');
     }
     const linhas = await this.legalParams.fotografia(TABELAS);
     const alertas: AlertaSimples[] = [];
@@ -594,7 +594,7 @@ export class SimplesApuracaoService {
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento entre ${todos[0]} e ${competencia}: o Simples soma todos os estabelecimentos (Res. CGSN 140 art. 16 § 2º) e a apuração consolidada ainda não existe.`, {
         unidadesComMovimento: outras,
-      });
+      }, 'OTHER_UNIT_HAS_MOVEMENT');
     }
     const [historico, subrazao] = await Promise.all([this.entradasRepo.findHistorico(scope, todos, tx), this.receitaRepo.somaPorCompetencia(scope, todos, tx)]);
     const hist = new Map(historico.map((h) => [h.competencia, h]));
@@ -1499,9 +1499,9 @@ export class SimplesApuracaoService {
   }
 
   private async conta(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
-    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade.`);
+    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade.`, null, 'PROVISION_ACCOUNT_INVALID');
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada nesta unidade.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada nesta unidade.`, null, 'PROVISION_ACCOUNT_INVALID');
     return account.code;
   }
 

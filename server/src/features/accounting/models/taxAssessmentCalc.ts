@@ -369,7 +369,7 @@ export interface EntradaPresumido {
 /** D8: alíquota da CSLL do perfil; nula ⇒ 400 (perfil incompleto). */
 export function aliquotaCsll(t: TabelaApuracao, ind: string | null, dataFim: string): { valor: number; fonte: string } {
   const a = ind ? t.aliquotaCsll(ind, dataFim) : undefined;
-  if (!a) throw new ValidationError('perfil incompleto: informe ecf.indAliqCsll (alíquota da CSLL) no perfil fiscal da empresa do ano (ADR D8).');
+  if (!a) throw new ValidationError('perfil incompleto: informe ecf.indAliqCsll (alíquota da CSLL) no perfil fiscal da empresa do ano (ADR D8).', null, 'COMPANY_PROFILE_INCOMPLETE');
   return a;
 }
 
@@ -503,7 +503,7 @@ export const HOSPITALAR_INCOMPATIVEL_COM_16 = 'HOSPITALAR_INCOMPATIVEL_COM_16';
 export function assertHospitalarSem16(receitaHospitalarCents: bigint): void {
   if (receitaHospitalarCents > 0n) {
     throw new ValidationError(
-      `${HOSPITALAR_INCOMPATIVEL_COM_16}: há receita de serviço hospitalar (8 %/12 %) no período, mas o perfil fiscal declara prestadora exclusiva de serviços com o 16 % — o 16 % não se aplica a quem presta serviço hospitalar (Lei 9.250/1995 art. 40 parágrafo único). Revise a declaração ou a equiparação dos serviços.`,
+      `${HOSPITALAR_INCOMPATIVEL_COM_16}: há receita de serviço hospitalar (8 %/12 %) no período, mas o perfil fiscal declara prestadora exclusiva de serviços com o 16 % — o 16 % não se aplica a quem presta serviço hospitalar (Lei 9.250/1995 art. 40 parágrafo único). Revise a declaração ou a equiparação dos serviços.`, null, 'COMPANY_PROFILE_INCOMPLETE',
     );
   }
 }
@@ -524,20 +524,20 @@ function regra16(
   assertHospitalarSem16(e.receitaHospitalarCents ?? 0n);
   if (!e.perfil.declaraNaoProfissaoRegulamentada) {
     throw new ValidationError(
-      'declarou prestadora exclusiva de serviços sem confirmar que não é sociedade de profissão legalmente regulamentada nem prestadora de serviço hospitalar ou de transporte (Lei 9.250/1995 art. 40 parágrafo único; F-P16-1).',
+      'declarou prestadora exclusiva de serviços sem confirmar que não é sociedade de profissão legalmente regulamentada nem prestadora de serviço hospitalar ou de transporte (Lei 9.250/1995 art. 40 parágrafo único; F-P16-1).', null, 'COMPANY_PROFILE_INCOMPLETE',
     );
   }
   const receitaTrimestre = baseServicoCents(e.receitaServicoCents, e.receitaNaoUsoCents) + e.receitaRevendaCents;
   if (lc.vigente && receitaTrimestre > lc.limiteTrimestreCents) {
     throw new ValidationError(
-      `declarou prestadora exclusiva de serviços (16% até R$ 120.000,00 no ano, IN RFB 1.700/2017 art. 215 § 10) com receita do trimestre acima do limite da LC 224 (${lc.limiteTrimestreCents} centavos): combinação impossível — revise a declaração no perfil fiscal (F-P16-3).`,
+      `declarou prestadora exclusiva de serviços (16% até R$ 120.000,00 no ano, IN RFB 1.700/2017 art. 215 § 10) com receita do trimestre acima do limite da LC 224 (${lc.limiteTrimestreCents} centavos): combinação impossível — revise a declaração no perfil fiscal (F-P16-3).`, null, 'COMPANY_PROFILE_INCOMPLETE',
     );
   }
   if (e.tributo !== 'IRPJ') return { memoria: [], diferenca: null }; // a CSLL não tem redução (art. 215 § 10 fala só do IRPJ)
   const revendaAno = e.anteriores.reduce((s, a) => s + valorLinha(a.memoria, 'RECEITA_REVENDA', a.periodo), 0n) + e.receitaRevendaCents;
   if (revendaAno > 0n) {
     throw new ValidationError(
-      'declarou prestadora exclusiva de serviços, mas há receita de revenda no ano — exclusividade é condição do 16% (IN RFB 1.700/2017 art. 215 § 10).',
+      'declarou prestadora exclusiva de serviços, mas há receita de revenda no ano — exclusividade é condição do 16% (IN RFB 1.700/2017 art. 215 § 10).', null, 'COMPANY_PROFILE_INCOMPLETE',
     );
   }
   const limite = linhaVigente(e.tabela, 'RECEITA_LIMITE_REDUZIDA_ANO_CENTS', dataFim)!;
@@ -589,7 +589,7 @@ export function apurarPresumidoTrimestral(e: EntradaPresumido): ResultadoApuraca
   const aliqCsll = aliquotaCsll(e.tabela, e.perfil.ecfIndAliqCsll, fimDoTrimestre(e.ano, e.periodo));
   if (e.perfil.ecfIndRecReceita === '1') {
     throw new ValidationError(
-      'Presumido pelo regime de caixa (ecf.indRecReceita = 1) fica fora da Fase A: a segregação lê o razão por competência (IN RFB 1.700/2017 art. 223).',
+      'Presumido pelo regime de caixa (ecf.indRecReceita = 1) fica fora da Fase A: a segregação lê o razão por competência (IN RFB 1.700/2017 art. 223).', null, 'CASH_BASIS_NOT_SUPPORTED',
     );
   }
   const dataFim = fimDoTrimestre(e.ano, e.periodo);
@@ -703,7 +703,7 @@ export function apurarRealTrimestral(e: EntradaReal): ResultadoApuracao {
   let codigoReceita: CodigoReceitaVigente;
   if (e.tributo === 'IRPJ') {
     if (e.perfil.lucroRealObrigatorio === null) {
-      throw new ValidationError('perfil incompleto: informe lucroRealObrigatorio no perfil fiscal da empresa do ano (código 0220 × 3373).');
+      throw new ValidationError('perfil incompleto: informe lucroRealObrigatorio no perfil fiscal da empresa do ano (código 0220 × 3373).', null, 'COMPANY_PROFILE_INCOMPLETE');
     }
     codigoReceita = e.tabela.codigoReceita(e.perfil.lucroRealObrigatorio ? 'IRPJ_REAL_TRIMESTRAL_OBRIGADA' : 'IRPJ_REAL_TRIMESTRAL_OPTANTE', fimDoTrimestre(e.ano, e.periodo));
   } else {
@@ -742,13 +742,13 @@ export function ajustesParteA(
   const linhasP: string[] = [];
   for (const l of linhasParteA) {
     const cat = findLinha(livro, l.codigo);
-    if (!cat || cat.tipo !== 'E') throw new ValidationError(`linha ${livro}/${l.codigo} não é linha de entrada (E) da tabela dinâmica.`);
+    if (!cat || cat.tipo !== 'E') throw new ValidationError(`linha ${livro}/${l.codigo} não é linha de entrada (E) da tabela dinâmica.`, null, 'ASSESSMENT_INPUT_INVALID');
     if (cat.tipoLanc === 'A') adicoes += l.valorCents;
     else if (cat.tipoLanc === 'E') exclusoes += l.valorCents;
     else if (cat.tipoLanc === 'P') {
       compensacao += l.valorCents;
       if (l.valorCents > 0n) linhasP.push(l.codigo);
-    } else throw new ValidationError(`linha ${livro}/${l.codigo} tem TIPO LANÇ ${cat.tipoLanc} — fora de A/E/P.`);
+    } else throw new ValidationError(`linha ${livro}/${l.codigo} tem TIPO LANÇ ${cat.tipoLanc} — fora de A/E/P.`, null, 'ASSESSMENT_INPUT_INVALID');
   }
   const lucroAjustado = resultadoAntesCents + adicoes - exclusoes;
   const teto = linhaVigente(t, 'COMPENSACAO_TETO', dataFim)!;
@@ -756,7 +756,7 @@ export function ajustesParteA(
   if (compensacao > tetoCents) {
     throw new ValidationError(
       `${tributo}: compensação de ${compensacao} centavos (linha(s) ${livro}/${linhasP.join(', ')}) acima do teto de ${tetoCents} centavos ` +
-        `(${teto.valor / 100}% do lucro ajustado de ${lucroAjustado} centavos — ${teto.fonte}).`,
+        `(${teto.valor / 100}% do lucro ajustado de ${lucroAjustado} centavos — ${teto.fonte}).`, null, 'ASSESSMENT_INPUT_INVALID',
     );
   }
   const base = maxZero(lucroAjustado - compensacao);

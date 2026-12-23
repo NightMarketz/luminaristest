@@ -792,9 +792,9 @@ export class TaxAssessmentService {
 
   /** F-TA-7 (a): conta ausente ⇒ erro com o motivo (a confirmação fica pendente; o reconcile devolve 400). */
   private async contaDaProvisao(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
-    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
+    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`, null, 'PROVISION_ACCOUNT_INVALID');
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`, null, 'PROVISION_ACCOUNT_INVALID');
     return account.code;
   }
 
@@ -817,16 +817,16 @@ export class TaxAssessmentService {
   private async calcular(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<Calculo> {
     const { anoCalendario: ano, periodo } = input;
     const perfil = await this.companyProfileRepo.findByYear(scope, ano);
-    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar IRPJ/CSLL.`);
+    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar IRPJ/CSLL.`, null, 'COMPANY_PROFILE_MISSING');
     if (perfil.regime === 'SIMPLES' || perfil.regime === 'MEI') {
-      throw new ValidationError(`regime ${perfil.regime}: IRPJ/CSLL entram no DAS — DAS é da onda 3 (ADR-INCR-TAX-ASSESSMENT D12).`);
+      throw new ValidationError(`regime ${perfil.regime}: IRPJ/CSLL entram no DAS — DAS é da onda 3 (ADR-INCR-TAX-ASSESSMENT D12).`, null, 'REGIME_WITHOUT_ASSESSMENT');
     }
-    if (perfil.regime !== 'PRESUMIDO' && perfil.regime !== 'REAL') throw new ValidationError(`regime '${perfil.regime}' sem apuração trimestral.`);
+    if (perfil.regime !== 'PRESUMIDO' && perfil.regime !== 'REAL') throw new ValidationError(`regime '${perfil.regime}' sem apuração trimestral.`, null, 'REGIME_WITHOUT_ASSESSMENT');
     const forma = formaEfetiva(perfil.regime, perfil.formaApuracaoIrpjCsll);
     // Fase B item 11: Txx exige a forma TRIMESTRAL e Axx a ANUAL, contra o perfil efetivo do ano.
     const anual = periodo === 'A00' || isLalurMes(periodo);
     if (forma !== (anual ? 'ANUAL' : 'TRIMESTRAL')) {
-      throw new ValidationError(`${periodo}/${ano}: o período ${anual ? 'anual' : 'trimestral'} exige a forma ${anual ? 'ANUAL' : 'TRIMESTRAL'} no perfil fiscal da empresa do ano (forma efetiva: ${forma ?? 'nenhuma'}) — X7 BRIEF B item 11.`);
+      throw new ValidationError(`${periodo}/${ano}: o período ${anual ? 'anual' : 'trimestral'} exige a forma ${anual ? 'ANUAL' : 'TRIMESTRAL'} no perfil fiscal da empresa do ano (forma efetiva: ${forma ?? 'nenhuma'}) — X7 BRIEF B item 11.`, null, 'COMPANY_PROFILE_INCOMPLETE');
     }
 
     // A janela que o cálculo LÊ: trimestre; mês (receita bruta); período em curso (balancete); ano (A00).
@@ -839,7 +839,7 @@ export class TaxAssessmentService {
     if (outras.length > 0) {
       throw new ValidationError(`outra unidade da PJ com movimento em ${periodo}/${ano}: a apuração consolidada é da Fase C (ADR F-X7-7 a).`, {
         unidadesComMovimento: outras,
-      });
+      }, 'OTHER_UNIT_HAS_MOVEMENT');
     }
 
     const fp = await this.fiscalProfileRepo.findByScope(scope);

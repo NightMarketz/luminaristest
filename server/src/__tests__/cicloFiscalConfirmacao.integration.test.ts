@@ -123,6 +123,28 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
   afterAll(() => prisma.$disconnect());
 
   describe('item 17', () => {
+    // L-20261223-135002-872e: recusa do serviço dono que é "falta algo do usuário" vira pré-requisito, e não falha muda.
+    it('recusa por falta de dado da pessoa aparece na ocorrência, e a passada não conta falha', async () => {
+      const semAliquota = await novaPj({}, { ecfIndAliqCsll: null });
+      const caixa = await novaPj({}, { ecfIndRecReceita: '1' });
+      const divergente = await novaPj();
+      const duasUnidades = await novaPj();
+      for (const pj of [semAliquota, caixa, divergente, duasUnidades]) await receita(pj, '2026-11-10');
+      await prisma.fiscalProfile.updateMany({ where: { userId: divergente.id }, data: { pisCofinsRegime: 'NAO_CUMULATIVO' } });
+      const outra = `${duasUnidades.unitId}-b`;
+      await seedUnit({ userId: duasUnidades.id, id: outra });
+      for (const [code, nature] of [['1.1.1', 'Asset'], ['3.1', 'Revenue']]) await prisma.account.create({ data: { userId: duasUnidades.id, unitId: outra, code, name: code, nature, acceptsEntries: true } });
+      await prisma.accountingPeriod.create({ data: { userId: duasUnidades.id, unitId: outra, year: 2026, month: 11, status: 'OPEN', openedAt: new Date() } });
+      await receita({ ...duasUnidades, unitId: outra, scope: resolveAccountingScopeInternal({ userId: duasUnidades.id }, outra) }, '2026-11-11');
+
+      expect(await passar('2026-12-07')).toMatchObject({ failures: 0 });
+      const codigos = async (pj: Pj, obligation: string, period = NOV) => ((await oc(pj, obligation, period)).prerequisites as Array<{ code: string }> | null)?.map((p) => p.code);
+      expect(await codigos(semAliquota, 'DARF_IRPJ', '2026-T03')).toEqual(['PERFIL_EMPRESA_INCOMPLETO']);
+      expect(await codigos(caixa, 'PIS')).toEqual(['REGIME_DE_CAIXA']);
+      expect(await codigos(divergente, 'PIS')).toEqual(['PERFIL_UNIDADE_INCOMPLETO']);
+      expect(await codigos(duasUnidades, 'PIS')).toEqual(['MOVIMENTO_EM_OUTRA_UNIDADE']);
+    }, 300_000);
+
     it('um dia útil antes do corte só avisa; no dia confirma os dois tributos, provisiona e aponta cada ocorrência para a linha dela; a 2ª passada não escreve nada', async () => {
       const pj = await novaPj({ PIS_COFINS: '2026-11-20' });
       await receita(pj, '2026-11-10');

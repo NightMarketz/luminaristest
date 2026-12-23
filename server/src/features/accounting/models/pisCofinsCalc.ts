@@ -133,11 +133,11 @@ const F_PREMISSA_CBS_IBS_2026 = 'LC 214/2025 art. 348 § 1º (dispensa do recolh
  */
 export function modalidadeDoRegime(regime: string): ModalidadePisCofins {
   if (regime === 'SIMPLES' || regime === 'MEI') {
-    throw new ValidationError(`regime ${regime}: PIS/Cofins são recolhidos no DAS — sem apuração mensal própria (ADR-INCR-PIS-COFINS D2).`);
+    throw new ValidationError(`regime ${regime}: PIS/Cofins são recolhidos no DAS — sem apuração mensal própria (ADR-INCR-PIS-COFINS D2).`, null, 'REGIME_WITHOUT_ASSESSMENT');
   }
   if (regime === 'PRESUMIDO') return 'CUMULATIVO';
   if (regime === 'REAL') return 'NAO_CUMULATIVO';
-  throw new ValidationError(`regime '${regime}' sem apuração de PIS/Cofins.`);
+  throw new ValidationError(`regime '${regime}' sem apuração de PIS/Cofins.`, null, 'REGIME_WITHOUT_ASSESSMENT');
 }
 
 /** Dia seguinte a um date-only `YYYY-MM-DD` (UTC; sem fuso). */
@@ -203,15 +203,15 @@ function validarAjustes(e: EntradaPisCofins): void {
   let cota = 0n;
   for (const a of e.ajustesBase) {
     if (a.tipo === 'COTA_PARTE_PARCEIRO') {
-      if (!a.documento) throw new ValidationError('COTA_PARTE_PARCEIRO: informe o contrato de parceria em documento (Lei 12.592/2012 art. 1º-A § 8º).');
+      if (!a.documento) throw new ValidationError('COTA_PARTE_PARCEIRO: informe o contrato de parceria em documento (Lei 12.592/2012 art. 1º-A § 8º).', null, 'ASSESSMENT_INPUT_INVALID');
       cota += BigInt(a.valorCents);
     } else zero += BigInt(a.valorCents);
   }
   if (zero > e.receitaRevendaCents) {
-    throw new ValidationError(`ALIQUOTA_ZERO_REVENDA: ${zero} centavos acima da receita de revenda do mês (${e.receitaRevendaCents} centavos).`);
+    throw new ValidationError(`ALIQUOTA_ZERO_REVENDA: ${zero} centavos acima da receita de revenda do mês (${e.receitaRevendaCents} centavos).`, null, 'ASSESSMENT_INPUT_INVALID');
   }
   if (cota > e.receitaServicoCents) {
-    throw new ValidationError(`COTA_PARTE_PARCEIRO: ${cota} centavos acima da receita de serviço do mês (${e.receitaServicoCents} centavos).`);
+    throw new ValidationError(`COTA_PARTE_PARCEIRO: ${cota} centavos acima da receita de serviço do mês (${e.receitaServicoCents} centavos).`, null, 'ASSESSMENT_INPUT_INVALID');
   }
 }
 
@@ -227,9 +227,9 @@ export function apurarPisCofinsMensal(e: EntradaPisCofins): Record<TributoPisCof
   const params = parametrosDoMes(e.tabela, e.ano, e.periodo, e.modalidade);
   const naoCumulativo = e.modalidade === 'NAO_CUMULATIVO';
   if (!naoCumulativo) {
-    if (e.outrosCreditos.length > 0) throw new ValidationError('outrosCreditos: o cumulativo não tem crédito (IN RFB 2.121/2022 art. 122; BRIEF X8 item 8).');
+    if (e.outrosCreditos.length > 0) throw new ValidationError('outrosCreditos: o cumulativo não tem crédito (IN RFB 2.121/2022 art. 122; BRIEF X8 item 8).', null, 'ASSESSMENT_INPUT_INVALID');
     if (e.saldoAnterior.tipo === 'INFORMADO' && (e.saldoAnterior.PIS > 0n || e.saldoAnterior.COFINS > 0n)) {
-      throw new ValidationError('saldoCredorAnterior: o cumulativo não tem crédito (IN RFB 2.121/2022 art. 122; BRIEF X8 item 8).');
+      throw new ValidationError('saldoCredorAnterior: o cumulativo não tem crédito (IN RFB 2.121/2022 art. 122; BRIEF X8 item 8).', null, 'ASSESSMENT_INPUT_INVALID');
     }
   }
   validarAjustes(e);

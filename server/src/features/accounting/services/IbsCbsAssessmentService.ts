@@ -408,9 +408,9 @@ export class IbsCbsAssessmentService {
 
   /** F-TA-7 (a): conta ausente ⇒ erro com o motivo (a confirmação fica pendente; o reconcile o devolve). */
   private async contaDoPerfil(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
-    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
+    if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`, null, 'PROVISION_ACCOUNT_INVALID');
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`, null, 'PROVISION_ACCOUNT_INVALID');
     return account.code;
   }
 
@@ -419,7 +419,7 @@ export class IbsCbsAssessmentService {
     const { anoCalendario: ano, mes, tributo } = input;
     await this.assertCompetenciaApuravel(`${ano}-${mm(mes)}`);
     const perfil = await this.companyProfileRepo.findByYear(scope, ano);
-    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar IBS/CBS.`);
+    if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de apurar IBS/CBS.`, null, 'COMPANY_PROFILE_MISSING');
     assertRegime(perfil.regime);
 
     const de = `${ano}-${mm(mes)}-01`;
