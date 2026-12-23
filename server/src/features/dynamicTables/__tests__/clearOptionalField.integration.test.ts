@@ -69,5 +69,13 @@ describe('PUT de linha com null em campo opcional', () => {
     expect(list.status).toBe(200);
     const items = Array.isArray(list.body.data) ? list.body.data : list.body.data.data;
     expect(items.find((r: { id: string }) => r.id === row.id).data).toEqual({ title: 'Ana', note: 'fica', ...cleared });
+
+    // O rótulo de relação não pode virar o texto "null" quando o campo de exibição foi apagado.
+    const lookup = await request(app)
+      .post('/api/dynamic-tables/lookup')
+      .set(auth)
+      .send({ lookups: [{ tableId: table.id, recordIds: [row.id], displayField: 'phone' }] });
+    expect(lookup.status).toBe(200);
+    expect(lookup.body.data[table.id][row.id]).toBe('Ana');
   });
 });
