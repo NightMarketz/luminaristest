@@ -22085,7 +22085,7 @@
         ],
         "responses": {
           "200": {
-            "description": "items (BankSettlementItemView[] — incl. feeCents: provider fee in integer cents, 0 = bank item; feeEntryId: provider.fee entry id or null), total, page, limit"
+            "description": "items (BankSettlementItemView[] — incl. feeCents: provider fee in integer cents, 0 = bank item; feeEntryId: provider.fee entry id or null; withholdings: taxes withheld by the customer, empty when none), total, page, limit"
           },
           "400": {
             "$ref": "#/components/responses/BadRequestError"
@@ -22161,7 +22161,7 @@
     "/api/bank-settlements/{id}/confirm": {
       "post": {
         "summary": "Confirm a proposal — the ONLY financial effect (items 6–8, F-F7-3/4 a)",
-        "description": "CAS PENDING→CONFIRMING closes the race (two confirms = one effect). Authoritative pre-check in a read transaction BEFORE any effect: item PENDING, line UNMATCHED with no active match, statement active, title balance re-read ≥ proposedCents, the account the method resolves to must be the statement's bank account, and — when chargeCents > 0 — a charge account configured (PUT /api/accounting/settings) and the line's period OPEN. Any failure = 400 with no effect. Then idempotent steps with state saved on the item: (i) AP/AR registerPayment/registerReceipt (their own claim→book→finalize protocol), (ii) bank.charge entry when chargeCents > 0, (ii-b) provider.fee entry when feeCents > 0 (F5 PR-3, P3-8: D providerFeeExpenseAccountId / C PaymentAccount GL), (iii) manualMatch of the statement-account legs (signed Σ == line), (iv) CONFIRMED. Failure in (ii)/(iii) → FAILED with the ids kept. IBS-CBS-2027 PR-4 (split payment): optional `split` on a RECEIVABLE — the provider withheld IBS/CBS, so |line| + feeCents + ibsCents + cbsCents must equal the open balance (else 400 split_mismatch). Step (i-b) books one cashless receipt per tax (kind SPLIT_IBS_CBS: D IBS|CBS a recolher of the unit fiscal profile / C customer), never a fee. 400 split_not_allowed_payable (Payable), IBS_CBS_SIMPLES_MEI (Simples/MEI in the competence year), IBS_CBS_ANTES_DE_2027, split_account_not_configured. The retry re-reads the saved split.",
+        "description": "CAS PENDING→CONFIRMING closes the race (two confirms = one effect). Authoritative pre-check in a read transaction BEFORE any effect: item PENDING, line UNMATCHED with no active match, statement active, title balance re-read ≥ proposedCents, the account the method resolves to must be the statement's bank account, and — when chargeCents > 0 — a charge account configured (PUT /api/accounting/settings) and the line's period OPEN. Any failure = 400 with no effect. Then idempotent steps with state saved on the item: (i) AP/AR registerPayment/registerReceipt (their own claim→book→finalize protocol), (ii) bank.charge entry when chargeCents > 0, (ii-b) provider.fee entry when feeCents > 0 (F5 PR-3, P3-8: D providerFeeExpenseAccountId / C PaymentAccount GL), (iii) manualMatch of the statement-account legs (signed Σ == line), (iv) CONFIRMED. Failure in (ii)/(iii) → FAILED with the ids kept. IBS-CBS-2027 PR-4 (split payment): optional `split` on a RECEIVABLE — the provider withheld IBS/CBS, so |line| + feeCents + ibsCents + cbsCents must equal the open balance (else 400 split_mismatch). Step (i-b) books one cashless receipt per tax (kind SPLIT_IBS_CBS: D IBS|CBS a recolher of the unit fiscal profile / C customer), never a fee. 400 split_not_allowed_payable (Payable), IBS_CBS_SIMPLES_MEI (Simples/MEI in the competence year), IBS_CBS_ANTES_DE_2027, split_account_not_configured. The retry re-reads the saved split. RETENCOES-FONTE item 26: optional `withholdings` on a RECEIVABLE — the customer withheld taxes and deposited the net, so |line| + feeCents + Σ withholdings must equal the open balance (else 400 withholding_mismatch). Step (i) books one cashless receipt per tax (D retenções a conciliar / C customer). 400 withholding_not_allowed_payable, withholding_with_split, RETENCAO_TRIBUTO_REPETIDO, RETENCAO_SEM_PARAMETRO_VIGENTE, CONTA_RETENCAO_NAO_CONFIGURADA. The retry re-reads the saved parts.",
         "tags": [
           "Accounting"
         ],
@@ -22204,6 +22204,41 @@
                       "ProviderBalance"
                     ],
                     "description": "closed map PAYMENT_METHOD_ACCOUNTS — must resolve to the statement bank account. ProviderBalance (F5 PR-3, P3-9): only on a PaymentAccount statement (ACTIVE, same GL) for a RECEIVABLE — else 400 provider_balance_requires_payment_account"
+                  },
+                  "withholdings": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "description": "RETENCOES-FONTE item 26 — taxes withheld by the customer, one per tax; RECEIVABLE only, not combined with split",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "tributo",
+                        "amountCents",
+                        "documento"
+                      ],
+                      "properties": {
+                        "tributo": {
+                          "type": "string",
+                          "enum": [
+                            "IRRF",
+                            "CSLL",
+                            "COFINS",
+                            "PIS",
+                            "INSS"
+                          ]
+                        },
+                        "amountCents": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "documento": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "description": "withholding receipt or invoice number"
+                        }
+                      }
+                    }
                   },
                   "split": {
                     "type": "object",

@@ -3,6 +3,7 @@ import { PAYMENT_METHODS } from '../models/Payable.model';
 import { BANK_SETTLEMENT_STATUSES } from '../models/BankSettlement.model';
 import { PROVIDER_BALANCE_METHOD } from '../models/Receivable.model';
 import { MAX_CENTS } from '../models/money';
+import { SufferedWithholdingSchema } from './ReceivableDto';
 
 /**
  * F5 PR-3 (P3-9, F-PP-7 a): o F7 aceita também `ProviderBalance` — a conta vem da PaymentAccount do extrato, não do
@@ -54,6 +55,11 @@ export const ConfirmBankSettlementSchema = z
     unitId: z.string().min(1),
     method: z.enum(BANK_SETTLEMENT_METHODS),
     split: BankSettlementSplitSchema.optional(),
+    /**
+     * RETENCOES-FONTE item 26 (F-RET-13 a): o que o cliente reteve, por tributo. Só recebível; a soma tem de ser a falta da
+     * linha (400 `withholding_mismatch`) e não combina com `split`. Mesma parte do recebimento avulso (item 24).
+     */
+    withholdings: z.array(SufferedWithholdingSchema).max(5).optional(),
   })
   .strict();
 export type ConfirmBankSettlementInput = z.infer<typeof ConfirmBankSettlementSchema>;

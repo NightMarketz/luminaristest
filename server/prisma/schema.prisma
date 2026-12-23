@@ -2583,6 +2583,7 @@ model BankSettlementItem {
   splitIbsReceiptId    String? // receivable_receipts.id (kind SPLIT_IBS_CBS) — etapa SPLIT, idempotente pelo id gravado
   splitCbsReceiptId    String?
   chargeParts          BankSettlementChargePart[]
+  withholdingParts     BankSettlementWithholdingPart[]
   confirmedById   String?
   confirmedAt     DateTime?
   createdAt       DateTime          @default(now())
@@ -2606,6 +2607,20 @@ model BankSettlementChargePart {
 
   @@unique([itemId, kind])
   @@map("bank_settlement_charge_parts")
+}
+
+// RETENCOES-FONTE item 26 (F-RET-13 a, dono 29/10): o que o cliente reteve, por tributo, digitado no confirm. Value-object do
+// item (molde BankSettlementChargePart), sem deletedAt; o retry relê daqui. shortfallTreatment = 'WITHHOLDING'.
+model BankSettlementWithholdingPart {
+  id        String             @id @default(cuid())
+  itemId    String
+  item      BankSettlementItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  tributo   String // IRRF | CSLL | COFINS | PIS | INSS (SufferedWithholdingInput)
+  cents     BigInt
+  documento String // comprovante ou nota fiscal: vai para TaxWithholding.documentoNumero
+
+  @@unique([itemId, tributo])
+  @@map("bank_settlement_withholding_parts")
 }
 
 // Configuração por escopo (decisão do dono 2026-09-15, questionário na sessão do F7): 1 linha por

@@ -21,7 +21,7 @@
  *         - { in: query, name: page, required: false, schema: { type: integer, default: 1 } }
  *         - { in: query, name: limit, required: false, schema: { type: integer, default: 20, maximum: 100 } }
  *       responses:
- *         '200': { description: 'items (BankSettlementItemView[] — incl. feeCents: provider fee in integer cents, 0 = bank item; feeEntryId: provider.fee entry id or null), total, page, limit' }
+ *         '200': { description: 'items (BankSettlementItemView[] — incl. feeCents: provider fee in integer cents, 0 = bank item; feeEntryId: provider.fee entry id or null; withholdings: taxes withheld by the customer, empty when none), total, page, limit' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
@@ -76,6 +76,11 @@
  *         books one cashless receipt per tax (kind SPLIT_IBS_CBS: D IBS|CBS a recolher of the unit fiscal profile / C
  *         customer), never a fee. 400 split_not_allowed_payable (Payable), IBS_CBS_SIMPLES_MEI (Simples/MEI in the
  *         competence year), IBS_CBS_ANTES_DE_2027, split_account_not_configured. The retry re-reads the saved split.
+ *         RETENCOES-FONTE item 26: optional `withholdings` on a RECEIVABLE — the customer withheld taxes and deposited the
+ *         net, so |line| + feeCents + Σ withholdings must equal the open balance (else 400 withholding_mismatch). Step (i)
+ *         books one cashless receipt per tax (D retenções a conciliar / C customer). 400 withholding_not_allowed_payable,
+ *         withholding_with_split, RETENCAO_TRIBUTO_REPETIDO, RETENCAO_SEM_PARAMETRO_VIGENTE, CONTA_RETENCAO_NAO_CONFIGURADA.
+ *         The retry re-reads the saved parts.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -90,6 +95,17 @@
  *               properties:
  *                 unitId: { type: string }
  *                 method: { type: string, enum: [Cash, Pix, TED, Boleto, ProviderBalance], description: 'closed map PAYMENT_METHOD_ACCOUNTS — must resolve to the statement bank account. ProviderBalance (F5 PR-3, P3-9): only on a PaymentAccount statement (ACTIVE, same GL) for a RECEIVABLE — else 400 provider_balance_requires_payment_account' }
+ *                 withholdings:
+ *                   type: array
+ *                   maxItems: 5
+ *                   description: 'RETENCOES-FONTE item 26 — taxes withheld by the customer, one per tax; RECEIVABLE only, not combined with split'
+ *                   items:
+ *                     type: object
+ *                     required: [tributo, amountCents, documento]
+ *                     properties:
+ *                       tributo: { type: string, enum: [IRRF, CSLL, COFINS, PIS, INSS] }
+ *                       amountCents: { type: integer, minimum: 1 }
+ *                       documento: { type: string, minLength: 1, maxLength: 60, description: 'withholding receipt or invoice number' }
  *                 split:
  *                   type: object
  *                   required: [ibsCents, cbsCents]
