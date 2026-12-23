@@ -46,7 +46,7 @@ export const UnitAutoStockPlugin: RulePlugin = {
 
     // All products (need each) + only this unit's existing stock rows (indexed, for idempotency).
     const [products, existingStock] = await Promise.all([
-      ctx.repository.findDataByTableId(productsTable.id),
+      ctx.repository.findAllDataByTableId(productsTable.id),
       ctx.repository.findRowsByFieldValue(productUnitsTableId, 'unitId', unitId),
     ]);
 
@@ -54,7 +54,7 @@ export const UnitAutoStockPlugin: RulePlugin = {
       const d = (r?.data as Record<string, unknown>) || {}; return String(d?.productId || '') === productId;
     });
 
-    for (const p of products.data) {
+    for (const p of products) {
       const productId = String(p?.id || '');
       if (!productId) continue;
       if (hasRow(productId)) continue; // idempotent

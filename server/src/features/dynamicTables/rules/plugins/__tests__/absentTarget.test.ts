@@ -29,7 +29,7 @@ function workspace(modules: ModuleKey[], rows: Record<string, { id: string; data
   const repository = {
     findTableByInternalName: jest.fn(async (_u: string, k: string) => byInternal.get(k) ?? null),
     findTablesByUserId: jest.fn(async () => tables),
-    findDataByTableId: jest.fn(async (tableId: string) => ({ data: rowsOf(tableId) })),
+    findAllDataByTableId: jest.fn(async (tableId: string) => rowsOf(tableId)),
     findRowsByFieldValue: jest.fn(async (tableId: string, field: string, value: string) => rowsOf(tableId).filter((r) => String(r.data[field]) === value)),
     findDataById: jest.fn(async (id: string) => Object.values(rows).flat().find((r) => r.id === id) ?? null),
     createData: jest.fn(async () => ({ id: 'novo' })),

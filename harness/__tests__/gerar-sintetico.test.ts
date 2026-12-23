@@ -40,16 +40,23 @@ test('gera os dois arquivos com as chaves do exemplo e segredos de teste', () =>
     const r = rodar(['--raiz', raiz]);
     assert.equal(r.codigo, 0, r.saida);
     for (const [exemplo, destino] of [['server/.env.example', 'server/.env'], ['my-app/.env.example', 'my-app/.env.local']] as const) {
-      assert.deepEqual([...pares(ler(raiz, destino)).keys()], [...pares(ler(raiz, exemplo)).keys()]);
+      // a chave comentada no exemplo do server sai ativa no sintético
+      const doExemplo = ler(raiz, exemplo).replace(/^# (SEED_ACCOUNTING_PASSWORD=)$/m, '$1');
+      assert.deepEqual([...pares(ler(raiz, destino)).keys()], [...pares(doExemplo).keys()]);
     }
     const server = pares(ler(raiz, 'server/.env'));
     const modelo = pares(ler(raiz, 'server/.env.example'));
     assert.match(server.get('JWT_SECRET')!, /^sintetico-[0-9a-f]{64}$/);
     assert.equal(server.get('OPENAI_API_KEY'), 'ci-dummy-openai-key');
     assert.notEqual(server.get('SEED_ADMIN_PASSWORD'), modelo.get('SEED_ADMIN_PASSWORD'));
+    const senha = server.get('SEED_ACCOUNTING_PASSWORD')!;
+    assert.match(senha, /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{6,}$/);
+    assert.notEqual(senha, server.get('SEED_ADMIN_PASSWORD'));
     assert.equal(server.get('DATABASE_URL'), 'file:./prisma/dev.db');
     assert.equal(server.get('ALERT_WEBHOOK_URL'), '');
     assert.equal(pares(ler(raiz, 'my-app/.env.local')).get('NEXT_PUBLIC_API_BASE_URL'), 'http://localhost:3001/api');
+    // vazia de propósito: com a pública absoluta, o servidor do Next usa a pública
+    assert.equal(pares(ler(raiz, 'my-app/.env.local')).get('API_INTERNAL_BASE_URL'), '');
     for (const valor of server.values()) assert.doesNotMatch(valor, /#/);
   } finally {
     rmSync(raiz, { recursive: true, force: true });

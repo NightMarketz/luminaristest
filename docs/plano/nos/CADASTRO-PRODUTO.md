@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Cadastro de produto de uso diário: inativo, estoque mínimo por unidade, código de barras, unidade de medida, variação e validade"
 estado: "inflight"
-estado_detalhe: "23/12: executa do dono; CP-PR-0 (data que não existe) em código · 22/12: BRIEF escrito, 7 PRs. F-CP-1 e F-CP-2 respondidos pelo dono: código de barras e unidade no cadastro do produto; venda recusa produto vencido até corrigir a data. Lote e validade por lote ficaram para BRIEF próprio"
+estado_detalhe: "23/12: executa do dono; CP-PR-0 (data que não existe, #1789) e CP-PR-1 servidor (#1813) na main; telas do CP-PR-1 no #1819; CP-PR-2 a 6 seguem · 22/12: BRIEF escrito, 7 PRs. F-CP-1 e F-CP-2 respondidos pelo dono: código de barras e unidade no cadastro do produto; venda recusa produto vencido até corrigir a data. Lote e validade por lote ficaram para BRIEF próprio"
 depende_de: []
 autorizacao: "dono, chat, 2026-12-22, botão da caixa de próximo passo: \"Sim, planejar os dois\" (cadastro de produto e venda de balcão; lacuna L-20261222-123507-8430). Cobre esta nota e o BRIEF; não cobre código. Forks no 12º questionário do mesmo dia: F-CP-1 \"No cadastro do produto (Recomendado)\"; F-CP-2 \"Recusar até corrigir a data (Recomendado)\" · **EXECUTA** (dono, chat, 2026-12-23): \"Pode começar\", em resposta a \"Começo também o código do cadastro de produto e da recuperação de senha?\" — BRIEF inteiro, sem merge"
 perfil_previsto: "sonnet-alto"
@@ -13,14 +13,14 @@ write_set: ["server/src/features/dynamicTables/domain/presets/modules/product/Pr
 registros: ["server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/middleware/tenantMemberGate.ts", "server/src/features/dynamicTables/rules/RuleRegistry.ts", "server/prisma/schema.prisma", "server/src/features/accounting/domain/audit/auditCanonical.ts"]
 ancora_sdd: "—"
 atualizado: "2026-12-23"
-prs: []
+prs: ["#1819", "#1789", "#1813"]
 ---
 # CADASTRO-PRODUTO — o produto do dia a dia: inativar, mínimo, código, unidade, variação e validade
 
-**Estado:** `inflight` — 23/12: `executa` do dono; CP-PR-0 (data que não existe) em código · 22/12: BRIEF escrito, 7 PRs. F-CP-1 e F-CP-2 respondidos pelo dono  
+**Estado:** `inflight` — 23/12: executa do dono; CP-PR-0 (data que não existe, #1789) e CP-PR-1 servidor (#1813) na main; telas do CP-PR-1 no #1819; CP-PR-2 a 6 seguem · 22/12: BRIEF escrito, 7 PRs. F-CP-1 e F-CP-2 respondidos pelo dono: código de barras e unidade no cadastro do produto; venda recusa produto vencido até corrigir a data. Lote e validade por lote ficaram para BRIEF próprio  
 **Autorização:** dono, chat, 22/12/2026: "Sim, planejar os dois". Cobre esta nota e o BRIEF. **`executa`:** dono, chat, 23/12/2026, "Pode começar", em resposta a "Começo também o código do cadastro de produto e da recuperação de senha?" (sem merge).  
 **Depende de:** —  
-**PRs:** —  
+**PRs:** #1819, #1789, #1813  
 **Desbloqueia:** a venda de balcão (leitor de código de barras usa a busca por código) e as colunas novas da planilha de [[BE-INCR-IMPORTACAO-PLANILHA]]  
 **Origem:** [[D-2026-12-22-LIDER-DE-MERCADO]] · lacuna `L-20261222-123507-8430`
 

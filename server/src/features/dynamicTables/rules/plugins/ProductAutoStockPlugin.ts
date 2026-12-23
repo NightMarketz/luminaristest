@@ -47,7 +47,7 @@ export const ProductAutoStockPlugin: RulePlugin = {
     });
     // Units são obrigatórias para criar estoque: se não houver, não cria nada
     if (!unitTable) return;
-    const { data: units } = await ctx.repository.findDataByTableId(unitTable.id);
+    const units = await ctx.repository.findAllDataByTableId(unitTable.id);
     if (!Array.isArray(units) || units.length === 0) return;
 
     // Idempotency: fetch all existing stock rows for this product once, then skip
