@@ -9,7 +9,7 @@ const resumo = () => ({ files: 0, awaiting: 0, unchanged: 0, completed: 0 });
 
 function montar(linhas: TaxObligationOccurrence[], generateFile: ObligationFilePort['generateFile']) {
   const refresh = jest.fn(async () => undefined);
-  const move = jest.fn(async () => undefined);
+  const move = jest.fn(async () => undefined as never);
   const files = new ComplianceCycleFiles<ReturnType<typeof resumo>>({
     repo: { findById: async (_o: string, id: string) => linhas.find((l) => l.id === id) ?? null, refresh, runTransaction: async (fn: (tx: never) => unknown) => fn(undefined as never) } as never,
     calendar: { periodBounds: (p: string) => ({ start: `${p}-01`, end: `${p}-30` }) } as never,

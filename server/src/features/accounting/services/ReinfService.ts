@@ -120,12 +120,20 @@ export class ReinfService {
     return this.gerarLote(scope, input);
   }
 
-  /** CICLO-FISCAL PR-3 — o lote que vale na competência (o último) e se uma origem dele foi estornada depois. */
-  async vigentePeloSistema(scope: AccountingScope, competencia: string): Promise<{ id: string; defasado: boolean } | null> {
+  /**
+   * CICLO-FISCAL PR-3 — o lote que vale na competência (o último). `desatualizado` = o lote que sairia hoje tem outras
+   * origens: fato estornado ou fato novo (dono, 23/12/2026). Compara com o que ENTRA num lote, não com os fatos ativos: há
+   * fato ativo que de propósito só vira aviso. O `defasado` da listagem não é este.
+   */
+  async vigentePeloSistema(scope: AccountingScope, competencia: string): Promise<{ id: string; desatualizado: boolean } | null> {
     const [ultimo] = await this.repo.findByCompetencia(scope.ownerUserId, competencia);
     if (!ultimo) return null;
-    const [ativos, prazo] = await this.ativosEPrazo(scope, competencia);
-    return { id: ultimo.id, defasado: toView(ultimo, ativos, prazo).defasado };
+    const tabelas = await this.legalParams.fotografia(['NATUREZA_RENDIMENTO', 'RETENCAO_CODIGO', 'RETENCAO', 'FERIADO_NACIONAL', 'OBRIGACAO_REGIME']);
+    const linhas = await this.withholdings.findMadeForReinfDaPj(scope.ownerUserId, competencia);
+    const { mR2010, mR4010, beneficiariosPJ } = montarPeriodicos(linhas, tabelas, new Map(), await this.fatosDeSocios(scope, competencia));
+    const hoje = new Set([...mR2010.prestadores.flatMap(origensDoPrestador), ...[...mR4010.beneficiariosPF, ...beneficiariosPJ].flatMap(origensDoBeneficiario)]);
+    const doLote = new Set((ultimo.eventos as ReinfBatchEvento[]).flatMap((e) => e.origemIds));
+    return { id: ultimo.id, desatualizado: hoje.size !== doLote.size || [...hoje].some((id) => !doLote.has(id)) };
   }
 
   private async gerarLote(scope: AccountingScope, input: ReinfBatchRequest): Promise<ReinfBatchCreated> {
@@ -142,13 +150,10 @@ export class ReinfService {
     const linhas = await this.withholdings.findMadeForReinfDaPj(scope.ownerUserId, competencia);
     const vencimentos = await this.vencimentosDarf(scope.ownerUserId, competencia, [...new Set(linhas.map((l) => l.unitId))]);
     const socios = await this.fatosDeSocios(scope, competencia);
-    const montagem = montarR4020(linhas, tabelas, vencimentos);
+    const { montagem, mR4010, mR2010, beneficiariosPJ } = montarPeriodicos(linhas, tabelas, vencimentos, socios);
     if (!montagem.temFato && socios.dividendos.length === 0 && socios.jcps.length === 0) {
       throw new ReinfNadaAGerarError(`Nenhuma retenção na fonte nem distribuição a sócio em ${competencia}: a EFD-Reinf é dispensada sem fato (IN RFB 2.043 art. 4º).`, 'REINF_SEM_FATO');
     }
-    const mR4010 = montarR4010(socios.dividendos, socios.jcps, tabelas);
-    const mR2010 = montarR2010(linhas);
-    const beneficiariosPJ = juntarBeneficiariosPJ(montagem.beneficiarios, mR4010.beneficiariosPJ);
     const avisos = [...montagem.avisos, ...mR4010.avisos];
 
     const anteriores = await this.repo.findByOwner(scope.ownerUserId);
@@ -176,16 +181,16 @@ export class ReinfService {
       // Ordem do lote (item 10): R-1000 → periódicos (R-2010, R-4010, R-4020) → fechamentos (R-2099, R-4099).
       for (const p of mR2010.prestadores) {
         const g = buildR2010(h(), contribuinte, estab, p, competencia);
-        eventos.push({ gerado: g, registro: { tipo: g.tipo, idEvento: g.id, sha256: g.sha256, origemIds: p.nfs.flatMap((nf) => nf.origemIds), beneficiarioRef: p.ref, prazo } });
+        eventos.push({ gerado: g, registro: { tipo: g.tipo, idEvento: g.id, sha256: g.sha256, origemIds: origensDoPrestador(p), beneficiarioRef: p.ref, prazo } });
       }
       for (const b of mR4010.beneficiariosPF) {
         const g = buildR4010(h(), contribuinte, estab, b, competencia);
-        const origemIds = Object.values(b.porNatureza).flatMap((ps) => ps.flatMap((p) => p.origemIds));
+        const origemIds = origensDoBeneficiario(b);
         eventos.push({ gerado: g, registro: { tipo: g.tipo, idEvento: g.id, sha256: g.sha256, origemIds, beneficiarioRef: b.ref, prazo: r4010SoIsentos(b) ? prazoIsentos : prazo } });
       }
       for (const b of beneficiariosPJ) {
         const g = buildR4020(h(), contribuinte, estab, b, competencia);
-        const origemIds = Object.values(b.porNatureza).flatMap((ps) => ps.flatMap((p) => p.origemIds));
+        const origemIds = origensDoBeneficiario(b);
         eventos.push({ gerado: g, registro: { tipo: g.tipo, idEvento: g.id, sha256: g.sha256, origemIds, beneficiarioRef: b.ref, prazo } });
       }
       if (mR2010.prestadores.length > 0) {
@@ -409,6 +414,22 @@ export class ReinfService {
     return { nome: c.contato.nome, cpf: c.contato.cpf, telefone: c.contato.foneCel ?? c.contato.foneFixo, email: c.contato.email };
   }
 }
+
+/** O que entra em R-2010, R-4010 e R-4020 — a mesma montagem na geração e na conferência do lote guardado. */
+function montarPeriodicos(
+  linhas: Parameters<typeof montarR2010>[0],
+  tabelas: Parameters<typeof montarR4010>[2],
+  vencimentos: ReadonlyMap<string, string>,
+  socios: { dividendos: DividendoParaReinf[]; jcps: JcpParaReinf[] },
+) {
+  const montagem = montarR4020(linhas, tabelas, vencimentos);
+  const mR4010 = montarR4010(socios.dividendos, socios.jcps, tabelas);
+  const mR2010 = montarR2010(linhas);
+  return { montagem, mR4010, mR2010, beneficiariosPJ: juntarBeneficiariosPJ(montagem.beneficiarios, mR4010.beneficiariosPJ) };
+}
+
+const origensDoPrestador = (p: ReturnType<typeof montarR2010>['prestadores'][number]): string[] => p.nfs.flatMap((nf) => nf.origemIds);
+const origensDoBeneficiario = (b: { porNatureza: Record<string, ReadonlyArray<{ origemIds: string[] }>> }): string[] => Object.values(b.porNatureza).flatMap((ps) => ps.flatMap((p) => p.origemIds));
 
 /**
  * Lacuna D (dono 26/10, pacote A): `inclusao` quando não há lote de competência ANTERIOR; depois, `alteracao` só quando o

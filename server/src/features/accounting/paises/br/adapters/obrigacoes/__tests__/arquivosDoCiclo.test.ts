@@ -57,7 +57,7 @@ describe('MIT', () => {
 
 describe('EFD-Reinf', () => {
   const semFato = new ReinfNadaAGerarError('dispensada sem fato (IN RFB 2.043 art. 4º)', 'REINF_SEM_FATO');
-  const reinf = (atual: { id: string; defasado: boolean } | null, erro: Error = semFato) => {
+  const reinf = (atual: { id: string; desatualizado: boolean } | null, erro: Error = semFato) => {
     const gerarPeloSistema = jest.fn(async () => {
       throw erro;
     });
@@ -66,11 +66,11 @@ describe('EFD-Reinf', () => {
 
   it('sem fato dispensa; com um lote já gerado, não dispensa', async () => {
     expect(await reinf(null).adapter.generateFile(scope, ref('2026-11'))).toEqual({ kind: 'WAIVED', reason: semFato.message });
-    expect(await reinf({ id: 'l1', defasado: true }).adapter.generateFile(scope, ref('2026-11'))).toMatchObject({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'REINF_FATOS_ESTORNADOS' }] });
+    expect(await reinf({ id: 'l1', desatualizado: true }).adapter.generateFile(scope, ref('2026-11'))).toMatchObject({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'REINF_FATOS_ESTORNADOS' }] });
   });
 
   it('lote em dia é adotado sem gerar; a ocorrência trimestral não gera nem pede nada', async () => {
-    const emDia = reinf({ id: 'l1', defasado: false });
+    const emDia = reinf({ id: 'l1', desatualizado: false });
     expect(await emDia.adapter.generateFile(scope, ref('2026-11'))).toMatchObject({ kind: 'GENERATED', created: false });
     expect(await emDia.adapter.generateFile(scope, ref('2026-T04'))).toEqual({ kind: 'AWAITING_PREREQUISITE', prerequisites: [] });
     expect(emDia.gerarPeloSistema).not.toHaveBeenCalled();

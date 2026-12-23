@@ -93,8 +93,9 @@ const presumida = async (familias: Record<string, string> = {}) => {
   return pj;
 };
 
-/** Uma nota de serviço de fornecedor, com IRRF e CSRF, lançada pela API (o fato real que a Reinf declara). */
-async function notaComRetencao(pj: Pj, date = '2026-11-10') {
+/** O fornecedor e as contas de retenção, uma vez por PJ. Devolve como lançar uma nota dele. */
+async function fornecedorComRetencao(pj: Pj) {
+  jest.useRealTimers();
   const dono = await prisma.user.findUniqueOrThrow({ where: { id: pj.id } });
   const auth = authHeader(dono as Parameters<typeof authHeader>[0]);
   await request(app).get('/api/accounting/accounts').set(auth).query({ unitId: pj.unitId });
@@ -116,11 +117,17 @@ async function notaComRetencao(pj: Pj, date = '2026-11-10') {
     fonte: 'RIR/2018 art. 714 § 1º', vigenteDesde: '2026-01-01',
   });
   expect(wp.status).toBe(201);
-  const nf = await request(app).post('/api/payables').set(auth).send({
-    unitId: pj.unitId, supplierName: 'Fisio Ltda', counterpartyId: cp.body.data.id, documentNumber: 'NF-1', description: 'fisioterapia', issueDate: date, dueDate: date, amountCents: 100_000, expenseAccountId: despesa,
-  });
-  expect(nf.status).toBe(201);
+  let notas = 0;
+  return async (amountCents = 100_000, date = '2026-11-10') => {
+    jest.useRealTimers();
+    const nf = await request(app).post('/api/payables').set(auth).send({
+      unitId: pj.unitId, supplierName: 'Fisio Ltda', counterpartyId: cp.body.data.id, documentNumber: `NF-${(notas += 1)}`, description: 'fisioterapia', issueDate: date, dueDate: date, amountCents, expenseAccountId: despesa,
+    });
+    expect(nf.status).toBe(201);
+  };
 }
+/** Uma nota de serviço com IRRF, lançada pela API: o fato real que a Reinf declara. */
+const notaComRetencao = async (pj: Pj) => (await fornecedorComRetencao(pj))();
 
 describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
   beforeAll(() => pushTestSchema(), 120_000);
@@ -299,6 +306,98 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
       await prisma.reinfBatch.update({ where: { id: novo.id }, data: { status: 'TRANSMITIDO' } });
       await passar('2026-12-05');
       expect(await REINF(pj)).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: novo.id });
+    }, 90_000);
+  });
+
+  // Dono, 23/12/2026: retenção lançada depois que a rotina fechou o mês reabre e gera.
+  describe('fato que chega depois', () => {
+    const REINF = (pj: Pj) => oc(pj, 'REINF', NOV);
+    const origens = (lote: { eventos: Prisma.JsonValue }) => (lote.eventos as Array<{ origemIds: string[] }>).flatMap((e) => e.origemIds);
+    const fatos = (pj: Pj) => getFactory().getTaxWithholdingReadPort().findMadeForReinfDaPj(pj.id, NOV);
+
+    it('dispensa da rotina: sem fato nada se grava; com o fato volta e gera; a queda no meio se resolve na passada seguinte', async () => {
+      const pj = await presumida();
+      await passar('2026-12-02');
+      const dispensada = await REINF(pj);
+      expect(dispensada).toMatchObject({ state: 'WAIVED', markedById: null });
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 0 });
+      expect(await REINF(pj)).toEqual(dispensada);
+
+      await notaComRetencao(pj);
+      const original = TaxObligationOccurrenceRepository.prototype.transition;
+      const queda = jest.spyOn(TaxObligationOccurrenceRepository.prototype, 'transition').mockImplementation(async function (this: TaxObligationOccurrenceRepository, ...args) {
+        if (args[2].to === 'FILE_GENERATED') throw new Error('queda');
+        return original.apply(this, args);
+      });
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 1 });
+      // A volta e o arquivo vão na mesma transação: caiu uma, caem as duas.
+      expect(await REINF(pj)).toEqual(dispensada);
+      queda.mockRestore();
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 0, files: 0 });
+      const [lote, ...mais] = await lotes(pj);
+      expect(mais).toEqual([]);
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceType: 'reinf_batch', sourceId: lote.id, markedById: null });
+    }, 90_000);
+
+    it('dispensa de uma pessoa: a rotina não mexe', async () => {
+      const pj = await presumida();
+      await passar('2026-12-02');
+      await prisma.taxObligationOccurrence.update({ where: { id: (await REINF(pj)).id }, data: { markedById: pj.id } });
+      const dela = await REINF(pj);
+      await notaComRetencao(pj);
+      await passar('2026-12-03');
+      await servico().processOne(pj.scope, dela.id);
+      expect(await REINF(pj)).toEqual(dela);
+      expect(await lotes(pj)).toEqual([]);
+    }, 90_000);
+
+    it('lote da rotina: a retenção nova gera outro completo, uma vez; o que não entra em lote não gera; transmitido ou aceito não se troca', async () => {
+      const pj = await presumida();
+      const nota = await fornecedorComRetencao(pj);
+      await nota();
+      await passar('2026-12-02');
+      const [primeiro] = await lotes(pj);
+
+      // IRRF de R$ 1,50: dispensado, é fato ativo que de propósito não entra em lote.
+      await nota(10_000);
+      expect((await fatos(pj)).filter((l) => l.dispensa !== null).length).toBeGreaterThan(0);
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 0 });
+      expect(await lotes(pj)).toHaveLength(1);
+
+      await nota(200_000);
+      expect(await passar('2026-12-04')).toMatchObject({ failures: 0, files: 1 });
+      const [, segundo] = await lotes(pj);
+      expect(origens(segundo)).toEqual(expect.arrayContaining(origens(primeiro)));
+      expect(origens(segundo)).toHaveLength(origens(primeiro).length + 1);
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: segundo.id });
+      const antes = await REINF(pj);
+      expect(await passar('2026-12-05')).toMatchObject({ failures: 0, files: 0 });
+      expect([await REINF(pj), (await lotes(pj)).length]).toEqual([antes, 2]);
+
+      for (const status of ['TRANSMITIDO', 'ACEITO']) {
+        await prisma.reinfBatch.update({ where: { id: segundo.id }, data: { status } });
+        await nota(300_000);
+        // Cada situação do lote é vista de uma ocorrência ainda aberta, com o fato novo já lançado.
+        await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj.id, obligation: 'REINF', period: NOV }, data: { state: 'FILE_GENERATED' } });
+        expect(await passar('2026-12-07')).toMatchObject({ failures: 0, files: 0 });
+        expect(await lotes(pj)).toHaveLength(2);
+        expect(await REINF(pj)).toMatchObject({ state: 'COMPLETED', sourceId: segundo.id });
+      }
+    }, 120_000);
+
+    it('lote que uma pessoa gerou antes do fim do mês: a rotina adota; com fato posterior, sai outro', async () => {
+      const pj = await presumida();
+      const nota = await fornecedorComRetencao(pj);
+      await nota();
+      naData('2026-11-15T15:00:00.000Z');
+      const dela = await getFactory().getReinfService().gerar(pj.scope, { unitId: pj.unitId, competencia: NOV });
+      expect(await passar('2026-12-02')).toMatchObject({ failures: 0, files: 0 });
+      expect(await REINF(pj)).toMatchObject({ state: 'FILE_GENERATED', sourceId: dela.batchId });
+      await nota(200_000, '2026-11-20');
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0, files: 1 });
+      const todos = await lotes(pj);
+      expect(todos).toHaveLength(2);
+      expect((await REINF(pj)).sourceId).not.toBe(dela.batchId);
     }, 90_000);
   });
 

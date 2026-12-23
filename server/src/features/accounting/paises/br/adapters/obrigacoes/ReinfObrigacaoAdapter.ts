@@ -30,9 +30,11 @@ export class ReinfObrigacaoAdapter implements ObligationFilePort {
     // A ocorrência trimestral (lucros isentos) não tem lote próprio: os eventos dela saem nos lotes dos meses.
     if (!COMPETENCIA.test(period)) return { kind: 'AWAITING_PREREQUISITE', prerequisites: [] };
     const gerado = (id: string, created: boolean): FileOutcome => ({ kind: 'GENERATED', record: { sourceType: 'reinf_batch', sourceId: id }, created, humanStep: PASSO_HUMANO });
-    const atual = await this.service.vigentePeloSistema(scope, period);
-    if (atual && !atual.defasado) return gerado(atual.id, false);
+    let atual: { id: string; desatualizado: boolean } | null = null;
     try {
+      atual = await this.service.vigentePeloSistema(scope, period);
+      // Fato novo ou estornado depois do lote gera outro, também o que uma pessoa gerou e a rotina adotou (dono, 23/12/2026).
+      if (atual && !atual.desatualizado) return gerado(atual.id, false);
       return gerado((await this.service.gerarPeloSistema(scope, { unitId: scope.unitId, competencia: period })).batchId, true);
     } catch (error) {
       if (error instanceof ReinfNadaAGerarError && error.errorCode === 'REINF_SEM_FATO') {

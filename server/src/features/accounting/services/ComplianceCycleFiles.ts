@@ -21,7 +21,7 @@ export interface ComplianceCycleFilesDeps<S extends FileRunSummary> {
   declarations: readonly ObligationDeclarationPort[];
   /** `true` = o registro próprio existe e a ocorrência foi concluída. */
   derive(port: ObligationFilePort, ownerUserId: string, row: TaxObligationOccurrence, summary: S): Promise<boolean>;
-  move(ownerUserId: string, row: TaxObligationOccurrence, to: OccurrenceState, data: OccurrenceTransitionData, tx: Prisma.TransactionClient, reason?: string): Promise<unknown>;
+  move(ownerUserId: string, row: TaxObligationOccurrence, to: OccurrenceState, data: OccurrenceTransitionData, tx: Prisma.TransactionClient, reason?: string): Promise<TaxObligationOccurrence>;
   unitFor(ownerUserId: string, fiscalYear: number): Promise<string | null>;
   scopeFor(ownerUserId: string, unitId: string): AccountingScope;
   attempt(context: Record<string, unknown>, step: () => Promise<void>): Promise<boolean>;
@@ -30,6 +30,10 @@ export interface ComplianceCycleFilesDeps<S extends FileRunSummary> {
 /** Os estados em que a rotina ainda gera ou confere um arquivo. O gerado é conferido a cada passada. */
 const FILE_STATES: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'FILE_GENERATED'];
 const DECLARATION_STATES: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE'];
+/**
+ * A dispensa que a ROTINA deu (sem autor) se reavalia: apareceu o fato, ela volta (dono, 23/12/2026). A de uma pessoa nunca.
+ */
+const waivedByRoutine = (row: TaxObligationOccurrence): boolean => row.state === 'WAIVED' && row.markedById === null;
 const OUTDATED = 'O arquivo já gerado não vale mais como está: não o envie sem conferir.';
 
 /**
@@ -63,11 +67,19 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
   }
 
   private isDue(row: TaxObligationOccurrence, states: readonly string[], today: string): boolean {
-    return !isFinal(row.state as OccurrenceState) && states.includes(row.state) && this.deps.calendar.periodBounds(row.period).end < today;
+    // Só o arquivo dispensa sozinho; a declaração no portal não tem o que reavaliar.
+    const open = states.includes(row.state) || (states === FILE_STATES && waivedByRoutine(row));
+    return open && this.deps.calendar.periodBounds(row.period).end < today;
   }
 
   private async file(port: ObligationFilePort, ownerUserId: string, row: TaxObligationOccurrence, hasProfile: boolean, summary: S): Promise<void> {
+    const waived = waivedByRoutine(row);
+    if (waived) {
+      // O registro próprio (lote transmitido) é fato: reabre antes de concluir.
+      if (await port.ownRecordState?.(ownerUserId, row)) row = await this.deps.repo.runTransaction((tx) => this.reopen(ownerUserId, row, tx));
+    }
     if (await this.deps.derive(port, ownerUserId, row, summary)) return;
+    // Sem perfil ou sem unidade não se sabe se há fato: a dispensada fica como está.
     const waiting = (code: string, detail: string): FileOutcome => ({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code, detail }] });
     const unitId = hasProfile ? await this.deps.unitFor(ownerUserId, row.fiscalYear) : null;
     const outcome = !hasProfile
@@ -75,6 +87,10 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
       : !unitId
         ? waiting('UNIT_NOT_DEFINED', 'A empresa tem mais de uma unidade, ou nenhuma, com perfil fiscal, e ainda não há apuração confirmada que indique qual usar.')
         : await port.generateFile(this.deps.scopeFor(ownerUserId, unitId), row);
+    if (row.state === 'WAIVED' && (!unitId || outcome.kind === 'WAIVED' || (outcome.kind === 'AWAITING_PREREQUISITE' && outcome.prerequisites.length === 0))) {
+      summary.unchanged += 1;
+      return;
+    }
 
     if (outcome.kind === 'GENERATED') {
       const data = { unitId, prerequisites: [], ...outcome.record, notice: outcome.humanStep };
@@ -99,6 +115,11 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
     if (await this.write(ownerUserId, row, generated ? 'FILE_GENERATED' : 'AWAITING_PREREQUISITE', { unitId, prerequisites, notice }, summary)) summary.awaiting += 1;
   }
 
+  /** `WAIVED → EXPECTED`, sem o que a dispensa escreveu. */
+  private reopen(ownerUserId: string, row: TaxObligationOccurrence, tx: Prisma.TransactionClient): Promise<TaxObligationOccurrence> {
+    return this.deps.move(ownerUserId, row, 'EXPECTED', { notice: null, prerequisites: [] }, tx);
+  }
+
   private async declare(port: ObligationDeclarationPort, ownerUserId: string, row: TaxObligationOccurrence, summary: S): Promise<void> {
     // Em `EXPECTED` o aviso é a pergunta que o calendário deixou: ela continua junto do passo humano.
     const notice = [row.state === 'EXPECTED' ? row.notice : null, port.humanStep(row.obligation)].filter(Boolean).join(' ');
@@ -108,6 +129,7 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
   /** Grava só o que mudou: a 2ª passada sem dado novo não escreve nada. `true` = gravou. */
   private async write(ownerUserId: string, row: TaxObligationOccurrence, to: OccurrenceState, data: OccurrenceTransitionData & { prerequisites: Prerequisite[] }, summary: S): Promise<boolean> {
     const before = (row.prerequisites ?? []) as unknown as Prerequisite[];
+    const waived = row.state === 'WAIVED';
     const same =
       row.state === to &&
       row.notice === data.notice &&
@@ -120,7 +142,8 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
     }
     const written = { ...data, lastRunAt: new Date() };
     if (row.state === to) await this.deps.repo.refresh(ownerUserId, row, written);
-    else await this.deps.repo.runTransaction(async (tx) => void (await this.deps.move(ownerUserId, row, to, written, tx)));
+    // A dispensada volta e segue ao novo estado na mesma transação.
+    else await this.deps.repo.runTransaction(async (tx) => void (await this.deps.move(ownerUserId, waived ? await this.reopen(ownerUserId, row, tx) : row, to, written, tx)));
     return true;
   }
 }
