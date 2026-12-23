@@ -200,12 +200,16 @@ describe('assumir o envio (item 7)', () => {
     expect(await repo.claim(id, NOW, quota)).toBe(true);
   });
 
-  it('failIfQueued só mexe em linha QUEUED e apaga o corpo', async () => {
+  it('failIfDue só mexe em linha QUEUED vencida e apaga o corpo', async () => {
     const id = await queued('PASSWORD_RESET');
     await prisma.emailMessage.update({ where: { id }, data: { body: '{}' } });
-    expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(true);
+    await prisma.emailMessage.update({ where: { id }, data: { nextAttemptAt: new Date(NOW.getTime() + 1000) } });
+    expect(await repo.claim(id, NOW, quota)).toBe(false);
+    expect(await repo.failIfDue(id, NOW, 'platform_quota_instance')).toBe(false);
+    await prisma.emailMessage.update({ where: { id }, data: { nextAttemptAt: NOW } });
+    expect(await repo.failIfDue(id, NOW, 'platform_quota_instance')).toBe(true);
     expect(await row(id)).toMatchObject({ status: 'FAILED', failureType: 'platform_quota_instance', body: null });
-    expect(await repo.failIfQueued(id, 'platform_quota_instance')).toBe(false);
+    expect(await repo.failIfDue(id, NOW, 'platform_quota_instance')).toBe(false);
   });
 });
 
@@ -312,5 +316,146 @@ describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
     await expect(service.sendNow(messageId, resetBody())).rejects.toThrow('transitória');
     await expect(service.sendNow('nao-existe', resetBody())).rejects.toThrow('transitória');
     expect(transport.sent).toHaveLength(0);
+  });
+});
+
+const MINUTE = 60_000;
+const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE);
+const refused = async (): Promise<MailSendOutcome> => ({ ok: false, kind: 'REFUSED', failureType: 'provider_rejected' });
+const hang = () => new Promise<MailSendOutcome>(() => undefined);
+async function until(condition: () => boolean) {
+  while (!condition()) await new Promise((resolve) => setImmediate(resolve));
+}
+
+describe('dispatchDue (item 9)', () => {
+  it('envia a QUEUED vencida, apaga o corpo e não reenvia no ciclo seguinte', async () => {
+    const transport = new FakeTransport();
+    const service = port(transport);
+    const { messageId } = await service.enqueue(SCOPE, notice());
+    await service.dispatchDue(at(0));
+    await service.dispatchDue(at(1));
+    expect(transport.sent).toEqual([{ to: [ADDRESS], ...renderEmail('password-changed-notice', 'pt', { changedAt: '23/12/2026 10:00' }) }]);
+    expect(await row(messageId)).toMatchObject({ status: 'SENT', body: null, attempts: 1 });
+  });
+
+  it('dois despachos ao mesmo tempo sobre a mesma linha: o transporte recebe uma mensagem (critério 22)', async () => {
+    const transport = new FakeTransport();
+    const request = notice();
+    await Promise.all([port(transport).enqueue(SCOPE, request), port(transport).enqueue(SCOPE, request)]);
+    const now = at(0);
+    await Promise.all([port(transport).dispatchDue(now), port(transport).dispatchDue(now)]);
+    expect(transport.sent).toHaveLength(1);
+    expect(await prisma.emailMessage.findMany()).toMatchObject([{ status: 'SENT', attempts: 1 }]);
+  });
+
+  it('recusa clara: volta a QUEUED com espera de 1, 5 e 30 minutos; a 4ª recusa fecha em FAILED sem corpo', async () => {
+    const transport = new FakeTransport();
+    transport.reply = refused;
+    const service = port(transport);
+    const { messageId } = await service.enqueue(SCOPE, notice());
+    let now = at(0);
+    for (const [attempt, wait] of [[1, 1], [2, 5], [3, 30]]) {
+      await service.dispatchDue(now);
+      const nextAttemptAt = new Date(now.getTime() + wait * MINUTE);
+      expect(await row(messageId)).toMatchObject({
+        status: 'QUEUED', attempts: attempt, failureType: 'provider_rejected', nextAttemptAt,
+      });
+      expect((await row(messageId)).body).not.toBeNull();
+      await service.dispatchDue(new Date(nextAttemptAt.getTime() - 1000));
+      expect(transport.sent).toHaveLength(attempt);
+      now = nextAttemptAt;
+    }
+    await service.dispatchDue(now);
+    expect(await row(messageId)).toMatchObject({ status: 'FAILED', attempts: 4, body: null, nextAttemptAt: null });
+    await service.dispatchDue(new Date(now.getTime() + 600 * MINUTE));
+    expect(transport.sent).toHaveLength(4);
+  });
+
+  it('o processo cai entre assumir e enviar: UNCERTAIN aos 10 min, sem corpo e sem reenvio (critério 23)', async () => {
+    const dead = new FakeTransport();
+    dead.reply = hang;
+    const { messageId } = await port(dead).enqueue(SCOPE, notice());
+    void port(dead).dispatchDue(at(0)); // nunca volta: o processo morreu aqui
+    await until(() => dead.sent.length === 1);
+    expect((await row(messageId)).status).toBe('SENDING');
+
+    const alive = new FakeTransport();
+    await port(alive).dispatchDue(at(9));
+    expect((await row(messageId)).status).toBe('SENDING');
+    await port(alive).dispatchDue(at(11));
+    expect(await row(messageId)).toMatchObject({ status: 'UNCERTAIN', body: null, nextAttemptAt: null });
+    await port(alive).dispatchDue(at(24 * 60));
+    expect(alive.sent).toHaveLength(0);
+  });
+
+  it('recusa que chega depois de a linha virar UNCERTAIN não a devolve à fila', async () => {
+    let answer!: (outcome: MailSendOutcome) => void;
+    const slow = new FakeTransport();
+    slow.reply = () => new Promise<MailSendOutcome>((resolve) => { answer = resolve; });
+    const { messageId } = await port(slow).enqueue(SCOPE, notice());
+    const stuck = port(slow).dispatchDue(at(0));
+    await until(() => slow.sent.length === 1);
+    await port().dispatchDue(at(11));
+    answer({ ok: false, kind: 'REFUSED', failureType: 'provider_rejected' });
+    await stuck;
+    expect(await row(messageId)).toMatchObject({ status: 'UNCERTAIN', body: null });
+  });
+
+  it('transitória QUEUED há mais de 2 min vira transient_lost, sem nunca ter tido corpo (critério 24)', async () => {
+    const transport = new FakeTransport();
+    const service = port(transport);
+    const { messageId } = await reserve(service);
+    await service.dispatchDue(at(1));
+    expect(await row(messageId)).toMatchObject({ status: 'QUEUED', body: null });
+    await service.dispatchDue(at(3));
+    expect(await row(messageId)).toMatchObject({ status: 'FAILED', failureType: 'transient_lost', body: null, claimedAt: null });
+    expect((await service.sendNow(messageId, resetBody())).status).toBe('DUPLICATE');
+    expect(transport.sent).toHaveLength(0);
+  });
+
+  it('volume: 101 na fila saem em dois ciclos, cada uma uma vez', async () => {
+    const transport = new FakeTransport();
+    const service = new EmailDeliveryService(new EmailMessageRepository(), transport, { platformDailyCap: 500 });
+    for (let i = 0; i < 101; i++) await service.enqueue(SCOPE, notice());
+    await service.dispatchDue(at(0));
+    expect(transport.sent).toHaveLength(100);
+    await service.dispatchDue(at(0));
+    expect(transport.sent).toHaveLength(101);
+    expect(await prisma.emailMessage.count({ where: { status: 'SENT' } })).toBe(101);
+  }, 60_000);
+});
+
+describe('dispatchDue com lista velha', () => {
+  it('a linha recusada e reagendada por outro despacho não sai antes da espera', async () => {
+    const transport = new FakeTransport();
+    transport.reply = refused;
+    const { messageId } = await port(transport).enqueue(SCOPE, notice());
+    const stale = await row(messageId);
+    const now = at(0);
+    await port(transport).dispatchDue(now);
+
+    const late = new EmailMessageRepository();
+    late.listDue = async () => [stale];
+    await new EmailDeliveryService(late, transport).dispatchDue(now);
+
+    expect(transport.sent).toHaveLength(1);
+    expect(await row(messageId)).toMatchObject({ status: 'QUEUED', attempts: 1, failureType: 'provider_rejected' });
+  });
+
+  it('assumida com atraso, depois da espera: conta a tentativa que está no banco', async () => {
+    const transport = new FakeTransport();
+    transport.reply = refused;
+    const { messageId } = await port(transport).enqueue(SCOPE, notice());
+    const stale = await row(messageId);
+    await port(transport).dispatchDue(at(0));
+
+    const late = new EmailMessageRepository();
+    late.listDue = async () => [stale];
+    const later = at(2);
+    await new EmailDeliveryService(late, transport).dispatchDue(later);
+
+    expect(await row(messageId)).toMatchObject({
+      status: 'QUEUED', attempts: 2, nextAttemptAt: new Date(later.getTime() + 5 * MINUTE),
+    });
   });
 });

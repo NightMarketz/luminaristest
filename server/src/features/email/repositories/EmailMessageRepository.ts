@@ -37,6 +37,7 @@ export class EmailMessageRepository implements IEmailMessageRepository {
       UPDATE "email_messages"
          SET "status" = 'SENDING', "claimedAt" = ${now}, "updatedAt" = ${now}, "attempts" = "attempts" + 1
        WHERE "id" = ${id} AND "status" = 'QUEUED'
+         AND ("nextAttemptAt" IS NULL OR "nextAttemptAt" <= ${now})
          AND ("sender" <> 'PLATFORM' OR (
            (SELECT COUNT(*) FROM "email_messages" AS o
              WHERE o."sender" = 'PLATFORM' AND o."claimedAt" > ${since} AND o."id" <> ${id}) < ${platformCap}
@@ -47,9 +48,9 @@ export class EmailMessageRepository implements IEmailMessageRepository {
     return changed === 1;
   }
 
-  public async failIfQueued(id: string, failureType: string): Promise<boolean> {
+  public async failIfDue(id: string, now: Date, failureType: string): Promise<boolean> {
     const { count } = await prisma.emailMessage.updateMany({
-      where: { id, status: 'QUEUED' },
+      where: { id, status: 'QUEUED', OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
       data: { status: 'FAILED', failureType, body: null },
     });
     return count === 1;
@@ -59,6 +60,28 @@ export class EmailMessageRepository implements IEmailMessageRepository {
     await prisma.emailMessage.updateMany({
       where: { id, status: 'SENDING' },
       data: outcome.status === 'QUEUED' ? outcome : { ...outcome, nextAttemptAt: null, body: null },
+    });
+  }
+
+  public async markStaleSendingUncertain(claimedBefore: Date): Promise<void> {
+    await prisma.emailMessage.updateMany({
+      where: { status: 'SENDING', claimedAt: { lt: claimedBefore } },
+      data: { status: 'UNCERTAIN', nextAttemptAt: null, body: null },
+    });
+  }
+
+  public async failLostTransient(createdBefore: Date): Promise<void> {
+    await prisma.emailMessage.updateMany({
+      where: { status: 'QUEUED', transient: true, createdAt: { lt: createdBefore } },
+      data: { status: 'FAILED', failureType: 'transient_lost' },
+    });
+  }
+
+  public async listDue(now: Date, limit: number): Promise<EmailMessage[]> {
+    return prisma.emailMessage.findMany({
+      where: { status: 'QUEUED', transient: false, OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
     });
   }
 }
