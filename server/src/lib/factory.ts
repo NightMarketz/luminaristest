@@ -37,6 +37,8 @@ import { McpServerRepository } from '../features/teammates/repositories/McpServe
 import { TenantAccessRepository } from '../features/tenantAccess/repositories/TenantAccessRepository';
 import type { ITenantAccessRepository } from '../features/tenantAccess/repositories/ITenantAccessRepository';
 import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenantAccess/public';
+import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
+import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
 import { InterviewSessionRepository } from '../features/interview/repositories/InterviewSessionRepository';
 import { AccountRepository } from '../features/accounting/repositories/AccountRepository';
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
@@ -969,6 +971,7 @@ export class ApplicationFactory {
     teammate: ITeammateRepository; // BE-INCR-TEAMMATES PR-2 (item 10)
     mcpServer: IMcpServerRepository; // BE-INCR-TEAMMATES PR-2 (item 12, só leitura)
     tenantAccess: ITenantAccessRepository; // USUARIOS-DO-TENANT UT-1.1b (leitura do acesso por papel)
+    emailMessage: IEmailMessageRepository; // porta de e-mail (RECUPERAR-SENHA PR-1)
     interviewSession: IInterviewSessionRepository; // W4 (BE-INCR-INTERVIEW-SESSION)
     account: IAccountRepository;
     journalEntry: IJournalEntryRepository;
@@ -1272,6 +1275,7 @@ export class ApplicationFactory {
       teammate: new TeammateRepository(),
       mcpServer: new McpServerRepository(),
       tenantAccess: new TenantAccessRepository(),
+      emailMessage: new EmailMessageRepository(),
       interviewSession: new InterviewSessionRepository(),
       account: new AccountRepository(),
       journalEntry: new JournalEntryRepository(),
