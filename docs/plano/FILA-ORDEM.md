@@ -126,7 +126,7 @@ salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>`
 | 4 | [[BE-INCR-IMPORTACAO-PLANILHA]] ([BRIEF](../accounting/BE-INCR-IMPORTACAO-PLANILHA-brief.md)) | itens 2 e 3 |
 | 5 | Cookie seguro, [[FIX-AUTH-CONTA]] #19 ([BRIEF](../accounting/BE-INCR-FIX-AUTH-CONTA-19-brief.md)); 5 a 7 correm em paralelo com 1 a 4 | nada |
 | 6 | Segundo fator no login ([BRIEF](../accounting/BE-INCR-SEGUNDO-FATOR-LOGIN-brief.md)) | item 5; o PR-7 espera o UT-5 de [[USUARIOS-DO-TENANT]] |
-| 7 | [[RECUPERAR-SENHA]] ([BRIEF](../accounting/BE-INCR-RECUPERAR-SENHA-brief.md)); a porta de e-mail (PR-0 a PR-2) pode sair antes | item 6; caixa de e-mail da Luminaris no Google, com SPF, DKIM e DMARC |
+| 7 | [[RECUPERAR-SENHA]] ([BRIEF](../accounting/BE-INCR-RECUPERAR-SENHA-brief.md)); a porta de e-mail (PR-0 a PR-2) pode sair antes. O link do funcionário é BRIEF próprio ([BRIEF](../accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md)) | item 6; caixa de e-mail da Luminaris no Google, com SPF, DKIM e DMARC |
 
 **Onda 2. Venda e recebível**
 
@@ -178,6 +178,48 @@ salvo onde está escrito "em paralelo" (`node scripts/paralelo.mjs plano <nós>`
 - Ondas 2, 3 e 4: *"Executa a onda <n> da FILA-ORDEM, na ordem da tabela, sem merge"*.
 
 O `executa` de uma onda não solta o que a coluna "O que espera" segura.
+
+**Sprints (conta da sessão, 22/12/2026, a pedido do dono).** Sprint = 1 semana. São 298 PRs: 11 do lote de defeitos e 287 dos
+BRIEFs. **276 terminam em 16 sprints; 22 esperam gente de fora** (tabela seguinte) e cabem em mais 2 quando a trava cair.
+
+- **Ritmo usado:** 18 PRs por semana. É a mediana dos merges de 300 a 1.500 linhas, fora os de documento, nas quatro
+  semanas de 23/11 a 20/12: 19, 8, 18 e 55. Pela média (25) seriam 12 a 14 sprints; com 15 por semana, 19.
+- **O que limita é o ritmo de merge, não a dependência:** a fila mais longa tem 30 PRs (parcelada → misto → estorno →
+  gorjeta).
+- **A conta supõe** 3 frentes por dia, 6 dias por semana, e o ritmo inteiro para as ondas. Folha, usuários e defeitos
+  novos saem do mesmo ritmo: com metade dele, o prazo dobra. BRIEF sem coluna de dependência entrou como fila de um PR
+  por vez.
+
+| Sprint | Termina |
+|---|---|
+| 1 | nada inteiro: andam o lote de defeitos, o estoque com valor, a senha e o segundo fator |
+| 2 | lote de defeitos; estoque com valor; recuperar senha |
+| 3 | cookie seguro (os 2 últimos PRs esperam 30 dias em produção); segundo fator; planilha |
+| 4 | cadastro de produto; devolução de produto; venda parcelada. **Fim da onda 1** |
+| 5 | devolução de pacote; pagamento misto; e-mail do salão |
+| 6 | pacote por sessões; régua de cobrança; venda mista |
+| 7 | estorno de pagamento; venda de balcão |
+| 8 | contratos recorrentes; tesouraria |
+| 9 | comissão; devolução por item; gorjeta |
+| 10 | multa e juros; repasse ao parceiro; adquirente, a parte que não lê extrato. **Fim da onda 2** |
+| 11 | quatro vias; contingência, a parte livre; checklist do fechamento. **Fim da onda 3** |
+| 12 | orçamento; exportação |
+| 13 | provisões; rateio |
+| 14 | indicadores; alertas |
+| 15 | relatórios do dono (RB-CONTABIL); alçada; demonstrações |
+| 16 | conciliação de contas; rateio no título. **Fim da onda 4** |
+
+| Espera | PRs | O que falta |
+|---|---|---|
+| Extrato real de duas adquirentes | 5 | arquivos sem dado de cartão (o último também espera os usuários) |
+| Telas de funcionários ([[USUARIOS-DO-TENANT]], UT-2.2, UT-3 e UT-5) | 4 | código com `executa` dado, em outra frente |
+| Emissão da nota ligada ([[X10a]], [[X10i]]) | 4 | `executa` da emissão nativa; parecer de advogado na NFS-e |
+| Cartão recorrente | 3 | roteiro na conta de teste do Mercado Pago |
+| Perda de estoque e perda de título | 3 | resposta do contador |
+| Fim do login antigo (cookie) | 2 | 30 dias em produção |
+| WhatsApp da régua ([[BOTADMIN-SYNC]]) | 1 | `executa` e a porta no BotAdmin |
+
+Fora dessa conta, a caixa de e-mail no Google e o roteiro de vídeo e documento têm de existir até a sprint 2.
 
 **Posição em relação aos passos B (proposta do agente):** a onda 1 corre em paralelo com B2 e B3, porque conserta número
 errado que já está na `main`. As ondas 2 a 4 entram depois do B1 item 2, para não disputar `schema.prisma` com o motor da
