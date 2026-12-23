@@ -17,7 +17,7 @@ const MESSAGE: MailMessage = {
 };
 
 interface Hit { path: string; headers: http.IncomingHttpHeaders; body: string }
-type Reply = { status: number; body?: unknown } | 'hang' | 'drop';
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | 'hang' | 'drop';
 
 let server: http.Server;
 let base: string;
@@ -37,7 +37,7 @@ beforeAll(async () => {
         req.socket.destroy();
         return;
       }
-      res.writeHead(reply.status, { 'content-type': 'application/json' });
+      res.writeHead(reply.status, { 'content-type': 'application/json', ...reply.headers });
       res.end(JSON.stringify(reply.body ?? {}));
     });
   });
@@ -145,7 +145,7 @@ describe('classificação da resposta do envio (item 12)', () => {
     ['400', googleError(400, 'invalidArgument'), refused('provider_rejected')],
     ['500', { status: 500 }, NO_RESPONSE],
     ['503', { status: 503 }, NO_RESPONSE],
-    ['307 (não é seguido: seguiria reenviando)', { status: 307 }, NO_RESPONSE],
+    ['307 (não é seguido: seguiria reenviando)', { status: 307, headers: { location: '/send' } }, NO_RESPONSE],
     ['conexão derrubada depois de o pedido chegar', 'drop' as const, NO_RESPONSE],
   ])('%s', async (_name, reply, expected) => {
     sendReply = reply;
