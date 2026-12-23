@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { FiPlusCircle, FiKey, FiAlertTriangle, FiTrash2, FiEdit2, FiPower, FiUnlock, FiExternalLink } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
 import { accountingService, type Account } from '../../../lib/services/accounting.service';
@@ -107,23 +108,43 @@ export function PaymentProviderPanel({ unitId, onOpenReconciliation, onOpenRecei
   const [modalBusy, setModalBusy] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
-  const fetchAccounts = useCallback(async () => {
-    if (!unitId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      setAccounts(await paymentAccountsService.list(unitId));
-    } catch (e) {
-      setAccounts([]);
-      setError(resolveErrorWithCode(e, tRef.current('paymentProvider.error.load', 'Erro ao carregar as contas do provedor.')).message);
-    } finally {
-      setLoading(false);
+  // Carregando/erro ligam no render quando a unidade muda; o effect só grava a resposta (a da última unidade).
+  const [seenUnit, setSeenUnit] = useState<string | null>(null);
+  if (seenUnit !== unitId) {
+    setSeenUnit(unitId);
+    if (unitId) {
+      setLoading(true);
+      setError(null);
     }
-  }, [unitId, tRef]);
+  }
+  const beginAccounts = useLatestRequest();
+  const fetchAccounts = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
+    const isCurrent = beginAccounts();
+    return paymentAccountsService.list(unitId)
+      .then((list) => {
+        if (isCurrent()) setAccounts(list);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setAccounts([]);
+        setError(resolveErrorWithCode(e, tRef.current('paymentProvider.error.load', 'Erro ao carregar as contas do provedor.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
+  }, [unitId, tRef, beginAccounts]);
 
   useEffect(() => {
     void fetchAccounts();
   }, [fetchAccounts]);
+  const refetchAccounts = useLatestCallback((): Promise<void> => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchAccounts();
+  });
 
   useEffect(() => {
     let active = true;
@@ -228,7 +249,7 @@ export function PaymentProviderPanel({ unitId, onOpenReconciliation, onOpenRecei
       setAccessToken('');
       setWebhookSecret('');
       setModal(null);
-      await fetchAccounts();
+      await refetchAccounts();
     } catch (e) {
       setAccessToken('');
       setWebhookSecret('');
@@ -248,7 +269,7 @@ export function PaymentProviderPanel({ unitId, onOpenReconciliation, onOpenRecei
     setCardError(null);
     try {
       await fn();
-      await fetchAccounts();
+      await refetchAccounts();
     } catch (e) {
       handleForbidden(e);
       setCardError({

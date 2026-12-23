@@ -99,6 +99,19 @@ export class UserService {
    * @throws {UnauthorizedError} If the identifier is unknown or the password does not match.
    */
   public async authenticate(identifier: string, password: string): Promise<SafeUserProfile> {
+    return (await this.authenticateForSession(identifier, password)).user;
+  }
+
+  /**
+   * Same check as `authenticate`, plus the token version read in the SAME query that brought the password and the role.
+   * A session issued from it can never be newer than the password it checked: if the password changes afterwards, the
+   * version in the token is already stale. Reading the version in a later query let a login with the old password cross
+   * a password change.
+   */
+  public async authenticateForSession(
+    identifier: string,
+    password: string,
+  ): Promise<{ user: SafeUserProfile; tokenVersion: number }> {
     const user =
       (await this.userRepository.getUserByUsername(identifier)) ??
       (await this.userRepository.getUserByEmail(identifier));
@@ -108,15 +121,18 @@ export class UserService {
     }
 
     return {
-      id: user.id,
-      name: user.name ?? '',
-      username: user.username,
-      email: user.email,
-      role: user.role as Role,
-      locale: user.locale,
-      currency: user.currency,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
+      user: {
+        id: user.id,
+        name: user.name ?? '',
+        username: user.username,
+        email: user.email,
+        role: user.role as Role,
+        locale: user.locale,
+        currency: user.currency,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      },
+      tokenVersion: user.tokenVersion ?? 0,
     };
   }
 
@@ -179,17 +195,36 @@ export class UserService {
    * @throws {ValidationError} If data is invalid
    */
   public async updateUser(id: string, data: UpdateUserDto, actor: UserContext | null): Promise<SafeUserProfile> {
+    return (await this.updateUserForSession(id, data, actor)).user;
+  }
+
+  /**
+   * `updateUser` plus the token version produced by that very write (same row, same statement). The caller that hands
+   * out a new session must use THIS version, never a later read: another write in between (logout, an administrator's
+   * reset) would otherwise make the new session look current. `tokenVersion` is undefined only for a repository that
+   * does not report it; the caller then issues no session.
+   */
+  public async updateUserForSession(
+    id: string,
+    data: UpdateUserDto,
+    actor: UserContext | null,
+  ): Promise<{ user: SafeUserProfile; tokenVersion: number | undefined }> {
     if (!actor) {
       throw new UnauthorizedError('Authentication required to update user');
     }
-    if (!this.userPolicy.canUpdate(actor, id)) {
-      throw new ForbiddenError('You are not authorized to update this user');
-    }
 
     // Input is validated at the boundary (controller via DTO); the service trusts the typed input.
+    // The policy decides with the TARGET's role as stored in the database. A target that does not exist is judged
+    // as an ordinary account, so a caller who could never touch it still gets 403 before learning it is missing.
     const existingUser = await this.userRepository.getUserById(id);
     if (!existingUser) {
+      if (!this.userPolicy.canUpdate(actor, id, Role.USER)) {
+        throw new ForbiddenError('You are not authorized to update this user');
+      }
       throw new NotFoundError('User not found');
+    }
+    if (!this.userPolicy.canUpdate(actor, id, existingUser.role)) {
+      throw new ForbiddenError('You are not authorized to update this user');
     }
 
     // §3.4 #6 — changing one's own password or email requires the current password.
@@ -215,7 +250,7 @@ export class UserService {
 
     // Handle role update
     if (data.role !== undefined) {
-      if (this.userPolicy.canChangeRole(actor)) {
+      if (this.userPolicy.canChangeRole(actor, existingUser.role, data.role)) {
         // Prevent locking out the system by demoting the last remaining admin.
         // (Mirrors the deleteUser last-admin guard.)
         if (
@@ -224,6 +259,10 @@ export class UserService {
           (await this.userRepository.countByRole(Role.ADMIN)) <= 1
         ) {
           throw new ValidationError('Cannot demote the last admin user.');
+        }
+        // Funcionário não ganha papel de plataforma: o acesso dele é só o dos papéis do tenant.
+        if (data.role !== Role.USER && (await this.userRepository.getTenantMembershipLinks(id)).asMember) {
+          throw new ConflictError('A tenant member cannot hold a platform role.', 'MEMBER_CANNOT_HOLD_PLATFORM_ROLE');
         }
         updateData.role = data.role;
       } else if (existingUser.role !== data.role) {
@@ -251,17 +290,28 @@ export class UserService {
       throw new ValidationError('No valid update fields provided');
     }
 
+    // A new password or a role that really changes ends every open session of the account. The version goes up in the
+    // SAME write as the password/role, so there is never a new password with an old session still valid (or the reverse)
+    // if something fails in between. Sending the same role, or changing only name/username/email, leaves sessions alone.
+    const roleChanged = data.role !== undefined && data.role !== existingUser.role;
+    if (data.password || roleChanged) {
+      updateData.tokenVersion = { increment: 1 };
+    }
+
     const updatedUser = await this.userRepository.updateUser(id, updateData);
     return {
-      id: updatedUser.id,
-      name: updatedUser.name ?? '',
-      username: updatedUser.username,
-      email: updatedUser.email,
-      role: updatedUser.role,
-      locale: updatedUser.locale,
-      currency: updatedUser.currency,
-      createdAt: updatedUser.createdAt,
-      updatedAt: updatedUser.updatedAt,
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name ?? '',
+        username: updatedUser.username,
+        email: updatedUser.email,
+        role: updatedUser.role,
+        locale: updatedUser.locale,
+        currency: updatedUser.currency,
+        createdAt: updatedUser.createdAt,
+        updatedAt: updatedUser.updatedAt,
+      },
+      tokenVersion: updatedUser.tokenVersion,
     };
   }
 
@@ -270,7 +320,8 @@ export class UserService {
    * Scoped to self by the caller; no role check required.
    */
   public async updatePreferences(userId: string, prefs: { locale?: string; currency?: string }) {
-    return this.userRepository.updateUser(userId, prefs);
+    const { tokenVersion: _tokenVersion, ...profile } = await this.userRepository.updateUser(userId, prefs);
+    return profile; // the token version stays inside the service
   }
 
   /**
@@ -285,19 +336,29 @@ export class UserService {
     if (!actor) {
       throw new UnauthorizedError('Authentication required to delete user');
     }
-    if (!this.userPolicy.canDelete(actor, id)) {
-      throw new ForbiddenError('You are not authorized to delete this user');
-    }
 
+    // Same order as updateUser: the policy gets the target's stored role; a missing target is judged as an ordinary account.
     const user = await this.userRepository.getUserById(id);
     if (!user) {
+      if (!this.userPolicy.canDelete(actor, id, Role.USER)) {
+        throw new ForbiddenError('You are not authorized to delete this user');
+      }
       throw new NotFoundError('User not found');
+    }
+    if (!this.userPolicy.canDelete(actor, id, user.role)) {
+      throw new ForbiddenError('You are not authorized to delete this user');
     }
 
     // Prevent locking out the system by deleting the last remaining admin.
     // Checked BEFORE the vector purge so we never erase vectors for a delete we then refuse.
     if (user.role === Role.ADMIN && (await this.userRepository.countByRole(Role.ADMIN)) <= 1) {
       throw new ValidationError('Cannot delete the last admin user.');
+    }
+
+    // O vínculo de funcionário fica para a trilha (desligar não apaga o User); também antes do purge, pelo mesmo motivo.
+    const links = await this.userRepository.getTenantMembershipLinks(id);
+    if (links.asMember || links.asTenant) {
+      throw new ConflictError('User has a tenant membership and cannot be deleted', 'USER_HAS_TENANT_MEMBERSHIP');
     }
 
     // LGPD art.18 VI — right to erasure: purge the vectors BEFORE the SQL

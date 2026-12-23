@@ -53,7 +53,7 @@ describe('SefazNfeEmissor', () => {
     await psc.stop();
   });
   afterEach(() => {
-    Object.assign(sefaz.controle, { cStatAutorizacao: null, perderRespostaAutorizacao: false, cStatConsulta: null, protOriginalNaCancelada: false, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0 });
+    Object.assign(sefaz.controle, { cStatAutorizacao: null, xMotivoAutorizacao: null, cStatConsultaDesconhecida: '217', perderRespostaAutorizacao: false, cStatConsulta: null, cStatProtConsulta: undefined, protOriginalNaCancelada: false, cStatEvento: null, cStatInutilizacao: null, atrasoMs: 0 });
   });
 
   const emitir = (payload: NfePayload) => emissor.emitir({ kind: 'NFCE', ref: 'd:1', ambiente: 'homologacao', cnpjEmitente: payload.infNFe.emit.CNPJ, partnerAccountRef: null, payload, ctx });
@@ -191,6 +191,20 @@ describe('SefazNfeEmissor', () => {
     expect(await emissor.consultar(p.infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'DENIED', errors: [{ code: cStat }] });
   });
 
+  // ER08 (MOC 7.0 VG p. 82): `protNFe` é informado quando a nota é localizada com 100, 150 ou 110.
+  it.each(['110', '301', '302'])('ER08: cStat %s só no topo, SEM protNFe ⇒ PROCESSING com o código (não prova denegação e não solta o número)', async (cStat) => {
+    Object.assign(sefaz.controle, { cStatConsulta: cStat, cStatProtConsulta: null });
+    expect(await emissor.consultar(nova().infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'PROCESSING', errors: [{ code: cStat }] });
+  });
+
+  it.each([
+    ['só no infProt', '303', '302', '302'],
+    ['só no topo, com o motivo específico no infProt', '110', '303', '110'],
+  ])('ER08: denegada antiga com o código %s (topo %s, infProt %s) ⇒ DENIED', async (_onde, topo, noProt, code) => {
+    Object.assign(sefaz.controle, { cStatConsulta: topo, cStatProtConsulta: noProt });
+    expect(await emissor.consultar(nova().infNFe.Id.slice(3), ctx)).toMatchObject({ status: 'DENIED', errors: [{ code, message: 'Uso Denegado' }] });
+  });
+
   it('E-8: cStat da consulta que NÃO diz nada sobre a nota (serviço paralisado 108, consumo indevido 656) segue PROCESSING', async () => {
     const p = nova();
     for (const cStat of ['108', '109', '656']) {
@@ -256,11 +270,43 @@ describe('SefazNfeEmissor', () => {
     expect(await emitir(p)).toEqual({ status: 'REJECTED', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: cStat, message: expect.stringContaining(cStat) }] });
   });
 
-  it('E-5: duplicidade (204) com nota antiga denegada na base ⇒ a consulta acha 110 e o resultado é DENIED', async () => {
+  it.each(['204', '539'])('E-5: duplicidade (%s) com nota antiga denegada na base ⇒ consulta pela chave, acha 110 e o resultado é DENIED', async (cStat) => {
     const p = nova();
-    sefaz.controle.cStatAutorizacao = '204';
-    sefaz.controle.cStatConsulta = '110';
+    Object.assign(sefaz.controle, { cStatAutorizacao: cStat, cStatConsulta: '110' });
+    const antes = sefaz.controle.chamadas.length;
     expect(await emitir(p)).toMatchObject({ status: 'DENIED', errors: [{ code: '110' }] });
+    expect(sefaz.controle.chamadas.slice(antes).map((c) => c.servico)).toEqual(['NFeAutorizacao4', 'NFeConsultaProtocolo4']);
+  });
+
+  describe('539 (MOC 7.0 Anexo I, 2B08-10, p. 134): o número existe com outra chave', () => {
+    const motivo = 'Rejeicao: Duplicidade de NF-e com diferenca na Chave de Acesso [chNFe:1]';
+    it('o motivo do envio vai na frente do que a consulta disse', async () => {
+      Object.assign(sefaz.controle, { cStatAutorizacao: '539', xMotivoAutorizacao: motivo, cStatConsultaDesconhecida: '562' });
+      expect(await emitir(nova())).toMatchObject({ status: 'PROCESSING', errors: [{ code: '539', message: motivo }, { code: '562' }] });
+    });
+    it('a consulta seguinte cai ⇒ PROCESSING com o 539, sem lançar (lançar mandaria a NFC-e à contingência com outro número)', async () => {
+      Object.assign(sefaz.controle, { cStatAutorizacao: '539', xMotivoAutorizacao: motivo });
+      const queda = jest.spyOn(emissor, 'consultar').mockRejectedValueOnce(new Error('ECONNRESET'));
+      const p = nova();
+      expect(await emitir(p)).toEqual({ status: 'PROCESSING', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: '539', message: motivo }] });
+      queda.mockRestore();
+    });
+    it('204 (mesma chave) não muda: só o que a consulta disse, e a queda dela continua lançando', async () => {
+      Object.assign(sefaz.controle, { cStatAutorizacao: '204', cStatConsultaDesconhecida: '562' });
+      expect((await emitir(nova())).errors.map((e) => e.code)).toEqual(['562']);
+      const queda = jest.spyOn(emissor, 'consultar').mockRejectedValueOnce(new Error('ECONNRESET'));
+      await expect(emitir(nova())).rejects.toThrow('ECONNRESET');
+      queda.mockRestore();
+    });
+  });
+
+  // MOC 7.0 Anexo I, 2B08-40 (p. 135): a busca é por série e número; a chave reenviada (cNF novo) pode não ser a denegada ⇒ sem consulta.
+  it('E-5: envio com 205 (número de nota já denegada na base) ⇒ DENIED direto, sem consulta, com o código e a mensagem', async () => {
+    const p = nova();
+    sefaz.controle.cStatAutorizacao = '205';
+    const antes = sefaz.controle.chamadas.length;
+    expect(await emitir(p)).toEqual({ status: 'DENIED', partnerRef: p.infNFe.Id.slice(3), errors: [{ code: '205', message: expect.stringContaining('205') }] });
+    expect(sefaz.controle.chamadas.slice(antes).map((c) => c.servico)).toEqual(['NFeAutorizacao4']);
   });
 
   it('E-7: cancelamento 110111 assinado; 135 ⇒ CANCELLED; 501 ⇒ OUT_OF_WINDOW', async () => {

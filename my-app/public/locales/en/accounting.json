@@ -280,13 +280,14 @@
     "withheldSummary": {
       "open": "Withheld taxes",
       "title": "Taxes withheld by customers",
-      "subtitle": "The month the money was received is what counts.",
-      "month": "Month received",
+      "subtitle": "The month the money was received is what counts. A reversal is negative in the month it is reversed.",
+      "month": "Month",
       "loading": "Loading…",
       "empty": "No tax withheld in this month.",
       "error": "Failed to load the withheld taxes.",
-      "count": "Documents: {{total}}",
+      "count": "Entries: {{total}}",
       "received": "Received on",
+      "reversed": "Reversed on",
       "customer": "Customer",
       "invoice": "Invoice",
       "document": "Document",
@@ -2404,7 +2405,45 @@
     }
   },
   "fiscalProfile": {
+    "certificate": {
+      "title": "Tax certificate (A1)",
+      "subtitle": "The unit's A1 certificate, used by the server to sign invoices. Only the certificate holder, or someone they authorized, should upload the file. The password is sent once and is not kept on screen.",
+      "none": "This unit has no tax certificate yet.",
+      "cnpj": "Certificate CNPJ",
+      "validity": "Validity",
+      "daysLeft": "Days until expiry",
+      "expired": "The certificate has expired and can no longer sign invoices. Upload a valid certificate.",
+      "expiring": "The certificate expires within 30 days. Renew it with the certificate authority and upload the new file.",
+      "file": "Certificate file (.pfx or .p12)",
+      "senha": "Certificate password",
+      "send": "Upload certificate",
+      "replace": "Replace certificate",
+      "remove": "Remove certificate",
+      "retry": "Try again",
+      "replaceConfirm": {
+        "title": "Replace the certificate?",
+        "message": "The current certificate goes out of use and the new one becomes valid for this unit.",
+        "confirm": "Yes, replace"
+      },
+      "removeConfirm": {
+        "title": "Remove the certificate?",
+        "message": "Without a certificate, the server does not sign this unit's invoices: issuing that depends on it stops until you upload another one.",
+        "confirm": "Yes, remove"
+      },
+      "error": {
+        "load": "Could not load the tax certificate.",
+        "upload": "Could not upload the certificate.",
+        "remove": "Could not remove the certificate.",
+        "keyMissing": "The server is not ready to store certificates yet. Contact support.",
+        "file": "The file is not a valid A1 certificate. Choose the .pfx or .p12 issued by the certificate authority."
+      },
+      "formError": {
+        "fileRequired": "Choose the certificate file (.pfx or .p12).",
+        "senhaRequired": "Enter the certificate password."
+      }
+    },
     "withheldHint": "Holds the tax the customer deducted when paying until you check the certificate. Without these accounts, a receipt with withholding is refused.",
+    "withheldOffsetHint": "Holds the withheld tax that offsets the assessed tax. Without these accounts, the provision of an assessment with withholding stays pending and the year cannot be closed.",
     "product": {
       "title": "Product tax profiles",
       "subtitle": "NCM, CFOP, taxation and Simples activity code for each product. Applies to all units.",
@@ -2521,6 +2560,9 @@
       "partnerAccountRef": "Account at the issuing partner",
       "pisCofinsRecuperavelAccountId": "Recoverable PIS/COFINS account",
       "pisCofinsRetencaoConciliarAccountId": "PIS/COFINS withholdings to reconcile",
+      "pisCofinsRetidoCompensarAccountId": "PIS/COFINS withheld to offset",
+      "retencaoIrrfCompensarAccountId": "IRRF withheld to offset",
+      "retencaoCsllCompensarAccountId": "CSLL withheld to offset",
       "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
@@ -2789,6 +2831,16 @@
     "poll": {
       "deferred": "Local signer unavailable: the status check for this invoice has been postponed since",
       "deferredHint": "Turn the signer on; the check resumes by itself.",
+      "erro": {
+        "chaveInformada": "Access key reported by SEFAZ",
+        "codigo": "SEFAZ code",
+        "consultaRecusada": "SEFAZ (the tax authority) refused the status check of this invoice.",
+        "denegadaSemProtocolo": "SEFAZ (the tax authority) replied that this invoice was denied, but did not send the protocol that proves it. The number remains reserved.",
+        "desconhecido": "The last status check of this invoice failed. If you need help, send the technical detail to support.",
+        "detalhe": "Technical detail",
+        "outraChave": "SEFAZ (the tax authority) already has this number on an invoice with a different access key. This invoice was not authorized, and the number remains reserved. Before issuing again, check the key on the SEFAZ portal and talk to your accountant.",
+        "semAssinatura": "The invoice from an earlier attempt of this sale is authorized at SEFAZ (the tax authority). Reconnect the signature so the system can finish."
+      },
       "rearm": "Re-arm check",
       "rearmError": "Could not re-arm the check.",
       "stopped": "The automatic status check of this invoice with the partner has stopped",
@@ -2796,7 +2848,10 @@
     },
     "reenviar": {
       "error": "Could not resend.",
-      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt."
+      "desligado": "Issuing this type of invoice is turned off on the server, so it cannot be resent.",
+      "hint": "Fix the tax profile or the sale before resending — the DPS is rebuilt.",
+      "hintNfe": "Fix the reason above before resending. The invoice is rebuilt with the current sale and registration data.",
+      "outroAmbiente": "This invoice belongs to a different environment (test or production) than the one configured today, so it cannot be resent."
     },
     "rejeicao": {
       "add": "Add error",

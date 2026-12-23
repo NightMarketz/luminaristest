@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiDownload, FiFileText, FiRefreshCw, FiXCircle } from 'react-icons/fi';
 import { accountingService } from '../../../../lib/services/accounting.service';
-import { dfeService, type DfeAmbiente, type FiscalDocumentView } from '../../../../lib/services/dfe.service';
+import { dfeService, type DfeAmbiente, type DfeStatus, type FiscalDocumentView } from '../../../../lib/services/dfe.service';
 import type { CancelamentoManualInput, RejeicaoManualInput } from '@/types/contracts/accounting/FiscalDocumentDto.gen';
 import { formatCents } from '../../lib/formatCents';
 import { portalCTribNac } from '../../lib/portalFormat';
@@ -10,6 +10,7 @@ import { useAccountingT } from '../../lib/useAccountingT';
 import { AMBIENTE_LABEL, PENDENCIA_LABEL, STATUS_LABEL } from './dfeLabels';
 import { CancelamentoManualModal } from './CancelamentoManualModal';
 import { FichaModal } from './FichaModal';
+import { PollErro } from './PollErro';
 import { RejeicaoManualModal } from './RejeicaoManualModal';
 import { ReleituraView } from './ReleituraView';
 import { RetornoManualForm } from './RetornoManualForm';
@@ -66,6 +67,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [serverAmbiente, setServerAmbiente] = useState<DfeAmbiente | null>(null);
+  const [porTipo, setPorTipo] = useState<DfeStatus['porTipo']>(undefined);
   const [fichaId, setFichaId] = useState<string | null>(null);
   const [rejeicaoId, setRejeicaoId] = useState<string | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
     let alive = true;
     dfeService
       .getStatus()
-      .then((s) => { if (alive) setServerAmbiente(s.ambiente); })
+      .then((s) => { if (alive) { setServerAmbiente(s.ambiente); setPorTipo(s.porTipo); } })
       .catch(() => { /* o aviso de ambiente só aparece com o status em mãos */ });
     return () => { alive = false; };
   }, []);
@@ -140,8 +142,23 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
     setBusy(doc.id);
     const result = await run(doc, t('dfe.reenviar.error', 'Não foi possível reenviar.'), () => dfeService.reenviar(doc.id, { unitId }));
     setBusy(null);
-    if (result.ok) setFichaId(result.doc.id);
-    else setCardError((m) => ({ ...m, [doc.id]: result.message }));
+    // A ficha é o roteiro de digitação da NFS-e no portal: só o modo manual a tem.
+    if (result.ok && doc.partner === 'manual') setFichaId(result.doc.id);
+    if (!result.ok) setCardError((m) => ({ ...m, [doc.id]: result.message }));
+  }
+
+  /**
+   * Os dois bloqueios do `reenviar` do servidor que a tela já conhece pelo `GET /status`: emissão desligada e nota de outro ambiente.
+   * Os demais (assinatura vencida, número em inutilização, cadastro incompleto) só o servidor sabe: voltam como erro do cartão.
+   */
+  function reenvioBloqueado(doc: FiscalDocumentView): string | null {
+    const emissao = doc.partner === 'manual' ? undefined : porTipo?.[doc.kind];
+    if (!emissao) return null;
+    if (!emissao.enabled) return t('dfe.reenviar.desligado', 'A emissão deste tipo de nota está desligada no servidor; por isso não dá para reenviar.');
+    if (emissao.partner === doc.partner && emissao.ambiente !== doc.ambiente) {
+      return t('dfe.reenviar.outroAmbiente', 'Esta nota é de outro ambiente (teste ou produção) que não o configurado hoje; por isso não dá para reenviar.');
+    }
+    return null;
   }
 
   async function rearmarPolling(doc: FiscalDocumentView) {
@@ -170,6 +187,8 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
 
       {docs.map((doc) => {
         const manual = doc.partner === 'manual';
+        const sefaz = doc.partner === 'sefaz';
+        const bloqueio = reenvioBloqueado(doc);
         return (
           <article key={doc.id} data-testid={`fiscal-doc-${doc.id}`} className="space-y-2 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -210,7 +229,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
                   {t('dfe.poll.stopped', 'A consulta automática desta nota ao parceiro parou')} ({dataLocal(doc.poll.gaveUpAt)}).{' '}
                   {t('dfe.poll.stoppedHint', 'Para o sistema consultar o parceiro de novo, use “Re-armar consulta”.')}
                 </p>
-                {doc.poll.lastError && <p className="font-mono text-[11px]">{doc.poll.lastError}</p>}
+                {doc.poll.lastError && <PollErro erro={doc.poll.lastError} />}
                 <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void rearmarPolling(doc)}>
                   <FiRefreshCw size={11} /> {t('dfe.poll.rearm', 'Re-armar consulta')}
                 </button>
@@ -237,23 +256,33 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
               </div>
             )}
 
-            {manual && doc.status === 'REJECTED' && (
-              <div className="space-y-1">
+            {(manual || sefaz) && doc.status === 'REJECTED' && (
+              <div className="space-y-1" data-testid="fiscal-doc-rejeitada">
                 {doc.errors.length > 0 && (
                   <ul className="list-disc pl-5 text-xs text-neutral-600 dark:text-neutral-300">
                     {doc.errors.map((er, i) => <li key={`${er.code}-${i}`}><span className="font-mono">{er.code}</span> — {er.message}</li>)}
                   </ul>
                 )}
-                <p className="text-xs text-neutral-500">{t('dfe.reenviar.hint', 'Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.')}</p>
-                <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void reenviar(doc)}>
-                  <FiRefreshCw size={11} /> {t('dfe.card.reenviar', 'Reenviar')}
-                </button>
+                {bloqueio ? (
+                  <p className="text-xs text-neutral-500">{bloqueio}</p>
+                ) : (
+                  <>
+                    <p className="text-xs text-neutral-500">
+                      {manual
+                        ? t('dfe.reenviar.hint', 'Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.')
+                        : t('dfe.reenviar.hintNfe', 'Corrija o motivo acima antes de reenviar. A nota é montada de novo com os dados atuais da venda e do cadastro.')}
+                    </p>
+                    <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void reenviar(doc)}>
+                      <FiRefreshCw size={11} /> {t('dfe.card.reenviar', 'Reenviar')}
+                    </button>
+                  </>
+                )}
               </div>
             )}
 
             {manual && isAuthorized(doc) && (
               <div className="flex flex-wrap gap-2">
-                {doc.xmlAttachmentId && (
+                {doc.xmlAttachmentId && doc.podeBaixarXml !== false && (
                   <button type="button" className={btn} onClick={() => void download(doc, doc.xmlAttachmentId ?? '', 'xml')}>
                     <FiDownload size={11} /> {t('dfe.card.downloadXml', 'Baixar XML')}
                   </button>

@@ -208,7 +208,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     expect([row.status, Number(row.paidCents)]).toEqual(['PAID', 100_000]);
     const csrf = (await retencoes(t)).reduce((s, x) => s + Number(x.amountCents), 0);
     expect(csrf).toBe(4 * 1163);
-  });
+  }, 180000); // vários pagamentos em sequência: passa de 5 s em runner lento (mesmo prazo do beforeAll)
 
   it('invariante 5: 5 parcelas de R$ 200 (CSRF R$ 9,30) ⇒ dispensa MINIMO_R10, sem baixa sem caixa, título PAID', async () => {
     const t = (await criarTitulo(cp.B, 'NF-B3', 100_000, '2026-04-03')).body.data.id as string;
@@ -218,7 +218,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     expect(tws.every((x) => x.amountCents === 0n && x.dispensa === 'MINIMO_R10' && x.settlementId === null)).toBe(true);
     expect(tws).toHaveLength(15);
     expect(await prisma.payablePayment.count({ where: { payableId: t, kind: 'WITHHOLDING' } })).toBe(0);
-  });
+  }, 180000); // vários pagamentos em sequência: passa de 5 s em runner lento (mesmo prazo do beforeAll)
 
   it('item 14: method NONE numa baixa comum ⇒ 400; a baixa sem caixa não se estorna sozinha ⇒ 400', async () => {
     expect((await pagar(tA, 1000, '2026-03-30', 'NONE')).status).toBe(400);
@@ -320,7 +320,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     expect([row.status, Number(row.paidCents)]).toEqual(['OPEN', 0]);
     expect((await retencoes(t)).every((x) => x.status === 'REVERSED')).toBe(true);
     expect((await titulo(agregado.id)).status).toBe('CANCELLED');
-  });
+  }, 180000); // mesmo prazo do beforeAll deste arquivo: passa de 5 s em shard lento (CI 2/4)
 
   it('Onda 2.1 / item 21: razão do PAYMENT já estornado (commit 1 sozinho) + CSRF da parcela viva ⇒ reconcilePayables conclui: estorna a CSRF no razão, encolhe o agregado e devolve o bruto', async () => {
     const t = (await criarTitulo(cp.B, 'NF-B21', 100_000, '2026-10-05')).body.data.id as string;
@@ -453,7 +453,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     const csrf = (await retencoes(t)).filter((x) => x.event === 'SETTLEMENT');
     expect(csrf.every((x) => x.brutoCents === 50_000n)).toBe(true);
     expect(csrf.reduce((s, x) => s + Number(x.amountCents), 0)).toBe(4650);
-  });
+  }, 180000); // vários pagamentos em sequência: passa de 5 s em runner lento (mesmo prazo do beforeAll)
 
   it('review A2: retenção tardia de competência já somada (DEFERRED) vai ao título que a somou — nenhum título < R$ 10 aberto', async () => {
     expect((await criarTitulo(cp.D, 'NF-RD1', 30_000, '2026-05-20')).status).toBe(201); // 4,50 em 05, depois do acúmulo
@@ -500,7 +500,7 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     const r = await criarTitulo(cp.A, 'NF-RA53', 100_000, '2026-04-07');
     expect(r.status).toBe(201);
     expect(Number((await tituloImposto('170806-202604-C2'))!.amountCents)).toBe(1500);
-  });
+  }, 180000); // vários pagamentos em sequência: passa de 5 s em runner lento (mesmo prazo do beforeAll)
 
   it('review A6: o re-drive credita a conta do título de imposto, não a do perfil fiscal atual', async () => {
     const real = PostingService.prototype.postEntry;

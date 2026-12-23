@@ -6,7 +6,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
-import { makeApp, pushTestSchema, resetDb, disconnectDb, authHeader } from '@test/helpers';
+import { makeApp, pushTestSchema, resetDb, disconnectDb, authHeader, seedUser } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
 import { PLATFORM_AUDIT_SCOPE } from '@/features/legalParameters/services/LegalParameterService';
@@ -45,6 +45,10 @@ const vigente = (chave: string, data: string, extra = '') =>
 
 describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
   beforeAll(() => pushTestSchema());
+  // A sessão exige a linha do usuário: cada papel do token existe no banco com o mesmo id.
+  beforeEach(async () => {
+    for (const a of [USER, ADMIN, PADMIN]) await seedUser({ id: a.id, username: a.username, role: (a as { role?: Role }).role ?? Role.USER });
+  });
   afterEach(() => resetDb());
   afterAll(() => disconnectDb());
 
@@ -82,11 +86,11 @@ describe('BE-INCR-LEGAL-PARAMS PR-1 — /api/legal-parameters', () => {
     expect([v.status, v.body.code]).toEqual([400, 'PARAMETRO_LEGAL_TABELA_DESCONHECIDA']);
   });
 
-  it('PAIS-NA-BORDA-F3 item 13 — GET /tabelas: o catálogo do registro, 50 itens com pais br; qualquer autenticado lê', async () => {
+  it('PAIS-NA-BORDA-F3 item 13 — GET /tabelas: o catálogo do registro, 51 itens com pais br; qualquer autenticado lê', async () => {
     expect((await request(app).get(`${BASE}/tabelas`)).status).toBe(401);
     const r = await request(app).get(`${BASE}/tabelas`).set(authHeader(USER));
     expect(r.status).toBe(200);
-    expect(r.body.data).toHaveLength(50);
+    expect(r.body.data).toHaveLength(51);
     expect((r.body.data as { pais: string }[]).every((t) => t.pais === 'br')).toBe(true);
     expect(r.body.data).toContainEqual({ tabela: 'INSS_EMPREGADO', dominio: 'dp', pais: 'br', tipoValor: 'json' });
   });
@@ -187,6 +191,7 @@ describe('BE-INCR-PAIS-NA-BORDA-F3 PR-F3-2 — 409 PARAMETRO_LEGAL_COM_DEPENDENT
   const post = (rota: string) => request(app).post(`${BASE}/${rota}`).set(authHeader(PADMIN));
 
   beforeAll(() => pushTestSchema());
+  beforeEach(() => seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role }));
   afterEach(async () => {
     jest.restoreAllMocks();
     await resetDb();

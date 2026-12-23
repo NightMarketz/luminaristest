@@ -2,18 +2,36 @@
 id: "EMAIL-CONECTORES"
 tipo: "plataforma"
 dominio: "plataforma"
-titulo: "E-mail: caixa do cliente por OAuth direto (Google, Microsoft e outros), MCP para os assistentes e provedor de envio sem decisão"
+titulo: "E-mail: porta única de envio, caixa do cliente por OAuth (Google e Microsoft), caixa da Luminaris para senha e segundo fator, e MCP para os assistentes"
 estado: "planned"
-estado_detalhe: "19/12: o dono definiu OAuth como o caminho do e-mail; provedor de envio sem decisão (D-2026-12-19-EMAIL-TRES-LIGACOES). Um aplicativo de OAuth por cliente (dono). LGPD pesquisada (pesquisas-legais/lgpd-email-oauth), com 3 perguntas ao advogado. Serviços ratificados no mesmo dia: Gmail e Outlook, da empresa e gratuitos, só para envio. Sem PRE-ADR, sem BRIEF, sem 'executa'"
-depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[TEAMMATES]]?"]
-autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\" — depois, 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; 'um por cliente'; questionário do mesmo dia, 'Sim, as quatro (Recomendado)' — registro do nó e da decisão, só docs; não cobre PRE-ADR, BRIEF nem código"
-atualizado: "2026-12-19"
+estado_detalhe: "22/12: PRE-ADR-ENTREGA Accepted; F-EN-1 (a), F-EN-3 (c) e F-EN-5 (a) respondidos (D-2026-12-22-ENTREGA-FORKS). O incremento 1 (porta, registro de envio e remetente `PLATFORM`) tem BRIEF: PR-0, PR-1 e PR-2 de docs/accounting/BE-INCR-RECUPERAR-SENHA-brief.md. A caixa do cliente por OAuth (D-2026-12-19-EMAIL-TRES-LIGACOES; incrementos 3 e 4) segue sem BRIEF; L-EMAIL-1 segue com o advogado. Sem `executa`, sem código"
+depende_de: ["[[D-2026-12-19-EMAIL-TRES-LIGACOES]]", "[[D-2026-12-22-ENTREGA-FORKS]]", "[[TEAMMATES]]?"]
+autorizacao: "dono, chat, 2026-12-19: \"Deixar documentado que vai ter esses 3\"; 'Para email é oauth, seja com google,outlook etc / Resend eu não sei'; 'um por cliente'; 'Sim, as quatro (Recomendado)'. Dono, chat, 2026-12-22, questionário: \"Plano agora, código depois (Recomendado)\" (D-2026-12-22-LIDER-DE-MERCADO, #1731) e as respostas a F-EN-1, F-EN-3 e F-EN-5 (D-2026-12-22-ENTREGA-FORKS). Cobre só documento: esta nota, o PRE-ADR e o BRIEF. Não há executa: nenhum código"
+ancora_sdd: "—"
+atualizado: "2026-12-22"
+prs: []
+write_set: ["server/src/lib/factory.ts", "server/src/config/env.ts", "server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/jobs/__tests__/emailDeliveryScheduler.test.ts", "deploy/base/docker-compose.base.yml", "server/prisma/schema.prisma", "server/prisma/migrations/**", "server/src/features/email/**", "server/src/jobs/EmailDeliveryScheduler.ts", "server/src/server.ts", "server/src/controllers/emailController.ts", "server/src/routes/email.ts", "server/src/routes/index.ts", "server/src/routes/docs/**", "server/src/middleware/tenantMemberGate.ts", "server/src/features/accounting/domain/audit/auditCanonical.ts", "server/.env.example", "my-app/features/email/**", "my-app/pages/settings/email/**", "my-app/public/locales/*/common.json", "docs/operating-manual/ROTEIRO-APLICATIVO-OAUTH-CLIENTE.md"]
+registros: ["server/src/lib/alertWebhook.ts", "server/src/lib/logEvents.ts", "server/src/server.ts", "server/prisma/schema.prisma", "server/src/lib/factory.ts", "server/src/routes/index.ts", "server/src/routes/docs.paths.ts", "server/src/middleware/tenantMemberGate.ts"]
+perfil_previsto: "precisa-de-planejamento"
+perfil_evidencia: "só o incremento 1 tem BRIEF (PR-0 a PR-2 do BRIEF de recuperar senha; previsão sonnet-alto com revisor obrigatório: envia para fora e guarda credencial na env). A caixa do cliente (incrementos 3 e 4) ainda pede BRIEF: guarda credencial de terceiro"
 ---
 # EMAIL-CONECTORES — as três ligações de e-mail
 
-**Estado:** `planned` — 19/12: nó registrado; sem PRE-ADR, sem BRIEF, sem `executa`.  
-**Autorização:** dono, chat, 19/12/2026 (campo `autorizacao`). Cobre só o registro.  
-**Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]]; a ligação 3 também de [[TEAMMATES]].
+**Estado:** `planned` — 22/12: PRE-ADR Accepted, forks respondidos; o incremento 1 tem BRIEF ([`BE-INCR-RECUPERAR-SENHA`](../../accounting/BE-INCR-RECUPERAR-SENHA-brief.md), PR-0 a PR-2); o resto sem BRIEF; sem `executa`.  
+**Autorização:** dono, chat, 19/12 e 22/12/2026 (campo `autorizacao`). Cobre esta nota, o PRE-ADR e o BRIEF. **Não há `executa`.**  
+**Depende de:** [[D-2026-12-19-EMAIL-TRES-LIGACOES]] e [[D-2026-12-22-ENTREGA-FORKS]]; a ligação 3 também de [[TEAMMATES]].  
+**Desbloqueia:** [[RECUPERAR-SENHA]], [[REGUA-COBRANCA]] (passo de e-mail), [[ALERTAS-ASSINATURAS]]
+
+## Decidido em 22/12 ([PRE-ADR-ENTREGA](../../adr/PRE-ADR-ENTREGA.md))
+
+- **Uma porta, dois remetentes** (§3.1 e §3.2): `TENANT` é a caixa do cliente, abaixo; `PLATFORM` é a Luminaris falando com o
+  usuário dela (trocar senha, aviso do segundo fator).
+- **F-EN-1 (a):** `PLATFORM` é uma conta paga da Luminaris no Google Workspace, pelo mesmo OAuth. Não é a "ligação 1":
+  nenhum provedor de envio foi contratado. Teto: 2 000 mensagens em 24 h, somado entre as instâncias (§3.8).
+- **F-EN-3 (c):** o aplicativo de OAuth do cliente é criado por ele, com roteiro, ou pela equipe se ele pedir.
+- **F-EN-5 (a):** e-mail que falha é reenviado por tarefa interna, sem fila externa.
+- Itens 3 do "Em aberto" abaixo: respondido. Itens 1 e 2: a ligação 1 segue sem decisão e sem uso. Item 4 e 5: seguem.
+- O dono providencia a conta do Google, o DNS e a chave (§3.9), fora de sessão de agente.
 
 ## Hoje
 

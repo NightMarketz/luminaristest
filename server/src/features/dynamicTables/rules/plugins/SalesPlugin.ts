@@ -20,6 +20,7 @@ import { tableMatches } from '../shared/tableFinder';
 import { SALE_KEYS } from './sales/shared';
 import {
   loadSaleItems,
+  assertProductSellable,
   validateSaleItemXor,
   validateNoMixedItemTypesOnInsert,
   assertParentSaleNotFinalized,
@@ -35,7 +36,7 @@ import {
   processSaleStockUpdate,
   createMovementsForItems,
 } from './sales/stockSync';
-import { findSaleById } from './sales/shared';
+import { findSaleById, CLOSED_SALE_STATUSES } from './sales/shared';
 import { assertCostSnapshotNotYetRecorded, assertSaleDiscountItemization, isCostSnapshotOnlyWrite } from './sales/discountGuard';
 import { applyCustomerRevenueSideEffects } from './sales/customerMetrics';
 import { materializeCommissions, cancelCommissionsForSale } from './sales/commissions';
@@ -63,7 +64,7 @@ const isSaleHeaderTable = (ctx: RuleContext) =>
  * Venda que já estava num destes status mantém o total gravado: é o valor que foi ao razão. Recalcular mudaria 1 centavo
  * em venda antiga com fração de centavo, sem ajuste contábil (CENTAVOS-EXATOS PR-4; dono, 2026-12-17).
  */
-const TOTAL_CONGELADO: ReadonlySet<string> = new Set(['Finalized', 'Cancelled', 'Returned']);
+const TOTAL_CONGELADO = CLOSED_SALE_STATUSES;
 
 export const SalesPlugin: RulePlugin = {
   name: 'SalesPlugin',
@@ -85,6 +86,7 @@ export const SalesPlugin: RulePlugin = {
       }
       await assertParentSaleNotFinalized(ctx);
       await validateSaleItemXor(ctx, ctx.after ?? {});
+      if (ctx.after?.productId !== ctx.before?.productId) await assertProductSellable(ctx, ctx.after ?? {});
       // Validação adicional para itens de serviço em edição: coerência do agendamento com serviço/responsável/unidade
       const after = ctx.after ?? {};
       const isService = !!after?.serviceId || (after?.type && String(after.type) === 'Service');
@@ -282,10 +284,9 @@ export const SalesPlugin: RulePlugin = {
       const sale = await findSaleById(ctx, saleId);
       const unitId = String((sale?.data as Record<string, unknown>)?.unitId || '');
 
-      const hasInv = await hasInventorySystem(ctx);
-      if (!hasInv) return;
-
       try {
+        await assertProductSellable(ctx, afterItem);
+        if (!(await hasInventorySystem(ctx))) return;
         const pid = String(afterItem?.productId || '');
         const qty = Number(afterItem?.quantity || 0);
         const { entry } = await readProductUnit(ctx, pid, unitId);

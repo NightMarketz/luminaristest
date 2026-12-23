@@ -1,16 +1,12 @@
 import type { CompanyFiscalProfile, SimplesApuracao, TaxAssessment } from 'generated/prisma';
-import { ForbiddenError, ValidationError } from '../../../lib/errors';
+import { ForbiddenError } from '../../../lib/errors';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { ISimplesApuracaoRepository } from '../repositories/ISimplesApuracaoRepository';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import { formaEfetiva } from './CompanyFiscalProfileService';
-import { PERIODOS_TRIMESTRAIS, trimestresEmAtividade } from '../models/taxAssessmentCalc';
-import { mesesEmAtividade } from '../models/taxAssessmentCalcAnual';
-import { LALUR_MESES } from '../models/Lalur.model';
-import { modalidadeDoRegime, parametrosDoMes, PERIODOS_PIS_COFINS } from '../models/pisCofinsCalc';
+import { periodosIrpjCsll, periodosPisCofins, periodosSimples } from '../paises/br/models/periodosEsperados';
 import { tabelaPisCofinsDe } from '../models/pisCofinsParams';
 import {
   TaxAssessmentPeriodosViewSchema,
@@ -95,48 +91,30 @@ export class TaxAssessmentPeriodosService {
   /** Item 4: IRPJ/CSLL — forma efetiva do perfil; atividade por `trimestresEmAtividade`/`mesesEmAtividade` (F-P3 a). */
   private familiaX7(perfil: CompanyFiscalProfile, ano: number, vivas: Map<string, Viva[]>): FamiliaPeriodos {
     if (perfil.regime === 'SIMPLES' || perfil.regime === 'MEI') return naoApuravel('X7', 'REGIME_DAS'); // ADR D12
-    if (perfil.regime !== 'PRESUMIDO' && perfil.regime !== 'REAL') return naoApuravel('X7', 'REGIME_SEM_APURACAO');
-    const forma = formaEfetiva(perfil.regime, perfil.formaApuracaoIrpjCsll) === 'ANUAL' ? 'ANUAL' : 'TRIMESTRAL';
-    const linha = (periodo: string, ativo: boolean): PeriodoEsperado => ({
+    const esperado = periodosIrpjCsll(perfil, ano);
+    if (!esperado) return naoApuravel('X7', 'REGIME_SEM_APURACAO');
+    const periodos = esperado.periodos.map(({ periodo, ativo }): PeriodoEsperado => ({
       periodo,
       tributos: Object.fromEntries((['IRPJ', 'CSLL'] as const).map((t) => [t, estado(vivas.get(`${periodo}|${t}`) ?? [], ativo ? 'SEM_APURACAO' : 'FORA_DA_ATIVIDADE')])),
-    });
-    if (forma === 'TRIMESTRAL') {
-      const ativos = new Set<string>(trimestresEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm));
-      return { familia: 'X7', apuravel: true, forma, periodos: PERIODOS_TRIMESTRAIS.map((p) => linha(p, ativos.has(p))) };
-    }
-    const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm);
-    return {
-      familia: 'X7', apuravel: true, forma,
-      // B-brief item 11: A01..A12 + A00; F-P3 (a): o A00 está em atividade se houver ≥ 1 mês.
-      periodos: [...LALUR_MESES.map((p) => linha(p, meses.includes(Number(p.slice(1))))), linha('A00', meses.length > 0)],
-    };
+    }));
+    return { familia: 'X7', apuravel: true, forma: esperado.forma, periodos };
   }
 
   /** Item 5: PIS/Cofins — modalidade pelo regime; mês sem linha vigente ⇒ `REVOGADO` com o motivo da função pura (D9). */
   private async familiaX8(perfil: CompanyFiscalProfile, ano: number, vivas: Map<string, Viva[]>): Promise<FamiliaPeriodos> {
     if (perfil.regime === 'SIMPLES' || perfil.regime === 'MEI') return naoApuravel('X8', 'REGIME_DAS'); // ADR-INCR-PIS-COFINS D2
-    if (perfil.regime !== 'PRESUMIDO' && perfil.regime !== 'REAL') return naoApuravel('X8', 'REGIME_SEM_APURACAO');
-    const modalidade = modalidadeDoRegime(perfil.regime);
     const tabela = tabelaPisCofinsDe(await this.legalParams.fotografia(['PIS_COFINS', 'CODIGO_RECEITA']));
-    const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm);
-    const periodos = PERIODOS_PIS_COFINS.map((p): PeriodoEsperado => {
-      let revogado: string | undefined;
-      try {
-        parametrosDoMes(tabela, ano, p, modalidade);
-      } catch (e) {
-        // A única recusa da função é a de linha vigente ausente (revogação a partir de 2027-01, D9); o texto cita a fonte.
-        if (!(e instanceof ValidationError)) throw e;
-        revogado = e.message;
-      }
-      const calendario: EstadoPeriodo = revogado ? 'REVOGADO' : meses.includes(Number(p.slice(1))) ? 'SEM_APURACAO' : 'FORA_DA_ATIVIDADE';
+    const esperado = periodosPisCofins(perfil, ano, tabela);
+    if (!esperado) return naoApuravel('X8', 'REGIME_SEM_APURACAO');
+    const periodos = esperado.periodos.map(({ periodo, ativo, revogado }): PeriodoEsperado => {
+      const calendario: EstadoPeriodo = revogado ? 'REVOGADO' : ativo ? 'SEM_APURACAO' : 'FORA_DA_ATIVIDADE';
       return {
-        periodo: p,
-        tributos: Object.fromEntries((['PIS', 'COFINS'] as const).map((t) => [t, estado(vivas.get(`${p}|${t}`) ?? [], calendario)])),
+        periodo,
+        tributos: Object.fromEntries((['PIS', 'COFINS'] as const).map((t) => [t, estado(vivas.get(`${periodo}|${t}`) ?? [], calendario)])),
         ...(revogado ? { motivo: revogado } : {}),
       };
     });
-    return { familia: 'X8', apuravel: true, modalidade, periodos };
+    return { familia: 'X8', apuravel: true, modalidade: esperado.modalidade, periodos };
   }
 
   /**
@@ -146,12 +124,12 @@ export class TaxAssessmentPeriodosService {
    * `aPagarCents` = valor do DAS oficial registrado (o que a provisão do X14 lança).
    */
   private async familiaSimples(scope: AccountingScope, perfil: CompanyFiscalProfile, ano: number): Promise<FamiliaPeriodos> {
-    if (perfil.regime !== 'SIMPLES' && perfil.regime !== 'MEI') return naoApuravel('SIMPLES', 'REGIME_NAO_SIMPLES');
+    const competencias = periodosSimples(perfil, ano);
+    if (!competencias) return naoApuravel('SIMPLES', 'REGIME_NAO_SIMPLES');
     const rows: SimplesApuracao[] = await this.simplesRepo.findDoAno(scope, ano);
-    const inicio = perfil.inicioAtividadeEm ? perfil.inicioAtividadeEm.slice(0, 7) : null;
-    const periodos = Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).map((c): PeriodoEsperado => {
-      const linhas: Viva[] = rows.filter((r) => r.competencia === c).map((r) => ({ id: r.id, status: r.status, aPagarCents: r.valorOficialCents }));
-      return { periodo: c, tributos: { DAS: estado(linhas, inicio && c < inicio ? 'FORA_DA_ATIVIDADE' : 'SEM_APURACAO') } };
+    const periodos = competencias.map(({ periodo, ativo }): PeriodoEsperado => {
+      const linhas: Viva[] = rows.filter((r) => r.competencia === periodo).map((r) => ({ id: r.id, status: r.status, aPagarCents: r.valorOficialCents }));
+      return { periodo, tributos: { DAS: estado(linhas, ativo ? 'SEM_APURACAO' : 'FORA_DA_ATIVIDADE') } };
     });
     return { familia: 'SIMPLES', apuravel: true, periodos };
   }

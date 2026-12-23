@@ -7,7 +7,7 @@ import { DP_LEGAL_TABLES } from '../legalTables';
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { LEGAL_PARAMS_SEED_FILE_DP_REGRAS, legalParamsSeedRows } from '@test/helpers/legalParams';
+import { LEGAL_PARAMS_SEED_FILE_DP_REGRAS, LEGAL_PARAMS_SEED_FILE_DP_REGRAS_V2, legalParamsSeedRows } from '@test/helpers/legalParams';
 import { ParametroLegalAusenteError, type LinhaLegal } from '../../../legalParameters/models/legalParameter';
 import { createFormatRegistry } from '../../../legalParameters/models/formatRegistry';
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../../accounting/paises/br/legalParameters';
@@ -20,6 +20,8 @@ const erroDeFormato = createFormatRegistry([...ACCOUNTING_BR_LEGAL_PARAMETER_FOR
 
 const norm = (s: string) => s.replace(/\r\n/g, '\n');
 const LINHAS = legalParamsSeedRows(LEGAL_PARAMS_SEED_FILE_DP_REGRAS) as (LinhaLegal & { fonteSha256: string | null; fonteUrl: string | null })[];
+/** O que vale na base: a v1 e a linha que substitui o divisor (D-2026-12-19-DP-DIVISOR-SEIS-DIAS). */
+const VIGENTES = [...LINHAS, ...(legalParamsSeedRows(LEGAL_PARAMS_SEED_FILE_DP_REGRAS_V2) as typeof LINHAS)];
 const json = (l: LinhaLegal) => (l.valorJson ? JSON.parse(l.valorJson) : undefined);
 const v = <T>(r: { valor: T }) => r.valor;
 
@@ -57,6 +59,25 @@ describe('DP-F2 PR-0R — carga legal_parameters_dp_regras_v1.sql', () => {
   });
 });
 
+describe('D-2026-12-19-DP-DIVISOR-SEIS-DIAS — carga legal_parameters_dp_regras_v2.sql', () => {
+  it('a migração carrega o texto da carga e só insere uma linha', () => {
+    const mig = norm(fs.readFileSync(path.resolve(__dirname, '../../../../../prisma/migrations/20261224120000_legal_parameters_dp_divisor_seis_dias/migration.sql'), 'utf8'));
+    const comandos = mig.split('\n').filter((l) => l.trim() && !l.startsWith('--'));
+    expect(comandos).toEqual([norm(fs.readFileSync(LEGAL_PARAMS_SEED_FILE_DP_REGRAS_V2, 'utf8')).trimEnd()]);
+    expect(comandos[0].startsWith('INSERT OR IGNORE INTO "legal_parameters" ')).toBe(true);
+  });
+
+  it('a linha nova substitui a da escala na mesma vigência, no formato da tabela, e diz que nenhum contador assinou', () => {
+    const [nova, ...resto] = VIGENTES.slice(LINHAS.length);
+    const antiga = LINHAS.find((l) => l.id === 'dp-regra-divisor-2026')!;
+    expect(resto).toEqual([]);
+    expect([nova.supersedesId, nova.status, nova.valorTexto]).toEqual([antiga.id, 'PUBLISHED', 'SEMANA_SEIS_DIAS']);
+    expect([nova.chave, nova.vigenteDesde, nova.vigenteAte]).toEqual([antiga.chave, antiga.vigenteDesde, antiga.vigenteAte]);
+    expect(nova.fonte).toContain('sem conferência assinada por contador');
+    expect(erroDeFormato({ ...nova, tabela: nova.tabela as never, valorJson: undefined })).toBeNull();
+  });
+});
+
 describe('DP-F2 PR-0R item 67 — regrasFolha(fotografia, data)', () => {
   it('valores iniciais em 2026-03-15, cada um com a linha de onde veio', () => {
     const r = regrasFolha(LINHAS, '2026-03-15');
@@ -79,15 +100,16 @@ describe('DP-F2 PR-0R item 67 — regrasFolha(fotografia, data)', () => {
     });
   });
 
-  it('EC 141/2026 é vigência, não data no código: 44 h → 42 h em 16/12/2026 → 40 h em 16/12/2027; 1 → 2 dias de repouso; divisor pela escala', () => {
+  it('EC 141/2026 é vigência, não data no código: 44 h → 42 h em 16/12/2026 → 40 h em 16/12/2027; 1 → 2 dias de repouso; divisor de seis dias antes e depois', () => {
     const em = (d: string) => {
-      const r = regrasFolha(LINHAS, d);
+      const r = regrasFolha(VIGENTES, d);
       return [v(r.jornadaLimiteSemanalMin), v(r.repousoDiasMin), v(r.salarioHoraDivisor)];
     };
     expect(em('2026-12-15')).toEqual([2640, 1, 'SEMANA_SEIS_DIAS']);
-    expect(em('2026-12-16')).toEqual([2520, 2, 'DIAS_DE_TRABALHO_DA_ESCALA']);
-    expect(em('2027-12-15')).toEqual([2520, 2, 'DIAS_DE_TRABALHO_DA_ESCALA']);
-    expect(em('2027-12-16')).toEqual([2400, 2, 'DIAS_DE_TRABALHO_DA_ESCALA']);
+    expect(em('2026-12-16')).toEqual([2520, 2, 'SEMANA_SEIS_DIAS']);
+    expect(em('2027-12-15')).toEqual([2520, 2, 'SEMANA_SEIS_DIAS']);
+    expect(em('2027-12-16')).toEqual([2400, 2, 'SEMANA_SEIS_DIAS']);
+    expect(regrasFolha(VIGENTES, '2026-12-16').salarioHoraDivisor.linhaId).toBe('dp-regra-divisor-2026-v2');
   });
 
   it('linha ausente ⇒ ParametroLegalAusenteError nomeando tabela, chave e data; nunca o valor de outra vigência', () => {

@@ -103,7 +103,7 @@ function makeService(doc: ReturnType<typeof manualDoc>, opts: { outroComChave?: 
   const emissionService = { getById: jest.fn(async () => ({ id: doc.id, status: 'x', pendencias: [] })) };
   const documentAttachmentService = { upload: jest.fn(async (_s: unknown, a: { fileName: string }) => ({ id: `att-${a.fileName}` })) };
   const postingService = { attachSourceDocument: jest.fn(async () => ({ id: 'src-1' })), retireSourceDocument: jest.fn(async () => undefined) };
-  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true };
+  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true };
   const auditService = { append: jest.fn() };
   const service = new FiscalDocumentLifecycleService(
     repo as never,

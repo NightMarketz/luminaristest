@@ -6,14 +6,19 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import request from 'supertest';
-import { makeApp, disconnectDb, authHeader, pushTestSchema } from '@test/helpers';
+import { makeApp, disconnectDb, authHeader, pushTestSchema, seedUser } from '@test/helpers';
 import { AccessLogRecordSchema, type AccessLogRecord } from '../../lib/accessLog';
 
 const app = makeApp();
 let dir: string;
 
 // authMiddleware reads the users table (token version); without the schema a fresh DB answers 401.
-beforeAll(() => pushTestSchema(), 120000);
+beforeAll(async () => {
+  pushTestSchema();
+  // The session needs the user row behind each token.
+  await seedUser({ id: 'acc-user-1', username: 'acc' });
+  await seedUser({ id: 'acc-user-2', username: 'acc2' });
+}, 120000);
 
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'luminaris-access-it-'));

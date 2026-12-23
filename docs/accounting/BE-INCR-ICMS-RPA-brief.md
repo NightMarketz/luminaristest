@@ -769,3 +769,95 @@ série com qualquer PR aberto do X10a nesses arquivos.
 - Estado de nenhum outro nó muda.
 - A lacuna `3b81` ficou `aberta`, com o destino "metade ICMS/IPI absorvida pelo ICMS-EFD (F-ICR-10 a)".
 - Próximo passo: `executa` do PR-0 (pedido do dono), pela `sessao-feature`.
+
+---
+
+## Critérios de aceite (emenda de 22/12/2026)
+
+Esta seção soma os critérios de aceite que faltavam. Ela não muda fork, contrato nem checklist.
+Risco: **este BRIEF não foi emendado pelo país na borda** e não tem `executa`. Ele não pode ir a código como está (tabela
+no fim, 1ª linha).
+
+- **Autorização:** dono, chat, 22/12/2026, questionário: "Plano agora, código depois (Recomendado)"
+  ([[D-2026-12-22-LIDER-DE-MERCADO]]). Cobre PR só de documento.
+- **De onde vêm:** cada critério cita o PR e o item do §5 ou a invariante do §12. Os números vêm de
+  `docs/plano/destino/14-requisitos-nao-funcionais-do-estado-completo.md`.
+- **Valores:** os testes usam centavos. Onde o checklist fala em reais, o critério repete o exemplo dele.
+
+### Caminho feliz
+
+1. **Dado** a linha de SP publicada para a NCM 3304, **quando** a alíquota interna é lida, **então** 3304.99.90 dá 2500
+   e 3305.10.00 dá 1800 (PR-0, item 1) — *Verificação:* `unit`
+2. **Dado** um perfil PRESUMIDO com inscrição estadual e CNAE 47725, **quando** o perfil é gravado, **então**
+   `icmsApuracao` sai `RPA` e o CPR sai 1200, sem digitação (PR-0, item 5) — *Verificação:* `integration`
+3. **Dado** uma NF-e de entrada já importada, **quando** a mesma chave de acesso é importada de novo, **então** o livro
+   fiscal não ganha 2ª linha; ao cancelar, a `situacao` vira `CANCELADA` e nada é apagado (PR-1, item 8) —
+   *Verificação:* `integration`
+4. **Dado** uma nota CRT 3 com um item CST 00 e um item CST 60, **quando** a montagem roda, **então** o payload é
+   válido, o `ICMSTot` é a soma dos itens e o faltante `CRT3_ICMS_SEM_SPEC` não aparece (PR-2, itens 12 e 13) —
+   *Verificação:* `unit` + `integration`
+5. **Dado** um mês com 2 saídas e 3 entradas (revenda, uso e consumo, entrada com ST), **quando** a apuração é
+   calculada, **então** só a entrada de revenda gera crédito; numa compra do RJ para uso e consumo de R$ 1.000 a 12%,
+   o DIFAL dá crédito 120, débito 180 e líquido 60 (PR-3, itens 16 e 17; invariante 4) — *Verificação:* `integration`
+6. **Dado** o mês M com saldo credor de 50, **quando** M+1 é apurado, **então** começa com 50; ao substituir M, M+1 fica
+   `SUPERSEDED` (PR-3, item 18; invariante 2) — *Verificação:* `integration`
+7. **Dado** um mês com venda, compra, devolução de compra, devolução de venda, DIFAL e perda, **quando** a apuração é
+   confirmada, **então** o tie-out da invariante 5 fecha no a-recolher e no a-recuperar, e o vencimento gravado para o
+   CPR 1200 de out/2026 é 20/11/2026 (PR-4, itens 23, 23b e 24) — *Verificação:* `integration`
+8. **Dado** um ativo com ICMS de 864 e um mês com 50% de saídas isentas, **quando** a parcela do CIAP é calculada,
+   **então** sai metade de 1/48 do crédito; com a baixa do bem no mês 20, as parcelas 21 em diante são 0 (PR-7, itens 39
+   e 40) — *Verificação:* `unit`
+
+### Negativos e bordas
+
+9. **Dado** uma NCM sem linha `PUBLISHED`, **quando** a nota é montada, **então** o item vai a faltante nomeado e a nota
+    não sai; perfil RPA sem inscrição estadual recebe 400 nomeado (PR-0, itens 1 e 5) — *Verificação:* `unit`
+10. **Dado** o mês M sem M−1 confirmada, **quando** a apuração é pedida, **então** recebe 409
+    `icms_mes_anterior_nao_confirmado`; perfil do Simples sem excesso recebe 400 `icms_no_das`; ajuste sem fundamento
+    recebe 400 (PR-3, itens 18, 21 e 22) — *Verificação:* `integration`
+11. **Dado** uma queda entre o commit 1 e o commit 2 do lançamento da nota, **quando** o `reconcileIcmsSaidas` roda duas
+    vezes, **então** a 1ª lança o que faltava e a 2ª não cria lançamento (PR-4, item 23) — *Verificação:* `integration`
+12. **Dado** o período fechado na data da nota, **quando** o livro é gravado, **então** o lançamento fica pendente com
+    `ICMS_NOTA_SEM_LANCAMENTO`, e a confirmação da apuração recusa com 409 `icms_notas_sem_lancamento` (PR-4, itens 23 e
+    23b) — *Verificação:* `integration`
+13. **Dado** uma nota cancelada depois da apuração confirmada, **quando** o cancelamento entra, **então** o lançamento
+    da nota é estornado e a apuração do mês de origem ganha o aviso `RECONFIRMAR`; devolução de compra sem a nota de
+    origem fica pendente com `ICMS_DEVOLUCAO_SEM_ORIGEM` (PR-4, itens 19 e 23) — *Verificação:* `integration`
+14. **Dado** um usuário sem `canManageAccounting`, **quando** chama as rotas de `icms-assessments`, **então** recebe 403;
+    `confirm` com `expectedSupersedesId` velho recebe 409; CEST sem linha `PUBLISHED` recebe 400 `icms_st_sem_iva`; fato
+    gerador em 2033-01-02 recebe 400 `icms_extinto` (PR-4 item 26, PR-6 item 34, PR-8 item 43; invariantes 6 e 7) —
+    *Verificação:* `integration`
+
+- [ ] **Não funcional:** valores em centavo inteiro e igualdade exata: Σ do débito por item do livro de saída = alínea
+  "a", diferença 0, sem arredondar o total (invariante 3; destino §14, "Exatidão monetária"); `GET
+  /accounting/icms-assessments` com p95 ≤ 500 ms no servidor, com 50 mil lançamentos no tenant (destino §14, "Desempenho,
+  lista") — *Verificação:* `integration` no PR-3 e medição pelo roteiro do §14 colada no PR-4
+
+### Fora de escopo (emenda)
+
+- A EFD ICMS/IPI (F-ICR-10) e a GIA. Sem a EFD, a apuração é conta certa sem efeito legal (TLDR do BRIEF).
+- O ICMS do Simples fora do DAS e a tela.
+- O cálculo de complemento e ressarcimento (item 32), até a Portaria CAT 42/2018 estar transcrita: só o relatório.
+- A prorrogação do vencimento para dia útil (RICMS/SP art. 566, §8): o critério 7 fixa a data crua.
+
+### Contradições com a `main` de hoje (`1df0bfe71`)
+
+| O BRIEF diz | A `main` diz | Grau | O que fazer |
+|---|---|---|---|
+| Arquivos novos no centro: `models/icmsApuracao.ts`, `services/IcmsAssessmentService.ts`, `models/icmsSt*.ts`… (§11) | `ADR-PAIS-NA-BORDA` Accepted em 24/11. O ICMS de SP (RICMS/SP, CPR, Portaria CAT) é instância brasileira. Este BRIEF não cita `paises/` nenhuma vez | verificado (busca por `paises/`, "país na borda" e `PAIS-NA-BORDA`: 0) | **emendar pelo país na borda antes do `executa`**, como o #1338 fez com os 5 BRIEFs de 24/11. Não fiz aqui: muda contrato e write-set. Lacuna `L-20261222-172450-9f77` |
+| PR-0 edita `features/legalParameters/models/formatoLinha.ts` (§11) | o arquivo não existe; a F3 entrou e o formato é registrado na borda. A `ICMS_ST_NCM_UF` já está em `paises/br/legalParameters/documentosFiscais.ts:52` | verificado | registrar as tabelas novas ali |
+| `CRT3_ICMS_SEM_SPEC` em `nfeIbsCbsMontagem.ts:13-19` | `models/nfeIbsCbsMontagem.ts:21`; quem o empilha é `FiscalDocumentEmissionService.ts:1088` | verificado | só deslocamento de linha |
+| `features/accounting/audit/auditCanonical.ts` (§11) | `features/accounting/domain/audit/auditCanonical.ts` | verificado | usar o caminho novo |
+| §4: pilha na `integration/icms-rpa` | regra de hoje (`CLAUDE.md`, "PR, merge e deploy"): PR em cima de PR é proibido | verificado | cada PR sai da `main`, em série; a emenda do país na borda refaz o corte (lacuna `L-20261222-172451-682f`) |
+| Item 24: o calendário do CICLO-FISCAL lê a apuração como origem `ICMS` | nenhum código do CICLO-FISCAL em `main`; lacuna `L-20261121-220644-18f2` aberta | verificado | a aresta espera o CICLO-FISCAL |
+| Item 4 e item 24: CPR 1200 de out/2026 vence em 20/11/2026 | 20/11 é feriado nacional de 2024 em diante: o código já cita a Lei 14.759/2023 art. 1º (`server/src/features/packages/models/validity.ts:17`) | inferido (li a citação no código; não reli a lei no acervo) | o teste fixa a data crua; a prorrogação para dia útil segue pendente (§8, art. 566) |
+
+### O que a revisão deve conseguir provar
+
+| PR | Critérios | Comando | Invariante que não pode quebrar |
+|---|---|---|---|
+| PR-0 | 1, 2, 9 | `npx jest <caminho> --selectProjects unit`; integração com `--runInBand` | `icmsContribuinte` mantém o sentido do X6 |
+| PR-1 | 3 | integração com `--runInBand` | chave de acesso única no livro; nada se apaga |
+| PR-2 | 4, 9 | unit + integração | totais da nota = Σ itens; CRT 1 não muda |
+| PR-3 e PR-4 | 5 a 7, 10 a 14 | integração com `--runInBand` | invariantes 1 a 5 do §12 |
+| PR-5 a PR-8 | 8, 14 | unit + integração | invariantes 6 e 7 do §12 |

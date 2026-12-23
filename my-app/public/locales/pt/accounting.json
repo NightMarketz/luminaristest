@@ -280,13 +280,14 @@
     "withheldSummary": {
       "open": "Impostos retidos",
       "title": "Impostos retidos pelos clientes",
-      "subtitle": "Vale o mês em que o dinheiro foi recebido.",
-      "month": "Mês do recebimento",
+      "subtitle": "Vale o mês em que o dinheiro foi recebido. O estorno entra negativo no mês do estorno.",
+      "month": "Mês",
       "loading": "Carregando…",
       "empty": "Nenhum imposto retido neste mês.",
       "error": "Erro ao carregar os impostos retidos.",
-      "count": "Comprovantes: {{total}}",
+      "count": "Lançamentos: {{total}}",
       "received": "Recebido em",
+      "reversed": "Estornado em",
       "customer": "Cliente",
       "invoice": "Título",
       "document": "Comprovante",
@@ -2404,7 +2405,45 @@
     }
   },
   "fiscalProfile": {
+    "certificate": {
+      "title": "Certificado fiscal (A1)",
+      "subtitle": "Certificado A1 da unidade, para o servidor assinar as notas. Só o titular, ou alguém autorizado por ele, deve enviar o arquivo. A senha é enviada uma vez e não fica na tela.",
+      "none": "Esta unidade ainda não tem certificado fiscal.",
+      "cnpj": "CNPJ do certificado",
+      "validity": "Validade",
+      "daysLeft": "Dias para vencer",
+      "expired": "O certificado está vencido e não serve mais para assinar notas. Envie um certificado válido.",
+      "expiring": "O certificado vence em até 30 dias. Renove com a certificadora e envie o novo arquivo.",
+      "file": "Arquivo do certificado (.pfx ou .p12)",
+      "senha": "Senha do certificado",
+      "send": "Enviar certificado",
+      "replace": "Substituir certificado",
+      "remove": "Remover certificado",
+      "retry": "Tentar de novo",
+      "replaceConfirm": {
+        "title": "Substituir o certificado?",
+        "message": "O certificado atual sai de uso e o novo passa a valer para esta unidade.",
+        "confirm": "Sim, substituir"
+      },
+      "removeConfirm": {
+        "title": "Remover o certificado?",
+        "message": "Sem certificado, o servidor não assina as notas desta unidade: a emissão que depende dele para até você enviar outro.",
+        "confirm": "Sim, remover"
+      },
+      "error": {
+        "load": "Não foi possível carregar o certificado fiscal.",
+        "upload": "Não foi possível enviar o certificado.",
+        "remove": "Não foi possível remover o certificado.",
+        "keyMissing": "O servidor ainda não está preparado para guardar certificados. Fale com o suporte.",
+        "file": "O arquivo não é um certificado A1 válido. Escolha o .pfx ou .p12 emitido pela certificadora."
+      },
+      "formError": {
+        "fileRequired": "Escolha o arquivo do certificado (.pfx ou .p12).",
+        "senhaRequired": "Informe a senha do certificado."
+      }
+    },
     "withheldHint": "Onde fica o imposto que o cliente descontou ao pagar, até você conferir o comprovante. Sem estas contas, o recebimento com retenção é recusado.",
+    "withheldOffsetHint": "Onde fica o imposto retido que abate o imposto apurado. Sem estas contas, a provisão da apuração com retenção fica pendente e o ano não encerra.",
     "product": {
       "title": "Perfis fiscais dos produtos",
       "subtitle": "NCM, CFOP, tributação e código de atividade do Simples de cada produto. Vale para todas as unidades.",
@@ -2527,6 +2566,9 @@
       "icmsRecuperavelAccountId": "Conta de ICMS a recuperar",
       "pisCofinsRecuperavelAccountId": "Conta de PIS/COFINS a recuperar",
       "pisCofinsRetencaoConciliarAccountId": "Retenções de PIS/COFINS a conciliar",
+      "pisCofinsRetidoCompensarAccountId": "PIS/COFINS retido a compensar",
+      "retencaoIrrfCompensarAccountId": "IRRF retido a compensar",
+      "retencaoCsllCompensarAccountId": "CSLL retida a compensar",
       "retencaoConciliarAccountId": "Retenções de IRRF, CSLL e INSS a conciliar"
     },
     "select": "— selecione —",
@@ -2789,6 +2831,16 @@
     "poll": {
       "deferred": "Assinador local indisponível: a consulta desta nota está adiada desde",
       "deferredHint": "Ligue o assinador; a consulta volta sozinha.",
+      "erro": {
+        "chaveInformada": "Chave informada pela SEFAZ",
+        "codigo": "Código da SEFAZ",
+        "consultaRecusada": "A SEFAZ recusou a consulta desta nota.",
+        "denegadaSemProtocolo": "A SEFAZ respondeu que esta nota está denegada, mas não enviou o protocolo que comprova isso. O número continua reservado.",
+        "desconhecido": "A última consulta desta nota falhou. Se precisar de ajuda, envie o detalhe técnico ao suporte.",
+        "detalhe": "Detalhe técnico",
+        "outraChave": "A SEFAZ já tem este número em uma nota com outra chave de acesso. Esta nota não foi autorizada, e o número segue reservado. Antes de emitir de novo, confira a chave no portal da SEFAZ e fale com o contador.",
+        "semAssinatura": "A nota de uma tentativa anterior desta venda está autorizada na SEFAZ. Reconecte a assinatura para o sistema concluir."
+      },
       "rearm": "Re-armar consulta",
       "rearmError": "Não foi possível re-armar a consulta.",
       "stopped": "A consulta automática desta nota ao parceiro parou",
@@ -2796,7 +2848,10 @@
     },
     "reenviar": {
       "error": "Não foi possível reenviar.",
-      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada."
+      "desligado": "A emissão deste tipo de nota está desligada no servidor; por isso não dá para reenviar.",
+      "hint": "Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.",
+      "hintNfe": "Corrija o motivo acima antes de reenviar. A nota é montada de novo com os dados atuais da venda e do cadastro.",
+      "outroAmbiente": "Esta nota é de outro ambiente (teste ou produção) que não o configurado hoje; por isso não dá para reenviar."
     },
     "rejeicao": {
       "add": "Adicionar erro",

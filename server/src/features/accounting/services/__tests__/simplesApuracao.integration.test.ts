@@ -124,7 +124,7 @@ describe('itens 19–21 — registro do DAS, provisão, substituição', () => {
   });
 
   it('item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova', async () => {
-    const deducao = await conta('3.9', 'Revenue');
+    const deducao = await conta('3.6.3', 'Revenue'); // 3.6.x = tributos sobre a receita; fora da estrutura da DRE (3.9) a DEFIS recusa
     const recolher = await conta('2.1.9', 'Liability');
     await prisma.fiscalProfile.create({
       data: { userId: user.id, unitId: UNIT, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },
@@ -134,7 +134,7 @@ describe('itens 19–21 — registro do DAS, provisão, substituição', () => {
     expect(await prisma.simplesApuracao.count({ where: { userId: user.id } })).toBe(1);
     const [p] = await provisoesVivas();
     const legs = await prisma.posting.findMany({ where: { entryId: p.id }, include: { account: true } });
-    expect(legs.map((l) => [l.account.code, Number(l.debitCents), Number(l.creditCents)]).sort()).toEqual([['2.1.9', 0, 528_010], ['3.9', 528_010, 0]]);
+    expect(legs.map((l) => [l.account.code, Number(l.debitCents), Number(l.creditCents)]).sort()).toEqual([['2.1.9', 0, 528_010], ['3.6.3', 528_010, 0]]);
     expect(p.date.toISOString().slice(0, 10)).toBe('2026-06-30');
   });
 

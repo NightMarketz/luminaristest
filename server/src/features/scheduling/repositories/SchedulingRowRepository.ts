@@ -85,7 +85,10 @@ export class SchedulingRowRepository implements ISchedulingRowRepository {
     const scheduledHere = validScheduleRows(await this.rowsBy(ownerUserId, 'schedules', 'unitId', unitId))
       .map((s) => s.employeeId)
       .filter((e): e is string => !!e);
-    return [...new Set([...registered, ...scheduledHere])];
+    // O padrão pode sobreviver ao funcionário (instância de antes do RESTRICT): só entra quem ainda existe.
+    const others = [...new Set(scheduledHere)].filter((e) => !registered.includes(e));
+    const alive = await Promise.all(others.map((e) => this.isOwnRow(ownerUserId, 'employees', e)));
+    return [...registered, ...others.filter((_, i) => alive[i])];
   }
 
   async serviceDurationMinutes(ownerUserId: string, serviceId: string): Promise<number | null> {

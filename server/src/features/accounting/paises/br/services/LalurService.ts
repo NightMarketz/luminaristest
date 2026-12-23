@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError, ValidationError } from '../../../../../lib/errors';
+import { DreIncompletaError, ForbiddenError, NotFoundError, ValidationError } from '../../../../../lib/errors';
 import { Prisma } from 'generated/prisma';
 import type { LalurEntry, LalurParteBAccount, LalurParteBMovement } from 'generated/prisma';
 import {
@@ -938,13 +938,19 @@ export class LalurService {
   /**
    * Resultado contábil do trimestre (D-P3.3): DRE YTD closing-exclusive, fim T − fim T−1. Lido FORA da tx do
    * fechamento — o razão não é escrito por ela (D-P4) e o report service usa o client fora da tx.
+   * BE-INCR-DRE-MAPEAMENTO item 19: qualquer das duas leituras `INVALID` recusa — a conta sem seção está fora do resultado.
    */
   private async resultadoDoTrimestre(scope: AccountingScope, year: number, quarter: LalurPeriodo): Promise<bigint> {
     const windows = quarterWindows(year);
     // X7 Fase B (item 12): o `A00` é o ano — o YTD em 31/12, sem período anterior a descontar.
     const qi = quarter === 'A00' ? 3 : qIndex(quarter);
-    const ytd = BigInt((await this.reports.incomeStatement(scope, windows[qi].to)).netResult.amountCents);
-    const prev = qi === 0 || quarter === 'A00' ? 0n : BigInt((await this.reports.incomeStatement(scope, windows[qi - 1].to)).netResult.amountCents);
+    const resultadoAte = async (to: Date): Promise<bigint> => {
+      const dre = await this.reports.incomeStatement(scope, to);
+      if (dre.reportStatus === 'INVALID') throw new DreIncompletaError(to, dre.diagnostics.unmappedAccounts);
+      return BigInt(dre.netResult.amountCents);
+    };
+    const ytd = await resultadoAte(windows[qi].to);
+    const prev = qi === 0 || quarter === 'A00' ? 0n : await resultadoAte(windows[qi - 1].to);
     return ytd - prev;
   }
 

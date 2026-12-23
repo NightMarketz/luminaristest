@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Regenera os artefatos gerados depois de merge/rebase. Os conflitos deles são engolidos pelo
-# driver `regen` do .gitattributes (mantém um lado qualquer); o valor certo vem daqui, dos fontes.
-#   scripts/regen-generated.sh --setup   → registra o driver `regen` + git rerere + os hooks que geram o
-#                                          índice do plano no checkout/merge (1x por clone; vale para todo worktree)
+# Regenera os artefatos gerados depois de merge/rebase. Conflito neles não se resolve à mão: o valor certo vem daqui,
+# dos fontes. Rode também depois de um merge limpo que tocou os fontes dos dois lados.
+#   scripts/regen-generated.sh --setup   → remove o antigo driver `regen` (perdia um lado sem avisar), liga o git rerere
+#                                          e os hooks que geram o índice do plano no checkout/merge (1x por clone)
 #   scripts/regen-generated.sh           → regenera tudo; revise `git status` e comite
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 if [ "${1:-}" = "--setup" ]; then
-  git config merge.regen.name "mantém um lado; regenere com scripts/regen-generated.sh"
-  git config merge.regen.driver true
+  # Quem rodou o --setup antigo tem o driver no config do clone: tirar protege os ramos que ainda têm o atributo.
+  git config --remove-section merge.regen 2>/dev/null || true
   git config rerere.enabled true   # grava resolução manual e reaplica no próximo conflito igual
   # Hooks na pasta comum do repositório: valem para o clone e todos os worktrees, inclusive os futuros.
   # O hook instalado só delega ao script versionado da branch em uso (atualizar o script não exige --setup).
@@ -25,10 +25,14 @@ if [ "${1:-}" = "--setup" ]; then
       '[ -f "$h" ] && sh "$h" "$@"' 'exit 0' > "$hooks/$h"
     chmod +x "$hooks/$h"
   done
-  echo "driver regen + rerere + hooks post-checkout/post-merge (índice do plano) ligados"
+  echo "rerere + hooks post-checkout/post-merge (índice do plano) ligados"
   exit 0
 fi
 
+# A geração lê o snapshot atual antes de reescrevê-lo, e marcador de conflito não é JSON: fica o nosso lado só até a
+# reescrita logo abaixo. Depois confira o `git status` e faça `git add`.
+git diff --name-only --diff-filter=U -- 'server/src/features/*/dtos/__tests__/__dto-shapes__.json' |
+  while read -r f; do git checkout --ours -- "$f"; done
 # _INDEX/_ANCORAS do plano: gerados na máquina, fora do git (dono, 2026-10-16).
 node scripts/plano-vault.mjs index
 (

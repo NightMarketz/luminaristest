@@ -10,7 +10,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { Role } from '@/features/users/models/User.model';
-import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader, seedUser } from '@test/helpers';
 
 const app = makeApp();
 const RASCUNHO = 'ibscbs-disc-invalido';
@@ -20,9 +20,12 @@ const PADMIN = { id: 'discfmt-padmin', username: 'discfmt-padmin', role: 'PLATFO
 describe('IBS_CBS × discriminador da alíquota', () => {
   beforeAll(async () => {
     pushTestSchema();
+    // A sessão exige a linha do usuário por trás do token.
+    await seedUser({ id: PADMIN.id, username: PADMIN.username, role: PADMIN.role });
   }, 120000);
 
   afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: PADMIN.id } });
     await prisma.legalParameterRecalcJob.deleteMany({ where: { legalParameterId: RASCUNHO } });
     await prisma.legalParameter.deleteMany({ where: { id: RASCUNHO } });
     await getFactory().getLegalParameterService().aquecer();

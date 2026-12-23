@@ -58,6 +58,7 @@ export function PeopleWizardModal({
     const [formData, setFormData] = useState<Record<string, unknown>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
     // Categorize fields from schema
     const tabs = useMemo((): WizardTab[] => {
@@ -106,14 +107,17 @@ export function PeopleWizardModal({
 
     const activeTab = tabs[activeTabIndex];
 
-    // Reset state when modal opens/closes
-    useEffect(() => {
+    // Reset state when modal opens/closes (ajuste no render; false = também zera se montar aberto)
+    const [seenOpen, setSeenOpen] = useState(false);
+    if (seenOpen !== isOpen) {
+        setSeenOpen(isOpen);
         if (isOpen) {
             setActiveTabIndex(0);
             setFormData({});
             setErrors({});
+            setSubmitError('');
         }
-    }, [isOpen]);
+    }
 
     // Close modal on Escape key
     useEffect(() => {
@@ -165,6 +169,7 @@ export function PeopleWizardModal({
         if (!validateAll()) return;
 
         setIsSubmitting(true);
+        setSubmitError('');
         try {
             await onSubmit(formData);
             onSuccess();
@@ -173,6 +178,8 @@ export function PeopleWizardModal({
             if (err && typeof err === 'object' && 'errors' in err) {
                 setErrors((err as { errors: Record<string, string> }).errors);
             }
+            // O erro por campo nem sempre existe (ou cai em outra aba): a mensagem fica no formulário.
+            setSubmitError(err instanceof Error ? err.message : '');
         } finally {
             setIsSubmitting(false);
         }
@@ -193,7 +200,7 @@ export function PeopleWizardModal({
                     <h2 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
                         {modalTitle || t('common:new_record', 'Novo Registro')}
                     </h2>
-                    <button onClick={onClose} className="p-2 hover:bg-gray-200 dark:hover:bg-neutral-800 rounded-full transition-colors text-gray-500">
+                    <button onClick={onClose} aria-label={t('common:actions.close', 'Fechar')} className="p-2 hover:bg-gray-200 dark:hover:bg-neutral-800 rounded-full transition-colors text-gray-500">
                         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
                 </div>
@@ -231,6 +238,12 @@ export function PeopleWizardModal({
                         })}
                     </div>
                 </div>
+
+                {submitError && (
+                    <p role="alert" className="px-6 py-3 border-t border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/30 text-sm font-medium text-red-600 dark:text-red-400">
+                        {submitError}
+                    </p>
+                )}
 
                 {/* Footer */}
                 <div className="p-5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-neutral-800/20 flex items-center justify-end gap-3">

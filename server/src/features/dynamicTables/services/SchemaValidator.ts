@@ -1,11 +1,24 @@
 import { z } from 'zod';
 import { isValidCpf, isValidCnpj, isValidPhone } from '../domain/ValidationUtils';
 import { ITableSchema } from '../models/DynamicTable.model';
+import { isValidDateOnly } from '../../../lib/dateOnly';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 
 /** Data + hora sem `Z` nem offset (separador `T` ou espaço). */
 const WALL_DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/**
+ * Texto que começa por um dia inexistente (`2027-02-30`). O `new Date` não o recusa: grava 2 de março. Tem de ser
+ * conferido antes de converter, porque depois só resta uma data válida.
+ */
+const startsWithImpossibleDay = (v: unknown): boolean => {
+  if (typeof v !== 'string') return false;
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(v.trim())?.[0];
+  return day !== undefined && !isValidDateOnly(day);
+};
+
+const IMPOSSIBLE_DAY = { message: 'Data inexistente no calendário.' };
 
 /**
  * Pure schema-validation engine for dynamic tables.
@@ -117,7 +130,10 @@ export class SchemaValidator {
           zodField = z.boolean();
           break;
         case 'date':
-          zodField = z.coerce.date();
+          zodField = z
+            .unknown()
+            .refine((v) => !startsWithImpossibleDay(v), IMPOSSIBLE_DAY)
+            .pipe(z.coerce.date());
           break;
         case 'datetime':
           // Hora de parede sem fuso ('2026-10-24T12:30') o `new Date` lê no fuso do processo: o instante gravado
@@ -127,6 +143,7 @@ export class SchemaValidator {
             .refine((v) => !(typeof v === 'string' && WALL_DATETIME.test(v.trim())), {
               message: 'Data/hora sem fuso horário: envie ISO 8601 com Z ou offset (ex.: 2026-10-24T15:30:00.000Z).',
             })
+            .refine((v) => !startsWithImpossibleDay(v), IMPOSSIBLE_DAY)
             .pipe(z.coerce.date());
           break;
         case 'relation': {

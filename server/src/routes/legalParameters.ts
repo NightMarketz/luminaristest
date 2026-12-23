@@ -11,7 +11,7 @@ import {
 
 /**
  * Coeficientes de lei da plataforma (BE-INCR-LEGAL-PARAMS PR-1, item 11). Montada em `/api/legal-parameters`
- * (routes/index.ts); registro em 2 toques: a montagem e o bloco OpenAPI em docs.paths.ts. `/vigente` antes de `/:id`.
+ * (routes/index.ts); registro em 2 toques: a montagem e o bloco OpenAPI em routes/docs/legal-parameters.paths.ts. `/vigente` antes de `/:id`.
  */
 const router = Router();
 

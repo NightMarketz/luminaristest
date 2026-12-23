@@ -13,7 +13,10 @@ import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
 import { useTranslation } from 'next-i18next';
 import { useFilterPersistence } from '../../shared/hooks/useFilterPersistence';
 import { saleLinesSubtotal } from '../utils/packageSale';
+import { sumSaleTotals } from '../hooks/analytics/useSalesAnalytics';
 
+
+const noop = () => {};
 
 interface SalesViewProps {
     tables: IDynamicTable[];
@@ -41,6 +44,7 @@ export function SalesView({
         itemsList,
         analytics,
         isLoading,
+        loadFailed,
         refetch,
         refetchItems,
         productNameMap,
@@ -73,6 +77,9 @@ export function SalesView({
         paginatedSales,
         itemsPerPage,
     } = useSalesLogic(salesList, salesTable?.schema);
+
+    // O "Total Pago" acompanha o que está filtrado (todas as páginas), não o histórico inteiro.
+    const filteredPaidTotal = useMemo(() => sumSaleTotals(filteredSales).paidTotal, [filteredSales]);
 
     // 3. Filter Persistence — FinanceView pode sobrescrever via isFilterOpenOverride
     const { isOpen: localFilterOpen } = useFilterPersistence('finance-sales', false);
@@ -115,17 +122,24 @@ export function SalesView({
         refetchItems();
     }, [refreshKey, refetch, refetchItems]);
 
-    // 6. Handler de criação — refetch + fecha modal
-    const handleCreated = useCallback(() => {
+    const handleRefresh = useCallback(() => {
         refetch();
         refetchItems();
-        onCloseCreate?.();
-    }, [refetch, refetchItems, onCloseCreate]);
+    }, [refetch, refetchItems]);
 
-    // 7. Handler estável para o onClose do modal — evita inline arrow no JSX
+    // 6. Fechar o modal (criou, desistiu ou falhou) sempre recarrega: a venda pode ter sido gravada com a resposta
+    // perdida, e as mensagens do formulário mandam conferir esta lista. O modal chama `onClose` também depois de criar.
     const handleCloseCreate = useCallback(() => {
+        handleRefresh();
         onCloseCreate?.();
-    }, [onCloseCreate]);
+    }, [handleRefresh, onCloseCreate]);
+
+    // 7. Tentativa que falhou: tira os filtros, que esconderiam a venda que a mensagem manda conferir.
+    const handleCreateFailed = useCallback(() => {
+        setQuery('');
+        setStatusFilter('all');
+        setPeriodFilter('all');
+    }, [setQuery, setStatusFilter, setPeriodFilter]);
 
     // Subtotal calculado dos itens da venda selecionada
     const computedSubtotal = useMemo(() => {
@@ -154,7 +168,7 @@ export function SalesView({
                     setPeriodFilter={setPeriodFilter}
                     periodLabels={periodLabels}
                     totalRecords={filteredSales.length}
-                    totalAmount={analytics.paidTotal}
+                    totalAmount={filteredPaidTotal}
                 />
             )}
 
@@ -168,6 +182,7 @@ export function SalesView({
                         saleIdToSubtotal={analytics.saleIdToSubtotal}
                         customerNameMap={customerNameMap}
                         isLoading={isLoading}
+                        loadFailed={loadFailed}
                         isUpdating={updating}
                         isWidgetMode={isWidgetMode}
                         onSelectSale={setSelectedSale}
@@ -175,7 +190,7 @@ export function SalesView({
                         onRequestPay={handleRequestPay}
                         onRequestCancel={handleRequestCancel}
                         onRequestReturn={handleRequestReturn}
-                        onRefresh={refetch}
+                        onRefresh={handleRefresh}
                     />
                     {/* Pagination — controlled by useSalesLogic, shown below table */}
                     {!isWidgetMode && filteredSales.length > 0 && (
@@ -243,7 +258,8 @@ export function SalesView({
                     salesTable={salesTable}
                     saleItemsTable={saleItemsTable}
                     stockIndex={stockIndex}
-                    onCreated={handleCreated}
+                    onCreated={noop}
+                    onFailed={handleCreateFailed}
                 />
             )}
         </div>

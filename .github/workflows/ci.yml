@@ -142,6 +142,22 @@ jobs:
       - name: Architecture boundaries (check:arch)
         run: npm run check:arch
 
+      # Trava do "só encolhe" do baseline do server, regra por regra (ADR-ARCH-BOUNDARIES, emenda 2026-12-20): ver o
+      # passo equivalente do job `frontend`. Em merge_group a base vem do payload, como no job `changes`.
+      - name: Baseline do server só encolhe (cada regra)
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            BASE_REF=$(node -p "require(process.env.GITHUB_EVENT_PATH).merge_group.base_ref.replace(/^refs\/heads\//, '')")
+          else
+            BASE_REF="${GITHUB_BASE_REF}"
+          fi
+          git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
+          node scripts/baseline-so-encolhe.mjs --base FETCH_HEAD --escopo server
+
       # Código morto (knip) e duplicação (jscpd): só reportam por enquanto (ADR-ARCH-BOUNDARIES).
       - name: Dead code (check:dead, advisory)
         continue-on-error: true
@@ -400,11 +416,12 @@ jobs:
       - name: Architecture boundaries (check:arch)
         run: npm run check:arch
 
-      # Trava do "só encolhe" da U10 (dono, 01/12/2026, F-VH-4; ADR-ARCH-BOUNDARIES, emenda 2026-12-01). O check:arch
-      # barra aresta nova, mas quem regenera o baseline absorve o que quiser: este passo compara a contagem de
-      # entradas da U10 no baseline do checkout com a da ponta da base. Só a U10. Base ilegível falha, não pula.
+      # Trava do "só encolhe" (dono, 01/12/2026 para a U10, F-VH-4; estendida a todas as regras em 20/12/2026,
+      # ADR-ARCH-BOUNDARIES, emenda 2026-12-20). O check:arch barra aresta nova, mas quem regenera o baseline absorve
+      # o que quiser: este passo compara a contagem de CADA regra do baseline do my-app com a da ponta da base, regra
+      # por regra, nunca o total. Base ilegível falha, não pula. O baseline do server é travado no job `server-static`.
       # Em merge_group a base vem do payload, como no job `changes`.
-      - name: Baseline da U10 só encolhe
+      - name: Baseline do my-app só encolhe (cada regra)
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         working-directory: .
         shell: bash
@@ -416,7 +433,7 @@ jobs:
             BASE_REF="${GITHUB_BASE_REF}"
           fi
           git fetch --no-tags --depth=1 origin "refs/heads/${BASE_REF}"
-          node scripts/baseline-so-encolhe.mjs --base FETCH_HEAD
+          node scripts/baseline-so-encolhe.mjs --base FETCH_HEAD --escopo my-app
 
       - name: Dead code (check:dead, advisory)
         continue-on-error: true
@@ -620,6 +637,49 @@ jobs:
 
       - name: Schemas em sincronia com o Zod
         run: npm run -w harness schemas:check
+
+  # Gate de escopo (BRIEF HARNESS, fase D, item 3): o diff do PR cabe no `write_set` do nó que o corpo declara em
+  # `task_id:` e `spec_id:`. Sem as duas linhas o PR está fora do motor e o job sai 0 (BRIEF §4.10). O corpo é dado não
+  # confiável: entra só por variável de ambiente. Nó e BRIEF saem da árvore da base, para o PR não alargar o próprio escopo.
+  # Em `merge_group` o GitHub não envia payload/body de PR (cada PR já passou neste gate em `pull_request` antes da fila);
+  # reporta sucesso rápido para não travar a Merge Queue em "Expected" se listado como check obrigatório.
+  harness-escopo:
+    name: Harness – gate de escopo do PR
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Merge queue pass-through
+        if: github.event_name == 'merge_group'
+        run: |
+          echo "merge_group: escopo do PR validado no evento pull_request antes da fila."
+
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        if: github.event_name == 'pull_request'
+        run: npm ci
+
+      - name: Escopo do diff
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          node harness/gates/escopo.mjs --pr --base "$BASE_SHA" --repo-base "$RUNNER_TEMP/base"
 
   # Diff-scoped design gate. A base ainda tem ~33 ocorrências de `zinc-` pré-existentes
   # (contrato §4: superfícies dark = neutral-*). Em vez de reprovar nelas (refactor =

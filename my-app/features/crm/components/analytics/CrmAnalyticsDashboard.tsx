@@ -9,12 +9,11 @@ import type {
   ChartData,
   ChartType,
 } from '../../../dashboard/category-views/finance/types/analytics.types';
+import { CRM_CHART_PALETTE } from '../../lib/constants';
 import { useCrmAnalytics } from '../../hooks/useCrmAnalytics';
 import { CrmLoadError } from '../CrmLoadError';
 import type { ChartDataPoint, CrmDatePreset } from '../../../../lib/services/crm.service';
 
-/** Luminaris analytics palette (shared with the rest of the dashboard charts). */
-const PALETTE = ['#3b82f6', '#14b8a6', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899', '#ef4444', '#6366f1'];
 
 const PERIODS: { key: CrmDatePreset; labelKey: string; fallback: string }[] = [
   { key: 'thisMonth', labelKey: 'analytics.period.this_month', fallback: 'This month' },
@@ -56,8 +55,9 @@ interface KpiCardModel {
   isCurrency: boolean;
 }
 
-const brl = (n: number): string =>
-  new Intl.NumberFormat('pt-BR', {
+/** Moeda continua BRL; só o separador de número segue o idioma da tela. */
+const brl = (n: number, locale: string): string =>
+  new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: 'BRL',
     minimumFractionDigits: 0,
@@ -65,15 +65,15 @@ const brl = (n: number): string =>
   }).format(n);
 
 /** Adapter: a single bundle card (ChartDataPoint) → DashboardKpiCard props. */
-function toKpiModel(spec: KpiSpec, card: ChartDataPoint | undefined, title: string): KpiCardModel {
+function toKpiModel(spec: KpiSpec, card: ChartDataPoint | undefined, title: string, locale: string): KpiCardModel {
   const isCurrency = CURRENCY_CARDS.has(spec.name);
   const value = card?.value ?? 0;
 
   let display: string;
-  if (isCurrency) display = brl(value);
+  if (isCurrency) display = brl(value, locale);
   else if (PERCENT_CARDS.has(spec.name)) display = `${value}%`;
   else if (DAYS_CARDS.has(spec.name)) display = `${value}d`;
-  else display = value.toLocaleString('pt-BR');
+  else display = value.toLocaleString(locale);
 
   // change/trend from previousValue — empty-safe (guard prev===0, null, undefined).
   const prev = card?.previousValue;
@@ -106,7 +106,7 @@ function toChartInputs(spec: ChartSpec, title: string): { chart: ChartPreset; da
     processor: 'crm',
     options: {
       isTemporal: false,
-      colors: PALETTE,
+      colors: CRM_CHART_PALETTE,
     },
   };
   // ChartRenderer reads `data.data` (ChartDataPoint[]); bundle points are already {name,value}.
@@ -114,7 +114,8 @@ function toChartInputs(spec: ChartSpec, title: string): { chart: ChartPreset; da
 }
 
 export function CrmAnalyticsDashboard() {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const { datePreset, setDatePreset, data, loading, error, retry } = useCrmAnalytics();
 
   const cardMap = useMemo(
@@ -125,9 +126,9 @@ export function CrmAnalyticsDashboard() {
   const kpiModels = useMemo(
     () =>
       KPI_SPECS.map((spec) =>
-        toKpiModel(spec, cardMap.get(spec.name), t(spec.titleKey, spec.fallback)),
+        toKpiModel(spec, cardMap.get(spec.name), t(spec.titleKey, spec.fallback), locale),
       ),
-    [cardMap, t],
+    [cardMap, t, locale],
   );
 
   const chartSpecs = useMemo<ChartSpec[]>(

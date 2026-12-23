@@ -2,6 +2,7 @@ import prisma from '../../../lib/prisma';
 import type { Prisma, TaxWithholding } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
+import { AR_RECEIPT_SOURCE_TYPE } from '../models/Receivable.model';
 import type { WithholdingLineForReinf } from '../dtos/WithholdingDto';
 import { toWithholdingLineForReinf, type TaxWithholdingComOrigem } from '../models/withholdingView';
 import type { CreateTaxWithholdingData, ITaxWithholdingRepository, TaxWithholdingSofrida } from './ITaxWithholdingRepository';
@@ -65,10 +66,30 @@ export class TaxWithholdingRepository implements ITaxWithholdingRepository {
 
   public async findSufferedByCompetencia(scope: AccountingScope, competencia: string): Promise<TaxWithholdingSofrida[]> {
     const tenancy = accountingScopeWhere(scope);
-    const rows = await prisma.taxWithholding.findMany({
-      where: { ...tenancy, competencia, direction: 'SUFFERED', status: 'ACTIVE' },
-      orderBy: [{ dataFatoGerador: 'asc' }, { createdAt: 'asc' }],
-    });
+    const [ano, mes] = competencia.split('-').map(Number);
+    const orderBy = [{ dataFatoGerador: 'asc' as const }, { createdAt: 'asc' as const }];
+    const [doMes, estornosDoMes] = await Promise.all([
+      prisma.taxWithholding.findMany({ where: { ...tenancy, competencia, direction: 'SUFFERED' }, orderBy }),
+      // A data do estorno só existe no razão: o lançamento da baixa aponta para o lançamento que o estornou.
+      prisma.journalEntry.findMany({
+        where: { ...tenancy, sourceType: AR_RECEIPT_SOURCE_TYPE, reversedBy: { is: { date: { gte: new Date(Date.UTC(ano, mes - 1, 1)), lt: new Date(Date.UTC(ano, mes, 1)) } } } },
+        select: { sourceId: true, reversedBy: { select: { date: true } } },
+      }),
+    ]);
+    const estornoEm = new Map(estornosDoMes.map((e) => [e.sourceId, e.reversedBy!.date.toISOString().slice(0, 10)]));
+    const [estornadas, lancadas] = await Promise.all([
+      prisma.taxWithholding.findMany({ where: { ...tenancy, direction: 'SUFFERED', settlementId: { in: estornosDoMes.map((e) => e.sourceId!) } }, orderBy }),
+      prisma.journalEntry.findMany({
+        where: { ...tenancy, sourceType: AR_RECEIPT_SOURCE_TYPE, sourceId: { in: doMes.filter((r) => r.status !== 'ACTIVE').map((r) => r.settlementId!) } },
+        select: { sourceId: true },
+      }),
+    ]);
+    // REVERSED sem lançamento = o recebimento falhou antes do razão: nunca valeu, fica fora.
+    const noRazao = new Set(lancadas.map((e) => e.sourceId));
+    const rows = [
+      ...doMes.filter((r) => r.status === 'ACTIVE' || noRazao.has(r.settlementId)).map((r) => ({ ...r, estorno: null })),
+      ...estornadas.map((r) => ({ ...r, estorno: estornoEm.get(r.settlementId) ?? null })),
+    ];
     if (rows.length === 0) return [];
     const [clientes, titulos] = await Promise.all([
       prisma.counterparty.findMany({ where: { ...tenancy, id: { in: [...new Set(rows.map((r) => r.counterpartyId))] } }, select: { id: true, name: true } }),

@@ -115,17 +115,17 @@ function makeService(opts: {
   const journalEntryRepo = {
     findBySource: jest.fn().mockResolvedValue({ id: ANCHOR_ID, sourceType: opts.anchorSourceType ?? 'sale.finalized', postings: opts.ledgerPostings ?? [] }),
   };
-  const fiscalProfileService = { get: jest.fn().mockResolvedValue(opts.fiscalProfile === undefined ? baseFiscalProfileView() : opts.fiscalProfile) };
+  const fiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue(opts.fiscalProfile === undefined ? baseFiscalProfileView() : opts.fiscalProfile) };
   const serviceFiscalProfileService = {
-    get: jest.fn(async (_scope: unknown, serviceRef: string) => {
+    resolveForEmission: jest.fn(async (_scope: unknown, serviceRef: string) => {
       const p = opts.serviceProfiles?.[serviceRef];
       if (!p) throw new Error('not found');
       return p;
     }),
   };
-  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true };
+  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true };
   const auditService = { append: jest.fn() };
-  const productFiscalProfileService = { list: jest.fn().mockResolvedValue([]) }; // BE-INCR-NFCE PR-3 (só a NFS-e aqui)
+  const productFiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue([]) }; // BE-INCR-NFCE PR-3 (só a NFS-e aqui)
 
   const service = new FiscalDocumentEmissionService(
     repo as never,
@@ -199,6 +199,30 @@ describe('FiscalDocumentEmissionService — tie-out (item 16, fixture MISTA)', (
     expect(result.tieOut.matches).toBe(true);
     expect(journalEntryRepo.findBySource).toHaveBeenCalledWith(SCOPE, 'sale.finalized', SALE_ID);
     expect(accountRepo.findByCode).toHaveBeenCalledWith(SCOPE, SERVICE_REVENUE_ACCOUNT);
+  });
+
+  it.each([
+    ['numérico', '11222333000181', '11222333000181'],
+    ['alfanumérico', '12ABC34501DE35', '12ABC34501DE35'],
+    ['alfanumérico com máscara', '12.ABC.345/01DE-35', '12ABC34501DE35'],
+  ])('emit com CNPJ %s: a DPS numerada passa pelo schema e é gravada com o CNPJ no Id', async (_caso, cadastrado, cnpj) => {
+    const lerLinha = findDataById.getMockImplementation()!;
+    findDataById.mockImplementation(async (id: string) => (id === 'unit-1' ? { id, data: { cnpj: cadastrado } } : lerLinha(id)));
+    findRowsByFieldValue.mockResolvedValue([
+      { data: { serviceId: 'srv-A', type: 'Service', description: 'Corte', quantity: 1, unitPrice: 375.44 } },
+    ]);
+    const { service, repo } = makeService({
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 37544n }],
+    });
+    repo.nextNumber.mockResolvedValue(15n);
+
+    await service.emit(SCOPE, SALE_ID, 'NFSE');
+
+    expect(repo.createSent).toHaveBeenCalledTimes(1);
+    const gravado = JSON.parse((repo.createSent.mock.calls[0][1] as { payloadJson: string }).payloadJson) as DpsPayload;
+    expect(gravado.infDPS.id).toBe(`DPS35503082${cnpj}00001000000000000015`);
+    expect(gravado.infDPS.prest.CNPJ).toBe(cnpj);
   });
 
   // NOTA (revisão independente do PR-2): havia aqui um teste chamado "MUTATION TARGET" que mockava

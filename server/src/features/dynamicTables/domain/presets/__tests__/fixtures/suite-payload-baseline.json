@@ -338,7 +338,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -347,7 +353,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -1897,6 +1909,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -3737,7 +3757,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -3746,7 +3772,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -5296,6 +5328,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -7134,7 +7174,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -7143,7 +7189,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -8557,6 +8609,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -10384,7 +10444,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -10393,7 +10459,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -11839,6 +11911,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -13677,7 +13757,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -13686,7 +13772,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -15124,6 +15216,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -17089,7 +17189,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -17098,7 +17204,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -18656,6 +18768,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -20496,7 +20616,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -20505,7 +20631,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -22063,6 +22195,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -23901,7 +24041,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -23910,7 +24056,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -25332,6 +25484,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -27159,7 +27319,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -27168,7 +27334,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -28622,6 +28794,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -30460,7 +30640,13 @@
                     "responsibleEmployeeId"
                   ],
                   "startField": "startAt",
-                  "skipWhenScopeEmpty": true
+                  "skipWhenScopeEmpty": true,
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 },
                 {
                   "endField": "endAt",
@@ -30469,7 +30655,13 @@
                     "resourceId"
                   ],
                   "skipWhenScopeEmpty": true,
-                  "startField": "startAt"
+                  "startField": "startAt",
+                  "onlyWhen": {
+                    "field": "status",
+                    "in": [
+                      "Scheduled"
+                    ]
+                  }
                 }
               ]
             }
@@ -31915,6 +32107,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }

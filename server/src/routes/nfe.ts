@@ -9,7 +9,7 @@ import { nfeUpload, importNfePurchase, reconcileNfeSale, previewNfe } from '../c
  * Ambos os endpoints são multipart (`file` = o XML da NF-e); `nfeUpload` é o multer compartilhado
  * com magic-bytes desligado (XML é texto — decisão O-3).
  *
- * A documentação OpenAPI destes paths vive em `docs.paths.ts` (não escreva a tag jsdoc-openapi
+ * A documentação OpenAPI destes paths vive em `routes/docs/nfe.paths.ts` (não escreva a tag jsdoc-openapi
  * literal nesta prosa: o gerador varre routes/ e espalharia a string do comentário dentro de `paths`).
  */
 const router = Router();

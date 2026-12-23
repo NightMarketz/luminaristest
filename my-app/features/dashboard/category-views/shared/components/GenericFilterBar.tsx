@@ -48,6 +48,7 @@ export function GenericFilterBar({
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
+                    aria-label={t('common:search_label', 'Search')}
                     placeholder={t('common:search_placeholder', 'Search...')}
                     className="w-full px-3 py-2 text-sm rounded-lg bg-gray-50/50 dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 text-gray-900 dark:text-white placeholder:text-gray-400 transition-all font-medium"
                 />
@@ -59,6 +60,7 @@ export function GenericFilterBar({
                     return (
                         <FilterGroup key={field.name} label={String(t(`database:fields.${field.name}`, field.label || field.name))} className="w-full md:w-48 shrink-0">
                             <select
+                                aria-label={String(t(`database:fields.${field.name}`, field.label || field.name))}
                                 value={fieldFilters[field.name] || ''}
                                 onChange={(e) => handleFieldFilterChange(field.name, e.target.value)}
                                 className="w-full px-3 py-2 text-sm rounded-lg bg-gray-50/50 dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 text-gray-900 dark:text-white transition-all font-medium"
@@ -82,6 +84,7 @@ export function GenericFilterBar({
                     return (
                         <FilterGroup key={field.name} label={String(t(`database:fields.${field.name}`, field.label || field.name))} className="w-full md:w-40 shrink-0">
                             <select
+                                aria-label={String(t(`database:fields.${field.name}`, field.label || field.name))}
                                 value={fieldFilters[field.name] || ''}
                                 onChange={(e) => handleFieldFilterChange(field.name, e.target.value)}
                                 className="w-full px-3 py-2 text-sm rounded-lg bg-gray-50/50 dark:bg-neutral-800/50 border border-gray-200 dark:border-neutral-700 focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-purple-500 text-gray-900 dark:text-white transition-all font-medium"

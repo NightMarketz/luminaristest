@@ -66,7 +66,9 @@ export function SortSelect({
     fieldLabels = {},
     variant = 'vertical'
 }: SortSelectProps) {
-    const { t } = useTranslation(['common', 'database']);
+    const { t, i18n } = useTranslation(['common', 'database']);
+    // Ordem da lista segue o idioma do app, não o do navegador.
+    const listLocale = i18n?.language || 'pt-BR';
 
     // Dynamically detect sortable fields from records
     const sortableFields = useMemo(() => {
@@ -101,9 +103,9 @@ export function SortSelect({
             if (aIdx !== -1 && bIdx !== -1) return aIdx - bIdx;
             if (aIdx !== -1) return -1;
             if (bIdx !== -1) return 1;
-            return a.localeCompare(b);
+            return a.localeCompare(b, listLocale);
         });
-    }, [records, allowedFields]);
+    }, [records, allowedFields, listLocale]);
 
     const handleFieldChange = useCallback((e: React.ChangeEvent<HTMLSelectElement>) => {
         const field = e.target.value;
@@ -138,6 +140,7 @@ export function SortSelect({
                 {/* Field Dropdown */}
                 <div className="relative flex-1 group">
                     <select
+                        aria-label={t('common:sort_by', 'Sort by')}
                         value={value?.field || ''}
                         onChange={handleFieldChange}
                         className="w-full pl-3 pr-8 py-2 text-xs font-bold rounded-xl appearance-none bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 dark:focus:border-blue-400/50 transition-all cursor-pointer shadow-sm"

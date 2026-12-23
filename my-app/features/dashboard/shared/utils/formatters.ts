@@ -17,7 +17,12 @@ export function formatCurrency(value?: number | null, locale = 'pt-BR', currency
     try {
         return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(n);
     } catch (e) {
-        return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+        // Idioma inválido: mantém a moeda pedida (não troca para USD).
+        try {
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(n);
+        } catch (e2) {
+            return `${currency} ${n.toFixed(2)}`;
+        }
     }
 }
 
@@ -126,7 +131,7 @@ export function formatScopeDateTimeBR(iso: string): string {
     : d.toLocaleString('pt-BR', { timeZone: SCOPE_TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export function formatDateNumericBR(value?: string | Date | null): string {
+export function formatDateNumericBR(value?: string | Date | null, locale = 'pt-BR'): string {
     if (!value) return '—';
     let d: Date;
     if (value instanceof Date) {
@@ -137,7 +142,7 @@ export function formatDateNumericBR(value?: string | Date | null): string {
         d = new Date(value); // real datetime → correct UTC→local conversion
     }
     if (isNaN(d.getTime())) return typeof value === 'string' ? value : '—';
-    return d.toLocaleDateString('pt-BR');
+    return d.toLocaleDateString(locale);
 }
 
 /**

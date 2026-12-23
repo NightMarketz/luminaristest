@@ -117,6 +117,7 @@ export function RelationCell({ value, lookup }: RelationCellProps) {
         </span>
         <button
           onClick={(e) => { e.stopPropagation(); setOpen(false); }}
+          aria-label={t('common:actions.close', 'Fechar')}
           className="p-0.5 rounded text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
         >
           <MdClose size={14} />
@@ -133,6 +134,7 @@ export function RelationCell({ value, lookup }: RelationCellProps) {
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
+              aria-label={t('search_placeholder', 'Search...')}
               placeholder={t('search_placeholder', 'Search...')}
               className="w-full bg-transparent text-xs text-gray-700 dark:text-gray-300 placeholder-gray-400 outline-none"
             />

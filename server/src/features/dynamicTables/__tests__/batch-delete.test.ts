@@ -79,7 +79,7 @@ const OWNER_TABLE: IDynamicTable = {
 };
 
 const user: UserContext = {
-  id: USER_ID, userId: USER_ID, name: 'Owner', username: 'owner', email: 'o@x.com',
+  id: USER_ID, userId: USER_ID, tenantUserId: USER_ID, actorKind: 'OWNER', access: null, name: 'Owner', username: 'owner', email: 'o@x.com',
   role: Role.USER, createdAt: referenceDate, updatedAt: referenceDate,
   userRole: Role.USER, userEmail: 'o@x.com', userName: 'Owner',
 };

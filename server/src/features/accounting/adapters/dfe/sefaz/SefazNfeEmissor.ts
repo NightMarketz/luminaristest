@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
 import { logger } from '../../../../../lib/logger';
+import { DUPLICIDADE_OUTRA_CHAVE } from '../../../models/dfeDuplicidade';
 import { NFE_NS, escapeXml, partesDaChave, serializeNfe, CUF_POR_SIGLA } from '../../../../../lib/nfeXml';
 import { assinarEnveloped, digestValueDe } from '../../../../../lib/dfeXmlSign';
 import { assertChaveAcesso, locateInfNFe, readNfeTree, str } from '../../../../../lib/nfe';
 import { NfePayloadSchema, type NfePayload } from '../../../dtos/NfePayloadDto';
-import { tpAmbFor } from '../../../ports/DfeEmissorPort';
+import { DENEGADA_ANTIGA_CODES, tpAmbFor } from '../../../ports/DfeEmissorPort';
 import type {
   CancelInput,
   CancelResult,
@@ -80,11 +81,10 @@ const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_
 const AUTORIZADO = new Set(['100', '150']); // [WS-CSTAT] 100 autorizado; 150 autorizado fora de prazo
 const DUPLICIDADE = new Set(['204', '539']); // [WS-CSTAT] duplicidade de NF-e
 /**
- * Uso denegado (110; 301 emitente; 302 destinatário): só existe em nota ANTIGA, por isso só o `consultar` usa. A denegação acabou —
- * NFC-e desde 04/09/2023 (Ajuste SINIEF 10/23), NF-e pelo Ajuste SINIEF 43/23 (NT 2024.001 v1.20) — e a irregularidade fiscal virou
- * rejeição (781, 302, 303, 307). A rejeitada não fica arquivada na SEFAZ: se a consulta ACHA a nota com um destes, é denegada antiga.
+ * MOC 7.0 Anexo I, regra 2B08-40 (p. 135): "NF-e já cadastrada e está Denegada". A SEFAZ procura por modelo, UF, CNPJ, série e NÚMERO, não
+ * pela chave: o número é de uma denegada antiga. Consultar não serve — o reenvio sorteia cNF novo, e a chave que temos não é a denegada.
  */
-const DENEGADA_ANTIGA = new Set(['110', '301', '302']);
+const NUMERO_JA_DENEGADO = '205';
 const CONSULTA_CANCELADA = new Set(['101', '151']); // [WS-CSTAT] ER09 retCancNFe: 101 cancelamento homologado; 151 cancelamento fora de prazo — testado ANTES do ramo AUTORIZADO
 const NAO_CONSTA = '217'; // [WS-CSTAT] NF-e não consta na base de dados da SEFAZ
 const QR_V3_RECUSADO = '407'; // RV ZX02-220 (D02 p. 11): "QR Code versão 3 e UF não aceita esta versão"
@@ -153,9 +153,31 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     }
     const { ret, prot, cStat, xMotivo } = envio;
     if (AUTORIZADO.has(cStat)) return this.autorizado(chave, payload, assinado, extrairProtNFe(ret), prot);
-    if (DUPLICIDADE.has(cStat)) return this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
-    // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001): nenhum envio volta DENIED.
+    if (DUPLICIDADE.has(cStat)) {
+      const nossa = () => this.consultar(chave, ctx ? { ...ctx, payload } : { ambiente: this.opts.ambiente, payload });
+      return cStat === DUPLICIDADE_OUTRA_CHAVE ? this.guardandoOMotivo(nossa, chave, { code: cStat, message: xMotivo }) : nossa();
+    }
+    // O número está preso a uma denegada antiga: terminal e ocupado (nem reenvio nem inutilização). A venda segue bloqueada para nota nova (L-20261124-061534-db50).
+    if (cStat === NUMERO_JA_DENEGADO) return { status: 'DENIED', partnerRef: chave, errors: [{ code: cStat, message: xMotivo }] };
+    // Irregularidade fiscal em envio novo é rejeição como as outras (Ajustes SINIEF 10/23 e 43/23; NT 2024.001), nunca DENIED.
     return { status: 'REJECTED', partnerRef: chave, errors: [{ code: cStat || 'sefaz_sem_cstat', message: xMotivo }] };
+  }
+
+  /**
+   * 539: a SEFAZ tem o número com OUTRA chave, que só vem no `xMotivo`. A consulta pela nossa chave não a acha (562/217) e o motivo
+   * não pode se perder nela: vai na frente do que a consulta disser. Falha na consulta também não é falha do envio (a SEFAZ já
+   * respondeu): lançar aqui mandaria a NFC-e à contingência com outro número. Quem decide sobre a outra chave é o serviço.
+   */
+  private async guardandoOMotivo(consultar: () => Promise<EmissaoResult>, partnerRef: string, motivo: { code: string; message: string }): Promise<EmissaoResult> {
+    try {
+      const r = await consultar();
+      return r.status === 'PROCESSING' ? { ...r, errors: [motivo, ...r.errors] } : r;
+    } catch (error) {
+      logger.warn('dfe_sefaz_duplicidade: a consulta depois da 539 falhou — a nota segue em processamento com o motivo do envio', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return { status: 'PROCESSING', partnerRef, errors: [motivo] };
+    }
   }
 
   /** X10a PR-8: webservice de autorização e (na NFC-e) URL do QR Code da UF/ambiente — o que falta vira faltante nomeado. */
@@ -205,8 +227,11 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       return this.autorizado(partnerRef, payload, assinado, extrairProtNFe(ret), prot);
     }
     // Denegada ANTIGA (MOC 7.0 VG §5.1.6, Tab. 5-4): tem protocolo, "Gravar" e CONSOME o número — terminal, mas não é REJECTED (a rejeitada
-    // é descartada e libera o reenvio com o mesmo número). O cStat vem no retorno da consulta ou no `infProt` (ER08).
-    const denegacao = [cStat, str(prot.cStat)].find((c) => DENEGADA_ANTIGA.has(c));
+    // é descartada e libera o reenvio com o mesmo número). ER08: a nota localizada com 110 vem COM o protocolo de denegação (`protNFe`).
+    // Sem ele não há prova de que a nota existe: PROCESSING com o código, que não solta o número; o serviço para a consulta
+    // e avisa na tela. Com ele, o código vale no topo ou no `infProt`, que pode trazer o motivo específico (ex.: topo 110, protocolo 303).
+    const cStatProt = str(prot.cStat);
+    const denegacao = cStatProt ? [cStat, cStatProt].find((c) => DENEGADA_ANTIGA_CODES.has(c)) : undefined;
     if (denegacao) return { status: 'DENIED', partnerRef, errors: [{ code: denegacao, message: str(prot.xMotivo) || str(r.xMotivo) }] };
     return { status: 'PROCESSING', partnerRef, errors: [{ code: cStat || 'sefaz_sem_cstat', message: str(r.xMotivo) }] };
   }

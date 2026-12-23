@@ -20,6 +20,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import type { ChartDataPoint } from '@/features/dashboard/category-views/finance/types/analytics.types';
+import { useTranslation } from 'next-i18next';
 import { useTheme } from '@/lib/hooks/useTheme';
 import { getTooltipStyles, CHART_COLORS, CHART_MARGINS } from '@/features/dashboard/category-views/finance/utils/chartConstants';
 import { formatCompactNumber } from '@/features/dashboard/category-views/finance/utils/kpiHelpers';
@@ -57,6 +58,8 @@ export default function BarLineAreaChart({
   onPeriodChange,
 }: BarLineAreaChartProps) {
   const { theme } = useTheme();
+  const { t, i18n } = useTranslation('finance_view');
+  const locale = i18n?.language || 'pt-BR';
   const formatCurrency = useFormatCurrency();
 
   /**
@@ -65,7 +68,7 @@ export default function BarLineAreaChart({
   const formatValue = (value: number, useCurrency?: string, compact = false): string => {
     if (useCurrency) {
       if (compact && Math.abs(value) >= 1000) {
-        return new Intl.NumberFormat('pt-BR', {
+        return new Intl.NumberFormat(locale, {
           style: 'currency',
           currency: useCurrency,
           notation: 'compact',
@@ -77,7 +80,7 @@ export default function BarLineAreaChart({
     if (compact && Math.abs(value) >= 1000) {
       return formatCompactNumber(value);
     }
-    return value.toLocaleString('pt-BR');
+    return value.toLocaleString(locale);
   };
 
   const isDark = theme === 'dark';
@@ -254,13 +257,13 @@ export default function BarLineAreaChart({
             onChange={handlePeriodChange}
             onClick={(e) => e.stopPropagation()}
             className="rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-neutral-900 px-2 py-0.5 text-[11px] text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            aria-label="Selecionar período do gráfico"
+            aria-label={t('analytics.chart_period.label', 'Selecionar período do gráfico')}
           >
-            <option value="day">Dia</option>
-            <option value="week">Semana</option>
-            <option value="month">Mês</option>
-            <option value="quarter">Trimestre</option>
-            <option value="year">Ano</option>
+            <option value="day">{t('analytics.chart_period.day', 'Dia')}</option>
+            <option value="week">{t('analytics.chart_period.week', 'Semana')}</option>
+            <option value="month">{t('analytics.chart_period.month', 'Mês')}</option>
+            <option value="quarter">{t('analytics.chart_period.quarter', 'Trimestre')}</option>
+            <option value="year">{t('analytics.chart_period.year', 'Ano')}</option>
           </select>
         )}
       </div>

@@ -41,8 +41,9 @@ import type { PostingService } from './PostingService';
 import type { FiscalDocumentEmissionService, FiscalDocumentView } from './FiscalDocumentEmissionService';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
+import { chaveDoMotivo, DUPLICIDADE_OUTRA_CHAVE, mensagemOutraChave, motivoOutraChave, tentativaDaChave, xmlConfereComChave } from '../models/dfeDuplicidade';
 import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
-import { ambienteFromTpAmb, assertTpAmb, DfeTransporteError, DfeTransporteIndisponivelError, tpAmbFor } from '../ports/DfeEmissorPort';
+import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, isFalhaDeComunicacao, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
 import { bloqueioSessaoPsc } from './DfeAssinaturaResolver';
@@ -89,6 +90,20 @@ function isDfeSkippableError(error: unknown): boolean {
   return error instanceof AppError && error.message.startsWith('dfe_');
 }
 
+/**
+ * Falha que só diz respeito à tentativa CONSULTADA: a SEFAZ calou ou recusou a consulta, o transporte local caiu, a contingência não
+ * entrou ou a escrita achou a nota mudada. Defeito de código e erro do banco ficam de fora: sobem mesmo com a nota já resolvida.
+ */
+function isFalhaDaConsulta(error: unknown): boolean {
+  return (
+    isFalhaDeComunicacao(error) ||
+    error instanceof DfeTransporteIndisponivelError ||
+    error instanceof DfeContingenciaFalhouError ||
+    isDfeSkippableError(error) ||
+    (error instanceof Error && error.message.startsWith('fiscal_document_status_changed'))
+  );
+}
+
 const PENDING_STATUSES: readonly FiscalDocumentStatus[] = ['SENT', 'PROCESSING'];
 /**
  * De onde um RESULTADO da porta pode chegar: os pendentes ou — só para o documento que está nela — a NFC-e off-line que o
@@ -109,6 +124,13 @@ const REENVIAVEIS: readonly FiscalDocumentStatus[] = ['REJECTED', 'PENDING_SIGNA
 export const DFE_NAO_RECEBIDA = 'dfe_nao_recebida';
 export const NAO_CONSTA_MAX_CONSULTAS = 5;
 export const NAO_CONSTA_ESPACO_MS = 120_000;
+/**
+ * D-2026-12-23-NFCE-DEMORA-CONSULTA — os três números que o dono confirmou para a NFC-e normal cujo envio ficou sem resposta: ela só
+ * sai em contingência depois de 2 respostas 217 com `NAO_CONSTA_ESPACO_MS` entre elas, ou de 5 min com a consulta falhando por
+ * comunicação. Sem contingência disponível vale `NAO_CONSTA_MAX_CONSULTAS` e a rejeição `dfe_nao_recebida`, como na NF-e.
+ */
+export const NAO_CONSTA_ANTES_DA_CONTINGENCIA = 2;
+export const CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS = 5 * 60_000;
 const NAO_CONSTA_CODES = new Set(['217']);
 
 /** A chave de 44 dígitos do `infNFe/@Id` ("NFe" + chave) do payload da tentativa; `null` na DPS ou sem numeração. */
@@ -116,6 +138,16 @@ function chaveDaTentativa(payloadJson: string): string | null {
   try {
     const id = (JSON.parse(payloadJson) as { infNFe?: { Id?: unknown } }).infNFe?.Id;
     return typeof id === 'string' && /^NFe\d{44}$/.test(id) ? id.slice(3) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `tpEmis` (B22) do payload da tentativa; `null` na DPS ou ilegível. */
+function tpEmisDaTentativa(payloadJson: string): number | null {
+  try {
+    const tpEmis = (JSON.parse(payloadJson) as { infNFe?: { ide?: { tpEmis?: unknown } } }).infNFe?.ide?.tpEmis;
+    return typeof tpEmis === 'number' ? tpEmis : null;
   } catch {
     return null;
   }
@@ -133,24 +165,53 @@ function isNaoConsta(result: EmissaoResult): boolean {
  */
 const CONSULTA_INVALIDA_CODES = new Set(['252', '226', '236', '526', '562', '561', '613']);
 
-/** A consulta foi recusada por si (chave/ambiente/idade): repetir não cura. Permanente para o job; 422 na consulta manual. */
+/** A consulta não deu veredito e repetir não cura (recusada por si: chave/ambiente/idade). Permanente para o job; 422 na consulta manual. */
 export class DfeConsultaInvalidaError extends AppError {
   constructor(
     readonly cStat: string,
     readonly xMotivo: string,
+    mensagem?: string,
   ) {
     // Diz só o que a SEFAZ disse (cStat + xMotivo), sem afirmar o motivo nem orientar o operador (BRIEF §6.2/§6.3: o texto de cada
     // código está no Anexo I do MOC, não transcrito).
-    super(`dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
+    super(mensagem ?? `dfe_consulta_invalida:${cStat} — a SEFAZ recusou a consulta (cStat ${cStat}: ${xMotivo || 'sem xMotivo'})`, 422, 'DFE_CONSULTA_INVALIDA');
     this.name = 'DfeConsultaInvalidaError';
     Object.setPrototypeOf(this, DfeConsultaInvalidaError.prototype);
   }
 }
 
-function consultaInvalidaDe(result: EmissaoResult): { cStat: string; xMotivo: string } | null {
+/**
+ * O erro da consulta que para o job, ou `null`. Denegação em `PROCESSING` é a que veio sem protocolo (com ele a porta devolve
+ * `DENIED`): a SEFAZ respondeu, só não provou, e a mensagem diz isso em vez de "recusou a consulta".
+ */
+function consultaInvalidaDe(result: EmissaoResult): DfeConsultaInvalidaError | null {
   if (result.status !== 'PROCESSING') return null;
-  const e = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
-  return e ? { cStat: e.code, xMotivo: e.message } : null;
+  const recusada = result.errors.find((x) => CONSULTA_INVALIDA_CODES.has(x.code));
+  if (recusada) return new DfeConsultaInvalidaError(recusada.code, recusada.message);
+  const denegada = result.errors.find((x) => DENEGADA_ANTIGA_CODES.has(x.code));
+  if (!denegada) return null;
+  return new DfeConsultaInvalidaError(
+    denegada.code,
+    denegada.message,
+    `dfe_denegada_sem_protocolo:${denegada.code} — a SEFAZ respondeu que a nota está denegada, mas não enviou o protocolo que comprova isso ` +
+      `(cStat ${denegada.code}: ${denegada.message || 'sem xMotivo'}). O número continua reservado.`,
+  );
+}
+
+/**
+ * F-PD-4 (a) (dono, 25/11; lacuna f5fb) — a consulta mandou contingenciar e a entrada em contingência falhou. Não começa por `dfe_`
+ * de propósito: o job a trata como falha com alerta (conta tentativa, backoff, teto), nunca como skip. A nota segue consultável.
+ */
+export class DfeContingenciaFalhouError extends AppError {
+  constructor(causa: unknown) {
+    super(
+      `contingencia_nao_entrou: a SEFAZ não confirmou a nota e a emissão em contingência falhou (${causa instanceof Error ? causa.message : String(causa)}). Consulte de novo em alguns minutos.`,
+      409,
+      'DFE_CONTINGENCIA_FALHOU',
+    );
+    this.name = 'DfeContingenciaFalhouError';
+    Object.setPrototypeOf(this, DfeContingenciaFalhouError.prototype);
+  }
 }
 
 export interface NaoConstaContagem {
@@ -427,9 +488,10 @@ export class FiscalDocumentLifecycleService {
    * X10a PR-7 (E-12) — contexto da chamada ao adaptador que assina pelo PSC: a credencial da unidade do DOCUMENTO (o
    * escopo já é o dele) e o payload da tentativa corrente (o `consultar` remonta o `nfeProc`, E-8). Adaptador sem
    * `assinaturaRemota` ⇒ `undefined` (a chamada segue sem contexto, como antes). `exigir` ⇒ sem assinatura viva é 400
-   * (`sessão do PSC`); sem `exigir`, a consulta segue sem assinatura e autoriza pelo protocolo, sem o XML.
+   * (`sessão do PSC`); sem `exigir`, a consulta segue sem assinatura e autoriza pelo protocolo, sem o XML. `chave` ⇒ o payload
+   * é o da tentativa dona dela (539 adotada), não o da corrente: remontar com o payload errado não casa com o protocolo.
    */
-  private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean): Promise<DfeCallContext | undefined> {
+  private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean, chave?: string | null): Promise<DfeCallContext | undefined> {
     if (!port.capabilities.assinaturaRemota) return undefined;
     const a = await this.emissionService.assinaturaDaUnidade(scope, port);
     if (!a.ok && exigir) throw bloqueioSessaoPsc(a.motivo);
@@ -438,28 +500,196 @@ export class FiscalDocumentLifecycleService {
     return {
       ambiente: doc.ambiente as DfeAmbiente,
       ...(a.ok && a.assinatura ? { assinatura: a.assinatura } : {}),
-      payload: JSON.parse(this.currentAttempt(doc).payloadJson) as unknown,
+      payload: JSON.parse((doc.attempts.find((x) => chave && chaveDaTentativa(x.payloadJson) === chave) ?? this.currentAttempt(doc)).payloadJson) as unknown,
       ...(csc ? { csc } : {}),
     };
   }
 
-  /** Consulta pela porta do documento, com o contexto do PSC quando o adaptador o pede, e aplica o resultado (E-8, F-ADN-8 a). */
-  private async consultarEAplicar(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort): Promise<void> {
+  /**
+   * Consulta e aplica o resultado. Devolve quando o job deve consultar de novo, ou `null` para a cadência normal. Na NFC-e que pode
+   * contingenciar, job e tela consultam a mesma nota juntos, e a que termina depois acha a nota já resolvida: não é falha dela,
+   * responda ou falhe a consulta (lacuna e1f3). É aqui, e só aqui, que essa corrida é reconhecida. Nas demais notas, status que
+   * mudou no meio da consulta segue subindo como alerta.
+   */
+  private async consultarEAplicar(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, now?: Date): Promise<Date | null> {
+    try {
+      return await this.consultarNaPorta(scope, doc, port, now);
+    } catch (error) {
+      if (!isFalhaDaConsulta(error) || !this.podeContingenciar(doc, port)) throw error;
+      const agora = await this.repo.findById(scope, doc.id);
+      if (!agora || !this.outraConsultaResolveu(doc, agora, error)) throw error;
+      return null;
+    }
+  }
+
+  /**
+   * Consulta pela porta do documento, com o contexto do PSC quando o adaptador o pede, e aplica o resultado (E-8, F-ADN-8 a). `now` só
+   * vem do teste: sem ele cada passo lê o relógio na hora, porque o tick consulta muitas notas e o início dele não é o instante desta falha.
+   */
+  private async consultarNaPorta(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, now?: Date): Promise<Date | null> {
     const full = port.capabilities.assinaturaRemota ? await this.comTentativas(scope, doc) : null;
+    const outraChave = full ? motivoOutraChave(this.currentAttempt(full).resultJson) : null;
+    if (full && outraChave !== null) {
+      await this.resolverOutraChave(scope, full, port, outraChave);
+      return null;
+    }
     // E-5/E-8: no emissor próprio o partnerRef é a chave montada localmente — o documento ainda SENT (resposta perdida)
     // não a tem gravada, e a consulta pela chave "não depende de resposta anterior": vem do payload da tentativa.
     const ref = doc.partnerRef ?? (full ? chaveDaTentativa(this.currentAttempt(full).payloadJson) : null) ?? attemptRef(doc.id, doc.currentAttemptNo);
     const ctx = full ? await this.ctxDe(scope, full, port, false) : undefined;
-    const result = ctx ? await port.consultar(ref, ctx) : await port.consultar(ref);
+    let result: EmissaoResult;
+    try {
+      result = ctx ? await port.consultar(ref, ctx) : await port.consultar(ref);
+    } catch (error) {
+      if (await this.contingenciarSeConsultaFalhaHaMuito(scope, doc, port, ctx, error, now ?? new Date())) return null;
+      throw error;
+    }
+    // A SEFAZ respondeu: os 5 min da consulta falhando recomeçam na próxima falha. Sem olhar o `doc`, que o job leu no início do tick.
+    if (this.podeContingenciar(doc, port)) await this.repo.updatePollState(scope, doc.id, { pollCommFailingSince: null });
     const invalida = consultaInvalidaDe(result);
-    if (invalida) throw new DfeConsultaInvalidaError(invalida.cStat, invalida.xMotivo);
+    if (invalida) throw invalida;
     if (!isNaoConsta(result)) {
       await this.applyResult(scope, doc, result);
-      return;
+      return null;
     }
-    const anterior = this.currentAttempt(full ?? (await this.comTentativas(scope, doc))).resultJson;
-    const { result: decidido, naoConsta } = naoRecebida(anterior, result, new Date());
-    await this.applyResult(scope, doc, decidido, undefined, naoConsta);
+    const atual = full ?? (await this.comTentativas(scope, doc));
+    if (this.podeContingenciar(doc, port) && this.outraConsultaResolveu(doc, atual)) return null; // o "não consta" é da tentativa consultada: não conta na que veio depois
+    const agora = now ?? new Date();
+    const { result: decidido, naoConsta } = naoRecebida(this.currentAttempt(atual).resultJson, result, agora);
+    if (!naoConsta || !this.podeContingenciar(doc, port) || !this.isEmissaoNormal(atual)) {
+      await this.applyResult(scope, doc, decidido, undefined, naoConsta);
+      return null;
+    }
+    // NFC-e normal: a contagem fica gravada, a nota nunca vira `REJECTED` por 217, e a 2ª resposta espaçada contingencia.
+    if (naoConsta.naoConsta < NAO_CONSTA_ANTES_DA_CONTINGENCIA) {
+      await this.applyResult(scope, doc, result, undefined, naoConsta);
+      return new Date(Date.parse(naoConsta.naoConstaEm) + NAO_CONSTA_ESPACO_MS);
+    }
+    await this.contingenciar(scope, atual, port, ctx, () => this.applyResult(scope, doc, result, undefined, naoConsta));
+    return null;
+  }
+
+  /** `agora` é a releitura de `doc`: a nota saiu do polling ou já está em outra tentativa, então o desfecho gravado é o que vale. */
+  private outraConsultaResolveu(doc: FiscalDocument, agora: FiscalDocument, error?: unknown): boolean {
+    if (agora.currentAttemptNo === doc.currentAttemptNo && POLL_STATUS_ABERTOS.includes(agora.status as FiscalDocumentStatus)) return false;
+    logger.info('dfe_consulta: outra consulta já resolveu a nota — nada a fazer', {
+      documentId: doc.id,
+      status: agora.status,
+      ...(error ? { falha: descreverErroDePoll(error) } : {}),
+    });
+    return true;
+  }
+
+  /** O documento é uma NFC-e que ainda espera a SEFAZ e a contingência off-line está ligada nesta instalação. */
+  private podeContingenciar(doc: FiscalDocument, port: DfeEmissorPort): boolean {
+    return doc.kind === 'NFCE' && this.contingencia !== null && Boolean(port.capabilities.contingenciaOffline) && POLL_STATUS_ABERTOS.includes(doc.status as FiscalDocumentStatus);
+  }
+
+  /** `tpEmis = 1`: a que já é de contingência (9) não contingencia de novo. */
+  private isEmissaoNormal(doc: FiscalDocumentWithAttempts): boolean {
+    return tpEmisDaTentativa(this.currentAttempt(doc).payloadJson) === 1;
+  }
+
+  /**
+   * A consulta da NFC-e normal falhou por COMUNICAÇÃO com a SEFAZ. A 1ª falha marca `pollCommFailingSince`, as seguintes só leem, e a
+   * que completa `CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS` contingencia. `true` ⇒ contingenciou aqui. Não contam a falha do
+   * transporte local (`DfeTransporteIndisponivelError`) nem erro de código: neles não foi a SEFAZ que calou. Relê o documento porque
+   * outra consulta pode ter zerado o relógio depois que o tick o leu.
+   */
+  private async contingenciarSeConsultaFalhaHaMuito(
+    scope: AccountingScope,
+    doc: FiscalDocument,
+    port: DfeEmissorPort,
+    ctx: DfeCallContext | undefined,
+    error: unknown,
+    agora: Date,
+  ): Promise<boolean> {
+    if (!isFalhaDeComunicacao(error) || !this.podeContingenciar(doc, port)) return false;
+    const atual = await this.repo.findById(scope, doc.id);
+    if (!atual || atual.currentAttemptNo !== doc.currentAttemptNo || !this.podeContingenciar(atual, port) || !this.isEmissaoNormal(atual)) return false;
+    const desde = atual.pollCommFailingSince;
+    if (!desde) {
+      await this.repo.updatePollStateWhen(scope, doc.id, { statusIn: POLL_STATUS_ABERTOS }, { pollCommFailingSince: agora });
+      return false;
+    }
+    const falhandoMs = agora.getTime() - desde.getTime();
+    if (falhandoMs < CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS) return false;
+    logger.warn('dfe_contingencia: a consulta da NFC-e falha por comunicação além do prazo — contingência', { documentId: doc.id, falhandoMs });
+    await this.contingenciar(scope, atual, port, ctx);
+    return true;
+  }
+
+  /**
+   * Re-emite a venda off-line pelo MESMO handler do envio (decisão 4: número novo, a normal vira órfã). `antes` grava a evidência que
+   * levou até aqui. Duas consultas simultâneas (job e tela) podem chegar juntas: a transação da 2ª falha e desfaz tudo, e
+   * `consultarEAplicar` reconhece a corrida. Toda falha sobe tipada (F-PD-4 a).
+   */
+  private async contingenciar(
+    scope: AccountingScope,
+    doc: FiscalDocumentWithAttempts,
+    port: DfeEmissorPort,
+    ctx: DfeCallContext | undefined,
+    antes?: () => Promise<void>,
+  ): Promise<void> {
+    if (!this.contingencia) return;
+    try {
+      await antes?.();
+      const payload = NfePayloadSchema.parse(JSON.parse(this.currentAttempt(doc).payloadJson));
+      await this.contingencia(scope, doc, port, {
+        kind: doc.kind as FiscalDocumentKind,
+        ref: attemptRef(doc.id, doc.currentAttemptNo),
+        ambiente: doc.ambiente as DfeAmbiente,
+        cnpjEmitente: payload.infNFe.emit.CNPJ,
+        partnerAccountRef: null,
+        payload,
+        ...(ctx ? { ctx: { ...ctx, payload } } : {}),
+      });
+    } catch (error) {
+      throw new DfeContingenciaFalhouError(error);
+    }
+  }
+
+  /** O backoff da consulta que falha não pode passar da hora em que a venda sai em contingência. `null` ⇒ vale o backoff normal. */
+  private async prazoDaContingencia(scope: AccountingScope, doc: FiscalDocument, error: unknown, now: Date): Promise<Date | null> {
+    if (doc.kind !== 'NFCE' || !isFalhaDeComunicacao(error)) return null;
+    try {
+      const desde = (await this.repo.findById(scope, doc.id))?.pollCommFailingSince;
+      const prazo = desde ? desde.getTime() + CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS : 0;
+      return prazo > now.getTime() ? new Date(prazo) : null;
+    } catch {
+      return null; // sem a leitura vale o backoff normal: o controle nunca derruba o tick
+    }
+  }
+
+  /**
+   * 539 no envio da tentativa corrente: a nossa chave não existe lá, então a consulta é pela chave que a SEFAZ informou — e só se
+   * ela for de uma tentativa anterior deste documento (`tentativaDaChave`). Sem prova, com XML e protocolo que não casam ou com
+   * resposta sem desfecho, nada é aplicado: o documento fica como está e o erro leva o motivo à tela (nunca `REJECTED`, F-DEN-2 a).
+   */
+  private async resolverOutraChave(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, xMotivo: string): Promise<void> {
+    const parar = (porque: string) => new DfeConsultaInvalidaError(DUPLICIDADE_OUTRA_CHAVE, xMotivo, mensagemOutraChave(xMotivo, porque));
+    const chave = chaveDoMotivo(xMotivo);
+    if (!chave) throw parar('ela não veio na resposta ou veio ilegível');
+    const tentativa = tentativaDaChave(chave, doc.attempts, doc.currentAttemptNo);
+    if (!tentativa) throw parar('não há registro de que ela seja uma tentativa anterior desta venda');
+    const ctx = await this.ctxDe(scope, doc, port, false, chave);
+    const result = await port.consultar(chave, ctx);
+    const disse = result.errors.map((e) => `${e.code} ${e.message}`).join('; ') || 'o XML e o protocolo não conferem';
+    if (result.status === 'AUTHORIZED' && !ctx?.assinatura) {
+      throw new ConflictError(
+        'dfe_duplicidade_sem_assinatura: a nota de uma tentativa anterior desta venda está autorizada na SEFAZ; reconecte a assinatura para o sistema remontar o XML e concluir.',
+        'DFE_DUPLICIDADE_SEM_ASSINATURA',
+      );
+    }
+    if (result.status === 'PROCESSING' && !isNaoConsta(result) && !consultaInvalidaDe(result)) {
+      // ex.: serviço paralisado (108) — não é veredito nem recusa: o job tenta de novo, dentro do teto dele.
+      throw new ConflictError(`dfe_duplicidade_sem_resposta: a consulta da chave da tentativa anterior não trouxe resultado (${disse}).`, 'DFE_DUPLICIDADE_SEM_RESPOSTA');
+    }
+    const desfecho = result.status === 'AUTHORIZED' ? xmlConfereComChave(result.xml, chave) : result.status === 'CANCELLED_AT_FISCO' || result.status === 'DENIED';
+    if (!desfecho) {
+      throw parar(`a consulta dela não confirmou a nota (${disse})`);
+    }
+    await this.applyResult(scope, doc, result, undefined, { chaveAdotada: { attemptNo: tentativa.attemptNo, chave } });
   }
 
   private async comTentativas(scope: AccountingScope, doc: FiscalDocument): Promise<FiscalDocumentWithAttempts> {
@@ -487,8 +717,8 @@ export class FiscalDocumentLifecycleService {
         'DFE_CONSULTA_MANUAL',
       );
     }
-    await this.consultarEAplicar(scope, doc, port);
-    await this.limparFalhaDePoll(scope, doc); // 4.1: a consulta manual que deu certo devolve o documento ao polling
+    const proxima = await this.consultarEAplicar(scope, doc, port);
+    await this.limparFalhaDePoll(scope, doc, proxima); // 4.1: a consulta manual que deu certo devolve o documento ao polling
     return this.emissionService.getById(scope, documentId);
   }
 
@@ -563,8 +793,8 @@ export class FiscalDocumentLifecycleService {
           await this.adiarPoll(scope, doc, now);
           continue;
         }
-        await this.consultarEAplicar(scope, doc, port);
-        await this.limparFalhaDePoll(scope, doc);
+        const proxima = await this.consultarEAplicar(scope, doc, port, opts.now);
+        await this.limparFalhaDePoll(scope, doc, proxima);
         summary.updated++;
       } catch (error) {
         const message = descreverErroDePoll(error);
@@ -586,9 +816,9 @@ export class FiscalDocumentLifecycleService {
           continue;
         }
         if (error instanceof DfeConsultaInvalidaError) {
-          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota — repetir não cura. Ramo próprio ANTES do
+          // F-DEN-2 a: a SEFAZ recusou a CONSULTA (chave/ambiente/idade), não a nota, ou respondeu denegação sem protocolo — repetir não cura. Ramo próprio ANTES do
           // `dfe_`-skip (que contaria como `skipped` e esconderia o alerta); `isPermanentPollError` desiste na 1ª ocorrência.
-          logger.error('dfe_poll_pending: a SEFAZ recusou a consulta (cStat da própria consulta) — o job para; ação humana', {
+          logger.error('dfe_poll_pending: a consulta não dá veredito e repetir não cura — o job para; ação humana', {
             documentId: doc.id,
             cStat: error.cStat,
             error: message,
@@ -601,7 +831,8 @@ export class FiscalDocumentLifecycleService {
           logger.error('dfe_poll_pending: falha ao consultar documento — alerta', { documentId: doc.id, error: message });
           summary.failed++;
         }
-        const desistencia = await this.registrarFalhaDePoll(scope, doc, message, isPermanentPollError(error), now);
+        const prazo = await this.prazoDaContingencia(scope, doc, error, now);
+        const desistencia = await this.registrarFalhaDePoll(scope, doc, message, isPermanentPollError(error), now, prazo);
         if (desistencia === 'desistiu') {
           summary.gaveUp = (summary.gaveUp ?? 0) + 1;
           (summary.gaveUpIds ??= []).push(doc.id);
@@ -661,6 +892,8 @@ export class FiscalDocumentLifecycleService {
     message: string,
     permanente: boolean,
     now: Date,
+    /** Teto do próximo horário (a hora de a NFC-e sair em contingência); `null` ⇒ só o backoff. */
+    prazo: Date | null = null,
   ): Promise<'desistiu' | 'abandono' | null> {
     const attempts = doc.pollAttempts + 1;
     const lastError = message.slice(0, POLL_LAST_ERROR_MAX);
@@ -685,7 +918,13 @@ export class FiscalDocumentLifecycleService {
       }
       if (desiste) {
         const definitivo = now.getTime() - doc.createdAt.getTime() >= POLL_IDADE_MAX_MS;
-        await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + POLL_BACKOFF_MAX_MS), ...EPISODIO_ENCERRADO });
+        const gravou = await this.repo.updatePollStateWhen(
+          scope,
+          doc.id,
+          { statusIn: POLL_STATUS_ABERTOS },
+          { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + POLL_BACKOFF_MAX_MS), ...EPISODIO_ENCERRADO },
+        );
+        if (!gravou) return null; // a nota foi resolvida no meio da consulta: não há desistência a alertar
         logger.error('dfe_poll_pending: teto de tentativas — alerta devido; o job só para de consultar o documento depois que o webhook entregar (consulta manual segue valendo)', {
           documentId: doc.id,
           attempts,
@@ -696,7 +935,8 @@ export class FiscalDocumentLifecycleService {
         return definitivo ? 'abandono' : 'desistiu';
       }
       const delay = Math.min(POLL_BACKOFF_BASE_MS * 2 ** (attempts - 1), POLL_BACKOFF_MAX_MS);
-      await this.repo.updatePollState(scope, doc.id, { pollAttempts: attempts, pollLastError: lastError, nextPollAt: new Date(now.getTime() + delay), ...EPISODIO_ENCERRADO });
+      const nextPollAt = new Date(Math.min(now.getTime() + delay, prazo?.getTime() ?? Infinity));
+      await this.repo.updatePollStateWhen(scope, doc.id, { statusIn: POLL_STATUS_ABERTOS }, { pollAttempts: attempts, pollLastError: lastError, nextPollAt, ...EPISODIO_ENCERRADO });
       return null;
     } catch (error) {
       logger.error('dfe_poll_pending: não gravou o controle de retentativa — o documento volta no próximo tick', {
@@ -819,11 +1059,11 @@ export class FiscalDocumentLifecycleService {
     return gravados;
   }
 
-  /** Consulta que deu certo zera a contagem, o backoff e a desistência — só escreve se havia algo a limpar. */
-  private async limparFalhaDePoll(scope: AccountingScope, doc: FiscalDocument): Promise<void> {
-    if (!(doc.pollAttempts > 0 || doc.nextPollAt || doc.pollGaveUpAt || doc.pollLastError || doc.pollDeferredSince || doc.pollAlertedAt)) return;
+  /** Consulta que deu certo zera a contagem, o backoff e a desistência, e marca a `proxima` consulta — só escreve se há o que gravar. */
+  private async limparFalhaDePoll(scope: AccountingScope, doc: FiscalDocument, proxima: Date | null = null): Promise<void> {
+    if (!(proxima || doc.pollAttempts > 0 || doc.nextPollAt || doc.pollGaveUpAt || doc.pollLastError || doc.pollDeferredSince || doc.pollAlertedAt)) return;
     try {
-      await this.repo.updatePollState(scope, doc.id, { pollAttempts: 0, nextPollAt: null, pollGaveUpAt: null, pollLastError: null, ...EPISODIO_ENCERRADO });
+      await this.repo.updatePollState(scope, doc.id, { pollAttempts: 0, nextPollAt: proxima, pollGaveUpAt: null, pollLastError: null, ...EPISODIO_ENCERRADO });
     } catch (error) {
       logger.warn('dfe_poll_pending: não limpou o controle de retentativa após a consulta', {
         documentId: doc.id,
@@ -1699,7 +1939,7 @@ export class FiscalDocumentLifecycleService {
           fileName: `${doc.id}.evento-${evento.tipo.slice(1)}.xml`,
           mimeType: 'application/xml',
           buffer: eventoXml,
-        });
+        }, { provaDeCancelamento: true });
         if (evento.tipo === 'e101101' || evento.tipo === 'e105104') {
           await this.repo.transition(scope, doc.id, { status: 'CANCELLED', whenStatusIn: ['CANCELLED'], cancelEventAttachmentId: att.id });
         }
@@ -1889,8 +2129,8 @@ export class FiscalDocumentLifecycleService {
     doc: FiscalDocument,
     result: EmissaoResult,
     manual?: { releitura?: ReleituraJson; serie?: number; insideTx?: (tx: Parameters<Parameters<IFiscalDocumentRepository['runTransaction']>[0]>[0]) => Promise<void> },
-    /** F-ADN-8 a — contagem das consultas "não consta", guardada na tentativa corrente. */
-    naoConsta?: NaoConstaContagem,
+    /** Guardado no resultado da tentativa corrente: a contagem das consultas "não consta" (F-ADN-8 a) ou a chave adotada depois da 539. */
+    extra?: NaoConstaContagem | { chaveAdotada: { attemptNo: number; chave: string } },
   ): Promise<void> {
     if (!isValidResultTransition(doc.status as FiscalDocumentStatus, statusDoResultado(result))) {
       throw new Error(`invalid_transition: ${doc.status} -> ${result.status}`);
@@ -1898,7 +2138,7 @@ export class FiscalDocumentLifecycleService {
     const attemptResult = {
       attemptNo: doc.currentAttemptNo,
       resultStatus: result.status,
-      resultJson: JSON.stringify({ errors: result.errors, valores: result.valores, ...(manual?.releitura ?? {}), ...(naoConsta ?? {}) }),
+      resultJson: JSON.stringify({ errors: result.errors, valores: result.valores, ...(manual?.releitura ?? {}), ...(extra ?? {}) }),
     };
 
     if (result.status === 'PROCESSING') {
@@ -2300,7 +2540,7 @@ export class FiscalDocumentLifecycleService {
           }
           const scope = resolveAccountingScopeInternal({ userId: doc.userId }, doc.unitId);
           // X10a PR-7 (E-8): na NF-e o XML só existe remontando a nota assinada — o contexto vem da unidade do documento.
-          const ctx = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, await this.comTentativas(scope, doc), port, false) : undefined;
+          const ctx = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, await this.comTentativas(scope, doc), port, false, doc.partnerRef) : undefined;
           const partnerRef = doc.partnerRef ?? attemptRef(doc.id, doc.currentAttemptNo);
           const result = ctx ? await port.consultar(partnerRef, ctx) : await port.consultar(partnerRef);
           if (!result.xml) {

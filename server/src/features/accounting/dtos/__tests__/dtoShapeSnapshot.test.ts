@@ -32,6 +32,9 @@
  * `<X>Input`). Este teste reprova se um `.gen.ts` comitado divergir do snapshot ou sobrar órfão;
  * o FE tipa o body por esses arquivos, então o `tsc` do my-app morde o lado de lá.
  *
+ * CONSTANTES GERADAS: o JSON Schema não leva ao FE o valor de um regex que a tela precisa para validar enquanto se
+ * digita. Os de `lib/cnpj.ts` saem daqui como `my-app/types/contracts/lib/cnpj.gen.ts`, pela mesma regra dos tipos.
+ *
  * LIMITES DECLARADOS:
  * - `.refine`/`.superRefine` não aparecem no JSON Schema (o Zod os pula): a LÓGICA de
  *   validação fina é coberta pelos testes por DTO (`InventoryDto.test.ts` etc.); este gate
@@ -41,6 +44,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
+import { CNPJ_REGEX, CPF_OR_CNPJ_REGEX, CPF_REGEX } from '../../../../lib/cnpj';
 
 // D4 — o prettier 3 faz import() no require (index.cjs) e derruba o processo do Jest (G8).
 // Stub resolvido a partir do gerador ANTES do require dele; `import` estático seria içado acima.
@@ -79,6 +83,13 @@ async function render(entry: Record<string, unknown>): Promise<string> {
   }
   return out;
 }
+
+/** Constantes de runtime que o FE importa em vez de espelhar à mão. Caminho relativo a `contracts/`. */
+const CONSTANTES: Record<string, Record<string, RegExp>> = {
+  'lib/cnpj.gen.ts': { CNPJ_REGEX, CPF_REGEX, CPF_OR_CNPJ_REGEX },
+};
+const renderConstantes = (entry: Record<string, RegExp>): string =>
+  BANNER + Object.entries(entry).map(([name, re]) => `export const ${name} = ${String(re)};\n`).join('');
 
 type ShapeMap = Record<string, Record<string, unknown>>;
 
@@ -178,7 +189,10 @@ const genFile = (d: Dominio, f: string) => path.join(d.genDir, f.replace(/\.ts$/
 /** `.gen.ts` esperado do arquivo `f` (que pode ser `paises/<cc>/X.ts`), relativo à pasta do domínio, com `/`. */
 const genRel = (f: string) => f.replace(/\.ts$/, '.gen.ts');
 /** Todo `.gen.ts` esperado em `my-app/types/contracts`, como caminho relativo `<domínio>/[paises/<cc>/]<arquivo>`. */
-const esperadosGlobais = new Set(dominios.flatMap((d) => Object.keys(d.fonte).map((f) => `${d.nome}/${genRel(f)}`)));
+const esperadosGlobais = new Set([
+  ...dominios.flatMap((d) => Object.keys(d.fonte).map((f) => `${d.nome}/${genRel(f)}`)),
+  ...Object.keys(CONSTANTES),
+]);
 /** Só pastas de domínio: um `.gen.ts` solto na raiz de `contracts/` nunca foi gerado por aqui. */
 const genExistentes = (): string[] =>
   fs.existsSync(CONTRACTS_DIR)
@@ -236,6 +250,18 @@ for (const d of dominios) {
     });
   });
 }
+
+describe('contrato da fronteira — constantes geradas', () => {
+  it.each(Object.keys(CONSTANTES))('%s bate com a fonte do servidor', (rel) => {
+    const p = path.join(CONTRACTS_DIR, rel);
+    const esperado = renderConstantes(CONSTANTES[rel]);
+    if (UPDATE) {
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, esperado);
+    }
+    expect(fs.existsSync(p) ? eol(fs.readFileSync(p, 'utf8')) : 'GEN AUSENTE — rode UPDATE_DTO_SNAPSHOT=1').toBe(esperado);
+  });
+});
 
 describe('contrato da fronteira — varredura de todos os domínios', () => {
   it('não há pasta de contrato sem domínio (domínio removido deixa .gen.ts órfão)', () => {

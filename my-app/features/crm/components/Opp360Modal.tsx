@@ -8,8 +8,10 @@ import type { CrmRecord } from '../hooks/useCrmData';
 import type { ProposalCapture } from '../hooks/useOppPipelineBoard';
 import { GradientHeader } from './ui/GradientHeader';
 import { StatusBadge } from './ui/StatusBadge';
+import { SectionCard } from './ui/SectionCard';
 import { ProposalCaptureModal } from './ProposalCaptureModal';
 import { DEFAULT_CURRENCY } from '../lib/constants';
+import { stageAtOffset } from '../lib/stages';
 
 interface Opp360ModalProps {
   isOpen: boolean;
@@ -21,15 +23,6 @@ interface Opp360ModalProps {
   onChanged: () => void | Promise<void>;
 }
 
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-white/5 dark:bg-neutral-900">
-      <h2 className="mb-4 text-[10px] font-black uppercase tracking-widest text-gray-400">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
 /**
  * Opportunity 360 detail rendered as a MODAL (not a route) — mirror of
  * `Lead360Modal`. Shows the opportunity fields and an "Avançar etapa" action that
@@ -38,20 +31,17 @@ function SectionCard({ title, children }: { title: string; children: React.React
  * + closedAt; a `proposal` next stage opens the capture modal first.
  */
 export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, onChanged }: Opp360ModalProps) {
-  const { t } = useTranslation('crm');
+  const { t, i18n } = useTranslation('crm');
+  const locale = i18n?.language || 'pt-BR';
   const [advancing, setAdvancing] = useState(false);
   const [capturingProposal, setCapturingProposal] = useState(false);
 
   const d = opportunity?.data ?? {};
 
-  const nextStage = useMemo(() => {
-    if (!opportunity) return undefined;
-    const ordered = [...stages]
-      .filter((s) => String(s.data?.pipelineId ?? '') === String(d.pipelineId ?? ''))
-      .sort((a, b) => Number(a.data?.order ?? 0) - Number(b.data?.order ?? 0));
-    const currentIdx = ordered.findIndex((s) => s.id === String(d.stageId ?? ''));
-    return currentIdx >= 0 ? ordered[currentIdx + 1] : undefined;
-  }, [opportunity, stages, d.pipelineId, d.stageId]);
+  const nextStage = useMemo(
+    () => (opportunity ? stageAtOffset(stages, d.pipelineId, d.stageId, 1) : undefined),
+    [opportunity, stages, d.pipelineId, d.stageId],
+  );
 
   const currentStageName = useMemo(() => {
     const stage = stages.find((s) => s.id === String(d.stageId ?? ''));
@@ -103,7 +93,7 @@ export function Opp360Modal({ isOpen, onClose, opportunity, stages, ownerNames, 
 
   const fmtAmount =
     d.amount != null
-      ? `${String(d.currency ?? DEFAULT_CURRENCY)} ${Number(d.amount).toLocaleString('pt-BR')}`
+      ? `${String(d.currency ?? DEFAULT_CURRENCY)} ${Number(d.amount).toLocaleString(locale)}`
       : '—';
 
   return (

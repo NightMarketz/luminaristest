@@ -7,6 +7,8 @@ import prisma from '@/lib/prisma';
 import { Role } from '@/features/users/models/User.model';
 
 export interface SeedUserOptions {
+  /** Fixed id, for tests that sign a token with a literal id and need the matching row (sessions without a user row get 401). */
+  id?: string;
   username: string;
   role?: Role;
   email?: string;
@@ -19,6 +21,7 @@ export interface SeedUserOptions {
 export async function seedUser(opts: SeedUserOptions) {
   return prisma.user.create({
     data: {
+      ...(opts.id ? { id: opts.id } : {}),
       username: opts.username,
       email: opts.email ?? `${opts.username}@test.co`,
       name: opts.name ?? opts.username,

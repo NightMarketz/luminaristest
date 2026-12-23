@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PERIODOS_TRIMESTRAIS, RETENTORES } from '../models/taxAssessmentCalc';
-import { LALUR_MESES } from '../models/Lalur.model';
+import { LALUR_MESES } from '../paises/br/models/Lalur.model';
 import { PERIODOS_PIS_COFINS } from '../models/pisCofinsCalc';
 
 /**

@@ -10,13 +10,16 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 interface Deferred<T> {
     promise: Promise<T>;
     resolve: (value: T) => void;
+    reject: (reason: unknown) => void;
 }
 function deferred<T>(): Deferred<T> {
     let resolve!: (value: T) => void;
-    const promise = new Promise<T>((r) => {
-        resolve = r;
+    let reject!: (reason: unknown) => void;
+    const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
     });
-    return { promise, resolve };
+    return { promise, resolve, reject };
 }
 
 const h = vi.hoisted(() => ({
@@ -181,5 +184,100 @@ describe('chat geral: resposta de A depois de ir para B', () => {
         });
         expect(result.current.inst.messages.map((m) => m.content)).toEqual(['crie um registro', 'proponho']);
         expect(result.current.proposal).toMatchObject({ id: 'p1' });
+    });
+});
+
+// Lacuna L-20261216-235829-3507: o histórico não devolve type/proposal; só a resposta do envio os traz.
+describe('chat geral: proposta de A que chega depois de A→B→A', () => {
+    const reply = { answer: 'proponho', type: 'ACTION_PROPOSAL', proposal: { id: 'p1', action: 'CREATE', tableName: 't', tableLabel: 'T', data: {} } };
+    const full = () => [row('a1', 'USER', 'crie um registro', 1000), row('a2', 'ASSISTANT', 'proponho', 2000)];
+
+    async function sendAndGoToB() {
+        h.history = { cA: [], cB: [] };
+        const screen = renderHook(({ id }) => useScreen(id), { initialProps: { id: 'wA' } });
+        const { result } = screen;
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+        act(() => { void result.current.msgs.handleSendMessage('crie um registro'); });
+        await waitFor(() => expect(h.sendMessage).toHaveBeenCalledTimes(1));
+        screen.rerender({ id: 'wB' });
+        await releaseGet('wB', 'cB');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cB'));
+        return screen;
+    }
+    const answer = () => act(async () => { (h.sends[0] as Deferred<unknown>).resolve(reply); });
+
+    async function expectModalOnA(result: Awaited<ReturnType<typeof sendAndGoToB>>['result']) {
+        await waitFor(() => expect(result.current.proposal).toMatchObject({ id: 'p1' }));
+        expect(result.current.inst.chatInstanceId).toBe('cA');
+        expect(result.current.inst.messages.map((m) => m.content)).toEqual(['crie um registro', 'proponho']);
+    }
+
+    it.each([
+        ['sem a resposta', () => [row('a1', 'USER', 'crie um registro', 1000)]],
+        ['com a resposta', full],
+    ])('chega durante a recarga, histórico %s: texto e modal aparecem em A', async (_n, history) => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        h.history.cA = history();
+        screen.rerender({ id: 'wA' });
+        await answer();
+        expect(result.current.proposal).toBeNull();
+        await releaseGet('wA', 'cA');
+        await expectModalOnA(result);
+    });
+
+    it('chega com o histórico já contendo a resposta: o modal abre sem duplicar o texto', async () => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        h.history.cA = full();
+        screen.rerender({ id: 'wA' });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.isInstanceLoading).toBe(false));
+        await answer();
+        await expectModalOnA(result);
+    });
+
+    it('chega com B na tela: nada em B, e o modal abre ao voltar para A', async () => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        await answer();
+        expect(result.current.proposal).toBeNull();
+        expect(result.current.inst.messages).toEqual([]);
+        h.history.cA = full();
+        screen.rerender({ id: 'wA' });
+        await releaseGet('wA', 'cA');
+        await expectModalOnA(result);
+    });
+});
+
+describe('chat geral: falha atrasada de B depois de A→B→A', () => {
+    it('B falha depois que a tela voltou para A: sem erro na tela, A continua ativa e o envio vai para A', async () => {
+        h.history = { cA: [], cB: [] };
+        const { result, rerender } = renderHook(({ id }) => useScreen(id), { initialProps: { id: 'wA' } });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+
+        rerender({ id: 'wB' });
+        await waitFor(() => expect(h.gets.get('wB')).toHaveLength(1));
+        const bRequest = h.gets.get('wB')![0] as Deferred<Instance>;
+
+        rerender({ id: 'wA' });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+
+        await act(async () => {
+            bRequest.reject(new Error('falha tardia de B'));
+        });
+
+        expect(result.current.inst.errorInstance).toBeNull();
+        expect(result.current.inst.chatInstanceId).toBe('cA');
+        expect(result.current.inst.isInstanceLoading).toBe(false);
+
+        act(() => {
+            void result.current.msgs.handleSendMessage('oi de A');
+        });
+        await waitFor(() => expect(h.sendMessage).toHaveBeenCalledTimes(1));
+        expect(h.sendMessage).toHaveBeenLastCalledWith(expect.objectContaining({ chatInstanceId: 'cA' }));
     });
 });

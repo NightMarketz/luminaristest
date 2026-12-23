@@ -8,7 +8,7 @@ import { z } from 'zod';
  * vigência. `RegrasFolha` é o único caminho de número de regra para as calculadoras do F2 (§0.1 do BRIEF): nelas não há
  * literal numérico de regra legal.
  */
-import { exigirLinhaVigente, ParametroLegalAusenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { exigirLinhaVigente, ParametroLegalAusenteError, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { DpLegalTable } from './legalTables';
 import { CATEGORIAS_NUCLEO, CHAVES_IDADE_POR_CATEGORIA, type CategoriaNucleo, type RegrasIdade } from './vinculo';
 import type { MesesFerias } from './ferias';
@@ -45,7 +45,7 @@ export const FOLHA_REGRA_CHAVES_INT = {
 } as const;
 export const FOLHA_REGRA_CHAVES_TEXTO = {
   SEMANA_DSR_INICIO: DIAS_SEMANA,
-  // Item 3 / F-DPF-1: as duas formas do divisor do salário-hora que existem em código.
+  // Item 3: as duas formas do divisor do salário-hora que existem em código.
   SALARIO_HORA_DIVISOR: ['SEMANA_SEIS_DIAS', 'DIAS_DE_TRABALHO_DA_ESCALA'],
   // F-DPF-3 (revisto 06/11): truncar em cada faixa, como o MOS do S-5001 item 2.13, ou a soma exata arredondada no total.
   ARREDONDAMENTO_INSS: ['TRUNCAR_POR_FAIXA', 'MEIO_PARA_CIMA_NO_TOTAL'],
@@ -196,4 +196,9 @@ export function regrasPaternidade(fotografia: readonly LinhaLegal[], dataFato: s
     empresaCidadaDias: i('PATERNIDADE_EMPRESA_CIDADA_DIAS'),
     estabilidadeMeses: i('PATERNIDADE_ESTABILIDADE_MESES'),
   };
+}
+
+/** BE-INCR-DP-F2 item 27 — a tabela, a chave e a data que faltaram, se o erro é de linha legal ausente; senão `null`. */
+export function linhaLegalAusente(e: unknown): { tabela: string; chave: string | null; data: string } | null {
+  return e instanceof SemLinhaVigenteError ? { tabela: e.tabela, chave: e.chave, data: e.data } : null;
 }

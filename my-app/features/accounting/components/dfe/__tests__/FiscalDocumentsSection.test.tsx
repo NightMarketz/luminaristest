@@ -101,6 +101,77 @@ describe('FiscalDocumentsSection', () => {
     expect(within(c).getByText('Emissão automática pelo parceiro.')).toBeInTheDocument();
   });
 
+  describe('L-20261219-131736-f4bc: NF-e/NFC-e rejeitada pela SEFAZ', () => {
+    const rejeitada = (over: Partial<FiscalDocumentView> = {}) =>
+      doc({ kind: 'NFCE', partner: 'sefaz', status: 'REJECTED', errors: [{ code: '781', message: 'Rejeição: Emissor não habilitado' }], ...over });
+    const status = (nfce: Partial<{ enabled: boolean; partner: string; ambiente: 'homologacao' | 'producao' }>) => {
+      const nfse = { enabled: true, partner: 'manual', ambiente: 'producao' as const };
+      const tipo = { enabled: true, partner: 'sefaz', ambiente: 'homologacao' as const };
+      vi.mocked(dfeService.getStatus).mockResolvedValue({ ...nfse, porTipo: { NFSE: nfse, NFE: tipo, NFCE: { ...tipo, ...nfce } } });
+    };
+
+    it.each(['NFE', 'NFCE'] as const)('%s: mostra código, mensagem e Reenviar, sem prometer o mesmo número; reenvia sem abrir a ficha da NFS-e', async (kind) => {
+      status({});
+      vi.mocked(dfeService.reenviar).mockResolvedValue(rejeitada({ kind, status: 'AUTHORIZED', errors: [], currentAttemptNo: 2 }));
+      renderSection([rejeitada({ kind })]);
+      const bloco = await screen.findByTestId('fiscal-doc-rejeitada');
+      expect(bloco).toHaveTextContent('781 — Rejeição: Emissor não habilitado');
+      expect(bloco).not.toHaveTextContent(/número|DPS/i);
+      fireEvent.click(within(bloco).getByRole('button', { name: /Reenviar/ }));
+      await vi.waitFor(() => expect(screen.queryByTestId('fiscal-doc-rejeitada')).not.toBeInTheDocument());
+      expect(dfeService.reenviar).toHaveBeenCalledWith('d1', { unitId: 'u1' });
+      expect(dfeService.ficha).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['emissão desligada', { enabled: false }, /está desligada no servidor/],
+      ['nota de outro ambiente', { ambiente: 'producao' as const }, /é de outro ambiente/],
+    ])('%s: o servidor recusaria o reenvio ⇒ motivo na tela, sem botão', async (_caso, nfce, texto) => {
+      status(nfce);
+      renderSection([rejeitada()]);
+      expect(await screen.findByText(texto)).toBeInTheDocument();
+      expect(within(card()).getByText('781')).toBeInTheDocument();
+      expect(within(card()).queryByRole('button', { name: /Reenviar/ })).not.toBeInTheDocument();
+    });
+
+    it('recusa que só o servidor conhece (número em inutilização) aparece no cartão', async () => {
+      status({});
+      vi.mocked(dfeService.reenviar).mockRejectedValue({ status: 409, code: 'DFE_NUMERO_INUTILIZADO', error: 'reenvio_bloqueado: pedido de inutilização' });
+      vi.mocked(dfeService.get).mockResolvedValue(rejeitada());
+      renderSection([rejeitada()]);
+      fireEvent.click(await screen.findByRole('button', { name: /Reenviar/ }));
+      expect(await screen.findByText('reenvio_bloqueado: pedido de inutilização')).toBeInTheDocument();
+    });
+
+    it('durante o reenvio o botão fica desabilitado: o segundo clique não envia de novo', async () => {
+      status({});
+      let concluir!: (d: FiscalDocumentView) => void;
+      vi.mocked(dfeService.reenviar).mockReturnValue(new Promise((r) => { concluir = r; }));
+      renderSection([rejeitada()]);
+      const botao = await screen.findByRole('button', { name: /Reenviar/ });
+      fireEvent.click(botao);
+      expect(botao).toBeDisabled();
+      fireEvent.click(botao);
+      expect(dfeService.reenviar).toHaveBeenCalledTimes(1);
+      concluir(rejeitada({ currentAttemptNo: 2 }));
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: /Reenviar/ })).toBeEnabled());
+    });
+
+    it('outro ambiente só bloqueia quando o parceiro configurado é o da nota', async () => {
+      status({ partner: 'outro', ambiente: 'producao' });
+      renderSection([rejeitada()]);
+      expect(await screen.findByRole('button', { name: /Reenviar/ })).toBeEnabled();
+      expect(screen.queryByText(/é de outro ambiente/)).not.toBeInTheDocument();
+    });
+
+    it('denegada antiga não oferece reenvio', async () => {
+      status({});
+      renderSection([rejeitada({ status: 'DENIED' })]);
+      await screen.findByTestId('fiscal-doc-d1');
+      expect(within(card()).queryByRole('button', { name: /Reenviar/ })).not.toBeInTheDocument();
+    });
+  });
+
   it('downloads só com id: xmlAttachmentId null ⇒ sem botão; com id baixa nfse-<nNFSe>.xml', async () => {
     renderSection([
       doc({ id: 'semId', status: 'AUTHORIZED' }),
@@ -111,6 +182,12 @@ describe('FiscalDocumentsSection', () => {
     fireEvent.click(within(card('comId')).getByRole('button', { name: /Baixar XML/ }));
     expect(accountingService.downloadDocumentAttachment).toHaveBeenCalledWith('ax', 'u1', 'nfse-77.xml');
     expect(within(card('comId')).queryByRole('button', { name: /Baixar DANFSe/ })).not.toBeInTheDocument();
+  });
+
+  it('podeBaixarXml false ⇒ sem o botão do XML', async () => {
+    renderSection([doc({ id: 'caixa', status: 'AUTHORIZED', ambiente: 'producao', nNFSe: '77', xmlAttachmentId: 'ax', podeBaixarXml: false })]);
+    await screen.findByTestId('fiscal-doc-caixa');
+    expect(within(card('caixa')).queryByRole('button', { name: /Baixar XML/ })).not.toBeInTheDocument();
   });
 
   it('retorno 200 DIVERGENTE → tabela com 1 linha; recarregar → a mesma tabela vinda do GET (view.releitura)', async () => {
@@ -274,6 +351,16 @@ describe('SOT F-18.1 — FiscalDocumentsSection conhece os 9 status do servidor'
     expect(en.dfe.poll.stoppedHint).not.toMatch(promessa);
     expect(pt.dfe.poll.stoppedHint).toContain(pt.dfe.poll.rearm);
     expect(en.dfe.poll.stoppedHint).toContain(en.dfe.poll.rearm);
+  });
+
+  it('o motivo da parada aparece em texto claro, com o código da SEFAZ e sem o código interno', async () => {
+    const lastError = 'dfe_denegada_sem_protocolo:110 — a SEFAZ respondeu (cStat 110: Uso Denegado). O número continua reservado.';
+    renderSection([parado({ poll: { attempts: 1, gaveUpAt: GAVE_UP, lastError, deferredSince: null, alertedAt: null } })]);
+    await screen.findByTestId('fiscal-doc-d1');
+    const aviso = within(card()).getByTestId('fiscal-doc-poll-parado');
+    expect(aviso).toHaveTextContent('esta nota está denegada');
+    expect(aviso).toHaveTextContent('Código da SEFAZ: 110.');
+    expect(card().textContent).not.toContain('dfe_');
   });
 
   it('cf36/3cf5: falha do re-arme mostra a mensagem do servidor e o aviso fica', async () => {

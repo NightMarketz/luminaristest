@@ -8,8 +8,9 @@
  * Gerencia entradas e saídas de estoque com suporte a fornecedores.
  */
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsClient } from '@/lib/hooks/useIsClient';
 import { useTranslation } from 'next-i18next';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
 import { MdSwapHoriz, MdInfo, MdAdd, MdRemove } from 'react-icons/md';
@@ -77,11 +78,7 @@ export function MovementModal({
     const [movementSupplier, setMovementSupplier] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useIsClient();
 
     // Handlers
     const handleQuantityChange = useCallback((value: string) => {
@@ -225,6 +222,7 @@ export function MovementModal({
                             <button
                                 type="button"
                                 onClick={decrementQty}
+                                aria-label={t('common:actions.decrease', 'Diminuir')}
                                 disabled={movementQty <= 0}
                                 className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-red-50 hover:text-red-500 hover:border-red-200 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
                             >
@@ -242,6 +240,7 @@ export function MovementModal({
                             <button
                                 type="button"
                                 onClick={incrementQty}
+                                aria-label={t('common:actions.increase', 'Aumentar')}
                                 className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-emerald-50 hover:text-emerald-500 hover:border-emerald-200 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400 transition-all"
                             >
                                 <MdAdd size={20} />

@@ -178,7 +178,7 @@ export default function InternalServicesView({ tables, isWidgetMode = false }: S
                     ) : (
                         <div className="p-3 bg-white dark:bg-neutral-900 border-t border-gray-100 dark:border-gray-800 text-center shrink-0">
                             <Link href="/dashboard?category=services" className="text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:underline">
-                                Ver todos os serviços ({filteredRecords.length}) &rarr;
+                                {t('servicesViewAll', 'Ver todos os serviços')} ({filteredRecords.length}) &rarr;
                             </Link>
                         </div>
                     )

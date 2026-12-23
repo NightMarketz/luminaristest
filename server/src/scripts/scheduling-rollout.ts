@@ -30,7 +30,7 @@ import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/ti
 import type { IDynamicTableWriteEffects } from '../features/integration/services/IDynamicTableWriteEffects';
 import { getFactory } from '../lib/factory';
 
-function ownerContext(user: { id: string; username: string; email: string; createdAt: Date; updatedAt: Date }): UserContext {
+export function ownerContext(user: { id: string; username: string; email: string; createdAt: Date; updatedAt: Date }): UserContext {
   return {
     id: user.id,
     userId: user.id,
@@ -56,6 +56,17 @@ export interface InstanceRollout {
   migration: WorkScheduleMigrationResult;
 }
 
+/** Alguma instância falhou; as demais seguiram. Leva o resultado das que passaram e o erro de cada uma que não. */
+export class SchedulingRolloutFailedError extends Error {
+  constructor(
+    readonly instances: InstanceRollout[],
+    readonly failures: Array<{ userId: string; error: string }>,
+  ) {
+    super(`scheduling-rollout: ${failures.length} instance(s) failed: ${failures.map((f) => `${f.userId}: ${f.error}`).join('; ')}`);
+    this.name = 'SchedulingRolloutFailedError';
+  }
+}
+
 export async function runSchedulingRollout(now: Date = new Date(), effects?: IDynamicTableWriteEffects): Promise<InstanceRollout[]> {
   const writeEffects = effects ?? getFactory().getDynamicTableWriteEffects();
   // O script chama o efeito uma vez por dono, ao fim; o serviço recebe o efeito sem a estrutura para não disparar em dobro.
@@ -74,9 +85,10 @@ export async function runSchedulingRollout(now: Date = new Date(), effects?: IDy
 
   const owners = await prisma.dynamicTable.findMany({ where: { internalName: 'employees' }, select: { userId: true }, distinct: ['userId'] });
   const out: InstanceRollout[] = [];
-  for (const { userId } of owners) {
+  const failures: Array<{ userId: string; error: string }> = [];
+  const rolloutInstance = async (userId: string): Promise<void> => {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, username: true, email: true, createdAt: true, updatedAt: true } });
-    if (!user) continue;
+    if (!user) return;
     const ctx = ownerContext(user);
     const { installed } = await rollout.ensureInstalled(ctx);
     const patched = await rollout.applySchemaChanges(ctx);
@@ -84,7 +96,15 @@ export async function runSchedulingRollout(now: Date = new Date(), effects?: IDy
     const migrationResult = await migration.migrate(ctx, today);
     await writeEffects.afterStructureWrite(userId);
     out.push({ userId, installed, patched, unitsWithDefaultTimeZone, migration: migrationResult });
+  };
+  for (const { userId } of owners) {
+    try {
+      await rolloutInstance(userId);
+    } catch (e) {
+      failures.push({ userId, error: String(e) });
+    }
   }
+  if (failures.length > 0) throw new SchedulingRolloutFailedError(out, failures);
   return out;
 }
 
@@ -92,6 +112,9 @@ if (require.main === module) {
   runSchedulingRollout()
     .then((rows) => process.stdout.write(`${JSON.stringify({ instances: rows.length, perInstance: rows }, null, 2)}\n`))
     .catch((e) => {
+      if (e instanceof SchedulingRolloutFailedError) {
+        process.stdout.write(`${JSON.stringify({ instances: e.instances.length, perInstance: e.instances, failures: e.failures }, null, 2)}\n`);
+      }
       process.stderr.write(`${String(e)}\n`);
       process.exitCode = 1;
     })

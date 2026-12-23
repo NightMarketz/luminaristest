@@ -30,7 +30,7 @@ import {
  * rotas aqui nascem protegidas; a única pública (webhook, F-DFE-12) é PR-3 e mora em
  * `publicApiRoutes`, nunca aqui.
  *
- * A documentação OpenAPI destes paths vive em `docs.paths.ts` (não escreva jsdoc-openapi aqui).
+ * A documentação OpenAPI destes paths vive em `routes/docs/nfe.paths.ts` (não escreva jsdoc-openapi aqui).
  */
 const router = Router();
 

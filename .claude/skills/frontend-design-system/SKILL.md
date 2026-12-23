@@ -35,16 +35,13 @@ As outras skills de frontend garantem a **estrutura** correta (auth, i18n, hooks
 ```
 my-app/tailwind.config.js                                                         ← tokens (lumi-*, palette)
 my-app/features/crm/components/ui/                                                 ← ⭐ kit on-brand PRIMÁRIO (GradientHeader/ScoreGauge/StatusBadge/BantBars) — extraído, fora de legacy
-my-app/features/dashboard/category-views/leads/components/ManageHeader.tsx        ← header gradiente + KPI tiles (visualmente limpo, 0 zinc — mas módulo legacy: copie só o visual)
-my-app/features/dashboard/category-views/leads/components/KanbanView.tsx           ← score gauge SVG (idem — legacy)
-my-app/features/dashboard/category-views/leads/components/LeadInfoSidebar.tsx      ← barras BANT (idem — legacy)
 ```
 
 ## ⭐ Exemplo de referência canônico (espelhe este arquivo)
 
 **Primário — `my-app/features/crm/components/ui/`**: o kit on-brand extraído e reusável, **fora de módulo legacy** — `GradientHeader` (hero gradiente + blur blobs), `ScoreGauge` (gauge SVG circular), `StatusBadge` (pill `color/10`+`color/20`), `BantBars` (barras de progresso). Espelhe estes para os componentes-assinatura. (Reuse o **kit visual** do CRM; tabela/analytics/layout do CRM, não.)
 
-Os **mesmos padrões** aparecem visualmente limpos (0 zinc, `rounded-2xl`, KPI tiles com label `text-[10px] font-black uppercase tracking-widest`) em `category-views/leads/components/` — `ManageHeader.tsx` (hero), `KanbanView.tsx` (gauge), `LeadInfoSidebar.tsx` (BANT). Mas esse é o **módulo legacy**: leia-os só para ver o padrão em contexto e **copie o visual, NUNCA a estrutura do módulo**. Leia ANTES de estilizar.
+Leia o kit ANTES de estilizar. Para KPI tile, que não tem componente no kit, use o padrão da seção "KPI tile" abaixo.
 
 ## Tokens e superfícies (não use `zinc` cru)
 
@@ -56,7 +53,7 @@ Os **mesmos padrões** aparecem visualmente limpos (0 zinc, `rounded-2xl`, KPI t
 | Card/superfície elevada | `bg-white` / `bg-gray-50/50` | `dark:bg-neutral-900` / `dark:bg-white/[0.03]` |
 | Superfície interna (tile) | `bg-gray-50/50` | `dark:bg-white/[0.03]` |
 | Borda (padrão) | `border-gray-200` / `border-gray-100` | `dark:border-neutral-800` (o token de borda dominante — 27 arquivos) |
-| Borda (flourish de hero) | `border-gray-200` | `dark:border-white/5` (opcional; usado nos heros tipo `ManageHeader`, não obrigatório) |
+| Borda (flourish de hero) | `border-gray-200` | `dark:border-white/5` (opcional; usado nos heros tipo `GradientHeader`, não obrigatório) |
 | Texto primário | `text-gray-900` | `dark:text-white` |
 | Texto muted | `text-gray-500` / `text-gray-400` | `dark:text-gray-400` |
 | Acento primário | `text-blue-600` / `bg-blue-600` | `dark:text-blue-400` |

@@ -30,7 +30,7 @@ import { z } from 'zod';
  *
  * No `@openapi` block here. Note the glob DOES cover this file — swagger-jsdoc reads
  * `src/features/**\/dtos/*.ts` (`routes/docs.ts:30` and `scripts/generate-openapi.js`), so a block
- * would render. It is omitted because `docs.paths.ts` already documents both request bodies as a
+ * would render. It is omitted because `routes/docs/analytics.paths.ts` already documents both request bodies as a
  * generic `{ type: object }` with no `$ref`, so nothing dangles; introducing a component schema and
  * repointing those paths at it is its own change, not part of this fix.
  */

@@ -1,8 +1,16 @@
 # PRE-ADR-VENDA-RECEBIVEL — Venda parcelada, pagamento misto, sinal, estorno, régua e compensação
 
 - **Data:** 2026-10-22
-- **Status:** **Proposed**. Os forks F-VR-0..19 estão todos **PENDENTES**. Nenhum código autorizado sem "executa".
-- **Autorização:** dono, chat, 2026-10-22: *"Autorizo só as de planejamento"*. A frase foi repassada pela sessão
+- **Status:** **Accepted em 2026-12-22.** Os 20 forks estão `RATIFICADO (dono, 22/12/2026)`. Dezoito na opção
+  recomendada (F-VR-0..8, 10, 11 e 13..19), com o ajuste da reconferência quando houve. F-VR-9 e F-VR-12 voltaram ao
+  dono e ele respondeu no mesmo dia, fora da recomendação desta sessão (§10.1). Nenhum código autorizado: falta o
+  BRIEF de cada nó e o `executa`.
+- **Ratificação:** dono, chat, 2026-12-22, questionário: *"Aceitar as recomendações, com reconferência (Recomendado)"*
+  e *"Plano agora, código depois (Recomendado)"*. Registro geral em `D-2026-12-22-LIDER-DE-MERCADO` (#1731); a tabela
+  fork a fork está em [`D-2026-12-22-VENDA-RECEBIVEL-FORKS`](../plano/decisoes/D-2026-12-22-VENDA-RECEBIVEL-FORKS.md).
+  A reconferência leu cada fork contra a `main` em `32984b0c4`: nenhum caiu, 9 se sustentam sem ajuste e 11 com ajuste.
+  F-VR-9 e F-VR-12: dono, questionário, 2026-12-22: *"Reembolso ou crédito (Recomendado)"* e *"E-Mail e Whatsapp"*.
+- **Autorização (do PRE-ADR, em 22/10):** dono, chat, 2026-10-22: *"Autorizo só as de planejamento"*. A frase foi repassada pela sessão
   coordenadora, que abriu quatro sessões de planejamento (esta, fechamento contábil, folha e devolução). Cobre **este
   PRE-ADR**. Não cobre BRIEF, código nem `executa`, e nenhum fork se ratifica aqui.
 - **Passo 1 (a autorização cobre o item?):** cobre. Os seis itens já aparecem como propostos na
@@ -11,8 +19,13 @@
   na seção F2 da [`FILA-ORDEM`](../plano/FILA-ORDEM.md). Nenhum tem nota em `docs/plano/nos/`: pela regra do vault, um
   nó só nasce depois de PRE-ADR ratificado. **Divergência registrada:** a lacuna 5 (sinal) e a lacuna 4 (compensação)
   não têm nó próprio. A proposta põe as duas dentro de `TESOURARIA`, e o F-VR-19 decide onde ficam.
+  **Em 22/12/2026** nasceram as notas [`VENDA-PARCELADA`](../plano/nos/VENDA-PARCELADA.md),
+  [`PAGAMENTO-MISTO`](../plano/nos/PAGAMENTO-MISTO.md) (com o sinal, F-VR-19 a),
+  [`ESTORNO-PAGAMENTO`](../plano/nos/ESTORNO-PAGAMENTO.md) e [`REGUA-COBRANCA`](../plano/nos/REGUA-COBRANCA.md). A
+  compensação (§8, F-VR-15) segue para o PRE-ADR de `TESOURARIA`.
 - **Autor:** `sessao-planejamento` (agente). Os forks são do dono.
-- **Base:** `origin/main` = `672031c5`.
+- **Base:** `origin/main` = `672031c5` (22/10). Reconferido em 22/12/2026 contra `32984b0c4`: os caminhos de arquivo
+  abaixo foram atualizados; número de linha sem a marca "(22/12)" vale para a base de 22/10.
 - **Dossiê legal:** [`pesquisas-legais/venda-recebivel/relatorio.md`](../../pesquisas-legais/venda-recebivel/relatorio.md)
   (D01–D06; citado como [Dnn]).
 
@@ -25,8 +38,15 @@ fronteira** (F-VR-0, decisão arquitetural com emenda ao ADR-INCR-AR). O risco p
 `CollectionCharge` já recebe `CHARGED_BACK`/`REFUNDED` do provedor **sem efeito no razão**, então o caixa mostra
 dinheiro que já voltou ao cliente.
 
-Ordem proposta (§9): **parcelada (com a costura venda → título) → pagamento misto e crédito do cliente → sinal →
-estorno → régua → compensação.**
+Ordem ratificada (§9; Q11 (a) com o estorno antes da régua): **parcelada (com a costura venda → título) → pagamento
+misto, crédito do cliente e sinal → estorno → régua.** A compensação sai deste documento e vai para `TESOURARIA`.
+
+**Mudou desde 22/10 (reconferência de 22/12).** (1) A conta de perda proposta era `4.5`, que os kits já usam para
+"Tributos sobre o Lucro": passa a ser **`4.8 Perdas com Créditos de Clientes`**. (2) A devolução de venda paga (#1680)
+já deixa `1.1.2.01` credor "como crédito do cliente": é um segundo crédito, fora de `2.1.1.02`. O dono decidiu que o
+operador escolhe entre reembolsar e passar o valor para `2.1.1.02` (F-VR-9). (3) O e-mail passou a sair pela caixa do
+cliente por OAuth (`EMAIL-CONECTORES`), no lugar do `EMAIL-TRANSPORT`. O dono decidiu que a régua v1 tem e-mail e
+WhatsApp, este pelo BotAdmin (F-VR-12).
 
 ---
 
@@ -34,24 +54,40 @@ estorno → régua → compensação.**
 
 | # | Fato | Grau | Onde |
 |---|---|---|---|
-| M1 | A venda é linha de DynamicTable (`sales`). Finalizar lança `D 1.1.2.01 / C 3.1(+3.3)` (`sale.finalized`). Pagar lança `D <conta do meio> / C 1.1.2.01` (`sale.settled`). | V | `server/src/features/accounting/sync/mappers/SaleSettledMapper.ts:7-21`, `bridges/SaleSettlementBridge.ts:51-150` |
+| M1 | A venda é linha de DynamicTable (`sales`). Finalizar lança `D 1.1.2.01 / C 3.1(+3.3)` (`sale.finalized`). Pagar lança `D <conta do meio> / C 1.1.2.01` (`sale.settled`). | V | `server/src/features/accounting/domain/mappers/SaleSettledMapper.ts` (débito do cartão em `:41-42`, 22/12), `server/src/features/accounting/services/bridges/SaleSettlementBridge.ts` |
 | M2 | **Um meio por venda:** o mapper lê só `event.paymentMethod` e escolhe uma conta de débito em mapa fechado (`Cash`, `Pix`, `Debit Card`, `Credit Card`, `Package Balance`). O valor liquidado é sempre `totalAmount` inteiro. | V | `SaleSettledMapper.ts:37-43, 70-100`; `SaleSettlementBridge.ts:76-91` |
 | M3 | O preset tem `paymentStatus ∈ {Paid, Pending}`. Não existe "parcial". | V | `presets/fields/select/SelectPresets.ts:48-54` |
 | M4 | O preset de venda tem `paymentTermDays` (um prazo só) e campos `paidAt`/`paidByUserId`/`paymentReference`/`paidWithPackageId`, que só o `RegisterPaymentService` escreve, com `isSystem`. | V | `presets/modules/finance/SalesModule.ts:35, 137-170`; `features/sales/services/RegisterPaymentService.ts:12-29` |
-| M5 | **A venda do salão nunca cria `Receivable`.** `createReceivable` só é chamado pelo controller manual, pelo `CrmReceivableBridge` e pelo seed. | V | `grep createReceivable server/src` → `receivableController.ts:31`, `CrmReceivableBridge.ts:125`, `seedAccountingFixtureCli.ts:386` |
+| M5 | **A venda do salão nunca cria `Receivable`.** `createReceivable` só é chamado pelo controller manual, pelo `CrmReceivableBridge` e pelo seed. | V | `grep createReceivable server/src` → `server/src/controllers/receivableController.ts:31`, `server/src/features/accounting/services/bridges/CrmReceivableBridge.ts:126` (22/12), `server/src/jobs/seedAccountingFixtureCli.ts` |
 | M6 | O ADR-INCR-AR decidiu que o AR formal é **só** para título avulso: lançar AR de venda do salão "a contabilizaria em dobro". Por isso o AR usa uma conta própria, `1.1.2.03 Clientes a Receber`. | V | `docs/adr/ADR-INCR-AR-accounts-receivable.md:42-48`; `fixtures/ChartOfAccountsFixture.ts:210-216` |
-| M7 | `CollectionCharge.receivableId` é obrigatório. **Hoje não há como emitir boleto ou Pix do MP para uma venda do salão.** | V | `server/prisma/schema.prisma:2771-2780` |
-| M8 | O AR formal já aceita **recebimento parcial** (`receivedCents`, `PARTIALLY_RECEIVED`, SUM-CAS), recibo `CANCELLED` com estorno e `kind = DISCOUNT`. | V | `schema.prisma:1217-1278`; `services/ReceivableService.ts:219-267`; `models/BankSettlement.model.ts:70` |
+| M7 | `CollectionCharge.receivableId` é obrigatório. **Hoje não há como emitir boleto ou Pix do MP para uma venda do salão.** | V | `server/prisma/schema.prisma:3309` (22/12) |
+| M8 | O AR formal já aceita **recebimento parcial** (`receivedCents`, `PARTIALLY_RECEIVED`, SUM-CAS), recibo `CANCELLED` com estorno e `kind = DISCOUNT`. | V | `schema.prisma:1370` (model `Receivable`, 22/12); `services/ReceivableService.ts` (`cancelReceipt` em `:496`, 22/12); `models/BankSettlement.model.ts` |
 | M9 | `installment` = 0 arquivos no backend. "parcela" aparece só em AP e no cálculo de tributos. | V | `grep -ril installment server/src server/prisma/schema.prisma` → vazio |
 | M10 | **Chargeback e reembolso já chegam como status**: `CollectionCharge.status` tem `PARTIALLY_REFUNDED`, `CHARGED_BACK` e `REFUNDED`, mapeados do MP. Por decisão PP-D5, nenhuma transição gera lançamento nem mexe no recibo. | V | `models/CollectionCharge.model.ts:13-34, 72-91`; `schema.prisma:2768-2770`; `services/CollectionChargeService.ts:416-445` |
 | M11 | O ADR do F5 deixou anotado: "o F7 não estorna recibo confirmado" (refund/chargeback no relatório de liberação). | V | `docs/adr/ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md:376` |
 | M12 | O único adiantamento de cliente é o pacote pré-pago (`2.1.1.01`, `CustomerPackageBalance` por cliente × pacote, com validade). | V | `schema.prisma:1049-1066`; `ChartOfAccountsFixture.ts:57-58` |
-| M13 | `Counterparty.type ∈ {SUPPLIER, CUSTOMER}`, com unicidade por tipo: o mesmo CNPJ como fornecedor e como cliente são **duas** identidades sem vínculo. | V | `schema.prisma:1384-1402` |
+| M13 | `Counterparty.type ∈ {SUPPLIER, CUSTOMER}`, com unicidade por tipo: o mesmo CNPJ como fornecedor e como cliente são **duas** identidades sem vínculo. | V | `schema.prisma:1537-1560` (22/12; `taxId` opcional, fora da chave) |
 | M14 | As contas de mora já existem: `3.5.1 Juros de Mora Recebidos`, `3.5.2 Multas de Mora Recebidas`, `4.3.3 Descontos Concedidos`. **Não existem** conta de adiantamento genérico de cliente, de recebível em contestação nem de perda com crédito. | V | `ChartOfAccountsFixture.ts:28-135, 254-263` |
 | M15 | A comissão de empregado CLT entra no razão **só pela folha** (F-FOL-6 a, proposto). A comissão de parceiro vai para AP pelo `TESOURARIA`. | I (nota da sessão irmã) | `side-session-notes/.../folha-contabil.md` item 3 |
 | M16 | O motor DynamicTable faz tabela filha por campo `relation`. O precedente é `saleItems.saleId` → `sales`. Também existe o tipo `json`. | V | `dynamicTables/models/DynamicTable.model.ts:28`; `presets/modules/finance/SalesItemsMixed.ts:2, 48-50` |
 | M17 | O modal Nova Venda **sempre** cria a venda `Pending`, com um `paymentMethod` e `paymentTermDays`. O pagamento é registrado depois pelo `SalePaymentModal`, que manda **um** meio. | V | `my-app/.../hooks/sales/useSalesCreateForm.ts:78-79, 271-276`; `components/sales/SaleActionModals.tsx:14-30, 90` |
 | M18 | O mapa de status do MP junta todos os `charged_back/*` em `CHARGED_BACK`. A doc do MP no nível de **transação** distingue `in_process` (disputa aberta), `settled` (devolvido ao comprador: o vendedor perdeu) e `reimbursed` (creditado ao vendedor: ganhou). A página de **order** descreve `reimbursed` ao contrário, então a fonte confiável é a transação. | V | `models/CollectionCharge.model.ts:73, 90-91`; MP `checkout-api-orders/payment-management/status/transaction-status.md` e `.../order-status.md` (lidos em 22/10) |
+
+**Fatos novos da reconferência (22/12/2026, `32984b0c4`, grau V salvo nota).**
+
+| # | Fato | Onde |
+|---|---|---|
+| N1 | Mappers e pontes mudaram de pasta: `accounting/domain/mappers/` e `accounting/services/bridges/`. O Brasil está em `accounting/paises/br/`. | árvore de `server/src/features/accounting` |
+| N2 | A venda `Finalized` e paga já pode ir a `Returned` (#1680, #1692). A devolução lança `D 3.2 / C 1.1.2.01`, que fica credor até o reembolso. O reembolso ficou fora. | `dynamicTables/rules/plugins/SalesPlugin.ts:119-126`; `domain/mappers/SaleReturnedMapper.ts:24`; `docs/accounting/BE-INCR-E1-DEVOLUCAO-PACOTE-brief.md:359-366` |
+| N3 | Leem `sale.settled` (`git grep`, fora de teste): a antecipação e a conferência de IBS/CBS, o amarre do PDV, o recebimento do caixa, o cancelamento da venda e o reconcile. A devolução de venda paga não lê: o `SaleReturnGuard` usa `paymentStatus` e `paymentMethod`. | `repositories/IbsCbsPacoteRepository.ts:11`; `services/IbsCbsAssessmentService.ts:407`; `services/TieOutDiagnosticService.ts:47`; `services/bridges/ReceitaFiscalRecebimentoBridge.ts:68, 101`; `services/bridges/SaleReversalBridge.ts:100`; `server/src/jobs/accountingSyncReconcile.job.ts:653, 904`; `services/bridges/SaleReturnGuard.ts:28-29` |
+| N4 | O recebimento do caixa é único por `(userId, unitId, saleId, origem)`. | `schema.prisma:3590` |
+| N5 | `Receivable` não tem `originRef` nem parcela, e `revenueAccountId` é obrigatório. | `schema.prisma:1370, 1382` |
+| N6 | `cancelReceipt` estorna junto as retenções sofridas (#1661) e recusa cancelar recibo de retenção sozinho. | `services/ReceivableService.ts:496` |
+| N7 | A baixa bancária já separa `JUROS_MORA` e `MULTA_MORA` e os leva a `3.5.1` e `3.5.2`. | `models/BankSettlement.model.ts:61-65, 110-112` |
+| N8 | `4.5` é "Tributos sobre o Lucro" nos kits (folhas `4.5.1` e `4.5.2`); `4.6` é tarifa e `4.7` é custo dos serviços. `4.8` só aparece em fixture de teste. `2.1.1.02` e `1.1.2.04` não aparecem em `server/src`. | `sectorKits/domain/kits/_shared/conteudoFiscalCanonico.ts:79`; `fixtures/ChartOfAccountsFixture.ts:127, 131, 296, 298`; grep de `'4.8'` em `server/src` |
+| N9 | A agenda é gerida pelo BotAdmin, com cópia sincronizada no Luminaris. | `docs/plano/decisoes/D-2026-12-03-BOTADMIN-AGENDA.md:25-34` |
+| N10 | O servidor ainda não envia e-mail. O e-mail sairá pela caixa do cliente por OAuth, e a primeira versão só envia. | `docs/plano/nos/EMAIL-CONECTORES.md:20`; `docs/plano/decisoes/D-2026-12-19-EMAIL-TRES-LIGACOES.md:42-44` |
+| N11 | A tela de cobrança do F5 existe. | `my-app/features/accounting/components/ChargeReceivableModal.tsx` |
 
 **Correções ao pedido.** (1) "Uma venda gera um único título": na verdade gera **nenhum** título no subrazão. O
 "título" é a própria linha da venda contra `1.1.2.01`, sem vencimento por parcela, aging nem cobrança (M5–M7).
@@ -63,11 +99,13 @@ sim, é zero.
 Pelo [ADR-PERSISTENCE-BOUNDARY](ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md) §2.1:
 
 - **Continua em DynamicTable** o que o usuário desenha: a venda, o catálogo de condição de pagamento (F-VR-1) e a
-  agenda (onde nasce o sinal).
+  agenda (onde nasce o sinal). *(22/12: a agenda é gerida pelo BotAdmin, com cópia sincronizada no Luminaris, N9; o
+  sinal aponta para a linha local, F-VR-10.)*
 - **Vai para Prisma** o que exige escrita atômica em várias tabelas com gate na transação: parcela como título,
   pagamento da venda, crédito do cliente, evento de cobrança, compensação e disputa. Todos movem razão e subrazão no
   mesmo fato.
-- **Costura fixa** (§4 do ADR): pós-commit do motor → ponte em `server/src/features/accounting/sync/bridges/` →
+- **Costura fixa** (§4 do ADR): pós-commit do motor → ponte em `server/src/features/accounting/services/bridges/`
+  (mapper em `accounting/domain/mappers/`; caminhos de 22/12) →
   `postEntry(sourceType, sourceId)` idempotente → `reconcile*()`. **Nada dentro de `DynamicTableService`,
   `RuleContext` ou `RulePlugin`** (Contrato §2.1, `[AC-2.1-B1]`, `check:arch` B1). As pontes afetadas são
   `SaleSettlementBridge`/`SaleSettledMapper` (pagamento), `SaleSalesAccountingBridge`/`SaleFinalizedMapper`
@@ -93,7 +131,14 @@ PRE-ADR.
 **Recomendação: (a).** É a única que deixa o MP, a régua e a compensação funcionarem sem duplicar o AR, e mantém a
 regra "um subrazão por conta de controle". O risco de dupla contagem que o ADR-INCR-AR viu desaparece porque o
 `Receivable` de origem venda **não reconhece receita**: quem reconhece é o `sale.finalized`, uma vez só.
-**Status: RATIFICAÇÃO PENDENTE.**
+**Status: RATIFICADO (dono, 22/12/2026) → (a)**, com o ajuste da §10. A emenda datada está no
+[ADR-INCR-AR](ADR-INCR-AR-accounts-receivable.md), seção "Emenda de 2026-12-22".
+
+> **Mecanismo trocado em 22/12/2026 (F-VP-1, dono: "Cada parcela transfere").** A opção (a) acima diz que o
+> `sale.finalized` troca o débito para `1.1.2.03` e que o custo "toca `SaleFinalizedMapper` e a ponte". Em produção a
+> conta desse lançamento vem do binding por unidade, não do mapper. Vale agora: o `sale.finalized` não muda, e cada
+> `Receivable` de origem venda abre com D `1.1.2.03` / C `1.1.2.01`. O resto do F-VR-0 (a) segue. Texto: ADR-INCR-AR,
+> "Emenda 2 de 2026-12-22"; desenho: `docs/accounting/BE-INCR-VENDA-PARCELADA-brief.md` §2.
 
 ---
 
@@ -144,7 +189,7 @@ parcela.
 
 | Fato | Débito | Crédito | sourceType / sourceId |
 |---|---|---|---|
-| Finalização (condição a prazo) | `1.1.2.03 Clientes a Receber` 300,00 | `3.1 Receita de Serviços` 300,00 (ou 3.1/3.3 pelo rateio atual) | `sale.finalized` / saleId *(débito muda de 1.1.2.01 para 1.1.2.03)* |
+| Finalização (condição a prazo) | `1.1.2.03 Clientes a Receber` 300,00 | `3.1 Receita de Serviços` 300,00 (ou 3.1/3.3 pelo rateio atual) | `sale.finalized` / saleId *(débito muda de 1.1.2.01 para 1.1.2.03)* — **trocado pelo F-VP-1:** o débito fica em `1.1.2.01` e cada título lança D `1.1.2.03` / C `1.1.2.01` (`ar.receivable`) |
 | Entrada | `1.1.1.01 Banco` 100,00 | `1.1.2.03` 100,00 | `ar.receipt` / receiptId *(já existe)* |
 | Parcela 2 e 3 | `<conta do meio>` 100,00 | `1.1.2.03` 100,00 | `ar.receipt` / receiptId |
 | Venda à vista | sem mudança: `D 1.1.2.01 / C 3.1` e `D <meio> / C 1.1.2.01` | | `sale.finalized`, `sale.settled` |
@@ -415,9 +460,15 @@ Chargeback de cartão não tem norma legal: vem do contrato com a adquirente e d
 2. **Na abertura** (dinheiro debitado ou bloqueado): reclassifica para `1.1.2.04 Recebíveis em Contestação` (F-VR-16).
 3. **Perdeu:** o recibo é estornado (T5, recibo `CANCELLED`), o título **reabre** (`OPEN`/`PARTIALLY_RECEIVED`) e entra
    na régua (F-VR-17). Ou vai para perda, por decisão do operador.
+   **Erro deste desenho, achado na revisão de 22/12:** estornar o recibo **e** lançar o `payment.dispute.lost` da tabela
+   abaixo credita o banco duas vezes (uma na abertura da disputa, outra no estorno do recibo) e debita `1.1.2.03` duas
+   vezes. O BRIEF de `ESTORNO-PAGAMENTO` escolhe **um** dos dois caminhos; os dois juntos não valem.
 4. **Ganhou ou o MED foi cancelado (art. 41-G):** estorna a reclassificação.
 5. **Reembolso voluntário depois de pago** (cliente insatisfeito): é **devolução de venda**, com lado receita
    (`3.2 Devoluções`). Pertence ao `DEVOLUCAO-VENDA` (Q12, sessão irmã). Aqui fica só o lado dinheiro (F-VR-18).
+   *(22/12: o lado receita já está na `main`, N2. Pelo F-VR-9, o operador escolhe entre reembolsar e deixar o valor
+   como crédito em `2.1.1.02`. Leitura da sessão, a confirmar no BRIEF: o reembolso **da devolução** sai do que ainda está
+   em `1.1.2.01`. Reembolsar depois um crédito que já foi para `2.1.1.02` é outro fato, o `customer.credit.refund` da §5.)*
 6. **Base do DAS no caixa (só fatos de 2026):** devolução e cancelamento deduzem "o valor efetivamente devolvido ao
    adquirente" (Res. CGSN 140 arts. 17 p.ú. e 18 §1º, dossiê `simples-regime-caixa` item 4). A perda definitiva gera um
    recebimento **negativo** no `ReceitaFiscalRecebimento` do mês do débito. Esses dispositivos foram **revogados a
@@ -434,7 +485,7 @@ Chargeback de cartão não tem norma legal: vem do contrato com a adquirente e d
 | …se a adquirente ainda não tinha repassado | `1.1.2.04` 200,00 | `1.1.2.02 Adquirente` 200,00 | idem |
 | Ganhou (dinheiro volta) | `1.1.1.01 Banco` 200,00 | `1.1.2.04` 200,00 | `payment.dispute.won` / disputeId |
 | Perdeu → reabre o título | `1.1.2.03` (ou `1.1.2.01` à vista) 200,00 | `1.1.2.04` 200,00 | `payment.dispute.lost` / disputeId |
-| Perdeu → perda | `4.5 Perdas com Créditos de Clientes` *(nova)* 200,00 | `1.1.2.04` 200,00 | `payment.dispute.writeoff` / disputeId |
+| Perdeu → perda | `4.8 Perdas com Créditos de Clientes` *(nova)* 200,00 | `1.1.2.04` 200,00 | `payment.dispute.writeoff` / disputeId |
 | Tarifa de chargeback | `4.6 Tarifas` | `1.1.1.01 Banco` | pelo F7 / FEE (já existe) |
 | MED: bloqueio cautelar | `1.1.2.04` | `1.1.1.01 Banco` | `payment.dispute.opened` (F-VR-16) |
 | MED: notificação rejeitada ou devolução cancelada (art. 41-G; Manual §20.1.7 e §20.1.9) | `1.1.1.01 Banco` | `1.1.2.04` | `payment.dispute.won` |
@@ -492,8 +543,8 @@ salão sem o F-VR-0 (M5).
 
 1. **`CollectionPolicy`** por unidade: passos `D−3, D+1, D+7, D+15…`, canal e modelo de texto; multa e modo de juros.
 2. **Job diário** (padrão `MpReleaseReportScheduler`, T11 sem fila) percorre os `Receivable` em aberto e grava
-   **`CollectionEvent`** idempotente por (título, versão da política, passo). Envia pelo `EMAIL-TRANSPORT` (Q7).
-   WhatsApp fica como gatilho.
+   **`CollectionEvent`** idempotente por (título, versão da política, passo). O canal de envio é o do F-VR-12 (§10.1): e-mail pelo `EMAIL-CONECTORES` (OAuth) e WhatsApp pelo BotAdmin. Em 22/10 era o `EMAIL-TRANSPORT` (Q7),
+   com o WhatsApp como gatilho; o dono trocou isso em 22/12. Sem canal para o cliente, o passo vira tarefa manual.
 3. **2ª via:** o passo pode emitir nova `CollectionCharge` (boleto ou Pix MP), reusando o F5.
 4. **Mora** calculada na hora do recebimento, não provisionada (F-VR-13). Multa até 2% [D01] art. 52 §1º; juros pela
    taxa legal quando não convencionados [D02] art. 406 §§1º–3º, vinda do `LEGAL-PARAMS`. Prazo pelo art. 132 do CC, com
@@ -520,15 +571,15 @@ perda:
 
 | Fato | Débito | Crédito | sourceType / sourceId |
 |---|---|---|---|
-| Recebe parcela de R$ 100 com 2% de multa e juros de R$ 0,50 | `<meio>` 102,50 | `1.1.2.03` 100,00 · `3.5.2 Multas de Mora Recebidas` 2,00 · `3.5.1 Juros de Mora Recebidos` 0,50 | `ar.receipt` / receiptId *(linhas de mora novas no mesmo lançamento)* |
+| Recebe parcela de R$ 100 com 2% de multa e juros de R$ 0,50 | `<meio>` 102,50 | `1.1.2.03` 100,00 · `3.5.2 Multas de Mora Recebidas` 2,00 · `3.5.1 Juros de Mora Recebidos` 0,50 | `ar.receipt` / receiptId *(linhas de mora no mesmo lançamento do recibo; classe e conta são as que a baixa bancária já usa, F-VR-13)* |
 | Dispensa a mora | sem linha de mora (ou `kind='DISCOUNT'` se abater principal, `4.3.3`) | | já existe (E13) |
-| Baixa por perda | `4.5 Perdas com Créditos de Clientes` *(nova)* | `1.1.2.03` | `ar.writeoff` / receivableId |
+| Baixa por perda | `4.8 Perdas com Créditos de Clientes` *(nova)* | `1.1.2.03` | `ar.writeoff` / receivableId |
 
 **Contrato esboçado.**
 
 ```prisma
 model CollectionPolicy { id; userId; unitId; name String; version Int; active Boolean
-  stepsJson String       // z.array({ offsetDays: int(-30..180), channel: 'EMAIL'|'MANUAL', templateKey: string, reissueCharge: boolean })
+  stepsJson String       // z.array({ offsetDays: int(-30..180), channel: 'EMAIL'|'WHATSAPP'|'MANUAL' /* F-VR-12, 22/12 */, templateKey: string, reissueCharge: boolean })
   lateFeeBps Int         // ≤ 200 para cliente PF (art. 52 §1º; ambiguidade A)
   interestMode String    // LEGAL | FIXED_MONTHLY (FIXED só com taxa no contrato; ambiguidade B)
   interestBpsMonth Int?  // FIXED; teto 2 × taxa legal do mês (Dec. 22.626 art. 1º) para PF
@@ -539,7 +590,7 @@ model CollectionEvent { id; userId; unitId; receivableId; policyId; policyVersio
 // Receipt DTO ganha: lateFeeCents?: int ≥ 0, lateInterestCents?: int ≥ 0 (calculados pelo serviço; o operador só dispensa)
 ```
 
-**Forks:** F-VR-12, F-VR-13, F-VR-14; Q4 e Q7 (§10).
+**Forks:** F-VR-12, F-VR-13 e F-VR-14 (ratificados). Q4 atendida e Q7 superada (§10).
 
 ---
 
@@ -596,7 +647,10 @@ model Netting { id; userId; unitId; linkId; date DateTime; amountCents BigInt; e
 
 ---
 
-## 9. Ordem sugerida das seis lacunas
+## 9. Ordem das seis lacunas
+
+**Ratificada em 22/12/2026** (Q10 (a) e Q11 (a), com o estorno antes da régua). As linhas 1 a 5 viram quatro nós: o
+sinal (linha 3) entra em `PAGAMENTO-MISTO`. A linha 6 vai para o PRE-ADR de `TESOURARIA`.
 
 | # | Lacuna | Por que nesta posição | Depende de |
 |---|---|---|---|
@@ -604,62 +658,101 @@ model Netting { id; userId; unitId; linkId; date DateTime; amountCents BigInt; e
 | 2 | **Pagamento misto**, parcial, troco e crédito do cliente | Troca "um meio por venda" por "um lançamento por pagamento". Estorno e sinal precisam do pagamento individual e do crédito do cliente. | 1 (a prazo vira recibo de parcela) |
 | 3 | **Sinal** | Pequeno: é um movimento `ADVANCE` do crédito criado em 2. | 2 |
 | 4 | **Estorno** (chargeback, MED, reembolso) | É o único item que deixa **número errado** quando o fluxo do MP rodar em produção (M10). Precisa do pagamento individual (2) e do título reabrível (1). Deve estar em `main` antes de o F5 ir para produção (M2 da fila A4). | 1, 2; F5 PR-2/PR-3 (em `main`) |
-| 5 | **Régua de cobrança** | Precisa do título da venda (1), do `EMAIL-TRANSPORT` (Q7), do FE do F5 para a 2ª via (Q4) e da resposta às ambiguidades A/B de mora. | 1; `EMAIL-TRANSPORT`; P-VR-1, P-VR-2 |
+| 5 | **Régua de cobrança** | Precisa do título da venda (1), do canal de envio (F-VR-12, §10.1) e da resposta às ambiguidades A/B de mora. A tela do F5 para a 2ª via já existe (N11). | 1 e 4; `EMAIL-CONECTORES` e `BOTADMIN-SYNC` (F-VR-12); P-VR-1, P-VR-2 |
 | 6 | **Compensação AP × AR** | O caso mais raro no salão (parceiro que deve). Mexe nos dois subrazões. O efeito no Simples pelo caixa é ambíguo (P-VR-3). | 1; P-VR-3 |
 
 **Divergência com a §4b da proposta (Q11):** a onda 1 de lá era `VENDA-PARCELADA → PAGAMENTO-MISTO → TESOURARIA →
 REGUA-COBRANCA → ESTORNO-PAGAMENTO`. Aqui, (i) **o estorno vem antes da régua**, porque é risco de número errado e a
 régua é ganho de produto; (ii) **o sinal sai do `TESOURARIA`** e vira parte do crédito do cliente (F-VR-19), enquanto o
-adiantamento a fornecedor e a compensação ficam no `TESOURARIA`. É proposta: a Q11 continua do dono.
+adiantamento a fornecedor e a compensação ficam no `TESOURARIA`. **Resolvido em 22/12/2026:** o dono respondeu Q11 (a)
+com a troca (i), e o F-VR-19 (a) ratifica a (ii).
 
-**Uma BRIEF por lacuna** (`BE-INCR-*`, só backend; o FE é nó vizinho), na ordem acima. Cada PR com `executa` próprio.
+**Um BRIEF por nó**, na ordem `VENDA-PARCELADA` → `PAGAMENTO-MISTO` → `ESTORNO-PAGAMENTO` → `REGUA-COBRANCA`. Pelo
+padrão da rodada de 22/12, servidor e tela vão no mesmo BRIEF. O código sai em ondas, cada uma com `executa` do dono.
 
 ---
 
-## 10. Forks pendentes de ratificação
+## 10. Forks — decisão do dono em 22/12/2026
 
-Todos com **status: RATIFICAÇÃO PENDENTE**. Responder no chat "F-VR-0 a, F-VR-1 b…".
+Os 20 forks estão **RATIFICADOS**. Dezoito na opção recomendada: a última coluna traz a decisão e o ajuste que a
+reconferência pediu; "sem ajuste" quer dizer que a premissa de 22/10 continua valendo no código de 22/12. F-VR-9 e
+F-VR-12 voltaram ao dono e foram respondidos no mesmo dia (§10.1). F-VR-8, F-VR-10, F-VR-11 e F-VR-18 foram relidos
+com a resposta do F-VR-9.
 
-| ID | Pergunta | Caminhos | Recomendação e por quê |
-|---|---|---|---|
-| **F-VR-0** | A venda a prazo vira título no AR formal? (reabre ADR-INCR-AR §"Fronteira com os recebíveis do salão") | (a) parcela = `Receivable` em `1.1.2.03`, reconhecimento só pelo `sale.finalized` · (b) parcelas em DT sobre `1.1.2.01` · (c) `Receivable` espelho em `1.1.2.01` | **(a)**: único caminho que dá cobrança MP, régua e compensação à venda sem dupla contagem e sem dois subrazões na mesma conta (§2). Exige **emenda datada ao ADR-INCR-AR**. |
-| **F-VR-1** | Quem desenha a condição de pagamento? (mesma pergunta da **Q6** para contratos) | (a) catálogo em DynamicTable + cálculo puro no mundo Prisma · (b) `PaymentTerm` Prisma | **(a)**: o usuário desenha ("entrada + 2×"), a lei não. Pelo ADR-BOUNDARY §2.1, é DT. O que tem invariante (os títulos) já é Prisma. Se a Q6 for respondida (b), esta acompanha. |
-| **F-VR-2** | Onde fica o resíduo de centavos das parcelas? | (a) na última (Odoo L228-L232) · (b) na primeira | **(a)**: parcelas iguais na frente e igual à referência. |
-| **F-VR-3** | Venda parcelada com juros na v1? | (a) só sem juros; com juros vira gatilho · (b) com juros, receita financeira a apropriar | **(a)**: com juros exige informar CET e taxa efetiva anual antes da venda [D01] arts. 52 e 54-B, mais AVP. No salão o parcelado é quase sempre sem juros (**A**). |
-| **F-VR-4** | Cartão de crédito parcelado entra aqui? | (a) não: é recebível de adquirente, vai para `CONC-ADQUIRENTE` · (b) sim | **(a)**: quem deve ao salão é a adquirente, não o cliente. Não há título por cliente. |
-| **F-VR-5** | Onde vivem os pagamentos da venda? | (a) `SalePayment` Prisma, append-only · (b) array JSON na linha DT da venda | **(a)**: lançamento, saldo do pacote ou do crédito e subrazão no mesmo fato pedem escrita atômica com gate (ADR-BOUNDARY §2.1). A venda é imutável depois de `Finalized` (§5.1 de lá). |
-| **F-VR-6** | Chave do lançamento de liquidação | (a) por pagamento (`sale.payment`/`salePaymentId`), legado `sale.settled` intocado · (b) por venda com N pernas | **(a)**: pagamento parcial em dias diferentes cai em datas e períodos diferentes, e o `@@unique(sourceType, sourceId)` já resolve a idempotência por pagamento. |
-| **F-VR-7** | Troco no razão | (a) lança o líquido; entregue e troco ficam na linha para o fechamento de caixa · (b) débito bruto e crédito de troco | **(a)**: o razão não ganha nada com o bruto; a conferência de caixa (`TESOURARIA`) usa a linha. ERPNext usa conta de troco própria, mas só para separar o caixa do PDV. |
-| **F-VR-8** | Pagamento a maior sem troco | (a) vira crédito do cliente, com escolha explícita do operador · (b) recusa | **(a)**: é o caso do Pix com valor errado. Recusar empurra o problema para fora do sistema. |
-| **F-VR-9** | Crédito do cliente × `CustomerPackageBalance` (ponto aberto da proposta §4b.1) | (a) saldo monetário separado, conta `2.1.1.02` · (b) reusar o saldo de pacote com pacote "sentinela" | **(a)**, **sem validade** na v1: o saldo de pacote é por pacote, tem validade e quebra em `3.4` (PACOTE-VALIDADE, decidido com o jurídico em 04/10). O crédito monetário é dinheiro do cliente sem serviço comprado. Fazê-lo expirar esbarra no art. 51 II do CDC (tirar a opção de reembolso), e não achei norma nem precedente que autorize (P-VR-5 c). |
-| **F-VR-10** | Sinal = movimento `ADVANCE` do crédito do cliente? | (a) sim, com `advanceForRef` · (b) documento próprio | **(a)**: mesmo passivo, mesma aplicação (padrão APL do ERPNext). Um instrumento só. |
-| **F-VR-11** | O produto suporta reter o sinal (no-show)? | (a) sim, só com cláusula registrada no agendamento/venda · (b) só devolução | **(a)**, desligado por padrão: CC arts. 418 I e 420 [D02] permitem com contrato. Conta de receita e efeito fiscal = P-VR-4. |
-| **F-VR-12** | Canal da régua na v1 | (a) e-mail (`EMAIL-TRANSPORT`) + tarefa manual · (b) WhatsApp junto | **(a)**: WhatsApp já é gatilho na proposta §4/F2. Depende da **Q7** (BYOK). |
-| **F-VR-13** | Quando reconhecer multa e juros | (a) no recebimento · (b) provisão mensal por competência | **(a)**: no varejo de serviço a mora é muitas vezes perdoada. Provisionar cria receita que vira estorno. *Sob o regime de competência pleno o contador pode preferir (b): P-VR-2.* |
-| **F-VR-14** | Baixa por perda | (a) na régua, com `ar.writeoff` em `4.5` (nova) e, no Lucro Real, gate dos limites do art. 9º §7º da Lei 9.430 · (b) só manual no AR | **(a)**: fecha o ciclo da cobrança, e o histórico da régua é a prova da "cobrança administrativa mantida" que o art. 9º §7º II b exige [D10]. |
-| **F-VR-15** | Compensação: vínculo e disparo | (a) `CounterpartyLink` 1↔1 sugerido por `taxId` + compensação **explícita** (OCA) · (b) automática a cada título (ERPNext common party) | **(a)**: a compensação extingue obrigação (CC 368); automática no salão-parceiro misturaria repasse e dívida sem o operador ver. |
-| **F-VR-16** | Quando lançar chargeback e MED | (a) na abertura (débito ou bloqueio), reclassificando para `1.1.2.04` · (b) só no desfecho | **(a)**: o dinheiro sai ou fica bloqueado na abertura. Vale para o MED (art. 41-D II [D06]; Manual §20.1.4 [D09]) e para o chargeback no MP ("remains on hold", doc do MP). Lançar só no fim é o "caixa mostra dinheiro que voltou" de hoje. |
-| **F-VR-17** | Perdeu a disputa: o que acontece com o título | (a) estorna o recibo (T5) e reabre o título, que volta à régua · (b) cria título novo | **(a)**: o recibo `CANCELLED` + estorno já existe (M8). Título novo duplicaria o histórico do cliente. |
-| **F-VR-18** | Reembolso voluntário depois de pago | (a) lado receita no `DEVOLUCAO-VENDA` (Q12), lado dinheiro aqui · (b) tudo aqui | **(a)**: a sessão irmã de devolução cuida de `3.2`, CMV e pacote. Dividir pelo lado evita dois donos para o mesmo lançamento. |
-| **F-VR-19** | Onde ficam sinal e compensação na régua F | (a) sinal no `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor no `TESOURARIA` · (b) como na proposta (tudo no `TESOURARIA`) · (c) nós próprios | **(a)**: o sinal é o crédito do cliente. A compensação mexe em AP, que é tesouraria. |
-| **Q4** (aberta) | Ordem dos `executa` do bloco R1 | ver proposta §5 | Não decido. A régua (§7) precisa do F5 FE para a 2ª via; se a Q4 for (b) ou (c), a régua anda sem 2ª via. |
-| **Q6** (aberta) | Fronteira de `CONTRATOS-RECORRENTES` e `ORCAMENTO` | ver proposta §5 | Não decido. O F-VR-1 é a mesma pergunta para condição de pagamento e deve seguir a resposta. |
-| Q7, Q10, Q11, Q12 (abertas) | BYOK do e-mail; os 6 nós novos; ordem dos BRIEFs; devolução | ver proposta §5 | Não decido. Este PRE-ADR assume Q10 (a) ou (b) para os IDs `VENDA-PARCELADA`, `PAGAMENTO-MISTO` e `ESTORNO-PAGAMENTO`. |
+| ID | Pergunta | Caminhos | Recomendação e por quê | Decisão e ajuste (22/12/2026) |
+|---|---|---|---|---|
+| **F-VR-0** | A venda a prazo vira título no AR formal? (reabre ADR-INCR-AR §"Fronteira com os recebíveis do salão") | (a) parcela = `Receivable` em `1.1.2.03`, reconhecimento só pelo `sale.finalized` · (b) parcelas em DT sobre `1.1.2.01` · (c) `Receivable` espelho em `1.1.2.01` | **(a)**: único caminho que dá cobrança MP, régua e compensação à venda sem dupla contagem e sem dois subrazões na mesma conta (§2). Exige **emenda datada ao ADR-INCR-AR**. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o BRIEF de `VENDA-PARCELADA` cobre também (i) a devolução de venda a prazo, porque `SaleReturnedMapper.ts:24` credita `1.1.2.01` fixo e a venda paga já pode ser devolvida (N2); (ii) `sale.settled` (ponte, reconcile e `RegisterPaymentService`) não roda em venda a prazo; (iii) o recebimento do caixa de 2026 nasce do `sale.settled` (N3); (iv) `Receivable.revenueAccountId` é obrigatório mesmo com rateio `3.1`/`3.3` (N5). Emenda gravada no ADR-INCR-AR. Grau: verificado. **Mecanismo trocado no mesmo dia pelo F-VP-1** (dono: "Cada parcela transfere"): o `sale.finalized` não muda e cada título transfere o seu valor; ver a nota da §2 e a "Emenda 2 de 2026-12-22". |
+| **F-VR-1** | Quem desenha a condição de pagamento? (mesma pergunta da **Q6** para contratos) | (a) catálogo em DynamicTable + cálculo puro no mundo Prisma · (b) `PaymentTerm` Prisma | **(a)**: o usuário desenha ("entrada + 2×"), a lei não. Pelo ADR-BOUNDARY §2.1, é DT. O que tem invariante (os títulos) já é Prisma. Se a Q6 for respondida (b), esta acompanha. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. A Q6 foi respondida (a) em 22/12. Não há `PaymentTerm` no código, só `paymentTermDays`. Grau: verificado. |
+| **F-VR-2** | Onde fica o resíduo de centavos das parcelas? | (a) na última (Odoo L228-L232) · (b) na primeira | **(a)**: parcelas iguais na frente e igual à referência. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Não há parcela no backend; o arredondamento por linha de venda (#1673) não define rateio de parcela. Grau: verificado. |
+| **F-VR-3** | Venda parcelada com juros na v1? | (a) só sem juros; com juros vira gatilho · (b) com juros, receita financeira a apropriar | **(a)**: com juros exige informar CET e taxa efetiva anual antes da venda [D01] arts. 52 e 54-B, mais AVP. No salão o parcelado é quase sempre sem juros (**A**). | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Grau: inferido — a lei não foi relida em 22/12; vale o dossiê [D01]. |
+| **F-VR-4** | Cartão de crédito parcelado entra aqui? | (a) não: é recebível de adquirente, vai para `CONC-ADQUIRENTE` · (b) sim | **(a)**: quem deve ao salão é a adquirente, não o cliente. Não há título por cliente. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. `CONC-ADQUIRENTE` tem PRE-ADR próprio. Grau: verificado. |
+| **F-VR-5** | Onde vivem os pagamentos da venda? | (a) `SalePayment` Prisma, append-only · (b) array JSON na linha DT da venda | **(a)**: lançamento, saldo do pacote ou do crédito e subrazão no mesmo fato pedem escrita atômica com gate (ADR-BOUNDARY §2.1). A venda é imutável depois de `Finalized` (§5.1 de lá). | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a venda `Finalized` tem campos imutáveis, mas ainda transita para `Cancelled` ou `Returned` (N2); o `SaleReturnGuard` hoje decide por `paymentStatus` e `paymentMethod` da linha da venda (`SaleReturnGuard.ts:28-29`) e passa a ler os `SalePayment`. O recebimento do caixa é único por venda (N4): o pagamento parcial em 2026 exige mudar essa chave. Grau: verificado (chave e transição); inferido (efeito no caixa). |
+| **F-VR-6** | Chave do lançamento de liquidação | (a) por pagamento (`sale.payment`/`salePaymentId`), legado `sale.settled` intocado · (b) por venda com N pernas | **(a)**: pagamento parcial em dias diferentes cai em datas e períodos diferentes, e o `@@unique(sourceType, sourceId)` já resolve a idempotência por pagamento. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: quem lê `sale.settled` passa a ler também `sale.payment` (lista de `git grep "sale\.settled" -- server/src`, 22/12, fora de teste): `IbsCbsPacoteRepository.ts:11` e `IbsCbsAssessmentService.ts:407` (antecipação e conferência de IBS/CBS: sem eles a venda paga por `sale.payment` some das duas), `TieOutDiagnosticService.ts:47` (amarre do PDV), `ReceitaFiscalRecebimentoBridge.ts:68, 101` (recebimento do caixa), `SaleReversalBridge.ts:100` (ramo do cancelamento) e `accountingSyncReconcile.job.ts:653, 904` (estorno no cancelamento e reenvio da liquidação). O `SaleReturnGuard` **não** lê `sale.settled`: decide por `paymentStatus` e `paymentMethod` da venda (`SaleReturnGuard.ts:28-29`) e muda pelo F-VR-5. Quem grava e quem só cita está no nó `PAGAMENTO-MISTO`. A unicidade do lançamento inclui `userId` e `unitId` (`schema.prisma:874`). Grau: verificado. |
+| **F-VR-7** | Troco no razão | (a) lança o líquido; entregue e troco ficam na linha para o fechamento de caixa · (b) débito bruto e crédito de troco | **(a)**: o razão não ganha nada com o bruto; a conferência de caixa (`TESOURARIA`) usa a linha. ERPNext usa conta de troco própria, mas só para separar o caixa do PDV. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Não há troco no código; `TESOURARIA` segue sem código. Grau: verificado. |
+| **F-VR-8** | Pagamento a maior sem troco | (a) vira crédito do cliente, com escolha explícita do operador · (b) recusa | **(a)**: é o caso do Pix com valor errado. Recusar empurra o problema para fora do sistema. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Depende da conta do F-VR-9. Relido com o F-VR-9 (a2): a conta `2.1.1.02` está confirmada; nada muda. Grau: verificado. |
+| **F-VR-9** | Crédito do cliente × `CustomerPackageBalance` (ponto aberto da proposta §4b.1) | (a) saldo monetário separado, conta `2.1.1.02` · (b) reusar o saldo de pacote com pacote "sentinela" | **(a)**, **sem validade** na v1: o saldo de pacote é por pacote, tem validade e quebra em `3.4` (PACOTE-VALIDADE, decidido com o jurídico em 04/10). O crédito monetário é dinheiro do cliente sem serviço comprado. Fazê-lo expirar esbarra no art. 51 II do CDC (tirar a opção de reembolso), e não achei norma nem precedente que autorize (P-VR-5 c). | **RATIFICADO (dono, 22/12/2026) → (a), na forma (a2).** Resposta literal: "Reembolso ou crédito (Recomendado)". O operador escolhe na devolução. Enquanto o reembolso não sai, o valor fica em `1.1.2.01`, como hoje. Se o cliente preferir crédito, o valor vai para `2.1.1.02` e paga outra venda. Sem validade. Contra a recomendação desta sessão, que era (a1). |
+| **F-VR-10** | Sinal = movimento `ADVANCE` do crédito do cliente? | (a) sim, com `advanceForRef` · (b) documento próprio | **(a)**: mesmo passivo, mesma aplicação (padrão APL do ERPNext). Um instrumento só. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o `advanceForRef` de agendamento aponta para a linha local sincronizada do BotAdmin (N9); o dinheiro e o passivo ficam no Luminaris. Grau: inferido (efeito da sincronização sobre a referência). Relido com o F-VR-9 (a2): o sinal e o crédito vindo de devolução ficam no mesmo saldo `2.1.1.02`, em movimentos de tipo diferente. |
+| **F-VR-11** | O produto suporta reter o sinal (no-show)? | (a) sim, só com cláusula registrada no agendamento/venda · (b) só devolução | **(a)**, desligado por padrão: CC arts. 418 I e 420 [D02] permitem com contrato. Conta de receita e efeito fiscal = P-VR-4. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a cláusula fica registrada no Luminaris, no movimento do sinal ou na venda, e não só no agendamento do BotAdmin (N9). Segue desligado por padrão; a conta e o tributo do sinal retido são a P-VR-4. Grau: inferido. Relido com o F-VR-9 (a2): só o movimento de sinal pode ser retido; crédito vindo de devolução nunca (leitura da sessão, inferida: a cláusula é do sinal). |
+| **F-VR-12** | Canal da régua na v1 | (a) e-mail (`EMAIL-TRANSPORT`) + tarefa manual · (b) WhatsApp junto | **(a)**: WhatsApp já é gatilho na proposta §4/F2. Depende da **Q7** (BYOK). | **RATIFICADO (dono, 22/12/2026) → e-mail e WhatsApp.** Resposta escrita pelo dono: "E-Mail e Whatsapp". O e-mail sai pelo `EMAIL-CONECTORES` (OAuth, caixa da empresa) e o WhatsApp pelo BotAdmin, nunca nativo. É a opção (b), com o canal de e-mail trocado. Contra a recomendação, que era (a). |
+| **F-VR-13** | Quando reconhecer multa e juros | (a) no recebimento · (b) provisão mensal por competência | **(a)**: no varejo de serviço a mora é muitas vezes perdoada. Provisionar cria receita que vira estorno. *Sob o regime de competência pleno o contador pode preferir (b): P-VR-2.* | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: as linhas de mora entram no próprio lançamento do recibo (`ar.receipt`, §7). O que se reusa da baixa bancária é a classificação (`JUROS_MORA`, `MULTA_MORA`) e o mapa de contas (N7), em vez de criar tipo novo. Em 2027 a mora recebida compõe a receita bruta do Simples, com alerta (D-6 de `D-2026-10-10-TRIAGEM-CONTADOR-DELEGACAO`). Grau: verificado; não foi confirmado se o F-196-3 do BRIEF SIMPLES-CGSN-196 está ratificado. |
+| **F-VR-14** | Baixa por perda | (a) na régua, com `ar.writeoff` em `4.8` (nova) e, no Lucro Real, gate dos limites do art. 9º §7º da Lei 9.430 · (b) só manual no AR | **(a)**: fecha o ciclo da cobrança, e o histórico da régua é a prova da "cobrança administrativa mantida" que o art. 9º §7º II b exige [D10]. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: a conta nova é **`4.8 Perdas com Créditos de Clientes`**, não `4.5`, que os kits já usam para "Tributos sobre o Lucro"; `4.6` e `4.7` estão ocupadas (N8). O BRIEF de `REGUA-COBRANCA` confere colisão de `4.8` nos kits e nas contas já criadas por tenant antes de fixar o código. Grau: verificado. |
+| **F-VR-15** | Compensação: vínculo e disparo | (a) `CounterpartyLink` 1↔1 sugerido por `taxId` + compensação **explícita** (OCA) · (b) automática a cada título (ERPNext common party) | **(a)**: a compensação extingue obrigação (CC 368); automática no salão-parceiro misturaria repasse e dívida sem o operador ver. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. Vive no PRE-ADR de `TESOURARIA` (F-VR-19 a), que herda esta decisão. Grau: verificado. |
+| **F-VR-16** | Quando lançar chargeback e MED | (a) na abertura (débito ou bloqueio), reclassificando para `1.1.2.04` · (b) só no desfecho | **(a)**: o dinheiro sai ou fica bloqueado na abertura. Vale para o MED (art. 41-D II [D06]; Manual §20.1.4 [D09]) e para o chargeback no MP ("remains on hold", doc do MP). Lançar só no fim é o "caixa mostra dinheiro que voltou" de hoje. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. `charged_back` ainda é só status (`CollectionCharge.model.ts:92-93`); `1.1.2.04` está livre. Grau: verificado. |
+| **F-VR-17** | Perdeu a disputa: o que acontece com o título | (a) estorna o recibo (T5) e reabre o título, que volta à régua · (b) cria título novo | **(a)**: o recibo `CANCELLED` + estorno já existe (M8). Título novo duplicaria o histórico do cliente. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o estorno do recibo leva junto as retenções dele (N6); o título reabre pelo caixa mais o retido. `PaymentDispute` aponta para o recibo de caixa, nunca para o `WITHHOLDING`. Grau: verificado. |
+| **F-VR-18** | Reembolso voluntário depois de pago | (a) lado receita no `DEVOLUCAO-VENDA` (Q12), lado dinheiro aqui · (b) tudo aqui | **(a)**: a sessão irmã de devolução cuida de `3.2`, CMV e pacote. Dividir pelo lado evita dois donos para o mesmo lançamento. | **RATIFICADO (dono, 22/12/2026) → (a).** Ajuste: o lado receita já existe para venda paga sem pacote (#1680, #1692; N2). Aqui o reembolso lança `D 1.1.2.01 / C conta do meio` e zera o saldo credor. Pacote continua em F-E1D-3/4/5. Grau: verificado (o lançamento do reembolso é inferido). Relido com o F-VR-9 (a2): na devolução o operador escolhe. Reembolso: o valor fica em `1.1.2.01` até sair e o lançamento é o descrito aqui. Crédito: o valor passa de `1.1.2.01` para `2.1.1.02` (lançamento inferido: `D 1.1.2.01 / C 2.1.1.02`; o BRIEF de `PAGAMENTO-MISTO` confirma). O lançamento da devolução em si (#1680) não muda. |
+| **F-VR-19** | Onde ficam sinal e compensação na régua F | (a) sinal no `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor no `TESOURARIA` · (b) como na proposta (tudo no `TESOURARIA`) · (c) nós próprios | **(a)**: o sinal é o crédito do cliente. A compensação mexe em AP, que é tesouraria. | **RATIFICADO (dono, 22/12/2026) → (a).** Sem ajuste. O sinal entra no nó `PAGAMENTO-MISTO`; compensação e adiantamento a fornecedor, no PRE-ADR de `TESOURARIA`. Grau: verificado. |
+| **Q4** | Ordem dos `executa` do bloco R1 | ver proposta §5 | A régua (§7) precisava do F5 FE para a 2ª via. | **Atendida:** a tela de cobrança do F5 existe (`ChargeReceivableModal.tsx`, N11). Não achei resposta escrita à Q4; a dependência da régua está satisfeita. |
+| **Q6** | Fronteira de `CONTRATOS-RECORRENTES` e `ORCAMENTO` | ver proposta §5 | O F-VR-1 é a mesma pergunta para condição de pagamento. | **Respondida (a)** pelo dono em 22/12/2026 (`D-2026-12-22-LIDER-DE-MERCADO`, #1731). O F-VR-1 (a) acompanha. |
+| Q7, Q10, Q11, Q12 | BYOK do e-mail; os 6 nós novos; ordem dos BRIEFs; devolução | ver proposta §5 | Este PRE-ADR assumia Q10 (a) ou (b) para os IDs dos nós. | **Q10 (a) e Q11 (a)** respondidas em 22/12/2026, a Q11 com o estorno antes da régua. **Q7 superada:** o e-mail é por OAuth (`D-2026-12-19-EMAIL-TRES-LIGACOES`). **Q12:** fora deste documento; o lado receita da devolução de venda paga já está na `main` (N2). |
+
+### 10.1 Os dois forks que voltaram ao dono (respondidos em 22/12/2026)
+
+As respostas vieram por questionário, na sessão coordenadora. As duas saíram **fora da recomendação desta sessão**.
+
+**F-VR-9 — crédito do cliente.** Nó: `PAGAMENTO-MISTO`.
+
+- Pergunta: o valor de uma venda devolvida pode ser usado como crédito em outra venda, ou só ser reembolsado?
+- Resposta literal do dono: *"Reembolso ou crédito (Recomendado)"*, com o texto da opção: *"O operador escolhe na
+  devolução. Enquanto o reembolso não sai, o valor fica em 1.1.2.01, como hoje. Se o cliente preferir ficar com
+  crédito, o valor vai para 2.1.1.02 e paga outra venda. Sem validade."*
+- O que fica: saldo monetário separado em `2.1.1.02`, sem validade (a). O crédito de devolução é utilizável (a2). O
+  reembolso que ainda não saiu continua em `1.1.2.01`. Nada é automático: quem escolhe é o operador.
+- Referência: no Odoo (`odoo/odoo@4535287`, 20.0) o saldo da nota de crédito fica em aberto e o operador escolhe abater
+  em outra fatura (`js_assign_outstanding_line`) ou reembolsar. Consulta feita pela sessão coordenadora, não por esta;
+  regra de uso em `docs/plano/decisoes/D-2026-12-03-ODOO-REFERENCIA-DE-REGRA.md`.
+- A recomendação desta sessão era (a1), só reembolso na v1. Não foi a escolhida.
+
+**F-VR-12 — canal da régua na v1.** Nó: `REGUA-COBRANCA`.
+
+- Pergunta: por onde a régua avisa o cliente na v1?
+- Resposta escrita pelo dono: *"E-Mail e Whatsapp"*.
+- O que fica: a régua v1 tem os dois canais. O e-mail sai pelo `EMAIL-CONECTORES` (OAuth, caixa da empresa, decisão de
+  19/12). O WhatsApp sai pelo BotAdmin (decisão de 03/12), nunca nativo no Luminaris.
+- Escolhas de rotina, a confirmar no BRIEF: o nó só fecha com os dois canais; o BRIEF corta em fatias para o e-mail
+  não esperar o WhatsApp; a tarefa manual continua como saída quando o cliente não tem canal.
+- **Peça nova:** a sincronização com o BotAdmin não tem porta de envio de mensagem. O PRE-ADR-INTEGRA-BOTADMIN põe
+  "campanhas" e "conciliação de pagamento pelo WhatsApp" fora (§4), e o BRIEF `BE-INCR-BOTADMIN-SYNC` só troca agenda
+  e cadastro (verificado por busca de "mensagem", "whatsapp" e "envio" no nó, no PRE-ADR e no BRIEF; o código do
+  BotAdmin não foi lido). O envio de aviso pelo BotAdmin é contrato novo entre os dois sistemas.
+- A recomendação desta sessão era (a), só e-mail e tarefa manual. Não foi a escolhida.
 
 ---
 
 ## 11. Pendente de validação externa (não entra no checklist até ter artefato)
 
-| # | Ponto | Por que não está decidido | Pergunta exata |
-|---|---|---|---|
-| P-VR-1 | Multa de 2% em parcela **sem juros** (ambiguidade A do dossiê) | O caput do CDC art. 52 fala em "outorga de crédito ou concessão de financiamento". Leitura segura: 2% para todo cliente PF. | Advogado: "Em venda de serviço a consumidor parcelada sem juros, a multa por atraso de parcela pode passar de 2%?" |
-| P-VR-2 | Juros de mora convencionados com PF (ambiguidade B) | A Lei de Usura vale para PJ × PF (Lei 14.905 art. 3º só exclui PJ × PJ e afins): teto = 2 × taxa legal [D05] art. 1º, e a taxa legal muda todo mês (Selic − IPCA). Leitura segura: taxa legal por padrão. | Advogado: "Salão com cliente PF: posso cobrar 1% a.m. de mora fixo, ou fico limitado a 2 × (Selic − IPCA) do mês?" Contador: "Juros e multa por competência ou no recebimento?" |
-| P-VR-3 | Compensação AP × AR no Simples pelo caixa (ambiguidade C) — **só 2026** | Compensar extingue as duas obrigações sem passar dinheiro. Nenhuma norma lida diz se isso é "recebimento" na data. O caixa do Simples acaba em 01/01/2027 (Res. CGSN 190/2026), então a pergunta só vale para compensação feita em 2026. | Contador, só se a compensação for implementada ainda em 2026: "No Simples pelo regime de caixa, o valor compensado entre o que o parceiro me deve e o que eu devo a ele entra na receita do mês da compensação?" |
-| P-VR-4 | Sinal retido em no-show: conta e tributo | Receita de serviço (base de ISS/Simples) ou indenização (arras com função indenizatória, CC 420)? | Contador: "Sinal retido por falta do cliente é receita de serviço ou outra receita? Entra no DAS?" |
-| P-VR-5 | (a) Exceção de 5 dias da antecipação no sinal; (b) crédito do cliente **sem** serviço definido é "pagamento antes do fornecimento"?; (c) validade do crédito monetário | **(a) CBS resolvido:** não regulamentada (Dec. 12.955 art. 11, versão do Planalto de 22/10 [D14]); IBS não lido. **(b) Aberto:** o excedente de um Pix a maior não se refere a fornecimento definido. **(c) Lido em parte:** o CDC anula cláusula que "subtraia ao consumidor a opção de reembolso da quantia já paga" (art. 51 II [D01]), que imponha "desvantagem exagerada" (art. 51 IV) ou que preveja perda total das prestações pagas em compra a prestação (art. 53). **Não achei precedente do STJ** sobre validade de crédito de serviço. O único caso de validade no STJ é de telefonia pré-paga, que é setor regulado pela Anatel, e lá a validade foi **mantida**. A pretensão de ressarcimento por enriquecimento sem causa prescreve em 3 anos (CC art. 206 §3º IV [D02]). | (a) IBS: no dossiê do `IBS-CBS-2027`; (b) contador: "Crédito do cliente gerado por pagamento a maior, sem serviço agendado, sofre antecipação de IBS/CBS?"; (c) ver F-VR-9: crédito monetário **sem validade** na v1. A baixa só acontece por reembolso ou uso, e por isso não há pergunta a fazer. |
-| P-VR-6 | Chargeback ou MED perdido na base do DAS no caixa — **só 2026** | **Lido:** no caixa, devolução e cancelamento deduzem "o valor efetivamente devolvido ao adquirente" (Res. 140 arts. 17 p.ú. e 18 §1º, revogados a partir de 2027). **Aberto:** se chargeback e MED (dinheiro volta sem o serviço ser desfeito) são "devolução" para esse fim. | Contador: "Venda recebida em setembro/2026 com chargeback perdido em novembro/2026: abato o valor da receita de novembro no Simples pelo caixa?" |
-| ~~P-VR-7~~ | ~~Perda com crédito dedutível no Lucro Real~~ | **Resolvido em 22/10:** Lei 9.430 arts. 9º–12 [D10] lidos (limites do §7º, §2º, §6º, art. 10 e art. 12). Entrou na §7 e no F-VR-14. | — |
-| P-VR-8 | Contas novas no plano referencial (`2.1.1.02`, `1.1.2.04`, `4.5`) | Toda conta nova precisa de mapeamento referencial na ECD. Códigos são proposta: o BRIEF confere colisão no `ChartOfAccountsFixture` e no binding. | Contador: validar a natureza e o referencial das três contas. |
+A última coluna é a situação na reconferência de 22/12/2026. Seguem abertas: P-VR-1, P-VR-2, P-VR-4, P-VR-5 (b) e
+P-VR-8.
+
+| # | Ponto | Por que não está decidido | Pergunta exata | Situação em 22/12/2026 |
+|---|---|---|---|---|
+| P-VR-1 | Multa de 2% em parcela **sem juros** (ambiguidade A do dossiê) | O caput do CDC art. 52 fala em "outorga de crédito ou concessão de financiamento". Leitura segura: 2% para todo cliente PF. | Advogado: "Em venda de serviço a consumidor parcelada sem juros, a multa por atraso de parcela pode passar de 2%?" | **Aberta.** O F-CNAB-8 (b) de `D-2026-10-29-CNAB-FORKS` (sem teto no boleto, só aviso) é decisão de produto, não resposta legal; a P-CNAB-5 (i) segue com o advogado. O BRIEF da régua concilia isso com o `lateFeeBps ≤ 200` esboçado na §7. |
+| P-VR-2 | Juros de mora convencionados com PF (ambiguidade B) | A Lei de Usura vale para PJ × PF (Lei 14.905 art. 3º só exclui PJ × PJ e afins): teto = 2 × taxa legal [D05] art. 1º, e a taxa legal muda todo mês (Selic − IPCA). Leitura segura: taxa legal por padrão. | Advogado: "Salão com cliente PF: posso cobrar 1% a.m. de mora fixo, ou fico limitado a 2 × (Selic − IPCA) do mês?" Contador: "Juros e multa por competência ou no recebimento?" | **Aberta.** A D-6 de 10/10 trata a mora na receita bruta do Simples em 2027; não trata o teto nem a competência. |
+| P-VR-3 | Compensação AP × AR no Simples pelo caixa (ambiguidade C) — **só 2026** | Compensar extingue as duas obrigações sem passar dinheiro. Nenhuma norma lida diz se isso é "recebimento" na data. O caixa do Simples acaba em 01/01/2027 (Res. CGSN 190/2026), então a pergunta só vale para compensação feita em 2026. | Contador, só se a compensação for implementada ainda em 2026: "No Simples pelo regime de caixa, o valor compensado entre o que o parceiro me deve e o que eu devo a ele entra na receita do mês da compensação?" | **Sem objeto na prática:** o go-live é em 2027 (`D-2026-10-30-TRIAGEM-CONTADOR`), e a pergunta só vale para 2026. Não há resposta jurídica. Segue com o tema no PRE-ADR de `TESOURARIA`. |
+| P-VR-4 | Sinal retido em no-show: conta e tributo | Receita de serviço (base de ISS/Simples) ou indenização (arras com função indenizatória, CC 420)? | Contador: "Sinal retido por falta do cliente é receita de serviço ou outra receita? Entra no DAS?" | **Aberta.** Sem decisão nem pesquisa. Trava só o passo "reter o sinal" do F-VR-11. |
+| P-VR-5 | (a) Exceção de 5 dias da antecipação no sinal; (b) crédito do cliente **sem** serviço definido é "pagamento antes do fornecimento"?; (c) validade do crédito monetário | **(a) CBS resolvido:** não regulamentada (Dec. 12.955 art. 11, versão do Planalto de 22/10 [D14]); IBS não lido. **(b) Aberto:** o excedente de um Pix a maior não se refere a fornecimento definido. **(c) Lido em parte:** o CDC anula cláusula que "subtraia ao consumidor a opção de reembolso da quantia já paga" (art. 51 II [D01]), que imponha "desvantagem exagerada" (art. 51 IV) ou que preveja perda total das prestações pagas em compra a prestação (art. 53). **Não achei precedente do STJ** sobre validade de crédito de serviço. O único caso de validade no STJ é de telefonia pré-paga, que é setor regulado pela Anatel, e lá a validade foi **mantida**. A pretensão de ressarcimento por enriquecimento sem causa prescreve em 3 anos (CC art. 206 §3º IV [D02]). | (a) IBS: no dossiê do `IBS-CBS-2027`; (b) contador: "Crédito do cliente gerado por pagamento a maior, sem serviço agendado, sofre antecipação de IBS/CBS?"; (c) ver F-VR-9: crédito monetário **sem validade** na v1. A baixa só acontece por reembolso ou uso, e por isso não há pergunta a fazer. | **(a) Lida no acervo local:** a Res. CGIBS 6/2026, art. 11 §5º, exige a antecipação a cada parcela paga e não traz a exceção de 5 dias (`pesquisas-legais/regulamento-ibs-v2-art45/`); não foi conferida alteração posterior nem outro artigo. **(b) Aberta.** **(c) Resolvida no desenho:** sem validade. |
+| P-VR-6 | Chargeback ou MED perdido na base do DAS no caixa — **só 2026** | **Lido:** no caixa, devolução e cancelamento deduzem "o valor efetivamente devolvido ao adquirente" (Res. 140 arts. 17 p.ú. e 18 §1º, revogados a partir de 2027). **Aberto:** se chargeback e MED (dinheiro volta sem o serviço ser desfeito) são "devolução" para esse fim. | Contador: "Venda recebida em setembro/2026 com chargeback perdido em novembro/2026: abato o valor da receita de novembro no Simples pelo caixa?" | **Sem objeto na prática**, pelo mesmo go-live de 2027. |
+| ~~P-VR-7~~ | ~~Perda com crédito dedutível no Lucro Real~~ | **Resolvido em 22/10:** Lei 9.430 arts. 9º–12 [D10] lidos (limites do §7º, §2º, §6º, art. 10 e art. 12). Entrou na §7 e no F-VR-14. | — | Resolvida em 22/10. |
+| P-VR-8 | Contas novas no plano referencial (`2.1.1.02`, `1.1.2.04`, `4.8`) | Toda conta nova precisa de mapeamento referencial na ECD. Códigos são proposta: o BRIEF confere colisão no `ChartOfAccountsFixture` e no binding. | Contador: validar a natureza e o referencial das três contas. | **Aberta.** O código `4.5` colidia com os kits e foi trocado por `4.8` (F-VR-14). |
 
 ## 12. Insumos ausentes
 
@@ -677,7 +770,7 @@ Todos com **status: RATIFICAÇÃO PENDENTE**. Responder no chat "F-VR-0 a, F-VR-
 ## 13. Achados fora de escopo (registrados, não planejados)
 
 - **E-1 — Venda do salão não pode ser cobrada pelo MP hoje (M7).** O FE do F5 (fila B6) só alcança títulos avulsos e do
-  CRM. Isso muda o valor do `executa` do F5 FE para o salão. Vale a pena o dono saber antes da Q4.
+  CRM. Isso muda o valor do `executa` do F5 FE para o salão. Vale a pena o dono saber antes da Q4. *(22/12: a tela do F5 existe, N11; o F-VR-0 (a) ratificado é o que leva a venda do salão até ela.)*
 - **E-2 — Status do `CollectionCharge` sem efeito (M10)** já é dívida de correção hoje, sem esperar este PRE-ADR: um
   título avulso pago por Pix MP e depois estornado continua `RECEIVED`. O mapa também junta `charged_back/in_process`,
   `/settled` e `/reimbursed` (M18), então até o status perde se o vendedor ganhou ou perdeu. Candidato a
@@ -703,7 +796,7 @@ Todos com **status: RATIFICAÇÃO PENDENTE**. Responder no chat "F-VR-0 a, F-VR-
   quebra o reconcile das vendas antigas". Resposta: a troca vale só para venda com condição a prazo, gravada na
   finalização. A venda antiga não tem condição e continua em `1.1.2.01`. Checagem feita (V): o grep de
   `A_RECEBER_CODE`/`1.1.2.01` em `server/src` achou 4 consumidores fora dos mappers de venda. Dois **precisam entrar no
-  BRIEF do item 1**: (i) `SaleReturnedMapper.ts:23` credita `1.1.2.01` fixo, então devolver uma venda a prazo creditaria
+  BRIEF do item 1**: (i) `SaleReturnedMapper.ts:24` (linha de 22/12) credita `1.1.2.01` fixo, então devolver uma venda a prazo creditaria
   a conta errada (o mapper tem de ler a conta do `sale.finalized`); (ii) `TieOutDiagnosticService.ts:27`
   (`POS_RECEIVABLE_CODE = A_RECEBER_CODE`) amarra `1.1.2.01` como recebível do PDV, e a venda a prazo passa a entrar no
   amarre do AR (`1.1.2.03`, L164). Os outros dois não mudam: `FiscalDocumentEmissionService.ts:44` só cobre o pacote,
@@ -735,7 +828,7 @@ na fonte primária antes de entrar aqui:
 
 ## Fontes
 
-- Código: `origin/main` `672031c5` — arquivos e linhas na §0.
+- Código: `origin/main` `672031c5` — arquivos e linhas na §0. Reconferência de 22/12/2026 em `32984b0c4`: fatos N1..N11 da §0 e a última coluna das §10 e §11.
 - Plano: `docs/plano/FILA-ORDEM.md` §F; `docs/plano/PROPOSTA-COMPLEMENTO-FIN-CTB-FIS-2026-10-20.md` §3.1, §4/F2, §4b,
   §5 (Q4, Q6, Q7, Q10–Q12); `docs/adr/ADR-PERSISTENCE-BOUNDARY-user-designed-vs-law-designed.md`;
   `docs/adr/ADR-INCR-AR-accounts-receivable.md:42-48`; `docs/adr/ADR-INCR-PAYMENT-PROVIDER-COLLECTION.md:376`.

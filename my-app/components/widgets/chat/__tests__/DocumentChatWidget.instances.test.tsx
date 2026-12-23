@@ -17,18 +17,18 @@ vi.mock('@/lib/services/chat.service', () => ({
 }));
 const setCookie = vi.fn();
 vi.mock('cookies-next', () => ({ setCookie: (...a: unknown[]) => setCookie(...a), getCookie: vi.fn(), deleteCookie: vi.fn() }));
-vi.mock('../hooks/useChatInstance', () => {
+vi.mock('../hooks/useDocumentChatInstance', () => {
   // `messages` estável entre renders, como o estado do hook real (o widget compara a lista por identidade).
   const messages: unknown[] = [];
   return {
-    useChatInstance: () => ({
+    useDocumentChatInstance: () => ({
       chatInstanceId: 'ci_1', chatTitle: 'Conversa', messages, setMessages: vi.fn(), isInstanceLoading: false,
       errorInstance: null, isDuplicateInstance: false, initializeChat: vi.fn(), resetChat: vi.fn(),
     }),
   };
 });
-vi.mock('../hooks/useChatMessages', () => ({
-  useChatMessages: () => ({ handleSendMessage: vi.fn(), isSendingMessage: false, sendMessageError: null, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
+vi.mock('../hooks/useDocumentChatMessages', () => ({
+  useDocumentChatMessages: () => ({ handleSendMessage: vi.fn(), isSendingMessage: false, sendMessageError: null, clearSendMessageError: vi.fn(), messagesEndRef: { current: null } }),
 }));
 vi.mock('../components/DocumentSelector', () => ({ DocumentSelector: () => null }));
 

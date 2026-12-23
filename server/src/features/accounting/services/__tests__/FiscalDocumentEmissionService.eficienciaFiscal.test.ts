@@ -54,12 +54,12 @@ function makeService(guardViolations: Array<{ code: string; severity: string; le
     repo as never,
     { findByCode: jest.fn(async (_s: unknown, code: string) => ({ id: `acc-${code}`, code })) } as never,
     { findBySource: jest.fn().mockResolvedValue({ id: 'entry-1', postings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: credit31 }] }) } as never,
-    { get: jest.fn().mockResolvedValue(perfil) } as never,
-    { get: jest.fn(async (_s: unknown, ref: string) => ({ cTribNac: ref === 'srv-B' ? '060201' : '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null })) } as never,
-    { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true } as never,
+    { resolveForEmission: jest.fn().mockResolvedValue(perfil) } as never,
+    { resolveForEmission: jest.fn(async (_s: unknown, ref: string) => ({ cTribNac: ref === 'srv-B' ? '060201' : '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null })) } as never,
+    { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true } as never,
     { append: jest.fn() } as never,
     legalParamsSemente,
-    { list: jest.fn().mockResolvedValue([]) } as never, // productFiscalProfileService (X10a) — fora da NFS-e
+    { resolveForEmission: jest.fn().mockResolvedValue([]) } as never, // productFiscalProfileService (X10a) — fora da NFS-e
     guard,
   );
   return { service, guard };

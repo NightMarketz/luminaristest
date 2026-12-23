@@ -20,8 +20,8 @@ export class UserRepository implements IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  public async createUser(data: Prisma.UserCreateInput) {
-    return prisma.user.create({
+  public async createUser(data: Prisma.UserCreateInput, tx: Prisma.TransactionClient = prisma) {
+    return tx.user.create({
       data,
     });
   }
@@ -116,6 +116,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -146,6 +147,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // read with the password, so a token never carries a version newer than the password it checked
       }
     });
 
@@ -177,6 +179,7 @@ export class UserRepository implements IUserRepository {
         currency: true,
         createdAt: true,
         updatedAt: true,
+        tokenVersion: true, // the version this very write produced (see UserService.updateUserForSession)
       },
     });
 
@@ -192,9 +195,13 @@ export class UserRepository implements IUserRepository {
    * @returns The deleted user
    */
   public async deleteUser(id: string) {
-    return prisma.user.delete({
-      where: { id },
-    });
+    // Papéis e convites do tenant não têm FK para `users`: saem na mesma transação do dono.
+    const [, , user] = await prisma.$transaction([
+      prisma.tenantInvite.deleteMany({ where: { tenantUserId: id } }),
+      prisma.tenantRole.deleteMany({ where: { tenantUserId: id } }),
+      prisma.user.delete({ where: { id } }),
+    ]);
+    return user;
   }
 
   public async getAttachmentStorageKeys(id: string): Promise<string[]> {
@@ -214,6 +221,15 @@ export class UserRepository implements IUserRepository {
       prisma.accountingPolicyVersion.count({ where: { userId: id } }),
     ]);
     return reviews + assignments + policyVersions > 0;
+  }
+
+  /** Vínculos de funcionário do usuário: como funcionário e como dono do tenant (USUARIOS-DO-TENANT item 14). */
+  public async getTenantMembershipLinks(id: string): Promise<{ asMember: boolean; asTenant: boolean }> {
+    const [asMember, asTenant] = await Promise.all([
+      prisma.tenantMembership.count({ where: { memberUserId: id } }),
+      prisma.tenantMembership.count({ where: { tenantUserId: id } }),
+    ]);
+    return { asMember: asMember > 0, asTenant: asTenant > 0 };
   }
 
   /** Current token version, or null when the user does not exist (§3.4 #3). */

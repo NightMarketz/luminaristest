@@ -15,7 +15,8 @@
  * Segue exatamente o mesmo padrão de ServicesTable / ProductsTable.
  */
 
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useCallback } from 'react';
+import { usePortalTarget } from '../../../../../lib/hooks/usePortalTarget';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'next-i18next';
 import { MdArrowUpward, MdArrowDownward, MdUnfoldMore } from 'react-icons/md';
@@ -125,7 +126,7 @@ export function GenericTable({
         // Always add actions last
         cols.push({
             id: 'actions',
-            label: String(t('actions', 'Actions')),
+            label: String(t('actionsColumn', 'Actions')),
             type: 'actions',
             defaultVisible: !isWidgetMode,
             defaultWidth: 90,
@@ -171,10 +172,7 @@ export function GenericTable({
     }, [recordToDelete, onDeleteConfirm, t]);
 
     // ── Portal ────────────────────────────────────────────────
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        setPortalRoot(document.getElementById('generic-table-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('generic-table-actions-portal');
 
     return (
         <div className="flex flex-col gap-2 h-full">

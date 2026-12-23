@@ -13,7 +13,8 @@ const COLOR_BY_STATUS: Record<string, string> = {
     Cancelled: '#ef4444',  // lumi-danger
 };
 
-export function usePlanningData(tables: IDynamicTable[], activeTableId: string) {
+/** `untitledLabel` só aparece na tela (evento sem nome); o dado salvo e enviado à API não muda. */
+export function usePlanningData(tables: IDynamicTable[], activeTableId: string, untitledLabel = '(Sem título)') {
     // Memoized active table — avoids re-run on every render
     const activeTable = useMemo(
         () => tables.find(t => t.id === activeTableId),
@@ -64,7 +65,7 @@ export function usePlanningData(tables: IDynamicTable[], activeTableId: string) 
                 }
 
                 // Build title with relation-resolved labels
-                let title = String(d.name || '(Sem título)');
+                let title = String(d.name || untitledLabel);
                 const svcId = String(d.serviceId || '');
                 const svc = svcId ? (relationLookups['serviceId']?.get(svcId) || svcId) : '';
                 let customerName = '';
@@ -77,7 +78,7 @@ export function usePlanningData(tables: IDynamicTable[], activeTableId: string) 
                 return { id: String(record.id), title, start: start || undefined, end: end || undefined, allDay, backgroundColor: bgColor };
             })
             .filter(ev => ev.start);
-    }, [records, tableData, relationLookups]);
+    }, [records, tableData, relationLookups, untitledLabel]);
 
     // Delete delegated to hook — view stays HTTP-free
     const deleteRecord = useCallback(async (record: { id: string }) => {

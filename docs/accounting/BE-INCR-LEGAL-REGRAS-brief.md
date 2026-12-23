@@ -62,7 +62,7 @@ que serve de ponto de partida. Até lá, nenhuma variante interpreta regra publi
 | Caso | Onde está | Como é hoje | O que falta |
 |---|---|---|---|
 | **Janela do RBT12** (LC 123 art. 18 §1º × LC 214 art. 517) | `accounting/models/simplesCalc.ts:182-204` (`Janela`, `janelaRbt12` em `:200`), chamada em `:224` e em `SimplesApuracaoService.ts:531`; teste `__tests__/marcoLegalVirada.test.ts:49-63` | As duas formas num `if` da mesma função; a **data** já é a linha `MARCO_LEGAL/INICIO_LC214_RBT12` (o literal `INICIO_LC214 = '2027-01'` citado na lacuna `L-20261114-214052-b25f` não existe mais); a saída tem a etiqueta `regra` | As duas formas como funções separadas, o ajudante e a proveniência com o id da linha do marco (PR-1). Fecha a `b25f` |
-| **Divisor do salário-hora depois da EC 141** | `dp/models/folha/salario.ts:20-29` (`divisorHoras`); linha `FOLHA_REGRA/SALARIO_HORA_DIVISOR`, `DIAS_DE_TRABALHO_DA_ESCALA` desde 2026-12-16 (F-DPF-1, dono, 06/11) | Padrão FORMA: já tem data (vigência da linha) e prova (`fonteLp`). O piso proporcional (`variaveis.ts:113-128`, EC 141 art. 2º) é **número** (`JORNADA_LIMITE_SEMANAL_MIN`), não forma | Só a proveniência no formato comum, se F-VIG-4 (a) (PR-2) |
+| **Divisor do salário-hora depois da EC 141** | `dp/models/folha/salario.ts:20-29` (`divisorHoras`); linha `FOLHA_REGRA/SALARIO_HORA_DIVISOR`, `SEMANA_SEIS_DIAS` desde 2026-12-16 (D-2026-12-19-DP-DIVISOR-SEIS-DIAS) | Padrão FORMA: já tem data (vigência da linha) e prova (`fonteLp`). O piso proporcional (`variaveis.ts:113-128`, EC 141 art. 2º) é **número** (`JORNADA_LIMITE_SEMANAL_MIN`), não forma | Só a proveniência no formato comum, se F-VIG-4 (a) (PR-2) |
 | **Licença e salário-paternidade** (Lei 15.371/2026, vigência 01/01/2027) | **Nenhum código**: `grep -i paternidade server/src` só acha fixtures da ECF. Planejado no F3 do [[PES-4]] ([[D-2026-11-14-DP-ESCOPO-LACUNAS-2]], G1), sem BRIEF | Os 10/15/20 dias são **número** (`LegalParameter` por vigência). A parte de **forma** (*inferido* do registro G1: Lei 8.213 arts. 73-A a 73-H, Lei 8.212 art. 28 §9º a, CLT 473) é quem paga e como entra na base | Nasce no F3 já com o ajudante (VG-11). Conteúdo legal fica para o BRIEF do F3 (§7) |
 
 **Quarto caso possível, não lido:** a Res. CGSN 196 muda quem recebe o excesso do ISS (observação no
@@ -157,9 +157,9 @@ puras; nomes do centro em inglês (ADR-PAIS-NA-BORDA R1; `porVigencia` é o nome
 6. **Dado** uma fotografia antiga (marco 2027-01-01) e uma nova (marco 2028-01-01), **quando** a competência 2027-03 é
    reexecutada com cada uma, **então** a antiga devolve `LC214-art517` e a nova `LC123-art18-§1`, e a mesma chamada
    repetida devolve saída igual em profundidade — *Verificação:* `*.test.ts` (unit)
-7. **Dado** a linha `SALARIO_HORA_DIVISOR = DIAS_DE_TRABALHO_DA_ESCALA` e as escalas dos goldens do F2, **quando**
+7. **Dado** a linha `SALARIO_HORA_DIVISOR = SEMANA_SEIS_DIAS` e as escalas dos goldens do F2, **quando**
    `divisorHoras` roda pelo `pickByName` (PR-2), **então** a fração é igual à de antes em 100% dos
-   goldens e a prova traz `variant = 'DIAS_DE_TRABALHO_DA_ESCALA'` com o id da linha — *Verificação:* `*.test.ts` (unit)
+   goldens e a prova traz `variant = 'SEMANA_SEIS_DIAS'` com o id da linha — *Verificação:* `*.test.ts` (unit)
 
 - [ ] O arquivo `datedRule.ts` não importa nada fora de `features/legalParameters/models/` (nem `paises/`, nem
   `features/accounting`) — *Verificação:* `npm run check:arch` sem violação nova + leitura no PR

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useStableT } from '../../../../lib/hooks/useStableT';
+import { useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
 import { fetchRelatedTableData, formatRelatedDisplayValue } from '../shared/relation-utils.client';
 import type { IDynamicTableData } from '../shared/dynamic-tables.client';
 
@@ -13,7 +14,10 @@ interface RelationSelectorProps {
   className?: string;
   disabled?: boolean;
   multiple?: boolean;
-  /** Esconde registros da lista (ex.: pacote inativo). Precisa de referência estável — refaz a carga ao mudar. */
+  /**
+   * Esconde registros da lista (ex.: pacote inativo); o que já estava escolhido continua visível.
+   * Precisa de referência estável — refaz a carga ao mudar.
+   */
   filterRecord?: (record: IDynamicTableData) => boolean;
 }
 
@@ -33,7 +37,7 @@ function RelationSelector({
 }: RelationSelectorProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [options, setOptions] = useState<{ value: string; label: string }[]>([]);
+  const [options, setOptions] = useState<{ value: string; label: string; hidden: boolean }[]>([]);
   const [search, setSearch] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   // `t` para renderizar, `tRef.current` dentro do fetch — ver `lib/hooks/useStableT`.
@@ -43,31 +47,39 @@ function RelationSelector({
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 0 });
 
   const filteredOptions = useMemo(() => {
-    if (!search.trim()) return options;
+    const visible = options.filter(opt => !opt.hidden || [value].flat().includes(opt.value));
+    if (!search.trim()) return visible;
     const term = search.toLowerCase();
-    return options.filter(opt => opt.label.toLowerCase().includes(term));
-  }, [options, search]);
+    return visible.filter(opt => opt.label.toLowerCase().includes(term));
+  }, [options, search, value]);
 
   // Cadeia de promises (não `async`): o estado só é gravado depois da resposta, nunca direto do efeito.
+  // Só a carga mais nova grava estado: resposta atrasada da tabela anterior daria opções da tabela errada.
+  const beginLoad = useLatestRequest();
   const loadRelatedData = useCallback((): Promise<void> => {
+    const isCurrent = beginLoad();
     return fetchRelatedTableData(targetTable)
       .then((relatedData) => {
+        if (!isCurrent()) return;
         if (!relatedData) {
           setError(tRef.current('common:errorLoading', 'Failed to load data.'));
           return;
         }
-        setOptions((filterRecord ? relatedData.filter(filterRecord) : relatedData).map(record => ({
+        setOptions(relatedData.map(record => ({
           value: record.id,
-          label: formatRelatedDisplayValue(record)
+          label: formatRelatedDisplayValue(record),
+          hidden: filterRecord ? !filterRecord(record) : false
         })));
       })
       .catch(() => {
+        if (!isCurrent()) return;
         setError(tRef.current('common:errorLoading', 'Failed to load data.'));
       })
       .finally(() => {
+        if (!isCurrent()) return;
         setIsLoading(false);
       });
-  }, [targetTable, tRef, filterRecord]);
+  }, [targetTable, tRef, filterRecord, beginLoad]);
 
   // Nova carga (alvo ou filtro mudou): volta a "carregando" e limpa o erro no render, como o efeito antigo fazia.
   const [seenLoad, setSeenLoad] = useState({ targetTable, filterRecord });

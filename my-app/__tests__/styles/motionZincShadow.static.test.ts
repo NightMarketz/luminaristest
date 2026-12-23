@@ -19,6 +19,7 @@ describe('movimento, zinc e classe dinâmica', () => {
     'components/widgets/chat/components/ChatMessageInput.tsx',
     'components/widgets/chat/components/ChatMessageList.tsx',
     'components/widgets/chat/components/DocumentChatWidget.tsx',
+    'components/widgets/generic-chat/components/CommandConfirmationModal.tsx',
     'components/widgets/generic-chat/components/GenericChatWidget.tsx',
     'features/dashboard/category-views/finance/components/analytics/charts/SpeedometerChart.tsx',
   ])('%s usa neutral-*, não zinc-*', (f) => {

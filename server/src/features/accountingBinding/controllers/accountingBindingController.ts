@@ -19,7 +19,7 @@ import {
 /**
  * A Prensa (BE-INCR-BINDING-PRESS, Fase P1) — handlers das 3 rotas do módulo (Corpo C, item 15
  * do BRIEF, metade "SEM registro" — a fiação em `lib/factory.ts` + o registro em
- * `routes/accounting-binding.ts`/`docs.paths.ts` é da Fase B, F-BP-1(b)):
+ * `routes/accounting-binding.ts`/`routes/docs/accounting-binding.paths.ts` é da Fase B, F-BP-1(b)):
  *
  *   POST /accounting-binding/compile   → compila e persiste (auto-ativa OU Draft, F-BP-2b)
  *   POST /accounting-binding/validate  → roda o validador SEM persistir

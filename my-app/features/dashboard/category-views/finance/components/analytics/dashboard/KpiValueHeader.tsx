@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { formatKpiDisplayValue, getTrend, getPreviousPeriodLabel } from './kpiUtils';
+import { useTranslation } from 'next-i18next';
 import { useFormatCurrency } from '@/lib/context/CurrencyContext';
 
 // =============================================================================
@@ -45,13 +46,15 @@ export default function KpiValueHeader({
     name,
     datePreset,
 }: KpiValueHeaderProps) {
+    const { t, i18n } = useTranslation('finance_view');
+    const locale = i18n?.language || 'pt-BR';
     const formatCurrencyFn = useFormatCurrency();
     const trend = getTrend(value, previousValue, higherIsBetter);
 
     return (
         <div className="bg-white dark:bg-neutral-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 shadow-sm text-center">
             <p className="text-[10px] text-gray-400 uppercase tracking-wider mb-1 font-bold">
-                Valor Atual
+                {t('analytics.kpi_info.current_value', 'Valor Atual')}
             </p>
 
             <p className={`text-3xl font-bold tracking-tight ${
@@ -59,7 +62,7 @@ export default function KpiValueHeader({
                     ? 'text-amber-600 dark:text-amber-400'
                     : 'text-gray-900 dark:text-white'
             }`}>
-                {formatKpiDisplayValue(value, format, currency, formatCurrencyFn)}
+                {formatKpiDisplayValue(value, format, currency, formatCurrencyFn, locale)}
             </p>
 
             {/* Trend Badge */}
@@ -69,7 +72,7 @@ export default function KpiValueHeader({
                         {trend.formatted}
                     </span>
                     <span className="text-gray-400 dark:text-gray-500 font-normal">
-                        vs {getPreviousPeriodLabel(datePreset)}
+                        vs {getPreviousPeriodLabel(datePreset, (k, d) => t(k, d))}
                     </span>
                 </div>
             )}
@@ -77,9 +80,9 @@ export default function KpiValueHeader({
             {/* Previous Period Value */}
             {previousValue != null && previousValue > 0 && (
                 <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1.5">
-                    Período anterior:{' '}
+                    {t('analytics.kpi_info.previous_period', 'Período anterior:')}{' '}
                     <span className="font-semibold text-gray-500 dark:text-gray-400">
-                        {formatKpiDisplayValue(previousValue, format, currency, formatCurrencyFn)}
+                        {formatKpiDisplayValue(previousValue, format, currency, formatCurrencyFn, locale)}
                     </span>
                 </p>
             )}

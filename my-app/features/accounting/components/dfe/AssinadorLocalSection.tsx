@@ -6,6 +6,7 @@ import { formatDateTimeBR } from '../../../dashboard/category-views/finance/util
 import { formatDate } from '../../lib/formatDate';
 import { resolveError } from '../../lib/resolveError';
 import { useAccountingT } from '../../lib/useAccountingT';
+import { useLatestRef } from '../../../../lib/hooks/useLatestRef';
 import { assinadorEstado, type AssinadorAviso } from '../../lib/assinadorEstado';
 import { CopyButton } from '../CopyButton';
 import { btn, dangerBtn, errorBox, primaryBtn, warnBox } from './dfeUi';
@@ -65,39 +66,52 @@ export function AssinadorLocalSection({ unitId }: AssinadorLocalSectionProps) {
   const reqRef = useRef(0);
   // O pareamento que existia quando o modal do código abriu: outro id ou outro `pareadoEm` na releitura = pareamento
   // visto pela tela (FA-8). O mesmo dispositivo pareando de novo mantém o id e só renova `pareadoEm`.
-  const antesDoCodigoRef = useRef<{ dispositivoId: string; pareadoEm: string } | null>(null);
+  const [antesDoCodigo, setAntesDoCodigo] = useState<{ dispositivoId: string; pareadoEm: string } | null>(null);
   // A unidade da tela AGORA: a resposta de uma mutação que começou noutra unidade é descartada (o código gerado para A
   // não pode aparecer sob B — review independente do #1143).
-  const unitRef = useRef(unitId);
-  unitRef.current = unitId;
+  // Só lido depois de um `await` (gerarCodigo e revogar), nunca no render.
+  const unitRef = useLatestRef(unitId);
 
-  const load = useCallback(async () => {
+  const buscar = useCallback(() => {
     const req = ++reqRef.current;
-    setLoadError(null);
-    try {
-      const v = await dfeAssinadorService.getEstado(unitId);
-      if (req !== reqRef.current) return;
-      setView(v);
-      setLoaded(true);
-      setDesconhecido(false);
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setDesconhecido(true);
-      setLoadError(resolveError(e, tRef.current('dfe.assinador.error.load', 'Não foi possível carregar o estado do assinador local.')));
-    }
+    return dfeAssinadorService
+      .getEstado(unitId)
+      .then((v) => {
+        if (req !== reqRef.current) return;
+        setView(v);
+        setLoaded(true);
+        setDesconhecido(false);
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setDesconhecido(true);
+        setLoadError(resolveError(e, tRef.current('dfe.assinador.error.load', 'Não foi possível carregar o estado do assinador local.')));
+      });
   }, [unitId, tRef]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(null);
+    return buscar();
+  }, [buscar]);
+
+  // Troca de unidade: nada da anterior fica na tela; zera já no render, o effect só busca.
+  const [unidadeVista, setUnidadeVista] = useState<string | null>(null);
+  if (unidadeVista !== unitId) {
+    setUnidadeVista(unitId);
     setView(null);
     setLoaded(false);
+    setLoadError(null);
     setDesconhecido(false);
     setCodigo(null);
     setCodigoAberto(false);
     setPareadoAgora(false);
     setRevogarAberto(false);
     setActionError(null);
-    void load();
-  }, [load]);
+  }
+
+  useEffect(() => {
+    void buscar();
+  }, [buscar]);
 
   // FA-15: releitura a cada 30 s só com a aba visível; ao voltar a ficar visível, uma releitura.
   useEffect(() => {
@@ -116,20 +130,19 @@ export function AssinadorLocalSection({ unitId }: AssinadorLocalSectionProps) {
   }, [load]);
 
   // FA-8: com o modal do código aberto, o dispositivo novo na releitura fecha o modal e avisa "pareado".
-  useEffect(() => {
-    if (!codigoAberto || !view) return;
-    const antes = antesDoCodigoRef.current;
-    if (!antes || view.dispositivoId !== antes.dispositivoId || view.pareadoEm !== antes.pareadoEm) {
-      setCodigoAberto(false);
-      setCodigo(null);
-      setPareadoAgora(true);
-    }
-  }, [view, codigoAberto]);
+  if (
+    codigoAberto &&
+    view &&
+    (!antesDoCodigo || view.dispositivoId !== antesDoCodigo.dispositivoId || view.pareadoEm !== antesDoCodigo.pareadoEm)
+  ) {
+    setCodigoAberto(false);
+    setCodigo(null);
+    setPareadoAgora(true);
+  }
 
   // Contagem regressiva do código (FA-7): relógio de 1 s só enquanto o modal está aberto.
   useEffect(() => {
     if (!codigoAberto) return;
-    setAgora(Date.now());
     const id = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(id);
   }, [codigoAberto]);
@@ -142,7 +155,9 @@ export function AssinadorLocalSection({ unitId }: AssinadorLocalSectionProps) {
     try {
       const c = await dfeAssinadorService.gerarCodigo(pedido);
       if (unitRef.current !== pedido) return;
-      antesDoCodigoRef.current = view ? { dispositivoId: view.dispositivoId, pareadoEm: view.pareadoEm } : null;
+      setAntesDoCodigo(view ? { dispositivoId: view.dispositivoId, pareadoEm: view.pareadoEm } : null);
+      // O relógio da contagem parte do instante em que o modal abre, não do da montagem.
+      setAgora(Date.now());
       setCodigo(c);
       setCodigoAberto(true);
     } catch (e: unknown) {

@@ -36,8 +36,8 @@ vi.mock('@/lib/services/chat.service', async (importOriginal) => ({
     },
 }));
 
-import { useChatInstance } from '../useChatInstance';
-import { useChatMessages } from '../useChatMessages';
+import { useDocumentChatInstance } from '../useDocumentChatInstance';
+import { useDocumentChatMessages } from '../useDocumentChatMessages';
 import { useProposalToConfirm } from '../../../shared/hooks/useProposalToConfirm';
 
 (globalThis as unknown as { React: typeof React }).React = React;
@@ -52,14 +52,14 @@ const deactivated = { current: vi.fn() };
 
 /** O widget de documentos troca de conversa chamando `initializeChat` (callback), não pela prop. */
 function useScreen(initialWidgetId: string) {
-    const inst = useChatInstance({
+    const inst = useDocumentChatInstance({
         currentWidgetInstanceId: initialWidgetId,
         activeChatInstanceIdsRef: activeIds,
         onInstanceActivatedRef: activated,
         onInstanceDeactivatedRef: deactivated,
     });
     const inputRef = useRef<HTMLInputElement>(null);
-    const msgs = useChatMessages({
+    const msgs = useDocumentChatMessages({
         chatInstanceId: inst.chatInstanceId,
         isInstanceLoading: inst.isInstanceLoading,
         messages: inst.messages,
@@ -196,5 +196,70 @@ describe('chat de documentos: resposta de A depois de ir para B', () => {
         });
         expect(result.current.inst.messages.map((m) => m.content)).toEqual(['crie um registro', 'proponho']);
         expect(result.current.proposal).toMatchObject({ id: 'p1' });
+    });
+});
+
+// Lacuna L-20261216-235829-3507: o histórico não devolve type/proposal; só a resposta do envio os traz.
+describe('chat de documentos: proposta de A que chega depois de A→B→A', () => {
+    const reply = { answer: 'proponho', type: 'ACTION_PROPOSAL', proposal: { id: 'p1', action: 'CREATE', tableName: 't', tableLabel: 'T', data: {} } };
+    const full = () => [row('a1', 'USER', 'crie um registro', 1000), row('a2', 'ASSISTANT', 'proponho', 2000)];
+
+    async function sendAndGoToB() {
+        h.history = { cA: [], cB: [] };
+        const screen = renderHook(() => useScreen('wA'));
+        await act(async () => {});
+        const { result } = screen;
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cA'));
+        act(() => { void result.current.msgs.handleSendMessage('crie um registro'); });
+        await waitFor(() => expect(h.sendMessage).toHaveBeenCalledTimes(1));
+        act(() => { void result.current.inst.initializeChat('wB'); });
+        await releaseGet('wB', 'cB');
+        await waitFor(() => expect(result.current.inst.chatInstanceId).toBe('cB'));
+        return screen;
+    }
+    const answer = () => act(async () => { (h.sends[0] as Deferred<unknown>).resolve(reply); });
+
+    async function expectModalOnA(result: Awaited<ReturnType<typeof sendAndGoToB>>['result']) {
+        await waitFor(() => expect(result.current.proposal).toMatchObject({ id: 'p1' }));
+        expect(result.current.inst.chatInstanceId).toBe('cA');
+        expect(result.current.inst.messages.map((m) => m.content)).toEqual(['crie um registro', 'proponho']);
+    }
+
+    it.each([
+        ['sem a resposta', () => [row('a1', 'USER', 'crie um registro', 1000)]],
+        ['com a resposta', full],
+    ])('chega durante a recarga, histórico %s: texto e modal aparecem em A', async (_n, history) => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        h.history.cA = history();
+        act(() => { void result.current.inst.initializeChat('wA'); });
+        await answer();
+        expect(result.current.proposal).toBeNull();
+        await releaseGet('wA', 'cA');
+        await expectModalOnA(result);
+    });
+
+    it('chega com o histórico já contendo a resposta: o modal abre sem duplicar o texto', async () => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        h.history.cA = full();
+        act(() => { void result.current.inst.initializeChat('wA'); });
+        await releaseGet('wA', 'cA');
+        await waitFor(() => expect(result.current.inst.isInstanceLoading).toBe(false));
+        await answer();
+        await expectModalOnA(result);
+    });
+
+    it('chega com B na tela: nada em B, e o modal abre ao voltar para A', async () => {
+        const screen = await sendAndGoToB();
+        const { result } = screen;
+        await answer();
+        expect(result.current.proposal).toBeNull();
+        expect(result.current.inst.messages).toEqual([]);
+        h.history.cA = full();
+        act(() => { void result.current.inst.initializeChat('wA'); });
+        await releaseGet('wA', 'cA');
+        await expectModalOnA(result);
     });
 });

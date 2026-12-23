@@ -7,6 +7,7 @@ import { lerTrilha, ultimaLinha } from './auditoria.ts';
 import { espelharNaCaixa, noDaTarefa, posseDaSessao, sessoesNaCaixa, tomar } from './caixa.ts';
 import { type Colhido, lerLimites, OPCOES, type Opcao, type Opcoes } from './contexto.ts';
 import { ErroDoMotor, guarda, infra, uso } from './erros.ts';
+import { conferirEscopo } from './escopo.ts';
 import { anotarNaFila, type ItemDaFila } from './fila.ts';
 import { type Avaliacao, avaliar, linhasDe, repetida } from './maquina.ts';
 import { lerPr, type PrLido, somenteLeitura } from './merge-queue.ts';
@@ -132,11 +133,13 @@ const COLETORES: Partial<Record<Evento, Coletor>> = {
     return { fatos: { spec, forkPendente: spec && temForkPendente(spec.texto), writeSet } };
   },
   despacho: (ctx) => ({ fatos: { sessoesHoje: sessoesHoje(ctx) } }),
-  ci_verde: (ctx) => {
+  ci_verde: async (ctx) => {
     const pr = prDe(ctx);
     if (!pr) return { fatos: {} };
-    // O escopo do diff ainda não é conferido aqui: é da fase D.
-    return { fatos: { pr, ci: ciDoPr(ctx), revisorObrigatorio: revisorObrigatorio(ctx) }, muda: { head_sha: pr.head } };
+    const ci = ciDoPr(ctx);
+    // `STATIC_GATES` é CI verde e escopo: o diff fora do que a tarefa pode escrever não passa, mesmo com o CI verde.
+    if (ci === 'verde' && ctx.tarefa.estado === 'STATIC_GATES') await conferirEscopo(ctx.amb, ctx.tarefa);
+    return { fatos: { pr, ci, revisorObrigatorio: revisorObrigatorio(ctx) }, muda: { head_sha: pr.head } };
   },
   // Sem comparar com o `head_sha` de antes: o merge já aconteceu. É a esta cabeça que o E2E se prende.
   merge_observado: (ctx) => {

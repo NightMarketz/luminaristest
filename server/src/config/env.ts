@@ -16,16 +16,16 @@ let loadedPath: string | null = null;
 const DOTENV_OVERRIDE = process.env.NODE_ENV !== 'test';
 
 if (fs.existsSync(serverEnvPath)) {
-  dotenv.config({ path: serverEnvPath, override: DOTENV_OVERRIDE });
+  dotenv.config({ path: serverEnvPath, override: DOTENV_OVERRIDE, quiet: true });
   loadedPath = serverEnvPath;
 } else if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: DOTENV_OVERRIDE });
+  dotenv.config({ path: rootEnvPath, override: DOTENV_OVERRIDE, quiet: true });
   loadedPath = rootEnvPath;
 }
 
 if (!loadedPath) {
   // Fallback to default dotenv search to avoid throwing
-  dotenv.config({ override: DOTENV_OVERRIDE });
+  dotenv.config({ override: DOTENV_OVERRIDE, quiet: true });
 }
 
 // If after loading we still have no keys, attempt a robust manual parse and force-assign
@@ -97,6 +97,15 @@ try {
 // `buildEnvSchema` / `validateEnv` are exported as pure functions so the rules are unit-testable
 // without the import-time side effect below.
 
+/** Exatamente o que o navegador manda em `Origin`: barra final, caminho ou porta padrão escrita recusariam todo login. */
+function isBareOrigin(value: string): boolean {
+  try {
+    return new URL(value).origin === value;
+  } catch {
+    return false;
+  }
+}
+
 /** Builds the env schema; production tightens JWT_SECRET to required. */
 export function buildEnvSchema(nodeEnv: string) {
   const isProduction = nodeEnv === 'production';
@@ -104,6 +113,10 @@ export function buildEnvSchema(nodeEnv: string) {
     .object({
       NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
       PORT: z.coerce.number().int().positive().optional(),
+      // Funcionários do tenant (lidas em features/tenantAccess/domain/tenantMembersConfig.ts). Desligado por padrão:
+      // só o texto 'true' liga. Teto de membros + convites pendentes; ausente ou inválido vale 50.
+      TENANT_MEMBERS_ENABLED: z.string().optional(),
+      TENANT_MAX_MEMBERS: z.string().optional(),
       DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
       JWT_SECRET: z.string().min(1).optional(),
       JWT_EXPIRES_IN: z.string().optional(),
@@ -112,8 +125,18 @@ export function buildEnvSchema(nodeEnv: string) {
       ANTHROPIC_API_KEY: z.string().optional(),
       VECTOR_DB_PATH: z.string().optional(),
       REDIS_URL: z.string().optional(),
+      // Origem da tela: o CORS e a guarda de origem da sessão em cookie comparam texto com o `Origin` do navegador.
+      ALLOWED_ORIGIN: z.string().optional(),
     })
     .superRefine((val, ctx) => {
+      if (val.ALLOWED_ORIGIN && !isBareOrigin(val.ALLOWED_ORIGIN)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ALLOWED_ORIGIN'],
+          message:
+            'ALLOWED_ORIGIN must be only scheme, host and port (e.g. https://cliente.exemplo), with no trailing slash or path',
+        });
+      }
       if (isProduction && !val.JWT_SECRET) {
         ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production' });
       }

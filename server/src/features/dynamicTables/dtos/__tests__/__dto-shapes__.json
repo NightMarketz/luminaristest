@@ -1173,6 +1173,25 @@
                   },
                   "errorMessage": {
                     "type": "string"
+                  },
+                  "onlyWhen": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "in": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "in"
+                    ]
                   }
                 },
                 "required": [
@@ -1614,6 +1633,25 @@
                   },
                   "errorMessage": {
                     "type": "string"
+                  },
+                  "onlyWhen": {
+                    "type": "object",
+                    "properties": {
+                      "field": {
+                        "type": "string"
+                      },
+                      "in": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "field",
+                      "in"
+                    ]
                   }
                 },
                 "required": [

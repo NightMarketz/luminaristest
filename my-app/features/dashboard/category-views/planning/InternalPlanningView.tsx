@@ -12,7 +12,7 @@
  * - i18n support.
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
 import Link from 'next/link';
 
@@ -48,11 +48,10 @@ export default function InternalPlanningView({ tables, isWidgetMode = false }: P
   // Initializer function avoids empty-string flash on first render
   const [activeTableId, setActiveTableId] = useState<string>(() => tables[0]?.id ?? '');
 
-  useEffect(() => {
-    if (!activeTableId && tables.length > 0) {
-      setActiveTableId(tables[0].id);
-    }
-  }, [tables, activeTableId]);
+  // A lista pode chegar depois da montagem: sem aba escolhida, vale a primeira (ajuste no render).
+  if (!activeTableId && tables[0]?.id) {
+    setActiveTableId(tables[0].id);
+  }
 
   // --- Data Hook ---
   const {
@@ -66,7 +65,7 @@ export default function InternalPlanningView({ tables, isWidgetMode = false }: P
     eventCounts,
     events,
     relationLookups
-  } = usePlanningData(tables, activeTableId);
+  } = usePlanningData(tables, activeTableId, t('planningUntitled', '(Sem título)'));
 
   // Stable reference — prevents handleTabChange in logic hook from getting new ref on every render
   const handleTabIdChange = useCallback((id: string) => setActiveTableId(id), []);

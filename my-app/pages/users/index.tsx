@@ -199,7 +199,7 @@ function UserListPage({ }: UserListPageProps) {
       {actionMessage && (
         <div className={`mb-6 flex items-center justify-between px-4 py-3 rounded-md text-sm font-medium ${actionMessage.type === 'success' ? 'bg-green-50 dark:bg-green-900/10 border border-green-200/60 dark:border-green-800/30 text-green-600 dark:text-green-400' : 'bg-red-50 dark:bg-red-900/10 border border-red-200/60 dark:border-red-800/30 text-red-600 dark:text-red-400'}`}>
           <span>{actionMessage.text}</span>
-          <button onClick={clearActionMessage} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors">
+          <button onClick={clearActionMessage} aria-label={t('common:actions.close', 'Fechar')} className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded-md transition-colors">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
           </button>
         </div>

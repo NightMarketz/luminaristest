@@ -2,19 +2,20 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslation } from 'next-i18next';
+import { intlLocale } from '@/lib/utils/locale';
 import { filterByQuery } from '../../../shared/utils/formatters';
 import { getSearchableFields } from '../../shared/utils/sortUtils';
 import type { SortOption } from '../../shared/SortSelect';
 import { sortRecords } from '../../shared/SortSelect';
 import { notify } from '../../../../../lib/notifications/notify';
 import type { IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 
 // ─────────────────────────────────────────────────────────────
 // Module-level constants — stable references, never recreated on render
 // ─────────────────────────────────────────────────────────────
 
 const ITEMS_PER_PAGE = 25;
-const LOCALE_MAP: Record<string, string> = { en: 'en-US', pt: 'pt-BR', de: 'de-DE' };
 
 // ─────────────────────────────────────────────────────────────
 
@@ -29,7 +30,7 @@ interface UseInventoryLogicProps {
 }
 
 export function useInventoryLogic({
-    products,
+    products: allProducts,
     inventoryLookup,
     units,
     movements,
@@ -38,7 +39,7 @@ export function useInventoryLogic({
     movementsSchema,
 }: UseInventoryLogicProps) {
     const { i18n } = useTranslation();
-    const activeLocale = LOCALE_MAP[i18n.language] || 'en-US';
+    const activeLocale = intlLocale(i18n.language);
 
     // --- Filtering State ---
     const [query, setQuery]               = useState('');
@@ -62,12 +63,18 @@ export function useInventoryLogic({
     const [movementsTypeFilter, setMovementsTypeFilter]     = useState('');
     const [movementsPage, setMovementsPage]                 = useState(1);
 
+    // Produto inativo só aparece enquanto tem saldo em alguma unidade (CP-6).
+    const products = useMemo(
+        () => allProducts.filter(p => isActiveProduct(p) || Object.values(inventoryLookup[p.id] || {}).some(inv => Number(inv.data.stock || 0) !== 0)),
+        [allProducts, inventoryLookup]
+    );
+
     // --- Filter Logic ---
     const filteredProducts = useMemo(() => {
         let result = filterByQuery(products, query, getSearchableFields(productsSchema));
 
         if (lowStockOnly) {
-            result = result.filter(prod => {
+            result = result.filter(isActiveProduct).filter(prod => {
                 const productUnits = inventoryLookup[prod.id] || {};
                 return Object.values(productUnits).some(inv => {
                     const stock    = Number(inv.data.stock    || 0);
@@ -110,19 +117,20 @@ export function useInventoryLogic({
         let criticalItems = 0;
         let totalValue = 0;
 
-        Object.values(inventoryLookup).forEach(unitMap => {
+        const inactiveIds = new Set(allProducts.filter(p => !isActiveProduct(p)).map(p => p.id));
+        Object.entries(inventoryLookup).forEach(([productId, unitMap]) => {
             Object.values(unitMap).forEach(inv => {
                 const stock     = Number(inv.data.stock     || 0);
                 const reserved  = Number(inv.data.reserved  || 0);
                 const salePrice = Number(inv.data.salePrice || 0);
                 totalItems += stock;
                 totalValue += stock * salePrice;
-                if ((stock - reserved) <= 5) criticalItems++;
+                if ((stock - reserved) <= 5 && !inactiveIds.has(productId)) criticalItems++;
             });
         });
 
         return { totalSkus, totalItems, criticalItems, totalValue };
-    }, [products, inventoryLookup]);
+    }, [allProducts, products, inventoryLookup]);
 
     // --- Movements Filter ---
     const filteredMovements = useMemo(() => {

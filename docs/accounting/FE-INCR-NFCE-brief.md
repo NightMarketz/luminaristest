@@ -1,5 +1,7 @@
 # BRIEF FE-INCR-NFCE — telas de balcão da NFC-e
 
+> **EMENDA-1 2026-12-16:** ver [`FE-INCR-NFCE-EMENDA-1-brief.md`](FE-INCR-NFCE-EMENDA-1-brief.md) — forks F-BAL-14..21 ratificados, itens a partir de BAL-35.
+>
 > Produzido por `sessao-planejamento` em 2026-12-01, sobre a branch `docs/brief-emissao-nativa-a1`
 > (PR #1457; base `cdf5d36ec`). **Não contém código de aplicação.** Implementar exige `executa` do dono
 > (ORCH-006). Forks `F-BAL-1..13` **ratificados pelo dono em 01/12/2026** (§4); isso decide o desenho, não autoriza código.

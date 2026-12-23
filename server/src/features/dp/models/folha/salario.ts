@@ -17,7 +17,8 @@ const MINUTOS_POR_HORA = 60n;
 const DIAS_DA_FORMA_SEMANA_SEIS_DIAS = 6n;
 
 /**
- * Item 3 — divisor mensal em horas pela forma da linha `SALARIO_HORA_DIVISOR` (CLT art. 64 [D02]; F-DPF-1):
+ * Item 3 — divisor mensal em horas pela forma da linha `SALARIO_HORA_DIVISOR` (CLT art. 64 [D02]; a linha vigente é a da
+ * D-2026-12-19-DP-DIVISOR-SEIS-DIAS):
  * `SEMANA_SEIS_DIAS` = minutos semanais ÷ 6 × `baseDias`; `DIAS_DE_TRABALHO_DA_ESCALA` = minutos por dia × `baseDias`.
  */
 export function divisorHoras(escala: EscalaJornada, regraDivisor: RegraDivisor, baseDias: ValorRegra<number>): Fracao {

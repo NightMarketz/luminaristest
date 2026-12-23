@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Modal } from '../../../components/ui/Modal';
 import {
   fixedAssetsService,
@@ -42,13 +42,17 @@ export function ActivateAssetModal({ asset, unitId, onClose, onDone, onConflict 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!asset) return;
-    setActivatedAt(scopeToday());
-    setOpening('');
-    setError(null);
-    setBusy(false);
-  }, [asset]);
+  // Bem novo no modal: campos zerados já no render.
+  const [seenAsset, setSeenAsset] = useState<FixedAsset | null>(null);
+  if (seenAsset !== asset) {
+    setSeenAsset(asset);
+    if (asset) {
+      setActivatedAt(scopeToday());
+      setOpening('');
+      setError(null);
+      setBusy(false);
+    }
+  }
 
   async function submit() {
     if (!asset) return;
@@ -127,14 +131,18 @@ export function DisposeAssetModal({ asset, unitId, accounts, onClose, onDone, on
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!asset) return;
-    setDisposedAt(scopeToday());
-    setProceeds('');
-    setCounterpart('');
-    setError(null);
-    setBusy(false);
-  }, [asset]);
+  // Bem novo no modal: campos zerados já no render.
+  const [seenAsset, setSeenAsset] = useState<FixedAsset | null>(null);
+  if (seenAsset !== asset) {
+    setSeenAsset(asset);
+    if (asset) {
+      setDisposedAt(scopeToday());
+      setProceeds('');
+      setCounterpart('');
+      setError(null);
+      setBusy(false);
+    }
+  }
 
   const proceedsCents = parseBrl(proceeds);
 
