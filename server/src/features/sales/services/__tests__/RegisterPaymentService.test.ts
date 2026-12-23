@@ -71,7 +71,7 @@ describe('RegisterPaymentService.registerPayment', () => {
     const [u, id, dto, opts] = dynamicTableService.updateTableData.mock.calls[0];
     expect(u).toBe(user);
     expect(id).toBe('sale-1');
-    expect(opts).toEqual({ isSystem: true });
+    expect(opts).toEqual({ isSystem: true, assertCurrent: expect.any(Function) });
     // Whitelist ONLY: paymentStatus/paymentMethod/paidAt/paidByUserId/paymentReference.
     expect(dto.data).toEqual({
       paymentStatus: 'Paid',

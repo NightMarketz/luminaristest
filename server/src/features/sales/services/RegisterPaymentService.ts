@@ -60,11 +60,14 @@ export class RegisterPaymentService {
     const data = saleRow.data;
 
     // Only a Finalized sale can be paid (D0: source state = Finalized).
-    if (data.status !== 'Finalized') {
-      throw new ValidationError(
-        `Apenas uma venda Finalizada pode ser paga (estado atual: ${String(data.status)}).`,
-      );
-    }
+    const assertFinalized = (current: Record<string, unknown>) => {
+      if (current.status !== 'Finalized') {
+        throw new ValidationError(
+          `Apenas uma venda Finalizada pode ser paga (estado atual: ${String(current.status)}).`,
+        );
+      }
+    };
+    assertFinalized(data);
 
     // Consumption context (Incremento G P5): a 'Package Balance' payment draws the customer's
     // prepaid balance for input.packageId. customerId/unitId come from the sale header.
@@ -126,7 +129,7 @@ export class RegisterPaymentService {
       user,
       input.saleId,
       { data: patch },
-      { isSystem: true },
+      { isSystem: true, assertCurrent: assertFinalized },
     );
 
     this.writeEffects.afterDataWrite(user.userId);
