@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import type { MailMessage, MailSendOutcome, MailTransport } from './MailTransport';
+import type { MailFailureType, MailMessage, MailSendOutcome, MailTransport } from './MailTransport';
 
 export interface GmailApiConfig {
   clientId: string;
@@ -21,7 +21,15 @@ const TIMEOUT_MS = 10_000;
 /** O acesso é renovado um minuto antes de vencer. */
 const EXPIRY_MARGIN_S = 60;
 
-const REJECTED: MailSendOutcome = { ok: false, kind: 'REFUSED', failureType: 'provider_rejected' };
+const refused = (failureType: MailFailureType): MailSendOutcome => ({ ok: false, kind: 'REFUSED', failureType });
+const REJECTED = refused('provider_rejected');
+const NO_RESPONSE: MailSendOutcome = { ok: false, kind: 'NO_RESPONSE' };
+/** Falhas de `fetch` em que a conexão nem chegou a existir: o pedido não saiu. Qualquer outra é dúvida. */
+const NEVER_LEFT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT']);
+
+interface GoogleErrorBody {
+  error?: { errors?: Array<{ reason?: string }> };
+}
 
 type Access = { token: string } | { refused: MailSendOutcome };
 
@@ -40,7 +48,7 @@ export class GmailApiTransport implements MailTransport {
 
   public async send(message: MailMessage): Promise<MailSendOutcome> {
     if ([this.config.from, ...message.to].some((address) => /[\r\n]/.test(address))) {
-      return { ok: false, kind: 'REFUSED', failureType: 'recipient_invalid' };
+      return refused('recipient_invalid');
     }
     const access = await this.accessToken();
     if ('refused' in access) return access.refused;
@@ -51,14 +59,24 @@ export class GmailApiTransport implements MailTransport {
         headers: { authorization: `Bearer ${access.token}`, 'content-type': 'application/json' },
         body: JSON.stringify({ raw: Buffer.from(mimeMessage(this.config.from, message)).toString('base64url') }),
       });
-    } catch {
-      return { ok: false, kind: 'NO_RESPONSE' };
+    } catch (error) {
+      return neverLeft(error) ? REJECTED : NO_RESPONSE;
     }
     if (response.ok) {
       const sent = (await response.json().catch(() => ({}))) as { id?: string };
       return { ok: true, providerMessageId: sent.id ?? '' };
     }
-    return REJECTED;
+    // Fora de 4xx (5xx, redirecionamento) não se sabe se o pedido foi aceito antes do erro.
+    if (response.status < 400 || response.status >= 500) return NO_RESPONSE;
+    // Acesso recusado: o guardado não serve mais.
+    if (response.status === 401) this.access = null;
+    if (response.status === 403) {
+      const body = (await response.json().catch(() => ({}))) as GoogleErrorBody;
+      if (body.error?.errors?.some((e) => e.reason === 'dailyLimitExceeded')) {
+        return { ok: false, kind: 'REFUSED', failureType: 'platform_quota_provider', reason: 'project_daily_limit' };
+      }
+    }
+    return refusedByStatus(response.status);
   }
 
   /** Falha aqui nunca é `NO_RESPONSE`: nenhuma mensagem saiu. */
@@ -84,7 +102,8 @@ export class GmailApiTransport implements MailTransport {
         this.access = { token: body.access_token, validUntil };
         return { token: body.access_token };
       }
-      return { refused: REJECTED };
+      if (body.error === 'invalid_grant') return { refused: refused('platform_mail_credential') };
+      return { refused: refusedByStatus(response.status) };
     } catch {
       return { refused: REJECTED };
     }
@@ -99,6 +118,17 @@ export class GmailApiTransport implements MailTransport {
       signal: AbortSignal.timeout(this.options.timeoutMs ?? TIMEOUT_MS),
     });
   }
+}
+
+function refusedByStatus(status: number): MailSendOutcome {
+  if (status === 401) return refused('platform_mail_credential');
+  if (status === 429) return refused('platform_quota_provider');
+  return REJECTED;
+}
+
+function neverLeft(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string; syscall?: string } }).cause;
+  return NEVER_LEFT.has(cause?.code ?? '') || cause?.syscall === 'connect';
 }
 
 /** Palavra codificada (RFC 2047) de até 75 caracteres, sem partir um caractere. */
