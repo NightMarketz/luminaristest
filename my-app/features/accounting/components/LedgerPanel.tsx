@@ -31,12 +31,20 @@ export function LedgerPanel({ unitId }: Props) {
   }, [unitId, beginAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const beginLedger = useLatestRequest();
+  // Carregando/erro ligam no render quando unidade ou conta mudam; o effect só grava a resposta.
+  const ledgerKey = unitId && selectedCode ? `${unitId}|${selectedCode}` : null;
+  const [seenKey, setSeenKey] = useState<string | null>(null);
+  if (seenKey !== ledgerKey) {
+    setSeenKey(ledgerKey);
+    if (ledgerKey) {
+      setLoading(true);
+      setError(null);
+    }
+  }
   // Load ledger when account changes
   useEffect(() => {
     if (!unitId || !selectedCode) return;
     const isCurrent = beginLedger();
-    setLoading(true);
-    setError(null);
     accountingService.getAccountLedger({ unitId, accountCode: selectedCode })
       .then((r) => { if (isCurrent()) setLedger(r); })
       .catch((err: unknown) => { if (isCurrent()) setError(err instanceof Error ? err.message : t('ledger.error.loadLedger', 'Erro ao carregar razão.')); })

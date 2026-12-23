@@ -49,10 +49,16 @@ export function FixedAssetAccountsSection({ unitId, accounts }: FixedAssetAccoun
   // Relê a configuração depois de propor: o formulário mostra o vigente (F-FE-POL-4 a).
   const [reloadTick, setReloadTick] = useState(0);
 
+  // Troca de unidade ou releitura: volta a "carregando" já no render.
+  const [seen, setSeen] = useState({ unitId, reloadTick });
+  if (seen.unitId !== unitId || seen.reloadTick !== reloadTick) {
+    setSeen({ unitId, reloadTick });
+    if (unitId) setLoading(true);
+  }
+
   useEffect(() => {
     if (!unitId) return;
     let cancelled = false;
-    setLoading(true);
     accountingService
       .getSettings(unitId)
       .then((s) => {

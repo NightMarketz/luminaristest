@@ -111,16 +111,16 @@ function montar(c: Cenario = {}) {
   const journalEntryRepo = {
     findBySource: jest.fn().mockResolvedValue({ id: 'entry-1', postings: c.postings ?? [{ accountId: 'acc-3.3', debitCents: 0n, creditCents: 6000n }] }),
   };
-  const fiscalProfileService = { get: jest.fn().mockResolvedValue(c.fiscalProfile === undefined ? perfilSimples() : c.fiscalProfile) };
-  const productFiscalProfileService = { list: jest.fn().mockResolvedValue(c.produtos ?? [perfilProduto('prod-1')]) };
+  const fiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue(c.fiscalProfile === undefined ? perfilSimples() : c.fiscalProfile) };
+  const productFiscalProfileService = { resolveForEmission: jest.fn().mockResolvedValue(c.produtos ?? [perfilProduto('prod-1')]) };
   const auditService = { append: jest.fn() };
   const service = new FiscalDocumentEmissionService(
     repo as never,
     accountRepo as never,
     journalEntryRepo as never,
     fiscalProfileService as never,
-    { get: jest.fn() } as never,
-    { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true } as never,
+    { resolveForEmission: jest.fn() } as never,
+    { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true } as never,
     auditService as never,
     (c.legalParams ?? legalParamsSemente) as never,
     productFiscalProfileService as never,

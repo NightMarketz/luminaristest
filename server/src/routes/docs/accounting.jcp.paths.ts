@@ -133,7 +133,7 @@
  *   /api/accounting/jcp/{id}/cancel:
  *     post:
  *       summary: Cancel a JCP calculation — reverses the entry and archives the system Part A lines
- *       description: A JCP already paid (any debit in the JCP payable account dated on or after the credit date, other than its own entry and reversal) → 409 JCP_JA_PAGO.
+ *       description: A JCP already paid (any debit in the JCP payable account dated on or after the credit date, other than its own entry and the reversal of any JCP entry) → 409 JCP_JA_PAGO. PENDING_POST whose journal entry was reversed by hand in the ledger is cancelled directly, without a second reversal; without an entry, or with a live one, → 409 JCP_NAO_POSTADO (post it first).
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -149,7 +149,7 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
- *         '409': { description: 'JCP_JA_PAGO or JCP_NAO_POSTADO' }
+ *         '409': { description: 'JCP_JA_PAGO or JCP_NAO_POSTADO (the message names the way out)' }
  *         '422': { description: 'ACCOUNTING_PERIOD_NOT_OPEN' }
  */
 export {};

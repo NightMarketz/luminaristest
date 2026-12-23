@@ -48,15 +48,20 @@ export function SalePaymentModal({ sale, soldPackageId, packageNameMap = {}, isO
     const customerId = String(sale?.customerId || '');
     const totalCents = Math.round((Number(sale?.totalAmount) || 0) * 100);
 
-    useEffect(() => {
+    // Fechou: zera o formulário e o saldo (ajuste no render, sem effect).
+    const [wasOpen, setWasOpen] = useState(isOpen);
+    if (wasOpen !== isOpen) {
+        setWasOpen(isOpen);
         if (!isOpen) {
             setMethod('');
             setReference('');
             setPackageId('');
             setBalances([]);
-            return;
         }
-        if (!unitId || !customerId) return;
+    }
+
+    useEffect(() => {
+        if (!isOpen || !unitId || !customerId) return;
         let alive = true;
         packageBalancesService
             .listBalances(unitId, customerId)
@@ -239,9 +244,11 @@ export function SaleReasonModal({ isOpen, kind, onClose, onConfirm }: SaleReason
     const [reason, setReason] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
-    useEffect(() => {
+    const [wasOpen, setWasOpen] = useState(isOpen);
+    if (wasOpen !== isOpen) {
+        setWasOpen(isOpen);
         if (!isOpen) setReason('');
-    }, [isOpen]);
+    }
 
     const isCancel = kind === 'cancel';
     const title = isCancel

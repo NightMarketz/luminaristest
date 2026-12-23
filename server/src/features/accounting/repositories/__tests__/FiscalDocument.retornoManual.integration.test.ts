@@ -43,8 +43,8 @@ function dps(vServ: string, tomaCpf = '12345678909') {
 
 describe('retorno manual → GET /documents/:id (FE-INCR-DFE PR-1, itens 10–13) — SQLite real', () => {
   const repo = new FiscalDocumentRepository();
-  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canCancelFiscalDocument: () => true };
-  const emission = new FiscalDocumentEmissionService(repo, null as never, null as never, { get: async () => null } as never /* X11 item 3: prazos do perfil (sem perfil = janela desconhecida) */, null as never, policy as never, null as never, legalParamsSemente, null as never);
+  const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, canCancelFiscalDocument: () => true };
+  const emission = new FiscalDocumentEmissionService(repo, null as never, null as never, { resolveForEmission: async () => null } as never /* X11 item 3: prazos do perfil (sem perfil = janela desconhecida) */, null as never, policy as never, null as never, legalParamsSemente, null as never);
   const lifecycle = new FiscalDocumentLifecycleService(
     repo,
     emission,

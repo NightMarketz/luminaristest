@@ -5,6 +5,7 @@ import { taxAssessmentsService, type TaxAssessment, type TributoApuracao } from 
 import { companyFiscalProfileService, type CompanyFiscalProfileView } from '../../../lib/services/companyFiscalProfile.service';
 import { TRIBUTOS_GRADE, formatCentsStr, montarGrade, type CelulaTributo } from '../lib/taxAssessmentGrid';
 import { resolveError } from '../lib/resolveError';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { formatScopeDateBR, formatScopeDateTimeBR } from '../../dashboard/shared/utils/formatters';
 import { useAccountingT } from '../lib/useAccountingT';
 import { SimplesApuracaoPanel } from './SimplesApuracaoPanel';
@@ -49,9 +50,16 @@ export function TaxAssessmentPanel({ unitId, onIrParaEnquadramentoMei }: Props) 
   // chama a lista roda depois do render em que o perfil PRESUMIDO/REAL chega).
   const [listaDoAno, setListaDoAno] = useState<number | null>(null);
 
+  // Troca de ano/unidade: o perfil volta a "carregando" já no render; o effect só busca.
+  const recortePerfil = JSON.stringify([unitId, ano]);
+  const [recortePerfilVisto, setRecortePerfilVisto] = useState<string | null>(null);
+  if (recortePerfilVisto !== recortePerfil) {
+    setRecortePerfilVisto(recortePerfil);
+    setPerfil({ status: 'loading' });
+  }
+
   useEffect(() => {
     const req = ++perfilReq.current;
-    setPerfil({ status: 'loading' });
     companyFiscalProfileService.get(ano, unitId).then(
       (view) => { if (req === perfilReq.current) setPerfil({ status: 'ok', ano, view }); },
       (err: unknown) => {
@@ -64,27 +72,46 @@ export function TaxAssessmentPanel({ unitId, onIrParaEnquadramentoMei }: Props) 
   const perfilDoAno: PerfilDoAno = perfil.status === 'ok' && perfil.ano !== ano ? { status: 'loading' } : perfil;
   const regimeX7 = perfilDoAno.status === 'ok' && perfilDoAno.view !== null && !ehSimplesOuMei(perfilDoAno.view);
 
-  const carregar = useCallback(async () => {
+  const buscar = useCallback(() => {
     const req = ++listaReq.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const r = await taxAssessmentsService.list({ unitId, anoCalendario: ano });
-      if (req === listaReq.current) {
-        setLinhas(r);
-        setListaDoAno(ano);
-      }
-    } catch (err: unknown) {
-      if (req === listaReq.current) {
-        setError(resolveError(err, tRef.current('taxAssessment.error.load', 'Erro ao carregar as apurações.')));
-        setListaDoAno(ano);
-      }
-    } finally {
-      if (req === listaReq.current) setLoading(false);
-    }
+    return taxAssessmentsService
+      .list({ unitId, anoCalendario: ano })
+      .then((r) => {
+        if (req === listaReq.current) {
+          setLinhas(r);
+          setListaDoAno(ano);
+        }
+      })
+      .catch((err: unknown) => {
+        if (req === listaReq.current) {
+          setError(resolveError(err, tRef.current('taxAssessment.error.load', 'Erro ao carregar as apurações.')));
+          setListaDoAno(ano);
+        }
+      })
+      .finally(() => {
+        if (req === listaReq.current) setLoading(false);
+      });
   }, [unitId, ano, tRef]);
 
-  useEffect(() => { if (regimeX7) void carregar(); }, [carregar, regimeX7]);
+  const recorteLista = regimeX7 ? JSON.stringify([unitId, ano]) : null;
+  const [recorteListaVisto, setRecorteListaVisto] = useState<string | null>(null);
+  if (recorteListaVisto !== recorteLista) {
+    setRecorteListaVisto(recorteLista);
+    if (recorteLista !== null) {
+      setLoading(true);
+      setError(null);
+    }
+  }
+
+  useEffect(() => { if (regimeX7) void buscar(); }, [buscar, regimeX7]);
+
+  // Recarga depois do reconcile: sempre o recorte da tela AGORA; sem grade X7 na tela não há o que recarregar.
+  const recarregar = useLatestCallback(async () => {
+    if (!regimeX7) return;
+    setLoading(true);
+    setError(null);
+    await buscar();
+  });
 
   const grade = useMemo(() => montarGrade(linhas), [linhas]);
   const aberta: CelulaTributo | undefined = celula ? grade.find((g) => g.periodo === celula.periodo)?.tributos[celula.tributo] : undefined;
@@ -115,7 +142,7 @@ export function TaxAssessmentPanel({ unitId, onIrParaEnquadramentoMei }: Props) 
       const v = await taxAssessmentsService.reconcileProvisao(id, { unitId });
       detalheReq.current += 1;
       setDetalhe(v);
-      await carregar();
+      await recarregar();
     } catch (err: unknown) {
       setDetalheError(resolveError(err, tRef.current('taxAssessment.error.reconcile', 'Não foi possível reconciliar a provisão.')));
     } finally {
