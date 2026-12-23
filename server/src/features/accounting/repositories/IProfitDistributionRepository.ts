@@ -39,7 +39,7 @@ export interface TotalPorConta {
 export interface IProfitDistributionRepository {
   create(ownerUserId: string, actorUserId: string, data: ProfitDistributionData, tx: Prisma.TransactionClient): Promise<ProfitDistributionEvent>;
   findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent | null>;
-  /** Eventos do mês do `taxId` em todas as unidades da PJ, nos status pedidos. Ordem: `dataEvento`, depois `createdAt`. */
+  /** Eventos do mês do `taxId` em todas as unidades da PJ, nos status pedidos. Ordem de REGISTRO: `createdAt`, depois `id`. */
   listDoMes(ownerUserId: string, taxId: string, competencia: string, status: readonly string[], tx?: Prisma.TransactionClient): Promise<ProfitDistributionEvent[]>;
   /** Eventos da competência na PJ inteira (todos os sócios), nos status pedidos. */
   listDaCompetencia(ownerUserId: string, competencia: string, status: readonly string[]): Promise<ProfitDistributionEvent[]>;
