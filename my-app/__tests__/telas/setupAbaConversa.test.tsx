@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SetupDashboardPage from '../../pages/dashboard/setup';
 
 const h = vi.hoisted(() => ({
@@ -22,13 +22,23 @@ vi.mock('@/lib/services/interview.service', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@/lib/services/interview.service')>()),
     InterviewService: { chatInterview: h.chat, interviewModules: vi.fn() },
 }));
+// O QuickSetup (modo padrão) busca os presets ao montar. Simulada com resposta imediata: a busca real, se
+// falha depois do cleanup, grava estado depois do jsdom sair e o vitest reprova ("window is not defined").
+vi.mock('@/lib/services/setup.service', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('@/lib/services/setup.service')>()),
+    SetupService: { getPresets: vi.fn(async () => []) },
+}));
 
 afterEach(() => cleanup());
+
+// Espera a carga do QuickSetup terminar (o texto de carregamento sai), para nenhuma atualização ficar pendente.
+const esperaCarga = () => waitFor(() => expect(screen.queryByText('loading')).toBeNull());
 
 describe('configuração: trocar de aba', () => {
     it('não perde a conversa com a IA nem recomeça a entrevista', async () => {
         Element.prototype.scrollIntoView = vi.fn();
         render(<SetupDashboardPage />);
+        await esperaCarga();
         fireEvent.click(await screen.findByRole('button', { name: 'aiInterviewMode' }));
         const greeting = await screen.findByText('Olá, conte sobre o seu negócio');
 
@@ -45,6 +55,7 @@ describe('configuração: trocar de aba', () => {
         h.chat.mockClear();
         render(<SetupDashboardPage />);
         await screen.findByRole('button', { name: 'aiInterviewMode' });
+        await esperaCarga();
         expect(h.chat).not.toHaveBeenCalled();
     });
 });
