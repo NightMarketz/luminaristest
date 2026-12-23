@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidCpf, isValidCnpj, isValidPhone } from '../domain/ValidationUtils';
 import { ITableSchema } from '../models/DynamicTable.model';
+import { createDocumentFormatRegistry, type DocumentFormatRegistry } from '../ports/DocumentFormatRegistry';
 import { isValidDateOnly } from '../../../lib/dateOnly';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
@@ -28,6 +28,12 @@ const IMPOSSIBLE_DAY = { message: 'Data inexistente no calendário.' };
  * single implementation — the service keeps no copy).
  */
 export class SchemaValidator {
+  /**
+   * `formats` são os formatos de documento além de `email`, `url` e `custom`, declarados pela borda do país e ligados
+   * na factory. O padrão é o registro VAZIO: quem esquece de passar falha alto, em vez de depender de um país.
+   */
+  constructor(private readonly formats: DocumentFormatRegistry = createDocumentFormatRegistry([])) {}
+
   /**
    * Validates a data payload against the table schema. When `isPartial` is true (updates),
    * every field becomes optional so only the provided fields are checked — and field defaults are
@@ -90,15 +96,6 @@ export class SchemaValidator {
               case 'url':
                 finalStringValidation = stringField.url({ message: 'Formato de URL inválido.' });
                 break;
-              case 'cpf':
-                finalStringValidation = stringField.refine(isValidCpf, { message: 'CPF/CNPJ inválido. CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos.' });
-                break;
-              case 'cnpj':
-                finalStringValidation = stringField.refine(isValidCnpj, { message: 'CNPJ inválido. Deve conter 14 dígitos numéricos.' });
-                break;
-              case 'phone':
-                finalStringValidation = stringField.refine(isValidPhone, { message: 'Telefone inválido. Deve conter 10 ou 11 dígitos numéricos.' });
-                break;
               case 'custom':
                 if (field.regex) {
                   try {
@@ -109,6 +106,12 @@ export class SchemaValidator {
                   }
                 }
                 break;
+              default: {
+                const documentFormat = this.formats.get(field.format);
+                if (documentFormat) {
+                  finalStringValidation = stringField.refine((v) => documentFormat.isValid(v), { message: documentFormat.message });
+                }
+              }
             }
           }
 
