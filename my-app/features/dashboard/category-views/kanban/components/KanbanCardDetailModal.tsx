@@ -407,6 +407,8 @@ function SidebarButton({ icon: Icon, label, onClick, className = '' }: SidebarBu
     );
 }
 
+const DAY_AT_UTC_MIDNIGHT = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
+
 function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (v: number) => string, relationLookups: RelationLookups | undefined, emptyLabel: string) {
     if (value === null || value === undefined || value === '') return <span className="opacity-40 italic font-normal">{emptyLabel}</span>;
 
@@ -428,7 +430,9 @@ function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (
     }
 
     if (field.type === 'date') {
-        return formatDateNumericBR(value as string | Date);
+        // Só o dia é gravado como meia-noite UTC; lido como instante, em UTC-3 recuaria um dia. Instante com hora passa intacto.
+        const day = typeof value === 'string' && DAY_AT_UTC_MIDNIGHT.test(value) ? value.slice(0, 10) : (value as string | Date);
+        return formatDateNumericBR(day);
     }
 
     if (field.type === 'number' && (/price|valor|amount|salary/i.test(field.name))) {
