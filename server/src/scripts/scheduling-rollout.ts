@@ -30,7 +30,7 @@ import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/ti
 import type { IDynamicTableWriteEffects } from '../features/integration/services/IDynamicTableWriteEffects';
 import { getFactory } from '../lib/factory';
 
-function ownerContext(user: { id: string; username: string; email: string; createdAt: Date; updatedAt: Date }): UserContext {
+export function ownerContext(user: { id: string; username: string; email: string; createdAt: Date; updatedAt: Date }): UserContext {
   return {
     id: user.id,
     userId: user.id,

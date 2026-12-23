@@ -107,7 +107,7 @@ const DONE_409 = 'Esta venda já foi gravada com os dados da primeira tentativa.
 
 /** Cada mensagem que manda olhar a lista: o que o servidor faz e o estado em que a venda ficou de verdade. */
 const cases: Array<[string, RegExp, string, () => Promise<void>]> = [
-    ['criação sem confirmação', /Não deu para confirmar se a venda foi gravada/, 'finalized', async () => {
+    ['criação sem confirmação', /Não deu para confirmar se a venda foi gravada.*espere alguns segundos e atualize a lista de vendas/, 'finalized', async () => {
         vi.mocked(salesService.createSale).mockImplementation(async () => { db.sales = [sale('Finalized')]; throw lost(); });
         finalize();
     }],

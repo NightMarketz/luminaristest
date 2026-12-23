@@ -50,8 +50,8 @@ export const DynamicTableService = {
     if (msg) notify(msg, 'success', 'Sucesso');
     return result;
   },
-  async deleteRecord(tableId: string, recordId: string, options?: { successMessage?: string | null }): Promise<unknown> {
-    const result = await apiClient.delete(`/dynamic-tables/${tableId}/data/${recordId}`);
+  async deleteRecord(tableId: string, recordId: string, options?: { successMessage?: string | null; silent?: boolean }): Promise<unknown> {
+    const result = await apiClient.delete(`/dynamic-tables/${tableId}/data/${recordId}`, { silent: options?.silent });
     const msg = options?.successMessage !== undefined
       ? options.successMessage
       : 'Registro excluído com sucesso.';

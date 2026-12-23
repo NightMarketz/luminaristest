@@ -2,6 +2,7 @@ import type { ITableSchema } from '../../../../models/DynamicTable.model';
 import {
   brand,
   description,
+  isActive,
   name,
   productId,
   salePrice,
@@ -35,6 +36,7 @@ export const productModule = {
         required: false,
       },
       usageType,
+      isActive,
     ],
     deleteConstraints: [
       {

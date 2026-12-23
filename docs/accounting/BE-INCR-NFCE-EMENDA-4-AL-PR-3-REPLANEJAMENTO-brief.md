@@ -410,6 +410,7 @@ um PIN ao operador. É valor de política: o BRIEF original não o fixa.
   recebem rodada 1 completa (fatias e passada integrada), inclusive sobre código que a rodada 1 do #1146 já leu.
 
 ### F-R3-5 — Os três commits do timeout da NFC-e normal
+**RESPONDIDO em 23/12: (a), com os três números confirmados** ([[D-2026-12-23-NFCE-DEMORA-CONSULTA]]). A Fase C sai em PR próprio sobre a `main`.
 *Evidência:* §1.2. Decisão 4 de 29/10 (falha de comunicação ⇒ contingência) está em `main`; a mudança só existe no
 #1146; o BRIEF de polling (item P3.1) já conta com ela.
 - **(a) Fase própria (C), depois de a decisão de 24/11 ser registrada em `docs/plano/decisoes/`** com a frase do dono e
