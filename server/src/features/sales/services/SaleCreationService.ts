@@ -116,17 +116,18 @@ export class SaleCreationService {
   private async findRecorded(user: UserContext, salesTableId: string, saleItemsTableId: string, saleId: string, firstItemId: string) {
     const [sale] = await this.dynamicTableService.getTableDataByIdsWithDeleted(user, salesTableId, [saleId]);
     if (!sale) return null;
+    // Antes do conteúdo: a venda excluída não aparece na lista que a mensagem abaixo manda conferir.
+    if (sale.deletedAt) {
+      throw new ConflictError('Esta venda já foi gravada e depois excluída. Feche e abra "Nova venda" para criar outra.', 'SALE_ATTEMPT_DELETED');
+    }
     const [firstItem] = await this.dynamicTableService.getTableDataByIdsWithDeleted(user, saleItemsTableId, [firstItemId]);
     if (!firstItem) {
       throw new ConflictError(
-        !sale.deletedAt && (sale.data as Record<string, unknown>).status === 'Draft'
+        (sale.data as Record<string, unknown>).status === 'Draft'
           ? 'Esta venda já foi gravada como rascunho, com os dados da primeira tentativa. Confira e finalize pela lista de vendas, sem criar outra.'
           : 'Esta venda já foi gravada com os dados da primeira tentativa. Confira na lista de vendas antes de criar outra.',
         'SALE_ATTEMPT_MISMATCH',
       );
-    }
-    if (sale.deletedAt) {
-      throw new ConflictError('Esta venda já foi gravada e depois excluída. Feche e abra "Nova venda" para criar outra.', 'SALE_ATTEMPT_DELETED');
     }
     return sale;
   }

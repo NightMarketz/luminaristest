@@ -295,6 +295,12 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
       const again = await create(good);
       expect({ status: again.status, after: await snapshot() }).toEqual({ status: 409, after });
       expect(JSON.stringify(again.body)).toContain('depois excluída');
+      // L-20261223-135158-b07a: com outro conteúdo também diz que foi excluída, em vez de mandar à lista onde ela não está.
+      const changed = await create({ ...good, items: [line(productId, 9)] });
+      expect({ status: changed.status, code: JSON.stringify(changed.body).includes('SALE_ATTEMPT_DELETED'), after: await snapshot() })
+        .toEqual({ status: 409, code: true, after });
+      expect(JSON.stringify(changed.body)).toContain('depois excluída');
+      expect(JSON.stringify(changed.body)).not.toContain('lista de vendas');
     });
 
     it('o mesmo código em outra conta grava a venda dela, sem achar a primeira', async () => {
