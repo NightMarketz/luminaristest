@@ -4027,5 +4027,29 @@
       "participacaoInvalida": "Participação inválida: um percentual entre 0 e 100.",
       "entradaObrigatoria": "Informe a data de entrada."
     }
+  },
+  "taxObligations": {
+    "prerequisite": {
+      "NO_PROFILE_FOR_YEAR": "Falta o perfil fiscal da empresa para o ano.",
+      "UNIT_NOT_DEFINED": "Escolha a unidade que faz a apuração.",
+      "YEAR_NOT_CLOSED": "Encerre o exercício antes de gerar este arquivo.",
+      "PENDING_SALES": "Há vendas que ainda não chegaram à contabilidade.",
+      "PREVIOUS_PERIOD_PENDING": "Confirme primeiro a apuração do período anterior.",
+      "LEGAL_PARAMETER_MISSING": "Falta um parâmetro legal da plataforma para este período.",
+      "PROVISION_ACCOUNTS_MISSING": "Configure as contas da provisão no perfil fiscal da unidade.",
+      "TETO_PRESUMIDO_EXCEDIDO": "A receita do ano anterior passou do teto do Lucro Presumido.",
+      "LALUR_PARTE_B": "Feche a Parte B do e-Lalur e do e-Lacs.",
+      "CBS_REFERENCIA_PROVISORIA": "A alíquota da CBS ainda é provisória.",
+      "REINF_SEM_CNPJ_DECLARANTE": "Informe o CNPJ do declarante no perfil fiscal da empresa.",
+      "REINF_SEM_CONTATO": "Informe o contato da EFD-Reinf.",
+      "SPED_SEM_GERACAO_ANTERIOR": "Gere o primeiro arquivo do ano pela tela do SPED.",
+      "SPED_ENTRADA_INVALIDA": "Corrija os dados usados na geração do arquivo SPED."
+    },
+    "notice": {
+      "AVISO_DA_APURACAO": "Aviso da apuração",
+      "RETENCAO_NAO_INFORMADA": "Há imposto retido nos recebimentos que não foi informado na apuração.",
+      "MODO_MENSAL_PRESUMIDO": "Estimativa calculada sobre a receita bruta.",
+      "DOCUMENTOS_SEM_GRUPO": "Há documentos sem os valores de IBS e CBS."
+    }
   }
 }
