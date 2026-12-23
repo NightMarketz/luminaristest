@@ -494,6 +494,10 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // 'conta-seguranca'). Só o id: o número é dado pessoal e nunca entra na trilha.
   'recovery_phone.set': ['userId'],
   'recovery_phone.changed': ['userId'],
+  // PR-2 (item 13) — ciclo de vida do segundo fator, no mesmo escopo. Nunca segredo, código nem frase.
+  'second_factor.enabled': ['userId'],
+  'second_factor.disabled': ['userId'],
+  'second_factor.recovery_phrase_changed': ['userId'],
 };
 
 /**
