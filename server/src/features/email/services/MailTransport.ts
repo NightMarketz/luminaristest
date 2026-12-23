@@ -22,7 +22,8 @@ export type MailFailureType =
 
 export type MailSendOutcome =
   | { ok: true; providerMessageId: string }
-  | { ok: false; kind: 'REFUSED'; failureType: MailFailureType }
+  // `reason` separa, no alerta, a cota do projeto no Google da caixa no teto.
+  | { ok: false; kind: 'REFUSED'; failureType: MailFailureType; reason?: 'project_daily_limit' }
   | { ok: false; kind: 'NO_RESPONSE' };
 
 export interface MailTransport {
