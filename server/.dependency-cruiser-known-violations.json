@@ -1452,21 +1452,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/attachments/services/AttachmentService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/chat/services/ChatService.ts",
     "to": "src/features/chatMessages/models/ChatMessage.model.ts",
     "unresolvedTo": "@/features/chatMessages/models/ChatMessage.model",
@@ -1522,20 +1507,6 @@
     "from": "src/features/chat/services/KnowledgeGraphService.ts",
     "to": "src/features/dynamicTables/models/DynamicTable.model.ts",
     "unresolvedTo": "../../dynamicTables/models/DynamicTable.model",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/chat/services/KnowledgeGraphService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [
       "local",
       "import"
@@ -2824,21 +2795,6 @@
   {
     "type": "dependency",
     "from": "src/features/packages/services/PackageAcceptanceService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageAcceptanceService.ts",
     "to": "src/features/legalParameters/services/LegalParameterService.ts",
     "unresolvedTo": "../../legalParameters/services/LegalParameterService",
     "dependencyTypes": [
@@ -3107,21 +3063,6 @@
     "from": "src/features/sales/services/SaleFiscalGuardService.ts",
     "to": "src/features/integration/services/IDynamicTableWriteEffects.ts",
     "unresolvedTo": "../../integration/services/IDynamicTableWriteEffects",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SalesCancellationService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -3636,35 +3577,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/attachments/services/AttachmentService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/chat/services/KnowledgeGraphService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/chatMessages/services/ChatMessageService.ts",
     "to": "src/features/chatInstances/repositories/IChatInstanceRepository.ts",
     "unresolvedTo": "../../chatInstances/repositories/IChatInstanceRepository",
@@ -3876,21 +3788,6 @@
   {
     "type": "dependency",
     "from": "src/features/packages/services/PackageAcceptanceService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageAcceptanceService.ts",
     "to": "src/features/users/repositories/IUserRepository.ts",
     "unresolvedTo": "../../users/repositories/IUserRepository",
     "dependencyTypes": [
@@ -3966,21 +3863,6 @@
   {
     "type": "dependency",
     "from": "src/features/sales/services/SaleFiscalGuardService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SalesCancellationService.ts",
     "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
     "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [

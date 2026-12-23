@@ -1305,9 +1305,12 @@ export class ApplicationFactory {
     };
 
     // Services (handling inter-dependencies)
+    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
+    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
+
     const knowledgeGraphService = new KnowledgeGraphService(
       this.repositories.knowledgeGraph,
-      this.repositories.dynamicTable
+      dynamicTableReader
     );
 
     const dynamicTableService = new DynamicTableService(
@@ -1343,9 +1346,6 @@ export class ApplicationFactory {
       this.policies.chatMessage
     );
 
-    // MODULE-BOUNDARIES PR-4: outra feature lê o motor pela porta pública, com a guarda de posse dentro dela.
-    const dynamicTableReader = new DynamicTableReaderService(this.repositories.dynamicTable);
-
     const crmPipelineService = new CrmPipelineService(
       dynamicTableService,
       dynamicTableReader,
@@ -1362,7 +1362,7 @@ export class ApplicationFactory {
     // applied inside the service via SaleReversalBridge.
     const salesCancellationService = new SalesCancellationService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
@@ -2490,14 +2490,14 @@ export class ApplicationFactory {
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
-        this.repositories.dynamicTable,
+        dynamicTableReader,
         this.repositories.user,
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia FERIADO_NACIONAL (+ FERIADO_LOCAL, F-E4-1 a)
         this.repositories.fiscalProfile, // F-E4-1 (a): codMun da unidade
       ),
       presetSync: presetSyncService,
       moduleInstall: moduleInstallService,
-      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, this.repositories.dynamicTable),
+      attachment: new AttachmentService(this.repositories.attachment, this.policies.attachment, dynamicTableReader),
       savedTableView: new SavedTableViewService(
         this.repositories.savedTableView,
         this.policies.savedTableView,
