@@ -21,6 +21,8 @@ import { ChunkRepository } from '../features/documents/repositories/ChunkReposit
 import { DashboardLayoutRepository } from '../features/dashboardLayout/repositories/DashboardLayoutRepository';
 import { DocumentRepository } from '../features/documents/repositories/DocumentRepository';
 import { UserRepository } from '../features/users/repositories/UserRepository';
+import { RecoveryContactRepository } from '../features/users/repositories/RecoveryContactRepository';
+import type { IRecoveryContactRepository } from '../features/users/repositories/IRecoveryContactRepository';
 import { ChunkVectorRepository } from '../features/documents/repositories/ChunkVectorRepository';
 import { DynamicTableRepository } from '../features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTableVersionRepository, type IDynamicTableVersionRepository } from '../features/dynamicTables/repositories/DynamicTableVersionRepository';
@@ -155,6 +157,7 @@ import { DocumentProcessingService } from '../features/documents/services/Docume
 import { DocumentService } from '../features/documents/services/DocumentService';
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
+import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
@@ -926,6 +929,7 @@ export class ApplicationFactory {
 
   private readonly repositories: {
     user: IUserRepository;
+    recoveryContact: IRecoveryContactRepository; // segundo fator PR-1b (telefone de recuperação)
     chatMessage: IChatMessageRepository;
     chatInstance: IChatInstanceRepository;
     dashboardLayout: IDashboardLayoutRepository;
@@ -1046,6 +1050,7 @@ export class ApplicationFactory {
 
   public readonly services: {
     user: UserService;
+    recoveryContact: RecoveryContactService;
     chatMessage: ChatMessageService;
     analytics: AnalyticsService;
     chatInstance: ChatInstanceService;
@@ -1214,6 +1219,7 @@ export class ApplicationFactory {
       dashboardLayout: new DashboardLayoutRepository(),
       document: new DocumentRepository(),
       user: new UserRepository(),
+      recoveryContact: new RecoveryContactRepository(),
       vector: new ChunkVectorRepository(() => getVecIndex().db),
       dynamicTable: new DynamicTableRepository(),
       dynamicTableVersion: new DynamicTableVersionRepository(),
@@ -2178,6 +2184,7 @@ export class ApplicationFactory {
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
+      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
@@ -2932,6 +2939,7 @@ export class ApplicationFactory {
   public getDocumentService = (): DocumentService => this.services.document;
   public getDocumentSearchService = (): DocumentSearchService => this.services.documentSearch;
   public getUserService = (): UserService => this.services.user;
+  public getRecoveryContactService = (): RecoveryContactService => this.services.recoveryContact;
   public getDynamicTableService = (): DynamicTableService => this.services.dynamicTable;
   public getDynamicTableVersionService = (): DynamicTableVersionService => this.services.dynamicTableVersion;
   public getLuminarisAgentService = (): LuminarisAgentService => this.services.luminarisAgent;

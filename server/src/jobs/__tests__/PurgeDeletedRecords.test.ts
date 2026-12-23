@@ -12,6 +12,7 @@ jest.mock('../../lib/prisma', () => ({
     // §3.4 #10/#11 — os outros models operacionais da allowlist (cobertos em purgeAllowlist.test.ts).
     crmReportDefinition: { deleteMany: async () => ({ count: 0 }) },
     savedTableView: { deleteMany: async () => ({ count: 0 }) },
+    userRecoveryPhoneHistory: { deleteMany: async () => ({ count: 0 }) },
     crmAttachment: { findMany: async () => [], deleteMany: async () => ({ count: 0 }) },
   },
 }));
