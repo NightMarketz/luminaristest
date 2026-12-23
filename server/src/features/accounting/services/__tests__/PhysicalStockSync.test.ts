@@ -174,10 +174,12 @@ describe('reversePurchaseInbound (F-PS1: contra-movimento, nunca delete)', () =>
 
 describe('recordAdjustmentInbound (ESTOQUE-COM-VALOR EV-8)', () => {
   const params = { adjustmentId: 'aj-1', productRef: 'prod-1', qty: 4, occurredAt: new Date('2026-10-15T00:00:00Z'), valueCents: 1_999 };
+  const guard = jest.fn(async () => undefined);
+  beforeEach(() => guard.mockClear());
 
   it('cria a entrada In/Adjustment pela transação da origem, com a chave do ajuste e do produto', async () => {
     const { sync, dts, writeEffects } = build({ puRows: [PU_ROW] });
-    await expect(sync.recordAdjustmentInbound(scope, params)).resolves.toBe('created');
+    await expect(sync.recordAdjustmentInbound(scope, params, guard)).resolves.toBe('created');
     expect(dts.createTableData).toHaveBeenCalledTimes(1);
     const [, tableId, payload, options] = dts.createTableData.mock.calls[0] as unknown[];
     expect(tableId).toBe(MOVES_TABLE.id);
@@ -186,17 +188,26 @@ describe('recordAdjustmentInbound (ESTOQUE-COM-VALOR EV-8)', () => {
       detailKey: 'ACCOUNTING_ADJUST:aj-1:prod-1',
     });
     expect(options).toEqual({ isSystem: true, tx: 'tx' });
+    expect(guard).toHaveBeenCalledWith('tx');
     expect(writeEffects.afterDataWrite).toHaveBeenCalledWith('owner-1');
   });
 
   it('linha já gravada: already-exists, sem escrita', async () => {
     const { sync, dts } = build({ puRows: [PU_ROW], rowsByKey: { 'ACCOUNTING_ADJUST:aj-1:prod-1': [{ id: 'mov-1', data: {} }] } });
-    await expect(sync.recordAdjustmentInbound(scope, params)).resolves.toBe('already-exists');
+    await expect(sync.recordAdjustmentInbound(scope, params, guard)).resolves.toBe('already-exists');
     expect(dts.createTableData).not.toHaveBeenCalled();
+  });
+
+  it('a guarda da transação lança: nada é gravado', async () => {
+    const { sync, dts, writeEffects } = build({ puRows: [PU_ROW] });
+    guard.mockRejectedValueOnce(new Error('sem a posse'));
+    await expect(sync.recordAdjustmentInbound(scope, params, guard)).rejects.toThrow('sem a posse');
+    expect(dts.createTableData).not.toHaveBeenCalled();
+    expect(writeEffects.afterDataWrite).not.toHaveBeenCalled();
   });
 
   it('sem a tabela de movimentos recusa, em vez de seguir sem o físico', async () => {
     const { sync } = build({ movesTable: null });
-    await expect(sync.recordAdjustmentInbound(scope, params)).rejects.toThrow(/não está instalada/);
+    await expect(sync.recordAdjustmentInbound(scope, params, guard)).rejects.toThrow(/não está instalada/);
   });
 });

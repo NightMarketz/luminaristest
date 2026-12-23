@@ -55,8 +55,8 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     );
   }
 
-  public async renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }): Promise<boolean> {
-    return this.updateApplying(scope, { id, leaseOwner: lease.owner, leaseUntil: { gt: lease.validPast } }, { leaseUntil: lease.until });
+  public async renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }, tx?: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateApplying(scope, { id, leaseOwner: lease.owner, leaseUntil: { gt: lease.validPast } }, { leaseUntil: lease.until }, tx);
   }
 
   public async releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean> {
@@ -67,8 +67,13 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     return this.updateApplying(scope, { id, leaseOwner: owner }, { status: 'APPLIED', entryId, blockedReason: null, leaseOwner: null, leaseUntil: null });
   }
 
-  private async updateApplying(scope: AccountingScope, where: Prisma.StockAdjustmentWhereInput, data: Prisma.StockAdjustmentUpdateManyMutationInput): Promise<boolean> {
-    const { count } = await prisma.stockAdjustment.updateMany({ where: { ...where, ...accountingScopeWhere(scope), status: 'APPLYING', deletedAt: null }, data });
+  private async updateApplying(
+    scope: AccountingScope,
+    where: Prisma.StockAdjustmentWhereInput,
+    data: Prisma.StockAdjustmentUpdateManyMutationInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await (tx ?? prisma).stockAdjustment.updateMany({ where: { ...where, ...accountingScopeWhere(scope), status: 'APPLYING', deletedAt: null }, data });
     return count === 1;
   }
 

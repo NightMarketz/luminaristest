@@ -47,8 +47,11 @@ export interface IStockAdjustmentRepository {
   /** Takes the possession of an `APPLYING` adjustment nobody holds at `now` and clears its old reason. `false`: held or finished. */
   claimLease(scope: AccountingScope, id: string, lease: { owner: string; now: Date; until: Date }): Promise<boolean>;
 
-  /** Extends a possession still held by `owner` and valid past `validPast`. `false`: stop, somebody else may own the steps. */
-  renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }): Promise<boolean>;
+  /**
+   * Extends a possession still held by `owner` and valid past `validPast`. `false`: stop, somebody else may own the steps. With the
+   * `tx` of the write it protects, nobody can take over between the two.
+   */
+  renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }, tx?: Prisma.TransactionClient): Promise<boolean>;
 
   /** Gives the possession back; `blockedReason` is written only when the steps stopped on a rule. */
   releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean>;

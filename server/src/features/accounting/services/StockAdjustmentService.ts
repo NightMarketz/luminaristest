@@ -152,18 +152,24 @@ export class StockAdjustmentService {
     return this.toResponse(now);
   }
 
-  /** `VALUATION` never moves the physical stock: the units are already there. */
+  /**
+   * `VALUATION` never moves the physical stock: the units are already there. The lease is renewed in the transaction of each row, as its
+   * first write, so a holder that stalled past its lease cannot write after somebody else took over.
+   */
   private async physicalStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<void> {
     if (adjustment.kind !== 'OPENING') return;
     for (const line of adjustment.lines) {
-      await this.renewLease(scope, adjustment.id, owner);
-      await this.physicalSync.recordAdjustmentInbound(scope, {
-        adjustmentId: adjustment.id,
-        productRef: line.productRef,
-        qty: line.qtyDelta,
-        occurredAt: this.dayStart(adjustment.occurredOn),
-        valueCents: centsFromDb(line.valueCents),
-      });
+      await this.physicalSync.recordAdjustmentInbound(
+        scope,
+        {
+          adjustmentId: adjustment.id,
+          productRef: line.productRef,
+          qty: line.qtyDelta,
+          occurredAt: this.dayStart(adjustment.occurredOn),
+          valueCents: centsFromDb(line.valueCents),
+        },
+        (tx) => this.renewLease(scope, adjustment.id, owner, tx),
+      );
     }
   }
 
@@ -181,13 +187,10 @@ export class StockAdjustmentService {
     return (await this.postingService.postEntry(scope, this.mapper.map({ id, unitId, occurredOn, postCents }))).id;
   }
 
-  private async renewLease(scope: AccountingScope, id: string, owner: string): Promise<void> {
+  private async renewLease(scope: AccountingScope, id: string, owner: string, tx?: Prisma.TransactionClient): Promise<void> {
     const now = Date.now();
-    const renewed = await this.adjustmentRepo.renewLease(scope, id, {
-      owner,
-      validPast: new Date(now + ADJUSTMENT_LEASE_SLACK_MS),
-      until: new Date(now + ADJUSTMENT_LEASE_MS),
-    });
+    const lease = { owner, validPast: new Date(now + ADJUSTMENT_LEASE_SLACK_MS), until: new Date(now + ADJUSTMENT_LEASE_MS) };
+    const renewed = await this.adjustmentRepo.renewLease(scope, id, lease, tx);
     if (!renewed) throw new AdjustmentBusyError();
   }
 

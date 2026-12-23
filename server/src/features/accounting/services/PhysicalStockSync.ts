@@ -1,4 +1,5 @@
 import type { UserContext } from '../../../types/UserContext';
+import type { Prisma } from '@prisma/client';
 import { ValidationError } from '../../../lib/errors';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
@@ -65,7 +66,12 @@ export interface RecordAdjustmentInboundParams {
 
 /** O que o documento de ajuste usa do físico; à parte, para a ponte da compra continuar estreita. */
 export interface IPhysicalStockAdjustmentSync {
-  recordAdjustmentInbound(scope: AccountingScope, params: RecordAdjustmentInboundParams): Promise<'created' | 'already-exists'>;
+  /** `guard` é a 1ª escrita da transação da linha: se ele lançar, nem a linha nem o saldo entram. */
+  recordAdjustmentInbound(
+    scope: AccountingScope,
+    params: RecordAdjustmentInboundParams,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<'created' | 'already-exists'>;
 }
 
 export interface IPhysicalStockSync {
@@ -191,7 +197,11 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysi
    * compra, tenant sem a tabela de movimentos é erro: o ajuste não pode terminar sem o físico. A linha e o saldo entram na
    * mesma transação: sem `tx`, o plugin grava o saldo antes da linha, e uma queda entre os dois faria a retomada somar de novo.
    */
-  async recordAdjustmentInbound(scope: AccountingScope, params: RecordAdjustmentInboundParams): Promise<'created' | 'already-exists'> {
+  async recordAdjustmentInbound(
+    scope: AccountingScope,
+    params: RecordAdjustmentInboundParams,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<'created' | 'already-exists'> {
     const movementsTable = await this.repo.findTableByInternalName(scope.ownerUserId, 'stockMovements');
     if (!movementsTable) throw new ValidationError('A tabela de movimentos de estoque não está instalada nesta conta.');
     const detailKey = adjustmentKey(params.adjustmentId, params.productRef);
@@ -208,9 +218,10 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysi
       cost: params.valueCents / 100,
       detailKey,
     };
-    await this.dynamicTableService.runInTransaction((tx) =>
-      this.dynamicTableService.createTableData(this.ownerContext(scope), movementsTable.id, { data }, { isSystem: true, tx }),
-    );
+    await this.dynamicTableService.runInTransaction(async (tx) => {
+      await guard(tx);
+      await this.dynamicTableService.createTableData(this.ownerContext(scope), movementsTable.id, { data }, { isSystem: true, tx });
+    });
     this.writeEffects.afterDataWrite(scope.ownerUserId);
     return 'created';
   }

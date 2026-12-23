@@ -197,6 +197,24 @@ describe('posse exclusiva', () => {
     await conferirUmaVez(parado.id, [p], 2, 1_000);
   });
 
+  it('quem perde a posse entre ler e gravar a linha física não grava: a renovação está na transação da linha', async () => {
+    const p = await novo();
+    const real = DynamicTableRepository.prototype.findRowsByFieldValue;
+    let tomada = false;
+    jest.spyOn(DynamicTableRepository.prototype, 'findRowsByFieldValue').mockImplementation(async function (this: DynamicTableRepository, ...args) {
+      const linhas = await real.apply(this, args);
+      if (args[1] === 'detailKey' && !tomada) {
+        tomada = true;
+        await prisma.stockAdjustment.update({ where: { id: (await ultimo()).id }, data: { leaseOwner: 'outro' } });
+      }
+      return linhas;
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toMatchObject({ errorCode: 'ADJUSTMENT_BUSY' });
+    expect(tomada).toBe(true);
+    expect(await s.fisico(p)).toBe(0);
+    expect(await s.movimentosFisicos(p)).toEqual([]);
+  });
+
   it.each([
     ['tomada por outro', { leaseOwner: 'outro', leaseUntil: new Date('2999-01-01T00:00:00Z') }],
     ['com menos de 30 s de folga', { leaseUntil: null as Date | null }],
@@ -204,9 +222,9 @@ describe('posse exclusiva', () => {
     const [a, b] = [await novo(), await novo()];
     const real = DynamicTablePhysicalStockSync.prototype.recordAdjustmentInbound;
     let id = '';
-    jest.spyOn(DynamicTablePhysicalStockSync.prototype, 'recordAdjustmentInbound').mockImplementation(async function (this: DynamicTablePhysicalStockSync, scope, params) {
-      const r = await real.call(this, scope, params);
-      id = params.adjustmentId;
+    jest.spyOn(DynamicTablePhysicalStockSync.prototype, 'recordAdjustmentInbound').mockImplementation(async function (this: DynamicTablePhysicalStockSync, ...args) {
+      const r = await real.apply(this, args);
+      id = args[1].adjustmentId;
       await prisma.stockAdjustment.update({ where: { id }, data: { ...mudanca, leaseUntil: mudanca.leaseUntil ?? new Date(Date.now() + 20_000) } });
       return r;
     });
