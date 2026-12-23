@@ -333,6 +333,7 @@ import type { TenantAccount } from '../features/sectorKits/services/classifyKitD
 import prismaClient from './prisma';
 import { SalesCancellationService } from '../features/sales/services/SalesCancellationService';
 import { RegisterPaymentService } from '../features/sales/services/RegisterPaymentService';
+import { SaleCreationService } from '../features/sales/services/SaleCreationService';
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
@@ -1042,6 +1043,7 @@ export class ApplicationFactory {
     crmAnalytics: CrmAnalyticsService;
     salesCancellation: SalesCancellationService;
     registerPayment: RegisterPaymentService;
+    saleCreation: SaleCreationService;
     saleFiscalGuard: SaleFiscalGuardService; // EFICIENCIA-FISCAL PR-1
     posting: PostingService;
     audit: AuditService;
@@ -1359,6 +1361,14 @@ export class ApplicationFactory {
     const salesCancellationService = new SalesCancellationService(
       dynamicTableService,
       this.repositories.dynamicTable,
+      dynamicTableWriteEffects,
+    );
+
+    // Venda + itens + finalização numa transação (L-20261222-123136-84e1). O motor ligado à tx é montado aqui: o serviço
+    // não instancia repositório.
+    const saleCreationService = new SaleCreationService(
+      dynamicTableService,
+      (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
       dynamicTableWriteEffects,
     );
 
@@ -2114,6 +2124,7 @@ export class ApplicationFactory {
       crmAnalytics: crmAnalyticsService,
       salesCancellation: salesCancellationService,
       registerPayment: registerPaymentService,
+      saleCreation: saleCreationService,
       saleFiscalGuard: saleFiscalGuardService, // EFICIENCIA-FISCAL PR-1
       posting: postingService,
       audit: auditService,
@@ -2847,6 +2858,7 @@ export class ApplicationFactory {
   public getCrmAnalyticsService = (): CrmAnalyticsService => this.services.crmAnalytics;
   public getSalesCancellationService = (): SalesCancellationService => this.services.salesCancellation;
   public getRegisterPaymentService = (): RegisterPaymentService => this.services.registerPayment;
+  public getSaleCreationService = (): SaleCreationService => this.services.saleCreation;
   public getSaleFiscalGuardService = (): SaleFiscalGuardService => this.services.saleFiscalGuard;
   public getPostingService = (): PostingService => this.services.posting;
   public getAuditService = (): AuditService => this.services.audit;
