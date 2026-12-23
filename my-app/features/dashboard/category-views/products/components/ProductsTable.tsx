@@ -24,7 +24,8 @@ import type {
     UnitData,
     InventoryLookup
 } from '../hooks/useProductsData';
-import { ConfirmDeleteModal } from '../../../shared/components/ConfirmDeleteModal';
+import { ConfirmModal } from '@/components/ui/feedback/ConfirmModal';
+import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 
 import { sortableThProps } from '../../shared/hooks/a11yProps';
 // ─────────────────────────────────────────────────────────────
@@ -54,6 +55,8 @@ interface ProductsTableProps {
     onProductEdit: () => void;
     onInventoryEdit: () => void;
     onDeleteConfirm?: (product: DynamicRecord<ProductData>) => Promise<void>;
+    /** Inativar e reativar; ausente quando a conta ainda não tem o campo. */
+    onSetActive?: (product: DynamicRecord<ProductData>, isActive: boolean) => Promise<void>;
     activeSortConfig?: SortOption | null;
     onSortChange?: (sort: SortOption | null) => void;
     isWidgetMode?: boolean;
@@ -73,6 +76,7 @@ export function ProductsTable({
     onProductEdit,
     onInventoryEdit,
     onDeleteConfirm,
+    onSetActive,
     activeSortConfig,
     onSortChange,
     isWidgetMode = false,
@@ -86,6 +90,43 @@ export function ProductsTable({
     const [isDeleting, setIsDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
 
+    // `blocked` = chegou aqui porque apagar foi recusado: o diálogo explica e oferece inativar.
+    const [inactivation, setInactivation] = useState<{ product: DynamicRecord<ProductData>; blocked: boolean } | null>(null);
+    const [isInactivating, setIsInactivating] = useState(false);
+    const [inactivateError, setInactivateError] = useState<string | null>(null);
+
+    const openInactivation = useCallback((product: DynamicRecord<ProductData>, blocked = false) => {
+        setInactivateError(null);
+        setInactivation({ product, blocked });
+    }, []);
+
+    const handleInactivateConfirm = useCallback(async () => {
+        if (!inactivation || !onSetActive) return;
+        setIsInactivating(true);
+        setInactivateError(null);
+        try {
+            await onSetActive(inactivation.product, false);
+            setInactivation(null);
+        } catch (err: unknown) {
+            setInactivateError(err instanceof Error ? err.message : t('products_view.inactivate_error', 'Não foi possível inativar o produto.'));
+        } finally {
+            setIsInactivating(false);
+        }
+    }, [inactivation, onSetActive, t]);
+
+    const handleToggleActive = useCallback((product: DynamicRecord<ProductData>) => {
+        if (isActiveProduct(product)) openInactivation(product);
+        else void onSetActive?.(product, true).catch(() => undefined); // o aviso de erro já sai do serviço
+    }, [openInactivation, onSetActive]);
+
+    const stockByUnit = useMemo(() => {
+        if (!inactivation) return [];
+        const byUnit = inventoryLookup[inactivation.product.id] ?? {};
+        return units
+            .map(u => ({ id: u.id, name: String(u.data?.name ?? ''), stock: Number(byUnit[u.id]?.data?.stock ?? 0) }))
+            .filter(u => u.stock !== 0);
+    }, [inactivation, inventoryLookup, units]);
+
     const handleDeleteConfirm = useCallback(async () => {
         if (!productToDelete) return;
         setIsDeleting(true);
@@ -95,12 +136,20 @@ export function ProductsTable({
             else onProductEdit();
             setProductToDelete(null);
         } catch (err: unknown) {
-            const msg = err instanceof Error ? err.message : t('error_deleting_record', 'An error occurred while inactivating the record.');
-            setDeleteError(msg);
+            // 400 = o cadastro recusou: o produto tem estoque ou está em venda. Ativo, dá para inativar no lugar.
+            const refused = (err as { status?: number } | null)?.status === 400;
+            if (refused && onSetActive && isActiveProduct(productToDelete)) {
+                setProductToDelete(null);
+                openInactivation(productToDelete, true);
+            } else if (refused) {
+                setDeleteError(t('products_view.delete_blocked', 'Este produto não pode ser apagado porque tem estoque ou está em uso em vendas ou outros cadastros.'));
+            } else {
+                setDeleteError(err instanceof Error ? err.message : t('products_view.delete_error', 'Não foi possível apagar o produto.'));
+            }
         } finally {
             setIsDeleting(false);
         }
-    }, [productToDelete, onDeleteConfirm, onProductEdit, t]);
+    }, [productToDelete, onDeleteConfirm, onProductEdit, onSetActive, openInactivation, t]);
 
     const productDataColumns = useMemo(() => {
         if (!isTableSchema(productSchema?.schema)) return [];
@@ -229,6 +278,7 @@ export function ProductsTable({
                                 isVisible={isVisible}
                                 orderedCols={columns.filter(c => isVisible(c.id)).map(c => c.id)}
                                 onDeleteClick={(product) => setProductToDelete(product)}
+                                onToggleActive={onSetActive ? handleToggleActive : undefined}
                                 productRelationLookups={productRelationLookups}
                                 hasInventory={hasInventory}
                                 hasUnits={hasUnits}
@@ -238,18 +288,47 @@ export function ProductsTable({
                 </table>
             </div>
 
-            <ConfirmDeleteModal
+            <ConfirmModal
                 isOpen={productToDelete !== null}
                 onClose={() => {
                     setProductToDelete(null);
                     setDeleteError(null);
                 }}
                 onConfirm={handleDeleteConfirm}
-                isDeleting={isDeleting}
+                isLoading={isDeleting}
                 error={deleteError}
-                title={t('confirm_delete_title', 'Inactivate Product?')}
-                message={t('confirm_delete_product_msg', 'This product will be inactivated and will no longer appear for sales or new registrations. History will be fully preserved.')}
+                title={t('products_view.delete_title', 'Apagar produto?')}
+                message={t('products_view.delete_message', 'O produto sai do cadastro. Para só parar de vender e poder voltar atrás, use Inativar.')}
+                confirmLabel={t('products_view.delete_confirm', 'Sim, apagar')}
             />
+
+            <ConfirmModal
+                isOpen={inactivation !== null}
+                onClose={() => setInactivation(null)}
+                onConfirm={handleInactivateConfirm}
+                variant="warning"
+                isLoading={isInactivating}
+                error={inactivateError}
+                title={t('products_view.inactivate_title', 'Inativar "{{name}}"?', { name: String(inactivation?.product.data?.name ?? '') })}
+                message={[
+                    inactivation?.blocked && t('products_view.delete_blocked', 'Este produto não pode ser apagado porque tem estoque ou está em uso em vendas ou outros cadastros.'),
+                    t('products_view.inactivate_message', 'O produto sai da lista e não entra em venda nova. Vendas abertas com ele continuam, e dá para reativar quando quiser.'),
+                ].filter(Boolean).join(' ')}
+                confirmLabel={t('confirm_inactivate', 'Sim, inativar')}
+            >
+                {hasInventory && (
+                    <div className="text-xs text-gray-600 dark:text-gray-300">
+                        <p className="font-bold">{t('products_view.stock_kept', 'Saldo que continua no estoque:')}</p>
+                        {stockByUnit.length === 0 ? (
+                            <p>{t('products_view.no_stock', 'Sem saldo em nenhuma unidade.')}</p>
+                        ) : (
+                            <ul>
+                                {stockByUnit.map(u => <li key={u.id}>{`${u.name}: ${u.stock} ${t('unit_shorthand', 'UN')}`}</li>)}
+                            </ul>
+                        )}
+                    </div>
+                )}
+            </ConfirmModal>
         </div>
     );
 }

@@ -1,9 +1,12 @@
 import type { ITableSchema } from '../../../../models/DynamicTable.model';
 import {
   brand,
+  date,
   description,
+  isActive,
   name,
   productId,
+  reorderPoint,
   salePrice,
   sku,
   stock,
@@ -35,6 +38,7 @@ export const productModule = {
         required: false,
       },
       usageType,
+      isActive,
     ],
     deleteConstraints: [
       {
@@ -89,6 +93,8 @@ export const productUnitModule = {
         defaultValue: 0,
         readOnly: true,                   // managed exclusively by the system
       },
+      { ...reorderPoint, label: 'Minimum Stock' },
+      { ...date, name: 'nextExpiryDate', label: 'Next Expiry Date', required: false }, // a mais próxima na prateleira, digitada
     ],
     compositeUnique: [
       {

@@ -194,7 +194,8 @@
       "none_found": "Nenhum item.",
       "package": "Pacote",
       "add_package": "Adicionar pacote",
-      "type_package": "Pacote"
+      "type_package": "Pacote",
+      "expired_error": "Produto vencido em {{date}} nesta unidade: {{product}}. Retire os vencidos da prateleira e corrija a validade no estoque para vender."
     },
     "table": {
       "list_title": "Lista de vendas",

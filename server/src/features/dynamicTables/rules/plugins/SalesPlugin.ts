@@ -20,11 +20,13 @@ import { tableMatches } from '../shared/tableFinder';
 import { SALE_KEYS } from './sales/shared';
 import {
   loadSaleItems,
+  assertProductSellable,
   validateSaleItemXor,
   validateNoMixedItemTypesOnInsert,
   assertParentSaleNotFinalized,
   deleteSaleIfFirstItem,
 } from './sales/saleItems';
+import { assertProductNotExpired } from './sales/expiryGuard';
 import {
   hasInventorySystem,
   readProductUnit,
@@ -85,6 +87,12 @@ export const SalesPlugin: RulePlugin = {
       }
       await assertParentSaleNotFinalized(ctx);
       await validateSaleItemXor(ctx, ctx.after ?? {});
+      const productChanged = ctx.after?.productId !== ctx.before?.productId;
+      if (productChanged) await assertProductSellable(ctx, ctx.after ?? {});
+      if (ctx.after?.productId && (productChanged || Number(ctx.after.quantity || 0) > Number(ctx.before?.quantity || 0))) {
+        const parent = await findSaleById(ctx, String(ctx.after.saleId || ctx.before?.saleId || ''));
+        await assertProductNotExpired(ctx, ctx.after.productId, (parent?.data as Record<string, unknown> | undefined)?.unitId);
+      }
       // Validação adicional para itens de serviço em edição: coerência do agendamento com serviço/responsável/unidade
       const after = ctx.after ?? {};
       const isService = !!after?.serviceId || (after?.type && String(after.type) === 'Service');
@@ -190,6 +198,8 @@ export const SalesPlugin: RulePlugin = {
         const isProduct = (it.data?.type ? String(it.data.type) === 'Product' : !!it.data?.productId);
         if (!isProduct) continue;
         if (hasInventory) {
+          // Só na passagem a Finalized: venda já finalizada que recebe o pagamento não é recusada por validade.
+          if (prevStatus !== 'Finalized') await assertProductNotExpired(ctx, it.data?.productId, ctx.after?.unitId || ctx.before?.unitId);
           const productUnitId = await resolveProductUnitId(ctx, String(it.data?.productId || ''), String(ctx.after?.unitId || ctx.before?.unitId || ''));
           if (!productUnitId) {
             throw new ValidationError('Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.');
@@ -282,10 +292,10 @@ export const SalesPlugin: RulePlugin = {
       const sale = await findSaleById(ctx, saleId);
       const unitId = String((sale?.data as Record<string, unknown>)?.unitId || '');
 
-      const hasInv = await hasInventorySystem(ctx);
-      if (!hasInv) return;
-
       try {
+        await assertProductSellable(ctx, afterItem);
+        if (!(await hasInventorySystem(ctx))) return;
+        await assertProductNotExpired(ctx, afterItem?.productId, unitId);
         const pid = String(afterItem?.productId || '');
         const qty = Number(afterItem?.quantity || 0);
         const { entry } = await readProductUnit(ctx, pid, unitId);

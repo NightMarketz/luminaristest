@@ -146,9 +146,11 @@ User edits price input (InventoryTable)
 
 Computed from `inventoryLookup`:
 ```typescript
-{ totalSkus, totalItems, criticalItems, totalValue }
+{ totalSkus, totalItems, criticalItems, expiringItems, expiredItems, totalValue }
 ```
-- `criticalItems` = entries where `(stock - reserved) <= 5`
+- `criticalItems` = linhas em que `isLowStock` (`lowStock.ts`) é verdade: disponível até o `reorderPoint` da unidade (5 se vazio), sem produto inativo
+- `expiringItems` / `expiredItems` = linhas pela validade (`expiry.ts`): dia escrito em `nextExpiryDate` contra hoje no fuso da unidade
+- Produto inativo só entra na lista e em `totalSkus` enquanto tem saldo em alguma unidade; nunca no filtro de estoque baixo
 - `totalValue` = Σ(`stock × salePrice`) across all product-unit pairs
 
 ---

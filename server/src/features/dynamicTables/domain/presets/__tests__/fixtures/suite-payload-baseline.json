@@ -1909,6 +1909,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -1983,6 +1991,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -5320,6 +5346,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -5394,6 +5428,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -8593,6 +8645,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -8667,6 +8727,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -11887,6 +11965,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -11961,6 +12047,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -15184,6 +15288,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -15258,6 +15370,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -18728,6 +18858,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -18802,6 +18940,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -22147,6 +22303,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -22221,6 +22385,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -25428,6 +25610,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -25502,6 +25692,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -28730,6 +28938,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -28804,6 +29020,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }
@@ -32035,6 +32269,14 @@
                   "required": true,
                   "searchable": false,
                   "type": "select"
+                },
+                {
+                  "defaultValue": true,
+                  "label": "Active",
+                  "name": "isActive",
+                  "required": false,
+                  "searchable": false,
+                  "type": "boolean"
                 }
               ]
             }
@@ -32109,6 +32351,24 @@
                   "readOnly": true,
                   "required": false,
                   "type": "number"
+                },
+                {
+                  "label": "Minimum Stock",
+                  "name": "reorderPoint",
+                  "numberFormat": "integer",
+                  "required": false,
+                  "searchable": false,
+                  "type": "number",
+                  "validation": {
+                    "minValue": 0
+                  }
+                },
+                {
+                  "label": "Next Expiry Date",
+                  "name": "nextExpiryDate",
+                  "required": false,
+                  "searchable": false,
+                  "type": "date"
                 }
               ]
             }

@@ -64,6 +64,10 @@
  *  - L-20261127-014552-faaa: em cada cenário, as duas regras `noOverlap` de `appointments` ganham
  *    `onlyWhen: { field: 'status', in: ['Scheduled'] }` (agendamento cancelado, concluído ou faltoso não ocupa o horário).
  *    Fora disso, a fixture é idêntica.
+ *  - BE-INCR-CADASTRO-PRODUTO CP-1: `products.schema.fields` ganha `isActive` no fim, em cada cenário (mesmo campo de
+ *    `services`). Aplicado por script; fora disso, a fixture é idêntica.
+ *  - BE-INCR-CADASTRO-PRODUTO CP-7 e CP-9: `productUnits.schema.fields` ganha `reorderPoint` e `nextExpiryDate` no fim, em
+ *    cada cenário. Aplicado por script; fora disso, a fixture é idêntica.
  *
  * Regenerar (somente num PR que mude comportamento de propósito): `UPDATE_BASELINE=1 npx jest --selectProjects
  * integration --runInBand src/features/dynamicTables/domain/presets/__tests__/suitePayloadBaseline.integration.test.ts`.
