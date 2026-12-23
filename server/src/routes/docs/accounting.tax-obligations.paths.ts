@@ -24,5 +24,27 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *   /api/accounting/tax-obligations/{id}/reprocess:
+ *     post:
+ *       summary: Run one tax obligation through the scheduled routine now (CICLO-FISCAL item 13)
+ *       description: >-
+ *         Mesmo caminho e mesmos filtros da rotina, so para a ocorrencia pedida; sem dado novo nada e gravado. Ocorrencia
+ *         que a rotina nao reavalia (periodo em curso, estado final, familia sem tratador) volta como esta.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, additionalProperties: false, required: [unitId], properties: { unitId: { type: string } } }
+ *       responses:
+ *         '200': { description: 'TaxObligationView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { description: 'Obrigacao ou unidade nao encontrada' }
+ *         '409': { description: 'TAX_OBLIGATION_TRANSITION_CONFLICT' }
  */
 export {};

@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { listTaxObligations } from '../controllers/complianceCycleController';
+import { listTaxObligations, reprocessTaxObligation } from '../controllers/complianceCycleController';
 
 /**
  * Calendário de obrigações da PJ (BE-INCR-CICLO-FISCAL PR-1). Montado em `/api/accounting/tax-obligations` (routes/index.ts,
@@ -8,5 +8,6 @@ import { listTaxObligations } from '../controllers/complianceCycleController';
 const router = Router();
 
 router.get('/', listTaxObligations);
+router.post('/:id/reprocess', reprocessTaxObligation);
 
 export default router;

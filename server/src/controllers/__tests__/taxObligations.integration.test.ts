@@ -96,4 +96,37 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(filtrada.every((o) => o.state === 'EXPECTED' && o.dueDate <= '2027-01-31')).toBe(true);
     expect((await ler(await novoDono())).body.data).toEqual([]); // outra PJ não vê nada
   }, 60_000);
+
+  it('reprocessar roda só a ocorrência pedida, pelo caminho da rotina; a 2ª vez sem dado novo não grava; 400, 403 e 404', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const achar = async (obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
+    const pis = await achar('PIS', '2026-11');
+    const cofins = await achar('COFINS', '2026-11');
+    await receita(dono, '2026-11-10', 100_000_00);
+    const reprocessar = (quem: Dono, id: string, body: object = { unitId: quem.unitId }) => request(app).post(`${URL}/${id}/reprocess`).set(authHeader(quem)).send(body);
+
+    const primeira = await reprocessar(dono, pis.id);
+    expect(primeira.status).toBe(200);
+    expect(primeira.body.data).toMatchObject({ id: pis.id, preview: { taxes: { PIS: { dueCents: '65000' } } } });
+    const gravada = await achar('PIS', '2026-11');
+    expect(gravada.version).toBe(pis.version + 1);
+    expect(await achar('COFINS', '2026-11')).toEqual(cofins); // a vizinha não foi tocada
+
+    expect((await reprocessar(dono, pis.id)).status).toBe(200);
+    expect(await achar('PIS', '2026-11')).toEqual(gravada);
+
+    // Período em curso: a rotina não olha, o reprocessamento também não.
+    const dezembro = await achar('PIS', '2026-12');
+    expect((await reprocessar(dono, dezembro.id)).body.data).toMatchObject({ state: 'EXPECTED', preview: null });
+    expect(await achar('PIS', '2026-12')).toEqual(dezembro);
+
+    expect((await reprocessar(dono, pis.id, { unitId: dono.unitId, forcar: true })).status).toBe(400);
+    expect((await reprocessar(await novoDono(), pis.id)).status).toBe(404);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValue(false);
+    expect((await reprocessar(dono, pis.id)).status).toBe(403);
+    expect(await achar('PIS', '2026-11')).toEqual(gravada);
+  }, 60_000);
 });

@@ -50,3 +50,6 @@ export const TaxObligationViewSchema = z
   })
   .strict();
 export type TaxObligationView = z.infer<typeof TaxObligationViewSchema>;
+
+/** Item 13 — o corpo do reprocessamento: `unitId` resolve escopo e policy. */
+export const TaxObligationScopeSchema = z.object({ unitId: z.string().min(1) }).strict();

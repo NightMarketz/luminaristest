@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
-import type { TaxObligationOccurrence } from 'generated/prisma';
-import { ForbiddenError } from '../../../lib/errors';
+import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
+import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
@@ -38,7 +38,7 @@ interface Deps {
   pendings: Pick<IReconcilePendingRepository, 'countOpenSince'>;
   calendar: ObligationCalendarPort;
   handlers: readonly ObligationHandlerPort[];
-  policy: Pick<IAccountingPolicy, 'canReadTaxAssessment'>;
+  policy: Pick<IAccountingPolicy, 'canReadTaxAssessment' | 'canManageTaxAssessment'>;
 }
 
 type Outcome = Omit<PreviewOutcome, 'preview'> & { preview: PreviewOutcome['preview'] | null };
@@ -61,7 +61,7 @@ export class ComplianceCycleService {
   constructor(private readonly deps: Deps) {}
 
   async process(today = scopeToday(PLATFORM_CLOCK)): Promise<ComplianceCycleSummary> {
-    const summary: ComplianceCycleSummary = { companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0 };
+    const summary = emptySummary();
     const year = Number(today.slice(0, 4));
     for (const ownerUserId of await this.companies([year - 1, year])) {
       summary.companies += 1;
@@ -75,12 +75,52 @@ export class ComplianceCycleService {
   /** Item 11 — o calendário da PJ no ano; a situação do prazo é derivada aqui e nunca gravada. */
   async list(scope: AccountingScope, { year, state, until }: TaxObligationListQuery): Promise<TaxObligationView[]> {
     if (!this.deps.policy.canReadTaxAssessment(scope)) throw new ForbiddenError('Sem permissão para ler as obrigações da empresa.');
+    return this.views(scope, await this.deps.repo.findByYear(scope.ownerUserId, year, { state, until }));
+  }
+
+  /** Item 13 — só esta ocorrência, agora, pelo mesmo caminho da rotina (com os mesmos filtros: o que ela não faz, aqui também não). */
+  async processOne(scope: AccountingScope, id: string): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const row = await this.find(scope, id);
     const today = scopeToday(scope);
-    const [rows, businessDaysTo] = await Promise.all([
-      this.deps.repo.findByYear(scope.ownerUserId, year, { state, until }),
-      this.deps.calendar.businessDayCounter(scope.ownerUserId, today),
-    ]);
+    const handler = this.deps.handlers.find((h) => h.obligations.includes(row.obligation));
+    if (handler && this.isDue(row, today)) {
+      const { ownerUserId } = scope;
+      const hasProfile = (await this.deps.calendar.expectedOccurrences(ownerUserId, row.fiscalYear)) !== null;
+      const unitId = hasProfile ? await this.unitFor(handler, ownerUserId, row.fiscalYear) : null;
+      await this.run(handler, ownerUserId, unitId, row, hasProfile, emptySummary());
+    }
+    return (await this.views(scope, [await this.find(scope, id)]))[0];
+  }
+
+  private assertManage(scope: AccountingScope): void {
+    if (!this.deps.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Sem permissão para alterar as obrigações da empresa.');
+  }
+
+  /** Linha de outra PJ, apagada ou inexistente dá o mesmo 404. */
+  private async find(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence> {
+    const row = await this.deps.repo.findById(scope.ownerUserId, id, tx);
+    if (!row) throw new NotFoundError('Obrigação não encontrada.');
+    return row;
+  }
+
+  private async views(scope: AccountingScope, rows: readonly TaxObligationOccurrence[]): Promise<TaxObligationView[]> {
+    const today = scopeToday(scope);
+    const businessDaysTo = await this.deps.calendar.businessDayCounter(scope.ownerUserId, today);
     return rows.map((row) => toView(row, today, businessDaysTo(row.dueDate)));
+  }
+
+  /** A rotina só olha a ocorrência que ainda é dela e cujo período já acabou. */
+  private isDue(row: TaxObligationOccurrence, today: string): boolean {
+    return reevaluated(row) && this.deps.calendar.periodBounds(row.period).end < today;
+  }
+
+  /** O que a rotina faz com uma ocorrência — o mesmo que o reprocessamento pedido por uma pessoa. */
+  private async run(handler: ObligationHandlerPort, ownerUserId: string, unitId: string | null, row: TaxObligationOccurrence, hasProfile: boolean, summary: ComplianceCycleSummary): Promise<void> {
+    const outcome = hasProfile
+      ? await this.evaluate(handler, ownerUserId, unitId, row)
+      : waitingFor({ code: 'NO_PROFILE_FOR_YEAR', detail: `Cadastre o perfil fiscal da empresa de ${row.fiscalYear}.` });
+    await this.settle(ownerUserId, row, unitId, outcome, summary);
   }
 
   private async companies(years: number[]): Promise<string[]> {
@@ -106,7 +146,7 @@ export class ComplianceCycleService {
 
     let ok = true;
     for (const handler of this.deps.handlers) {
-      const due = rows.filter((r) => handler.obligations.includes(r.obligation) && reevaluated(r) && this.deps.calendar.periodBounds(r.period).end < today);
+      const due = rows.filter((r) => handler.obligations.includes(r.obligation) && this.isDue(r, today));
       if (due.length === 0) continue;
       const context = { ownerUserId, fiscalYear, family: handler.family };
       let unitId: string | null = null;
@@ -116,12 +156,9 @@ export class ComplianceCycleService {
       }
       for (const row of due) {
         ok =
-          (await this.attempt({ ...context, obligation: row.obligation, period: row.period }, async () => {
-            const outcome = hasProfile
-              ? await this.evaluate(handler, ownerUserId, unitId, row)
-              : waitingFor({ code: 'NO_PROFILE_FOR_YEAR', detail: `Cadastre o perfil fiscal da empresa de ${fiscalYear}.` });
-            await this.settle(ownerUserId, row, unitId, outcome, summary);
-          })) && ok;
+          (await this.attempt({ ...context, obligation: row.obligation, period: row.period }, () =>
+            this.run(handler, ownerUserId, unitId, row, hasProfile, summary),
+          )) && ok;
       }
     }
     return ok;
@@ -210,6 +247,7 @@ export class ComplianceCycleService {
   }
 }
 
+const emptySummary = (): ComplianceCycleSummary => ({ companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0 });
 const keyOf = ({ obligation, period }: { obligation: string; period: string }): string => `${obligation}|${period}`;
 const waitingFor = (prerequisite: Prerequisite): Outcome => ({ preview: null, prerequisites: [prerequisite] });
 /** A hora do cálculo fica de fora: sozinha, ela não é mudança. */

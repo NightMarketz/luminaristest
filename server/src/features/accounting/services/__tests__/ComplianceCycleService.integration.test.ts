@@ -41,7 +41,7 @@ describe('ComplianceCycleService.process', () => {
       businessDayCounter: async () => () => 9,
     },
     handlers: [tratador('A', ['TA', 'TA2']), tratador('B', ['TB'])],
-    policy: { canReadTaxAssessment: () => true },
+    policy: { canReadTaxAssessment: () => true, canManageTaxAssessment: () => true },
   });
   const linhas = () => prisma.taxObligationOccurrence.findMany({ where: { userId: pj }, orderBy: [{ obligation: 'asc' }, { period: 'asc' }] });
   const unidade = (unitId: string) => prisma.fiscalProfile.create({ data: { userId: pj, unitId, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' } });
