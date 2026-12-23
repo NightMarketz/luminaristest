@@ -4,3 +4,4 @@
  * 14"). Só reexporta por nome; a instância mora em `services/PresetService`.
  */
 export { presetService } from '../services/PresetService';
+export type { PresetService } from '../services/PresetService';

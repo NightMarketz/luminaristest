@@ -11,7 +11,7 @@ vi.mock('@/lib/services/chat.service', () => ({
   ChatApiError: class extends Error {},
 }));
 
-import { useChatInstance } from '../hooks/useChatInstance';
+import { useDocumentChatInstance } from '../hooks/useDocumentChatInstance';
 
 const onActivated = vi.fn();
 const props = {
@@ -26,11 +26,11 @@ beforeEach(() => {
   h.listMessages.mockResolvedValue([]);
 });
 
-describe('useChatInstance: widget fechado durante a carga', () => {
+describe('useDocumentChatInstance: widget fechado durante a carga', () => {
   it('a resposta que chega depois não marca a conversa como ativa', async () => {
     let resolve!: (value: { id: string; title: string }) => void;
     h.getOrCreate.mockReturnValue(new Promise((r) => { resolve = r; }));
-    const { unmount } = renderHook(() => useChatInstance(props));
+    const { unmount } = renderHook(() => useDocumentChatInstance(props));
     await act(async () => {});
     expect(h.getOrCreate).toHaveBeenCalledTimes(1);
 
@@ -43,7 +43,7 @@ describe('useChatInstance: widget fechado durante a carga', () => {
 
   it('fechado antes de a carga começar, não pede nem ativa a conversa', async () => {
     h.getOrCreate.mockResolvedValue({ id: 'ci_A', title: 'A' });
-    const { unmount } = renderHook(() => useChatInstance(props));
+    const { unmount } = renderHook(() => useDocumentChatInstance(props));
 
     unmount();
     await act(async () => {});
