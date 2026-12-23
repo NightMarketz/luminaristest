@@ -33,7 +33,8 @@ const NAO_CONTABEIS = [
   'TeammateRoutine',
   'McpServer',
   'AgentChannel',
-  // BE-INCR-SEGUNDO-FATOR-LOGIN: telefone de recuperação é segurança da CONTA; o reset não o apaga.
+  // BE-INCR-SEGUNDO-FATOR-LOGIN: segundo fator e telefone de recuperação são segurança da CONTA; o reset não os apaga.
+  'UserSecondFactor',
   'UserRecoveryContact',
   'UserRecoveryPhoneHistory',
 ];
