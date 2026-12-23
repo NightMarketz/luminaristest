@@ -60,7 +60,7 @@ describe('SalesCancellationService', () => {
       const [u, id, dto, opts] = dynamicTableService.updateTableData.mock.calls[0];
       expect(u).toBe(user);
       expect(id).toBe('sale-1');
-      expect(opts).toEqual({ isSystem: true });
+      expect(opts).toEqual({ isSystem: true, assertCurrent: expect.any(Function) });
       expect(dto.data).toEqual(
         expect.objectContaining({ status: 'Cancelled', actor: 'u1', reason: 'customer gave up' }),
       );
@@ -84,7 +84,7 @@ describe('SalesCancellationService', () => {
       await svc.return_(user, baseInput);
 
       const [, , dto, opts] = dynamicTableService.updateTableData.mock.calls[0];
-      expect(opts).toEqual({ isSystem: true });
+      expect(opts).toEqual({ isSystem: true, assertCurrent: expect.any(Function) });
       expect(dto.data).toEqual(expect.objectContaining({ status: 'Returned', actor: 'u1' }));
       expect(typeof dto.data.returnedAt).toBe('string');
       expect(dto.data.cancelledAt).toBeUndefined();

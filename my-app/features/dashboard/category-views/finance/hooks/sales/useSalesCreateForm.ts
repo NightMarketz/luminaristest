@@ -9,6 +9,7 @@
  */
 
 import { useState, useCallback, useMemo, useRef } from 'react';
+import { useLatestRef } from '@/lib/hooks/useLatestRef';
 import type { NewSaleItem, SalesCreateFormState, SaleData, SaleVariant } from '../../types';
 import { salesService, type CreateSalePayload } from '@/lib/services/sales.service';
 import { FinanceService, toSaleItemPayload } from '../../services/FinanceService';
@@ -134,7 +135,7 @@ function newAttemptKey(): string {
     return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 }
 
-const SALE_UNCONFIRMED = 'Não deu para confirmar se a venda foi gravada. Tente de novo aqui mesmo, sem mudar nada: ela não sai em dobro. Se fechar esta janela, confira a lista de vendas antes de criar outra.';
+const SALE_UNCONFIRMED = 'Não deu para confirmar se a venda foi gravada. Tente de novo aqui mesmo, sem mudar nada: ela não sai em dobro. Se fechar esta janela, espere alguns segundos e atualize a lista de vendas antes de criar outra.';
 const FINALIZE_UNCONFIRMED = 'A venda já está gravada, mas não deu para confirmar se foi finalizada. Tente de novo aqui mesmo ou confira a lista de vendas. Não crie outra venda.';
 const MAYBE_FINALIZED = 'A venda já está gravada e pode ter sido finalizada na tentativa anterior. Confira a lista de vendas e, se ela ainda estiver como rascunho, finalize por lá. Não crie outra venda.';
 
@@ -153,12 +154,9 @@ export function useSalesCreateForm(options: UseSalesCreateFormOptions = {}): Use
     const [state, setState] = useState<SalesCreateFormState>(createInitialState);
 
     // Ref de snapshot — permite que submit leia o estado atual sem dependência estável quebrada
-    const stateRef = useRef(state);
-    stateRef.current = state;
-    const catalogRef = useRef(packageCatalog);
-    catalogRef.current = packageCatalog;
-    const canFlagRef = useRef(canFlagAboveCatalog);
-    canFlagRef.current = canFlagAboveCatalog;
+    const stateRef = useLatestRef(state);
+    const catalogRef = useLatestRef(packageCatalog);
+    const canFlagRef = useLatestRef(canFlagAboveCatalog);
     const pendingRef = useRef<PendingSale | null>(null);
     const inFlightRef = useRef<Promise<string> | null>(null);
     // Nasce na 1ª tentativa e só troca quando a venda termina ou o formulário recomeça: se a resposta se perde, o novo

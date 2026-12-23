@@ -119,7 +119,10 @@ export async function ensureSufficientStock(ctx: RuleContext, productUnitId: str
   }
 }
 
-/** Resolve the productUnits row id for a product (optionally for a specific sale unit). */
+/**
+ * Resolve the productUnits row id for a product. With a sale unit, only that unit's row counts: another unit's balance
+ * is not this unit's (L-20261222-123506-448f). Returns '' when there is none.
+ */
 export async function resolveProductUnitId(ctx: RuleContext, productId: string, saleUnitId?: string): Promise<string> {
   const productUnitsTableId = await findProductUnitsTableId(ctx);
   if (!productUnitsTableId) return '';
@@ -128,10 +131,23 @@ export async function resolveProductUnitId(ctx: RuleContext, productId: string, 
   if (candidates.length === 0) return '';
   if (saleUnitId) {
     const match = candidates.find((e: IDynamicTableData) => String((e.data as Record<string, unknown>)?.unitId || '') === String(saleUnitId));
-    if (match) return String(match.id);
+    return match ? String(match.id) : '';
   }
-  // fallback: first available productUnit
+  // fallback (venda sem unidade): first available productUnit
   return String(candidates[0].id);
+}
+
+/** Por que a venda não pode baixar este produto: sem linha na unidade dela, ou sem cadastro de estoque algum. */
+export async function missingStockError(ctx: RuleContext, productId: string, unitId: string): Promise<ValidationError> {
+  const tableId = await findProductUnitsTableId(ctx);
+  const rows = tableId ? await ctx.repository.findRowsByFieldValue(tableId, 'productId', String(productId)) : [];
+  if (rows.length === 0 || !unitId) {
+    return new ValidationError('Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.');
+  }
+  const nameOf = async (id: string) => String(((await ctx.repository.findDataById(id))?.data as Record<string, unknown>)?.name || id);
+  return new ValidationError(
+    `Estoque insuficiente para concluir a venda: o produto "${await nameOf(productId)}" não tem estoque na unidade "${await nameOf(unitId)}".`,
+  );
 }
 
 /** Create inventory movements for product items (In or Out) and avoid duplicates by (sourceId, detailKey) — see movementExists. */

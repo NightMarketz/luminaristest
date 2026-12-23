@@ -64,11 +64,18 @@ export function SimplesApuracaoPanel({ unitId, ano, perfil, onIrParaEnquadrament
     setCelulas((cs) => cs.map((x) => (x.competencia === c.competencia ? c : x)));
   }, []);
 
+  // Troca de ano/unidade ou recarga: a grade volta a "carregando" e as prévias caem já no render.
+  const recorte = JSON.stringify([unitId, ano, recarga]);
+  const [recorteVisto, setRecorteVisto] = useState<string | null>(null);
+  if (recorteVisto !== recorte) {
+    setRecorteVisto(recorte);
+    setCelulas(competenciasDoAno(ano).map(celulaCarregando));
+    setPrevias({});
+  }
+
   useEffect(() => {
     const req = ++anoReq.current;
     const comps = competenciasDoAno(ano);
-    setCelulas(comps.map(celulaCarregando));
-    setPrevias({});
     void emLotes(comps, CONCORRENCIA_ANO, async (comp) => {
       let c: CelulaSimples;
       try {

@@ -60,31 +60,47 @@ export function CounterpartiesPanel({ unitId }: CounterpartiesPanelProps) {
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
   const beginList = useLatestRequest();
-  const fetchCounterparties = useCallback(async () => {
-    if (!unitId) return;
+  const fetchCounterparties = useCallback(() => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginList();
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await counterpartiesService.listCounterparties({
+    return counterpartiesService
+      .listCounterparties({
         unitId,
         type: typeFilter === 'ALL' ? undefined : typeFilter,
         includeArchived,
+      })
+      .then((data) => {
+        if (!isCurrent()) return;
+        setCounterparties(data);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        setError(resolveError(err, tRef.current('contrapartes.error.load', 'Erro ao carregar as contrapartes.')));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setCounterparties(data);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      setError(resolveError(err, tRef.current('contrapartes.error.load', 'Erro ao carregar as contrapartes.')));
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, typeFilter, includeArchived, tRef, beginList]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; typeFilter: typeof typeFilter; includeArchived: typeof includeArchived } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.typeFilter !== typeFilter || seenLoad?.includeArchived !== includeArchived) {
+    setSeenLoad({ unitId, typeFilter, includeArchived });
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+  }
 
   useEffect(() => {
     void fetchCounterparties();
   }, [fetchCounterparties]);
-  const refetchCounterparties = useLatestCallback(fetchCounterparties);
+  const refetchCounterparties = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchCounterparties();
+  });
 
   async function runArchive() {
     if (!toArchive) return;

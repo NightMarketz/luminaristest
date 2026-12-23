@@ -72,7 +72,7 @@ export const REGRAS_VENCIMENTO_IBS_CBS = [
 export type RegraVencimentoIbsCbs = (typeof REGRAS_VENCIMENTO_IBS_CBS)[number];
 
 /** `regra: null` = linha publicada com regra que o código não sabe ler (achado 2 do #861; dono 23/10: `null` + aviso, não 500). */
-export type VencimentoIbsCbs = { regra: RegraVencimentoIbsCbs; fonte: string } | { regra: null; linhaId: string; valor: string };
+export type VencimentoIbsCbs = { regra: RegraVencimentoIbsCbs; linhaId: string; fonte: string } | { regra: null; linhaId: string; valor: string };
 
 /** A linha PUBLISHED vigente no 1º dia da competência (a de `vigenteDesde` mais recente); sem linha ⇒ `null` (aviso, não 400). */
 export function vencimentoIbsCbsDe(linhas: readonly LinhaLegal[], tributo: TributoConsumo, competencia: string): VencimentoIbsCbs | null {
@@ -81,7 +81,7 @@ export function vencimentoIbsCbsDe(linhas: readonly LinhaLegal[], tributo: Tribu
   if (!(REGRAS_VENCIMENTO_IBS_CBS as readonly string[]).includes(vigente.valorTexto ?? '')) {
     return { regra: null, linhaId: vigente.id, valor: vigente.valorTexto ?? '∅' };
   }
-  return { regra: vigente.valorTexto as RegraVencimentoIbsCbs, fonte: vigente.fonte };
+  return { regra: vigente.valorTexto as RegraVencimentoIbsCbs, linhaId: vigente.id, fonte: vigente.fonte };
 }
 
 /**

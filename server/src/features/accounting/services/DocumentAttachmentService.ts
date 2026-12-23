@@ -116,8 +116,11 @@ export class DocumentAttachmentService {
   public async upload(
     scope: AccountingScope,
     input: UploadDocumentAttachmentInput,
+    // Só o ciclo de vida fiscal passa: a prova do cancelamento é gravada por quem pode cancelar. A rota de anexo não passa.
+    opts: { provaDeCancelamento?: boolean } = {},
   ): Promise<DocumentAttachmentResponse> {
-    if (!this.policy.canManage(scope)) {
+    const prova = opts.provaDeCancelamento === true && input.targetType === 'FISCAL_DOCUMENT' && this.policy.canCancelFiscalDocument(scope);
+    if (!prova && !this.policy.canManage(scope)) {
       throw new ForbiddenError('Não autorizado a anexar evidências contábeis.');
     }
 

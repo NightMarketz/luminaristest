@@ -20,6 +20,7 @@ import { tableMatches } from '../shared/tableFinder';
 import { SALE_KEYS } from './sales/shared';
 import {
   loadSaleItems,
+  assertProductSellable,
   validateSaleItemXor,
   validateNoMixedItemTypesOnInsert,
   assertParentSaleNotFinalized,
@@ -30,6 +31,7 @@ import {
   readProductUnit,
   ensureReservationAvailability,
   resolveProductUnitId,
+  missingStockError,
   ensureSufficientStock,
   adjustReservationForItemChange,
   processSaleStockUpdate,
@@ -85,6 +87,7 @@ export const SalesPlugin: RulePlugin = {
       }
       await assertParentSaleNotFinalized(ctx);
       await validateSaleItemXor(ctx, ctx.after ?? {});
+      if (ctx.after?.productId !== ctx.before?.productId) await assertProductSellable(ctx, ctx.after ?? {});
       // Validação adicional para itens de serviço em edição: coerência do agendamento com serviço/responsável/unidade
       const after = ctx.after ?? {};
       const isService = !!after?.serviceId || (after?.type && String(after.type) === 'Service');
@@ -190,10 +193,10 @@ export const SalesPlugin: RulePlugin = {
         const isProduct = (it.data?.type ? String(it.data.type) === 'Product' : !!it.data?.productId);
         if (!isProduct) continue;
         if (hasInventory) {
-          const productUnitId = await resolveProductUnitId(ctx, String(it.data?.productId || ''), String(ctx.after?.unitId || ctx.before?.unitId || ''));
-          if (!productUnitId) {
-            throw new ValidationError('Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.');
-          }
+          const productId = String(it.data?.productId || '');
+          const saleUnit = String(ctx.after?.unitId || ctx.before?.unitId || '');
+          const productUnitId = await resolveProductUnitId(ctx, productId, saleUnit);
+          if (!productUnitId) throw await missingStockError(ctx, productId, saleUnit);
           await ensureSufficientStock(ctx, productUnitId, Number(it.data.quantity || 0));
         }
       }
@@ -282,10 +285,9 @@ export const SalesPlugin: RulePlugin = {
       const sale = await findSaleById(ctx, saleId);
       const unitId = String((sale?.data as Record<string, unknown>)?.unitId || '');
 
-      const hasInv = await hasInventorySystem(ctx);
-      if (!hasInv) return;
-
       try {
+        await assertProductSellable(ctx, afterItem);
+        if (!(await hasInventorySystem(ctx))) return;
         const pid = String(afterItem?.productId || '');
         const qty = Number(afterItem?.quantity || 0);
         const { entry } = await readProductUnit(ctx, pid, unitId);

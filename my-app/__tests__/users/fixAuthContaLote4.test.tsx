@@ -26,8 +26,10 @@ vi.mock('next/router', () => ({
 }));
 vi.mock('next-i18next', () => ({
   useTranslation: () => ({ t: (k: string, d?: unknown) => (typeof d === 'string' ? d : k), i18n: { language: 'pt', changeLanguage: vi.fn() } }),
-  withTranslation: () => (C: React.ComponentType<Record<string, unknown>>) => (p: Record<string, unknown>) =>
-    <C {...p} t={(k: string) => k} i18n={{ language: 'pt' }} />,
+  withTranslation: () => (C: React.ComponentType<Record<string, unknown>>) =>
+    function Translated(p: Record<string, unknown>) {
+      return <C {...p} t={(k: string) => k} i18n={{ language: 'pt' }} />;
+    },
 }));
 vi.mock('next-i18next/serverSideTranslations', () => ({ serverSideTranslations: vi.fn() }));
 vi.mock('cookies-next', () => ({ getCookie: () => 'h.p.s', setCookie: vi.fn(), deleteCookie: vi.fn() }));

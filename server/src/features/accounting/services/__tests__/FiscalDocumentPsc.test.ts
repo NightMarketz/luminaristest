@@ -80,6 +80,7 @@ class MemRepo {
   listPending = async () => [...this.docs.values()].filter((d) => d.status === 'SENT' || d.status === 'PROCESSING');
   listAbandonoDefinitivo = async () => [];
   updatePollState = async () => true;
+  updatePollStateWhen = async () => true;
   createPendingAttachment = jest.fn();
   createSent = async (_s: unknown, data: Record<string, unknown>) => {
     const { payloadJson, initialStatus, ...doc } = data;
@@ -171,17 +172,17 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     pscStub = { resolveForEmission: jest.fn(async () => sessao), registrarConsumo: jest.fn(async () => undefined) };
     cscStub = { resolveForEmission: jest.fn(async () => null) };
     const resolver = new DfeAssinaturaResolver(pscStub, new PscAssinador(3_000), cscStub);
-    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canCancelFiscalDocument: () => true };
+    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, canCancelFiscalDocument: () => true };
     emission = new FiscalDocumentEmissionService(
       repo as never,
       { findByCode: jest.fn(async (_s: unknown, code: string) => ({ id: `acc-${code}`, code })) } as never,
       { findBySource: jest.fn().mockResolvedValue({ id: 'entry-1', postings: [{ accountId: 'acc-3.3', debitCents: 0n, creditCents: 6000n }] }) } as never,
-      { get: jest.fn().mockResolvedValue(perfil) } as never,
-      { get: jest.fn() } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue(perfil) } as never,
+      { resolveForEmission: jest.fn() } as never,
       policy as never,
       audit as never,
       legalParamsSemente,
-      { list: jest.fn().mockResolvedValue([perfilProduto]) } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue([perfilProduto]) } as never,
       undefined,
       resolver,
     );
@@ -384,7 +385,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
       const consultas = servicosSefaz(0).length;
       expect(await semAdotar(id)).toContain(alheia);
       expect(servicosSefaz(0)).toHaveLength(consultas); // não consulta a nota alheia
-      const gravar = jest.spyOn(repo, 'updatePollState' as never);
+      const gravar = jest.spyOn(repo, 'updatePollStateWhen' as never);
       expect(await lifecycle.pollPendingOnce(new Date())).toMatchObject({ failed: 1, gaveUp: 1, updated: 0 });
       expect(JSON.stringify(gravar.mock.calls)).toContain(alheia);
       gravar.mockRestore();
@@ -496,7 +497,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
         docRepo as never,
         voidRepo as never,
         { get: async () => perfil } as never,
-        { canCancelFiscalDocument: () => true } as never,
+        { canVoidFiscalNumber: () => true } as never,
         audit as never,
         legalParamsSemente,
         new DfeAssinaturaResolver(pscStub, new PscAssinador(3_000)),

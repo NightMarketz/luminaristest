@@ -68,13 +68,17 @@ export function CreatePayableModal({
   const [error, setError] = useState<string | null>(null);
   const [periodError, setPeriodError] = useState(false);
 
-  useEffect(() => {
-    if (!isOpen || !initialInventory) return;
-    setMode('inventory');
-    setExpenseAccountId('');
-    setInventoryProductRef(initialInventory.productRef);
-    setInventoryQtyStr(initialInventory.qty !== undefined ? String(initialInventory.qty) : '');
-  }, [isOpen, initialInventory]);
+  // Seed do braço estoque: aplicado a cada abertura (ou seed novo), já no render.
+  const [seenSeed, setSeenSeed] = useState<{ isOpen: boolean; initialInventory: typeof initialInventory } | null>(null);
+  if (seenSeed?.isOpen !== isOpen || seenSeed.initialInventory !== initialInventory) {
+    setSeenSeed({ isOpen, initialInventory });
+    if (isOpen && initialInventory) {
+      setMode('inventory');
+      setExpenseAccountId('');
+      setInventoryProductRef(initialInventory.productRef);
+      setInventoryQtyStr(initialInventory.qty !== undefined ? String(initialInventory.qty) : '');
+    }
+  }
 
   // Catálogo de produtos: carregado sob demanda na 1ª entrada no modo estoque.
   useEffect(() => {

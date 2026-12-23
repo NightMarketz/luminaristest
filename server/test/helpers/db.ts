@@ -216,6 +216,7 @@ export async function resetDb(): Promise<void> {
   await prisma.receitaFiscalRecebimento.deleteMany(); // X14-CAIXA PR-1
   await prisma.simplesCreditoIncobravel.deleteMany(); // X14-CAIXA PR-3
   await prisma.simplesApuracao.deleteMany(); // X14 PR-3
+  await prisma.taxObligationOccurrence.deleteMany(); // CICLO-FISCAL PR-0 — folha (FK Cascade para User)
   await prisma.simplesDeclaracaoAnual.deleteMany(); // X14 PR-4
   // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7): tax_assessments só referencia User (Cascade) — sem ordem de FK.
   await prisma.taxAssessment.deleteMany();

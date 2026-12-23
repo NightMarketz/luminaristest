@@ -52,30 +52,38 @@ export function CollectionChargesList({ unitId, onOpenReceivable }: CollectionCh
   const [detail, setDetail] = useState<CollectionChargeView | null>(null);
 
   const beginList = useLatestRequest();
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const isCurrent = beginList();
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await collectionChargesService.listByUnit({
+    return collectionChargesService
+      .listByUnit({
         unitId,
         status: status || undefined,
         kind: kind || undefined,
         page,
         limit: PER_PAGE,
+      })
+      .then((res) => {
+        if (!isCurrent()) return;
+        setItems(res.items);
+        setTotal(res.total);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setItems([]);
+        setTotal(0);
+        setError(resolveErrorWithCode(e, tRef.current('collectionCharge.list.error', 'Erro ao carregar as cobranças da unidade.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
       });
-      if (!isCurrent()) return;
-      setItems(res.items);
-      setTotal(res.total);
-    } catch (e) {
-      if (!isCurrent()) return;
-      setItems([]);
-      setTotal(0);
-      setError(resolveErrorWithCode(e, tRef.current('collectionCharge.list.error', 'Erro ao carregar as cobranças da unidade.')).message);
-    } finally {
-      if (isCurrent()) setLoading(false);
-    }
   }, [unitId, status, kind, page, tRef, beginList]);
+  // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
+  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; status: typeof status; kind: typeof kind; page: typeof page } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.status !== status || seenLoad?.kind !== kind || seenLoad?.page !== page) {
+    setSeenLoad({ unitId, status, kind, page });
+    setLoading(true);
+    setError(null);
+  }
 
   useEffect(() => {
     void load();

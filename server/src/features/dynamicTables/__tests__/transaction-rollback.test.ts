@@ -255,6 +255,8 @@ describe('DynamicTableService — transaction rollback', () => {
     const repo = buildMockRepository();
     repo.findTableByDataId.mockResolvedValue(FAKE_TABLE);
     repo.findDataById.mockResolvedValue(existingRecord);
+    // O service confere, dentro da tx, que a linha ainda é a que ele leu.
+    fakeTxClient.dynamicTableData.findFirst.mockResolvedValueOnce(existingRecord as never);
 
     const policy = buildMockPolicy();
     const service = new DynamicTableService(repo, policy);
@@ -287,6 +289,8 @@ describe('DynamicTableService — transaction rollback', () => {
     const repo = buildMockRepository();
     repo.findTableByDataId.mockResolvedValue(FAKE_TABLE);
     repo.findDataById.mockResolvedValue(existingRecord);
+    // O service confere, dentro da tx, que a linha ainda é a que ele leu.
+    fakeTxClient.dynamicTableData.findFirst.mockResolvedValueOnce(existingRecord as never);
 
     const policy = buildMockPolicy();
     const service = new DynamicTableService(repo, policy);
