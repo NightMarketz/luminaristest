@@ -77,3 +77,18 @@ export function multiplyToCentsHalfUp(quantidade: number, precoReais: number): b
   const centavos = (q.coeficiente * p.coeficiente * 200n + divisor) / (2n * divisor);
   return quantidade < 0 !== precoReais < 0 ? -centavos : centavos;
 }
+
+/**
+ * Texto decimal ("12.34") → inteiro na escala de `casas` (2 = centavos; 4 = alíquota), lido POR TEXTO: nunca passa por float.
+ * É a entrada dos valores de documento fiscal, que já chegam em texto (CENTAVOS-EXATOS PR-5; F-CE-7 c, L-20261124-062201-33b2).
+ * Casa além da escala arredonda meio-para-cima sobre a magnitude (F-CE-1 b, F-CE-6 a). Texto que não é decimal puro lança
+ * `RangeError`: quem lê documento valida a forma antes.
+ */
+export function decimalTextToScaled(texto: string, casas: number): bigint {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(texto);
+  if (!m) throw new RangeError('decimalTextToScaled: texto não é decimal');
+  const [, sinal, inteira, fracao = ''] = m;
+  let n = BigInt(inteira + fracao.slice(0, casas).padEnd(casas, '0'));
+  if ((fracao[casas] ?? '0') >= '5') n += 1n;
+  return sinal ? -n : n;
+}

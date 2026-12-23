@@ -141,6 +141,7 @@ Só como **etapa** de E (PR-0/PR-1 entregam R sem a virada), nunca como destino.
 **PR-5 — grupo C (condicional)**
 15. `escala`/`aliqEfet10k` de `NfeIbsCbsDto` usam o parser exato de texto; caso com `pRedAliq` fracionário de 4 casas em que o
     float erra (o `comoProvar` da 33b2). `NfePayloadDto.ts:220` e `FiscalDocumentEmissionService.ts:503` idem.
+    **Feito em 23/12/2026** com `decimalTextToScaled`; a alíquota efetiva segue o meio-para-o-par da montagem (F-RTC-6).
 
 ## 4. Contratos (esboço materializável)
 
