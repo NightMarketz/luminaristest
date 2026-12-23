@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
 import { MdArrowUpward, MdArrowDownward, MdUnfoldMore } from 'react-icons/md';
 import { createPortal } from 'react-dom';
+import { usePortalTarget } from '@/lib/hooks/usePortalTarget';
 import { PlanningRow } from './PlanningRow';
 import { useTableColumnControls } from '../../shared/hooks/useTableColumnControls';
 import { useColumnSort } from '../../shared/hooks/useColumnSort';
@@ -39,11 +40,7 @@ export function PlanningTable({
 }: PlanningTableProps) {
     const { t } = useTranslation(['common', 'database']);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
-
-    useEffect(() => {
-        setPortalRoot(document.getElementById('planning-actions-portal'));
-    }, []);
+    const portalRoot = usePortalTarget('planning-actions-portal');
 
     const schema = tableData?.schema;
     

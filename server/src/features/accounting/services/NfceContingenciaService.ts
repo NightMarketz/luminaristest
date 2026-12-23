@@ -138,6 +138,7 @@ export class NfceContingenciaService {
    * Decisão 4 — a NFC-e normal não chegou à SEFAZ por falha de comunicação (`DfeTransporteError`): na mesma tx, a unidade
    * entra em contingência AUTO (se não estava), a venda ganha a tentativa n+1 off-line com NÚMERO NOVO (Anexo IV p. 8) e
    * `CONTINGENCY`, e a nota normal vira órfã (decisão 6). Pós-commit: o `infNFeSupl` do DANFE (`gerarSupl`).
+   * Chega aqui pelo envio (`SENT`) ou pela consulta que não achou a nota (`PROCESSING`, D-2026-12-23-NFCE-DEMORA-CONSULTA).
    */
   async aoFalharComunicacao(scope: AccountingScope, doc: FiscalDocument, port: DfeEmissorPort, input: EmitirInput): Promise<void> {
     const normal = NfePayloadSchema.parse(input.payload);
@@ -161,7 +162,7 @@ export class NfceContingenciaService {
       await this.docRepo.transition(
         scope,
         doc.id,
-        { status: 'CONTINGENCY', numero, currentAttemptNo: nextAttemptNo, errorsJson: null, contingenciaSuplJson: null, whenStatusIn: ['SENT'] },
+        { status: 'CONTINGENCY', numero, currentAttemptNo: nextAttemptNo, errorsJson: null, contingenciaSuplJson: null, pollCommFailingSince: null, whenStatusIn: ['SENT', 'PROCESSING'] },
         tx,
       );
       await this.repo.createOrfa(

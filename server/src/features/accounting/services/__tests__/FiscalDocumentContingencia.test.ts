@@ -21,7 +21,7 @@ import { makeTestCert } from '../../../../../test/helpers/nfeSignature';
 import { legalParamsSemente } from '@test/helpers/legalParams';
 import { FakePscServer } from '../../adapters/dfe/psc/FakePscServer';
 import { PscAssinador } from '../../adapters/dfe/psc/PscAssinador';
-import { SefazSoapClient } from '../../adapters/dfe/sefaz/SefazSoapClient';
+import { SefazSoapClient, SefazTransporteError } from '../../adapters/dfe/sefaz/SefazSoapClient';
 import { SefazNfeEmissor } from '../../adapters/dfe/sefaz/SefazNfeEmissor';
 import { selectDfeEmissor } from '../../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../../adapters/dfe/resolveEmissor';
@@ -86,7 +86,12 @@ class MemRepo {
   listByStatus = async (_s: unknown, status: string) => [...this.docs.values()].filter((d) => d.status === status);
   listPending = async () => [...this.docs.values()].filter((d) => d.status === 'SENT' || d.status === 'PROCESSING');
   listAbandonoDefinitivo = async () => [];
-  updatePollState = async () => true;
+  updatePollState = async (_s: unknown, id: string, patch: Record<string, unknown>) => {
+    Object.assign(this.docs.get(id)!, patch);
+    return true;
+  };
+  updatePollStateWhen = async (s: unknown, id: string, guard: { statusIn: readonly string[] }, patch: Record<string, unknown>) =>
+    guard.statusIn.includes(this.docs.get(id)!.status) ? this.updatePollState(s, id, patch) : false;
   listContingencia = async () => [...this.docs.values()].filter((d) => d.status === 'CONTINGENCY').map(this.full);
   listContingenciaNaoAutorizada = async (_desde: Date) =>
     [...this.docs.values()]
@@ -102,6 +107,7 @@ class MemRepo {
       currentAttemptNo: 1, partnerRef: null, nNFSe: null, chaveOuCodigo: null, errorsJson: null, authorizedAt: null, cancelledAt: null,
       sourceDocumentId: null, substitutesDocumentId: null, substitutedByDocumentId: null, substMotivo: null, nfseDhProc: null,
       vIssCents: null, vIbsCents: null, vCbsCents: null, xmlAttachmentId: null, pdfAttachmentId: null, createdAt: new Date(Date.now() + this.n),
+      pollAttempts: 0, nextPollAt: null, pollGaveUpAt: null, pollLastError: null, pollDeferredSince: null, pollAlertedAt: null, pollCommFailingSince: null,
     });
     this.attempts.set(id, [{ attemptNo: 1, ref: `${id}:1`, payloadJson: payloadJson as string, certFingerprintSha256: certFingerprintSha256 as string | null, resultStatus: null, resultJson: null, sentAt: new Date() }]);
     return this.full(this.docs.get(id)!);
@@ -183,7 +189,7 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
   beforeAll(async () => {
     await sefaz.start();
     baseUrl = await psc.start();
-    const soap = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, responseTimeoutMs: 3_000 });
+    const soap = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, responseTimeoutMs: 3_000, connectTimeoutMs: 2_000 });
     emissor = new SefazNfeEmissor({ ambiente: 'homologacao', soap, endpoint: sefaz.endpoint });
     (selectDfeEmissor as jest.Mock).mockImplementation(() => ({ enabled: true, port: emissor, ambiente: 'homologacao' }));
     (resolveEmissorFor as jest.Mock).mockImplementation(() => emissor);
@@ -217,17 +223,17 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
     pscStub = { resolveForEmission: jest.fn(async () => sessao), registrarConsumo: jest.fn(async () => undefined) };
     cscStub = { resolveForEmission: jest.fn(async () => null) };
     const resolver = new DfeAssinaturaResolver(pscStub, new PscAssinador(3_000), cscStub);
-    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canCancelFiscalDocument: () => true };
+    const policy = { canEmitFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, canCancelFiscalDocument: () => true };
     emission = new FiscalDocumentEmissionService(
       repo as never,
       { findByCode: jest.fn(async (_s: unknown, code: string) => ({ id: `acc-${code}`, code })) } as never,
       { findBySource: jest.fn().mockResolvedValue({ id: 'entry-1', postings: [{ accountId: 'acc-3.3', debitCents: 0n, creditCents: 6000n }] }) } as never,
-      { get: jest.fn().mockResolvedValue(perfil) } as never,
-      { get: jest.fn() } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue(perfil) } as never,
+      { resolveForEmission: jest.fn() } as never,
       policy as never,
       audit as never,
       legalParamsSemente,
-      { list: jest.fn().mockResolvedValue([perfilProduto]) } as never,
+      { resolveForEmission: jest.fn().mockResolvedValue([perfilProduto]) } as never,
       undefined,
       resolver,
     );
@@ -262,6 +268,14 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
   };
   const FUTURO = () => new Date(Date.now() + 60_000); // as órfãs criadas no teste já são "mais velhas" que isto
   const PASSADO = () => new Date(Date.now() - 60_000); // nenhuma órfã é processada
+  /** A normal foi autorizada lá e a venda saiu em contingência mesmo assim (o gateway respondeu 503 depois de processar): a órfã da decisão 6. */
+  const emitirComNormalJaNaSefaz = async () => {
+    sefaz.controle.foraDoAr = true;
+    const r = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+    sefaz.controle.foraDoAr = false;
+    sefaz.autorizadas.set(payloadDe(r[0].id, 1).infNFe.Id.slice(3), { digVal: 'ZGlnZXN0', nProt: '135999999999001' });
+    return r;
+  };
 
   it('decisão 4: SEFAZ fora ⇒ a venda sai off-line na hora — unidade AUTO, número novo tpEmis=9, nota normal órfã, QR v3 off-line assinado', async () => {
     sefaz.controle.foraDoAr = true;
@@ -360,10 +374,8 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
   });
 
   it('decisão 6: a normal chegou e foi autorizada (resposta perdida) ⇒ depois da de contingência autorizada, 110112 apontando-a ⇒ CANCELLED_SUBST', async () => {
-    sefaz.controle.perderRespostaAutorizacao = true;
-    const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+    const [view] = await emitirComNormalJaNaSefaz();
     expect(view.status).toBe('CONTINGENCY');
-    sefaz.controle.perderRespostaAutorizacao = false;
     const antes = sefaz.controle.chamadas.length;
     expect(await contingencia.tick(FUTURO())).toMatchObject({ transmitidas: 1, orfasResolvidas: 1, orfasFalharam: 0 });
     const evento = sefaz.controle.chamadas.slice(antes).find((c) => c.servico === 'NFeRecepcaoEvento4')!.corpo;
@@ -378,9 +390,7 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
   });
 
   it('decisão 6: a de contingência ainda não autorizada ⇒ a órfã espera (o 110112 sem a substituta na base daria 912)', async () => {
-    sefaz.controle.perderRespostaAutorizacao = true;
-    await emission.emit(SCOPE, 'sale-1', 'NFCE');
-    sefaz.controle.perderRespostaAutorizacao = false;
+    await emitirComNormalJaNaSefaz();
     sefaz.controle.cStatAutorizacao = '704'; // a de contingência volta rejeitada
     const antes = sefaz.controle.chamadas.length;
     expect(await contingencia.tick(FUTURO())).toMatchObject({ orfasResolvidas: 0, orfasFalharam: 0 });
@@ -417,9 +427,7 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
   });
 
   it('decisão 6: o 110112 recusado vira pendência visível no documento (contingencia_orfa_falhou)', async () => {
-    sefaz.controle.perderRespostaAutorizacao = true;
-    const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
-    sefaz.controle.perderRespostaAutorizacao = false;
+    const [view] = await emitirComNormalJaNaSefaz();
     await contingencia.tick(PASSADO()); // a de contingência sai autorizada
     sefaz.controle.cStatEvento = '501';
     expect(await contingencia.tick(FUTURO())).toMatchObject({ orfasFalharam: 1, alertas: [{ evento: 'ORFA_FALHOU', documentId: view.id }] });
@@ -563,5 +571,135 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
     expect(await contingencia.tick(PASSADO())).toMatchObject({ transmitidas: 1 });
     const doc = await emission.getById(SCOPE, view.id);
     expect(doc).toMatchObject({ status: 'AUTHORIZED', contingencia: { qrCode: expect.stringMatching(/\|3\|2\|/) } });
+  });
+
+  // D-2026-12-23-NFCE-DEMORA-CONSULTA — a demora e a conexão derrubada são de verdade: a SEFAZ falsa responde tarde ou derruba o socket.
+  describe('envio sem resposta: consulta a mesma chave antes de contingenciar', () => {
+    const MIN = 60_000;
+    const avancar = (ms: number) => jest.setSystemTime(new Date(Date.now() + ms));
+    const poll = () => lifecycle.pollPendingOnce(FUTURO());
+    const docDe = (id: string) => repo.docs.get(id) as Row & { pollCommFailingSince: Date | null; nextPollAt: Date | null; pollAttempts: number };
+    const emitirComDemora = async () => {
+      sefaz.controle.atrasoMs = 2_600;
+      const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+      sefaz.controle.atrasoMs = 0;
+      await new Promise((r) => setTimeout(r, 1_000)); // a SEFAZ lenta termina a chamada que o cliente já largou
+      return view;
+    };
+    const semContingencia = (id: string) => {
+      expect(repo.docs.get(id)).toMatchObject({ numero: 1n, currentAttemptNo: 1 });
+      expect(cont.estados.size).toBe(0);
+      expect(cont.orfas).toEqual([]);
+      expect(eventos()).not.toContain('dfe.contingency_entered');
+    };
+
+    it.each([
+      ['demora', emitirComDemora],
+      ['conexão derrubada depois do envio', async () => {
+        sefaz.controle.perderRespostaAutorizacao = true;
+        const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
+        sefaz.controle.perderRespostaAutorizacao = false;
+        return view;
+      }],
+    ])('%s e a SEFAZ autorizou ⇒ SENT na mesma chave, já agendada; a consulta autoriza e a venda tem uma nota só', async (_n, emitir) => {
+      const antes = sefaz.controle.chamadas.length;
+      const view = await emitir();
+      expect(view.status).toBe('SENT');
+      semContingencia(view.id);
+      expect(docDe(view.id).nextPollAt!.getTime()).toBeLessThanOrEqual(Date.now()); // entra na rodada seguinte, sem a carência
+      expect(await poll()).toMatchObject({ updated: 1, failed: 0 });
+      expect((await emission.getById(SCOPE, view.id)).status).toBe('AUTHORIZED');
+      expect(autorizacoes(antes)).toBe(1);
+      expect(cont.orfas).toEqual([]);
+    }, 30_000);
+
+    it('a SEFAZ não conhece a nota ⇒ a 1ª resposta só conta e agenda; antes de 2 min não soma; a 2ª contingencia com número novo e a normal vira órfã', async () => {
+      const view = await emitirComDemora();
+      const chave = payloadDe(view.id).infNFe.Id.slice(3);
+      sefaz.autorizadas.clear();
+
+      await poll();
+      const primeira = Date.now();
+      expect(docDe(view.id)).toMatchObject({ status: 'PROCESSING', nextPollAt: new Date(primeira + 2 * MIN) });
+      avancar(2 * MIN - 1);
+      await poll();
+      expect(docDe(view.id).status).toBe('PROCESSING');
+      semContingencia(view.id);
+
+      avancar(1);
+      await poll();
+      expect(await emission.getById(SCOPE, view.id)).toMatchObject({ status: 'CONTINGENCY', numero: '2', currentAttemptNo: 2 });
+      expect(payloadDe(view.id, 2).infNFe.ide).toMatchObject({ tpEmis: 9, nNF: 2 });
+      expect(cont.estados.get('homologacao')).toMatchObject({ ativa: true, origem: 'AUTO' });
+      expect(cont.orfas).toEqual([expect.objectContaining({ documentId: view.id, numero: 1n, chave, status: 'PENDING' })]);
+    }, 30_000);
+
+    it('a consulta também falha ⇒ antes de 5 min espera (o backoff não passa da hora); aos 5 min contingencia uma vez', async () => {
+      const view = await emitirComDemora();
+      sefaz.autorizadas.clear();
+      sefaz.controle.foraDoAr = true;
+      const t0 = Date.now();
+      expect(await poll()).toMatchObject({ failed: 1, updated: 0 });
+      expect(docDe(view.id).pollCommFailingSince).toEqual(new Date(t0));
+      avancar(2 * MIN);
+      await poll();
+      expect(docDe(view.id).nextPollAt).toEqual(new Date(t0 + 5 * MIN)); // o backoff seria t0 + 6 min
+      avancar(3 * MIN - 1);
+      expect(await poll()).toMatchObject({ failed: 1, updated: 0 });
+      expect(docDe(view.id)).toMatchObject({ status: 'SENT', pollCommFailingSince: new Date(t0) }); // a falha seguinte não move o relógio
+      semContingencia(view.id);
+
+      avancar(1);
+      expect(await poll()).toMatchObject({ failed: 0, updated: 1 });
+      expect(await emission.getById(SCOPE, view.id)).toMatchObject({ status: 'CONTINGENCY', numero: '2', currentAttemptNo: 2 });
+      expect(cont.orfas).toHaveLength(1);
+      expect(await poll()).toMatchObject({ total: 0 });
+    }, 30_000);
+
+    it('a SEFAZ volta a responder no meio ⇒ os 5 min recomeçam na próxima falha', async () => {
+      const view = await emitirComDemora();
+      sefaz.autorizadas.clear();
+      sefaz.controle.foraDoAr = true;
+      await poll();
+      avancar(3 * MIN);
+      sefaz.controle.foraDoAr = false;
+      await poll(); // 217 nº 1
+      expect(docDe(view.id)).toMatchObject({ status: 'PROCESSING', pollCommFailingSince: null });
+      avancar(1 * MIN);
+      sefaz.controle.foraDoAr = true;
+      await poll();
+      avancar(4 * MIN); // 8 min da 1ª falha, 4 da nova
+      expect(await poll()).toMatchObject({ failed: 1, updated: 0 });
+      semContingencia(view.id);
+      avancar(1 * MIN);
+      expect(await poll()).toMatchObject({ updated: 1 });
+      expect(docDe(view.id).status).toBe('CONTINGENCY');
+    }, 30_000);
+
+    it('falha que não é de comunicação com a SEFAZ não liga o relógio nem contingencia', async () => {
+      const view = await emitirComDemora();
+      const consultar = jest.spyOn(emissor, 'consultar').mockRejectedValue(new Error('erro de código'));
+      try {
+        await poll();
+        avancar(10 * MIN);
+        expect(await poll()).toMatchObject({ failed: 1, updated: 0 });
+      } finally {
+        consultar.mockRestore();
+      }
+      expect(docDe(view.id)).toMatchObject({ status: 'SENT', pollCommFailingSince: null });
+      semContingencia(view.id);
+    }, 30_000);
+
+    it('uma consulta autorizou enquanto o envio esperava ⇒ o envio não devolve a nota a SENT', async () => {
+      const emitir = jest.spyOn(emissor, 'emitir').mockImplementation(async () => {
+        for (const d of repo.docs.values()) d.status = 'AUTHORIZED';
+        throw new SefazTransporteError('sefaz_timeout', 'total');
+      });
+      try {
+        expect((await emission.emit(SCOPE, 'sale-1', 'NFCE'))[0].status).toBe('AUTHORIZED');
+      } finally {
+        emitir.mockRestore();
+      }
+    });
   });
 });

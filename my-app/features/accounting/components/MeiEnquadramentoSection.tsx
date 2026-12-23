@@ -55,11 +55,16 @@ export function MeiEnquadramentoSection({ unitId, anoInicial }: MeiEnquadramento
   // Chegou pelo atalho: rola até a seção depois que ela (e o painel acima) carregou — antes disso a posição muda.
   const rolar = useRef(anoInicial !== undefined);
 
+  const [anoInicialVisto, setAnoInicialVisto] = useState(anoInicial);
+  if (anoInicialVisto !== anoInicial) {
+    setAnoInicialVisto(anoInicial);
+    if (anoInicial !== undefined) {
+      setAno(anoInicial);
+      setAnoTexto(String(anoInicial));
+    }
+  }
   useEffect(() => {
-    if (anoInicial === undefined) return;
-    setAno(anoInicial);
-    setAnoTexto(String(anoInicial));
-    rolar.current = true;
+    if (anoInicial !== undefined) rolar.current = true;
   }, [anoInicial]);
 
   useEffect(() => {
@@ -69,26 +74,34 @@ export function MeiEnquadramentoSection({ unitId, anoInicial }: MeiEnquadramento
     return () => window.clearTimeout(id);
   }, [loading]);
 
-  const load = useCallback(async () => {
-    const req = ++reqRef.current;
+  // Carregando/erros ligam no render quando unidade ou ano mudam; o effect só grava a resposta.
+  const chave = `${unitId}|${ano}`;
+  const [chaveVista, setChaveVista] = useState(chave);
+  if (chaveVista !== chave) {
+    setChaveVista(chave);
     setLoading(true);
     setLoadError(null);
     setSaveError(null);
-    try {
-      const [perfil, anexo] = await Promise.all([
-        companyFiscalProfileService.get(ano, unitId),
-        legalParametersService.list({ tabela: 'MEI_ANEXO_XI', status: 'PUBLISHED' }),
-      ]);
-      if (req !== reqRef.current) return;
-      setView(perfil);
-      setForm(perfil && perfil.regime === 'MEI' ? toMeiEnquadramentoForm(perfil) : null);
-      setLinhas(anexo);
-    } catch (e: unknown) {
-      if (req !== reqRef.current) return;
-      setLoadError(resolveError(e, tRef.current('simples.mei.error.load', 'Não foi possível carregar o perfil fiscal do ano.')));
-    } finally {
-      if (req === reqRef.current) setLoading(false);
-    }
+  }
+  const load = useCallback((): Promise<void> => {
+    const req = ++reqRef.current;
+    return Promise.all([
+      companyFiscalProfileService.get(ano, unitId),
+      legalParametersService.list({ tabela: 'MEI_ANEXO_XI', status: 'PUBLISHED' }),
+    ])
+      .then(([perfil, anexo]) => {
+        if (req !== reqRef.current) return;
+        setView(perfil);
+        setForm(perfil && perfil.regime === 'MEI' ? toMeiEnquadramentoForm(perfil) : null);
+        setLinhas(anexo);
+      })
+      .catch((e: unknown) => {
+        if (req !== reqRef.current) return;
+        setLoadError(resolveError(e, tRef.current('simples.mei.error.load', 'Não foi possível carregar o perfil fiscal do ano.')));
+      })
+      .finally(() => {
+        if (req === reqRef.current) setLoading(false);
+      });
   }, [unitId, ano, tRef]);
   useEffect(() => { void load(); }, [load]);
 

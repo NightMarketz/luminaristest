@@ -150,7 +150,11 @@ describe('/api/dp trabalhador, vínculo e versões (item 46)', () => {
     expect(p5.r.body.data.items[0]).toMatchObject({ nome: 'Pessoa 200', cpfMascarado: `***.***.${cpf(200).slice(6, 9)}-${cpf(200).slice(9)}` });
     expect(p1.r.body.data.items.slice(0, 3).map((x: { pessoaOperacionalRemovida: boolean }) => x.pessoaOperacionalRemovida)).toEqual([false, true, false]);
     expect(toda.r.body.data.items).toHaveLength(200);
-    expect(JSON.stringify(toda.r.body.data)).not.toMatch(/\d{11}/);
+    // Procura os CPFs que o teste cadastrou (sem e com pontuação), não 11 dígitos seguidos: um id gerado pode trazê-los por acaso.
+    const formatado = (c: string) => `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+    const corpoDaLista = JSON.stringify(toda.r.body.data);
+    expect(Array.from({ length: 201 }, (_, i) => cpf(i)).filter((c) => corpoDaLista.includes(c) || corpoDaLista.includes(formatado(c)))).toEqual([]);
+    expect(toda.r.body.data.items.some((x: object) => 'cpf' in x)).toBe(false);
     expect(log).toContain('/api/dp/trabalhadores'); // o espião vê o log de acesso
     expect(Array.from({ length: 201 }, (_, i) => cpf(i)).filter((c) => log.includes(c))).toEqual([]);
     // 1 linha, 50 linhas ou 200 linhas: o mesmo número de consultas (linhas, total e o lote de `employees`).

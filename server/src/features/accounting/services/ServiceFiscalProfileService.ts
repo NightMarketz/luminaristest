@@ -62,6 +62,11 @@ export class ServiceFiscalProfileService {
 
   async get(scope: AccountingScope, serviceRef: string): Promise<ServiceFiscalProfileView> {
     if (!this.policy.canReadFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para ler o perfil fiscal de serviços.');
+    return this.resolveForEmission(scope, serviceRef);
+  }
+
+  /** Só a emissão chama, depois da policy do documento fiscal (EMENDA-1 BAL-56). Nenhum controller expõe. */
+  async resolveForEmission(scope: AccountingScope, serviceRef: string): Promise<ServiceFiscalProfileView> {
     const row = await this.repo.findByServiceRef(scope, serviceRef);
     if (!row) throw new NotFoundError(`Perfil fiscal do serviço '${serviceRef}' não cadastrado.`);
     return this.toView(row, await this.lc116(scope));

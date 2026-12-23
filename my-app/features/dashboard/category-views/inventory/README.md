@@ -148,7 +148,8 @@ Computed from `inventoryLookup`:
 ```typescript
 { totalSkus, totalItems, criticalItems, totalValue }
 ```
-- `criticalItems` = entries where `(stock - reserved) <= 5`
+- `criticalItems` = entries where `(stock - reserved) <= 5`, sem produto inativo
+- Produto inativo só entra na lista e em `totalSkus` enquanto tem saldo em alguma unidade; nunca no filtro de estoque baixo
 - `totalValue` = Σ(`stock × salePrice`) across all product-unit pairs
 
 ---

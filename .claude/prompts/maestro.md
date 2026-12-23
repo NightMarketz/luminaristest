@@ -102,6 +102,9 @@ CICLO
    `classificador` e qualquer busca/coleta/leitura cega (`Leitura cega`) sempre em **Haiku** (nunca Opus).
    Se o tipo de agente não carregar na sessão, despache um filho no modelo do cabeçalho dele, com a instrução de seguir
    o arquivo ao pé da letra. Melhoria `M` da revisão já está na caixa (o revisor registra): segue o passo 3b pela matriz. Nó sem 'executa' → só lista.
+   Nó ou lacuna com tarefa no motor (`npx tsx harness/cli.ts estado <id>` sai 0): o brief manda como 1º passo rodar
+   `npx tsx harness/cli.ts envelope <id> --gravar` na própria worktree (grava o `.harness/entrada.json` que o hook lê);
+   recusou → a sessão para e reporta. Sem tarefa no motor (`estado` sai 2), o passo não se aplica.
    Todo brief de sessão termina com: "Lacuna fora do teu escopo vai à caixa (`node scripts/lacunas.mjs add`, se a tua worktree não tem esse arquivo, o mesmo script está em
    `node "$HOME/.claude/tools/lacunas/lacunas.mjs" add`); a do teu escopo você resolve. Toda entrada leva os eixos da matriz (`--dominio`,
    `--gravidade` ou `--impacto <G1..G5>`, `--exposicao`, `--deteccao`, `--certeza`; G5 só o domínio). 1ª linha do relatório: LACUNAS NA CAIXA: <n> (sem G5) · G5: <m>.

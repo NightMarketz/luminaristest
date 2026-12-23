@@ -980,9 +980,9 @@ describe('EXPORT_ISS_BY_COMPETENCE (X7 Fase C PR-2)', () => {
     expect(createJob).not.toHaveBeenCalled();
   });
 
-  it('item 18: ator sem canReadFiscalDocument ⇒ 403, nada lido nem gravado', async () => {
+  it('item 18: ator sem canReadFiscalOperation ⇒ 403, nada lido nem gravado', async () => {
     const policy = new AccountingPolicy();
-    jest.spyOn(policy, 'canReadFiscalDocument').mockReturnValue(false);
+    jest.spyOn(policy, 'canReadFiscalOperation').mockReturnValue(false);
     const { repo, createJob } = makeRepo();
     const reader = makeIssReader([nota({})]);
     const svc = new DataExchangeExportService(makeReports(), policy, repo, audit, makeReconciliationReader(), makeJournalEntryRepo(), makeAccountRepo(), makeTaxReader(), reader, legalParamsSemente, makeIbsCbsReader(), makeEconomiaReader(), makeRetencoesReader());

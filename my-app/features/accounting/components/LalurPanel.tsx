@@ -83,41 +83,57 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
     setError(resolveError(err, fallback));
   }, []);
 
-  const beginEntries = useLatestRequest();
-  const fetchEntries = useCallback(async () => {
-    if (!unitId) return;
-    const isCurrent = beginEntries();
-    setLoading(true);
-    setError(null);
-    try {
-      const rows = await lalurService.listEntries({ unitId, year, includeArchived: includeArchivedA });
-      if (!isCurrent()) return;
-      setEntries(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      onError(err, tRef.current('lalur.error.loadEntries', 'Erro ao carregar os ajustes.'));
-    } finally {
-      if (isCurrent()) setLoading(false);
+  // Carregando/erro ligam no render quando a consulta muda; os carregadores só gravam a resposta.
+  const entriesKey = unitId ? `${unitId}|${year}|${includeArchivedA}` : null;
+  const [seenEntriesKey, setSeenEntriesKey] = useState<string | null>(null);
+  if (seenEntriesKey !== entriesKey) {
+    setSeenEntriesKey(entriesKey);
+    if (entriesKey !== null) {
+      setLoading(true);
+      setError(null);
     }
+  }
+
+  const beginEntries = useLatestRequest();
+  const fetchEntries = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
+    const isCurrent = beginEntries();
+    return lalurService
+      .listEntries({ unitId, year, includeArchived: includeArchivedA })
+      .then((rows) => {
+        if (isCurrent()) setEntries(rows);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) onError(err, tRef.current('lalur.error.loadEntries', 'Erro ao carregar os ajustes.'));
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
   }, [unitId, year, includeArchivedA, tRef, onError, beginEntries]);
 
   const beginParteB = useLatestRequest();
-  const fetchParteB = useCallback(async () => {
-    if (!unitId) return;
+  const fetchParteB = useCallback((): Promise<void> => {
+    if (!unitId) return Promise.resolve();
     const isCurrent = beginParteB();
-    try {
-      const rows = await lalurService.listParteB({ unitId, includeArchived: includeArchivedB });
-      if (!isCurrent()) return;
-      setParteB(rows);
-    } catch (err: unknown) {
-      if (!isCurrent()) return;
-      onError(err, tRef.current('lalur.error.loadParteB', 'Erro ao carregar as contas da Parte B.'));
-    }
+    return lalurService
+      .listParteB({ unitId, includeArchived: includeArchivedB })
+      .then((rows) => {
+        if (isCurrent()) setParteB(rows);
+      })
+      .catch((err: unknown) => {
+        if (isCurrent()) onError(err, tRef.current('lalur.error.loadParteB', 'Erro ao carregar as contas da Parte B.'));
+      });
   }, [unitId, includeArchivedB, tRef, onError, beginParteB]);
 
   useEffect(() => { void fetchEntries(); }, [fetchEntries]);
   useEffect(() => { void fetchParteB(); }, [fetchParteB]);
-  const refetchEntries = useLatestCallback(fetchEntries);
+  const refetchEntries = useLatestCallback(() => {
+    if (unitId) {
+      setLoading(true);
+      setError(null);
+    }
+    return fetchEntries();
+  });
   const refetchParteB = useLatestCallback(fetchParteB);
 
   const beginAccounts = useLatestRequest();

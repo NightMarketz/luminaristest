@@ -177,7 +177,12 @@ export default function SalesCreateModal({
     const { state: noticeState, reload: reloadNotice } = useValidityNotice(formState.unitId, chosenPackageId, formState.date);
     const [validityAccepted, setValidityAccepted] = useState(false);
     const noticeKey = noticeState.status === 'ready' ? `${noticeState.notice.saleDate}|${noticeState.notice.textSha256 ?? ''}` : noticeState.status;
-    useEffect(() => { setValidityAccepted(false); }, [noticeKey, chosenPackageId, formState.unitId]);
+    const acceptanceScope = `${noticeKey}|${chosenPackageId}|${formState.unitId}`;
+    const [seenAcceptanceScope, setSeenAcceptanceScope] = useState(acceptanceScope);
+    if (seenAcceptanceScope !== acceptanceScope) {
+        setSeenAcceptanceScope(acceptanceScope);
+        setValidityAccepted(false);
+    }
     const validityReady = isValidityAcceptable(!!chosenPackageId, noticeState, validityAccepted);
 
     const paymentMethodOptions = useMemo(() => {
@@ -203,11 +208,18 @@ export default function SalesCreateModal({
 
     // ── Lifecycle (stable refs in deps — no eslint-disable) ───
 
+    // Reabertura: aba e erro voltam ao início no render; o formulário (estado do hook) é zerado no effect.
+    const [wasOpen, setWasOpen] = useState(false);
+    if (wasOpen !== isOpen) {
+        setWasOpen(isOpen);
+        if (isOpen) {
+            setActiveTab(0);
+            setSubmitError(null);
+        }
+    }
+
     useEffect(() => {
-        if (!isOpen) return;
-        reset();
-        setActiveTab(0);
-        setSubmitError(null);
+        if (isOpen) reset();
     }, [isOpen, reset]);
 
     // Lock variant for non-mixed schemas
