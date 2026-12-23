@@ -3106,21 +3106,6 @@
   {
     "type": "dependency",
     "from": "src/features/sales/services/SalesCancellationService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SalesCancellationService.ts",
     "to": "src/features/dynamicTables/services/DynamicTableService.ts",
     "unresolvedTo": "../../dynamicTables/services/DynamicTableService",
     "dependencyTypes": [
@@ -3938,21 +3923,6 @@
   {
     "type": "dependency",
     "from": "src/features/sales/services/SaleFiscalGuardService.ts",
-    "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
-    "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SalesCancellationService.ts",
     "to": "src/features/dynamicTables/repositories/IDynamicTableRepository.ts",
     "unresolvedTo": "../../dynamicTables/repositories/IDynamicTableRepository",
     "dependencyTypes": [

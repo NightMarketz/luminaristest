@@ -1362,7 +1362,7 @@ export class ApplicationFactory {
     // applied inside the service via SaleReversalBridge.
     const salesCancellationService = new SalesCancellationService(
       dynamicTableService,
-      this.repositories.dynamicTable,
+      dynamicTableReader,
       dynamicTableWriteEffects,
     );
 
