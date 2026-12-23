@@ -19,7 +19,7 @@ const AGORA = new Date('2026-11-07T12:30:00.000Z');
 const TTL = 60 * 60 * 1000;
 
 const actor: UserContext = {
-  id: 'u1', userId: 'u1', name: 'Dono', username: 'runner-dono', email: 'd@test.local', role: Role.USER,
+  id: 'u1', userId: 'u1', tenantUserId: 'u1', actorKind: 'OWNER', access: null, name: 'Dono', username: 'runner-dono', email: 'd@test.local', role: Role.USER,
   createdAt: AGORA, updatedAt: AGORA, userRole: 'USER', userEmail: 'd@test.local',
 };
 

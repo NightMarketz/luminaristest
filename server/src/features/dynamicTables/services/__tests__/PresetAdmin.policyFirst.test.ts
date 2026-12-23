@@ -16,7 +16,7 @@ import type { DynamicTableService } from '../DynamicTableService';
 import type { IDynamicTableRepository } from '../../repositories/IDynamicTableRepository';
 
 const asUser = (role: Role): UserContext => ({
-  id: 'u1', userId: 'u1', name: 'n', username: 'u', email: 'u@test.co', userEmail: 'u@test.co',
+  id: 'u1', userId: 'u1', tenantUserId: 'u1', actorKind: 'OWNER', access: null, name: 'n', username: 'u', email: 'u@test.co', userEmail: 'u@test.co',
   role, userRole: role, createdAt: new Date(), updatedAt: new Date(),
 });
 

@@ -20,7 +20,7 @@ import type { UserContext } from '@/lib/authUtils';
 const repo = new DynamicTableRepository();
 const service = new DynamicTableService(repo, new DynamicTablePolicy());
 const A = 'ownerA';
-const ctx: UserContext = { id: A, userId: A, name: A, username: A, email: 'a@t.co', userEmail: 'a@t.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
+const ctx: UserContext = { id: A, userId: A, tenantUserId: A, actorKind: 'OWNER', access: null, name: A, username: A, email: 'a@t.co', userEmail: 'a@t.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
 
 async function tableOf(internalName: string) {
   const t = await repo.findTableByInternalName(A, internalName);

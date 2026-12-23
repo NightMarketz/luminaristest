@@ -25,7 +25,7 @@ import type { UserContext } from '@/lib/authUtils';
 const repo = new DynamicTableRepository();
 const service = new DynamicTableService(repo, new DynamicTablePolicy());
 const A = 'ownerA';
-const ctx: UserContext = { id: A, userId: A, name: A, username: A, email: 'a@t.co', userEmail: 'a@t.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
+const ctx: UserContext = { id: A, userId: A, tenantUserId: A, actorKind: 'OWNER', access: null, name: A, username: A, email: 'a@t.co', userEmail: 'a@t.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
 const tid = async (t: string) => (await repo.findTableByInternalName(A, t))!.id;
 const mk = async (t: string, data: Record<string, unknown>) => service.createTableData(ctx, await tid(t), { data } as never);
 const codeOf = (p: Promise<unknown>) => p.then(() => 'OK', (e: { errorCode?: string; message?: string }) => e.errorCode ?? `THROWN: ${e.message}`);
