@@ -38,6 +38,7 @@ function makeInstance(overrides: Partial<IChatInstance> = {}): IChatInstance {
 function makeUserContext(userId: string, role: Role = Role.USER): UserContext {
   return {
     userId,
+    tenantUserId: userId, actorKind: 'OWNER', access: null,
     id: userId,
     name: 'Test User',
     username: 'testuser',

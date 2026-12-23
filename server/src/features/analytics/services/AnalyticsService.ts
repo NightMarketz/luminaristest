@@ -22,6 +22,7 @@ import { getFactory } from '@/lib/factory';
 import { logger } from '@/lib/logger';
 import type { IDynamicTable, ITableSchema } from '../../dynamicTables/models/DynamicTable.model';
 import type { UserContext } from '@/types/UserContext';
+import { systemOwnerContext } from '@/lib/systemOwnerContext';
 
 /**
  * Extended preset suite type that includes key and analytics properties.
@@ -97,10 +98,8 @@ export class AnalyticsService {
       return codeGroups;
     }
 
-    // Create minimal user context for getTableData call
-    // Note: getTableData requires full UserContext but we only have userId
-    // Using a partial cast as this is an internal service call with only userId available
-    const userContext = { id: userId, userId } as UserContext;
+    // Chamada interna: só há o id dos dados.
+    const userContext = systemOwnerContext(userId);
     const defs = await dtService.getAllTableData(userContext, coreTable.id);
 
     // Convert CORE definitions (pipeline) to ChartPreset
@@ -418,7 +417,7 @@ export class AnalyticsService {
   ): Promise<AnalyticsPresetGroup[]> {
     const dtService = getFactory().getDynamicTableService();
     // getTableById and getTableData require a context that has at least the user ID
-    const userContext = { id: userId, userId } as UserContext;
+    const userContext = systemOwnerContext(userId);
 
     try {
       const table = await dtService.getTableById(userContext, tableId);

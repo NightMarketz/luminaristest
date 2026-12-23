@@ -52,6 +52,7 @@ export function ctxFor(actor: TestActor): UserContext {
   return {
     id: actor.id,
     userId: actor.id,
+    tenantUserId: actor.id, actorKind: 'OWNER', access: null,
     name: actor.name ?? actor.username,
     username: actor.username,
     email,

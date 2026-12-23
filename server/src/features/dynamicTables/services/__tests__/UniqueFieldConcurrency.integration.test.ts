@@ -63,7 +63,7 @@ const SCHEMA = {
 
 function ctxFor(userId: string): UserContext {
   return {
-    id: userId, userId, name: 'u', username: userId, email: `${userId}@test.co`,
+    id: userId, userId, tenantUserId: userId, actorKind: 'OWNER', access: null, name: 'u', username: userId, email: `${userId}@test.co`,
     userEmail: `${userId}@test.co`, role: Role.USER, userRole: Role.USER,
     createdAt: new Date(), updatedAt: new Date(),
   };

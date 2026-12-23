@@ -78,41 +78,83 @@ function isAlive(pid) {
   }
 }
 
+// No Windows, criar, ler ou apagar a trava enquanto outro processo a tem aberta dá EPERM por instantes
+// (L-20261217-000208-ac73). Insiste, como harness/engine/armazem.ts; persistindo, o erro sobe.
+function insistir(fn) {
+  for (let vez = 1; ; vez++) {
+    try {
+      return fn();
+    } catch (e) {
+      if (vez >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+}
+
+/** `undefined` = sumiu ou não deu para ler; `null` = há trava e o conteúdo é ilegível (sendo escrita ou corrompida). */
 function readLock(file) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return null; // sumiu ou está sendo escrita
+  } catch (e) {
+    return e instanceof SyntaxError ? null : undefined;
   }
 }
 
 const isOrphan = (info, now = Date.now()) => !info || !isAlive(info.pid) || now - info.since > MAX_AGE_MS;
+
+// Trava ausente ou que não deu para ler não é órfã: apagar ali derrubaria a de quem chegou no meio
+// (L-20261216-123745-aafb). Arquivo recém-criado e ainda vazio só é órfão se continuar ilegível depois de 2 s.
+function travaOrfa(file) {
+  const atual = readLock(file);
+  if (atual === undefined) return false;
+  if (atual === null) return Date.now() - (insistir(() => fs.statSync(file, { throwIfNoEntry: false }))?.mtimeMs ?? Infinity) >= 2000;
+  return isOrphan(atual);
+}
+
+function criar(file, info) {
+  try {
+    insistir(() => fs.writeFileSync(file, JSON.stringify(info), { flag: 'wx' }));
+    return true;
+  } catch (e) {
+    if (e.code !== 'EEXIST') throw e;
+    return false;
+  }
+}
+
+// Só apaga se a trava ainda é nossa. Vencida (6 h), pode estar sendo retomada agora: fica para quem a retomar.
+function soltar(file, info) {
+  insistir(() => {
+    const atual = readLock(file); // a cada tentativa: entre uma e outra a trava pode ter trocado de dono
+    if (atual?.pid === info.pid && atual.since === info.since && !isOrphan(atual)) fs.rmSync(file, { force: true });
+  });
+}
+
+/**
+ * Pega a trava. A órfã só é apagada por quem tem `<trava>.retomada`, e depois de conferir de novo: sem isso dois
+ * processos apagam e criam por cima um do outro e ficam os dois com a vaga (L-20261217-005804-74ff). A `.retomada` é
+ * uma trava igual às outras, então a de um processo morto também é retomada.
+ */
+function ocupar(file, info) {
+  if (criar(file, info)) return true;
+  if (!travaOrfa(file)) return false;
+  const vez = `${file}.retomada`;
+  const daVez = { ...info, since: Date.now() };
+  if (!ocupar(vez, daVez)) return false;
+  try {
+    if (!travaOrfa(file)) return false;
+    insistir(() => fs.rmSync(file, { force: true }));
+    return criar(file, info);
+  } finally {
+    soltar(vez, daVez);
+  }
+}
 
 /** Uma tentativa em todas as vagas: devolve o arquivo pego ou null. */
 function tryTake({ slots, dir }, info) {
   fs.mkdirSync(dir, { recursive: true });
   for (let i = 0; i < slots; i++) {
     const file = path.join(dir, `slot-${i}.lock`);
-    try {
-      fs.writeFileSync(file, JSON.stringify(info), { flag: 'wx' });
-      return file;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-    }
-    const atual = readLock(file);
-    // Arquivo recém-criado e ainda vazio lê como null: só é órfão se continuar null depois de 2 s. O que sumiu (o dono
-    // soltou a vaga) não é órfão: apagar ali derrubaria a trava de quem chegou no meio (L-20261216-123745-aafb).
-    if (atual === null && Date.now() - (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) < 2000) continue;
-    if (!isOrphan(atual)) continue;
-    // Relê antes de apagar: se outro processo tomou a vaga órfã nesse meio-tempo, a trava dele fica.
-    if (JSON.stringify(readLock(file)) !== JSON.stringify(atual)) continue;
-    fs.rmSync(file, { force: true });
-    try {
-      fs.writeFileSync(file, JSON.stringify(info), { flag: 'wx' });
-      return file;
-    } catch (e) {
-      if (e.code !== 'EEXIST') throw e;
-    }
+    if (ocupar(file, info)) return file;
   }
   return null;
 }
@@ -166,8 +208,7 @@ async function acquire({
     if (solto) return;
     solto = true;
     delete env[HELD_ENV];
-    // Só apaga se a trava ainda é nossa (pode ter sido tomada como órfã depois de 6 h).
-    if (readLock(file)?.pid === process.pid) fs.rmSync(file, { force: true });
+    soltar(file, info);
   };
   process.once('exit', release);
   return release;
@@ -211,6 +252,10 @@ function alvoWin(nome, env, cwd) {
  * a citação (`a" & outro & "b` roda `outro`), `%` e `!` expandem variável e a quebra de linha corta o comando. Esses
  * argumentos são recusados quando o alvo não é um `.exe`/`.com`; com o `.exe` direto (`node.exe`), passam. Devolve o
  * motivo ou null.
+ *
+ * Por que `%` e `!` continuam recusados (L-20261217-005805-eb34): por `npx` e pelo shim comum do npm eles chegaram
+ * intactos (medido em 17/12), mas um `.cmd` que usa `call` ou expansão atrasada os expande de novo, e daqui não dá para
+ * saber o que o `.cmd` faz por dentro. Recusar custa trocar pelo `.exe`; deixar passar pode trocar o argumento calado.
  */
 function argumentoQueOCmdRele(cmd, { platform = process.platform, env = process.env, cwd = process.cwd() } = {}) {
   if (platform !== 'win32') return null;
