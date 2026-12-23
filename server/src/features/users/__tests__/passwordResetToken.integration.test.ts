@@ -2,6 +2,7 @@
  * BE-INCR-RECUPERAR-SENHA itens 17 e 24: link de troca de senha, marca da conta, trilha e purga. SQLite real.
  */
 import { randomBytes } from 'crypto';
+import type { Prisma } from 'generated/prisma';
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { accountMark, digest } from '@/lib/authDigest';
@@ -20,6 +21,29 @@ const newUser = (suffix = '1') =>
 async function issue(userId: string, secret = newSecret(), expiresAt = LATER) {
   await repo().create({ userId, secret, origin: 'EMAIL', accountMark: 'marca', expiresAt });
   return secret;
+}
+
+/**
+ * Faz toda leitura do link esperar as `n` chamadas terem lido. Quem decide o uso por uma leitura anterior passa a ter
+ * `n` vencedores, sempre; quem decide na própria escrita não é afetado. Sem isto a corrida só aparece por sorte.
+ */
+function readsTogether(n: number): Prisma.TransactionClient {
+  let reads = 0;
+  let release = () => {};
+  const all = new Promise<void>((resolve) => (release = resolve));
+  const delegate = new Proxy(prisma.passwordResetToken, {
+    get(target, prop) {
+      const method = Reflect.get(target, prop);
+      if (!String(prop).startsWith('find')) return method;
+      return async (args: unknown) => {
+        const row = await method.call(target, args);
+        if (++reads >= n) release();
+        await all;
+        return row;
+      };
+    },
+  });
+  return { passwordResetToken: delegate } as unknown as Prisma.TransactionClient;
 }
 
 beforeAll(() => pushTestSchema());
@@ -64,7 +88,8 @@ describe('uso do link', () => {
     const user = await newUser();
     const secret = await issue(user.id);
 
-    const results = await Promise.all(Array.from({ length: 10 }, () => repo().consume(secret, NOW)));
+    const tx = readsTogether(10);
+    const results = await Promise.all(Array.from({ length: 10 }, () => repo().consume(secret, NOW, tx)));
 
     const won = results.filter((r) => r !== null);
     expect(won).toHaveLength(1);
