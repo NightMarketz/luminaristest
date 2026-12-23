@@ -78,7 +78,8 @@ type PostEntryArg = {
 function makePoster() {
   const createAccount = jest.fn(async (_s: unknown, dto: { code: string }) => ({ id: `acc-${dto.code}`, code: dto.code }));
   const postEntry = jest.fn<Promise<{ id: string }>, [unknown, PostEntryArg]>(async () => ({ id: 'entry-1' }));
-  return { poster: { createAccount, postEntry } as unknown as IPoster, createAccount, postEntry };
+  const findEntryStanding = jest.fn(async () => null);
+  return { poster: { createAccount, postEntry, findEntryStanding } as unknown as IPoster, createAccount, postEntry };
 }
 
 const audit = { append: jest.fn(async () => undefined) } as unknown as AuditService;

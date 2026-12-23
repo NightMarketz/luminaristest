@@ -61,6 +61,13 @@ export function ultimoDiaDoPeriodo(periodo: string): string {
   return fimDoMes(ano, mes);
 }
 
+/** Primeiro dia (date-only) do período. */
+export function primeiroDiaDoPeriodo(periodo: string): string {
+  const { ano, mes } = fimDoPeriodo(periodo);
+  const anual = periodo.length === 4 || periodo.endsWith('-A00');
+  return `${ano}-${pad2(anual ? 1 : periodo.includes('-T') ? mes - 2 : mes)}-01`;
+}
+
 /** Ano e último mês do período: `2026-11` · `2026-T03` · `2026-A05` · `2026-A00` e `2026` (o ano inteiro). */
 function fimDoPeriodo(periodo: string): { ano: number; mes: number } {
   const m = /^(\d{4})(?:-(?:(0[1-9]|1[0-2])|T0([1-4])|A(0\d|1[0-2])))?$/.exec(periodo);

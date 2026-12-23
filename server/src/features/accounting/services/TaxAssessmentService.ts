@@ -258,6 +258,8 @@ export interface RecalculoView {
   parametros: ParametrosUsados;
 }
 
+/** CICLO-FISCAL PR-1 — o que a rotina do calendário guarda além da prévia da tela. */
+export type PreviaDoSistemaX7 = TaxAssessmentPreviewView & { parametrosSha256: string; tetoExcedido: boolean };
 
 /**
  * BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7; BRIEF itens 12–14, 17, 19) — prévia, confirmação (commit 1) e leitura
@@ -328,7 +330,16 @@ export class TaxAssessmentService {
   /** Item 13 — calcula IRPJ e CSLL juntos (BRIEF item 13, art. 31 § 7º) e não persiste. */
   async preview(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<TaxAssessmentPreviewView> {
     this.assertRead(scope);
+    return this.montarPrevia(scope, input, await this.calcular(scope, input));
+  }
+
+  /** CICLO-FISCAL PR-1 (item 8) — a mesma prévia, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async previewPeloSistema(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<PreviaDoSistemaX7> {
     const c = await this.calcular(scope, input);
+    return { ...(await this.montarPrevia(scope, input, c)), parametrosSha256: c.parametros.sha256, tetoExcedido: c.tetoExcedido !== null };
+  }
+
+  private async montarPrevia(scope: AccountingScope, input: TaxAssessmentPreviewInput, c: Calculo): Promise<TaxAssessmentPreviewView> {
     const retencoes = await this.compararSofridas(scope, input, c);
     return {
       irpj: toPreviewLinha(c.irpj, input.periodo),
