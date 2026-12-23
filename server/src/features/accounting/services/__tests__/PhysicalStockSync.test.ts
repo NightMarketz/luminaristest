@@ -46,7 +46,10 @@ function build(over: {
       return [];
     }),
   };
-  const dts = { createTableData: jest.fn(async () => ({ id: 'row-new' })) };
+  const dts = {
+    createTableData: jest.fn(async () => ({ id: 'row-new' })),
+    runInTransaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn('tx')),
+  };
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const writeEffects = { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() };
   const sync = new DynamicTablePhysicalStockSync(dts as any, repo as any, writeEffects);
@@ -166,5 +169,34 @@ describe('reversePurchaseInbound (F-PS1: contra-movimento, nunca delete)', () =>
       never.sync.reversePurchaseInbound(scope, { payableId: 'pay-9', reversalDate: new Date() }),
     ).resolves.toBe('not-found');
     expect(never.dts.createTableData).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordAdjustmentInbound (ESTOQUE-COM-VALOR EV-8)', () => {
+  const params = { adjustmentId: 'aj-1', productRef: 'prod-1', qty: 4, occurredAt: new Date('2026-10-15T00:00:00Z'), valueCents: 1_999 };
+
+  it('cria a entrada In/Adjustment pela transação da origem, com a chave do ajuste e do produto', async () => {
+    const { sync, dts, writeEffects } = build({ puRows: [PU_ROW] });
+    await expect(sync.recordAdjustmentInbound(scope, params)).resolves.toBe('created');
+    expect(dts.createTableData).toHaveBeenCalledTimes(1);
+    const [, tableId, payload, options] = dts.createTableData.mock.calls[0] as unknown[];
+    expect(tableId).toBe(MOVES_TABLE.id);
+    expect((payload as { data: unknown }).data).toEqual({
+      productId: 'prod-1', unitId: 'unit-1', type: 'In', quantity: 4, date: '2026-10-15T00:00:00.000Z', reason: 'Adjustment', cost: 19.99,
+      detailKey: 'ACCOUNTING_ADJUST:aj-1:prod-1',
+    });
+    expect(options).toEqual({ isSystem: true, tx: 'tx' });
+    expect(writeEffects.afterDataWrite).toHaveBeenCalledWith('owner-1');
+  });
+
+  it('linha já gravada: already-exists, sem escrita', async () => {
+    const { sync, dts } = build({ puRows: [PU_ROW], rowsByKey: { 'ACCOUNTING_ADJUST:aj-1:prod-1': [{ id: 'mov-1', data: {} }] } });
+    await expect(sync.recordAdjustmentInbound(scope, params)).resolves.toBe('already-exists');
+    expect(dts.createTableData).not.toHaveBeenCalled();
+  });
+
+  it('sem a tabela de movimentos recusa, em vez de seguir sem o físico', async () => {
+    const { sync } = build({ movesTable: null });
+    await expect(sync.recordAdjustmentInbound(scope, params)).rejects.toThrow(/não está instalada/);
   });
 });

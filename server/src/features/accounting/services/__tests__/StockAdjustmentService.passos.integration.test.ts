@@ -1,0 +1,246 @@
+/**
+ * BE-INCR-ESTOQUE-COM-VALOR EV-8: depois da transação, físico → razão → fecho. Cada passo é idempotente, só executa quem
+ * tem a posse, e o que parou no meio é retomado do ponto em que parou (critérios 1, 2, 3, 10, 11 e 12).
+ */
+import prisma from '@/lib/prisma';
+import { getFactory } from '@/lib/factory';
+import { makeApp, pushTestSchema } from '@test/helpers';
+import { abrirSalao, DIA_AJUSTE, type Salao } from '@test/helpers/stockAdjustment';
+import { DynamicTablePhysicalStockSync } from '@/features/accounting/services/PhysicalStockSync';
+import { PostingService } from '@/features/accounting/services/PostingService';
+import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
+import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
+
+const app = makeApp();
+let s: Salao;
+let n = 0;
+const servico = () => getFactory().getStockAdjustmentService();
+const novo = (nome = 'Produto') => s.produto(`${nome} ${(n += 1)}`);
+const linha = (id: string) => prisma.stockAdjustment.findUniqueOrThrow({ where: { id } });
+const ultimo = () => prisma.stockAdjustment.findFirstOrThrow({ where: { userId: s.user.id }, orderBy: { createdAt: 'desc' } });
+/** Deixa a intenção gravada e os passos por fazer: a chamada cai logo depois da transação. */
+const cairDepoisDaTransacao = async (corpo: Parameters<Salao['ajustar']>[0]) => {
+  const queda = jest.spyOn(DynamicTablePhysicalStockSync.prototype, 'recordAdjustmentInbound').mockRejectedValue(new Error('processo caiu'));
+  await expect(s.ajustar(corpo)).rejects.toThrow('processo caiu');
+  queda.mockRestore();
+  return ultimo();
+};
+/** O estado final de um ajuste sem dobro: uma linha física por produto e um lançamento. */
+const conferirUmaVez = async (id: string, produtos: string[], qty: number, postCents: number) => {
+  for (const p of produtos) {
+    expect(await s.movimentosFisicos(p)).toHaveLength(1);
+    expect(await s.fisico(p)).toBe(qty);
+    expect(await s.valorado(p)).toMatchObject({ qty, movimentos: 1 });
+  }
+  expect(await s.lancamentos('inventory.adjustment', id)).toEqual([[['1.1.3.01', postCents, 0], ['2.3.4.01', 0, postCents]]]);
+};
+
+beforeAll(async () => {
+  pushTestSchema();
+  s = await abrirSalao(app, 'aj-passos');
+}, 120_000);
+afterEach(() => jest.restoreAllMocks());
+afterAll(() => prisma.$disconnect());
+
+describe('caminho feliz', () => {
+  it('critério 1: carga de 10 a R$ 12,00 sobe físico, subrazão e razão, termina APPLIED e não abre diferença', async () => {
+    const p = await novo('Shampoo');
+    const antes = (await getFactory().getInventoryService().listInventoryView(s.scope(), { page: 1, limit: 50 })).ledgerDifferenceCents;
+    const r = await s.ajustar(s.corpo('OPENING', [[p, 10, 1_200]]));
+    expect(r).toMatchObject({ status: 'APPLIED', coveredCents: 0, postCents: 12_000, blockedReason: null });
+    expect(r.entryId).toEqual(expect.any(String));
+    await conferirUmaVez(r.id, [p], 10, 12_000);
+    expect(await s.movimentosFisicos(p)).toEqual([expect.objectContaining({ type: 'In', reason: 'Adjustment', quantity: 10, cost: 120, detailKey: `ACCOUNTING_ADJUST:${r.id}:${p}` })]);
+    expect((await getFactory().getInventoryService().listInventoryView(s.scope(), { page: 1, limit: 50 })).ledgerDifferenceCents).toBe(antes);
+    expect(await linha(r.id)).toMatchObject({ leaseOwner: null, leaseUntil: null });
+  });
+
+  it('critério 2: depois da carga, a venda de 2 custeia sozinha R$ 24,00', async () => {
+    const outro = await abrirSalao(app, 'aj-criterio-2');
+    const p = await outro.produto('Shampoo');
+    await outro.ajustar(outro.corpo('OPENING', [[p, 10, 1_200]]));
+    const saleId = await outro.vender(p, 2);
+    expect(await outro.lancamentos('sale.cogs', saleId)).toEqual([[['1.1.3.01', 0, 2_400], ['4.2', 2_400, 0]]]);
+    expect(await outro.valorado(p)).toMatchObject({ qty: 8, cents: 9_600 });
+    expect(await outro.saldo('1.1.3.01')).toBe(9_600);
+    expect(await outro.fisico(p)).toBe(8);
+  }, 60_000);
+
+  it('critério 3: com balanço de R$ 100,00 lança só R$ 20,00, e 1.1.3.01 fica igual ao subrazão', async () => {
+    const outro = await abrirSalao(app, 'aj-criterio-3');
+    await getFactory().getPostingService().postEntry(outro.scope(), {
+      unitId: outro.unitId, date: DIA_AJUSTE, description: 'Balanço', sourceType: 'ACCOUNTING_OPENING_BALANCE_IMPORT', sourceId: 'job',
+      lines: [{ accountCode: '1.1.3.01', debitCents: 10_000, creditCents: 0 }, { accountCode: '2.3.2.01', debitCents: 0, creditCents: 10_000 }],
+    });
+    const [a, b, c] = [await outro.produto('A'), await outro.produto('B'), await outro.produto('C')];
+    const primeira = await outro.ajustar(outro.corpo('OPENING', [[a, 10, 1_200]]));
+    expect(await outro.lancamentos('inventory.adjustment', primeira.id)).toEqual([[['1.1.3.01', 2_000, 0], ['2.3.4.01', 0, 2_000]]]);
+    expect(await outro.saldo('1.1.3.01')).toBe(12_000);
+    expect((await outro.valorado(a))?.cents).toBe(12_000);
+    await outro.ajustar(outro.corpo('OPENING', [[b, 5, 1_000]]));
+    expect(await outro.saldo('1.1.3.01')).toBe(17_000);
+    expect(await outro.saldo('2.3.4.01')).toBe(-7_000);
+
+    // Totalmente coberto: sem lançamento, e ainda assim aplicado.
+    await getFactory().getPostingService().postEntry(outro.scope(), {
+      unitId: outro.unitId, date: DIA_AJUSTE, description: 'Balanço 2', sourceType: 'ACCOUNTING_OPENING_BALANCE_IMPORT', sourceId: 'job-2',
+      lines: [{ accountCode: '1.1.3.01', debitCents: 500, creditCents: 0 }, { accountCode: '2.3.2.01', debitCents: 0, creditCents: 500 }],
+    });
+    const coberta = await outro.ajustar(outro.corpo('OPENING', [[c, 5, 100]]));
+    expect(coberta).toMatchObject({ status: 'APPLIED', coveredCents: 500, postCents: 0, entryId: null });
+    expect(await outro.lancamentos('inventory.adjustment', coberta.id)).toEqual([]);
+    expect(await outro.fisico(c)).toBe(5);
+  }, 60_000);
+
+  it('dar valor ao que já existe lança no razão e não grava linha física', async () => {
+    const p = await novo('Já tinha');
+    await s.entradaManual(p, 4);
+    const r = await s.ajustar(s.corpo('VALUATION', [[p, 4, 300]]));
+    expect(r).toMatchObject({ status: 'APPLIED', postCents: 1_200 });
+    await conferirUmaVez(r.id, [p], 4, 1_200); // a única linha física é a entrada manual
+  });
+
+  it('critério 10: repetir depois do APPLIED devolve o mesmo ajuste, sem segundo passo', async () => {
+    const p = await novo();
+    const corpo = s.corpo('OPENING', [[p, 3, 100]]);
+    const r = await s.ajustar(corpo);
+    await expect(s.ajustar(corpo)).resolves.toEqual(r);
+    await conferirUmaVez(r.id, [p], 3, 300);
+  });
+});
+
+describe('retomada do ponto em que parou', () => {
+  it('critério 12: queda depois da transação e antes do físico deixa a intenção; a retomada termina com uma linha e um lançamento', async () => {
+    const [a, b] = [await novo(), await novo()];
+    const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[a, 2, 500], [b, 2, 500]]));
+    expect(parado).toMatchObject({ status: 'APPLYING', entryId: null, leaseOwner: null });
+    expect(await s.valorado(a)).toMatchObject({ qty: 2, cents: 1_000 });
+    expect(await s.fisico(a)).toBe(0);
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez(parado.id, [a, b], 2, 2_000);
+  });
+
+  it('queda entre o físico e o razão: repetir o pedido com a mesma chave retoma, sem segunda linha física', async () => {
+    const p = await novo();
+    const corpo = s.corpo('OPENING', [[p, 2, 500]]);
+    jest.spyOn(PostingService.prototype, 'postEntry').mockRejectedValueOnce(new Error('processo caiu'));
+    await expect(s.ajustar(corpo)).rejects.toThrow('processo caiu');
+    const parado = await ultimo();
+    expect(await s.fisico(p)).toBe(2);
+    await expect(s.ajustar(corpo)).resolves.toMatchObject({ id: parado.id, status: 'APPLIED' });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
+  it('queda no meio da gravação física: o saldo volta junto com a linha, e a retomada não soma duas vezes', async () => {
+    const p = await novo();
+    jest.spyOn(DynamicTableRepository.prototype, 'createData').mockRejectedValueOnce(new Error('processo caiu'));
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toThrow('processo caiu');
+    const parado = await ultimo();
+    expect(await s.fisico(p)).toBe(0);
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
+  it('queda entre o razão e o fecho: a retomada acha o lançamento que já existe e grava o entryId dele', async () => {
+    const p = await novo();
+    jest.spyOn(StockAdjustmentRepository.prototype, 'markApplied').mockRejectedValueOnce(new Error('processo caiu'));
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toThrow('processo caiu');
+    const parado = await ultimo();
+    const entry = await prisma.journalEntry.findFirstOrThrow({ where: { userId: s.user.id, sourceType: 'inventory.adjustment', sourceId: parado.id } });
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED', entryId: entry.id });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
+  it('retomar o que já terminou devolve o ajuste; o de outro dono não existe', async () => {
+    const p = await novo();
+    const r = await s.ajustar(s.corpo('OPENING', [[p, 1, 100]]));
+    await expect(servico().resume(s.scope(), r.id)).resolves.toEqual(r);
+    await expect(servico().resume({ ...s.scope(), ownerUserId: 'outro' }, r.id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe('posse exclusiva', () => {
+  it('critério 11: três retomadas ao mesmo tempo gravam uma linha física por produto e um lançamento', async () => {
+    const [a, b] = [await novo(), await novo()];
+    const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[a, 2, 500], [b, 2, 500]]));
+    const rs = await Promise.allSettled([1, 2, 3].map(() => servico().resume(s.scope(), parado.id)));
+    expect(rs.some((r) => r.status === 'fulfilled')).toBe(true);
+    for (const r of rs) if (r.status === 'rejected') expect(r.reason).toMatchObject({ statusCode: 409, errorCode: 'ADJUSTMENT_BUSY' });
+    await conferirUmaVez(parado.id, [a, b], 2, 2_000);
+    expect(await linha(parado.id)).toMatchObject({ status: 'APPLIED' });
+  });
+
+  it('posse de outro ainda válida: 409 ADJUSTMENT_BUSY sem executar passo; vencida: toma e termina', async () => {
+    const p = await novo();
+    const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[p, 2, 500]]));
+    const posse = (ms: number) => prisma.stockAdjustment.update({ where: { id: parado.id }, data: { leaseOwner: 'outro', leaseUntil: new Date(Date.now() + ms) } });
+    await posse(60_000);
+    await expect(servico().resume(s.scope(), parado.id)).rejects.toMatchObject({ statusCode: 409, errorCode: 'ADJUSTMENT_BUSY' });
+    expect(await s.fisico(p)).toBe(0);
+    expect(await linha(parado.id)).toMatchObject({ leaseOwner: 'outro', status: 'APPLYING' });
+    await posse(-1);
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
+  it.each([
+    ['tomada por outro', { leaseOwner: 'outro', leaseUntil: new Date('2999-01-01T00:00:00Z') }],
+    ['com menos de 30 s de folga', { leaseUntil: null as Date | null }],
+  ])('posse %s no meio dos passos: para antes da linha seguinte, sem lançar', async (_caso, mudanca) => {
+    const [a, b] = [await novo(), await novo()];
+    const real = DynamicTablePhysicalStockSync.prototype.recordAdjustmentInbound;
+    let id = '';
+    jest.spyOn(DynamicTablePhysicalStockSync.prototype, 'recordAdjustmentInbound').mockImplementation(async function (this: DynamicTablePhysicalStockSync, scope, params) {
+      const r = await real.call(this, scope, params);
+      id = params.adjustmentId;
+      await prisma.stockAdjustment.update({ where: { id }, data: { ...mudanca, leaseUntil: mudanca.leaseUntil ?? new Date(Date.now() + 20_000) } });
+      return r;
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[a, 2, 500], [b, 2, 500]]))).rejects.toMatchObject({ errorCode: 'ADJUSTMENT_BUSY' });
+    expect([await s.fisico(a), await s.fisico(b)].sort()).toEqual([0, 2]);
+    expect(await s.lancamentos('inventory.adjustment', id)).toEqual([]);
+    expect(await linha(id)).toMatchObject({ status: 'APPLYING', entryId: null });
+  });
+});
+
+describe('o passo recusa por regra: a intenção fica, com o motivo', () => {
+  it('período fecha entre a transação e o lançamento: APPLYING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, termina', async () => {
+    const p = await novo();
+    const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[p, 2, 500]]));
+    await s.periodo('SOFT_CLOSED');
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLYING', blockedReason: 'ACCOUNTING_PERIOD_NOT_OPEN', entryId: null });
+    expect(await linha(parado.id)).toMatchObject({ leaseOwner: null, leaseUntil: null });
+    await s.periodo('OPEN');
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED', blockedReason: null });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+
+  it('físico recusado: APPLYING com PHYSICAL_BLOCKED e nada no razão', async () => {
+    const p = await novo();
+    const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[p, 2, 500]]));
+    await prisma.dynamicTable.update({ where: { id: s.tabelas.stockMovements }, data: { internalName: 'stockMovementsFora' } });
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLYING', blockedReason: 'PHYSICAL_BLOCKED' });
+    expect(await s.lancamentos('inventory.adjustment', parado.id)).toEqual([]);
+    await prisma.dynamicTable.update({ where: { id: s.tabelas.stockMovements }, data: { internalName: 'stockMovements' } });
+    await expect(servico().resume(s.scope(), parado.id)).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez(parado.id, [p], 2, 1_000);
+  });
+});
+
+it('volume: 500 linhas terminam em até 30 s, com uma linha física e um movimento por produto', async () => {
+  const cheio = await abrirSalao(app, 'aj-500');
+  const ids = Array.from({ length: 500 }, (_, i) => `cvolume${String(i).padStart(4, '0')}`);
+  await prisma.dynamicTableData.createMany({ data: ids.map((id) => ({ id, dynamicTableId: cheio.tabelas.products!, data: { name: id, usageType: 'Sale' } })) });
+  await prisma.dynamicTableData.createMany({ data: ids.map((productId) => ({ dynamicTableId: cheio.tabelas.productUnits!, data: { productId, unitId: cheio.unitId, stock: 0 } })) });
+  const inicio = Date.now();
+  const r = await cheio.ajustar(cheio.corpo('OPENING', ids.map((id): [string, number, number] => [id, 3, 101])));
+  const ms = Date.now() - inicio;
+  expect(r).toMatchObject({ status: 'APPLIED', valueCents: 151_500 });
+  expect(await prisma.stockMovement.count({ where: { sourceId: r.id } })).toBe(500);
+  const fisicas = await prisma.dynamicTableData.findMany({ where: { dynamicTableId: cheio.tabelas.stockMovements! } });
+  expect(new Set(fisicas.map((f) => (f.data as { detailKey: string }).detailKey)).size).toBe(500);
+  expect(fisicas).toHaveLength(500);
+  expect(await cheio.saldo('1.1.3.01')).toBe(151_500);
+  console.info(`ajuste de 500 linhas: ${ms} ms`);
+  expect(ms).toBeLessThan(30_000);
+}, 120_000);

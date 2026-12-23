@@ -14,6 +14,17 @@ export type StockAdjustmentKind = (typeof STOCK_ADJUSTMENT_KINDS)[number];
 export const STOCK_ADJUSTMENT_STATUSES = ['DRAFT', 'APPLYING', 'APPLIED', 'REVERSING', 'REVERSED'] as const;
 export type StockAdjustmentStatus = (typeof STOCK_ADJUSTMENT_STATUSES)[number];
 
+/**
+ * Exclusive possession of the steps after the transaction (ADR D3). The executor renews before each physical line and stops
+ * when less than the slack is left: a step must never still be writing when somebody else may take over.
+ */
+export const ADJUSTMENT_LEASE_MS = 120_000;
+export const ADJUSTMENT_LEASE_SLACK_MS = 30_000;
+
+/** Why the steps of an intent stopped on a rule (not on a crash). `ACCOUNTING_PERIOD_NOT_OPEN` is the ledger's own code. */
+export const ADJUSTMENT_BLOCKED_REASONS = ['PHYSICAL_BLOCKED', 'ACCOUNTING_PERIOD_NOT_OPEN', 'LEDGER_BLOCKED'] as const;
+export type AdjustmentBlockedReason = (typeof ADJUSTMENT_BLOCKED_REASONS)[number];
+
 /** Statuses whose `coveredCents` still occupies the imported opening balance; a reversed adjustment gives it back. */
 export const COVERING_ADJUSTMENT_STATUSES = ['APPLYING', 'APPLIED', 'REVERSING'] as const satisfies readonly StockAdjustmentStatus[];
 

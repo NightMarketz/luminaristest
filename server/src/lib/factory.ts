@@ -1579,6 +1579,7 @@ export class ApplicationFactory {
     const stockRowPort: StockRowPort = this.repositories.dynamicTable;
     const stockRowWriterPort: StockRowWriterPort = dynamicTableService;
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
+    const physicalStockSync = new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects);
     const stockAdjustmentService = new StockAdjustmentService(
       this.repositories.stockAdjustment,
       this.repositories.inventory,
@@ -1586,6 +1587,7 @@ export class ApplicationFactory {
       this.repositories.posting,
       inventoryService,
       new StockOriginReader(this.repositories.dynamicTable),
+      physicalStockSync,
       postingService,
       this.policies.accounting,
     );
@@ -1609,7 +1611,7 @@ export class ApplicationFactory {
       // LAC-E F-E2: existence gate for inventoryProductRef against the DT `products` catalog.
       new DynamicTableProductRefLookup(productRefPort),
       // F-D2=(b): espelho físico da compra (movimento DT via escrita isSystem, best-effort).
-      new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects),
+      physicalStockSync,
       // BE-INCR-FIXED-ASSETS PR-5 (F-FA12 → a): modo 4 (fixedAssetItems) resolve class.costAccountId
       // via este repo — mesma instância do resto do módulo C8.
       this.repositories.fixedAssetClass,

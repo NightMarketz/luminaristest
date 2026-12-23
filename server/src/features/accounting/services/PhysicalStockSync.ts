@@ -1,4 +1,5 @@
 import type { UserContext } from '../../../types/UserContext';
+import { ValidationError } from '../../../lib/errors';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
 import logger from '../../../lib/logger';
@@ -31,6 +32,10 @@ import type { IDynamicTableWriteEffects } from '../../integration/services/IDyna
 /** Prefixo do detailKey — o discriminador que o StockMovementsApplyPlugin reconhece. */
 export const PHYSICAL_SYNC_SOURCE_TYPE = 'ACCOUNTING_PAYABLE';
 
+/** Prefixo do detailKey da linha física do ajuste de estoque (ESTOQUE-COM-VALOR EV-8): uma por ajuste × produto. */
+export const PHYSICAL_ADJUSTMENT_KEY_PREFIX = 'ACCOUNTING_ADJUST';
+const adjustmentKey = (adjustmentId: string, productRef: string) => `${PHYSICAL_ADJUSTMENT_KEY_PREFIX}:${adjustmentId}:${productRef}`;
+
 const inboundKey = (payableId: string) => `${PHYSICAL_SYNC_SOURCE_TYPE}:${payableId}`;
 const reversalKey = (payableId: string) => `${PHYSICAL_SYNC_SOURCE_TYPE}:${payableId}:reversal`;
 
@@ -49,6 +54,20 @@ export interface ReversePurchaseInboundParams {
   reversalDate: Date;
 }
 
+export interface RecordAdjustmentInboundParams {
+  adjustmentId: string;
+  productRef: string;
+  qty: number;
+  occurredAt: Date;
+  /** Valor TOTAL da linha em centavos, gravado como `cost` (reais) INFORMATIVO, como na compra. */
+  valueCents: number;
+}
+
+/** O que o documento de ajuste usa do físico; à parte, para a ponte da compra continuar estreita. */
+export interface IPhysicalStockAdjustmentSync {
+  recordAdjustmentInbound(scope: AccountingScope, params: RecordAdjustmentInboundParams): Promise<'created' | 'already-exists'>;
+}
+
 export interface IPhysicalStockSync {
   recordPurchaseInbound(
     scope: AccountingScope,
@@ -60,7 +79,7 @@ export interface IPhysicalStockSync {
   ): Promise<'reversed' | 'already-reversed' | 'not-found' | 'skipped'>;
 }
 
-export class DynamicTablePhysicalStockSync implements IPhysicalStockSync {
+export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysicalStockAdjustmentSync {
   constructor(
     private readonly dynamicTableService: StockRowWriterPort,
     private readonly repo: StockRowPort,
@@ -165,6 +184,35 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync {
     );
     this.writeEffects.afterDataWrite(scope.ownerUserId);
     return 'reversed';
+  }
+
+  /**
+   * Linha física de uma entrada do ajuste de estoque. Lê antes de escrever: a retomada não soma de novo. Ao contrário da
+   * compra, tenant sem a tabela de movimentos é erro: o ajuste não pode terminar sem o físico. A linha e o saldo entram na
+   * mesma transação: sem `tx`, o plugin grava o saldo antes da linha, e uma queda entre os dois faria a retomada somar de novo.
+   */
+  async recordAdjustmentInbound(scope: AccountingScope, params: RecordAdjustmentInboundParams): Promise<'created' | 'already-exists'> {
+    const movementsTable = await this.repo.findTableByInternalName(scope.ownerUserId, 'stockMovements');
+    if (!movementsTable) throw new ValidationError('A tabela de movimentos de estoque não está instalada nesta conta.');
+    const detailKey = adjustmentKey(params.adjustmentId, params.productRef);
+    if ((await this.repo.findRowsByFieldValue(movementsTable.id, 'detailKey', detailKey)).length > 0) return 'already-exists';
+
+    await this.ensureProductUnitRow(scope, params.productRef, scope.unitId);
+    const data = {
+      productId: params.productRef,
+      unitId: scope.unitId,
+      type: 'In',
+      quantity: params.qty,
+      date: params.occurredAt.toISOString(),
+      reason: 'Adjustment',
+      cost: params.valueCents / 100,
+      detailKey,
+    };
+    await this.dynamicTableService.runInTransaction((tx) =>
+      this.dynamicTableService.createTableData(this.ownerContext(scope), movementsTable.id, { data }, { isSystem: true, tx }),
+    );
+    this.writeEffects.afterDataWrite(scope.ownerUserId);
+    return 'created';
   }
 
   /**
