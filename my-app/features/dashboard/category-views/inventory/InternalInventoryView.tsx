@@ -56,6 +56,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         query, setQuery,
         unitFilter, setUnitFilter,
         lowStockOnly, setLowStockOnly,
+        expiryFilter, setExpiryFilter,
+        hasRowFilter, matchesRowFilter, getExpiryStatus,
         movementModal, setMovementModal,
         editingPriceId, setEditingPriceId,
         editingPriceValue, setEditingPriceValue,
@@ -88,7 +90,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
 
     // --- Filter Persistence ---
     const { isOpen: isFilterOpen, toggle: toggleFilter } = useFilterPersistence('inventory', false);
-    const activeFiltersCount = (query ? 1 : 0) + (unitFilter ? 1 : 0) + (lowStockOnly ? 1 : 0);
+    const activeFiltersCount = (query ? 1 : 0) + (unitFilter ? 1 : 0) + (lowStockOnly ? 1 : 0) + (expiryFilter ? 1 : 0);
 
     // --- Stable callbacks ---
     const handleTabChange = useCallback(
@@ -135,6 +137,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                 setUnitFilter={setUnitFilter}
                 lowStockOnly={lowStockOnly}
                 setLowStockOnly={setLowStockOnly}
+                expiryFilter={expiryFilter}
+                setExpiryFilter={setExpiryFilter}
                 units={unitOptions}
                 stats={stats}
                 sortConfig={sortConfig}
@@ -171,6 +175,9 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                             activeUnits={activeUnits}
                             inventoryLookup={inventoryLookup}
                             unitFilter={unitFilter}
+                            hasRowFilter={hasRowFilter}
+                            matchesRowFilter={matchesRowFilter}
+                            getExpiryStatus={getExpiryStatus}
                             editingPriceId={editingPriceId}
                             editingPriceValue={editingPriceValue}
                             isSavingPrice={isSavingPrice}

@@ -22,7 +22,9 @@
     "available": "Items free for immediate sale. Calculation: Physical Balance - Reserved."
   },
   "status": {
-    "out_of_stock": "Out of Stock"
+    "out_of_stock": "Out of Stock",
+    "expiring": "Expiring",
+    "expired": "Expired"
   },
   "filters": {
     "title": "Filters",
@@ -33,10 +35,16 @@
     "all_units_wide": "All Units",
     "low_stock": "Low stock",
     "low_stock_status": "Alert Status",
+    "expiry": "Expiry",
+    "all_expiry": "All",
+    "expiring": "Expiring in 30 days",
+    "expired": "Expired",
     "stats": {
       "skus": "SKUs",
       "items": "Items",
-      "critical": "Critical"
+      "critical": "Critical",
+      "expiring": "Expiring",
+      "expired": "Expired"
     }
   },
   "movements": {
