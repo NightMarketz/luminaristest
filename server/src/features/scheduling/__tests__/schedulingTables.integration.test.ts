@@ -20,7 +20,7 @@ const repo = new DynamicTableRepository();
 const service = new DynamicTableService(repo, new DynamicTablePolicy());
 
 function ctxOf(id: string, role: Role = Role.USER): UserContext {
-  return { id, userId: id, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
+  return { id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
 }
 const A = 'ownerA';
 const B = 'ownerB';

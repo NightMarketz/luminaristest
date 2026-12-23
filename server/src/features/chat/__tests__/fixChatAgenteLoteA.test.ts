@@ -24,7 +24,7 @@ jest.mock('@/lib/authUtils', () => ({
 }));
 
 const user: UserContext = {
-  id: 'user_A', userId: 'user_A', name: 'A', username: 'a', email: 'a@test.co', userEmail: 'a@test.co',
+  id: 'user_A', userId: 'user_A', tenantUserId: 'user_A', actorKind: 'OWNER', access: null, name: 'A', username: 'a', email: 'a@test.co', userEmail: 'a@test.co',
   role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date(),
 };
 
