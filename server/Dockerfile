@@ -49,6 +49,8 @@ COPY --chown=node:node scripts/migrate-deploy.mjs ./scripts/migrate-deploy.mjs
 ENV LUMINARIS_SERVER_DIR=/app
 # Leitor do registro de erros (`npm run logs:errors`), para consultar de dentro do contêiner.
 COPY --chown=node:node server/scripts/read-error-log.mjs ./scripts/read-error-log.mjs
+# Uso da sessão por transporte (registro de acesso): a evidência para retirar o caminho antigo (FIX-AUTH-CONTA #19).
+COPY --chown=node:node server/scripts/legacy-transport-report.mjs ./scripts/legacy-transport-report.mjs
 
 EXPOSE 3001
 

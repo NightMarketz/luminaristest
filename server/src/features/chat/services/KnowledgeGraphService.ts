@@ -1,6 +1,6 @@
 import { ActionProposalRepository } from '../repositories/ActionProposalRepository';
 import { IKnowledgeGraphRepository } from '../repositories/IKnowledgeGraphRepository';
-import { IDynamicTableRepository } from '../../dynamicTables/repositories/IDynamicTableRepository';
+import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import { ITableSchema, ISchemaField } from '../../dynamicTables/models/DynamicTable.model';
 import { AppError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
@@ -9,7 +9,7 @@ import type { KnowledgeGraphData } from '../models/KnowledgeGraph.model';
 export class KnowledgeGraphService {
     constructor(
         private repository: IKnowledgeGraphRepository,
-        private tableRepository: IDynamicTableRepository
+        private tables: DynamicTableReader
     ) { }
 
     /**
@@ -17,7 +17,7 @@ export class KnowledgeGraphService {
      */
     async syncGraph(userId: string): Promise<KnowledgeGraphData> {
         try {
-            const tables = await this.tableRepository.findTablesByUserId(userId);
+            const tables = await this.tables.tablesOf(userId);
 
             const graphData: KnowledgeGraphData = {
                 tables: tables.map(t => ({

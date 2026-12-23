@@ -248,11 +248,9 @@ export default function SalesCreateModal({
                 }
             };
             // F-PP-6 (a): ao finalizar, o aceite vem ANTES do PUT Finalized (a prova precede o crédito do saldo).
-            // Rascunho: venda+itens, depois o aceite (a falha só avisa; nada foi finalizado).
-            const saleId = await submit(salesTable.id, saleItemsTable.id, finalize, finalize && needsAcceptance ? registerAcceptance : undefined);
-            if (!finalize && needsAcceptance) {
-                await registerAcceptance(saleId).catch(() => undefined);
-            }
+            // Rascunho: venda+itens, depois o aceite (a falha só avisa; nada foi finalizado). O hook chama o aceite
+            // nos dois casos, porque é ele que sabe se já foi gravado numa tentativa anterior.
+            await submit(salesTable.id, saleItemsTable.id, finalize, needsAcceptance ? registerAcceptance : undefined);
             onCreated();
             onClose();
         } catch (err: unknown) {

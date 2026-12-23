@@ -1,7 +1,10 @@
 import { Router } from 'express';
-import { cancelSale, returnSale, registerPayment, fiscalCheck } from '../controllers/salesController';
+import { createSale, cancelSale, returnSale, registerPayment, fiscalCheck } from '../controllers/salesController';
 
 const router = Router();
+
+// Nova venda: cabeçalho + itens (+ finalização) atômicos (L-20261222-123136-84e1).
+router.post('/', createSale);
 
 // Sale lifecycle transitions (Incremento D) — server-orchestrated state moves out of
 // the Finalized terminal state, each followed by a post-commit accounting effect.
