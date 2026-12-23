@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { FiEdit2 } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
 import { useProductFiscalProfiles } from '../hooks/useProductFiscalProfiles';
@@ -8,6 +9,7 @@ import {
   CST_ICMS_OPTIONS,
   CST_PIS_COFINS_OPTIONS,
   ORIGEM_LABELS,
+  catalogSource,
   type ProductProfileForm,
 } from '../lib/productFiscalProfileForm';
 import { useAccountingT } from '../lib/useAccountingT';
@@ -26,6 +28,7 @@ const codes = (values: readonly string[]): Option[] => values.map((value) => ({ 
 /** Perfil fiscal DOS PRODUTOS e o código de atividade do Simples (EMISSAO-NATIVA EN-21). Estado e gravação: no hook. */
 export function ProductFiscalProfilesPanel({ unitId }: { unitId: string }) {
   const { t } = useAccountingT();
+  const hintId = useId();
   const { products, profiles, loading, loadError, readOnly, editor, open, close, setField, setCode, save, retryCode } =
     useProductFiscalProfiles(unitId);
   const control = `w-full ${inputClass} disabled:opacity-60`;
@@ -41,6 +44,33 @@ export function ProductFiscalProfilesPanel({ unitId }: { unitId: string }) {
       <input value={editor?.form[key] ?? ''} onChange={(e) => setField(key, e.target.value)} maxLength={maxLength} className={control} />
     </Field>
   );
+  /** Campo que o cadastro do produto supre quando fica vazio: diz ali mesmo o que a nota vai usar. */
+  const catalogInput = (key: 'uCom' | 'cEan', label: string, maxLength: number) => {
+    const source = editor && catalogSource(key, editor.form, editor.product);
+    const value = (key === 'uCom' ? editor?.product.unitOfMeasure : editor?.product.barcode) ?? '';
+    const hint = source && {
+      value: t('fiscalProfile.product.catalog.value', 'Do cadastro: {{value}}', { value }),
+      noGtin: t('fiscalProfile.product.catalog.noGtin', 'Cadastro sem código de barras: a nota sai com SEM GTIN.'),
+      internalCode: t('fiscalProfile.product.catalog.internalCode', 'O código do cadastro ({{value}}) é interno da loja: a nota sai com SEM GTIN.', { value }),
+      noUnit: t('fiscalProfile.product.catalog.noUnit', 'O cadastro não tem unidade de medida: preencha aqui ou no cadastro, senão a nota não sai.'),
+    }[source];
+    return (
+      <div>
+        <Field label={label}>
+          <input
+            value={editor?.form[key] ?? ''}
+            onChange={(e) => setField(key, e.target.value)}
+            maxLength={maxLength}
+            className={control}
+            aria-describedby={hint ? `${hintId}-${key}` : undefined}
+          />
+        </Field>
+        {hint && (
+          <p id={`${hintId}-${key}`} className={`mt-1 break-words text-xs ${source === 'noUnit' ? 'text-amber-300' : 'text-neutral-500'}`}>{hint}</p>
+        )}
+      </div>
+    );
+  };
   const select = (key: keyof ProductProfileForm, label: string, options: Option[]) => (
     <Field label={label}>
       <select value={editor?.form[key] ?? ''} onChange={(e) => setField(key, e.target.value)} className={control}>
@@ -150,8 +180,8 @@ export function ProductFiscalProfilesPanel({ unitId }: { unitId: string }) {
               {input('cfopPadrao', t('fiscalProfile.product.field.cfopPadrao', 'CFOP padrão (4 dígitos) *'), 5)}
               {select('csosn', t('fiscalProfile.product.field.csosn', 'CSOSN (empresa do Simples)'), codes(CSOSN_OPTIONS))}
               {select('cstIcms', t('fiscalProfile.product.field.cstIcms', 'CST do ICMS (fora do Simples)'), codes(CST_ICMS_OPTIONS))}
-              {input('uCom', t('fiscalProfile.product.field.uCom', 'Unidade de venda (ex.: UN) *'), 6)}
-              {input('cEan', t('fiscalProfile.product.field.cEan', 'Código de barras, ou SEM GTIN *'), 14)}
+              {catalogInput('uCom', t('fiscalProfile.product.field.uCom', 'Unidade de venda (vazio = a do cadastro)'), 6)}
+              {catalogInput('cEan', t('fiscalProfile.product.field.cEan', 'Código de barras (vazio = o do cadastro)'), 14)}
               {select('cstPis', t('fiscalProfile.product.field.cstPis', 'CST do PIS *'), codes(CST_PIS_COFINS_OPTIONS))}
               {select('cstCofins', t('fiscalProfile.product.field.cstCofins', 'CST da Cofins *'), codes(CST_PIS_COFINS_OPTIONS))}
               {input('ibsCbsCst', t('fiscalProfile.product.field.ibsCbsCst', 'CST do IBS/CBS (3 dígitos)'), 3)}

@@ -2478,13 +2478,19 @@
         "cfopPadrao": "Default CFOP (4 digits) *",
         "csosn": "CSOSN (Simples company)",
         "cstIcms": "ICMS CST (outside Simples)",
-        "uCom": "Sales unit (e.g. UN) *",
-        "cEan": "Barcode, or SEM GTIN *",
+        "uCom": "Sales unit (empty = the product record’s)",
+        "cEan": "Barcode (empty = the product record’s)",
         "cstPis": "PIS CST *",
         "cstCofins": "Cofins CST *",
         "ibsCbsCst": "IBS/CBS CST (3 digits)",
         "ibsCbsClassTrib": "IBS/CBS classification (6 digits)",
         "xProd": "Product name on the invoice (empty = registered name)"
+      },
+      "catalog": {
+        "value": "From the product record: {{value}}",
+        "noGtin": "No barcode in the product record: the invoice will say SEM GTIN.",
+        "internalCode": "The code in the product record ({{value}}) is internal to the store: the invoice will say SEM GTIN.",
+        "noUnit": "The product record has no unit of measure: fill it here or there, otherwise the invoice cannot be issued."
       },
       "origem": {
         "0": "Domestic",
