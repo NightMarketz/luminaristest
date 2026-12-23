@@ -16,8 +16,9 @@
  *             schema:
  *               type: object
  *               additionalProperties: false
- *               required: [salesTableId, saleItemsTableId, sale, items, finalize]
+ *               required: [attemptKey, salesTableId, saleItemsTableId, sale, items, finalize]
  *               properties:
+ *                 attemptKey:       { type: string, minLength: 16, maxLength: 128, description: "Client-generated attempt key, repeated on retry: same key and content returns the sale already recorded." }
  *                 salesTableId:     { type: string }
  *                 saleItemsTableId: { type: string }
  *                 sale:             { type: object, description: "Sale header fields; status is always written as Draft." }
@@ -37,6 +38,7 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
+ *         '409': { description: "The attempt key already recorded a sale with different content, or that sale was deleted" }
  *
  *   /api/sales/cancel:
  *     post:
