@@ -490,6 +490,15 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'llm_credential.created': ['credentialId', 'provider', 'monthlyTokenBudget'],
   'llm_credential.deleted': ['credentialId', 'provider'],
   'teammate.alcada_changed': ['teammateId', 'allowedTools', 'toolOverrides', 'previousAllowedTools', 'previousToolOverrides'],
+  // USUARIOS-DO-TENANT UT-2 (item 15; `unitId='*'`). Só ids, `key`, capacidades e contagens: nunca nome, e-mail,
+  // usuário nem o motivo do desligamento (texto livre, fica no vínculo).
+  'tenant.role.upserted': ['key', 'capabilities', 'tableGrantCount', 'version'],
+  'tenant.role.deleted': ['key'],
+  'tenant.invite.created': ['roleIds', 'unitCount'],
+  'tenant.invite.canceled': [],
+  'tenant.member.joined': ['inviteId', 'roleIds'],
+  'tenant.member.updated': ['roleIds', 'unitCount', 'version'],
+  'tenant.member.revoked': ['memberUserId'],
 };
 
 /**

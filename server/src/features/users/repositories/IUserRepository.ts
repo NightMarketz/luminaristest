@@ -33,7 +33,10 @@ export interface IUserRepository {
    * @param data - User creation data
    * @returns The created user with all fields
    */
-  createUser(data: Prisma.UserCreateInput): Promise<Prisma.UserGetPayload<{}>>;
+  createUser(data: Prisma.UserCreateInput, tx?: Prisma.TransactionClient): Promise<Prisma.UserGetPayload<{}>>;
+
+  /** Has the user a tenant membership, as member or as tenant owner? */
+  getTenantMembershipLinks(id: string): Promise<{ asMember: boolean; asTenant: boolean }>;
 
   /**
    * Retrieves a paginated list of users.
