@@ -1514,6 +1514,7 @@ export class ApplicationFactory {
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9b/9c: aviso na prévia, 400 na confirmação
       this.repositories.receitaFiscal, // EFICIENCIA-FISCAL PR-5 item 26: subrazão por serviço (8 %/12 % hospitalar)
       this.repositories.serviceFiscalProfile,
+      this.repositories.taxWithholding, // RETENCOES-FONTE PR-4 item 29: IRRF e CSLL sofridos no período
     );
 
     // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do plano

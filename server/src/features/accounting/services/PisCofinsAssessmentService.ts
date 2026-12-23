@@ -30,7 +30,7 @@ import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
 import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
-import { brl } from '../models/presumidoTeto';
+import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { parametrosUsados, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
@@ -59,8 +59,6 @@ export interface RetencaoSugerida {
   valorCents: string;
   ids: string[];
 }
-
-export const AVISO_RETENCAO_DIVERGE = 'RETENCAO_INFORMADA_DIVERGE';
 
 export interface PisCofinsPreviewView {
   pis: TaxAssessmentPreviewLinha;
@@ -195,21 +193,8 @@ export class PisCofinsAssessmentService {
   private async compararRetencoes(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<{ sugeridas: RetencaoSugerida[]; avisos: string[] }> {
     const competencia = `${input.anoCalendario}-${String(mesDoPeriodo(input.periodo)).padStart(2, '0')}`;
     const linhas = await this.retencoesRepo.findSufferedByCompetencia(scope, competencia);
-    const sugeridas: RetencaoSugerida[] = [];
-    const avisos: string[] = [];
-    for (const tributo of TRIBUTOS_PIS_COFINS) {
-      const doTributo = linhas.filter((l) => l.tributo === tributo);
-      const gravado = doTributo.reduce((s, l) => s + l.amountCents, 0n);
-      if (input.retencoes.length === 0) {
-        if (gravado > 0n) sugeridas.push({ tributo, valorCents: gravado.toString(), ids: doTributo.map((l) => l.id) });
-        continue;
-      }
-      const informado = input.retencoes.filter((r) => r.tributo === tributo).reduce((s, r) => s + BigInt(r.valorCents), 0n);
-      if (informado !== gravado) {
-        avisos.push(`${AVISO_RETENCAO_DIVERGE}: ${tributo} informado ${brl(informado)}, retido nos recebimentos de ${competencia} ${brl(gravado)} — vale o informado; confira os comprovantes.`);
-      }
-    }
-    return { sugeridas, avisos };
+    const r = compararRetencoes({ tributos: TRIBUTOS_PIS_COFINS, informado: somarInformado(input.retencoes), gravadas: linhas, periodo: competencia });
+    return { sugeridas: r.sugeridas.map((x) => ({ ...x, valorCents: x.valorCents.toString() })), avisos: r.avisos };
   }
 
   /** Item 14 — confirmação, commit 1. */
