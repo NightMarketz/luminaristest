@@ -283,3 +283,23 @@ describe('falha depois da resposta', () => {
     }
   });
 });
+
+describe('14: abrir sessão mata o link', () => {
+  it('a conta entra com a senha antiga: o link passa a responder 400', async () => {
+    await account('ana');
+    const token = await linkFor('ana');
+
+    expect((await login('ana', OLD)).status).toBe(200);
+
+    expectInvalid(await confirm(token));
+  });
+
+  it('senha errada não abre sessão: o link segue valendo', async () => {
+    await account('ana');
+    const token = await linkFor('ana');
+
+    expect((await login('ana', 'SenhaErrada1')).status).toBe(401);
+
+    expect((await confirm(token)).status).toBe(200);
+  });
+});

@@ -150,6 +150,11 @@ export class PasswordResetService {
     });
   }
 
+  /** Ao abrir sessão: os links ainda abertos da conta deixam de valer. */
+  public async invalidateLinks(userId: string): Promise<void> {
+    await this.deps.tokens.supersedeOpen(userId, this.now());
+  }
+
   private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {
     const locale = localeOf(account);
     const when = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
