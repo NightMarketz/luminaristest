@@ -11,6 +11,7 @@ import {
 } from '../../../lib/services/referential.service';
 import { resolveError } from '../lib/resolveError';
 import { useAuth } from '../../../lib/context/AuthContext';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { nonEmpty } from '../../../lib/utils/nonEmpty';
 
 const inputClass =
@@ -82,6 +83,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
     if (!catalogVersionTouched) setCatalogVersion(version);
   }, [version, catalogVersionTouched]);
 
+  const beginCoverage = useLatestRequest();
   const loadCoverage = useCallback(
     async (v: string) => {
       const trimmed = v.trim();
@@ -89,31 +91,39 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
         setError(t('compliance.error.versionRequired', 'Informe uma versão de mapeamento.'));
         return;
       }
+      const isCurrent = beginCoverage();
       setLoading(true);
       setError(null);
       try {
         const report = await referentialService.getCoverage(unitId, trimmed);
+        if (!isCurrent()) return;
         setCoverage(report);
         setLoadedVersion(trimmed);
         setDrafts({});
       } catch (err) {
+        if (!isCurrent()) return;
         setError(resolveError(err, genericError()));
         setCoverage(null);
         setLoadedVersion(null);
       } finally {
-        setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     },
     [unitId], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
+  // Depois de gravar ou copiar: a unidade de agora, não a do closure do clique.
+  const refetchCoverage = useLatestCallback(loadCoverage);
+
   // Reset when the unit changes (unitId is the second tenancy axis).
   useEffect(() => {
+    beginCoverage(); // a carga da unidade anterior em voo deixa de valer
+    setLoading(false);
     setCoverage(null);
     setLoadedVersion(null);
     setDrafts({});
     setError(null);
-  }, [unitId]);
+  }, [unitId, beginCoverage]);
 
   function setDraft(accountId: string, field: 'referentialCode' | 'label', value: string) {
     setDrafts((prev) => {
@@ -132,7 +142,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
     setError(null);
     try {
       await referentialService.batchSet(unitId, loadedVersion, items);
-      await loadCoverage(loadedVersion); // refetch → unmapped list shrinks, ready flag updates
+      await refetchCoverage(loadedVersion); // refetch → unmapped list shrinks, ready flag updates
     } catch (err) {
       setError(resolveError(err, genericError()));
     } finally {
@@ -157,7 +167,7 @@ export function CompliancePanel({ unitId }: { unitId: string }) {
       await referentialService.copyVersion(unitId, from, to);
       setVersion(to);
       setCopyTo('');
-      await loadCoverage(to);
+      await refetchCoverage(to);
     } catch (err) {
       setCopyError(resolveError(err, genericError()));
     } finally {
