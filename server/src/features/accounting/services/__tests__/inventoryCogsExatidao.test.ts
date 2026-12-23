@@ -24,7 +24,7 @@ function servicoCom(item: Pick<InventoryItem, 'qtyOnHand' | 'totalValueCents'>) 
     createMovement: async () => ({}),
   } as unknown as IInventoryRepository;
   const policy = { canManageInventory: () => true } as never;
-  return { service: new InventoryService(repo, {} as never, {} as never, {} as never, policy), baixas };
+  return { service: new InventoryService(repo, {} as never, {} as never, {} as never, policy, {} as never), baixas };
 }
 const baixar = (s: InventoryService, qty: number) => s.recordSaleCogs(scope, { saleId: 'v1', unitId: 'unit-1', occurredAt: new Date('2026-11-10T12:00:00Z'), lines: [{ productRef: 'p1', qty }] });
 
