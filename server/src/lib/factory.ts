@@ -1598,6 +1598,7 @@ export class ApplicationFactory {
       postingService,
       auditService,
       this.policies.accounting,
+      this.repositories.posting,
     );
 
     // Extracted from the literal so NfeImportService (below) drives the SAME AP instance — the NF-e

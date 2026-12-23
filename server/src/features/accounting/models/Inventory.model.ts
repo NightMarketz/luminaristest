@@ -10,11 +10,13 @@
  * valuation change is a new signed row, never an edit:
  *   - INBOUND    (+qty / +value) — a receipt: seed load or AP purchase (D3).
  *   - COGS       (−qty / −value) — a sale's cost-of-goods baixa at moving-average cost (D4).
- *   - ADJUSTMENT (±) — a manual/physical-count correction (reserved; not driven in Body 1).
+ *   - ADJUSTMENT (±) — a count/loss/consumption correction (`InventoryService.applyAdjustmentInTx`).
  *   - REVERSAL   (+qty / +value) — a sale cancel/return, re-credited at the ORIGINAL baixa cost (D8).
  */
 export const STOCK_MOVEMENT_KINDS = ['INBOUND', 'COGS', 'ADJUSTMENT', 'REVERSAL'] as const;
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number];
+/** Kinds a stock adjustment may write; COGS belongs to the sale. */
+export type AdjustmentMovementKind = Exclude<StockMovementKind, 'COGS'>;
 
 /** Lifecycle of an `InventoryItem` valuation row (soft-delete stays orthogonal via `deletedAt`). */
 export const INVENTORY_ITEM_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
@@ -29,6 +31,8 @@ export type InventoryItemStatus = (typeof INVENTORY_ITEM_STATUSES)[number];
  */
 export const INVENTORY_COGS_SOURCE_TYPE = 'sale.cogs';
 export const INVENTORY_INBOUND_SOURCE_TYPE = 'inventory.inbound';
+/** Stock adjustment document (ADR-INCR-INVENTORY-AJUSTE D8): `sourceId` = the adjustment id (`<id>:reversal` on its estorno). */
+export const INVENTORY_ADJUSTMENT_SOURCE_TYPE = 'inventory.adjustment';
 
 /** One received SKU of a multi-item purchase (the shape `PayableService` drives `receiveStock` with). */
 export interface InventoryReceiptLine {
