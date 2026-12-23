@@ -17,6 +17,7 @@ import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepos
 import type { AuditService } from '../../platform/public/audit';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
 import type { SpedEcfRequestDto, Y600VigenciasView } from '../dtos/SpedEcfDto';
+import { guardarPedidoSped } from '../models/spedPedido';
 import { receitaBrutaPorAtividade, receitaBrutaPorAtividadeSemGate } from './receitaBrutaPorAtividade';
 import { buildEcfFile, resolveEcfCodVer, serializeEcf, type EcfFileInput, type EcfQuarter } from '../../../lib/ecf';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
@@ -126,7 +127,15 @@ export class SpedEcfGenerationService {
     if (!this.policy.canRead(scope)) {
       throw new ForbiddenError('Não autorizado a gerar a ECF.');
     }
+    return this.gerar(scope, dto);
+  }
 
+  /** CICLO-FISCAL item 21 — a mesma geração, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  public async gerarPeloSistema(scope: AccountingScope, dto: SpedEcfRequestDto): Promise<DataExchangeJobResponse> {
+    return this.gerar(scope, dto);
+  }
+
+  private async gerar(scope: AccountingScope, dto: SpedEcfRequestDto): Promise<DataExchangeJobResponse> {
     const { year } = dto;
     const windows = quarterWindows(year);
     const isRetificadora = dto.retificadora === 'S';
@@ -142,6 +151,9 @@ export class SpedEcfGenerationService {
         end: periodEnd,
       });
     }
+
+    // Lida ANTES do razão (`models/spedPedido.ts`).
+    const razao = await this.repo.countLedgerEntries(scope, { year, priorYears: false });
 
     // ── Gate de exaustividade da receita no ANO (D6 corrigido) + receita bruta segregada por TRIMESTRE ──
     // BE-INCR-TAX-ASSESSMENT item 6: extraído para `receitaBrutaPorAtividade` (reuso pelo X7), mesmo comportamento —
@@ -252,6 +264,7 @@ export class SpedEcfGenerationService {
         sha256,
         totalRows: lines.length,
         supersedesJobId: isRetificadora ? dto.supersedesJobId : undefined,
+        requestJson: guardarPedidoSped(razao, dto),
       });
     } catch (error) {
       if (isSupersedesUniqueViolation(error)) {

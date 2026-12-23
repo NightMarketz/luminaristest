@@ -15,6 +15,7 @@ import type { ReferentialMappingService, UnmappedReferentialAccount } from './Re
 import type { AccountingReportService } from './AccountingReportService';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
 import type { SpedEcdRequestDto } from '../dtos/SpedEcdDto';
+import { guardarPedidoSped } from '../models/spedPedido';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { centsFromDb } from '../../platform/public/money';
 import {
@@ -138,7 +139,15 @@ export class SpedGenerationService {
     if (!this.policy.canRead(scope)) {
       throw new ForbiddenError('Não autorizado a gerar a ECD.');
     }
+    return this.gerar(scope, dto, rtfFile);
+  }
 
+  /** CICLO-FISCAL item 21 — a mesma geração, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  public async gerarPeloSistema(scope: AccountingScope, dto: SpedEcdRequestDto): Promise<SpedEcdGeneration> {
+    return this.gerar(scope, dto);
+  }
+
+  private async gerar(scope: AccountingScope, dto: SpedEcdRequestDto, rtfFile?: { buffer: Buffer }): Promise<SpedEcdGeneration> {
     const { year } = dto;
     const dtIni = `${year}-01-01`;
     const dtFin = `${year}-12-31`;
@@ -181,6 +190,8 @@ export class SpedGenerationService {
       });
     }
 
+    // Lida ANTES do razão: lançamento que entrar no meio da composição muda a contagem e pede outro arquivo.
+    const razao = await this.repo.countLedgerEntries(scope, { year, priorYears: true });
     const input = await this.composeFile(scope, dto, dtIni, dtFin, rtfFile);
     const lines = buildEcdFile(input);
     const text = serializeEcd(lines);
@@ -218,6 +229,7 @@ export class SpedGenerationService {
         // mesmo ano ou dispensa.
         supersedesJobId: isSubstituta ? dto.supersedesJobId : undefined,
         ecfRectificationRequired: isSubstituta,
+        requestJson: guardarPedidoSped(razao, dto),
       });
     } catch (error) {
       if (isSupersedesUniqueViolation(error)) {

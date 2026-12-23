@@ -18,6 +18,7 @@ import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFi
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
 import type { SpedEcfRealRequestDto } from '../dtos/SpedEcfRealDto';
+import { guardarPedidoSped } from '../models/spedPedido';
 import { quarterWindows } from './SpedEcfGenerationService';
 import { serializeEcf, resolveEcfCodVer } from '../../../lib/ecf';
 import { natureToCodNat } from './SpedGenerationService';
@@ -294,7 +295,15 @@ export class SpedEcfRealGenerationService {
     if (!this.policy.canRead(scope)) {
       throw new ForbiddenError('Não autorizado a gerar a ECF (Lucro Real).');
     }
+    return this.gerar(scope, dto);
+  }
 
+  /** CICLO-FISCAL item 21 — a mesma geração, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  public async gerarPeloSistema(scope: AccountingScope, dto: SpedEcfRealRequestDto): Promise<DataExchangeJobResponse> {
+    return this.gerar(scope, dto);
+  }
+
+  private async gerar(scope: AccountingScope, dto: SpedEcfRealRequestDto): Promise<DataExchangeJobResponse> {
     const { year } = dto;
     const isRetificadora = dto.retificadora === 'S';
     const periodStart = new Date(`${year}-01-01T00:00:00.000Z`);
@@ -326,6 +335,9 @@ export class SpedEcfRealGenerationService {
         `formaApur '${dto.fiscal.formaApur}' diverge do perfil fiscal de ${year}, que dá '${formaApur}' (${formaApur === 'A' ? 'anual' : 'trimestral'}) — a forma mora no perfil (X7 BRIEF B item 18).`,
       );
     }
+
+    // Lida ANTES do razão (`models/spedPedido.ts`).
+    const razao = await this.repo.countLedgerEntries(scope, { year, priorYears: false });
 
     // ── Períodos — trimestral (Fork 5→(a)): T01..T04 derivados do Bloco 0; anual (itens 18–19): do perfil + apurações ──
     let periods: EcfRealPeriod[];
@@ -523,6 +535,7 @@ export class SpedEcfRealGenerationService {
         sha256,
         totalRows: lines.length,
         supersedesJobId: isRetificadora ? dto.supersedesJobId : undefined,
+        requestJson: guardarPedidoSped(razao, dto),
       });
     } catch (error) {
       if (isSupersedesUniqueViolation(error)) {

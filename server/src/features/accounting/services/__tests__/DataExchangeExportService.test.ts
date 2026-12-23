@@ -39,6 +39,7 @@ function makeJob(over: Partial<AccountingDataExchangeJob> = {}): AccountingDataE
     supersedesJobId: null, ecfRectificationRequired: false,
     ecfRectificationWaivedAt: null, ecfRectificationWaiverReason: null,
     verificationTermStorageKey: null,
+    requestJson: null,
     ...over,
   };
 }

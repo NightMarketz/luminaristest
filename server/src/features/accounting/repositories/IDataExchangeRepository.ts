@@ -2,6 +2,7 @@ import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } fro
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type {
   CreateJobInput,
+  LedgerMarkFilter,
   UpdateJobInput,
   CreateRowInput,
   UpdateRowInput,
@@ -77,5 +78,18 @@ export interface IDataExchangeRepository {
     data: UpdateRowInput,
     tx?: Prisma.TransactionClient,
   ): Promise<void>;
+  /** CICLO-FISCAL item 21 — a marca do razão de um arquivo SPED (só conta, não carrega). */
+  countLedgerEntries(scope: AccountingScope, filter: LedgerMarkFilter): Promise<number>;
+
+  /** A geração SPED mais recente do tipo, até o exercício `maxYear`, que guardou o pedido. */
+  findLastGenerationWithRequest(
+    scope: AccountingScope,
+    kind: string,
+    maxYear: number,
+  ): Promise<AccountingDataExchangeJob | null>;
+
+  /** Há arquivo deste tipo e exercício assinado pelo contador (revisão) ou entregue a ele? */
+  hasSignedOrDeliveredFile(scope: AccountingScope, kind: string, year: number): Promise<boolean>;
+
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }

@@ -185,7 +185,7 @@ function buildService(m: Mocks = {}) {
       ? ({ id: 'job-2', ...m.existingSuccessor } as unknown as AccountingDataExchangeJob)
       : null));
   const listJobs = jest.fn(async () => ({ items: [], total: 0 }));
-  const repo = { createJob, updateJob, runTransaction, findJobById, findJobBySupersedesJobId, listJobs } as never;
+  const repo = { createJob, updateJob, runTransaction, findJobById, findJobBySupersedesJobId, listJobs, countLedgerEntries: jest.fn(async () => 0) } as never;
 
   const append = jest.fn(async () => undefined);
   const audit = { append } as never;

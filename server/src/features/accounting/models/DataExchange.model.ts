@@ -106,6 +106,16 @@ export interface CreateJobInput {
   supersedesJobId?: string | null;
   ecfRectificationRequired?: boolean;
   verificationTermStorageKey?: string | null;
+  /** CICLO-FISCAL item 21 — só nas gerações SPED (`models/spedPedido.ts`). Dado pessoal: não sai do servidor. */
+  requestJson?: string | null;
+}
+
+/** CICLO-FISCAL item 21 — quais lançamentos do razão entram na marca do arquivo SPED de um exercício. */
+export interface LedgerMarkFilter {
+  year: number;
+  /** A ECD abre com o saldo dos anos anteriores; a ECF só lê o exercício. */
+  priorYears: boolean;
+  createdAfter?: Date;
 }
 
 /** Partial mutation of a job (status transitions, artifact metadata, commit counters). */

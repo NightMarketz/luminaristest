@@ -3,6 +3,8 @@ import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } fro
 import { NotFoundError } from '../../../lib/errors';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { CLOSING_SOURCE_TYPE } from '../models/closing';
+import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { IDataExchangeRepository } from './IDataExchangeRepository';
 import type {
   CreateJobInput,
@@ -10,6 +12,7 @@ import type {
   CreateRowInput,
   UpdateRowInput,
   StaleFailedJob,
+  LedgerMarkFilter,
 } from '../models/DataExchange.model';
 
 /**
@@ -71,6 +74,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
         supersedesJobId: data.supersedesJobId ?? null,
         ecfRectificationRequired: data.ecfRectificationRequired ?? false,
         verificationTermStorageKey: data.verificationTermStorageKey ?? null,
+        requestJson: data.requestJson ?? null,
       },
     });
   }
@@ -234,6 +238,56 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       if (s.supersedesJobId) map.set(s.supersedesJobId, s.id);
     }
     return map;
+  }
+
+  public async countLedgerEntries(scope: AccountingScope, filter: LedgerMarkFilter): Promise<number> {
+    const inicio = new Date(Date.UTC(filter.year, 0, 1));
+    const fim = new Date(Date.UTC(filter.year, 11, 31, 23, 59, 59, 999));
+    return prisma.journalEntry.count({
+      where: {
+        ...accountingScopeWhere(scope),
+        status: { in: LEDGER_STATUSES },
+        date: { lte: fim, ...(filter.priorYears ? {} : { gte: inicio }) },
+        // O encerramento do próprio exercício (e o estorno dele) não conta; o dos anteriores muda o saldo de abertura.
+        NOT: { sourceType: CLOSING_SOURCE_TYPE, date: { gte: inicio } },
+        ...(filter.createdAfter ? { createdAt: { gt: filter.createdAfter } } : {}),
+      },
+    });
+  }
+
+  public async findLastGenerationWithRequest(
+    scope: AccountingScope,
+    kind: string,
+    maxYear: number,
+  ): Promise<AccountingDataExchangeJob | null> {
+    return prisma.accountingDataExchangeJob.findFirst({
+      where: {
+        ...accountingScopeWhere(scope),
+        kind,
+        status: 'EXPORTED',
+        requestJson: { not: null },
+        periodStart: { lte: new Date(Date.UTC(maxYear, 0, 1)) },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  public async hasSignedOrDeliveredFile(scope: AccountingScope, kind: string, year: number): Promise<boolean> {
+    const job = await prisma.accountingDataExchangeJob.findFirst({
+      where: {
+        ...accountingScopeWhere(scope),
+        kind,
+        periodStart: { gte: new Date(Date.UTC(year, 0, 1)), lte: new Date(Date.UTC(year, 11, 31)) },
+        OR: [
+          { reviewsAsEcd: { some: { status: 'SIGNED_OFF' } } },
+          { reviewsAsEcf: { some: { status: 'SIGNED_OFF' } } },
+          { deliveriesAsEcd: { some: { status: { not: 'FAILED' } } } },
+          { deliveriesAsEcf: { some: { status: { not: 'FAILED' } } } },
+        ],
+      },
+      select: { id: true },
+    });
+    return job !== null;
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {

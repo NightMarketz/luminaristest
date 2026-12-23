@@ -986,6 +986,9 @@ model AccountingDataExchangeJob {
   ecfRectificationWaivedAt     DateTime?
   ecfRectificationWaiverReason String?
   verificationTermStorageKey   String?
+  // CICLO-FISCAL item 21 — só nas gerações SPED (ECD/ECF): o pedido validado e a marca do razão lido (`models/spedPedido.ts`).
+  // Tem dado pessoal dos signatários: nunca em log, auditoria, resposta de API ou tela (`toJobResponse` não a expõe).
+  requestJson                  String?
   rows                         AccountingDataExchangeRow[]
   // Reverse relations of AccountingDeliveryLog (BE-INCR-CONTADOR-DELIVERY, F-CD4-a). ÚNICA mudança
   // neste model: zero coluna nova, zero backfill — o log de entrega REFERENCIA o job de origem

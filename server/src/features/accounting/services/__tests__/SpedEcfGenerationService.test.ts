@@ -118,7 +118,7 @@ function buildService(m: Mocks = {}) {
   const updateJob = jest.fn(async (_s: unknown, _id: string, data: Record<string, unknown>) =>
     ({ id: 'job-1', kind: 'EXPORT_SPED_ECF', direction: 'EXPORT', status: 'EXPORTED', ...data } as unknown as AccountingDataExchangeJob));
   const runTransaction = jest.fn((fn: (tx: never) => Promise<unknown>) => fn({} as never));
-  const repo = { createJob, updateJob, runTransaction } as never;
+  const repo = { createJob, updateJob, runTransaction, countLedgerEntries: jest.fn(async () => 0) } as never;
 
   const append = jest.fn(async () => undefined);
   const audit = { append } as never;
