@@ -320,6 +320,9 @@ export function KanbanCardDetailModal({
                                                                                 name={field.name}
                                                                                 initial={toDraft(field.type, value)}
                                                                                 closeLabel={t('common:actions.close', 'Fechar')}
+                                                                                clearLabel={t('common:actions.clear', 'Limpar')}
+                                                                                incompleteLabel={t('database:kanban_card.incomplete_date', 'Data incompleta')}
+                                                                                clearable={!field.required && (field.type === 'date' || field.type === 'datetime')}
                                                                                 onSave={(draft) => {
                                                                                     const next = fromDraft(field.type, draft);
                                                                                     // Sem valor aproveitável: não salva e mantém o editor.
@@ -472,12 +475,16 @@ interface FieldDraftProps {
     name: string;
     initial: string;
     closeLabel: string;
+    clearLabel: string;
+    incompleteLabel: string;
+    clearable: boolean;
     onSave(draft: string): Promise<boolean>;
     onDone: () => void;
 }
 
-function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDraftProps) {
+function FieldDraft({ type, name, initial, closeLabel, clearLabel, incompleteLabel, clearable, onSave, onDone }: FieldDraftProps) {
     const [draft, setDraft] = useState(initial);
+    const [incomplete, setIncomplete] = useState(false);
     const boxRef = useRef<HTMLDivElement>(null);
     // Enter seguido de blur não pode salvar duas vezes.
     const busyRef = useRef(false);
@@ -494,10 +501,18 @@ function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDr
     const commit = async () => {
         if (busyRef.current) return;
         // Data digitada pela metade chega como '' e não pode ser lida como "apagar".
-        if (boxRef.current?.querySelector('input')?.validity.badInput) return;
+        if (boxRef.current?.querySelector('input')?.validity.badInput) {
+            setIncomplete(type === 'date' || type === 'datetime-local');
+            return;
+        }
         if (draft === initial) return onDone();
+        await save(draft);
+    };
+
+    const save = async (next: string) => {
+        if (busyRef.current) return;
         busyRef.current = true;
-        if (await onSave(draft)) return onDone();
+        if (await onSave(next)) return onDone();
         busyRef.current = false;
     };
 
@@ -505,7 +520,7 @@ function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDr
         <div
             ref={boxRef}
             data-campo-rascunho
-            className="flex items-center gap-1 w-full"
+            className="flex flex-wrap items-center gap-1 w-full"
             onBlur={(e) => {
                 // O foco indo para o botão fechar não é confirmação.
                 if (!e.currentTarget.contains(e.relatedTarget)) void commit();
@@ -523,10 +538,24 @@ function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDr
                     type={type}
                     name={name}
                     value={draft}
-                    onChange={(_, v) => setDraft(String(v ?? ''))}
+                    onChange={(_, v) => {
+                        setIncomplete(false);
+                        setDraft(String(v ?? ''));
+                    }}
                     className="w-full text-xs bg-white dark:bg-neutral-800 border-2 border-primary rounded px-2 py-1 outline-none"
                 />
             </div>
+            {clearable && initial !== '' && (
+                <button
+                    type="button"
+                    // Sem isto a perda de foco salvaria o rascunho antes de limpar.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void save('')}
+                    className="px-2 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 hover:bg-black/5 dark:hover:bg-white/5 rounded transition-colors"
+                >
+                    {clearLabel}
+                </button>
+            )}
             <button
                 type="button"
                 // Safari não foca o botão no clique: sem isto o blur salvaria antes de cancelar.
@@ -537,6 +566,11 @@ function FieldDraft({ type, name, initial, closeLabel, onSave, onDone }: FieldDr
             >
                 <MdClose size={16} className="text-gray-400" />
             </button>
+            {incomplete && (
+                <p role="alert" className="w-full text-xs font-medium text-red-600">
+                    {incompleteLabel}
+                </p>
+            )}
         </div>
     );
 }

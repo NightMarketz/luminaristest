@@ -80,7 +80,7 @@ describe('KanbanCardDetailModal — edição de campo só salva na confirmação
   it('o botão fechar do campo cancela, mesmo recebendo o foco antes do clique', async () => {
     const { input, onClose } = abrir('date');
     digitar(input, '2026-12-31');
-    const fechar = input.closest('[data-campo-rascunho]')!.querySelector('button')!;
+    const fechar = input.closest('[data-campo-rascunho]')!.querySelector<HTMLButtonElement>('button[aria-label="Fechar"]')!;
     await act(async () => { fechar.focus(); });
     fireEvent.click(fechar);
     expect(updateRecord).not.toHaveBeenCalled();
@@ -196,5 +196,55 @@ describe('KanbanCardDetailModal — número e data com hora (America/Sao_Paulo)'
     digitar(input, '');
     await enter(input);
     expect(gravado()[0].reminderAt).toBeNull();
+  });
+});
+
+describe('KanbanCardDetailModal — limpar data e data incompleta', () => {
+  const lembrete = '30/12/2026, 12:30';
+  const tarefa = { ...task, reminderAt: '2026-12-30T15:30:00.000Z' } as unknown as Task;
+
+  function abrirCampo(campo: 'date' | 'reminderAt', required = false) {
+    const campos = {
+      fields: [
+        { name: 'date', label: 'Prazo', type: 'date', required },
+        { name: 'reminderAt', label: 'Lembrete', type: 'datetime', required },
+      ],
+    } as unknown as ITableSchema;
+    const onClose = vi.fn();
+    render(<KanbanCardDetailModal isOpen onClose={onClose} task={tarefa} tableId="t" tableSchema={campos} onUpdate={() => {}} />);
+    fireEvent.click(screen.getByText(campo === 'date' ? '30/12/2026' : lembrete));
+    return document.querySelector<HTMLInputElement>(`input[name="${campo}"]`)!;
+  }
+  const limpar = () => screen.queryByRole('button', { name: 'Limpar' });
+  // O navegador real, com um segmento apagado, entrega value '' e badInput true.
+  const apagarSegmento = (input: HTMLInputElement) => {
+    digitar(input, '');
+    Object.defineProperty(input, 'validity', { configurable: true, value: { badInput: true } });
+  };
+
+  it.each(['date', 'reminderAt'] as const)('Limpar (%s opcional) faz um único PUT com null', async (campo) => {
+    updateRecord.mockResolvedValue({});
+    abrirCampo(campo);
+    const botao = limpar()!;
+    await act(async () => { botao.focus(); });
+    await act(async () => { fireEvent.click(botao); });
+    expect(updateRecord).toHaveBeenCalledTimes(1);
+    expect(updateRecord.mock.calls[0][2].data[campo]).toBeNull();
+    expect(document.querySelector(`input[name="${campo}"]`)).toBeNull();
+  });
+
+  it.each(['date', 'reminderAt'] as const)('campo obrigatório (%s) não mostra Limpar', (campo) => {
+    abrirCampo(campo, true);
+    expect(limpar()).toBeNull();
+  });
+
+  it.each(['date', 'reminderAt'] as const)('data incompleta (%s) não salva, avisa e mantém o editor', async (campo) => {
+    const input = abrirCampo(campo);
+    apagarSegmento(input);
+    await enter(input);
+    expect(screen.getByRole('alert').textContent).toBe('Data incompleta');
+    await sair(input);
+    expect(updateRecord).not.toHaveBeenCalled();
+    expect(document.querySelector(`input[name="${campo}"]`)).not.toBeNull();
   });
 });
