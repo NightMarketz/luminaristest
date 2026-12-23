@@ -5,9 +5,9 @@
 
 > Sessão `sessao-planejamento`, 22/12/2026, 3ª escrita. As duas anteriores reprovaram porque afirmavam código não aberto.
 > Aqui toda afirmação sobre o código de hoje leva `arquivo:linha` aberto nesta sessão; o que não abri está em §8, "Insumo ausente".
-> Servidor e tela no mesmo BRIEF (regra da rodada [[D-2026-12-22-LIDER-DE-MERCADO]]). **Sem nó no plano:** só nasce com o
-> [ADR-INCR-INVENTORY-AJUSTE](../adr/ADR-INCR-INVENTORY-AJUSTE.md) ratificado (`docs/plano/README.md:82`).
-> Não traz código nem `executa`. Nenhum fork se auto-ratifica.
+> Servidor e tela no mesmo BRIEF (regra da rodada [[D-2026-12-22-LIDER-DE-MERCADO]]). Nó: [[ESTOQUE-COM-VALOR]].
+> [ADR-INCR-INVENTORY-AJUSTE](../adr/ADR-INCR-INVENTORY-AJUSTE.md) ratificado e **`executa`** do dono, chat, 23/12/2026:
+> "Aprovo os dois", em resposta a "Aprova a decisão do ajuste de estoque e o código dela, sem merge?" (PR-1 a PR-6, com o PR-3b; PR-7 e PR-8 esperam o contador, §13).
 
 ## Resumo para o dono
 
@@ -17,7 +17,7 @@
 4. Entrada manual de produto de venda deixa de existir, na tela e na API. Editar e apagar movimento também (sua resposta ao F-EV-6).
 5. Estoque por planilha entra aqui (saiu do BRIEF da planilha).
 6. Contagem, perda, furto e uso interno ficam para os dois últimos PRs: as contas dependem do contador (§7).
-7. Nada mais espera decisão sua, só a ratificação do ADR junto do `executa` (§13). Transferência entre unidades não entra.
+7. Nada mais espera decisão sua (ADR e `executa` dados em 23/12/2026, §13). Transferência entre unidades não entra.
 
 ## 0. Contexto fixo
 
@@ -27,7 +27,8 @@
   features importantes nos módulos de produto e vendas" e "Importação por planilha"; 5º questionário, F-EV-6: "Barrar
   entrada e saída (Recomendado)"; 6º questionário, F-EV-1: "Lançar no estoque (Recomendado)"; 9º questionário,
   F-EV-7: "Compensar sozinho (Recomendado)", e F-EV-8, item 7 de "Aceitar as 8 (Recomendado)". **Cobre exatamente o
-  item?** Cobre o BRIEF e o ADR `Proposed`. Não cobre código: cada PR pede `executa`.
+  item?** Cobre o BRIEF e o ADR `Proposed`. Não cobre código: cada PR pede `executa`. O `executa` veio em
+  23/12/2026 (cabeçalho).
 - **Insumos abertos nesta sessão:** `InventoryService.ts:40-623`; `InventoryRepository.ts:60-197`; `PhysicalStockSync.ts:1-195`;
   `StockMovementsApplyPlugin.ts:1-181`; `accountingSyncReconcile.job.ts:1102-1223`, `:1822-1916`, `:1960-2009`, `:2154-2193`,
   `:2440-2509`, `:2600-2659`; `ReconcilePendingService.ts:1-127`; `TieOutDiagnosticService.ts:143-172` e busca nas linhas 223-284;

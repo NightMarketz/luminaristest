@@ -1,10 +1,10 @@
 # ADR-INCR-INVENTORY-AJUSTE — Estoque com valor fora da compra (carga inicial, contagem e perda)
 
 > **Verdade:** hoje só a compra pelo Contas a Pagar dá valor ao estoque; este ADR cria um documento de ajuste com intenção gravada antes dos efeitos.
-> **Risco:** as contas das saídas dependem do contador. F-EV-7 e F-EV-8 estão respondidos (22/12/2026, BRIEF §6); o ADR em si ainda espera a ratificação do dono.
+> **Risco:** as contas das saídas dependem do contador. F-EV-7 e F-EV-8 estão respondidos (22/12/2026, BRIEF §6).
 
 - **Data:** 2026-12-22 (3ª escrita; as duas anteriores reprovaram por afirmar código não aberto).
-- **Status:** **Proposed.** Sem nó no plano até a ratificação (`docs/plano/README.md:82`).
+- **Status:** **Accepted**, ratificado pelo dono no chat em 23/12/2026: "Aprovo os dois", em resposta a "Aprova a decisão do ajuste de estoque e o código dela, sem merge?". Nó: [[ESTOQUE-COM-VALOR]].
 - **Emenda ou ADR novo:** ADR novo. O [ADR-INCR-INVENTORY](ADR-INCR-INVENTORY-stock-subledger.md) fechou dois pontos que
   este texto reabre: sem superfície pública (F-INV2, linha 210) e baixa só pela venda (F-INV7, linha 215). Também cria um
   segundo fato gerador de lançamento para o subrazão, além do CMV (D2, linha 133). Isso não cabe em emenda.
