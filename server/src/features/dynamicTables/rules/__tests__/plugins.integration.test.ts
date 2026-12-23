@@ -35,7 +35,7 @@ const service = new DynamicTableService(new DynamicTableRepository(), new Dynami
 const USER = 'owner';
 
 function ctx(): UserContext {
-  return { id: USER, userId: USER, name: 'u', username: USER, email: 'u@test.co', userEmail: 'u@test.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
+  return { id: USER, userId: USER, tenantUserId: USER, actorKind: 'OWNER', access: null, name: 'u', username: USER, email: 'u@test.co', userEmail: 'u@test.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
 }
 
 /** Field shorthand: f('amount', 'number', true). */

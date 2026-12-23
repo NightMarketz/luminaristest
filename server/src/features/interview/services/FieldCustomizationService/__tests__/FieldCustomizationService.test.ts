@@ -18,6 +18,7 @@ import type { ModelChange } from '../ModelOutput';
 import { promptConfig } from '../PromptConfig';
 import { ProposalStaleError, SensitiveFieldNotAcknowledgedError, TableNotInSessionError } from '../errors';
 import type { IFieldHistoryEntry } from '../../../models/FieldCustomizationTypes';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 const USER = 'w6-dono';
 const OUTRO = 'w6-outro';
@@ -56,7 +57,7 @@ const reply = (changes: ModelChange[], friendlyMessage = 'Proponho isto.') => JS
 
 async function setup(table = clientes()) {
   const repo = new FakeInterviewSessionRepository();
-  const sm = new StateManager(repo, () => T0);
+  const sm = new StateManager(repo, presetService, () => T0);
   const completeWithJsonSchema = jest.fn();
   const openai = { completeWithJsonSchema } as unknown as OpenAIService;
   let n = 0;

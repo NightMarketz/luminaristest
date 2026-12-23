@@ -101,3 +101,19 @@ test('fold recusa nó inexistente, estado inválido e PR ausente', () => {
   assert.throws(() => fold(dir, 'B', { pr: 1, estado: 'review' }), /inválido/);
   assert.throws(() => fold(dir, 'B', { pr: NaN }), /--pr/);
 });
+
+// L-20261210-124617-cf47: o check aceita os estados de docs/plano/README.md e recusa o resto.
+const ESTADOS_DO_README = ['done', 'inflight', 'ready', 'planned', 'blocked', 'human-open', 'decided', 'rejected', 'deferred'];
+const comEstado = (estado) => vault({ ...base, 'nos/E.md': note({ id: 'E', tipo: 'regua', dominio: 'contabil', titulo: 'e', estado }) });
+
+test('check e fold aceitam os nove estados do README', () => {
+  for (const estado of ESTADOS_DO_README) {
+    assert.deepEqual(check(comEstado(estado)), [], estado);
+    assert.equal(fold(comEstado('ready'), 'E', { pr: 1, estado }).estado, estado);
+  }
+});
+
+test('check recusa estado fora da lista do README', () => {
+  const errs = check(comEstado('quase-pronto'));
+  assert.ok(errs.some((e) => e.includes('estado "quase-pronto"')), errs.join('\n'));
+});

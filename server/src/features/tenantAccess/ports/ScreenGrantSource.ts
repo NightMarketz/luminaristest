@@ -1,4 +1,4 @@
-import type { ScreenGrant } from '../domain/access';
+import type { ScreenGrant } from '../models/TenantAccess.model';
 
 /**
  * Gerador de sugestão de concessão por tela (F-UT-6, BRIEF §4.UT-1). Chamado só ao ligar tela e papel; nunca na

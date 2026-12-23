@@ -22,6 +22,7 @@ const salaoPreset = {
   bridges: BeautySalonPreset.bridges,
 };
 import type { OpenAIService } from '../../../../../lib/openai/OpenAIService';
+import { presetService } from '../../../../dynamicTables/public/presetService';
 
 // Sem chave de OpenAI no projeto unit: o cliente nunca é chamado (a IA é stub abaixo).
 jest.mock('../../../../../lib/openai/OpenAIService', () => ({ OpenAIService: { getInstance: () => ({}) } }));
@@ -37,7 +38,7 @@ const salao = () => new TableExtractor().extractTablesFromRealPreset(salaoPreset
 function setup() {
   let offset = 0;
   const repo = new FakeInterviewSessionRepository();
-  const sm = new StateManager(repo, () => new Date(T0.getTime() + offset));
+  const sm = new StateManager(repo, presetService, () => new Date(T0.getTime() + offset));
   return { repo, sm, at: (ms: number) => { offset = ms; } };
 }
 
@@ -87,7 +88,7 @@ describe('item 5 — sessão perdida é 404 com code próprio', () => {
 
   it('processCustomizationStep não devolve mais 200 "Vamos recomeçar" — relança o 404', async () => {
     const { sm } = setup();
-    const svc = new CustomizationService(sm, {} as OpenAIService);
+    const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
 
     await expect(
       svc.processCustomizationStep('00000000-0000-4000-8000-000000000000', USER, [{ role: 'user', content: 'oi' }]),
@@ -96,7 +97,7 @@ describe('item 5 — sessão perdida é 404 com code próprio', () => {
 
   it('o catch amplo do InterviewService relança (não vira 200 CANNOT_PROCEED)', async () => {
     const { sm } = setup();
-    const interview = new InterviewService(new CustomizationService(sm, {} as OpenAIService), {} as OpenAIService);
+    const interview = new InterviewService(new CustomizationService(sm, presetService, {} as OpenAIService), presetService, {} as OpenAIService);
 
     await expect(
       interview.processTurn('CUSTOMIZATION_IN_PROGRESS', [{ role: 'user', content: 'oi' }], USER, 'beautySalon', '00000000-0000-4000-8000-000000000000'),
@@ -107,7 +108,7 @@ describe('item 5 — sessão perdida é 404 com code próprio', () => {
 describe('item 8 — fim da customização não apaga a sessão', () => {
   it("intenção 'done' marca isCompleted e a sessão segue ativa", async () => {
     const { sm } = setup();
-    const svc = new CustomizationService(sm, {} as OpenAIService);
+    const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
     const s = (await svc.createCustomizationSession('beautySalon', USER))!;
     jest.spyOn(AIInteractions.prototype, 'analyzeUserIntent').mockResolvedValue({ action: 'done' });
 
@@ -147,7 +148,7 @@ describe('item 12 — turno concorrente (F-W4-4 a): update condicional → 409',
 
   it('outra aba grava durante a chamada à IA → o turno sai 409, não 200', async () => {
     const { sm } = setup();
-    const svc = new CustomizationService(sm, {} as OpenAIService);
+    const svc = new CustomizationService(sm, presetService, {} as OpenAIService);
     const s = (await svc.createCustomizationSession('beautySalon', USER))!;
     jest.spyOn(AIInteractions.prototype, 'analyzeUserIntent').mockImplementation(async () => {
       const outraAba = await sm.loadSession(s.id, USER);

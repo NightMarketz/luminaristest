@@ -7,7 +7,7 @@ import { DEFAULT_INTERVIEW_LOCALE, type InterviewLocale } from '../../interview/
  * Service class for handling business logic related to dashboard presets.
  * It centralizes access to presets, ensuring a single source of truth and easy maintenance.
  */
-class PresetService {
+export class PresetService {
   /**
    * Retrieves a summary list of all available presets, suitable for UI display.
    * @returns An array of preset summaries.

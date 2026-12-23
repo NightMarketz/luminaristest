@@ -15,7 +15,7 @@ import { Role } from '@/features/users/models/User.model';
 
 function makeUser(id: string, role: Role = Role.USER): UserContext {
   return {
-    id, userId: id, name: id, username: id, email: `${id}@test.co`, userEmail: `${id}@test.co`,
+    id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@test.co`, userEmail: `${id}@test.co`,
     role, userRole: role, createdAt: new Date(), updatedAt: new Date(),
   };
 }
