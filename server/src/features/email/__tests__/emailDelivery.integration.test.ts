@@ -7,7 +7,7 @@ import { pushTestSchema, disconnectDb } from '@test/helpers';
 import type { SendEmailRequest } from '../dtos/EmailDto';
 import { EmailMessageRepository } from '../repositories/EmailMessageRepository';
 import { EmailDeliveryService, type EmailScope } from '../services/EmailDeliveryService';
-import { renderEmail } from '../templates';
+import { renderEmail } from '../domain/templates';
 import { NullMailTransport, type MailMessage, type MailSendOutcome, type MailTransport } from '../services/MailTransport';
 
 const SCOPE: EmailScope = { ownerUserId: 'owner-1', requestedBy: 'SYSTEM' };
@@ -294,7 +294,7 @@ describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
     });
     const send = async (request: SendEmailRequest) => {
       const { messageId } = await reserve(service, request);
-      return { messageId, ...(await service.sendNow(messageId, resetBody())) };
+      return service.sendNow(messageId, resetBody());
     };
     for (let i = 0; i < 30; i++) expect((await send(reset())).status).toBe('SENT');
 

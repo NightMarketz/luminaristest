@@ -1,5 +1,5 @@
 import { EMAIL_PURPOSE_SENDER, type EmailPurpose } from '../dtos/EmailDto';
-import { EMAIL_TEMPLATES, PLACEHOLDER, renderEmail } from '../templates';
+import { EMAIL_TEMPLATES, PLACEHOLDER, renderEmail } from '../domain/templates';
 
 const KEYS = Object.keys(EMAIL_TEMPLATES);
 const variables = (t: { subject: string; lines: readonly string[] }) =>
