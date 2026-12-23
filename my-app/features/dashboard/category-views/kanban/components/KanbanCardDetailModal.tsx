@@ -316,11 +316,15 @@ export function KanbanCardDetailModal({
                                                                             />
                                                                         ) : DRAFT_TYPES.has(field.type) ? (
                                                                             <FieldDraft
-                                                                                type={field.type === 'date' ? 'date' : 'text'}
+                                                                                type={inputTypeFor(field.type)}
                                                                                 name={field.name}
                                                                                 initial={toDraft(field.type, value)}
                                                                                 closeLabel={t('common:actions.close', 'Fechar')}
-                                                                                onSave={(draft) => handleUpdateTask({ [field.name]: field.type === 'date' && draft === '' ? null : draft })}
+                                                                                onSave={(draft) => {
+                                                                                    const next = fromDraft(field.type, draft);
+                                                                                    // Sem valor aproveitável: não salva e mantém o editor.
+                                                                                    return next === undefined ? Promise.resolve(false) : handleUpdateTask({ [field.name]: next });
+                                                                                }}
                                                                                 onDone={() => setEditingFieldName(null)}
                                                                             />
                                                                         ) : (
@@ -426,20 +430,45 @@ function SidebarButton({ icon: Icon, label, onClick, className = '' }: SidebarBu
 const DAY_AT_UTC_MIDNIGHT = /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/;
 
 // Campos digitados: só salvam na confirmação (Enter ou sair do campo).
-const DRAFT_TYPES = new Set<string>(['date', 'string', 'textarea', 'email', 'url', 'cpf', 'cnpj', 'phone', 'custom']);
+const DRAFT_TYPES = new Set<string>(['number', 'datetime', 'date', 'string', 'textarea', 'email', 'url', 'cpf', 'cnpj', 'phone', 'custom']);
 
 /** Valor gravado no formato do editor; para data, o mesmo dia que o detalhe mostra. */
 function toDraft(type: string, value: unknown): string {
     if (value === null || value === undefined) return '';
     const text = String(value);
+    if (type === 'datetime') return toLocalDateTime(text);
     if (type !== 'date' || text === '') return text;
     if (DAY_AT_UTC_MIDNIGHT.test(text) || /^\d{4}-\d{2}-\d{2}$/.test(text)) return text.slice(0, 10);
     const instant = new Date(text);
     return isNaN(instant.getTime()) ? '' : instant.toLocaleDateString('en-CA');
 }
 
+function inputTypeFor(type: string): FieldDraftProps['type'] {
+    if (type === 'datetime') return 'datetime-local';
+    return type === 'date' || type === 'number' ? type : 'text';
+}
+
+/** Instante gravado no formato do input datetime-local (dia e hora locais, sem segundos). */
+function toLocalDateTime(text: string): string {
+    const d = new Date(text);
+    if (text === '' || isNaN(d.getTime())) return '';
+    const two = (n: number) => String(n).padStart(2, '0');
+    return `${String(d.getFullYear()).padStart(4, '0')}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+
+/** Rascunho no formato que o servidor aceita; `undefined` quando não dá para aproveitar. */
+function fromDraft(type: string, draft: string): string | number | null | undefined {
+    if (type !== 'number' && type !== 'date' && type !== 'datetime') return draft;
+    if (draft === '') return null;
+    if (type === 'date') return draft;
+    if (type === 'number') return Number.isFinite(Number(draft)) ? Number(draft) : undefined;
+    // O servidor recusa hora sem fuso.
+    const d = new Date(draft);
+    return isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 interface FieldDraftProps {
-    type: 'date' | 'text';
+    type: 'date' | 'datetime-local' | 'number' | 'text';
     name: string;
     initial: string;
     closeLabel: string;
@@ -536,6 +565,12 @@ function renderFieldValue(field: ISchemaField, value: unknown, formatCurrency: (
         // Só o dia é gravado como meia-noite UTC; lido como instante, em UTC-3 recuaria um dia. Instante com hora passa intacto.
         const day = typeof value === 'string' && DAY_AT_UTC_MIDNIGHT.test(value) ? value.slice(0, 10) : (value as string | Date);
         return formatDateNumericBR(day);
+    }
+
+    if (field.type === 'datetime') {
+        const d = new Date(value as string);
+        // Mesmo horário local que o editor mostra.
+        return isNaN(d.getTime()) ? String(value) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     }
 
     if (field.type === 'number' && (/price|valor|amount|salary/i.test(field.name))) {

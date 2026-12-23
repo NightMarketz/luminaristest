@@ -117,3 +117,84 @@ describe('KanbanCardDetailModal — edição de campo só salva na confirmação
     expect(updateRecord.mock.calls[0][2].data.note).toBe('nova');
   });
 });
+
+describe('KanbanCardDetailModal — número e data com hora (America/Sao_Paulo)', () => {
+  const campos = {
+    fields: [
+      { name: 'qty', label: 'Quantidade', type: 'number' },
+      { name: 'reminderAt', label: 'Lembrete', type: 'datetime' },
+    ],
+  } as unknown as ITableSchema;
+  const tarefa = { ...task, qty: 3, reminderAt: '2026-12-30T15:30:45.000Z' } as unknown as Task;
+  const visivel = { qty: '3', reminderAt: '30/12/2026, 12:30' };
+
+  function abrirCampo(campo: 'qty' | 'reminderAt') {
+    render(<KanbanCardDetailModal isOpen onClose={() => {}} task={tarefa} tableId="t" tableSchema={campos} onUpdate={() => {}} />);
+    fireEvent.click(screen.getByText(visivel[campo]));
+    return document.querySelector<HTMLInputElement>(`input[name="${campo}"]`)!;
+  }
+  const gravado = () => updateRecord.mock.calls.map((c) => c[2].data);
+
+  it('número não salva na primeira tecla e vai como número', async () => {
+    updateRecord.mockResolvedValue({});
+    const input = abrirCampo('qty');
+    expect(input.type).toBe('number');
+    expect(input.value).toBe('3');
+    digitar(input, '1');
+    digitar(input, '12');
+    expect(updateRecord).not.toHaveBeenCalled();
+    await enter(input);
+    expect(gravado().map((d) => d.qty)).toEqual([12]);
+  });
+
+  it('número vazio vira null, nunca 0', async () => {
+    updateRecord.mockResolvedValue({});
+    const input = abrirCampo('qty');
+    digitar(input, '');
+    await enter(input);
+    expect(gravado()[0].qty).toBeNull();
+  });
+
+  it('número que o navegador não entende não salva e mantém o editor', async () => {
+    const input = abrirCampo('qty');
+    digitar(input, '');
+    Object.defineProperty(input, 'validity', { value: { badInput: true } });
+    await enter(input);
+    expect(updateRecord).not.toHaveBeenCalled();
+    expect(document.querySelector('input[name="qty"]')).not.toBeNull();
+  });
+
+  it('Esc no número cancela', () => {
+    const input = abrirCampo('qty');
+    digitar(input, '9');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(updateRecord).not.toHaveBeenCalled();
+    expect(screen.getByText('3')).toBeTruthy();
+  });
+
+  it('data com hora abre com dia e hora locais, e sair sem mudar não salva', async () => {
+    const input = abrirCampo('reminderAt');
+    expect(input.type).toBe('datetime-local');
+    expect(input.value).toBe('2026-12-30T12:30');
+    await sair(input);
+    expect(updateRecord).not.toHaveBeenCalled();
+    expect(screen.getByText('30/12/2026, 12:30')).toBeTruthy();
+  });
+
+  it('data com hora alterada salva uma vez, em ISO com Z', async () => {
+    updateRecord.mockResolvedValue({});
+    const input = abrirCampo('reminderAt');
+    digitar(input, '2026-12-31T08:00');
+    expect(updateRecord).not.toHaveBeenCalled();
+    await enter(input);
+    expect(gravado().map((d) => d.reminderAt)).toEqual(['2026-12-31T11:00:00.000Z']);
+  });
+
+  it('data com hora vazia vira null', async () => {
+    updateRecord.mockResolvedValue({});
+    const input = abrirCampo('reminderAt');
+    digitar(input, '');
+    await enter(input);
+    expect(gravado()[0].reminderAt).toBeNull();
+  });
+});
