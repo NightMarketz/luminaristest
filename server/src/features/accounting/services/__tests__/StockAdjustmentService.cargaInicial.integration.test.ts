@@ -4,7 +4,7 @@
  */
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema } from '@test/helpers';
-import { abrirSalao, type Salao } from '@test/helpers/stockAdjustment';
+import { abrirSalao, entreOPreChequeEATransacao, type Salao } from '@test/helpers/stockAdjustment';
 
 let s: Salao;
 const app = makeApp();
@@ -42,6 +42,16 @@ it('duas cargas do mesmo produto ao mesmo tempo, com chaves diferentes: entra um
   expect(rs.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   expect(rs.find((r) => r.status === 'rejected')).toMatchObject({ reason: { errorCode: 'OPENING_NOT_ALLOWED' } });
   expect(await s.valorado(p)).toEqual({ qty: 2, cents: 1_000, movimentos: 1 });
+});
+
+it('entrada manual que chega depois do pré-cheque: a transação relê o físico e recusa, sem deixar intenção', async () => {
+  const p = await s.produto('Chegou antes');
+  const antes = await s.ajustes();
+  entreOPreChequeEATransacao(() => s.entradaManual(p, 10));
+  await expect(s.ajustar(s.corpo('OPENING', [[p, 10, 100]]))).rejects.toMatchObject({ errorCode: 'OPENING_NOT_ALLOWED', details: { products: [{ reason: 'HAS_PHYSICAL_STOCK' }] } });
+  expect(await s.fisico(p)).toBe(10);
+  expect(await s.valorado(p)).toBeNull();
+  expect(await s.ajustes()).toBe(antes);
 });
 
 it('produto de uso interno recusa com NOT_A_SALE_PRODUCT nos dois tipos; Both e sem tipo passam', async () => {

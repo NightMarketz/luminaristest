@@ -5,12 +5,23 @@
 import { randomUUID } from 'crypto';
 import request from 'supertest';
 import type { Express } from 'express';
+import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
+import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import type { CreateStockAdjustmentInput } from '@/features/accounting/dtos/StockAdjustmentDto';
 import { authHeader } from './auth';
 import { seedUser } from './seed';
+
+/** Roda `acao` entre os pré-cheques e a transação da próxima chamada: o que outra pessoa faria naquele intervalo. */
+export const entreOPreChequeEATransacao = (acao: () => Promise<unknown>) => {
+  const real = StockAdjustmentRepository.prototype.runTransaction;
+  jest.spyOn(StockAdjustmentRepository.prototype, 'runTransaction').mockImplementationOnce(async function <T>(this: StockAdjustmentRepository, fn: (tx: Prisma.TransactionClient) => Promise<T>) {
+    await acao();
+    return real.call(this, fn) as Promise<T>;
+  });
+};
 
 export const DIA_AJUSTE = '2026-10-15';
 

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { Prisma } from 'generated/prisma';
-import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
@@ -47,16 +47,13 @@ export class StockAdjustmentService {
     const known = await this.adjustmentRepo.findByClientKey(scope, input.clientKey);
     if (known) return this.replay(known, bodyHash);
 
-    await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
-    const facts = await this.readOrigin(scope, input);
-    this.assertProducts(input, facts);
-    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
-
     try {
-      return this.toResponse(await this.writeIntent(scope, input, bodyHash, facts));
+      await this.postingService.assertPeriodOpenFor(scope, input.occurredOn);
+      await this.assertOrigin(scope, input);
+      return this.toResponse(await this.writeIntent(scope, input, bodyHash));
     } catch (error) {
-      // Lost the race for the key: the transaction undid itself and the winner's row is the answer.
-      const winner = this.isUniqueViolation(error) ? await this.adjustmentRepo.findByClientKey(scope, input.clientKey) : null;
+      // Lost the race for the key, at the index or in a rule that already sees the winner's units: the winner's row is the answer.
+      const winner = error instanceof AppError || this.isUniqueViolation(error) ? await this.adjustmentRepo.findByClientKey(scope, input.clientKey) : null;
       if (winner) return this.replay(winner, bodyHash);
       throw error;
     }
@@ -66,10 +63,21 @@ export class StockAdjustmentService {
   // Pre-checks (reads only)
   // ---------------------------------------------------------------------------
 
-  private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput): Promise<OriginFacts> {
+  /**
+   * The rules on the catalog and the physical stock. Run twice: before the transaction, to refuse early, and inside it, where the
+   * answer counts (a sale or a manual movement may land in between).
+   */
+  private async assertOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
+    const facts = await this.readOrigin(scope, input, tx);
+    this.assertProducts(input, facts);
+    if (input.kind === 'OPENING') this.assertNoPhysicalStock(input, facts);
+    return facts;
+  }
+
+  private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
     const [products, physical] = await Promise.all([
-      this.origin.findProducts(scope, input.lines.map((l) => l.productRef)),
-      this.origin.physicalByProduct(scope),
+      this.origin.findProducts(scope, input.lines.map((l) => l.productRef), tx),
+      this.origin.physicalByProduct(scope, tx),
     ]);
     return { products, physical };
   }
@@ -121,7 +129,6 @@ export class StockAdjustmentService {
     scope: AccountingScope,
     input: CreateStockAdjustmentInput,
     bodyHash: string,
-    facts: OriginFacts,
   ): Promise<StockAdjustmentWithLines> {
     const lines = input.lines.map((l) => ({
       productRef: l.productRef,
@@ -151,6 +158,7 @@ export class StockAdjustmentService {
         },
         tx,
       );
+      const facts = await this.assertOrigin(scope, input, tx);
       if (input.kind === 'OPENING') {
         const moved = await this.inventoryRepo.findProductRefsWithMovements(scope, lines.map((l) => l.productRef), tx);
         this.refuseOpening(moved, 'HAS_STOCK_MOVEMENT', facts);
