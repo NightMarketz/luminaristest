@@ -178,7 +178,16 @@ export class PisCofinsAssessmentService {
   /** Item 13 — calcula PIS e Cofins juntos (D1) e não persiste. */
   async preview(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<PisCofinsPreviewView> {
     this.assertRead(scope);
+    return this.montarPrevia(scope, input, await this.calcular(scope, input));
+  }
+
+  /** CICLO-FISCAL PR-1 (item 8) — a mesma prévia, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async previewPeloSistema(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<PisCofinsPreviewView & { parametrosSha256: string }> {
     const c = await this.calcular(scope, input);
+    return { ...(await this.montarPrevia(scope, input, c)), parametrosSha256: c.parametros.sha256 };
+  }
+
+  private async montarPrevia(scope: AccountingScope, input: PisCofinsPreviewInput, c: Calculo): Promise<PisCofinsPreviewView> {
     const retencoes = await this.compararRetencoes(scope, input);
     return {
       pis: toPreviewLinha(c.resultado.PIS, input.periodo),
