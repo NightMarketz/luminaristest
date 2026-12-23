@@ -6,7 +6,7 @@
  * paths:
  *   /api/sales/cancel:
  *     post:
- *       summary: Cancel a finalized salon sale (status → Cancelled; reverses the revenue entry)
+ *       summary: Cancel a salon sale (Draft releases the reservation only; Finalized reverses the revenue entry)
  *       tags: [Sales]
  *       security: [{ bearerAuth: [] }]
  *       requestBody:

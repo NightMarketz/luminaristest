@@ -127,6 +127,11 @@ export const SalesPlugin: RulePlugin = {
       throw new ValidationError('Transição inválida: vendas finalizadas só podem ir para Cancelled ou Returned.');
     }
 
+    // Devolver exige entrega: um rascunho não se devolve, se cancela.
+    if (statusChanging && nextStatus === 'Returned' && prevStatus !== 'Finalized') {
+      throw new ValidationError(`Apenas uma venda Finalizada pode ser devolvida (estado atual: ${prevStatus}).`);
+    }
+
     // Bloqueia cancelamento quando já está pago (ou sendo marcado como pago nesta mudança)
     if (statusChanging && (prevPayment === 'Paid' || nextPayment === 'Paid') && nextStatus === 'Cancelled') {
       throw new ValidationError('Não é possível cancelar uma venda já paga.');
@@ -369,7 +374,8 @@ export const SalesPlugin: RulePlugin = {
     if (nextStatus === 'Cancelled' || nextStatus === 'Returned') {
       // Libera reservas e retorna o estoque se necessário, de forma atômica
       await processSaleStockUpdate(ctx, items, saleUnitId, prevStatus, nextStatus);
-      await createMovementsForItems(ctx, items, saleUnitId, 'In');
+      // Só há o que dar entrada se a mercadoria saiu: rascunho cancelado não gera movimento (L-20261223-040738-89ea).
+      if (prevStatus === 'Finalized') await createMovementsForItems(ctx, items, saleUnitId, 'In');
       // Propagar cancelamento para agendamentos ainda Scheduled
       await cancelLinkedAppointmentsIfScheduled(ctx, items);
       // Cancelar comissões pendentes/aprovadas geradas por esta venda
