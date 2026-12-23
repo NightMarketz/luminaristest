@@ -158,6 +158,8 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
+import { SecondFactorRepository } from '../features/users/repositories/SecondFactorRepository';
+import type { ISecondFactorRepository } from '../features/users/repositories/ISecondFactorRepository';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
@@ -912,6 +914,7 @@ export class ApplicationFactory {
   private readonly repositories: {
     user: IUserRepository;
     recoveryContact: IRecoveryContactRepository; // segundo fator PR-1b (telefone de recuperação)
+    secondFactor: ISecondFactorRepository; // segundo fator PR-2
     chatMessage: IChatMessageRepository;
     chatInstance: IChatInstanceRepository;
     dashboardLayout: IDashboardLayoutRepository;
@@ -1198,6 +1201,7 @@ export class ApplicationFactory {
       document: new DocumentRepository(),
       user: new UserRepository(),
       recoveryContact: new RecoveryContactRepository(),
+      secondFactor: new SecondFactorRepository(),
       vector: new ChunkVectorRepository(() => getVecIndex().db),
       dynamicTable: new DynamicTableRepository(),
       dynamicTableVersion: new DynamicTableVersionRepository(),

@@ -166,6 +166,9 @@ export interface IUserRepository {
   /** Token version plus the row's timestamps, for the auth middleware (§3.4 #20); null when the user does not exist. */
   getAuthState(id: string): Promise<AuthState | null>;
 
-  /** Bumps the token version, invalidating every previously issued JWT. */
-  incrementTokenVersion(id: string): Promise<void>;
+  /** Bumps the token version, invalidating every previously issued JWT; returns the version this write produced. */
+  incrementTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number>;
+
+  /** Só o hash da senha, para reconfirmar a identidade de quem já tem sessão; `null` = conta inexistente. */
+  getPasswordHash(id: string): Promise<string | null>;
 }

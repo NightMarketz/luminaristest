@@ -1,0 +1,123 @@
+import type { Prisma } from 'generated/prisma';
+import prisma from '../../../lib/prisma';
+import { NO_PENDING_RECOVERY, type IUserSecondFactor, type PendingRecovery } from '../models/SecondFactor.model';
+import type { ISecondFactorRepository, SealedTotpSecret } from './ISecondFactorRepository';
+
+type Tx = Prisma.TransactionClient;
+
+export class SecondFactorRepository implements ISecondFactorRepository {
+  public runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return prisma.$transaction(fn);
+  }
+
+  public findActive(userId: string, tx?: Tx): Promise<IUserSecondFactor | null> {
+    return (tx ?? prisma).userSecondFactor.findFirst({ where: { userId, slot: 'active', deletedAt: null } });
+  }
+
+  public async touchActive(userId: string, tx: Tx): Promise<void> {
+    await tx.userSecondFactor.updateMany({ where: { userId, slot: 'active' }, data: { updatedAt: new Date() } });
+  }
+
+  public async createPending(
+    data: { id: string; userId: string } & SealedTotpSecret & PendingRecovery,
+    tx: Tx,
+  ): Promise<void> {
+    await tx.userSecondFactor.create({ data });
+  }
+
+  public replacePending(id: string, data: SealedTotpSecret & PendingRecovery, tx: Tx): Promise<boolean> {
+    return this.changed(tx.userSecondFactor.updateMany({ where: { id, deletedAt: null, enabledAt: null }, data }));
+  }
+
+  public restartAttemptWindow(id: string, now: Date, cutoff: Date): Promise<boolean> {
+    return this.changed(
+      prisma.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, OR: [{ failedSince: null }, { failedSince: { lte: cutoff } }] },
+        data: { failedCount: 1, failedSince: now },
+      }),
+    );
+  }
+
+  public addAttempt(id: string, max: number): Promise<boolean> {
+    return this.changed(
+      prisma.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, failedCount: { lt: max } },
+        data: { failedCount: { increment: 1 } },
+      }),
+    );
+  }
+
+  public async resetAttempts(id: string, tx?: Tx): Promise<void> {
+    await (tx ?? prisma).userSecondFactor.updateMany({ where: { id }, data: { failedCount: 0, failedSince: null } });
+  }
+
+  public async findFailedSince(id: string): Promise<Date | null> {
+    const row = await prisma.userSecondFactor.findUnique({ where: { id }, select: { failedSince: true } });
+    return row?.failedSince ?? null;
+  }
+
+  public consumeCounter(id: string, counter: number, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, OR: [{ lastCounter: null }, { lastCounter: { lt: counter } }] },
+        data: { lastCounter: counter },
+      }),
+    );
+  }
+
+  public async enable(id: string, data: { pendingHash: string; counter: number; now: Date }, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, enabledAt: null, pendingRecoveryHash: data.pendingHash },
+        data: {
+          ...NO_PENDING_RECOVERY,
+          enabledAt: data.now,
+          lastCounter: data.counter,
+          recoveryHash: data.pendingHash,
+          recoveryCreatedAt: data.now,
+        },
+      }),
+    );
+  }
+
+  public setPendingRecovery(id: string, data: PendingRecovery, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userSecondFactor.updateMany({ where: { id, deletedAt: null, enabledAt: { not: null } }, data }),
+    );
+  }
+
+  public promotePendingRecovery(id: string, pendingHash: string, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, pendingRecoveryHash: pendingHash },
+        data: { ...NO_PENDING_RECOVERY, recoveryHash: pendingHash, recoveryCreatedAt: now },
+      }),
+    );
+  }
+
+  public async clearPendingRecovery(id: string, pendingHash: string): Promise<void> {
+    await prisma.userSecondFactor.updateMany({
+      where: { id, pendingRecoveryHash: pendingHash },
+      data: NO_PENDING_RECOVERY,
+    });
+  }
+
+  public softDeleteEnabled(id: string, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userSecondFactor.updateMany({
+        where: { id, deletedAt: null, enabledAt: { not: null } },
+        data: {
+          ...NO_PENDING_RECOVERY,
+          slot: `deleted:${id}`,
+          deletedAt: now,
+          secret: new Uint8Array(0),
+          recoveryHash: null,
+        },
+      }),
+    );
+  }
+
+  private async changed(write: PromiseLike<{ count: number }>): Promise<boolean> {
+    return (await write).count > 0;
+  }
+}
