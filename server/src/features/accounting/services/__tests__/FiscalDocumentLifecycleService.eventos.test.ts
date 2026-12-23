@@ -122,7 +122,7 @@ function make(docs: Doc[], opts: { janela?: ReturnType<typeof JANELA> | JanelaEv
   };
   const documentAttachmentService = { upload: jest.fn(async (_s: unknown, a: { fileName: string }) => ({ id: `att:${a.fileName}` })) };
   const postingService = { attachSourceDocument: jest.fn(async () => ({ id: 'src-new' })), retireSourceDocument: jest.fn(async () => undefined) };
-  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, ...opts.policy };
+  const policy = { canEmitFiscalDocument: () => true, canCancelFiscalDocument: () => true, canReadFiscalDocument: () => true, canRead: () => true, ...opts.policy };
   const auditService = { append: jest.fn() };
   const service = new FiscalDocumentLifecycleService(repo as never, emissionService as never, documentAttachmentService as never, postingService as never, policy as never, auditService as never, { findOverlapping: async () => [] } as never);
   return { service, repo, emissionService, documentAttachmentService, postingService, auditService, byId };
