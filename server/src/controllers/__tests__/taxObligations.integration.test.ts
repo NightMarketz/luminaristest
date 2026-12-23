@@ -203,6 +203,9 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     const guardada = await ocorrencia(dono, 'PIS', '2026-11');
     expect(guardada.informedInput).toMatchObject(retencao);
     expect(guardada.informedInput).not.toHaveProperty('unitId');
+    // a apuração de PIS e Cofins é uma só: a irmã do mesmo mês recebe a mesma entrada, e nenhum outro mês
+    expect((await ocorrencia(dono, 'COFINS', '2026-11')).informedInput).toEqual(guardada.informedInput);
+    expect(await prisma.taxObligationOccurrence.findMany({ where: { userId: dono.id, period: { not: '2026-11' } }, select: { informedInput: true }, distinct: ['informedInput'] })).toEqual([{ informedInput: null }]);
     await ciclo.process('2026-12-10');
     expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000', payableCents: '64000' } } });
 

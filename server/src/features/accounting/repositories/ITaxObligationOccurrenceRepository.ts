@@ -49,7 +49,7 @@ export interface ITaxObligationOccurrenceRepository {
   /** A obrigação deixou de ser esperada (o perfil mudou): soft-delete. */
   retire(ownerUserId: string, row: OccurrenceRead): Promise<void>;
   /** Atualiza os dados sem mudar de estado. */
-  refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData): Promise<void>;
+  refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData, tx?: Prisma.TransactionClient): Promise<void>;
   /**
    * A única escrita de estado: confere a tabela de transições (409 `TAX_OBLIGATION_INVALID_TRANSITION`) e grava só se
    * estado e versão ainda são os lidos (409 `TAX_OBLIGATION_TRANSITION_CONFLICT`).

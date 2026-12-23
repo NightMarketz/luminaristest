@@ -128,7 +128,8 @@ export class ComplianceCycleService {
 
   /**
    * Item 15 — guarda o que a pessoa informa para a ocorrência (deduções, retenções, estimativas pagas, modo mensal); quem
-   * confere é o tratador do país. A prévia é refeita com ela na passada seguinte, ou no reprocessamento.
+   * confere é o tratador do país. Vale para a família inteira no período, porque a apuração dela é uma só (o IRPJ e a CSLL se
+   * confirmam juntos). A prévia é refeita com ela na passada seguinte, ou no reprocessamento.
    */
   async setInput(scope: AccountingScope, id: string, raw: unknown): Promise<TaxObligationView> {
     this.assertManage(scope);
@@ -136,7 +137,11 @@ export class ComplianceCycleService {
     if (!reevaluated(row)) throw new ConflictError('Esta obrigação já não é recalculada: a entrada não mudaria nada.', 'TAX_OBLIGATION_INPUT_CLOSED');
     const handler = this.deps.handlers.find((h) => h.obligations.includes(row.obligation));
     if (!handler?.parseInput) throw new ValidationError('Esta obrigação não aceita entrada.', null, 'TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
-    await this.deps.repo.refresh(scope.ownerUserId, row, { informedInput: handler.parseInput(raw, row) });
+    const informedInput = handler.parseInput(raw, row);
+    const family = (await this.deps.repo.findByYear(scope.ownerUserId, row.fiscalYear)).filter((r) => handler.obligations.includes(r.obligation) && r.period === row.period && reevaluated(r));
+    await this.deps.repo.runTransaction(async (tx) => {
+      for (const sibling of family) await this.deps.repo.refresh(scope.ownerUserId, sibling, { informedInput }, tx);
+    });
     return (await this.views(scope, [await this.find(scope, id)]))[0];
   }
 

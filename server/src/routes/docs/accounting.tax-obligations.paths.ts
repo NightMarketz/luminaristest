@@ -82,7 +82,7 @@
  *       summary: Store the user input used to calculate one obligation (CICLO-FISCAL item 15)
  *       description: >-
  *         input e validado pelo schema da previa da familia (IRPJ/CSLL, PIS/Cofins, IBS/CBS), sem unidade, ano e periodo,
- *         que vem da ocorrencia. A rotina refaz a previa com ele na passada seguinte. IBS/CBS so aceita objeto vazio.
+ *         que vem da ocorrencia. Vale para a familia inteira no periodo (IRPJ e CSLL, PIS e Cofins). A rotina refaz a previa com ele na passada seguinte. IBS/CBS so aceita objeto vazio.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
