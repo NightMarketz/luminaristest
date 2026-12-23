@@ -300,6 +300,7 @@
   "wizardCloseModal": "Fechar modal",
   "apiTimeoutMessage": "O servidor demorou demais para responder. Tente de novo.",
   "apiNetworkErrorMessage": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+  "logoutFailedMessage": "Não foi possível sair: o servidor não confirmou e sua sessão continua aberta neste aparelho. Tente de novo.",
   "onboardingCategory": {
     "services": "Serviços",
     "sales": "Vendas",

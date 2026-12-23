@@ -1,9 +1,11 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode, useCallback, useRef } from 'react';
 import { deleteCookie } from 'cookies-next';
 import { useRouter } from 'next/router';
+import { useTranslation } from 'next-i18next';
 import type { SessionRole } from '../../types/Role';
 import { SESSION_EXPIRED_EVENT, sessionRenewalSettled } from '../api/sessionExpired';
 import { apiFetch } from '../api/session-fetch';
+import { notify } from '../notifications/notify';
 
 // Type for the user object stored in context
 interface AuthUser {
@@ -28,6 +30,9 @@ interface AuthContextType {
 // Create the context with a default value
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const LOGOUT_FAILED_MESSAGE =
+  'Não foi possível sair: o servidor não confirmou e sua sessão continua aberta neste aparelho. Tente de novo.';
+
 // Create the provider component
 interface AuthProviderProps {
   children: ReactNode;
@@ -37,6 +42,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true); // Start loading
   const router = useRouter();
+  const { t } = useTranslation('common');
   const isMountedRef = useRef(true);
   const localeSyncedRef = useRef(false);
   const legacyCookieClearedRef = useRef(false);
@@ -154,14 +160,18 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // Redirect is handled by the login page itself after calling this
   };
 
+  // Só o servidor apaga o cookie de sessão (o script não o alcança). Sem a confirmação dele a sessão pode continuar
+  // aberta, então a tela avisa e não finge que saiu. 401 é sessão que já acabou.
   const logout = async () => {
-    setUser(null);
     try {
-      // Só o servidor apaga o cookie de sessão (o script não o alcança).
-      await apiFetch('/auth/logout', { method: 'POST' });
+      const response = await apiFetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) });
+      if (!response.ok && response.status !== 401) throw new Error(`HTTP ${response.status}`);
     } catch (error) {
       console.error('Logout API call failed:', error);
+      notify(t('logoutFailedMessage', { defaultValue: LOGOUT_FAILED_MESSAGE }), 'error');
+      return;
     }
+    setUser(null);
     // Redirect to login after state is updated
     router.push('/users/login');
   };

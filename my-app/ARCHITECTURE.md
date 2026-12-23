@@ -86,7 +86,7 @@ tema (light/dark) para evitar flash, e o `lang` por locale.
 
 | Context | Conteúdo |
 |---|---|
-| `AuthContext` | `{ user, isAuthenticated, isLoading, login(), logout() }`; verifica sessão via `/auth/me`; guarda `auth_token` em cookie; sincroniza `locale`/`currency` do usuário. |
+| `AuthContext` | `{ user, isAuthenticated, isLoading, login(), logout() }`; verifica sessão via `/auth/me`; a sessão vive no cookie `httpOnly` do servidor, que a tela não lê; sincroniza `locale`/`currency` do usuário. |
 | `CurrencyContext` | moeda ativa para formatação monetária. |
 | `DashboardDataContext` | dados globais compartilhados entre as views do dashboard. |
 | `ToastContext` | `showToast(message, type, title)` via portal; ouve `app:notify` disparado pelo `ApiClient`. |
