@@ -5,8 +5,9 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react';
 (globalThis as unknown as { React: typeof React }).React = React;
 
 /**
- * L-20261113-152230-7a0d (dono, 13/11/2026: manter visível com aviso "Em breve"): "Esqueceu a senha?" era href="#" e
- * confirmar assinatura só fechava o modal. Guarda: os dois dizem, em aviso, que ainda não existem.
+ * L-20261113-152230-7a0d (dono, 13/11/2026: manter visível com aviso "Em breve"): confirmar assinatura só fechava o
+ * modal; a guarda é que ele avisa que ainda não existe. "Esqueceu a senha?", da mesma lacuna, passou a existir
+ * (BE-INCR-RECUPERAR-SENHA, item 28).
  */
 vi.mock('next/router', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), query: {}, pathname: '/', locale: 'pt', asPath: '/' }) }));
 vi.mock('next-i18next', () => ({
@@ -37,13 +38,11 @@ afterEach(() => {
 });
 
 describe('fluxos ainda inexistentes avisam "em breve"', () => {
-  it('login: "Esqueceu a senha?" é botão e avisa que a recuperação não existe', () => {
+  it('login: "Esqueceu a senha?" é link para a página de recuperação', () => {
     render(<Login />);
     const el = screen.getByText('Esqueceu a senha?');
-    expect(el.tagName).toBe('BUTTON');
-    fireEvent.click(el);
-    expect(notices).toHaveLength(1);
-    expect(notices[0].message).toMatch(/recuperação de senha/);
+    expect(el.tagName).toBe('A');
+    expect(el).toHaveAttribute('href', '/users/forgot-password');
   });
 
   it('assinatura: confirmar avisa que a contratação não está disponível', () => {
