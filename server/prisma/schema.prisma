@@ -104,10 +104,12 @@ model User {
   fixedAssets                FixedAsset[] // Relation to FixedAsset (BE-INCR-FIXED-ASSETS, nó C8)
   productDestinationDefaults ProductDestinationDefault[] // Relation to ProductDestinationDefault (ITEM-DESTINATION PR-2, F-ID-2 a)
   tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
+  passwordResetTokens        PasswordResetToken[] // BE-INCR-RECUPERAR-SENHA item 17
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
   secondFactors              UserSecondFactor[] // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 (segundo fator no login)
   secondFactorResetRequests  SecondFactorResetRequest[] // PR-8 (pedido de liberação com espera)
+  passwordReleaseRequests    PasswordReleaseRequest[] // BE-INCR-RECUPERAR-SENHA item 37
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4612,6 +4614,31 @@ model SecondFactorResetRequest {
   @@map("second_factor_reset_requests")
 }
 
+// BE-INCR-RECUPERAR-SENHA item 37: pedido de liberação da senha, um aberto por conta. Irmão do pedido do segundo fator,
+// com outro efeito. Sem número de documento, CNPJ, telefone, e-mail nem imagem.
+model PasswordReleaseRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slot         String    @default("open") // "closed:<id>" depois de fechado
+  status       String // PENDING | RELEASED (aberto) | USED | CANCELLED | EXPIRED
+  requestedBy  String // operador que abriu (pessoa da equipe)
+  verifiedBy   String // quem fez a chamada de vídeo
+  documentType String // só o tipo
+  checks       String // lista das conferências declaradas
+  availableAt  DateTime // criação + 24 h
+  expiresAt    DateTime // availableAt + 168 h
+  linksIssued  Int       @default(0)
+  accountMark  String // a marca da conta na abertura (escolha 8): senha ou e-mail trocados, o pedido não vale mais
+  closedAt     DateTime?
+  closedBy     String? // operador, "SESSION", "LOGIN", "RESET" ou "ACCOUNT_CHANGED"
+  closeReason  String? // motivo da equipe ou o mesmo que `closedBy`; fora da trilha
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId, slot])
+  @@map("password_release_requests")
+}
+
 // BE-INCR-RAG-DOCUMENTOS §2.1 (RAG-PR-C item 22): uma linha por chamada de IA do RAG. Sem FK para Document.
 model DocumentAiUsage {
   id               String   @id @default(cuid())
@@ -4628,4 +4655,67 @@ model DocumentAiUsage {
 
   @@index([credentialId, createdAt])
   @@index([userId, createdAt])
+}
+
+// ── Porta de e-mail (BE-INCR-RECUPERAR-SENHA, item 4) ───────────────────────
+
+/// Registro e fila de um e-mail. Sem soft-delete (a unicidade da chave não convive com ele) e sem FK ao User:
+/// é registro, como a trilha, e sobrevive à conta.
+model EmailMessage {
+  id                String    @id @default(cuid())
+  userId            String // dono dos dados da conta afetada
+  sender            String // TENANT | PLATFORM
+  purpose           String
+  idempotencyKey    String
+  recipients        String // JSON string[]
+  templateKey       String
+  locale            String
+  status            String // QUEUED | SENDING | SENT | FAILED | UNCERTAIN | CANCELLED
+  transient         Boolean   @default(false) // corpo nunca gravado
+  body              String? // JSON { subject, text, html }; null se transient e depois de terminar
+  attempts          Int       @default(0)
+  nextAttemptAt     DateTime?
+  claimedAt         DateTime?
+  providerMessageId String?
+  failureType       String?
+  contactRefKind    String?
+  contactRefId      String?
+  requestedBy       String? // userId, "SYSTEM" ou "CLI"
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, nextAttemptAt])
+  @@index([sender, claimedAt])
+  @@map("email_messages")
+}
+
+// ── Troca de senha pelo link (BE-INCR-RECUPERAR-SENHA, item 17) ─────────────
+
+/// Link de uso único. Guarda só o resumo do segredo. Sem soft-delete: apagado 24 h depois de vencer.
+model PasswordResetToken {
+  id               String    @id @default(cuid())
+  userId           String
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash        String    @unique
+  origin           String // EMAIL | TEAM | OWNER
+  accountMark      String // HMAC da senha gravada + e-mail na emissão
+  releaseRequestId String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  supersededAt     DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+/// Contador de tentativas por janela de hora cheia (UTC). Sem FK: a chave pode ser um resumo de IP ou de texto.
+model AuthThrottle {
+  key         String // "pwd:ip:<hmac>" | "pwd:id:<hmac>" | "pwd:user:<userId>"
+  windowStart DateTime
+  count       Int
+
+  @@id([key, windowStart])
+  @@map("auth_throttles")
 }

@@ -47,6 +47,13 @@ async function employee() {
 
 const history = (userId: string) =>
   prisma.userRecoveryPhoneHistory.findMany({ where: { userId }, orderBy: { replacedAt: 'asc' } });
+/** As trocas já gravadas saem da janela de 24 h do limite diário, sem sair da lista de 30 dias. */
+const nextDay = async (userId: string) => {
+  for (const row of await history(userId)) {
+    const replacedAt = new Date(row.replacedAt.getTime() - DAY - 1000);
+    await prisma.userRecoveryPhoneHistory.update({ where: { id: row.id }, data: { replacedAt } });
+  }
+};
 const events = (userId: string) => prisma.auditEvent.findMany({ where: { scopeUserId: userId }, orderBy: { seq: 'asc' } });
 
 async function rejection(promise: Promise<unknown>) {
@@ -119,7 +126,10 @@ describe('change e números anteriores (item 3b)', () => {
   it('número que faria a lista passar de 5: 409 PHONE_CHANGE_LIMIT; voltar a um número da lista é aceito', async () => {
     const user = await owner();
     await service().set(user.id, PHONE);
-    for (let i = 1; i <= 5; i += 1) await service().change(user.id, n(i)); // lista: PHONE, n1..n4
+    for (let i = 1; i <= 5; i += 1) {
+      await service().change(user.id, n(i)); // lista: PHONE, n1..n4
+      await nextDay(user.id);
+    }
     expect(await service().previousPhones(user.id, new Date())).toHaveLength(5);
 
     expect(await rejection(service().change(user.id, n(6)))).toMatchObject({ status: 409, code: 'PHONE_CHANGE_LIMIT' });
@@ -137,6 +147,7 @@ describe('change e números anteriores (item 3b)', () => {
     await service().change(user.id, n(1));
     await service().change(user.id, PHONE);
     await service().change(user.id, n(1));
+    await nextDay(user.id);
     await service().change(user.id, n(2));
 
     expect((await service().previousPhones(user.id, new Date())).sort()).toEqual([n(1), PHONE].sort());

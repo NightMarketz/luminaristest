@@ -12,6 +12,9 @@ export const PasswordResetConfirmSchema = z
   .object({ token: z.string().min(1).max(100), newPassword: PasswordSchema })
   .strict();
 
+/** Cancelar o pedido de liberação pela própria conta (item 41): quem é vem da sessão, nunca do corpo. */
+export const PasswordReleaseCancelSchema = z.object({ currentPassword: z.string().min(1) }).strict();
+
 /** Resposta única das duas rotas. */
 export const PasswordResetOkSchema = z.object({ success: z.literal(true) }).strict();
 

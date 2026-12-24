@@ -261,7 +261,9 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     palavras e troca o resumo. Pendente vencida: 409 `RECOVERY_PHRASE_EXPIRED`.
 11a. **Trocar o telefone** — `changePhone(actor, phone, prova)`: com o fator ligado, `prova` é o código e conta a
     tentativa (item 9); sem ele, é a senha atual, no limite da escolha 15 b. Confere e chama
-    `RecoveryContactService.change`, numa transação. Mesmo número: 409, sem gastar o código.
+    `RecoveryContactService.change`, numa transação. Mesmo número: 409, sem gastar o código. A 4ª troca da conta em 24
+    horas é 429 `PHONE_CHANGE_LIMIT_DAY`, também sem gastar o código (decidido pela sessão, por delegação do dono,
+    22/12/2026; `BE-INCR-RECUPERAR-SENHA-brief.md`, item 35).
 12. **Estado** — `status(actor)`: `{ enabled, enabledAt, recoveryPhraseCreatedAt, setupPending }`. Nunca o segredo.
 13. **Trilha:** eventos `second_factor.enabled`, `second_factor.disabled`, `second_factor.recovery_phrase_changed` na
     allowlist do `auditCanonical.ts`, só com `userId`; escopo da escolha 12.

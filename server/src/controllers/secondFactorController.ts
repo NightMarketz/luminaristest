@@ -25,7 +25,7 @@ import type { UserContext } from '@/types/UserContext';
 
 type Work = (actor: UserContext, req: Request, res: Response) => Promise<object | void>;
 
-const handler = (work: Work) => async (req: Request, res: Response) => {
+export const handler = (work: Work) => async (req: Request, res: Response) => {
   try {
     const actor = getUserContextFromRequest(req);
     if (!actor) return res.status(401).json({ success: false, error: 'Unauthorized' });

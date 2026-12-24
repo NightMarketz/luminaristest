@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { Prisma } from 'generated/prisma';
 import { Role } from '../models/User.model';
-import { IUserRepository, type AuthState } from './IUserRepository';
+import { IUserRepository, type AccountSecurity, type AuthState } from './IUserRepository';
 
 /**
  * Repository implementation for User data access operations.
@@ -295,5 +295,38 @@ export class UserRepository implements IUserRepository {
   public async getPasswordHash(id: string): Promise<string | null> {
     const row = await prisma.user.findUnique({ where: { id }, select: { password: true } });
     return row ? row.password : null;
+  }
+
+  public async findAccountSecurity(id: string, tx: Prisma.TransactionClient = prisma): Promise<AccountSecurity | null> {
+    const row = await tx.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        password: true,
+        locale: true,
+        tenantMembership: { select: { tenantUserId: true, status: true } },
+      },
+    });
+    if (!row) return null;
+    const { tenantMembership, ...account } = row;
+    return { ...account, membership: tenantMembership };
+  }
+
+  public async replacePasswordIfUnchanged(
+    id: string,
+    read: { password: string; email: string },
+    newPasswordHash: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await tx.user.updateMany({
+      where: { id, password: read.password, email: read.email },
+      data: { password: newPasswordHash, tokenVersion: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
+  public runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction(fn);
   }
 }
