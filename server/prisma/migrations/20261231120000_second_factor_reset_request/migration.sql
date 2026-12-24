@@ -1,5 +1,4 @@
--- BE-INCR-SEGUNDO-FATOR-LOGIN PR-8: pedido de liberação do segundo fator (a equipe libera o dono com espera de 24 h).
--- Aditiva: só cria uma tabela. Nenhuma conta nasce com pedido.
+-- SEGUNDO-FATOR PR-8: pedido de liberação com espera. Aditiva: só cria uma tabela.
 -- CreateTable
 CREATE TABLE IF NOT EXISTS "second_factor_reset_requests" (
     "id" TEXT NOT NULL PRIMARY KEY,

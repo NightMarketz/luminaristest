@@ -4590,8 +4590,7 @@ model UserSecondFactor {
   @@map("user_second_factors")
 }
 
-// BE-INCR-SEGUNDO-FATOR-LOGIN PR-8: a equipe libera o dono, com pedido e espera de 24 h. No máximo um aberto por conta
-// (rename-on-close do `slot`). Sem número de documento, CNPJ, telefone nem imagem: só o que foi conferido.
+// SEGUNDO-FATOR PR-8: pedido de liberação, um aberto por conta. Sem documento, CNPJ, telefone nem imagem.
 model SecondFactorResetRequest {
   id           String    @id @default(cuid())
   userId       String
