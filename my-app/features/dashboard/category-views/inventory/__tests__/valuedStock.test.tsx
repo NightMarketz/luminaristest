@@ -349,5 +349,7 @@ describe('importar estoque inicial (EV-25)', () => {
     expect(h.refetchInventory).toHaveBeenCalledOnce();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'aos-ajustes' })); });
     await waitFor(() => expect(h.api.listAdjustments).toHaveBeenCalledWith('u2', 1, 20));
+    // o botão que levou até lá saiu da tela: o foco vai para o conteúdo da aba, não para o body
+    expect(document.activeElement).not.toBe(document.body);
   });
 });

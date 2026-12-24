@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { MdInventory2, MdHistory, MdPlaylistAddCheck } from 'react-icons/md';
 import type { IDynamicTable, IDynamicTableData } from '../../components/shared/dynamic-tables.client';
 import { InventoryFilterBar } from './components/InventoryFilterBar';
@@ -121,7 +121,16 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         () => { void valuedStock.reload(); void refetchInventory(); },
         [valuedStock.reload, refetchInventory]
     );
+    // Quem leva aos ajustes (o assistente e o botão que o abriu) sai da tela: o foco vai para o conteúdo da aba.
+    const tabContentRef = useRef<HTMLDivElement>(null);
+    const focusTabContent = useRef(false);
+    useEffect(() => {
+        if (!focusTabContent.current || activeTab !== 'adjustments') return;
+        focusTabContent.current = false;
+        tabContentRef.current?.focus();
+    }, [activeTab]);
     const goToAdjustments = useCallback((unitId: string) => {
+        focusTabContent.current = true;
         setUnitFilter(unitId);
         setActiveTab('adjustments');
     }, [setUnitFilter]);
@@ -215,7 +224,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     />
                 )}
 
-                <div className="flex-1 min-h-0 relative">
+                <div ref={tabContentRef} tabIndex={-1} className="flex-1 min-h-0 relative">
                     {activeTab === 'stock' ? (
                         <div className="flex h-full min-h-0 flex-col">
                         <div className="shrink-0 px-3 pt-3">
