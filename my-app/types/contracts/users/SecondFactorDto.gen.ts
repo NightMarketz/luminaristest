@@ -115,3 +115,15 @@ recoveryPhraseCreatedAt: (string | null)
 setupPending: boolean
 phoneLast4: (string | null)
 }
+export interface UserDetailResponseInput {
+id: string
+name: string
+username: string
+email: string
+role: string
+locale: string
+currency: string
+createdAt: string
+updatedAt: string
+secondFactorResetAllowed?: boolean
+}

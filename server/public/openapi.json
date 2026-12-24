@@ -7004,7 +7004,7 @@
         ],
         "responses": {
           "200": {
-            "description": "User object"
+            "description": "User object. Para ADMIN traz secondFactorResetAllowed (o alvo é funcionário ativo)"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"

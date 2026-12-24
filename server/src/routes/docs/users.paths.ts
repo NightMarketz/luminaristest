@@ -99,7 +99,7 @@
  *           required: true
  *           schema: { type: string, format: cuid }
  *       responses:
- *         '200': { description: User object }
+ *         '200': { description: 'User object. Para ADMIN traz secondFactorResetAllowed (o alvo é funcionário ativo)' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
  *     put:

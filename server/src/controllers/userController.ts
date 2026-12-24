@@ -39,8 +39,10 @@ export const getUserById = async (req: Request, res: Response) => {
     const actor = getUserContextFromRequest(req);
     const service = getFactory().getUserService();
     const user = await service.getUserById(parsed.data.id, actor);
+    // Item 31 do segundo fator: só quem pode liberar recebe o campo; para os demais ele não existe.
+    const secondFactorResetAllowed = await getFactory().getSecondFactorService().resetAllowedFor(actor, user.id, user.role);
 
-    return res.json({ success: true, data: user });
+    return res.json({ success: true, data: secondFactorResetAllowed === undefined ? user : { ...user, secondFactorResetAllowed } });
   } catch (error) {
     return handleApiError(error, res);
   }

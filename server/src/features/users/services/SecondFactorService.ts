@@ -119,8 +119,8 @@ export class SecondFactorService {
     await this.checkPassword(actor, currentPassword);
     const target = await this.users.getUserById(targetUserId);
     if (!target) throw new NotFoundError('User not found');
-    const membership = (await this.users.getAuthState(targetUserId))?.membership ?? null;
-    if (!this.policy.canResetSecondFactor(actor, targetUserId, target.role, membership)) {
+    const { membership, allowed } = await this.resetRule(actor, targetUserId, target.role);
+    if (!allowed) {
       throw new ConflictError(
         'Esta conta só pode ser liberada pelo pedido com espera.',
         'SECOND_FACTOR_RESET_NEEDS_REQUEST',
@@ -138,6 +138,18 @@ export class SecondFactorService {
         via: 'ADMIN',
       });
     });
+  }
+
+  /** Item 31: a tela pergunta antes de mostrar a ação. `undefined` para quem não libera ninguém. */
+  public async resetAllowedFor(actor: UserContext | null, targetUserId: string, targetRole: string): Promise<boolean | undefined> {
+    if (!actor || !this.policy.canResetAnySecondFactor(actor)) return undefined;
+    return (await this.resetRule(actor, targetUserId, targetRole)).allowed;
+  }
+
+  /** A regra única de quem a Luminaris libera: a mesma para mostrar a ação e para fazê-la. */
+  private async resetRule(actor: UserContext, targetUserId: string, targetRole: string) {
+    const membership = (await this.users.getAuthState(targetUserId))?.membership ?? null;
+    return { membership, allowed: this.policy.canResetSecondFactor(actor, targetUserId, targetRole, membership) };
   }
 
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
