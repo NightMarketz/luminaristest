@@ -4,6 +4,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from './AuditService';
+import type { ReconcilePendingItem } from 'generated/prisma';
 import { retryOneReconcilePendingItem } from '../../../jobs/accountingSyncReconcile.job';
 import type {
   ListReconcilePendingQueryInput,
@@ -105,7 +106,7 @@ export class ReconcilePendingService {
           // the retry is visible, WITHOUT re-describing the failure (reasonCode/reasonDetail stay
           // as the bulk job last captured them) and WITHOUT an audit event (nothing changed for a
           // human to trail — Fork 4 only fires on a resolve).
-          await this.repo.bumpAttempts(scope, item.sourceType, item.sourceId);
+          await this.countAttempt(scope, item);
         }
       } catch (error) {
         // Isolated failure must NOT stop the rescan (mirrors every bulk pass' own invariant) —
@@ -118,10 +119,20 @@ export class ReconcilePendingService {
           sourceId: item.sourceId,
           error: error instanceof Error ? error.message : String(error),
         });
-        await this.repo.bumpAttempts(scope, item.sourceType, item.sourceId);
+        await this.countAttempt(scope, item);
       }
     }
 
     return { attempted: targets.length, resolved, stillPending: targets.length - resolved };
+  }
+
+  /**
+   * Uma tentativa conta uma vez: o serviço que classifica e grava a própria falha (CANCELLING) já somou a dele. O espaçamento do job de re-drive
+   * sai de `attempts`, então contar em dobro adiaria a próxima tentativa além do devido.
+   */
+  private async countAttempt(scope: AccountingScope, before: ReconcilePendingItem): Promise<void> {
+    const after = await this.repo.findById(scope, before.id);
+    if (after && after.attempts !== before.attempts) return;
+    await this.repo.bumpAttempts(scope, before.sourceType, before.sourceId);
   }
 }

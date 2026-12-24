@@ -23,6 +23,8 @@ export const STATUS_QUE_SOMAM: readonly ProfitDistributionStatus[] = ['PENDING_P
 export const STATUS_LANCADO: readonly ProfitDistributionStatus[] = ['POSTED', 'CANCELLING'];
 /** `sourceType` da pendência do cancelamento na bandeja de reconcile. */
 export const PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE = 'profit_distribution.cancel';
+/** CANCELLING PR-2 (2.11): `sourceType` da pendência do lançamento que a queda deixou por fazer ou por vincular. */
+export const PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE = 'profit_distribution.lancamento';
 
 /** Item 21 (L8) — DARF do IRRF sobre lucros e dividendos (P&R RFB itens 11 e 23 [D08]). */
 export const CODIGO_RECEITA_DIVIDENDOS = '1841';
