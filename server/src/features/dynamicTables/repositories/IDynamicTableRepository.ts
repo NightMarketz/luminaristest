@@ -48,6 +48,8 @@ export interface IDynamicTableRepository {
   // Data operations
   /** `id` só vem de serviço do servidor (nunca do corpo); repetido, a chave primária recusa. */
   createData(tableId: string, data: Record<string, unknown>, id?: string): Promise<IDynamicTableData>;
+  /** `createData` para muitas linhas da mesma tabela (tudo ou nada), com a mesma versão `CREATE` por linha. */
+  createManyData(tableId: string, items: Record<string, unknown>[]): Promise<void>;
   /** Linhas da tabela pelos ids, inclusive as excluídas (o id de uma excluída continua ocupado). */
   findDataByIdsWithDeleted(tableId: string, dataIds: string[]): Promise<IDynamicTableData[]>;
   findDataById(dataId: string): Promise<IDynamicTableData | null>;

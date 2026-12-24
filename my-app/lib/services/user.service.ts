@@ -1,6 +1,6 @@
 import { apiClient } from '../api/api-client';
 import { IUser } from '../../types/User';
-import type { RenewedSession } from '../api/renewedSession';
+import { trackSessionRenewal } from '../api/sessionExpired';
 import type {
   CreateUserInput,
   UpdatePreferencesInput,
@@ -45,18 +45,10 @@ export const UserService = {
    * Updates a user profile.
    */
   async updateProfile(userId: string, data: UpdateUserInput): Promise<IUser> {
-    const response = await apiClient.put<{ success: boolean; data?: IUser; id?: string }>(`/users/${userId}`, data);
+    const request = apiClient.put<{ success: boolean; data?: IUser; id?: string }>(`/users/${userId}`, data);
+    // Trocar a senha troca o cookie de sessão: enquanto não volta, um 401 em voo não é sessão vencida.
+    const response = await (data.password ? trackSessionRenewal(request) : request);
     return (response as { data?: IUser }).data || (response as unknown as IUser);
-  },
-
-  /**
-   * Updates the signed-in user's own profile. Changing one's own password ends every session of the account, so the
-   * server answers with a new one (`session`) for this device; null when nothing was renewed.
-   */
-  async updateOwnProfile(userId: string, data: UpdateUserInput): Promise<{ user: IUser; session: RenewedSession | null }> {
-    const response = await apiClient.put<{ success: boolean; data?: IUser; session?: RenewedSession }>(`/users/${userId}`, data);
-    const body = response as { data?: IUser; session?: RenewedSession };
-    return { user: body.data || (response as unknown as IUser), session: body.session ?? null };
   },
 
   /**

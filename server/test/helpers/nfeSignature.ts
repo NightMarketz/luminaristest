@@ -55,6 +55,8 @@ export interface TestCertOptions {
   notBefore?: string; // AAAA-MM-DD
   notAfter?: string;
   encoding?: OtherNameEncoding;
+  /** Extended Key Usage (OIDs), ex.: '1.3.6.1.5.5.7.3.2' = autenticação de cliente. Ausente = sem a extensão. */
+  eku?: string[];
   /** Emissor (DN em DER + chave que assina); ausente = autoassinado. */
   issuer?: { nameDer: Buffer; key: KeyObject };
 }
@@ -67,7 +69,7 @@ function testKey(): KeyObject {
 }
 
 export function makeTestCert(opts: TestCertOptions = {}, key: KeyObject = testKey()): string {
-  const { cnpj, cpf, responsavelCpf, notBefore = '2020-01-01', notAfter = '2049-12-31', encoding = 'octet', issuer } = opts;
+  const { cnpj, cpf, responsavelCpf, notBefore = '2020-01-01', notAfter = '2049-12-31', encoding = 'octet', eku, issuer } = opts;
   const spki = createPublicKey(key).export({ type: 'spki', format: 'der' });
   const otherName = (dotted: string, value: string) =>
     tlv(0xa0, Buffer.concat([oid(dotted), tlv(0xa0, tlv(ENCODING_TAG[encoding], Buffer.from(value, 'ascii')))]));
@@ -77,6 +79,7 @@ export function makeTestCert(opts: TestCertOptions = {}, key: KeyObject = testKe
   if (cpf) names.push(otherName('2.16.76.1.3.1', pessoa(cpf)));
   if (responsavelCpf) names.push(otherName('2.16.76.1.3.4', pessoa(responsavelCpf)));
   const extensions = names.length ? [seq(oid('2.5.29.17'), tlv(0x04, seq(...names)))] : [];
+  if (eku) extensions.push(seq(oid('2.5.29.37'), tlv(0x04, seq(...eku.map(oid)))));
   const tbs = seq(
     tlv(0xa0, tlv(0x02, Buffer.from([0x02]))), // v3
     tlv(0x02, Buffer.from([0x01, ...Array.from({ length: 7 }, (_, i) => i + 1)])),

@@ -3,7 +3,7 @@ import type { SefazServico } from './sefazConfig';
 /**
  * SefazTransporte — X10a EMENDA-4 AL-1 (`BE-INCR-NFCE-EMENDA-4-assinador-local-brief.md` §4.1; `ADR-INCR-DFE-EMISSAO-PARCEIRO`
  * §14 item 2): o que o `SefazNfeEmissor` precisa do transporte, extraído do `SefazSoapClient`. Duas implementações:
- * `SefazSoapClient` (mTLS a partir do servidor — hoje só o falso dos testes) e o `AssinadorLocalTransporte` (o mTLS sai
+ * `SefazSoapClient` (mTLS a partir do servidor, com o A1 da unidade — EN-7) e o `AssinadorLocalTransporte` (o mTLS sai
  * do caixa do cliente, com o certificado dele).
  */
 export interface SefazTransporte {

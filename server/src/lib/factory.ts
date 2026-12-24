@@ -116,6 +116,7 @@ import { LalurRepository } from '../features/accounting/paises/br/repositories/L
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
+import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapters/CertificadoA1DaUnidade';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
@@ -159,6 +160,10 @@ import { DocumentSearchService } from '../features/documents/services/DocumentSe
 import { UserService } from '../features/users/services/UserService';
 import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { SchemaValidator } from '../features/dynamicTables/services/SchemaValidator';
+import { createDocumentFormatRegistry } from '../features/dynamicTables/ports/DocumentFormatRegistry';
+import { BR_DOCUMENT_FORMATS } from '../features/dynamicTables/paises/br/models/documentFormats';
+import { configureProposalDataCheck } from '../features/dynamicTables/services/proposalDataCheck';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
@@ -946,6 +951,13 @@ export const LEGAL_PARAMETER_FORMATS: readonly LegalParameterFormatRegistration[
   ...DP_BR_LEGAL_PARAMETER_FORMATS,
 ];
 
+/**
+ * Validador das tabelas dinâmicas com os formatos de documento de cada país (ADR-PAIS-NA-BORDA §5, F4). País novo entra
+ * nesta lista; id repetido lança já no import, ou seja, na subida. Os scripts de dono usam a mesma instância.
+ */
+export const dynamicTableSchemaValidator = new SchemaValidator(createDocumentFormatRegistry([...BR_DOCUMENT_FORMATS]));
+configureProposalDataCheck(dynamicTableSchemaValidator);
+
 export class ApplicationFactory {
   private static instance: ApplicationFactory;
 
@@ -1386,6 +1398,7 @@ export class ApplicationFactory {
     const dynamicTableService = new DynamicTableService(
       this.repositories.dynamicTable,
       this.policies.dynamicTable,
+      dynamicTableSchemaValidator,
     );
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
@@ -1440,7 +1453,8 @@ export class ApplicationFactory {
     // não instancia repositório.
     const saleCreationService = new SaleCreationService(
       dynamicTableService,
-      (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
+      (tx) =>
+        new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable, dynamicTableSchemaValidator),
       dynamicTableWriteEffects,
       (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );
@@ -1813,7 +1827,15 @@ export class ApplicationFactory {
     );
     // X10a PR-8: o CSC da NFC-e (QR Code v2 quando a UF recusa a v3) entra no mesmo contexto do envio.
     const nfceCscService = new NfceCscService(this.repositories.nfceCsc, auditService, this.policies.accounting);
-    const dfeAssinaturaResolver = new DfeAssinaturaResolver(pscCredentialService, new PscAssinador(), nfceCscService);
+    // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
+    const fiscalCertificateService = new FiscalCertificateService(this.repositories.fiscalCertificate, auditService, this.policies.accounting, resolveUnitCnpjFromUnits);
+    // EMISSAO-NATIVA-A1 EN-5: o A1 é do país; o resolvedor (centro) só conhece a porta.
+    const dfeAssinaturaResolver = new DfeAssinaturaResolver(
+      pscCredentialService,
+      new PscAssinador(),
+      nfceCscService,
+      new CertificadoA1DaUnidade(fiscalCertificateService, resolveUnitCnpjFromUnits),
+    );
     // BE-INCR-DFE (nó X10b, PR-2): porta+adaptadores e montagem/envio da DPS (Fase B+C).
     const fiscalDocumentEmissionService = new FiscalDocumentEmissionService(
       this.repositories.fiscalDocument,
@@ -2586,13 +2608,7 @@ export class ApplicationFactory {
         auditService,
         this.policies.accounting,
       ),
-      // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
-      fiscalCertificate: new FiscalCertificateService(
-        this.repositories.fiscalCertificate,
-        auditService,
-        this.policies.accounting,
-        resolveUnitCnpjFromUnits,
-      ),
+      fiscalCertificate: fiscalCertificateService,
       // X10a PR-7 (EMENDA-PSC): cadastro de PSCs (PLATFORM_ADMIN) e credencial OAuth por unidade (const acima).
       pscProvider: new PscProviderService(this.repositories.pscProvider, auditService, new PscProviderPolicy()),
       pscCredential: pscCredentialService,

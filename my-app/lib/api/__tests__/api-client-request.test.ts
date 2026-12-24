@@ -4,9 +4,8 @@ import { notify } from '../../notifications/notify';
 
 /**
  * apiClient.request — R2b (20/10): a rejeição não-2xx sempre leva `status`, corpo não-JSON não ganha `error`
- * sintético, `silent` cala o toast e `token` substitui o cookie.
+ * sintético, `silent` cala o toast e a sessão vai no cookie, sem `Authorization`.
  */
-vi.mock('cookies-next', () => ({ getCookie: () => 'cookie-tok' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
 
 function res(status: number, text: string): Response {
@@ -60,15 +59,14 @@ describe('apiClient.request', () => {
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
-  it('silent e token não vão para o fetch; token substitui o cookie no Bearer', async () => {
+  it('silent e cookie não vão para o fetch no navegador; sem Authorization', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(res(200, '{}'));
-    await apiClient.get('/x', { silent: true, token: 'ssr-tok' });
-    const init = vi.mocked(globalThis.fetch).mock.calls[0][1] as RequestInit & { silent?: unknown; token?: unknown };
+    await apiClient.get('/x', { silent: true, cookie: 'lumi_session=x' });
+    const init = vi.mocked(globalThis.fetch).mock.calls[0][1] as RequestInit & { silent?: unknown; cookie?: unknown };
     expect(init.silent).toBeUndefined();
-    expect(init.token).toBeUndefined();
-    expect(lastHeaders().Authorization).toBe('Bearer ssr-tok');
-    await apiClient.get('/x');
-    expect(lastHeaders().Authorization).toBe('Bearer cookie-tok');
+    expect(init.cookie).toBeUndefined();
+    expect(lastHeaders().cookie).toBeUndefined();
+    expect(lastHeaders().Authorization).toBeUndefined();
     expect(lastHeaders()['x-user-timezone']).toBeTruthy();
   });
 

@@ -153,6 +153,36 @@ export async function createDataVersioned(db: Db, tableId: string, data: Record<
   return row;
 }
 
+/** Linhas por `INSERT`: teto de memória e de parâmetros por comando, não de quantas linhas podem nascer. */
+const CREATE_BATCH_SIZE = 500;
+
+/**
+ * `createDataVersioned` para muitas linhas novas da mesma tabela: mesma linha e mesma versão, com poucos comandos.
+ * O id é sempre gerado aqui, então a versão é 1 sem precisar ler; `@@unique([dataId, version])` segue de guarda.
+ */
+export async function createManyDataVersioned(db: Db, tableId: string, items: Record<string, unknown>[], ctx: VersionWriteContext): Promise<void> {
+  if (items.length === 0) return;
+  const schemaVersion = await currentSchemaVersion(db, tableId);
+  for (let i = 0; i < items.length; i += CREATE_BATCH_SIZE) {
+    const rows = await db.dynamicTableData.createManyAndReturn({
+      data: items.slice(i, i + CREATE_BATCH_SIZE).map((data) => ({ dynamicTableId: tableId, data: asJson(data) })),
+      select: { id: true, data: true },
+    });
+    await db.dynamicTableRowVersion.createMany({
+      data: rows.map((row) => ({
+        dynamicTableId: tableId,
+        dataId: row.id,
+        version: 1,
+        op: 'CREATE' satisfies RowVersionOp,
+        data: asJson(row.data),
+        schemaVersion,
+        actorUserId: ctx.actorUserId,
+        origin: ctx.origin,
+      })),
+    });
+  }
+}
+
 /** Item 2: `UPDATE` (ou `RESTORE`, item 14), com BASELINE antes se a linha é anterior ao ledger. */
 export async function updateDataVersioned(db: Db, dataId: string, data: Record<string, unknown>, ctx: VersionWriteContext) {
   const before = await db.dynamicTableData.findUnique({ where: { id: dataId }, select: { id: true, dynamicTableId: true, data: true } });

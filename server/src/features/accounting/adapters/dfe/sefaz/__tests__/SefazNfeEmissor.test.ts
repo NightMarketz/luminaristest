@@ -8,6 +8,7 @@ import { AssinaturaRemotaError, SefazNfeEmissor, releituraNfe } from '../SefazNf
 import { hashQrCodeV2 } from '../nfceQrCode';
 import { inputNfce, nfceNumerada } from '../../../../models/__tests__/nfeMontagem.fixture';
 import { montarNfe, numerarNfe } from '../../../../models/nfeMontagem';
+import type { CredencialPublica } from '../../../../ports/AssinadorRemotoPort';
 import type { DfeCallContext } from '../../../../ports/DfeEmissorPort';
 import { serializeNfe } from '../../../../../../lib/nfeXml';
 import { assinarEnveloped } from '../../../../../../lib/dfeXmlSign';
@@ -38,11 +39,12 @@ describe('SefazNfeEmissor', () => {
     const certPem = makeTestCert({ cnpj }, key);
     psc = new FakePscServer({ key, certPem, titularCnpj: cnpj });
     const baseUrl = await psc.start();
+    const credencial: CredencialPublica = { titularCnpj: cnpj, certificadoPem: certPem, escopo: ['NFE', 'NFCE'] };
     ctx = {
       ambiente: 'homologacao',
       assinatura: {
-        assinador: new PscAssinador(2_000),
-        credencial: { pscProviderId: 'p', baseUrl, accessToken: psc.emitirToken(), titularCnpj: cnpj, certificadoPem: certPem, escopo: ['NFE', 'NFCE'] },
+        assinador: new PscAssinador(2_000).paraCredencial({ pscProviderId: 'p', baseUrl, accessToken: psc.emitirToken(), ...credencial }),
+        credencial,
       },
     };
     const soap = new SefazSoapClient({ transporte: { pfx: pki.clientPfx, passphrase: pki.passphrase, ca: pki.caPem }, responseTimeoutMs: 2_000 });

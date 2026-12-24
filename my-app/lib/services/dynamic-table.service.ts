@@ -19,8 +19,8 @@ export const DynamicTableService = {
    * and the raw cookie header is forwarded; no toast (there is no window). Rejects with apiClient's
    * `{ ...body, status }` — or the native error when no response arrived.
    */
-  async getTablesSsr(auth: { token: string; cookie: string }): Promise<Partial<TableListResponse>> {
-    return apiClient.get('/dynamic-tables', { token: auth.token, headers: { Cookie: auth.cookie }, silent: true });
+  async getTablesSsr(auth: { cookie: string }): Promise<Partial<TableListResponse>> {
+    return apiClient.get('/dynamic-tables', { cookie: auth.cookie, silent: true });
   },
   async getTableById(tableId: string): Promise<TableMeta> {
     return apiClient.get(`/dynamic-tables/${tableId}`);

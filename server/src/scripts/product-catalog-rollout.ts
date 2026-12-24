@@ -7,7 +7,7 @@
  * Erro numa conta entra em `failures` e as outras seguem; com alguma falha, o processo sai 1.
  */
 import prisma from '../lib/prisma';
-import { getFactory } from '../lib/factory';
+import { dynamicTableSchemaValidator, getFactory } from '../lib/factory';
 import { DynamicTableRepository } from '../features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '../features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
@@ -24,7 +24,7 @@ export interface ProductCatalogRolloutReport {
 export async function runProductCatalogRollout(effects?: IDynamicTableWriteEffects): Promise<ProductCatalogRolloutReport> {
   const repo = new DynamicTableRepository();
   const policy = new DynamicTablePolicy();
-  const presets = new PresetSyncService(new DynamicTableService(repo, policy), repo, policy);
+  const presets = new PresetSyncService(new DynamicTableService(repo, policy, dynamicTableSchemaValidator), repo, policy);
   const rollout = new ProductCatalogRolloutService(presets, repo, effects ?? getFactory().getDynamicTableWriteEffects());
 
   const installed = await prisma.dynamicTable.findMany({
