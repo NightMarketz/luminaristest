@@ -7,11 +7,17 @@ import type {
   CadastroImportDuplicate, CadastroImportFormat, CadastroImportJob, CadastroImportKind, CadastroImportMode,
   CadastroImportNotice, CadastroImportRow, CadastroImportRowStatus,
 } from '../../../../lib/services/cadastroImport.types';
-import { useTableData, type IDynamicTable } from '../shared/dynamic-tables.client';
+import { useTableData } from '../shared/dynamic-tables.client';
 
 export const TEMPLATE_NAMES: Record<CadastroImportKind, string> = {
   IMPORT_CUSTOMERS: 'clientes', IMPORT_PRODUCTS: 'produtos', IMPORT_SERVICES: 'servicos',
 };
+
+interface TableRef {
+  id: string;
+  name?: string;
+  internalName?: string | null;
+}
 
 export interface ImportError {
   status?: number;
@@ -62,8 +68,9 @@ function useUnitsSource() {
       .then(() => DynamicTableService.getTables())
       .then(
         (res) => {
-          const list: IDynamicTable[] = Array.isArray(res?.data) ? (res.data as IDynamicTable[]) : [];
-          const table = list.find((t) => t.internalName === 'units') ?? list.find((t) => /^(unidades|units)$/i.test(t.name));
+          const list: TableRef[] = Array.isArray(res?.data) ? res.data : [];
+          const table = list.find((t) => t.internalName === 'units')
+            ?? list.find((t) => /^(unidades|units)$/i.test(t.name ?? ''));
           if (isCurrent()) setFound({ id: table?.id ?? '', error: null });
         },
         (raw: unknown) => {
