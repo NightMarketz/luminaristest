@@ -61,12 +61,18 @@ export class EmailDeliveryService {
     this.resetDailyCap = options.resetDailyCap ?? 30;
   }
 
-  /** Grava a mensagem com o corpo pronto; quem envia é o `dispatchDue`. Chave repetida não grava nada. */
+  /**
+   * Grava a mensagem com o corpo pronto; quem envia é o `dispatchDue`. Chave repetida não grava nada.
+   * O link de senha não entra aqui: o corpo ficaria legível no banco até o envio.
+   */
   public async enqueue(
     scope: EmailScope,
     request: SendEmailRequest,
     tx?: Prisma.TransactionClient,
   ): Promise<SendEmailResult> {
+    if (request.purpose === 'PASSWORD_RESET') {
+      throw new Error('Link de senha não pode ser gravado: use reserveTransient e sendNow.');
+    }
     const { data, parsed } = this.accept(scope, request);
     const body = JSON.stringify(renderEmail(parsed.templateKey, parsed.locale, parsed.vars));
     return this.insert({ ...data, transient: false, body }, tx);

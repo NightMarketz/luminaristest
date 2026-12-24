@@ -136,6 +136,17 @@ describe('enqueue (item 5)', () => {
   });
 });
 
+describe('link de senha nunca entra na fila gravada (escolha 2)', () => {
+  it('enqueue com PASSWORD_RESET: erro de programação sem o link, e nenhuma linha', async () => {
+    const link = 'https://app.example/trocar-senha#segredo';
+    const request = notice({ purpose: 'PASSWORD_RESET', templateKey: 'password-reset', vars: { link } });
+    const error = await port().enqueue(SCOPE, request).then(() => null, (e: Error) => e);
+
+    expect(error?.message).toBe('Link de senha não pode ser gravado: use reserveTransient e sendNow.');
+    expect(await prisma.emailMessage.count()).toBe(0);
+  });
+});
+
 describe('assumir o envio (item 7)', () => {
   const repo = new EmailMessageRepository();
   const NOW = new Date('2026-12-23T12:00:00.000Z');
