@@ -96,6 +96,8 @@ export interface SecondFactorStatus {
   recoveryPhraseCreatedAt: string | null;
   setupPending: boolean;
   phoneLast4: string | null;
+  /** Pedido de liberação aberto e ainda não vencido (item 51). Sem nomes da equipe. */
+  resetRequest: { requestedAt: string; availableAt: string } | null;
 }
 
 /** O que o passo 2 do login entrega à rota para ela assinar a sessão. */

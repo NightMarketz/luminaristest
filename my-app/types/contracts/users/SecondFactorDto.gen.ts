@@ -114,4 +114,8 @@ enabledAt: (string | null)
 recoveryPhraseCreatedAt: (string | null)
 setupPending: boolean
 phoneLast4: (string | null)
+resetRequest: ({
+requestedAt: string
+availableAt: string
+} | null)
 }

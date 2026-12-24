@@ -432,12 +432,15 @@ export class SecondFactorService {
     const enabled = Boolean(row?.enabledAt);
     const pending = row ? await this.hasFreshPhrase(row) : false;
     const contact = actor.actorKind === 'OWNER' ? await this.recoveryContact.read(actor.userId) : null;
+    const reset = await this.repo.findOpenReset(actor.userId);
+    const open = reset && reset.expiresAt > new Date() ? reset : null;
     return {
       enabled,
       enabledAt: row?.enabledAt?.toISOString() ?? null,
       recoveryPhraseCreatedAt: row?.recoveryCreatedAt?.toISOString() ?? null,
       setupPending: !enabled && pending,
       phoneLast4: contact ? contact.phone.slice(-4) : null,
+      resetRequest: open && { requestedAt: open.createdAt.toISOString(), availableAt: open.availableAt.toISOString() },
     };
   }
 

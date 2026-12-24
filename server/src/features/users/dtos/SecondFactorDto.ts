@@ -63,5 +63,6 @@ export const SecondFactorStatusSchema = z
     recoveryPhraseCreatedAt: z.string().nullable(),
     setupPending: z.boolean(),
     phoneLast4: z.string().length(4).nullable(),
+    resetRequest: z.object({ requestedAt: z.string(), availableAt: z.string() }).strict().nullable(),
   })
   .strict();

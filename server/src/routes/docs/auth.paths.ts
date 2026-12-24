@@ -143,7 +143,7 @@
  *       tags: [Auth]
  *       security: [{ bearerAuth: [] }]
  *       responses:
- *         '200': { description: 'enabled, enabledAt, recoveryPhraseCreatedAt, setupPending, phoneLast4' }
+ *         '200': { description: 'enabled, enabledAt, recoveryPhraseCreatedAt, setupPending, phoneLast4, resetRequest ({ requestedAt, availableAt } ou null)' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *
  *   /api/auth/second-factor/setup:

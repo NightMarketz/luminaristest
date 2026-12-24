@@ -421,6 +421,29 @@
               "type": "null"
             }
           ]
+        },
+        "resetRequest": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "requestedAt": {
+                  "type": "string"
+                },
+                "availableAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestedAt",
+                "availableAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -428,7 +451,8 @@
         "enabledAt",
         "recoveryPhraseCreatedAt",
         "setupPending",
-        "phoneLast4"
+        "phoneLast4",
+        "resetRequest"
       ],
       "additionalProperties": false
     }
