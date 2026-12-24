@@ -1,7 +1,9 @@
 # FE-INCR-PAIS-NA-BORDA-F9 — a tela separa o que é do Brasil
 
-- **Data:** 24/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F9** (nova; o ADR deixou o front fora das fatias, §5 e §9) · **Prazo:** fork F-PBF9-1.
-- **Autorização:** dono, chat, 24/12/2026: *"Sim, planeja a tela"*. Autorizou o **BRIEF**. **Código:** sem `executa`.
+- **Data:** 24/12/2026 · **Nó:** [[PAIS-NA-BORDA]], fatia **F9** (nova; o ADR deixou o front fora das fatias, §5 e §9) · **Prazo:** de 04/01 a
+  22/01/2027 (F-PBF9-1 a).
+- **Autorização:** dono, chat, 24/12/2026: *"Sim, planeja a tela"*. Autorizou o **BRIEF**. Forks ratificados no mesmo dia: *"Ratificar as três"* (§7).
+  **Código:** sem `executa`.
 - **Base medida:** `origin/main` `fb7a206f8`. Graus: **V** verificado · **I** inferido. O desenho foi **ensaiado no código** e desfeito (§1, itens 6 a 9).
 
 ```
@@ -18,7 +20,7 @@ COMO FICA:      antes:  tela geral ──► peça do Brasil (32 ligações dire
                 depois: tela geral ──► tomada vazia ◄── peças do Brasil
 CUSTO E RISCO:  8 PRs, 8 revisões. O risco é uma aba, um botão ou um texto sumir: cada PR compara as 28 abas
                 antes e depois.
-VOCÊ DECIDE:    1. quando fazer? → de 04/01 a 22/01/2027, depois que o servidor terminar.
+VOCÊ DECIDIU:   1. quando fazer? → de 04/01 a 22/01/2027, depois que o servidor terminar.
                 2. a regra "centro não conhece país" passa a valer também na tela? → sim, com trava no CI.
                 3. campos do Brasil dentro de tela geral (CRC, NCM, CPF do sócio) entram agora? → sim.
 ```
@@ -152,7 +154,7 @@ interface AccountingCountryUi {
 | 1 | F9-1 | nenhum número muda de formato; diff só de import e de lugar | depois do merge |
 | 2 | F9-2 | 28 abas com o Brasil, 25 sem; plantio da `U12` | depois do merge |
 | 3 | F9-3 | 0 ligação do centro; CPF, CNPJ e CEP mascaram e validam como hoje | depois do merge |
-| 4 | F9-4, F9-5, F9-6 | `git diff -M` só com renome e import; proteção do `classe-risco` de pé | um por sessão |
+| 4 | F9-4, F9-5, F9-6 | `git diff -M` só com renome, import e caminho citado em texto; proteção do `classe-risco` de pé | um por sessão |
 | 5 | F9-7 | soma das chaves e telas sem chave crua | depois do merge |
 | 6 | F9-8 | telas gerais iguais com o Brasil; sem sigla sem ele | fecha a fatia |
 
@@ -164,15 +166,18 @@ interface AccountingCountryUi {
 - **Retenção com a lista no país**, e não a tela inteira (ADR R1).
 - Nomes da borda ficam em português onde já estão (F-PBA-2 a).
 
-## 7. Forks — RATIFICAÇÃO PENDENTE
+## 7. Forks — RATIFICADOS em 24/12/2026 (todos em (a))
 
-- **F-PBF9-1 — prazo.** (a) **recomendado:** de 04/01 a 22/01/2027. A pasta dos contratos só fica pronta no fim da F5 (M6, 28/12), e a fila até 31/12 não tem
+Dono, chat, 24/12/2026: *"Ratificar as três"*, em resposta à pergunta "Ratifica as três recomendações do plano da tela?". Vale o caminho **(a)** em todos; os
+outros ficam como registro. Ratificar não é `executa`.
+
+- **F-PBF9-1 — prazo.** (a) **ratificado:** de 04/01 a 22/01/2027. A pasta dos contratos só fica pronta no fim da F5 (M6, 28/12), e a fila até 31/12 não tem
   folga. (b) Até 31/12, junto com o resto: 8 PRs a mais nos mesmos dias, disputando as 10 vagas com a F5 e a F6. (c) Só quando houver cliente fora do Brasil:
-  a mistura cresce até lá. *A frase "planejar agora e executar em janeiro" estava na minha recomendação; o "sim" foi ao plano, então a data volta aqui.*
-- **F-PBF9-2 — a regra do ADR passa a valer na tela, e o país liga no `_app`.** (a) **recomendado:** R1 a R3 valem no `my-app`, com a `U12` no CI e a ligação em
+  a mistura cresce até lá.
+- **F-PBF9-2 — a regra do ADR passa a valer na tela, e o país liga no `_app`.** (a) **ratificado:** R1 a R3 valem no `my-app`, com a `U12` no CI e a ligação em
   `pages/_app.tsx`, um lugar só. (b) Ligar em cada página (`accounting`, `dashboard`, entrevista): menos código no início, mas página nova pode esquecer.
   (c) Só mudar de pasta, sem trava: mais barato, e a mistura volta.
-- **F-PBF9-3 — campos do Brasil em tela geral.** (a) **recomendado:** entram, no PR-F9-8. Sem eles a contabilidade "sem país" ainda pede CRC e NCM. (b) Ficam
+- **F-PBF9-3 — campos do Brasil em tela geral.** (a) **ratificado:** entram, no PR-F9-8. Sem eles a contabilidade "sem país" ainda pede CRC e NCM. (b) Ficam
   na caixa: a fatia fecha com 7 PRs, e a trava não vê o que falta, porque campo solto não é import.
 
 ## 8. Pendente de validação externa e insumos ausentes
