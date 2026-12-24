@@ -179,7 +179,7 @@
  *         required: true
  *         content:
  *           application/json:
- *             schema: { type: object, description: 'code (6 dígitos) ou recoveryPhrase, um só', properties: { code: { type: string }, recoveryPhrase: { type: string } } }
+ *             schema: { type: object, description: 'code (6 dígitos) ou recoveryPhrase, um só; rememberDevice só com code', properties: { code: { type: string }, recoveryPhrase: { type: string }, rememberDevice: { type: boolean } } }
  *       responses:
  *         '200': { description: 'user (e secondFactorOffByRecovery: true com a frase); grava o cookie de sessão' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -301,6 +301,35 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '409': { description: Estado não permite a operação }
  *         '503': { description: second_factor_key_missing }
+ *
+ *   /api/auth/second-factor/devices:
+ *     get:
+ *       summary: Aparelhos lembrados da própria conta
+ *       tags: [Auth]
+ *       security: [{ bearerAuth: [] }]
+ *       responses:
+ *         '200': { description: 'lista de { id, label, createdAt, expiresAt, current }' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *
+ *   /api/auth/second-factor/devices/{id}/revoke:
+ *     post:
+ *       summary: Revoga um aparelho lembrado da própria conta (o atual também perde o cookie lumi_td)
+ *       tags: [Auth]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters: [{ in: path, name: id, required: true, schema: { type: string } }]
+ *       responses:
+ *         '200': { description: Revogado }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: Não é um aparelho vivo desta conta }
+ *
+ *   /api/auth/second-factor/devices/revoke-all:
+ *     post:
+ *       summary: Revoga todos os aparelhos lembrados da própria conta
+ *       tags: [Auth]
+ *       security: [{ bearerAuth: [] }]
+ *       responses:
+ *         '200': { description: Revogados; apaga o cookie lumi_td }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *
  *   /api/auth/recovery-phone:
  *     post:

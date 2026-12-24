@@ -17,6 +17,7 @@ secondFactorOffByRecovery?: true
 export interface LoginSecondFactorInput {
 code?: string
 recoveryPhrase?: string
+rememberDevice?: boolean
 }
 export interface RecoveryPhoneFirstInput {
 phone: string
@@ -134,6 +135,13 @@ requestedAt: string
 availableAt: string
 } | null)
 }
+export type TrustedDeviceListResponseInput = {
+id: string
+label: string
+createdAt: string
+expiresAt: string
+current: boolean
+}[]
 export interface UserDetailResponseInput {
 id: string
 name: string
