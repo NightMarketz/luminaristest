@@ -10,7 +10,8 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
+import { AUDIT_EVENT_CATALOG, getFactory } from '@/lib/factory';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const app = makeApp();
 const BASE = '/api/accounting/ibs-cbs-assessments';
@@ -136,6 +137,22 @@ describe('IBS-CBS-2027 PR-2 — apuração mensal de IBS/CBS', () => {
     const g = await list(dono);
     expect(g.status).toBe(200);
     expect(g.body.data).toHaveLength(4);
+  });
+
+  it('confirmação pela rotina: o saldo mudou desde a prévia ⇒ 409 e nada gravado; igual ⇒ confirma', async () => {
+    const dono = await novoDono('REAL');
+    await documento(dono, '2027-02-03', 10_00n, 87_00n);
+    const svc = getFactory().getIbsCbsAssessmentService();
+    const scope: AccountingScope = { ownerUserId: dono.id, actorUserId: 'PLATFORM', unitId: dono.unitId, ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };
+    const pedido = { unitId: dono.unitId, anoCalendario: 2027, mes: 2, tributo: 'IBS' as const };
+    const gravadas = () => prisma.consumptionTaxAssessment.count({ where: { userId: dono.id } });
+
+    // Entra um documento entre a prévia e a confirmação: o saldo esperado (10,00) já não é o do mês (30,00).
+    await documento(dono, '2027-02-04', 20_00n, 87_00n);
+    await expect(svc.confirmarPeloSistema(scope, pedido, '1000')).rejects.toMatchObject({ statusCode: 409, errorCode: 'IBS_CBS_ASSESSMENT_STALE' });
+    expect(await gravadas()).toBe(0);
+    await svc.confirmarPeloSistema(scope, pedido, '3000');
+    expect(await gravadas()).toBe(1);
   });
 
   it('item 9: mês NOVO atrás de um posterior confirmado ⇒ 409 de ordem', async () => {
