@@ -9,6 +9,7 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
+import { Role } from '@/features/users/models/User.model';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, seedDashboardLayout, makeApp, authHeader } from '@test/helpers';
 
 const app = makeApp();
@@ -55,10 +56,10 @@ describe('§3.4 #16 — "Lembrar-me 30 dias" × JWT de 24 h sem lembrar', () => 
 
 describe('§3.4 #17 — /register e POST /users sem rate limit específico', () => {
   // Corpo inválido (400) para não pagar bcrypt nem depender de unicidade: o limiter conta a tentativa.
-  async function burst(path: string, n = 15): Promise<number[]> {
+  async function burst(path: string, headers: Record<string, string> = {}, n = 15): Promise<number[]> {
     const statuses: number[] = [];
     for (let i = 0; i < n; i += 1) {
-      statuses.push((await request(app).post(path).send({})).status);
+      statuses.push((await request(app).post(path).set(headers).send({})).status);
     }
     return statuses;
   }
@@ -68,7 +69,8 @@ describe('§3.4 #17 — /register e POST /users sem rate limit específico', () 
   });
 
   it('POST /api/users em rajada responde 429', async () => {
-    expect(await burst('/api/users')).toContain(429);
+    const admin = await seedUser({ username: 'chefe', role: Role.ADMIN });
+    expect(await burst('/api/users', authHeader({ id: admin.id, username: admin.username, role: Role.ADMIN }))).toContain(429);
   });
 });
 

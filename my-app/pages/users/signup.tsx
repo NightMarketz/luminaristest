@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import withAuth from '../../lib/hoc/withAuth';
@@ -8,7 +8,7 @@ import { useTranslation } from 'next-i18next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
 import { AuthService } from '../../lib/services/auth.service';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
-import { FiUser, FiMail, FiLock, FiAlertCircle, FiArrowRight } from 'react-icons/fi';
+import { FiUser, FiMail, FiLock, FiPhone, FiAlertCircle, FiArrowRight } from 'react-icons/fi';
 
 export const getServerSideProps: GetServerSideProps = async ({ locale }) => ({
   props: {
@@ -24,27 +24,37 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
     username: '',
     email: '',
     password: '',
+    recoveryPhone: '',
   });
   const [error, setError] = useState<string | null>(null);
+  const [phoneInvalid, setPhoneInvalid] = useState(false);
+  const sending = useRef(false);
   const [queryLoading, setQueryLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData(prevState => ({ ...prevState, [name]: value }));
     setError(null);
+    setPhoneInvalid(false);
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
     setError(null);
+    setPhoneInvalid(false);
     setQueryLoading(true);
 
     try {
       await AuthService.signup(formData);
       router.push('/users/login?created=true');
     } catch (err: unknown) {
-      setError(resolveErrorMessage(err, t));
+      const refused = (err as { error?: { fieldErrors?: Record<string, unknown> } }).error?.fieldErrors?.recoveryPhone;
+      if (refused) setPhoneInvalid(true);
+      else setError(resolveErrorMessage(err, t));
     } finally {
+      sending.current = false;
       setQueryLoading(false);
     }
   };
@@ -158,6 +168,39 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
             <p className="mt-1.5 text-[11px] text-slate-500 leading-tight">
               {t('passwordMin6CharsPlaceholder')}
             </p>
+          </div>
+
+          <div className="group">
+            <label htmlFor="recoveryPhone" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1.5 group-focus-within:text-blue-600 transition-colors">
+              {t('recoveryPhone.label')}
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-6 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
+                <FiPhone size={20} />
+              </div>
+              <input
+                id="recoveryPhone"
+                name="recoveryPhone"
+                type="tel"
+                autoComplete="tel-national"
+                required
+                data-own-style
+                aria-invalid={phoneInvalid}
+                aria-describedby={phoneInvalid ? 'recoveryPhone-hint recoveryPhone-error' : 'recoveryPhone-hint'}
+                className="block w-full pl-16 pr-4 py-3 bg-white dark:bg-neutral-900 border border-slate-200 dark:border-neutral-800 text-slate-900 dark:text-white rounded-2xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all placeholder:text-slate-400"
+                placeholder={t('recoveryPhone.placeholder')}
+                value={formData.recoveryPhone}
+                onChange={handleChange}
+              />
+            </div>
+            <p id="recoveryPhone-hint" className="mt-1.5 text-[11px] text-slate-500 leading-tight">
+              {t('recoveryPhone.hint')}
+            </p>
+            {phoneInvalid && (
+              <p id="recoveryPhone-error" role="alert" className="mt-1.5 text-sm text-rose-600 dark:text-rose-400">
+                {t('recoveryPhone.invalid')}
+              </p>
+            )}
           </div>
         </div>
 

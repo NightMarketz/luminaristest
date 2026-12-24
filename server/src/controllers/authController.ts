@@ -12,21 +12,35 @@ import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
 import { AppError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
-import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
+import { LoginSchema, RegisterSchema } from '@/features/users/dtos/UserDto';
 
 /**
  * POST /api/auth/register — public signup.
- * Validates with the same DTO as POST /api/users and delegates to UserService.createUser, so both
- * signup paths share one set of rules (uniqueness → 409, password hashing, role downgrade).
- * Response contract: { success, data: { user, token } }.
+ * The DTO is the one of POST /api/users plus the recovery phone, and the account goes through
+ * UserService.createUser, so both signup paths share one set of rules (uniqueness → 409, password
+ * hashing, role downgrade). Response contract: { success, data: { user, token } }.
+ *
+ * O telefone é validado antes de a conta existir e gravado depois (BE-INCR-RECUPERAR-SENHA, item 32). Se a
+ * gravação falhar, a conta fica sem ele e a tela o pede no login seguinte (item 34): responder erro faria a
+ * pessoa repetir o cadastro e levar 409.
  */
 export const register = async (req: Request, res: Response) => {
   try {
-    const parsed = CreateUserSchema.safeParse(req.body);
+    const parsed = RegisterSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
 
+    const { recoveryPhone, ...account } = parsed.data;
     const service = getFactory().getUserService();
-    const user = await service.createUser(parsed.data, null);
+    const user = await service.createUser(account, null);
+    try {
+      await getFactory().getRecoveryContactService().set(user.id, recoveryPhone);
+    } catch (error) {
+      // Só o nome do erro: a mensagem do banco pode trazer o número.
+      logger.warn('[register] conta criada sem telefone de recuperação', {
+        userId: user.id,
+        reason: error instanceof Error ? error.name : 'unknown',
+      });
+    }
     const tokenVersion = (await service.getTokenVersion(user.id)) ?? 0;
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion });
 

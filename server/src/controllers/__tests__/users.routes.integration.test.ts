@@ -13,6 +13,7 @@
  * Run via `npm run test:integration`.
  */
 import request from 'supertest';
+import prisma from '@/lib/prisma';
 import { Role } from '@/features/users/models/User.model';
 import { makeApp, pushTestSchema, resetDb, disconnectDb, seedUser, authHeader } from '@test/helpers';
 
@@ -111,9 +112,34 @@ describe('GET /api/users/:id', () => {
   });
 });
 
-describe('POST /api/users (public signup)', () => {
-  it('201s on valid input and does not return the password', async () => {
+describe('POST /api/users (só ADMIN; o cadastro público é POST /api/auth/register)', () => {
+  const admin = async () => {
+    const u = await seedUser({ username: 'chefe', role: Role.ADMIN });
+    return authHeader({ id: u.id, username: u.username, role: Role.ADMIN });
+  };
+
+  it('sem sessão é 401 e nenhuma conta nasce: o telefone de recuperação não tem atalho', async () => {
     const res = await request(app).post('/api/users').send({
+      username: 'atalho',
+      email: 'atalho@test.co',
+      password: 'Passw0rd',
+    });
+    expect(res.status).toBe(401);
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  it('403 para quem tem sessão e não é ADMIN', async () => {
+    const u = await seedUser({ username: 'comum', role: Role.USER });
+    const res = await request(app)
+      .post('/api/users')
+      .set(authHeader({ id: u.id, username: u.username, role: Role.USER }))
+      .send({ username: 'outra', email: 'outra@test.co', password: 'Passw0rd' });
+    expect(res.status).toBe(403);
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('201s on valid input and does not return the password', async () => {
+    const res = await request(app).post('/api/users').set(await admin()).send({
       username: 'alice',
       email: 'alice@test.co',
       password: 'Passw0rd',
@@ -125,7 +151,7 @@ describe('POST /api/users (public signup)', () => {
   });
 
   it('400s when the DTO rejects the body (weak password)', async () => {
-    const res = await request(app).post('/api/users').send({
+    const res = await request(app).post('/api/users').set(await admin()).send({
       username: 'weakpw',
       email: 'weak@test.co',
       password: '123', // fails min length + complexity regex
@@ -136,7 +162,7 @@ describe('POST /api/users (public signup)', () => {
 
   it('409s on a duplicate username', async () => {
     await seedUser({ username: 'dupe', email: 'first@test.co' });
-    const res = await request(app).post('/api/users').send({
+    const res = await request(app).post('/api/users').set(await admin()).send({
       username: 'dupe',
       email: 'second@test.co',
       password: 'Passw0rd',

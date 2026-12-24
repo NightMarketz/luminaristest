@@ -19,11 +19,11 @@ hash), `role` (`USER` | `ADMIN`), `locale`, `currency`, `createdAt`, `updatedAt`
 touches Prisma. The two authorization layers have **distinct jobs** (no overlap):
 
 1. **`middleware/auth.ts`** — **authentication only, fail-closed**: every `/api` route requires a
-   valid JWT except a small public allowlist (`POST /api/users` signup, `/api/auth/login|register`,
+   valid JWT except a small public allowlist (`/api/auth/login|register`, the password reset pair,
    `/api/docs`). It injects the `x-user-*` context headers and makes **no** per-record decisions.
 2. **`policies/UserPolicy.ts`** — **the authorization authority** (fine, per-action). The service
    calls it before every action:
-   - `canCreate` — public signup (anonymous) or admin.
+   - `canCreate` — public signup (anonymous, reachable only through `POST /api/auth/register`) or admin.
    - `canListAll` — **admin-only**.
    - `canView` / `canUpdate` — **owner-or-admin**.
    - `canChangeRole` — **admin-only**.
@@ -42,7 +42,7 @@ touches Prisma. The two authorization layers have **distinct jobs** (no overlap)
 
 | Method | Path | Who | Action |
 |---|---|---|---|
-| POST | `/` | Public | Sign up. Non-admin (or anonymous) callers cannot self-assign `ADMIN`. Rate-limited (10/min per IP, same as `POST /api/auth/register`). |
+| POST | `/` | Admin | Create an account. Public signup is `POST /api/auth/register`, which requires the recovery phone. Rate-limited (10/min per IP). |
 | GET | `/` | Admin | Paginated list. Query `page`/`limit` (`limit` capped at 100). |
 | GET | `/:id` | Admin | Get one user (full `SafeUserProfile`). |
 | PUT | `/:id` | Self or Admin | Update. Only admins may change `role`. |
