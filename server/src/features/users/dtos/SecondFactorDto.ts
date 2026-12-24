@@ -80,6 +80,9 @@ export const SecondFactorSetupResponseSchema = z
   .strict();
 export const SecondFactorConfirmResponseSchema = z.object({ enabledAt: z.string() }).strict();
 export const RecoveryPhraseChangeResponseSchema = z.object(phraseOnce).strict();
+export const TrustedDeviceListResponseSchema = z.array(
+  z.object({ id: z.string(), label: z.string(), createdAt: z.string(), expiresAt: z.string(), current: z.boolean() }).strict(),
+);
 export const SecondFactorStatusSchema = z
   .object({
     enabled: z.boolean(),

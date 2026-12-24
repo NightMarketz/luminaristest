@@ -19,6 +19,7 @@ import {
   RESET_TTL_MS,
   RESET_WAIT_MS,
   SECOND_FACTOR_DEVICE_REMEMBERED,
+  SECOND_FACTOR_DEVICE_REVOKED,
   SECOND_FACTOR_DISABLED,
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
@@ -43,6 +44,7 @@ import {
   type SecondFactorLogin,
   type SecondFactorSetup,
   type SecondFactorStatus,
+  type TrustedDeviceView,
 } from '../models/SecondFactor.model';
 import type { IUserPolicy } from '../policies/IUserPolicy';
 import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
@@ -145,6 +147,41 @@ export class SecondFactorService {
     return Boolean(key && (await this.repo.findTrustedDevice(userId, deviceKeyHash(key), new Date())));
   }
 
+  /** Os aparelhos da própria conta (item 37). `currentKey` só marca o atual; nem ela nem o resumo saem. */
+  public async listDevices(actor: UserContext, currentKey: string | undefined): Promise<TrustedDeviceView[]> {
+    this.authorize(actor);
+    const currentHash = currentKey ? deviceKeyHash(currentKey) : undefined;
+    return (await this.repo.listTrustedDevices(actor.userId, new Date())).map((d) => ({
+      id: d.id,
+      label: d.label,
+      createdAt: d.createdAt.toISOString(),
+      expiresAt: d.expiresAt.toISOString(),
+      current: d.keyHash === currentHash,
+    }));
+  }
+
+  /** Revoga um. Id de outra conta, já revogado ou vencido: 404. Devolve se era o aparelho deste pedido. */
+  public async revokeDevice(actor: UserContext, deviceId: string, currentKey: string | undefined): Promise<boolean> {
+    this.authorize(actor);
+    const now = new Date();
+    const current = currentKey ? await this.repo.findTrustedDevice(actor.userId, deviceKeyHash(currentKey), now) : null;
+    await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.revokeTrustedDevice(actor.userId, deviceId, now, tx))) {
+        throw new NotFoundError('Aparelho não encontrado.');
+      }
+      await this.record(tx, actor, SECOND_FACTOR_DEVICE_REVOKED, { userId: actor.userId, deviceId });
+    });
+    return current?.id === deviceId;
+  }
+
+  public async revokeAllDevices(actor: UserContext): Promise<void> {
+    this.authorize(actor);
+    await this.repo.runTransaction(async (tx) => {
+      await this.repo.revokeTrustedDevices(actor.userId, new Date(), tx);
+      await this.record(tx, actor, SECOND_FACTOR_DEVICE_REVOKED);
+    });
+  }
+
   /** Passo 2 com o código do aplicativo (item 22). */
   public loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
     return this.atLogin(() => this.checkLoginCode(challenge, code));
@@ -181,6 +218,7 @@ export class SecondFactorService {
       if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx, hashPhrase(words)))) throw invalidCode();
       const version = await this.users.incrementTokenVersion(userId, tx);
       if (version !== login.tokenVersion + 1) throw challengeExpired();
+      await this.repo.revokeTrustedDevices(userId, new Date(), tx);
       await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_PHRASE_USED);
       await this.closeOpenReset(tx, { userId, tenantUserId }, userId, 'LOGIN');
       return version;
@@ -212,6 +250,7 @@ export class SecondFactorService {
     await this.repo.runTransaction(async (tx) => {
       if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
       await this.users.incrementTokenVersion(targetUserId, tx);
+      await this.repo.revokeTrustedDevices(targetUserId, new Date(), tx);
       // A trilha é a do dono dos dados (escolha 12): o dono do salão vê o que aconteceu com a equipe dele.
       await this.record(tx, { userId: actor.userId, tenantUserId: membership!.tenantUserId }, SECOND_FACTOR_RESET, {
         userId: targetUserId,
@@ -291,6 +330,7 @@ export class SecondFactorService {
       const factor = await this.repo.findActive(userId, tx);
       if (factor?.enabledAt) await this.repo.softDeleteEnabled(factor.id, now, tx);
       await this.users.incrementTokenVersion(userId, tx);
+      await this.repo.revokeTrustedDevices(userId, now, tx);
       const payload = { userId, via: 'CLI', operator, requestId };
       await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET, payload, 'SYSTEM');
       return { kind: 'done' as const };
@@ -443,6 +483,7 @@ export class SecondFactorService {
     const tokenVersion = await this.repo.runTransaction(async (tx) => {
       if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
       const version = await this.users.incrementTokenVersion(actor.userId, tx);
+      await this.repo.revokeTrustedDevices(actor.userId, new Date(), tx);
       await this.record(tx, actor, SECOND_FACTOR_DISABLED);
       await this.closeOpenReset(tx, actor, actor.userId, 'DISABLED');
       return version;

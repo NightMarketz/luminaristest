@@ -20,8 +20,10 @@ function setup(role: Role = Role.USER) {
     updateUser: jest.fn().mockImplementation(async (id: string) => ({
       id, name: 'n', username: 'alvo', email: 'alvo@test.co', role, locale: 'pt', currency: 'BRL', createdAt: new Date(), updatedAt: new Date(), tokenVersion: 7,
     })),
+    runTransaction: jest.fn().mockImplementation(async (work: (tx: unknown) => unknown) => work({})),
   } as unknown as jest.Mocked<IUserRepository>;
-  const service = new UserService(repo, new UserPolicy(), {} as IChunkVectorRepository);
+  const devices = { revokeTrustedDevices: jest.fn() };
+  const service = new UserService(repo, new UserPolicy(), {} as IChunkVectorRepository, undefined, devices);
   const admin = { id: 'adm', userId: 'adm', username: 'adm', role: Role.ADMIN, userRole: Role.ADMIN, email: 'a@test.co', userEmail: 'a@test.co', name: 'adm' } as unknown as UserContext;
   return { repo, service, admin };
 }

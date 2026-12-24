@@ -131,7 +131,7 @@ export interface IUserRepository {
    * @param data - Update data
    * @returns Updated user without sensitive data
    */
-  updateUser(id: string, data: Prisma.UserUpdateInput): Promise<{
+  updateUser(id: string, data: Prisma.UserUpdateInput, tx?: Prisma.TransactionClient): Promise<{
     id: string;
     name: string | null;
     username: string;

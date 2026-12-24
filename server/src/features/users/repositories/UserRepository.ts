@@ -165,8 +165,8 @@ export class UserRepository implements IUserRepository {
    * @param data - Update data
    * @returns Updated user without sensitive data
    */
-  public async updateUser(id: string, data: Prisma.UserUpdateInput) {
-    const user = await prisma.user.update({
+  public async updateUser(id: string, data: Prisma.UserUpdateInput, tx?: Prisma.TransactionClient) {
+    const user = await (tx ?? prisma).user.update({
       where: { id },
       data,
       select: { // Return updated user without password

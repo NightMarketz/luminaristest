@@ -31,6 +31,7 @@ export const SECOND_FACTOR_RESET_REQUESTED = 'second_factor.reset_requested';
 export const SECOND_FACTOR_RESET_CANCELLED = 'second_factor.reset_cancelled';
 export const SECOND_FACTOR_RESET_EXPIRED = 'second_factor.reset_expired';
 export const SECOND_FACTOR_DEVICE_REMEMBERED = 'second_factor.device_remembered';
+export const SECOND_FACTOR_DEVICE_REVOKED = 'second_factor.device_revoked';
 
 /** Aparelho lembrado (item 35): por quanto tempo dispensa o código. */
 export const TRUSTED_DEVICE_TTL_MS = 90 * 24 * 3600 * 1000;
@@ -63,6 +64,9 @@ export function trustedDeviceLabel(userAgent: string | undefined): string {
     .filter(Boolean)
     .join(' · ');
 }
+
+/** O que a lista mostra: nem a chave, nem o resumo. */
+export type TrustedDeviceView = { id: string; label: string; createdAt: string; expiresAt: string; current: boolean };
 
 export interface ITrustedDevice {
   id: string;

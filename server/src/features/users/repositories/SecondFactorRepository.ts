@@ -174,6 +174,26 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     return prisma.userTrustedDevice.findFirst({ where: { userId, keyHash, deletedAt: null, expiresAt: { gt: now } } });
   }
 
+  public listTrustedDevices(userId: string, now: Date): Promise<ITrustedDevice[]> {
+    return prisma.userTrustedDevice.findMany({
+      where: { userId, deletedAt: null, expiresAt: { gt: now } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  public revokeTrustedDevice(userId: string, id: string, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.userTrustedDevice.updateMany({
+        where: { id, userId, deletedAt: null, expiresAt: { gt: now } },
+        data: { deletedAt: now },
+      }),
+    );
+  }
+
+  public async revokeTrustedDevices(userId: string, now: Date, tx: Tx): Promise<void> {
+    await tx.userTrustedDevice.updateMany({ where: { userId, deletedAt: null }, data: { deletedAt: now } });
+  }
+
   private async changed(write: PromiseLike<{ count: number }>): Promise<boolean> {
     return (await write).count > 0;
   }

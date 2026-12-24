@@ -55,4 +55,10 @@ export interface ISecondFactorRepository {
   createTrustedDevice(data: Pick<ITrustedDevice, 'userId' | 'keyHash' | 'label' | 'expiresAt'>, tx: Tx): Promise<ITrustedDevice>;
   /** Só o aparelho vivo DESTA conta: não revogado nem vencido até `now`. */
   findTrustedDevice(userId: string, keyHash: string, now: Date): Promise<ITrustedDevice | null>;
+  /** Os vivos da conta, o mais novo primeiro. */
+  listTrustedDevices(userId: string, now: Date): Promise<ITrustedDevice[]>;
+  /** `false`: não é um aparelho vivo desta conta. */
+  revokeTrustedDevice(userId: string, id: string, now: Date, tx: Tx): Promise<boolean>;
+  /** Revogar TODOS: a única forma, sempre na transação de quem chama (senha trocada, fator desligado, liberação). */
+  revokeTrustedDevices(userId: string, now: Date, tx: Tx): Promise<void>;
 }
