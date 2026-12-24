@@ -42,6 +42,8 @@ describe('perfil depois de entrar com a frase', () => {
     router.query = { secondFactor: 'recovery' };
     const { container } = render(<ProfilePage />);
     expect(container.querySelector('#seguranca')!.textContent).toContain(NOTICE);
+    // Chegada por carga de página: sem isto o foco fica no início do documento.
+    expect(document.activeElement).toBe(container.querySelector('#seguranca'));
   });
 
   it('sem o parâmetro não há aviso', () => {
