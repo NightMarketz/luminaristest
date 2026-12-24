@@ -15,11 +15,12 @@
  */
 import { createHash } from 'crypto';
 import { z } from 'zod';
+import { linhasEmVigor, type LinhaLegal } from '../../../legalParameters/public/legalParameter.types';
 import { CompetenciaSchema } from '../competencia';
 import { DIAS_SEMANA } from '../escala';
 import { dpModuleKeySchema } from '../moduleRegistry';
 import type { ParametrosFolha } from '../parametrosFolha';
-import { FOLHA_REGRA_CHAVES_TEXTO, linhaLegalAusente, type RegrasFolha } from '../regrasFolha';
+import { FOLHA_REGRA_CHAVES_TEXTO, linhaLegalAusente, type RegrasFolha, type TrechoJornada } from '../regrasFolha';
 import { CATEGORIAS_NUCLEO } from '../vinculo';
 
 export const DP_SNAPSHOT_VERSAO_FORMATO = 1 as const;
@@ -57,6 +58,49 @@ const ParametrosFolhaJsonSchema = z
   })
   .strict();
 export type ParametrosFolhaJson = z.infer<typeof ParametrosFolhaJsonSchema>;
+
+/**
+ * PR-4 (leitura do item 8: "dispensa ≤ R$ 10 já vem do G3") — as linhas que o `calcularIrrfPf` lê, em vigor na data de
+ * pagamento: a tabela `IRRF_PF_MENSAL` e o mínimo `RETENCAO`/`MINIMO`/`IRRF_PF`. O motor puro chama a calculadora
+ * reusada sobre estas linhas, sem reconstruir a tabela; sem elas, a dispensa sumiria em silêncio.
+ */
+export const LinhaLegalJsonSchema = z
+  .object({
+    id: z.string(),
+    tabela: z.string(),
+    chave: z.string(),
+    discriminador: z.string().nullable(),
+    valorInt: Int.nullable(),
+    valorTexto: z.string().nullable(),
+    valorJson: z.string().nullable(),
+    fonte: z.string(),
+    vigenteDesde: DataSchema,
+    vigenteAte: DataSchema.nullable(),
+    status: z.string(),
+    supersedesId: z.string().nullable(),
+  })
+  .strict();
+
+/** As linhas do IRRF em vigor (`linhasEmVigor`) que cobrem a `data`, na forma do `LinhaLegal` (sem os campos de fluxo). */
+export function linhasIrrfNaData(fotografia: readonly LinhaLegal[], data: string): z.infer<typeof LinhaLegalJsonSchema>[] {
+  return linhasEmVigor(fotografia)
+    .filter((l) => l.tabela === 'IRRF_PF_MENSAL' || (l.tabela === 'RETENCAO' && l.chave === 'MINIMO' && l.discriminador === 'IRRF_PF'))
+    .filter((l) => l.vigenteDesde <= data && (l.vigenteAte === null || data <= l.vigenteAte))
+    .map((l) => ({
+      id: l.id,
+      tabela: l.tabela,
+      chave: l.chave,
+      discriminador: l.discriminador,
+      valorInt: l.valorInt,
+      valorTexto: l.valorTexto,
+      valorJson: l.valorJson,
+      fonte: l.fonte,
+      vigenteDesde: l.vigenteDesde,
+      vigenteAte: l.vigenteAte,
+      status: l.status,
+      supersedesId: l.supersedesId,
+    }));
+}
 
 const s = (v: bigint) => v.toString();
 const sn = (v: bigint | null) => (v === null ? null : v.toString());
@@ -134,10 +178,16 @@ const RegrasFolhaSchema = z
   })
   .strict();
 
+/**
+ * Regras de jornada por trecho do mês (dono, 24/12/2026: o DSR de 12/2026 é fatiado em 16/12): um trecho quando limite e
+ * repouso não mudam no mês, mais de um quando a linha legal vira no meio. A data da virada é a `vigenteDesde` da linha.
+ */
+const TrechosJornadaSchema = z.array(z.object({ inicio: DataSchema, fim: DataSchema, limiteSemanalMin: vInt, repousoDiasMin: vInt }).strict()).min(1);
+
 // ── Vínculo ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 const EscalaSchema = z.object({ diasTrabalho: z.array(z.enum(DIAS_SEMANA)), minutosPorDia: Int }).strict();
 const JornadaSnapshotSchema = z
-  .object({ id: z.string(), nome: z.string(), minutosSemanais: Int, tipoJornada: z.string(), escala: EscalaSchema.nullable() })
+  .object({ id: z.string(), nome: z.string(), minutosSemanais: Int, tipoJornada: z.string(), escala: EscalaSchema.nullable(), tempoParcial: z.boolean() })
   .strict();
 const VersaoSnapshotSchema = z
   .object({
@@ -213,9 +263,17 @@ export const DpSnapshotSchema = z
     roteiro: z.enum(ROTEIROS),
     dataPagamento: DataSchema,
     parametros: z
-      .object({ competencia: ouAusente(ParametrosFolhaJsonSchema), pagamento: ouAusente(ParametrosFolhaJsonSchema), adiantamentoBp: Int.optional() })
+      .object({
+        competencia: ouAusente(ParametrosFolhaJsonSchema),
+        pagamento: ouAusente(ParametrosFolhaJsonSchema),
+        /** PR-4: as linhas do IRRF em vigor na data de pagamento (o `calcularIrrfPf` reusado lê delas). */
+        irrfPagamento: z.array(LinhaLegalJsonSchema),
+        adiantamentoBp: Int.optional(),
+      })
       .strict(),
     regras: ouAusente(RegrasFolhaSchema),
+    /** Limite semanal e repouso mínimo por trecho do mês, na ordem das datas (`trechosJornada`). */
+    regrasJornada: ouAusente(TrechosJornadaSchema),
     /** Por `unitId`: feriados do mês na unidade (nacional, eleição e local do município do perfil fiscal). */
     feriados: z.record(z.string(), z.array(DataSchema)),
     modulosAtivos: z.array(dpModuleKeySchema),
@@ -238,6 +296,7 @@ export function lerOuAusente<T, J>(ler: () => T, paraJson: (v: T) => J): { ok: t
 export const regrasParaJson = (r: RegrasFolha) => r as unknown as z.infer<typeof RegrasFolhaSchema>;
 /** As regras na forma do leitor (`RegrasFolha`): o schema é o mesmo, só a largura do tipo do texto muda. */
 export const regrasDeJson = (j: z.infer<typeof RegrasFolhaSchema>) => j as unknown as RegrasFolha;
+export const trechosParaJson = (t: TrechoJornada[]) => t as z.infer<typeof TrechosJornadaSchema>;
 
 // ── Forma canônica e hash (item 28) ─────────────────────────────────────────────────────────────────────────────────
 function canonico(v: unknown): unknown {
@@ -278,6 +337,7 @@ export function normalizarSnapshot(snap: DpSnapshot): DpSnapshot {
   return {
     ...snap,
     feriados,
+    parametros: { ...snap.parametros, irrfPagamento: [...snap.parametros.irrfPagamento].sort(porTexto((l) => l.id)) },
     modulosAtivos: [...snap.modulosAtivos].sort(),
     vinculos: [...snap.vinculos]
       .map((v) => ({

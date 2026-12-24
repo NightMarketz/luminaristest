@@ -10,7 +10,7 @@ import type {
   UpdateOutraRemuneracaoInput,
 } from '../dtos/DpLancamentoDto';
 import type { Competencia } from '../models/competencia';
-import { assertLancamentoValido } from '../models/lancamento';
+import { assertLancamentoValido, assertUmaFaltaPorDia } from '../models/lancamento';
 import { hashCampos } from '../models/vinculo';
 import type { IDpPolicy } from '../policies/IDpPolicy';
 import type { DpLancamentoData, DpOutraRemuneracaoData, IDpLancamentoRepository } from '../repositories/IDpLancamentoRepository';
@@ -47,8 +47,8 @@ export type DpOutraRemuneracaoView = Omit<DpOutraRemuneracao, 'remuneracaoCents'
 /**
  * BE-INCR-DP-F2 itens 16–17, 20–21 e 77 (PR-1) — lançamentos informados e remuneração em outra empresa do vínculo.
  * Policy primeiro; a posse vem do vínculo do dono (Tier-0 ⇒ 404). A validação do lançamento (item 17) roda na tx sobre o
- * vínculo lido nela; a unicidade viva da outra remuneração por (vínculo, competência) é gate DENTRO da tx (memória
- * authoritative-gate-inside-tx). Todo write audita com HMAC e recusa com 503 sem o chaveiro, antes de gravar.
+ * vínculo lido nela; a unicidade viva da FALTAS por dia (L1) e a da outra remuneração por (vínculo, competência) são gate
+ * DENTRO da tx (memória authoritative-gate-inside-tx). Todo write audita com HMAC e recusa com 503 sem o chaveiro, antes de gravar.
  * Lançamento numa competência com folha calculada não muda execução nenhuma (item 16); marcar a folha desatualizada é do
  * PR-5 (item 52), que cria a `DpFolha`.
  */
@@ -75,6 +75,7 @@ export class DpLancamentoService {
       rubrica: input.rubrica,
       quantidadeMin: input.quantidadeMin ?? null,
       valorCents: input.valorCents ?? null,
+      data: input.data ?? null,
       origem: 'MANUAL',
       moduloKey: null,
       observacao: input.observacao ?? null,
@@ -82,6 +83,7 @@ export class DpLancamentoService {
     return this.repo.runTransaction(async (tx) => {
       const v = achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId, tx), 'Vínculo');
       assertLancamentoValido({ ...data, competencia: input.competencia }, v);
+      assertUmaFaltaPorDia(data, await this.repo.listLancamentos(vinculoId, data.competencia, tx), null);
       const r = await this.repo.createLancamento(vinculoId, scope.actorUserId, data, tx);
       await this.auditLancamento(tx, scope, 'dp.lancamento.created', r, chave);
       return viewLancamento(r);
@@ -93,9 +95,10 @@ export class DpLancamentoService {
     return this.repo.runTransaction(async (tx) => {
       const v = achado(await this.vinculos.findVinculo(scope.ownerUserId, vinculoId, tx), 'Vínculo');
       const atual = achado(await this.repo.findLancamento(vinculoId, id, tx), 'Lançamento');
-      const patch = pick(input, ['competencia', 'rubrica', 'quantidadeMin', 'valorCents', 'observacao'] as const);
-      const novo = { competencia: atual.competencia as Competencia, rubrica: atual.rubrica, quantidadeMin: atual.quantidadeMin, valorCents: atual.valorCents, ...patch };
+      const patch = pick(input, ['competencia', 'rubrica', 'quantidadeMin', 'valorCents', 'observacao', 'data'] as const);
+      const novo = { competencia: atual.competencia as Competencia, rubrica: atual.rubrica, quantidadeMin: atual.quantidadeMin, valorCents: atual.valorCents, data: atual.data, ...patch };
       assertLancamentoValido(novo, v);
+      assertUmaFaltaPorDia(novo, await this.repo.listLancamentos(vinculoId, novo.competencia, tx), id);
       const r = await this.repo.updateLancamento(id, patch, tx);
       await this.auditLancamento(tx, scope, 'dp.lancamento.updated', r, chave);
       return viewLancamento(r);

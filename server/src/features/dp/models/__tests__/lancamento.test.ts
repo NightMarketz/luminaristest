@@ -7,13 +7,13 @@ import { ValidationError } from '../../../../lib/errors';
 import { DpPortResolver, type DpPortImplementations } from '../../ports/DpPortResolver';
 import type { JornadaApuradaItem, JornadaApuradaPort } from '../../ports/JornadaApuradaPort';
 import { CompetenciaSchema } from '../competencia';
-import { LANCAMENTO_UNIDADE, RUBRICAS_DE_JORNADA, assertLancamentoValido, conflitosComPonto, type DadosLancamento } from '../lancamento';
+import { LANCAMENTO_UNIDADE, RUBRICAS_DE_JORNADA, assertLancamentoValido, assertUmaFaltaPorDia, conflitosComPonto, type DadosLancamento } from '../lancamento';
 import { DP_MODULE_REGISTRY, type DpModuleRegistry } from '../moduleRegistry';
 import { DP_RUBRICAS } from '../rubricas/catalogo';
 
 const c = (s: string) => CompetenciaSchema.parse(s);
 const VINCULO = { categoria: '101', dataInicio: '2026-02-10', dataTermino: '2026-06-05' };
-const base: DadosLancamento = { rubrica: 'HORA_EXTRA_50', competencia: c('2026-03'), quantidadeMin: 120, valorCents: null };
+const base: DadosLancamento = { rubrica: 'HORA_EXTRA_50', competencia: c('2026-03'), quantidadeMin: 120, valorCents: null, data: null };
 
 function erro(fn: () => void): { reason?: unknown; campo?: unknown } {
   try {
@@ -31,6 +31,21 @@ describe('item 16 — unidade do lançamento', () => {
     expect(Object.keys(LANCAMENTO_UNIDADE).sort()).toEqual(DP_RUBRICAS.filter((r) => r.calculo === 'INFORMADO').map((r) => r.codigo).sort());
     expect(LANCAMENTO_UNIDADE.COMISSAO).toBe('VALOR');
     for (const r of RUBRICAS_DE_JORNADA) expect(LANCAMENTO_UNIDADE[r]).toBe('MINUTOS');
+  });
+});
+
+describe('L1 — uma FALTAS por dia', () => {
+  const vivos = [{ id: 'a', rubrica: 'FALTAS', data: '2026-03-11' }, { id: 'b', rubrica: 'HORA_EXTRA_50', data: '2026-03-12' }];
+  const falta = (data: string) => ({ rubrica: 'FALTAS', data });
+
+  it('recusa a segunda do mesmo dia, com o campo data', () => {
+    expect(erro(() => assertUmaFaltaPorDia(falta('2026-03-11'), vivos, null)).campo).toBe('data');
+  });
+
+  it('aceita outro dia, a própria falta em edição, e outra rubrica no dia da falta', () => {
+    expect(() => assertUmaFaltaPorDia(falta('2026-03-12'), vivos, null)).not.toThrow();
+    expect(() => assertUmaFaltaPorDia(falta('2026-03-11'), vivos, 'a')).not.toThrow();
+    expect(() => assertUmaFaltaPorDia({ rubrica: 'HORA_EXTRA_50', data: '2026-03-12' }, vivos, null)).not.toThrow();
   });
 });
 
@@ -62,12 +77,30 @@ describe('item 17 — validação do lançamento', () => {
 
   it('rubrica que não se aplica à categoria (HE no aprendiz 103, CLT art. 432)', () => {
     expect(erro(() => assertLancamentoValido(base, { ...VINCULO, categoria: '103' })).campo).toBe('rubrica');
-    expect(() => assertLancamentoValido({ ...base, rubrica: 'FALTAS' }, { ...VINCULO, categoria: '103' })).not.toThrow();
-    expect(erro(() => assertLancamentoValido({ ...base, rubrica: 'FALTAS' }, { ...VINCULO, categoria: '723' })).campo).toBe('rubrica');
+    expect(() => assertLancamentoValido({ ...base, rubrica: 'FALTAS', data: '2026-03-11' }, { ...VINCULO, categoria: '103' })).not.toThrow();
+    expect(erro(() => assertLancamentoValido({ ...base, rubrica: 'FALTAS', data: '2026-03-11' }, { ...VINCULO, categoria: '723' })).campo).toBe('rubrica');
   });
 
   it('vínculo sem término aceita competência futura', () => {
     expect(() => assertLancamentoValido({ ...base, competencia: c('2030-01') }, { ...VINCULO, dataTermino: null })).not.toThrow();
+  });
+});
+
+describe('L1 (PR-4, dono 21/11: "Data na falta") — a FALTAS exige a data, um lançamento por dia', () => {
+  const falta: DadosLancamento = { ...base, rubrica: 'FALTAS', quantidadeMin: 440 };
+  it('sem data ⇒ 400 com o campo data; com o dia da competência e do vínculo, aceita', () => {
+    expect(erro(() => assertLancamentoValido(falta, VINCULO)).campo).toBe('data');
+    expect(() => assertLancamentoValido({ ...falta, data: '2026-03-11' }, VINCULO)).not.toThrow();
+  });
+  it('data fora da competência, fora do vínculo ou fora do calendário ⇒ 400 data; mais de um dia ⇒ 400 quantidadeMin', () => {
+    expect(erro(() => assertLancamentoValido({ ...falta, data: '2026-04-01' }, VINCULO)).campo).toBe('data');
+    expect(erro(() => assertLancamentoValido({ ...falta, competencia: c('2026-02'), data: '2026-02-09' }, VINCULO)).campo).toBe('data');
+    expect(erro(() => assertLancamentoValido({ ...falta, data: '2026-03-32' }, VINCULO)).campo).toBe('data');
+    expect(erro(() => assertLancamentoValido({ ...falta, quantidadeMin: 1441, data: '2026-03-11' }, VINCULO)).campo).toBe('quantidadeMin');
+  });
+  it('as outras rubricas aceitam a data opcional, dentro da competência', () => {
+    expect(() => assertLancamentoValido({ ...base, data: '2026-03-15' }, VINCULO)).not.toThrow();
+    expect(erro(() => assertLancamentoValido({ ...base, data: '2026-05-15' }, VINCULO)).campo).toBe('data');
   });
 });
 
@@ -80,7 +113,7 @@ describe('itens 18–19 — formato do item do ponto e precedência MANUAL × MO
   const manuais = [
     { id: 'l1', rubrica: 'HORA_EXTRA_50', origem: 'MANUAL' as const },
     { id: 'l2', rubrica: 'COMISSAO', origem: 'MANUAL' as const },
-    { id: 'l3', rubrica: 'FALTAS', origem: 'MANUAL' as const },
+    { id: 'l3', rubrica: 'FALTAS', origem: 'MANUAL' as const, data: '2026-03-11' },
     { id: 'l4', rubrica: 'ADICIONAL_NOTURNO', origem: 'MODULO' as const },
   ];
   const apurar = async (comp: string) => {
@@ -91,8 +124,9 @@ describe('itens 18–19 — formato do item do ponto e precedência MANUAL × MO
   it('DP-PONTO ativo com itens ⇒ cada MANUAL de jornada vira pendência bloqueante (nunca soma)', async () => {
     const p = conflitosComPonto('v1', c('2026-03'), manuais, await apurar('2026-03'));
     expect(p.map((x) => [x.codigo, x.bloqueante, x.dado])).toEqual([
-      ['LANCAMENTO_DUPLICADO_COM_PONTO', true, 'HORA_EXTRA_50 (lançamento l1)'],
-      ['LANCAMENTO_DUPLICADO_COM_PONTO', true, 'FALTAS (lançamento l3)'],
+      // Item 44 / A3 (PR-4): o `dado` é o rótulo visível (rubrica e dia), nunca o id do lançamento.
+      ['LANCAMENTO_DUPLICADO_COM_PONTO', true, 'HORA_EXTRA_50'],
+      ['LANCAMENTO_DUPLICADO_COM_PONTO', true, 'FALTAS de 2026-03-11'],
     ]);
   });
 
