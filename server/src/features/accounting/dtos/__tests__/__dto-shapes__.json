@@ -6671,6 +6671,20 @@
             "NFE",
             "NFCE"
           ]
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -6705,6 +6719,34 @@
         "unitId",
         "saleId",
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReenviarFiscalDocumentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     },
@@ -6988,6 +7030,20 @@
           "type": "string",
           "minLength": 15,
           "maxLength": 255
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -7204,6 +7260,21 @@
         "documentId",
         "status",
         "avisos"
+      ],
+      "additionalProperties": false
+    },
+    "LiberacaoAliquotaIssSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "motivo": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "motivo"
       ],
       "additionalProperties": false
     },
@@ -17336,6 +17407,15 @@
               "type": "null"
             }
           ]
+        },
+        "issRetidoConfirmadoCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8796093022207
+        },
+        "issRetidoConferencia": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [

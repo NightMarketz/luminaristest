@@ -18,6 +18,9 @@ import { SimplesDefisModal } from './SimplesDefisModal';
 
 const statusDe = (err: unknown): unknown => (err && typeof err === 'object' ? (err as { status?: unknown }).status : undefined);
 /** 400 do registro traz os bloqueantes em `details.alertas` (SimplesApuracaoService.ts:211). */
+/** RETENCOES-FONTE item 25: a confirmação do ISS retido não vale mais (ou falta) — recarrega e pede de novo. */
+const issMudou = (code?: string) => code === 'iss_retido_das_mudou' || code === 'iss_retido_das_sem_confirmacao';
+
 function alertasDoErro(err: unknown): AlertaSimples[] | undefined {
   const d = err && typeof err === 'object' ? (err as { details?: unknown }).details : undefined;
   const a = d && typeof d === 'object' ? (d as { alertas?: unknown }).alertas : undefined;
@@ -121,12 +124,16 @@ export function SimplesApuracaoPanel({ unitId, ano, perfil, onIrParaEnquadrament
     } catch (err: unknown) {
       if (req !== anoReq.current) return;
       const status = statusDe(err);
-      const { message } = resolveErrorWithCode(err, tRef.current('simples.das.erro.registrar', 'Não foi possível registrar o DAS.'));
+      const { message, code } = resolveErrorWithCode(err, tRef.current('simples.das.erro.registrar', 'Não foi possível registrar o DAS.'));
       if (status === 403) {
         setPodeGerir(false);
         setRegErro({ mensagem: message });
-      } else if (status === 409) {
-        setRegErro({ mensagem: tRef.current('simples.das.conflito', 'As entradas mudaram depois do cálculo — calculamos de novo; confira a prévia e registre outra vez.') });
+      } else if (status === 409 || issMudou(code)) {
+        setRegErro({
+          mensagem: issMudou(code)
+            ? tRef.current('simples.das.issMudou', 'As notas com ISS retido deste mês mudaram depois que você conferiu. Recarregamos os valores: confira e confirme de novo.')
+            : tRef.current('simples.das.conflito', 'As entradas mudaram depois do cálculo — calculamos de novo; confira a prévia e registre outra vez.'),
+        });
         setPrevias((p) => {
           const { [comp]: _velha, ...resto } = p;
           return resto;

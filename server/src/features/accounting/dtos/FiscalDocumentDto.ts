@@ -8,11 +8,18 @@ import { SUBST_MOTIVOS, refineSubstMotivo } from './DpsPayloadDto';
  * `pendencias` no filtro de lista (item 30, campo derivado agora existe em `FiscalDocumentView`).
  */
 
+/**
+ * RETENCOES-FONTE item 25 (P2, dono 24/12/2026) — libera a nota com ISS retido em alíquota diferente da calculada para o
+ * Simples. O motivo escrito vai para a trilha de auditoria: sem dado pessoal.
+ */
+export const LiberacaoAliquotaIssSchema = z.object({ motivo: z.string().trim().min(15).max(255) }).strict();
+
 export const EmitFiscalDocumentSchema = z
   .object({
     unitId: z.string().min(1),
     saleId: z.string().min(1),
     kind: z.enum(['NFSE', 'NFE', 'NFCE']), // NFCE: BE-INCR-NFCE item 3
+    liberacaoAliquotaIss: LiberacaoAliquotaIssSchema.optional(),
   })
   .strict();
 export type EmitFiscalDocumentInput = z.infer<typeof EmitFiscalDocumentSchema>;
@@ -83,6 +90,9 @@ export const WebhookParamsSchema = z.object({ partner: z.string().min(1) }).stri
  *  identifica o documento). */
 export const FiscalDocumentActionBodySchema = z.object({ unitId: z.string().min(1) }).strict();
 
+/** Corpo de /reenviar: o escopo e, se a alíquota do ISS retido divergir, o motivo que a libera (item 25, P2). */
+export const ReenviarFiscalDocumentSchema = z.object({ unitId: z.string().min(1), liberacaoAliquotaIss: LiberacaoAliquotaIssSchema.optional() }).strict();
+
 /**
  * BE-INCR-DFE-MANUAL (itens 11–13) — retorno manual. O arquivo (XML da NFS-e autorizada / XML do evento de
  * cancelamento) chega pelo multer; o corpo só carrega o escopo e, na rejeição, os erros que o portal mostrou.
@@ -118,6 +128,7 @@ export const SubstituirFiscalDocumentSchema = z
     unitId: z.string().min(1),
     cMotivo: z.enum(SUBST_MOTIVOS),
     xMotivo: z.string().min(15).max(255).optional(),
+    liberacaoAliquotaIss: LiberacaoAliquotaIssSchema.optional(),
   })
   .strict()
   .superRefine(refineSubstMotivo);

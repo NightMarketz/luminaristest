@@ -7,6 +7,7 @@ import type {
   FiscalDocumentListQueryInput,
   PreviewFiscalDocumentInput,
   RejeicaoManualInput,
+  ReenviarFiscalDocumentInput,
 } from '@/types/contracts/accounting/FiscalDocumentDto.gen';
 import type { DpsManualPayloadInput } from '@/types/contracts/accounting/DpsPayloadDto.gen';
 
@@ -51,7 +52,14 @@ export interface Releitura {
 
 /** Deriva do contrato gerado: o filtro `status` (`FiscalDocumentDto.ts`) lista os mesmos 9 de `FISCAL_DOCUMENT_STATUSES` — SOT F-18.1. */
 export type FiscalDocumentStatus = NonNullable<FiscalDocumentListQueryInput['status']>;
-export type FiscalDocumentPendencia = 'releitura_divergente' | 'sale_cancelled_with_live_document' | 'cancelled_without_replacement';
+export type FiscalDocumentPendencia =
+  | 'releitura_divergente'
+  | 'sale_cancelled_with_live_document'
+  | 'cancelled_without_replacement'
+  | 'iss_retido_sem_lancamento'
+  | 'iss_retido_sem_estorno'
+  | 'iss_retido_recebido_a_mais'
+  | 'iss_retido_falta_receber';
 export type DfeAmbiente = 'homologacao' | 'producao';
 export type FiscalDocumentKind = 'NFSE' | 'NFE' | 'NFCE';
 
@@ -113,6 +121,15 @@ export interface PreviewResult {
   faltantes: string[];
   competenciaAlerta: boolean;
   payloads: unknown[];
+  /** Alíquota do ISS retido diferente da calculada: `emit` só passa com `liberacaoAliquotaIss.motivo`. `aliquotaEfetiva` nula = não calculável (`detalhe`). */
+  divergenciasAliquotaIss?: Array<{
+    cTribNac: string;
+    competencia: string;
+    aliquotaNota: string;
+    aliquotaEfetiva: string | null;
+    mesReferencia: string | null;
+    detalhe: string | null;
+  }>;
   tieOut: { vServCents: string; ledgerCents: string; matches: boolean };
 }
 
@@ -167,7 +184,7 @@ export const dfeService = {
     return (await apiClient.get<Envelope<FichaView>>(`${BASE}/documents/${enc(id)}/ficha?unitId=${enc(unitId)}`)).data;
   },
 
-  async reenviar(id: string, body: FiscalDocumentActionBodyInput): Promise<FiscalDocumentView> {
+  async reenviar(id: string, body: ReenviarFiscalDocumentInput): Promise<FiscalDocumentView> {
     return (await apiClient.post<Envelope<FiscalDocumentView>>(`${BASE}/documents/${enc(id)}/reenviar`, body)).data;
   },
 

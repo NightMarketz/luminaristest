@@ -1,3 +1,4 @@
+import type { NotaConferir, NotaSomada } from '../models/simplesIssRetido';
 import { z } from 'zod';
 import { isValidCompetencia, isValidDateOnly } from '../models/dates';
 import { MAX_CENTS } from '../models/money';
@@ -278,6 +279,25 @@ export type SimplesSegregacaoView = {
   parcelas: Array<SimplesSegregacaoParcela & { excluir: TributoSimples[] }>;
   updatedAt: string;
 };
+/** RETENCOES-FONTE item 25 (P1): GET /segregacao/:competencia/iss-retido. */
+export type SimplesIssRetidoView = {
+  competencia: string;
+  regimeApuracao: 'COMPETENCIA' | 'CAIXA';
+  /** Receita das notas com ISS retido no mês, limitada à receita de serviço da apuração. */
+  calculadoCents: number;
+  /** O que a segregação salva já tira do ISS. */
+  declaradoCents: number;
+  notas: number;
+  /** As notas do cálculo, com o valor de cada uma. */
+  notasSomadas: NotaSomada[];
+  /** Notas retidas fora do cálculo, com o porquê. */
+  conferir: NotaConferir[];
+  /** O conjunto inteiro do mês, pronto para o PUT: as outras parcelas e a do ISS retido. */
+  parcelasSugeridas: SimplesSegregacaoParcela[];
+  exigeConfirmacao: boolean;
+  /** Identifica tudo o que esta visão mostra; volta no registro do DAS como `issRetidoConferencia`. */
+  conferencia: string;
+};
 export type SalaoParceriaContratoView = {
   id: string;
   unitId: string;
@@ -305,6 +325,10 @@ export const SimplesDasRegistroSchema = z
     valorCents: cents.refine((v) => v > 0, 'valor do DAS > 0'),
     vencimento: dateOnly('vencimento'),
     sourceDocumentId: z.string().min(1).nullable().optional(),
+    /** RETENCOES-FONTE item 25: a receita com ISS retido que a pessoa confirmou estar fora do DAS; obrigatório quando houver. */
+    issRetidoConfirmadoCents: cents.optional(),
+    /** A `conferencia` da visão que a pessoa tinha na tela ao confirmar: a confirmação só vale para as mesmas notas e valores. */
+    issRetidoConferencia: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   })
   .strict();
 export type SimplesDasRegistro = z.infer<typeof SimplesDasRegistroSchema>;

@@ -223,6 +223,21 @@ function semRegistro(e: unknown): boolean {
   return o.status === 404 && o.code === 'NOT_FOUND';
 }
 
+/** espelha `SimplesIssRetidoView` (server/.../dtos/SimplesDto.ts) — RETENCOES-FONTE item 25 (P1). */
+export interface SimplesIssRetido {
+  competencia: string;
+  regimeApuracao: 'COMPETENCIA' | 'CAIXA';
+  calculadoCents: number;
+  declaradoCents: number;
+  notas: number;
+  notasSomadas: Array<{ documentId: string; numero: string | null; valorCents: number }>;
+  conferir: Array<{ documentId: string; numero: string | null; valorCents: number; motivo: 'sem_receita_no_mes' | 'cancelamento_ou_devolucao' | 'parceria' | 'virada_de_ano' }>;
+  parcelasSugeridas: SimplesSegregacaoParcelaInput[];
+  exigeConfirmacao: boolean;
+  /** volta no registro do DAS como `issRetidoConferencia`: a confirmação só vale para o que esta visão mostrou. */
+  conferencia: string;
+}
+
 /** `calcular`/`obter` devolvem uma ou outra conforme o perfil do ano (SimplesApuracaoService.ts:182-189). */
 export type Apuracao = ApuracaoSimples | ApuracaoMei;
 
@@ -263,6 +278,9 @@ export const simplesService = {
   },
 
   /** GET /segregacao/:competencia — `null` quando o mês não tem segregação manual. */
+  async obterIssRetido(competencia: string, query: SimplesUnitQueryInput): Promise<SimplesIssRetido> {
+    return (await apiClient.get<ApiEnvelope<SimplesIssRetido>>(`${base}/segregacao/${enc(competencia)}/iss-retido?unitId=${enc(query.unitId)}`)).data;
+  },
   async obterSegregacao(competencia: string, query: SimplesUnitQueryInput): Promise<SimplesSegregacao | null> {
     try {
       return (await apiClient.get<ApiEnvelope<SimplesSegregacao>>(`${base}/segregacao/${enc(competencia)}?unitId=${enc(query.unitId)}`)).data;

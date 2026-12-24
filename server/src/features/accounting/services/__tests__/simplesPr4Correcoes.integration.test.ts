@@ -9,6 +9,8 @@ import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
 import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { DpsPayload } from '@/features/accounting/dtos/DpsPayloadDto';
+import type { IssRetidoAliquotaService } from '@/features/accounting/services/IssRetidoAliquotaService';
 import { LegalParameterService } from '@/features/legalParameters/services/LegalParameterService';
 import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/SaleSalesAccountingBridge';
 
@@ -111,6 +113,19 @@ describe('F-PR4-4/F-PR4-6 — atividade do cadastro sem receita no mês anterior
     const r = await aliquotas(c, '2026-07');
     expect(r.status).toBe(200);
     expect(doServico(r.body)).toMatchObject({ aliquotaEfetiva: '10.5600', issRetencao: '3.4320' });
+  });
+
+  it('RETENCOES item 25 (P2): a emissão ligada na factory compara a nota com esta alíquota, mesmo emitida por outra pessoa da equipe', async () => {
+    const emissao = f().getFiscalDocumentEmissionService() as unknown as { issRetidoAliquota: IssRetidoAliquotaService };
+    const nota = (pAliq: string) => [{
+      cTribNac: '060101',
+      payload: { infDPS: { dCompet: '2026-07-10', prest: { regTrib: { opSimpNac: 3, regApTribSN: 1 } }, valores: { trib: { tribMun: { tpRetISSQN: 2, pAliq } } } } } as unknown as DpsPayload,
+    }];
+    const daEquipe = { ...c.scope(), actorUserId: 'outra-pessoa' };
+    expect(await emissao.issRetidoAliquota.divergencias(daEquipe, nota('3.43'))).toEqual([]);
+    expect(await emissao.issRetidoAliquota.divergencias(daEquipe, nota('5.00'))).toEqual([
+      expect.objectContaining({ aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', detalhe: null }),
+    ]);
   });
 
   it('F-PR4-6: payload de sugestão — PA, RBT12, janela, faixa, regra e o aviso de responsabilidade do prestador', async () => {

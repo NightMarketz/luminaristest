@@ -249,6 +249,8 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'tax.simples_das.registrado': ['apuracaoId', 'competencia', 'valorOficialCents', 'totalCalculadoCents', 'divergenciaCents'],
   'tax.simples_das.substituido': ['apuracaoId', 'competencia', 'valorOficialCents', 'totalCalculadoCents', 'divergenciaCents', 'supersedesId'],
   // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-8 (a): PDF anexado a DAS já registrado (anteriorSourceDocumentId ausente quando não havia).
+  // RETENCOES-FONTE item 25: a pessoa confirmou a receita com ISS retido fora do DAS, antes de registrar.
+  'tax.simples_das.iss_retido_confirmado': ['competencia', 'declaradoCents', 'calculadoCents', 'notas', 'aConferir'],
   'tax.simples_das.documento_anexado': ['apuracaoId', 'competencia', 'sourceDocumentId', 'anteriorSourceDocumentId'],
   // BE-INCR-SIMPLES-CAIXA PR-3 (nó X14-CAIXA, itens 20–21): ids, centavos em string, enum e data; a evidência (texto
   // livre) fica FORA do evento.
@@ -293,6 +295,8 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'interest_on_equity.cancelled': ['calculationId', 'entryId', 'lalurEntryIds'],
   // BE-INCR-DFE (nó X10b, PR-2, item 40) — ciclo SENT (Fase D acrescenta authorized/rejected/cancelled).
   'dfe.emitted': ['documentId', 'kind', 'attemptNo', 'ref', 'vServCents', 'ambiente'],
+  // RETENCOES-FONTE item 25 (P2, dono 24/12/2026) — alíquota do ISS retido divergente liberada: os dois números e o motivo escrito de quem liberou.
+  'dfe.iss_rate_override': ['documentId', 'attemptNo', 'cTribNac', 'competencia', 'aliquotaNota', 'aliquotaEfetiva', 'mesReferencia', 'reason'],
   // Lacuna 3cf5 (P1.4, dono 25/11) — re-arme MANUAL da consulta do documento que o job abandonou. Ids e o instante da desistência; sem PII.
   'dfe.poll_rearmed': ['documentId', 'unitId', 'gaveUpAt'],
   // BE-INCR-DFE (nó X10b, PR-3, item 40) — ciclo de vida do documento após o SENT.
