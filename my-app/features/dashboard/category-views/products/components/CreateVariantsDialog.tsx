@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -90,8 +90,11 @@ interface VariantsSummaryProps {
 function VariantsSummary({ result, isBusy, onRetry }: VariantsSummaryProps) {
   const { t } = useTranslation('common');
   const { copied, missing, skippedReason } = result.fiscalProfiles;
+  // o botão que criou sai do rodapé e o foco cairia no body
+  const summaryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => summaryRef.current?.focus(), [missing.length]);
   return (
-    <div role="status" className="space-y-3">
+    <div ref={summaryRef} tabIndex={-1} role="status" className="space-y-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
       <ul className="list-disc pl-5 space-y-1">
         <li>{t('products_view.variants.done_created', { count: result.created.length })}</li>
         {result.skipped.length > 0 && <li>{t('products_view.variants.done_skipped', { count: result.skipped.length })}</li>}

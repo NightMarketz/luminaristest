@@ -146,8 +146,10 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         <div className="flex h-full bg-gray-50 dark:bg-black overflow-hidden relative font-sans flex-col">
             {!isWidgetMode && (
                 <CategoryHeader
-                    title={activeTab === 'stock' ? t('inventory_view:title', 'Estoque') : t('inventory_view:history.title', 'Histórico de Movimentações')}
-                    icon={activeTab === 'stock' ? <MdInventory2 size={20} /> : <MdHistory size={20} />}
+                    title={activeTab === 'stock' ? t('inventory_view:title', 'Estoque')
+                        : activeTab === 'adjustments' ? t('inventory_view:tabs.adjustments', 'Ajustes')
+                            : t('inventory_view:history.title', 'Histórico de Movimentações')}
+                    icon={activeTab === 'stock' ? <MdInventory2 size={20} /> : activeTab === 'adjustments' ? <MdPlaylistAddCheck size={20} /> : <MdHistory size={20} />}
                     iconBgClass="bg-blue-600 shadow-blue-500/20"
                     isWidgetMode={isWidgetMode}
                     portalId="inventory-table-actions-portal"

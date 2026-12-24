@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../../../components/ui/Modal';
 import type { AdjustmentAction } from '../hooks/useStockAdjustments';
@@ -25,6 +25,9 @@ export function AdjustmentActionModal({ kind, busy, failure, onClose, onConfirm 
     const { t } = useTranslation(['inventory_view']);
     const [date, setDate] = useState(() => todayLocal());
     const [reason, setReason] = useState('');
+    // O envio desabilita o botão e o foco cai no body: depois da recusa ele volta.
+    const submitRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (failure) submitRef.current?.focus(); }, [failure]);
     const title = {
         reverse: t('inventory_view:adjustments.reverse', 'Estornar'),
         abort: t('inventory_view:adjustments.abort', 'Desistir'),
@@ -64,7 +67,7 @@ export function AdjustmentActionModal({ kind, busy, failure, onClose, onConfirm 
                     <button type="button" onClick={onClose} className="rounded-xl border border-gray-200 dark:border-neutral-700 px-4 py-2 text-xs font-semibold">
                         {t('inventory_view:entry.close', 'Fechar')}
                     </button>
-                    <button type="submit" disabled={busy || !date} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
+                    <button ref={submitRef} type="submit" disabled={busy || !date} className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white disabled:opacity-50">
                         {title}
                     </button>
                 </div>

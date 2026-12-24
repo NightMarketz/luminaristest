@@ -78,10 +78,22 @@ describe('lista de ajustes (EV-20, EV-21)', () => {
     h.api.listAdjustments.mockResolvedValue(list([]));
     click('Tentar de novo');
     expect(await screen.findByText('Nenhum ajuste de estoque nesta unidade.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Ajustes' }));
     cleanup();
     h.api.listAdjustments.mockRejectedValue({ status: 403 });
     show();
     expect(await screen.findByText('Sem permissão para ver os ajustes de estoque.')).toBeTruthy();
+  });
+  it('estornado, o botão sai e o foco vai para a lista, não para o body', async () => {
+    h.api.listAdjustments.mockResolvedValueOnce(list([adjustment()])).mockResolvedValue(list([adjustment({ status: 'REVERSED' })]));
+    h.api.reverseAdjustment.mockResolvedValue({ status: 'REVERSED', blockedReason: null });
+    show();
+    await screen.findByText(/R\$\s120,00/);
+    screen.getByRole('button', { name: 'Estornar' }).focus();
+    click('Estornar');
+    await act(async () => { confirm('Estornar'); });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Estornar' })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Ajustes' }));
   });
   it('mais de uma página não corta calada: 21 ajustes pedem a página 2', async () => {
     h.api.listAdjustments.mockResolvedValue(list([adjustment()], 21));

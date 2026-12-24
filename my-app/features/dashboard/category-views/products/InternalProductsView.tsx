@@ -13,7 +13,7 @@
  * ```
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import Link from 'next/link';
 import type { IDynamicTable } from '../../components/shared/dynamic-tables.client';
@@ -97,6 +97,19 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     itemsPerPage,
     stats
   } = useProductsLogic({ products, productRelationLookups, productSchema });
+
+  // Inativar, reativar e criar variações tiram do lugar o botão que abriu a ação: o foco volta para a lista.
+  const listRef = useRef<HTMLDivElement>(null);
+  const rescueFocus = useRef(false);
+  const setActive = useMemo(() => setProductActive && (async (product: DynamicRecord<ProductData>, isActive: boolean) => {
+    rescueFocus.current = true;
+    await setProductActive(product, isActive);
+  }), [setProductActive]);
+  useEffect(() => {
+    if (!rescueFocus.current || variantSource || document.activeElement !== document.body) return;
+    rescueFocus.current = false;
+    listRef.current?.focus();
+  }, [products, variantSource]);
 
   // --- Filter State ---
   const { isOpen: isFilterOpen, toggle: toggleFilter } = useFilterPersistence('products', false);
@@ -187,7 +200,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
           products={products}
           unitId={variantUnitId}
           onClose={() => setVariantSource(null)}
-          onChanged={refetchCatalog}
+          onChanged={() => { rescueFocus.current = true; refetchCatalog(); }}
         />
       )}
 
@@ -195,8 +208,15 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white dark:bg-neutral-950 transition-colors">
 
         {/* Content */}
-        <div className="flex-1 overflow-auto custom-scrollbar bg-gray-50/20 dark:bg-neutral-900/20">
-          {isLoading ? (
+        <div
+          ref={listRef}
+          tabIndex={-1}
+          role="region"
+          aria-label={t('products_view.title', 'Produtos')}
+          className="flex-1 overflow-auto custom-scrollbar bg-gray-50/20 dark:bg-neutral-900/20"
+        >
+          {/* recarga depois de gravar mantém a lista: trocá-la por "carregando" joga o foco no body */}
+          {isLoading && products.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-64 space-y-3">
               <div className="w-8 h-8 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" />
               <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
@@ -221,7 +241,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
                   onProductEdit={refetchProducts}
                   onInventoryEdit={refetchInventory}
                   onDeleteConfirm={deleteProduct}
-                  onSetActive={setProductActive}
+                  onSetActive={setActive}
                   onCreateVariants={variantUnitId ? setVariantSource : undefined}
                   variantGroups={variantGroups}
                   formRules={formRules}

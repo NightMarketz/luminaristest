@@ -6,6 +6,7 @@ import { formatBRL } from '../../../shared/utils/formatters';
 import type { InventoryListViewInput } from '../../../../../types/contracts/accounting/InventoryDto.gen';
 import { blockedText } from '../lib/adjustmentText';
 import type { ValuedStockStatus } from '../hooks/useValuedStock';
+import { useFocusFallback } from '../hooks/useFocusFallback';
 
 interface ValuedStockPanelProps {
     status: ValuedStockStatus;
@@ -27,7 +28,24 @@ const warning = `${box} border-amber-300 dark:border-amber-900 bg-amber-50 dark:
 const button = 'rounded-xl bg-blue-600 px-3 py-2 text-xs font-black text-white hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400';
 
 /** Faixas e estados do estoque valorado, acima da tabela. */
-export function ValuedStockPanel({
+export function ValuedStockPanel(props: ValuedStockPanelProps) {
+    const { t } = useTranslation(['inventory_view']);
+    const { ref, arm } = useFocusFallback();
+    const armed = (action: () => void) => () => { arm(); action(); };
+    return (
+        <div ref={ref} tabIndex={-1} role="region" aria-label={t('inventory_view:title', 'Estoque')}>
+            <ValuedStockContent
+                {...props}
+                onSelectUnit={(unitId) => { arm(); props.onSelectUnit(unitId); }}
+                onRetry={armed(props.onRetry)}
+                onOpeningStock={armed(props.onOpeningStock)}
+                onInformCost={armed(props.onInformCost)}
+            />
+        </div>
+    );
+}
+
+function ValuedStockContent({
     status, units, onSelectUnit, onRetry, openingToClassifyCents, openingGuard, unvaluedCount, valuedCount, canWrite, onOpeningStock, onInformCost,
 }: ValuedStockPanelProps) {
     const { t } = useTranslation(['inventory_view']);
