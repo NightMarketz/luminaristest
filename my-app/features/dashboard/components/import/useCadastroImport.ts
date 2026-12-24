@@ -1,0 +1,261 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLatestRef } from '../../../../lib/hooks/useLatestRef';
+import { useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
+import { cadastroImportService as service } from '../../../../lib/services/cadastroImport.service';
+import type {
+  CadastroImportDuplicate, CadastroImportFormat, CadastroImportJob, CadastroImportKind, CadastroImportMode,
+  CadastroImportNotice, CadastroImportRow, CadastroImportRowStatus,
+} from '../../../../lib/services/cadastroImport.types';
+import { useTableData, type IDynamicTable } from '../shared/dynamic-tables.client';
+
+export const TEMPLATE_NAMES: Record<CadastroImportKind, string> = {
+  IMPORT_CUSTOMERS: 'clientes', IMPORT_PRODUCTS: 'produtos', IMPORT_SERVICES: 'servicos',
+};
+
+export interface ImportError {
+  status?: number;
+  code?: string;
+  message?: string;
+  details?: unknown;
+}
+
+/** O erro do `apiClient` e o do multipart são objetos com `status`; queda de rede não tem `status`. */
+export function toImportError(raw: unknown): ImportError {
+  const e = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const status = typeof e.status === 'number' ? e.status : undefined;
+  const text = typeof e.error === 'string' ? e.error : e.message;
+  return {
+    status,
+    code: typeof e.code === 'string' ? e.code : undefined,
+    message: status !== undefined && typeof text === 'string' ? text : undefined,
+    details: e.details,
+  };
+}
+
+export const duplicateOf = (error: ImportError | null): CadastroImportDuplicate | null =>
+  error?.code === 'FILE_ALREADY_IMPORTED' ? (error.details as CadastroImportDuplicate) : null;
+
+export type ImportStep = 'upload' | 'preview' | 'result';
+export type ImportWork = 'upload' | 'open' | 'commit' | 'undo';
+
+interface History {
+  items: CadastroImportJob[];
+  total: number;
+  page: number;
+  loading: boolean;
+  error: ImportError | null;
+}
+
+const EMPTY_HISTORY: History = { items: [], total: 0, page: 0, loading: true, error: null };
+
+export function useCadastroImport(kind: CadastroImportKind, tables: IDynamicTable[], onDataChanged: () => void) {
+  const unitsTableId = useMemo(
+    () => (tables.find((t) => t.internalName === 'units') ?? tables.find((t) => /^(unidades|units)$/i.test(t.name)))?.id,
+    [tables],
+  );
+  const unitsSource = useTableData(unitsTableId ?? '');
+  const units = useMemo(
+    () => unitsSource.records.map((r) => {
+      const data = (r.data ?? {}) as Record<string, unknown>;
+      return { id: String(r.id), name: String(data.name ?? data.fantasyName ?? r.id) };
+    }),
+    [unitsSource.records],
+  );
+  const [chosenUnitId, setChosenUnitId] = useState('');
+  const unitId = chosenUnitId || units[0]?.id || '';
+
+  const [step, setStep] = useState<ImportStep>('upload');
+  const [work, setWork] = useState<ImportWork | null>(null);
+  const [error, setError] = useState<ImportError | null>(null);
+  const [job, setJob] = useState<CadastroImportJob | null>(null);
+  /** A última operação do passo 3: é ela que "Continuar" retoma. */
+  const [action, setAction] = useState<'commit' | 'undo'>('commit');
+  const [fileWarnings, setFileWarnings] = useState<CadastroImportNotice[]>([]);
+  const [rows, setRows] = useState<CadastroImportRow[] | null>(null);
+  const [history, setHistory] = useState<History>(EMPTY_HISTORY);
+
+  /** Muda ao trocar de unidade, voltar ao começo ou fechar: resposta de antes é descartada. */
+  const session = useRef(0);
+  const lock = useRef(false);
+  const changed = useRef(false);
+  const notifyRef = useLatestRef(onDataChanged);
+  const flush = useCallback(() => {
+    if (!changed.current) return;
+    changed.current = false;
+    notifyRef.current();
+  }, [notifyRef]);
+  useEffect(() => () => {
+    session.current += 1;
+    flush();
+  }, [flush]);
+
+  const beginHistory = useLatestRequest();
+  // Cadeia de promises: o estado nunca é gravado direto do efeito que chama.
+  const loadHistory = useCallback((page: number) => {
+    const isCurrent = beginHistory();
+    if (!unitId) return;
+    void Promise.resolve()
+      .then(() => {
+        if (isCurrent()) setHistory((h) => ({ ...(page === 1 ? EMPTY_HISTORY : h), loading: true, error: null }));
+        return service.listJobs(unitId, kind, page);
+      })
+      .then(
+        (res) => {
+          if (!isCurrent()) return;
+          setHistory((h) => ({
+            items: page === 1 ? res.items : [...h.items, ...res.items],
+            total: res.total, page, loading: false, error: null,
+          }));
+        },
+        (raw: unknown) => {
+          if (isCurrent()) setHistory((h) => ({ ...h, loading: false, error: toImportError(raw) }));
+        },
+      );
+  }, [beginHistory, unitId, kind]);
+  useEffect(() => {
+    if (step === 'upload') loadHistory(1);
+  }, [step, loadHistory]);
+
+  const reset = useCallback(() => {
+    session.current += 1;
+    lock.current = false;
+    flush();
+    setStep('upload');
+    setWork(null);
+    setError(null);
+    setJob(null);
+    setRows(null);
+    setFileWarnings([]);
+  }, [flush]);
+
+  const changeUnit = useCallback((id: string) => {
+    reset();
+    setHistory(EMPTY_HISTORY);
+    setChosenUnitId(id);
+  }, [reset]);
+
+  /** Um trabalho por vez; a resposta só vale se a sessão ainda é a mesma de quando começou. */
+  const run = useCallback(async (kindOfWork: ImportWork, task: (alive: () => boolean) => Promise<void>) => {
+    if (lock.current) return;
+    lock.current = true;
+    const mine = session.current;
+    const alive = () => mine === session.current;
+    setWork(kindOfWork);
+    setError(null);
+    try {
+      await task(alive);
+    } catch (raw) {
+      if (alive()) setError(toImportError(raw));
+    } finally {
+      if (alive()) {
+        lock.current = false;
+        setWork(null);
+      }
+    }
+  }, []);
+
+  const upload = useCallback((file: File, mode: CadastroImportMode, force: boolean) =>
+    run('upload', async (alive) => {
+      const res = await service.upload(unitId, file, kind, mode, force);
+      const all = await service.listAllRows(unitId, res.job.id);
+      if (!alive()) return;
+      setJob(res.job);
+      setFileWarnings(res.warnings);
+      setRows(all);
+      setStep('preview');
+    }), [run, unitId, kind]);
+
+  const openPrevious = useCallback((jobId: string) =>
+    run('open', async (alive) => {
+      const previous = await service.getJob(unitId, jobId);
+      const all = await service.listAllRows(unitId, jobId);
+      if (!alive()) return;
+      setJob(previous);
+      setFileWarnings([]);
+      setRows(all);
+      setStep('preview');
+    }), [run, unitId]);
+
+  /** Chama `step` até `done`; para sozinho se o servidor deixar de avançar. */
+  const loop = useCallback(async (
+    start: CadastroImportJob,
+    call: () => Promise<CadastroImportJob>,
+    done: (next: CadastroImportJob) => boolean,
+    alive: () => boolean,
+  ) => {
+    let previous = start;
+    for (;;) {
+      changed.current = true;
+      const next = await call();
+      if (!alive()) {
+        flush();
+        return null;
+      }
+      setJob(next);
+      if (done(next)) return next;
+      const advanced = next.remaining < previous.remaining
+        || next.committedRows + next.failedRows + next.undoneRows + next.keptRows
+          > previous.committedRows + previous.failedRows + previous.undoneRows + previous.keptRows;
+      if (!advanced) throw { code: 'STALLED', status: 200 };
+      previous = next;
+    }
+  }, [flush]);
+
+  const showRows = useCallback(async (jobId: string, status: CadastroImportRowStatus, alive: () => boolean) => {
+    const found = await service.listAllRows(unitId, jobId, status);
+    if (alive()) setRows(found);
+  }, [unitId]);
+
+  const commit = useCallback((target: CadastroImportJob) =>
+    run('commit', async (alive) => {
+      setStep('result');
+      setAction('commit');
+      setJob(target);
+      setRows(null);
+      try {
+        const last = await loop(target, () => service.commit(unitId, target.id), (n) => n.remaining === 0, alive);
+        if (last && last.failedRows > 0) await showRows(last.id, 'FAILED', alive);
+      } finally {
+        flush();
+      }
+    }), [run, loop, unitId, showRows, flush]);
+
+  const undo = useCallback((target: CadastroImportJob) =>
+    run('undo', async (alive) => {
+      setStep('result');
+      setAction('undo');
+      setJob(target);
+      setRows(null);
+      try {
+        const last = await loop(
+          target, () => service.undo(unitId, target.id), (n) => n.status === 'UNDONE' || n.remaining === 0, alive,
+        );
+        if (last && last.keptRows > 0) await showRows(last.id, 'KEPT', alive);
+      } finally {
+        flush();
+      }
+    }), [run, loop, unitId, showRows, flush]);
+
+  const download = useCallback(async (what: CadastroImportFormat, jobId?: string) => {
+    const mine = session.current;
+    setError(null);
+    try {
+      if (jobId) await service.downloadErrors(unitId, jobId, what, `erros-${TEMPLATE_NAMES[kind]}.${what}`);
+      else await service.downloadTemplate(unitId, kind, what, `modelo-${TEMPLATE_NAMES[kind]}.${what}`);
+    } catch (raw) {
+      if (mine === session.current) setError(toImportError(raw));
+    }
+  }, [unitId, kind]);
+
+  return {
+    units, unitId, changeUnit,
+    unitsLoading: !!unitsTableId && unitsSource.isLoading,
+    unitsForbidden: unitsSource.forbidden,
+    unitsError: !!unitsSource.error,
+    retryUnits: unitsSource.refetch,
+    step, work, action, error, job, rows, fileWarnings, history,
+    loadHistory, reset, upload, openPrevious, commit, undo, download,
+  };
+}
+
+export type CadastroImportState = ReturnType<typeof useCadastroImport>;
