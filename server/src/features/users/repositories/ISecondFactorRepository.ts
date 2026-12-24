@@ -53,4 +53,6 @@ export interface ISecondFactorRepository {
 
   // Aparelho lembrado (`UserTrustedDevice`, PR-6).
   createTrustedDevice(data: Pick<ITrustedDevice, 'userId' | 'keyHash' | 'label' | 'expiresAt'>, tx: Tx): Promise<ITrustedDevice>;
+  /** Só o aparelho vivo DESTA conta: não revogado nem vencido até `now`. */
+  findTrustedDevice(userId: string, keyHash: string, now: Date): Promise<ITrustedDevice | null>;
 }

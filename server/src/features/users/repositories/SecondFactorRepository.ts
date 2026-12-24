@@ -170,6 +170,10 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     return tx.userTrustedDevice.create({ data });
   }
 
+  public findTrustedDevice(userId: string, keyHash: string, now: Date): Promise<ITrustedDevice | null> {
+    return prisma.userTrustedDevice.findFirst({ where: { userId, keyHash, deletedAt: null, expiresAt: { gt: now } } });
+  }
+
   private async changed(write: PromiseLike<{ count: number }>): Promise<boolean> {
     return (await write).count > 0;
   }

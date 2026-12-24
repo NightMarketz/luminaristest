@@ -140,6 +140,11 @@ export class SecondFactorService {
     }
   }
 
+  /** O aparelho desta conta dispensa o código (item 36)? Lido depois da senha certa, nunca no lugar dela. */
+  public async isTrustedDevice(userId: string, key: string | undefined): Promise<boolean> {
+    return Boolean(key && (await this.repo.findTrustedDevice(userId, deviceKeyHash(key), new Date())));
+  }
+
   /** Passo 2 com o código do aplicativo (item 22). */
   public loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
     return this.atLogin(() => this.checkLoginCode(challenge, code));

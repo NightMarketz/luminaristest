@@ -53,6 +53,10 @@ export function readChallengeCookie(req: Request): string | undefined {
  */
 export const TRUSTED_DEVICE_COOKIE = 'lumi_td';
 
+export function readTrustedDeviceCookie(req: Request): string | undefined {
+  return readCookie(req, TRUSTED_DEVICE_COOKIE);
+}
+
 export function setTrustedDeviceCookie(res: Response, key: string, ttlMs: number): void {
   res.cookie(TRUSTED_DEVICE_COOKIE, key, { ...CHALLENGE_ATTRIBUTES, maxAge: ttlMs });
 }

@@ -179,3 +179,76 @@ describe('marcar o aparelho (item 35)', () => {
     expect(await prisma.userTrustedDevice.count()).toBe(0);
   });
 });
+
+/** O passo 1 pede o código: mesma resposta, só o desafio, nenhuma sessão. */
+async function asksForCode(username: string, jar: string) {
+  const res = await login(username, jar);
+  expect([res.status, res.body]).toEqual([200, { success: true, data: { secondFactorRequired: true } }]);
+  expect(cookies(res).map((c) => c.name)).toEqual(['lumi_mfa']);
+}
+/** O passo 1 entra direto, sem desafio. */
+async function skips(username: string, jar: string) {
+  const res = await login(username, jar);
+  expect(res.status).toBe(200);
+  expect(res.body.data.user.username).toBe(username);
+  expect(cookie(res, 'lumi_session')).toBeDefined();
+  expect(cookie(res, 'lumi_mfa')).toBeUndefined();
+  return res;
+}
+
+describe('pular o código (item 36)', () => {
+  it('senha certa e aparelho lembrado: sessão direto, e o cookie segue valendo nas próximas', async () => {
+    const who = await enabled();
+    const mine = await remembered(who);
+    await skips(who.username, mine.jar);
+    await skips(who.username, mine.jar);
+  });
+
+  it('senha errada com o aparelho lembrado: a recusa de sempre', async () => {
+    const who = await enabled();
+    const mine = await remembered(who);
+    const without = await login(who.username, '', 'errada');
+    const withDevice = await login(who.username, mine.jar, 'errada');
+    expect([withDevice.status, withDevice.body]).toEqual([401, without.body]);
+    expect(cookies(withDevice)).toEqual([]);
+  });
+
+  it('cookie de outra conta ou com um caractere trocado: pede o código', async () => {
+    const a = await enabled();
+    const b = await enabled();
+    const mine = await remembered(a);
+    await asksForCode(b.username, mine.jar);
+    await asksForCode(a.username, `lumi_td=${mine.key[0] === 'A' ? 'B' : 'A'}${mine.key.slice(1)}`);
+    await skips(a.username, mine.jar);
+  });
+
+  it.each([
+    ['vencido', { expiresAt: new Date(Date.now() - 1000) }],
+    ['revogado', { deletedAt: new Date() }],
+  ])('aparelho %s: pede o código', async (_nome, data) => {
+    const who = await enabled();
+    const mine = await remembered(who);
+    await prisma.userTrustedDevice.updateMany({ data });
+    await asksForCode(who.username, mine.jar);
+  });
+
+  it('entrar pelo aparelho lembrado não cancela o pedido de liberação aberto', async () => {
+    const who = await enabled();
+    const mine = await remembered(who);
+    const inAnHour = new Date(Date.now() + 3600_000);
+    await prisma.secondFactorResetRequest.create({
+      data: {
+        userId: who.user.id,
+        status: 'PENDING',
+        requestedBy: 'op',
+        verifiedBy: 'conf',
+        documentType: 'RG',
+        checks: 'video',
+        availableAt: inAnHour,
+        expiresAt: new Date(inAnHour.getTime() + 3600_000),
+      },
+    });
+    await skips(who.username, mine.jar);
+    expect((await prisma.secondFactorResetRequest.findFirstOrThrow()).status).toBe('PENDING');
+  });
+});

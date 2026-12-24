@@ -7,7 +7,7 @@ import {
   readChallengeToken,
   verifyToken,
 } from '../lib/jwt';
-import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie, setTrustedDeviceCookie } from '@/lib/sessionCookie';
+import { clearChallengeCookie, readChallengeCookie, readTrustedDeviceCookie, setChallengeCookie, setSessionCookie, setTrustedDeviceCookie } from '@/lib/sessionCookie';
 import { TRUSTED_DEVICE_TTL_MS } from '@/features/users/models/SecondFactor.model';
 import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
@@ -69,7 +69,11 @@ export const login = async (req: Request, res: Response) => {
     const service = getFactory().getUserService();
     // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
-    if (await getFactory().getSecondFactorService().isEnabled(user.id)) {
+    const secondFactor = getFactory().getSecondFactorService();
+    if (
+      (await secondFactor.isEnabled(user.id)) &&
+      !(await secondFactor.isTrustedDevice(user.id, readTrustedDeviceCookie(req)))
+    ) {
       const challenge = generateChallengeToken({ userId: user.id, tokenVersion, rememberMe: rememberMe === true });
       setChallengeCookie(res, challenge, CHALLENGE_TTL_SECONDS);
       return res.json({ success: true, data: { secondFactorRequired: true } });
