@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /**
  * SalesCancellationDto — inputs for the sale cancellation / return transitions
- * (Incremento D). Both transitions move a `sales` row out of the `Finalized` terminal state
+ * (Incremento D). Both move a `sales` row out of `Finalized` (cancel also out of `Draft`)
  * via a dedicated server-orchestrated service (isSystem write); the accounting effect is
  * applied POST-COMMIT by SaleReversalBridge.
  *

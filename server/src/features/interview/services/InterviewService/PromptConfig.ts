@@ -5,6 +5,7 @@ import { ProcessableStage, InterviewStage } from '../../models/InterviewTypes';
  */
 export interface IStageConfig {
   systemPrompt: string; 
+  /** Instrução do classificador de saída fechada (`classifyIntoEnum`); vazio = o estágio não classifica. */
   completionCheckPrompt: string;
   nextStage: InterviewStage;
 }
@@ -20,12 +21,12 @@ export const stageConfig: Record<ProcessableStage, IStageConfig> = {
   },
   CONFIRMING_BUSINESS: {
     systemPrompt: `Seu objetivo é APENAS reconhecer a confirmação do usuário com um breve "Obrigado" ou similar. NÃO FAÇA PERGUNTAS ADICIONAIS. Não pergunte como você pode ajudar ou melhorar o negócio. O sistema avançará automaticamente para a próxima etapa. Apenas responda com um breve reconhecimento.`,
-    completionCheckPrompt: `Analise a seguinte conversa. O usuário confirmou explicitamente que o resumo de seu negócio feito pela IA está correto? Procure por palavras como 'sim', 'correto', 'exatamente', ou respostas afirmativas curtas como 'y', 's', 'sim', 'ok' — ou, em inglês, 'yes', 'correct', 'right', 'exactly'. Responda apenas com 'true' ou 'false'.`,
+    completionCheckPrompt: `A IA apresentou um resumo do negócio e perguntou se está correto. Classifique a resposta do usuário: 'confirmed' se ele confirmou o resumo (por exemplo 'sim', 's', 'ok', 'correto', 'isso mesmo', 'yes', 'right'); 'rejected' se ele negou ou corrigiu o resumo; 'unclear' se não dá para saber.`,
     nextStage: 'MATCHING_PRESET',
   },
   IDENTIFYING_ENTITIES: {
     systemPrompt: `Seu objetivo é identificar as principais entidades ou substantivos que o usuário precisa gerenciar. Por exemplo, para um salão, podem ser 'Clientes', 'Agendamentos', 'Serviços'. Peça ao usuário para listar as principais coisas que ele precisa controlar.`,
-    completionCheckPrompt: `O usuário listou pelo menos duas entidades para gerenciar? Responda apenas com 'true' ou 'false'.`,
+    completionCheckPrompt: `Analise a conversa. O usuário listou pelo menos duas entidades para gerenciar? Conte só o que o próprio usuário disse. Classifique: 'enough' se listou duas ou mais; 'not_enough' caso contrário.`,
     nextStage: 'COMPLETED',
   },
 };

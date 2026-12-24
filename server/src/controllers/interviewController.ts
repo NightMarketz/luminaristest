@@ -40,12 +40,13 @@ function normaliseMessages(raw: InterviewMessageDto[]): IMessage[] {
  *
  * Request body:
  *   { stage?: InterviewStage, messages?: IMessage[], presetKey?: string, sessionId?: string,
- *     choice?: 'create' | 'customize' }
+ *     choice?: 'create' | 'customize', summaryChoice?: 'confirm' | 'correct' }
  *
  * Response:
  *   { response: string, nextStage: InterviewStage, presetKey?: string,
  *     sessionId?: string, startCustomization?: boolean, customizationState?: object,
- *     choicePrompt?: { kind: 'creation_type', reason: 'initial' | 'unclear' | 'declined_customize' | 'error' } }
+ *     choicePrompt?: { kind: 'creation_type', reason: 'initial' | 'unclear' | 'declined_customize' | 'error' }
+ *       | { kind: 'business_summary', reason: 'initial' | 'unclear' | 'error' } }
  *
  * Erros da sessão (W4): 404 `INTERVIEW_SESSION_NOT_FOUND` (inexistente, expirada ou de outro usuário) e
  * 409 `INTERVIEW_SESSION_CONFLICT` (outro turno gravou a sessão no meio), via `handleApiError`.
@@ -62,7 +63,7 @@ export async function postChatInterview(req: Request, res: Response) {
       return res.status(400).json({ success: false, error: parse.error.flatten() });
     }
 
-    const { stage, messages: rawMessages, presetKey, sessionId, choice, modules, locale } = parse.data;
+    const { stage, messages: rawMessages, presetKey, sessionId, choice, summaryChoice, modules, locale } = parse.data;
 
     // Validate that the stage is a known InterviewStage (fall back to GREETING if unknown)
     const validStages: InterviewStage[] = [
@@ -93,7 +94,8 @@ export async function postChatInterview(req: Request, res: Response) {
       sessionId,
       choice,
       modules,
-      locale
+      locale,
+      summaryChoice
     );
 
     return res.status(200).json(result);

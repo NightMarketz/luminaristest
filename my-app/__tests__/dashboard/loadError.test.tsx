@@ -21,6 +21,7 @@ vi.mock('next/router', () => ({ useRouter: () => router }));
 vi.mock('next/head', () => ({ default: () => null }));
 vi.mock('next/dynamic', () => ({ default: () => () => <div /> }));
 vi.mock('cookies-next', () => ({ getCookie: vi.fn(), deleteCookie: vi.fn() }));
+import { deleteCookie } from 'cookies-next';
 vi.mock('../../lib/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' }, isLoading: false }) }));
 vi.mock('../../lib/services/dynamic-table.service', () => ({ DynamicTableService: svc }));
 vi.mock('../../features/dev/seed', () => ({ runDevSeed: vi.fn() }));
@@ -46,10 +47,12 @@ describe('dashboard — erro de carga', () => {
     expect(out.props).toMatchObject({ allTables: [], loadError: 500 });
   });
 
-  it('SSR: 401 continua indo ao login', async () => {
-    svc.getTablesSsr.mockRejectedValue({ status: 401 });
+  it.each([401, 403])('SSR: %s vai ao login, com o Cookie inteiro repassado e sem apagar cookie', async (status) => {
+    svc.getTablesSsr.mockRejectedValue({ status });
     const out = (await getServerSideProps(ctx())) as { redirect?: { destination: string } };
     expect(out.redirect?.destination).toBe('/users/login');
+    expect(svc.getTablesSsr).toHaveBeenCalledWith({ cookie: 'auth_token=abc' });
+    expect(deleteCookie).not.toHaveBeenCalled();
   });
 
   it('página com loadError mostra o alerta e "Try again" recarrega a rota', () => {

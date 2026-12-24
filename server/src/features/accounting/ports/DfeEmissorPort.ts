@@ -1,6 +1,6 @@
 import type { DpsManualPayload, DpsPayload } from '../dtos/DpsPayloadDto';
 import type { NfePayload as NfePayloadNumerada, NfePayloadSemNumeracao } from '../dtos/NfePayloadDto';
-import type { AssinadorRemotoPort, CredencialPscResolvida } from './AssinadorRemotoPort';
+import type { AssinadorRemotoPort, CredencialPublica } from './AssinadorRemotoPort';
 
 /**
  * DfeEmissorPort — BE-INCR-DFE (nó X10b, BRIEF item 10; ADR-DFE D-X10b-1).
@@ -87,6 +87,11 @@ export interface DfeCapabilities {
    * `ctx.assinatura`. O serviço faz o pré-voo (F-PSC-5 a) antes de consumir número. Ausente = `false`.
    */
   assinaturaRemota?: boolean;
+  /**
+   * EMISSAO-NATIVA-A1 (EN-7) — assina E transmite com o certificado guardado da unidade do documento: `ctx.assinatura`
+   * traz também o `transporte`, e até a consulta precisa dele. Ausente = `false`.
+   */
+  certificadoDaUnidade?: boolean;
   /**
    * X10a PR-7 (F-ADN-5 a, D-2026-10-29-X10A-PR7-9-FORKS decisão 1) — o retorno de `emitir` é o resultado do fisco (SEFAZ
    * com `indSinc=1`), e o serviço o aplica pelo mesmo `applyResult` do ciclo. Ausente = `false`: o resultado imediato
@@ -191,13 +196,19 @@ export interface CscDaUnidade {
   marcarQrV3Recusado?: () => Promise<void>;
 }
 
+/** EN-7 — transporte já autenticado com o certificado da unidade do documento. O segredo fica no fechamento de quem o monta. */
+export interface DfeTransporte {
+  call(url: string, servico: string, xml: string): Promise<string>;
+}
+
 /**
  * BE-INCR-DFE-ADN-EMENDA-PSC item E-12 (X10a PR-7) — contexto por chamada, resolvido pelo SERVIÇO pela unidade do
  * documento (BRIEF-ADN item 16; a porta não lê Prisma). `payload` serve ao `consultar` que remonta o `nfeProc` (E-8).
  */
 export interface DfeCallContext {
   ambiente: DfeAmbiente;
-  assinatura?: { assinador: AssinadorRemotoPort; credencial: CredencialPscResolvida };
+  /** EN-4: só a parte pública da credencial; a chave do A1 e o token do PSC ficam no fechamento do assinador. */
+  assinatura?: { assinador: AssinadorRemotoPort; credencial: CredencialPublica; transporte?: DfeTransporte };
   payload?: unknown;
   /** X10a PR-8 (E-3, F-NFCE-E1-4 c): CSC da unidade no ambiente, para o QR Code v2 quando a UF recusa a v3 (rej. 407). */
   csc?: CscDaUnidade;

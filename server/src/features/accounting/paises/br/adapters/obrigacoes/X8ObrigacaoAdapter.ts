@@ -7,7 +7,7 @@ import { avisoDeRetencao, avisosDe, contasDaProvisao, preRequisitoDoErro, unidad
 
 /** CICLO-FISCAL PR-1 (itens 8 e 9) — PIS e Cofins: a prévia do X8, com o tributo da ocorrência. */
 export class X8ObrigacaoAdapter implements ObligationHandlerPort {
-  readonly family = 'X8';
+  readonly family = 'PIS_COFINS';
   readonly obligations = ['PIS', 'COFINS'];
   readonly toPrerequisite = preRequisitoDoErro;
 

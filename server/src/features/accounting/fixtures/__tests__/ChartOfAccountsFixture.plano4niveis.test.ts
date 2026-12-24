@@ -3,6 +3,7 @@ import { join, relative } from 'path';
 import {
   CANONICAL_ACCOUNTS,
   CANONICAL_ACCOUNTS_PRE_L8,
+  ON_DEMAND_ACCOUNTS,
   RENOMEACAO_CANONICA_L8,
   codigoPosL8,
 } from '../ChartOfAccountsFixture';
@@ -15,11 +16,13 @@ import { CASH_ACCOUNT_CODE_PREFIXES } from '../../services/CashFlowReportService
  */
 
 const segmentos = (code: string) => code.split('.').length;
-const byCode = new Map(CANONICAL_ACCOUNTS.map((a) => [a.code, a]));
+/** As do sistema criadas sob demanda seguem a mesma regra: a ECD da unidade que as usa as leva. */
+const DO_SISTEMA = [...CANONICAL_ACCOUNTS, ...ON_DEMAND_ACCOUNTS];
+const byCode = new Map(DO_SISTEMA.map((a) => [a.code, a]));
 
 describe('plano canônico em 4 níveis (item 1)', () => {
   it('toda analítica de ativo/passivo/PL tem ≥ 4 segmentos (varre o fixture)', () => {
-    const rasas = CANONICAL_ACCOUNTS.filter(
+    const rasas = DO_SISTEMA.filter(
       (a) => a.acceptsEntries && PATRIMONIAL_NATURES.includes(a.nature) && segmentos(a.code) < NIVEL_MINIMO_ANALITICA_PATRIMONIAL,
     ).map((a) => a.code);
     expect(rasas).toEqual([]);
@@ -27,7 +30,8 @@ describe('plano canônico em 4 níveis (item 1)', () => {
 
   it('todo prefixo de código existe como sintética (I050.COD_CTA_SUP), da mesma natureza — exceto o PL sob Passivo', () => {
     const problemas: string[] = [];
-    for (const a of CANONICAL_ACCOUNTS) {
+    expect(byCode.size).toBe(DO_SISTEMA.length); // nenhum código nas duas listas
+    for (const a of DO_SISTEMA) {
       const partes = a.code.split('.');
       for (let n = 1; n < partes.length; n++) {
         const pai = byCode.get(partes.slice(0, n).join('.'));

@@ -28,28 +28,29 @@ describe('AuthContext — checagem inicial da sessão', () => {
   beforeEach(() => { h.token = 'a.b.c'; });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); h.deleteCookie.mockClear(); });
 
-  it('sem token sai do carregando sem usuário e sem chamar o servidor', async () => {
+  it('sem cookie que o script enxergue pergunta do mesmo jeito: a sessão é httpOnly', async () => {
     h.token = undefined;
-    const fetchMock = respond(200, {});
+    const fetchMock = respond(200, { data: { id: '1', username: 'ana', email: 'a@x', role: 'ADMIN' } });
     mount();
-    await waitFor(() => expect(screen.getByText('fora')).toBeTruthy());
-    expect(fetchMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText('dentro:ana')).toBeTruthy());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('token aceito entra com o usuário, mandando o Bearer sem aspas', async () => {
-    h.token = ' "a.b.c" ';
+  it('sessão aceita entra com o usuário, com o cookie do navegador e sem Bearer', async () => {
     const fetchMock = respond(200, { data: { id: '1', username: 'ana', email: 'a@x', role: 'ADMIN' } });
     mount();
     expect(screen.getByText('carregando')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('dentro:ana')).toBeTruthy());
-    expect((fetchMock.mock.calls[0][1]?.headers as Record<string, string>).authorization).toBe('Bearer a.b.c');
+    const init = fetchMock.mock.calls[0][1];
+    expect(init?.credentials).toBe('include');
+    expect(new Headers(init?.headers).has('authorization')).toBe(false);
   });
 
-  it('401 apaga o cookie e fica fora', async () => {
+  it('401 fica fora e não apaga cookie: quem limpa é o servidor', async () => {
     respond(401, {});
     mount();
     await waitFor(() => expect(screen.getByText('fora')).toBeTruthy());
-    expect(h.deleteCookie).toHaveBeenCalledWith('auth_token', { path: '/' });
+    expect(h.deleteCookie).not.toHaveBeenCalled();
   });
 
   it('500 fica fora e mantém o cookie', async () => {
