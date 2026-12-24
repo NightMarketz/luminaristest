@@ -159,6 +159,7 @@ describe('página /users/recovery-phone', () => {
     await open();
     expect(screen.getByRole('status').textContent).toBe('recoveryPhone.loading');
     cleanup();
+    signIn(); // a consulta presa acima segue em voo, dividida por conta, até o limite de 8 s
     api.get.mockRejectedValueOnce(new Error('500'));
     await open();
     expect(screen.getByRole('alert').textContent).toContain('recoveryPhone.loadError');

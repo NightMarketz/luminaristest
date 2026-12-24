@@ -809,6 +809,12 @@
   "fileSize": "Tamanho do arquivo",
   "uploading": "Enviando...",
   "submitDocument": "Enviar documento",
+  "passwordRelease": {
+    "label": "Pedido para trocar a senha",
+    "message": "A equipe recebeu um pedido para trocar a senha desta conta. Vale a partir de {{date}}. Não foi você? Cancele.",
+    "cancelled": "Pedido cancelado. A senha continua a mesma.",
+    "gone": "Já não havia pedido aberto para cancelar."
+  },
   "secondFactor": {
     "adminReset": "Desligar segundo fator",
     "adminConfirmHint": "Isso desliga o segundo fator deste funcionário e encerra as sessões dele.",

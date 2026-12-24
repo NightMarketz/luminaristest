@@ -2,6 +2,11 @@ import { apiClient } from '../api/api-client';
 import { IUser } from '../../types/User';
 import type { LoginInput, RegisterInput } from '@/types/contracts/users/UserDto.gen';
 import type { RecoveryPhoneFirstInput, RecoveryStateInput, SecondFactorChallengeResponseInput } from '@/types/contracts/users/SecondFactorDto.gen';
+import type { PasswordReleaseCancelInput } from '@/types/contracts/users/PasswordResetDto.gen';
+
+const RECOVERY_STATE_TIMEOUT_MS = 8000;
+/** Consulta em voo por conta: o portão do telefone, a página dele e a faixa dividem a mesma resposta. */
+const recoveryStateInFlight = new Map<string, Promise<RecoveryStateInput>>();
 
 /**
  * Authentication Service (Client-side).
@@ -28,11 +33,31 @@ export const AuthService = {
   },
 
   /**
-   * Telefone de recuperação de quem já tem conta (itens 33 e 34). `silent`: quem chama mostra o erro na própria tela, e a
-   * consulta do portão não pode gerar aviso nenhum.
+   * Telefone de recuperação de quem já tem conta (itens 33 e 34) e pedido de liberação da senha (item 45). `silent`:
+   * quem chama mostra o erro na própria tela, e a consulta do portão e da faixa não pode gerar aviso nenhum.
+   *
+   * Quem pergunta enquanto há uma consulta da mesma conta em voo recebe a mesma. Nada fica guardado depois da resposta.
+   * O limite de 8 s é da consulta: quem sai da tela só ignora a resposta, sem abortar a dos outros.
    */
-  async getRecoveryState(signal?: AbortSignal): Promise<RecoveryStateInput> {
-    return (await apiClient.get<{ data: RecoveryStateInput }>('/auth/recovery-state', { silent: true, signal })).data;
+  getRecoveryState(userId: string): Promise<RecoveryStateInput> {
+    const shared = recoveryStateInFlight.get(userId);
+    if (shared) return shared;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), RECOVERY_STATE_TIMEOUT_MS);
+    const pending = apiClient
+      .get<{ data: RecoveryStateInput }>('/auth/recovery-state', { silent: true, signal: controller.signal })
+      .then((response) => response.data)
+      .finally(() => {
+        clearTimeout(timeout);
+        recoveryStateInFlight.delete(userId);
+      });
+    recoveryStateInFlight.set(userId, pending);
+    return pending;
+  },
+
+  /** Quem está na conta cancela o pedido de liberação da senha (item 41). */
+  async cancelPasswordRelease(input: PasswordReleaseCancelInput): Promise<void> {
+    await apiClient.post('/auth/password-reset/release/cancel', input, { silent: true });
   },
 
   async registerRecoveryPhone(input: RecoveryPhoneFirstInput): Promise<void> {

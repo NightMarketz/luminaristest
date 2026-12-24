@@ -637,7 +637,7 @@ B e PR-6 trazem migration).
 | PR-5 | `dev/telefone-recuperacao-rotas` | conferir `tenantMemberGate.ts`, `routes/auth.ts`, `factory.ts`; `schema.prisma`, `auditCanonical.ts` e `PurgeDeletedRecords.ts` no caso B | PR-1; PR-1b do segundo fator (caso A) ou nenhuma (caso B) | caso A: 8 arquivos, ~380 linhas; caso B: 15, ~790 | as rotas existem, sem tela | `git revert`; os números gravados ficam |
 | PR-5b | `dev/telefone-recuperacao-todo-dono` | conferir `authController.ts`, `signup.tsx`, `withAuth.tsx`, `common.json` | PR-5 | 15 arquivos, ~530 linhas | todo dono informa o telefone no cadastro ou no próximo login | `git revert`; os números gravados ficam e ninguém mais é perguntado |
 | PR-6 | `dev/recuperar-senha-pedido-liberacao` | conferir `schema.prisma`, `authController.ts`, `routes/auth.ts`, `auditCanonical.ts`, `factory.ts` | PR-3 e PR-5 | 13 arquivos, ~620 linhas | nada muda para quem usa: ainda não há como abrir pedido | `git revert`; migration aditiva: a tabela fica vazia |
-| PR-7 | `dev/recuperar-senha-aviso-liberacao` | conferir o layout logado, `common.json` | PR-6 | 6 arquivos, ~220 linhas | nada muda até o PR-7b | `git revert`; o cancelamento segue pela rota e pelo login |
+| PR-7 | `dev/recuperar-senha-aviso-liberacao` | conferir o layout logado, `common.json` | PR-6 | 9 arquivos, ~420 linhas (mais da metade é teste) | nada muda até o PR-7b | `git revert`; o cancelamento segue pela rota e pelo login |
 | PR-7b | `dev/recuperar-senha-comando-equipe` | conferir `server/package.json` | PR-7; roteiro humano de vídeo e documento (o mesmo do segundo fator) | 5 arquivos, ~480 linhas | a equipe ganha o comando `password:reset`; quem está logado vê o pedido e pode cancelar | `git revert`; pedidos abertos ficam sem efeito |
 
 **Conta dos arquivos** (refeita em 22/12, com os nomes; `openapi.json` e snapshots gerados não contam):
@@ -767,8 +767,10 @@ Nenhum fork neste BRIEF. O F-RS-1 (a), respondido pelo dono em 22/12/2026
   `server/src/controllers/{auth,recovery}Controller.ts`, `server/src/routes/auth.ts`,
   `server/src/routes/docs/auth.paths.ts`, `server/public/openapi.json`, `server/src/lib/factory.ts`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`.
-- **PR-7:** `my-app/features/users/security/**`, `my-app/lib/services/recovery.service.ts`,
-  `my-app/public/locales/*/common.json`, `my-app/__tests__/users/avisoLiberacaoSenha.test.tsx`.
+- **PR-7:** `my-app/features/users/security/**`, `my-app/lib/services/auth.service.ts` (não há `recovery.service.ts`: as
+  chamadas de `recovery-state` nasceram ali no PR-5b), `my-app/lib/hooks/useRecoveryPhone.ts` (divide a consulta),
+  `my-app/public/locales/*/common.json`, `my-app/__tests__/users/avisoLiberacaoSenha.test.tsx` e
+  `telefoneRecuperacao.test.tsx`.
 - **PR-7b:** `server/src/features/users/**`, `server/src/jobs/resetPasswordCli.ts`,
   `server/src/jobs/__tests__/resetPasswordCli.integration.test.ts`, `server/package.json`.
 - **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`,
