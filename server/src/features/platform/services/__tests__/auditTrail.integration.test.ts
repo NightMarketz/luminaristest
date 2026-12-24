@@ -32,6 +32,7 @@ describe('trilha gravada antes da mudança de pasta', () => {
   beforeEach(async () => {
     await prisma.auditEvent.deleteMany({ where: { scopeUserId: DONO } });
     await prisma.auditChainHead.deleteMany({ where: { scopeUserId: DONO } });
+    await prisma.counterparty.deleteMany({ where: { userId: DONO } });
     await prisma.auditEvent.createMany({
       data: cadeia.eventos.map((e) => ({ ...e, seq: BigInt(e.seq), createdAt: new Date(e.createdAt) })),
     });
@@ -67,6 +68,23 @@ describe('trilha gravada antes da mudança de pasta', () => {
       }),
     );
     expect(await audit().verifyAuditChain(scope)).toMatchObject({ ok: true, checkedEvents: 6, lastSeq: 6n });
+  });
+
+  it('a máscara lê a contraparte na transação de quem chamou: a criada agora, ainda sem commit, já sai pelo id', async () => {
+    await prisma.$transaction(async (tx) => {
+      await tx.counterparty.create({
+        data: {
+          id: 'cp-mesma-tx', userId: DONO, unitId: scope.unitId, type: 'SUPPLIER', name: 'Padaria Nova Era',
+          nameNormalized: 'padaria nova era', createdById: DONO,
+        },
+      });
+      await audit().append(tx, scope, {
+        actorUserId: DONO, eventType: 'payable.cancelled', targetType: 'payable', targetId: 'pg-mesma-tx',
+        payload: { payableId: 'pg-mesma-tx', reversalEntryId: 'rev-1', reason: 'Padaria  Nova ERA cobrou a mais' },
+      });
+    });
+    const evento = await prisma.auditEvent.findFirstOrThrow({ where: { scopeUserId: DONO, targetId: 'pg-mesma-tx' } });
+    expect(JSON.parse(evento.payload)).toMatchObject({ reason: '[counterparty:cp-mesma-tx] cobrou a mais' });
   });
 
   it('evento que ninguém declara lança, e a transação de quem chamou desfaz tudo', async () => {

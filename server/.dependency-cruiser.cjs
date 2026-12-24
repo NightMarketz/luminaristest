@@ -19,8 +19,9 @@ const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
 // Porta nova entra pelo nome, no PR que a cria, nunca por curinga; `platformBoundary.test.ts` confere todas as da lista.
 // As duas do escopo entram no PR-F2-2 pelo mesmo critério: as pontes `accounting/models/{AccountingScope,
 // resolveAccountingScopeInternal}.ts` as reexportam por valor. Sem as pontes, nenhum model ou dto as usa, e elas saem daqui.
+// `normalizeName` entra no PR-F2-3: `accounting/models/Counterparty.model.ts` a reexporta como `normalizeCounterpartyName`.
 const PORTA_PURA =
-  '^src/features/platform/public/(accountingScope|dates|money|resolveAccountingScopeInternal)\\.ts$';
+  '^src/features/platform/public/(accountingScope|dates|money|normalizeName|resolveAccountingScopeInternal)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
@@ -66,17 +67,20 @@ const FISCAL_LIB =
   '^src/lib/(sped|ecf|ecfReal|nfe|nfeCost|nfeSignature|nfse|nfseEvento|nfseReadback|nfseSignature|mit|cnab|ofx|cnpj|cpf|referentialCatalog)\\.ts$';
 
 // Onda 1.2 (ADR-ARCH-BOUNDARIES §1.2) — NÚCLEO DO RAZÃO: os serviços que escrevem/guardam o razão e os repositórios dele.
+// A trilha de auditoria mora em `features/platform` desde o PR-F2-3 (ADR-PAIS-NA-BORDA §5) e segue no núcleo. O
+// `accounting/services/AuditService` é a ponte dela: fica na lista até o PR-F2-5, porque o razão ainda importa por ali.
 const LEDGER_CORE =
-  '^src/features/accounting/(' +
-  'services/(PostingService|PeriodService|AuditService|ExerciseClosingService|ReconciliationService)' +
-  '|repositories/I?(JournalEntry|Posting|Account|AccountingPeriod|Audit|Reconciliation|SourceProvenance)Repository' +
+  '^src/features/(' +
+  'accounting/services/(PostingService|PeriodService|AuditService|ExerciseClosingService|ReconciliationService)' +
+  '|accounting/repositories/I?(JournalEntry|Posting|Account|AccountingPeriod|Reconciliation|SourceProvenance)Repository' +
+  '|platform/services/AuditService' +
+  '|platform/repositories/I?AuditRepository' +
   ')\\.ts$';
 // O que o núcleo do razão PODE importar (lista fechada). Fiscal/localização (`paises/`, Tax*/Lalur*/Simples*/Sped*/Nfe*…, `lib/ofx|cnab|sped|ecf…`)
 // nunca está aqui: entra por porta (`ports/LedgerPorts.ts`) com adaptador em `paises/br/` montado só em `lib/factory.ts`.
 const LEDGER_CORE_ALLOWED =
   '^src/features/accounting/(' +
-  'domain/audit/' + // era `audit/` até o renome da accounting (27/11/2026)
-  '|dtos/(PostingDto|ReconciliationDto)\\.ts' +
+  'dtos/(PostingDto|ReconciliationDto)\\.ts' +
   // Resíduo declarado: o plano de contas padrão (CANONICAL_ACCOUNTS) ainda é dado do Brasil dentro do núcleo — vai para
   // `paises/br/` em fatia própria (lacuna na caixa; ADR-ARCH-BOUNDARIES §1.2). As regras da ECD já saíram.
   '|fixtures/ChartOfAccountsFixture\\.ts' +
@@ -87,9 +91,11 @@ const LEDGER_CORE_ALLOWED =
   '|models/(AccountantAssignment\\.model|AccountingScope|Reconciliation\\.model|closing|dates|ledgerStatus|money)\\.ts' +
   '|policies/IAccountingPolicy\\.ts' +
   '|ports/LedgerPorts\\.ts' +
-  '|repositories/I?(Account|AccountantAssignment|AccountingPeriod|Audit|Counterparty|Dimension|JournalEntry|Posting|Reconciliation|SourceProvenance)Repository\\.ts' +
+  '|repositories/I?(Account|AccountantAssignment|AccountingPeriod|Dimension|JournalEntry|Posting|Reconciliation|SourceProvenance)Repository\\.ts' +
   '|services/(AuditService|PostingService|dimensionTagging)\\.ts' +
   ')' +
+  // PR-F2-3: o que a trilha de auditoria importa dentro da `platform`, e a porta por onde o razão a usa.
+  '|^src/features/platform/(domain/audit/|(models/AccountingScope|ports/AuditPorts|public/audit|repositories/I?AuditRepository)\\.ts$)' +
   '|^src/lib/(errors|logger|prisma|spreadsheet)\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */

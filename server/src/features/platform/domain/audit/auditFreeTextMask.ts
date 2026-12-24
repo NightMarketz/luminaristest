@@ -1,4 +1,4 @@
-import { normalizeCounterpartyName } from '../../models/Counterparty.model';
+import { normalizeName } from '../../models/normalizeName';
 
 /**
  * BE-INCR-AUDIT-FREETEXT-MASK — mascaramento de nome de terceiro em campo de TEXTO LIVRE, aplicado
@@ -257,7 +257,7 @@ export function maskThirdPartyNames(
       return key === null || present.has(key);
     })
     .map((counterparty) => {
-      const normalized = normalizeCounterpartyName(counterparty.nameNormalized);
+      const normalized = normalizeName(counterparty.nameNormalized);
       return {
         id: counterparty.id,
         normalized,
@@ -279,7 +279,7 @@ export function maskThirdPartyNames(
     for (const match of text.matchAll(pattern)) {
       if (match.index === undefined) continue;
       // O trecho casado, normalizado, volta a ser exatamente uma das chaves conhecidas.
-      const key = normalizeCounterpartyName(match[0]);
+      const key = normalizeName(match[0]);
       const hit = chunk.find((counterparty) => counterparty.normalized === key);
       if (hit) hits.push({ start: match.index, end: match.index + match[0].length, id: hit.id });
     }

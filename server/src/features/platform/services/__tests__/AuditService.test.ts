@@ -111,7 +111,7 @@ function buildService(headState: AuditChainHead | null, events: AuditEvent[], po
     listByTarget:   jest.fn(async () => events),
   };
 
-  const postingRepo = {
+  const unitOfWork = {
     runTransaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn({})),
   };
 
@@ -119,12 +119,12 @@ function buildService(headState: AuditChainHead | null, events: AuditEvent[], po
   // no-op, então os casos deste arquivo (hash/chain/allowlist) seguem afirmando o mesmo de antes.
   // O comportamento do masker tem suíte própria (audit/__tests__/auditFreeTextMask.test.ts) e a
   // barreira ponta-a-ponta é integração (AuditFreeTextMask.integration.test.ts).
-  const counterpartyRepo = {
-    findManyByUnit: jest.fn(async () => []),
+  const personNames = {
+    listNames: jest.fn(async () => []),
   };
 
-  const svc = new AuditService(auditRepo as any, postingRepo as any, policy, counterpartyRepo as any);
-  return { svc, auditRepo, postingRepo, policy, counterpartyRepo };
+  const svc = new AuditService(auditRepo as any, unitOfWork as any, policy, personNames as any);
+  return { svc, auditRepo, unitOfWork, policy, personNames };
 }
 
 const baseAppendInput = {

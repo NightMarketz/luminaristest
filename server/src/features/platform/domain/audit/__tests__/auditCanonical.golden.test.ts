@@ -6,8 +6,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PAYLOAD_ALLOWLIST, canonicalizeAuditPayload } from '../../../../accounting/domain/audit/auditCanonical';
-import { MASKABLE_FREE_TEXT_KEYS } from '../../../../accounting/domain/audit/auditFreeTextMask';
+import { PAYLOAD_ALLOWLIST, canonicalizeAuditPayload } from '../auditCanonical';
+import { MASKABLE_FREE_TEXT_KEYS } from '../auditFreeTextMask';
 
 interface Golden {
   /** evento → texto canônico do payload com todas as chaves permitidas (`valor:<chave>`) e uma proibida. */

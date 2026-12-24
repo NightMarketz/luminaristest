@@ -11,8 +11,6 @@ const ROOTS = ['features/teammates', 'lib/llm'];
 /** Do contábil entra só a trilha de auditoria. */
 const ACCOUNTING_ALLOWED = new Set([
   'features/accounting/services/AuditService',
-  'features/accounting/domain/audit/auditCanonical',
-  'features/accounting/domain/audit/auditFreeTextMask',
   'features/accounting/public/accountingScope.types',
 ]);
 /** Repositório de fora: só a caixa de propostas. */
