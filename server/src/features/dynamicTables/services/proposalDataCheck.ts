@@ -2,7 +2,12 @@ import { ValidationError } from '../../../lib/errors';
 import type { ITableSchema } from '../models/DynamicTable.model';
 import { SchemaValidator } from './SchemaValidator';
 
-const validator = new SchemaValidator();
+/** O da factory, com os formatos de país (`configureProposalDataCheck`). Sem ela, o do motor: recusa o que não conhece. */
+let validator = new SchemaValidator();
+
+export function configureProposalDataCheck(configured: SchemaValidator): void {
+  validator = configured;
+}
 
 /**
  * BRD F-57.3: a proposta de linha é conferida contra o schema da tabela ao ser criada (completa no CREATE, parcial no

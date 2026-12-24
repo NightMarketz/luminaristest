@@ -915,6 +915,12 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     expect((await infDaPrevia({ ...simples, issAliquotaBp: 200 })).valores.trib.tribMun.pAliq).toBeUndefined();
   });
 
+  it.each([[true, 2], [false, 1]])('reenvio: a remontagem segue o perfil atual (retenção ligada: %s ⇒ tpRetISSQN %s)', async (issRetidoTomadorPj, esperado) => {
+    const r = await daVenda({ issRetidoTomadorPj }).service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
+    expect(r.payload.infDPS.valores.trib.tribMun.tpRetISSQN).toBe(esperado);
+    expect(r.payload.infDPS.toma?.end).toEqual(issRetidoTomadorPj ? END : undefined);
+  });
+
   it('item 25: saldo de pacote vencido com ISS retido fica bloqueado; sem retenção (CPF) segue emitindo', async () => {
     const retida = doSaldo();
     await expect(retida.service.emitPackageExpiry(SCOPE, KEY)).rejects.toThrow(/nota de pacote com ISS retido/);

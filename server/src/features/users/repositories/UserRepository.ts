@@ -195,8 +195,12 @@ export class UserRepository implements IUserRepository {
    * @returns The deleted user
    */
   public async deleteUser(id: string) {
-    // Papéis e convites do tenant não têm FK para `users`: saem na mesma transação do dono.
-    const [, , user] = await prisma.$transaction([
+    // Papéis, convites e trabalhos de importação/exportação não têm FK para `users`: saem na mesma transação do dono.
+    // As entregas ao contador vão antes: apontam para os trabalhos com Restrict.
+    const [, , , , , user] = await prisma.$transaction([
+      prisma.accountingDeliveryItem.deleteMany({ where: { delivery: { userId: id } } }),
+      prisma.accountingDeliveryLog.deleteMany({ where: { userId: id } }),
+      prisma.accountingDataExchangeJob.deleteMany({ where: { userId: id } }),
       prisma.tenantInvite.deleteMany({ where: { tenantUserId: id } }),
       prisma.tenantRole.deleteMany({ where: { tenantUserId: id } }),
       prisma.user.delete({ where: { id } }),
@@ -209,9 +213,12 @@ export class UserRepository implements IUserRepository {
     return rows.map((d) => d.id);
   }
 
-  public async getAttachmentStorageKeys(id: string): Promise<string[]> {
-    const rows = await prisma.crmAttachment.findMany({ where: { userId: id }, select: { storageKey: true } });
-    return rows.map((r) => r.storageKey);
+  public async getStorageKeys(id: string): Promise<string[]> {
+    const [attachments, jobs] = await Promise.all([
+      prisma.crmAttachment.findMany({ where: { userId: id }, select: { storageKey: true } }),
+      prisma.accountingDataExchangeJob.findMany({ where: { userId: id }, select: { storageKey: true, verificationTermStorageKey: true } }),
+    ]);
+    return [...attachments.map((a) => a.storageKey), ...jobs.flatMap((j) => [j.storageKey, j.verificationTermStorageKey])].filter((key) => key !== null);
   }
 
   public async countByRole(role: Role): Promise<number> {

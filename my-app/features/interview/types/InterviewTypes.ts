@@ -1,4 +1,5 @@
 import type { QuickCreationInput } from '@/types/contracts/dynamicTables/CreateDashboard.dto.gen';
+import type { ChatInterviewInput } from '@/types/contracts/interview/ChatInterviewDto.gen';
 
 export interface IMessage {
   sender: 'user' | 'ai';
@@ -37,6 +38,13 @@ export interface ICreationChoicePrompt {
   kind: 'creation_type';
   reason: CreationChoiceReason;
 }
+/** W3 (F-W3-1): botões da pergunta do resumo — o valor é o do contrato gerado do `ChatInterviewSchema`. */
+export type SummaryChoice = NonNullable<ChatInterviewInput['summaryChoice']>;
+export interface ISummaryChoicePrompt {
+  kind: 'business_summary';
+  reason: 'initial' | 'unclear' | 'error';
+}
+export type IChoicePrompt = ICreationChoicePrompt | ISummaryChoicePrompt;
 
 /**
  * W7 item 4 (F-W7-2 a): o que a falha do `POST /dashboard/create` permite — só `retryable` reenvia o pedido;

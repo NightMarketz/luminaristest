@@ -138,7 +138,8 @@ export class DocumentProcessingPipeline {
     try {
       await this.embedWithCurrentKey(document, chunkRecords);
     } catch (error) {
-      if (error instanceof RagOrcamentoEsgotadoError) throw error;
+      // Esperar o teto só vale com todos os trechos gravados: a reindexação completa carimbo, não recria trecho.
+      if (error instanceof RagOrcamentoEsgotadoError && context.processing.failedChunks === 0) throw error;
       const errorMessage = 'Failed to generate the document embeddings.';
       logger.error(`Batch embedding failed for document ${document.id}`, { errorName: errorName(error) });
       // Com trecho que nem foi gravado, o erro fica genérico: a reindexação não pode dar o documento por completo (M1).

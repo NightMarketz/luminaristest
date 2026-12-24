@@ -664,14 +664,7 @@
         },
         "format": {
           "type": "string",
-          "enum": [
-            "email",
-            "phone",
-            "cpf",
-            "cnpj",
-            "url",
-            "custom"
-          ]
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
         },
         "numberFormat": {
           "type": "string",
@@ -860,14 +853,7 @@
                   },
                   "format": {
                     "type": "string",
-                    "enum": [
-                      "email",
-                      "phone",
-                      "cpf",
-                      "cnpj",
-                      "url",
-                      "custom"
-                    ]
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
                   },
                   "numberFormat": {
                     "type": "string",
@@ -1320,14 +1306,7 @@
                   },
                   "format": {
                     "type": "string",
-                    "enum": [
-                      "email",
-                      "phone",
-                      "cpf",
-                      "cnpj",
-                      "url",
-                      "custom"
-                    ]
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
                   },
                   "numberFormat": {
                     "type": "string",

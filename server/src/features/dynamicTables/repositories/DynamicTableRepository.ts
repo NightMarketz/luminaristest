@@ -6,8 +6,8 @@ import { fieldEqualsWhere } from './fieldEqualsSql';
 import { CreateDynamicTableDtoType, UpdateDynamicTableDtoType, UpdateDynamicTableSchemaDtoType } from '../dtos/DynamicTable.dto';
 import { IDynamicTableRepository } from './IDynamicTableRepository';
 import {
-  SYSTEM_VERSION_CONTEXT, createTableVersioned, updateSchemaVersioned, createDataVersioned, updateDataVersioned,
-  softDeleteDataVersioned, type VersionWriteContext,
+  SYSTEM_VERSION_CONTEXT, createTableVersioned, updateSchemaVersioned, createDataVersioned, createManyDataVersioned,
+  updateDataVersioned, softDeleteDataVersioned, type VersionWriteContext,
 } from './versionLedger';
 
 /** O client raiz (abre transações) ou um client de transação interativa (já dentro de uma). */
@@ -134,6 +134,10 @@ export class DynamicTableRepository implements IDynamicTableRepository {
 
   async createData(tableId: string, data: Record<string, unknown>, id?: string): Promise<IDynamicTableData> {
     return this.inTx(tx => createDataVersioned(tx, tableId, data, this.versionCtx, id));
+  }
+
+  async createManyData(tableId: string, items: Record<string, unknown>[]): Promise<void> {
+    return this.inTx(tx => createManyDataVersioned(tx, tableId, items, this.versionCtx));
   }
 
   async findDataByIdsWithDeleted(tableId: string, dataIds: string[]): Promise<IDynamicTableData[]> {

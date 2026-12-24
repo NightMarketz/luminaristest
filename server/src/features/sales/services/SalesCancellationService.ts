@@ -67,15 +67,16 @@ export class SalesCancellationService {
 
     const data = saleRow.data as Record<string, unknown>;
 
-    // Only a Finalized sale can be cancelled or returned (D0: source state = Finalized).
-    const assertFinalized = (current: Record<string, unknown>) => {
-      if (current.status !== 'Finalized') {
+    // Return needs a Finalized sale (there was a delivery). Cancel also takes a Draft: it only releases the reservation
+    // (no stock movement, no entry — L-20261222-123136-7c91). A paid sale is refused by SalesPlugin either way.
+    const assertSourceState = (current: Record<string, unknown>) => {
+      if (current.status !== 'Finalized' && !(target === 'Cancelled' && current.status === 'Draft')) {
         throw new ValidationError(
           `Apenas uma venda Finalizada pode ser ${target === 'Cancelled' ? 'cancelada' : 'devolvida'} (estado atual: ${String(current.status)}).`,
         );
       }
     };
-    assertFinalized(data);
+    assertSourceState(data);
 
     // #1680: a paid sale can be returned, except with a package, with package balance, or before the money arrives.
     // Cancel of a paid sale stays blocked by SalesPlugin.
@@ -94,14 +95,14 @@ export class SalesCancellationService {
       user,
       input.saleId,
       { data: patch },
-      { isSystem: true, assertCurrent: assertFinalized },
+      { isSystem: true, assertCurrent: assertSourceState },
     );
 
     this.writeEffects.afterDataWrite(user.userId);
 
     logger.info('Sale status transitioned', {
       saleId: input.saleId,
-      from: 'Finalized',
+      from: data.status,
       to: target,
     });
 

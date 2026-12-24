@@ -142,6 +142,8 @@ export interface TransitionData {
   numero?: bigint | null;
   /** BE-INCR-DFE-MANUAL (F-MAN-4 a): série da DPS atribuída pelo portal, lida do XML autorizado. */
   serie?: number;
+  /** F-DFE-14 (a): o reenvio remonta a NFS-e, e a retenção do ISS acompanha a tentativa enviada (relatório de ISS). */
+  tpRetISSQN?: number;
   baseIssCents?: bigint | null;
   aliqIssBp?: number | null;
   vIssCents?: bigint | null;

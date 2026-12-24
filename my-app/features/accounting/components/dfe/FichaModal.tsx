@@ -90,7 +90,7 @@ export function buildFichaSections(payload: DpsManualPayloadInput, saleId: strin
     {
       id: 'tomaEnd',
       label: t('dfe.ficha.field.tomaEnd', 'Endereço do tomador'),
-      instruction: t('dfe.ficha.instr.endereco', 'Se o portal pedir, digite o endereço a partir do cadastro do cliente — a DPS do Luminaris não o leva.'),
+      instruction: t('dfe.ficha.instr.endereco', 'Se o portal pedir (com ISS retido ele exige), digite o endereço a partir do cadastro do cliente.'),
       note: 'PV-3',
     },
     { id: 'intermediario', label: t('dfe.ficha.field.intermediario', 'Intermediário'), instruction: t('dfe.ficha.instr.naoInformado', 'Não informado.') },

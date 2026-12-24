@@ -28,6 +28,7 @@ import type { ContextOutput, DocumentContextGenerator } from './DocumentContextG
 export const CONTEXT_FAILED_WARNING = 'CONTEXTO: não foi possível gerar o resumo. O documento continua pesquisável.';
 export const CONTEXT_TRUNCATED_WARNING = 'CONTEXTO: o documento é grande; o resumo considerou só o começo do texto.';
 const GENERIC_FAILURE = 'Não foi possível processar o documento.';
+const TEMPORARY_MAX_AGE_MS = 3_600_000;
 
 const PERMANENT_LLM = new Set(['AUTH', 'BAD_REQUEST']);
 
@@ -54,7 +55,7 @@ export type DocumentJobDeps = {
     'findById' | 'update' | 'updateContext' | 'runInTransaction' | 'findStuckProcessingIds' | 'failStuckProcessing' | 'findIdsAwaitingBudget'
   >;
   chunks: Pick<IChunkRepository, 'findStale'>;
-  files: Pick<DocumentFileStore, 'read' | 'exists' | 'delete' | 'list'>;
+  files: Pick<DocumentFileStore, 'read' | 'exists' | 'delete' | 'list' | 'purgeTemporary'>;
   queue: () => DocumentQueue;
   processing: Pick<DocumentProcessingService, 'extractText'>;
   pipeline: Pick<DocumentProcessingPipeline, 'processDocument'>;
@@ -129,7 +130,7 @@ export class DocumentJobService {
    */
   async sweep(): Promise<{ requeued: number; removed: number; awaitingBudget: number }> {
     let requeued = 0;
-    let removed = 0;
+    let removed = await this.deps.files.purgeTemporary(TEMPORARY_MAX_AGE_MS);
     for (const id of await this.deps.files.list()) {
       const document = await this.deps.documents.findById(id);
       const pending =

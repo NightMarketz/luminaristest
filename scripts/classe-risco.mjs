@@ -14,6 +14,8 @@ export const VERMELHO = [
   ['server/src/features/accounting/**', 'contábil/fiscal (razão, apuração, SPED, NF-e, Reinf)'],
   ['server/src/features/accountingBinding/**', 'ponte venda → razão'],
   ['server/src/features/legalParameters/**', 'parâmetro legal (alíquota, teto, tabela)'],
+  // PAIS-NA-BORDA F2 (PR-F2-1): dinheiro, data e trilha de auditoria saem de accounting/** e continuam vermelhos.
+  ['server/src/features/platform/**', 'primitiva de plataforma (dinheiro, data, escopo, trilha de auditoria)'],
   ['my-app/features/accounting/**', 'tela fiscal/contábil'],
   ['server/prisma/**', 'schema ou migração'],
   ['server/src/middleware/auth.ts', 'autenticação'],
@@ -212,6 +214,7 @@ export const LOTE_DURO = [
   ['**/*feAssinador*', 'assinador local do DF-e'],
   ['**/assinador*', 'estado do assinador local'],
   ['**/*iscalCertificate*', 'custódia do certificado fiscal'],
+  ['**/Certificado*DaUnidade*', 'certificado A1 da unidade: assina e transmite DF-e'],
   ['**/*iscalDocumentEmission*', 'emissão do documento fiscal'],
   // Quem chama a porta de DF-e e quem guarda segredo fiscal (F-MR-2 b, achado A2 do #1223).
   ['**/*iscalDocumentLifecycle*', 'cancela, reenvia e consulta DF-e na SEFAZ (F-MR-2 b)'],

@@ -47,7 +47,7 @@ import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
 import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, isFalhaDeComunicacao, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
-import { bloqueioSessaoPsc, impressaoDigitalDaAssinatura } from './DfeAssinaturaResolver';
+import { bloqueioDaAssinatura, bloqueioSessaoPsc, impressaoDigitalDaAssinatura } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler } from './dfeEnvio';
 import { DpsManualPayloadSchema, DpsPayloadSchema, toManualDps } from '../dtos/DpsPayloadDto';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
@@ -495,7 +495,7 @@ export class FiscalDocumentLifecycleService {
   private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean, chave?: string | null): Promise<DfeCallContext | undefined> {
     if (!port.capabilities.assinaturaRemota) return undefined;
     const a = await this.emissionService.assinaturaDaUnidade(scope, port);
-    if (!a.ok && exigir) throw bloqueioSessaoPsc(a.motivo);
+    if (!a.ok && exigir) throw bloqueioDaAssinatura(a);
     // X10a PR-8: o CSC da NFC-e acompanha o contexto (o reenvio pode cair no QR Code v2).
     const csc = await this.emissionService.cscDaUnidade(scope, port, doc.kind as FiscalDocumentKind, doc.ambiente as DfeAmbiente);
     return {
@@ -1339,6 +1339,8 @@ export class FiscalDocumentLifecycleService {
             currentAttemptNo: nextAttemptNo,
             errorsJson: null,
             ...(numero !== undefined ? { numero } : {}),
+            // F-DFE-14 (a): perfil ou cliente podem ter mudado; o relatório de ISS lê a retenção do documento.
+            ...('infDPS' in payload ? { tpRetISSQN: payload.infDPS.valores.trib.tribMun.tpRetISSQN } : {}),
             ...(doc.contingenciaSuplJson ? { contingenciaSuplJson: null } : {}), // X10a PR-9: a chave nova invalida o QR off-line
             whenStatusIn: [doc.status as FiscalDocumentStatus], // o callback e a rota podem disputar a mesma pendente
           },

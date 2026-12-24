@@ -193,9 +193,24 @@ export function codigoPosL8(code: string): string {
   return RENOMEACAO_CANONICA_L8.find((r) => r.de === code)?.para ?? code;
 }
 
-/** Código reservado ao plano padrão: o sistema cria (ou restaura) a conta; a criação manual o recusa (lacuna ad40). */
+/**
+ * System accounts that only exist in the units that use them (`PostingService.ensureOnDemandAccounts`). The code is reserved
+ * like the standard chart's, but `ensureChartOfAccounts` does not create them: a leaf without a referential code would break
+ * the referential coverage of every unit (precedent: lacuna L-20261126-182656-393c). Today: the counterpart of the initial
+ * stock load (F-EV-8 a), until the accountant classifies it; its referential code is the accountant's call (H4).
+ */
+export const ON_DEMAND_ACCOUNTS: ReadonlyArray<CanonicalAccount> = [
+  { code: '2.3.4', name: 'Saldos de Abertura', nature: 'Equity', acceptsEntries: false },
+  { code: '2.3.4.01', name: 'Saldos de Abertura a Classificar', nature: 'Equity', acceptsEntries: true },
+];
+
+/** Conta do sistema (plano padrão ou sob demanda) que tem este código. */
+const contaDoSistema = (code: string): CanonicalAccount | undefined =>
+  CANONICAL_ACCOUNTS.find((c) => c.code === code) ?? ON_DEMAND_ACCOUNTS.find((c) => c.code === code);
+
+/** Código reservado ao sistema, que cria (ou restaura) a conta; a criação manual o recusa (lacuna ad40). */
 export function isCodigoDoPlanoPadrao(code: string): boolean {
-  return CANONICAL_ACCOUNTS.some((c) => c.code === code);
+  return contaDoSistema(code) !== undefined;
 }
 
 const nomeNormalizado = (nome: string): string =>
@@ -208,7 +223,7 @@ const nomeNormalizado = (nome: string): string =>
  * natureza batem com a definição; senão o papel/referencial fica para configuração manual.
  */
 export function isContaDoPlanoPadrao(account: { code: string; name: string; nature: string }): boolean {
-  const canonica = CANONICAL_ACCOUNTS.find((c) => c.code === account.code);
+  const canonica = contaDoSistema(account.code);
   return !!canonica && canonica.nature === account.nature && nomeNormalizado(canonica.name) === nomeNormalizado(account.name);
 }
 
@@ -257,7 +272,7 @@ export const ESTOQUES_CODE = '1.1.3.01';
 
 /**
  * Provisional opening-balance account, the counterpart of the initial stock load (ADR-INCR-INVENTORY-AJUSTE D4, F-EV-8 a).
- * Not in the canonical chart yet: the entries PR adds it (EV-9). Until then lookups by code find nothing.
+ * Born on demand (`ON_DEMAND_ACCOUNTS`): in a unit without a load, lookups by code find nothing.
  */
 export const SALDOS_ABERTURA_A_CLASSIFICAR_CODE = '2.3.4.01';
 

@@ -14,6 +14,7 @@ import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { dynamicTableSchemaValidator } from '../../../lib/factory';
 import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
 import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
@@ -22,7 +23,7 @@ import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 
 const repo = new DynamicTableRepository();
-const service = new DynamicTableService(repo, new DynamicTablePolicy());
+const service = new DynamicTableService(repo, new DynamicTablePolicy(), dynamicTableSchemaValidator);
 const A = 'ownerA';
 const ctx: UserContext = { id: A, userId: A, tenantUserId: A, actorKind: 'OWNER', access: null, name: A, username: A, email: 'a@t.co', userEmail: 'a@t.co', role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() };
 const tid = async (t: string) => (await repo.findTableByInternalName(A, t))!.id;

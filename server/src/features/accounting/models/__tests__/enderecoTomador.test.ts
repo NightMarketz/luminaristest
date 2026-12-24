@@ -65,6 +65,10 @@ describe('enderecoDoTomador (F-DFE-14 a)', () => {
 
   it.each([
     ['CEP curto', { zipCode: '0100' }, /8 dígitos/],
+    ['CEP com 5 dígitos', { zipCode: '01001' }, /8 dígitos/],
+    ['CEP com 6 dígitos', { zipCode: '01001-0' }, /8 dígitos/],
+    ['CEP com 7 dígitos', { zipCode: '01001-00' }, /8 dígitos/],
+    ['CEP com 9 dígitos', { zipCode: '01001-0000' }, /8 dígitos/],
     ['CEP com letra', { zipCode: '01001-00A' }, /8 dígitos/],
     ['cidade de outra UF', { state: 'RJ' }, /tabela de municípios/],
     ['bairro longo', { neighborhood: 'b'.repeat(61) }, /passa de 60/],
