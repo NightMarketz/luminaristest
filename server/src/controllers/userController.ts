@@ -51,7 +51,7 @@ export const createUser = async (req: Request, res: Response) => {
     const parse = CreateUserSchema.safeParse(req.body);
     if (!parse.success) return res.status(400).json({ success: false, error: parse.error.flatten() });
 
-    const actor = getUserContextFromRequest(req); // public signup when unauthenticated
+    const actor = getUserContextFromRequest(req); // só ADMIN; o cadastro público é POST /api/auth/register
 
     const service = getFactory().getUserService();
     const created = await service.createUser(parse.data, actor);
