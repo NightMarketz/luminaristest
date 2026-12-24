@@ -809,5 +809,20 @@
   "fileName": "File Name",
   "fileSize": "File Size",
   "uploading": "Uploading...",
-  "submitDocument": "Submit Document"
+  "submitDocument": "Submit Document",
+  "recoveryPhone": {
+    "title": "Recovery phone",
+    "intro": "Enter a phone number to continue. Your password confirms it is you.",
+    "label": "Phone with area code",
+    "placeholder": "(11) 98888-7777",
+    "hint": "Used only to warn you if someone asks to recover the account",
+    "passwordLabel": "Current password",
+    "submit": "Save and continue",
+    "saving": "Saving…",
+    "loading": "Loading…",
+    "loadError": "Could not load.",
+    "retry": "Try again",
+    "invalid": "Enter 10 or 11 digits, with area code.",
+    "wrongPassword": "The current password is incorrect."
+  }
 }

@@ -17,8 +17,11 @@
  *           application/json:
  *             schema:
  *               type: object
- *               required: [username, email, password]
+ *               required: [username, email, password, recoveryPhone]
  *               properties:
+ *                 recoveryPhone:
+ *                   type: string
+ *                   description: Telefone de recuperação, 10 ou 11 dígitos com DDD (a máscara é aceita)
  *                 username:
  *                   type: string
  *                   minLength: 3

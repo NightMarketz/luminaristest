@@ -23,7 +23,7 @@ afterAll(async () => {
   await disconnectDb();
 });
 
-const VALID = { username: 'alice', email: 'alice@test.co', password: 'Passw0rd' };
+const VALID = { username: 'alice', email: 'alice@test.co', password: 'Passw0rd', recoveryPhone: '11988887777' };
 
 describe('POST /api/auth/register', () => {
   it('201s with { user, token } and never returns the password', async () => {

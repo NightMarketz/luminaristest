@@ -59,7 +59,7 @@ describe('prazo da sessão', () => {
     const senha = novaSenha();
     const res = await request(app)
       .post('/api/auth/register')
-      .send({ username: 'cris', email: 'cris@example.com', name: 'Cris', password: senha });
+      .send({ username: 'cris', email: 'cris@example.com', name: 'Cris', password: senha, recoveryPhone: '11988887777' });
     expect(res.status).toBe(201);
     expect(duracao(res.body.data.token as string)).toBe(DIA);
   });
