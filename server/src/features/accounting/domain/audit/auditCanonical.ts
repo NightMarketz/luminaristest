@@ -94,6 +94,11 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // the mapper's `entry.posted`; only inbound receipts and stock reversals are audited here.
   'inventory.received': ['inventoryItemId', 'productRef', 'qty', 'valueCents', 'sourceType', 'sourceId'],
   'inventory.reversed': ['saleId', 'reversalEventId', 'valueCents'],
+  // ESTOQUE-COM-VALOR (EV-15) — stock adjustment document. Kind, dates, line count and cents as strings; never a product name,
+  // the note or the typed reason. `reversed`/`aborted` are the person's decision (the steps after it may be finished by the job).
+  'inventory.adjustment_applied':  ['kind', 'occurredOn', 'lineCount', 'valueCents', 'coveredCents', 'postCents', 'entryId'],
+  'inventory.adjustment_reversed': ['kind', 'reversalDate', 'lineCount', 'valueCents', 'reasonPresent'],
+  'inventory.adjustment_aborted':  ['kind', 'reversalDate', 'lineCount', 'valueCents'],
   // INCR-COUNTERPARTY (A1) — supplier/customer catalog. Id + type + ref only; the counterparty
   // `name` is third-party PII and is dropped exactly like `supplierName`/`customerName` in the
   // AP/AR events (the row keeps the name; the immutable audit trail does not).
@@ -187,6 +192,8 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'product_fiscal_profile.updated': ['productRef', 'ncm', 'cest', 'origem', 'cfopPadrao', 'csosn', 'cstIcms', 'cstPis', 'cstCofins', 'ibsCbsCst', 'ibsCbsClassTrib'],
   'product_fiscal_profile.deleted': ['productRef', 'ncm'],
   'br_product_fiscal_profile.updated': ['productRef', 'cAtivSN'],
+  // BE-INCR-CADASTRO-PRODUTO CP-25: só contagens (nome, cor e tamanho são texto livre, ficam fora); o alvo é o produto de origem
+  'product_catalog.variants_created': ['created', 'skipped'],
   // SIMPLES-PISO-ANEXO-XI bloco 1 (BRIEF item 1) — benefício municipal de ISS: códigos/enum/datas; a legislação
   // concessiva (texto livre) fica FORA do evento.
   'iss_beneficio_municipal.created': ['codMun', 'tipo', 'cTribNacPrefixos', 'reducaoBpPorFaixa', 'vigenteDesde', 'vigenteAte'],

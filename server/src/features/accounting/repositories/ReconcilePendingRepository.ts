@@ -82,11 +82,44 @@ export class ReconcilePendingRepository implements IReconcilePendingRepository {
     scope: AccountingScope,
     sourceType: string,
     sourceId: string,
+    reason?: Pick<ReconcilePendingCapture, 'reasonCode' | 'reasonDetail'>,
     tx?: Prisma.TransactionClient,
   ): Promise<number> {
     const result = await (tx ?? prisma).reconcilePendingItem.updateMany({
       where: { ...accountingScopeWhere(scope), sourceType, sourceId, resolvedAt: null },
-      data: { attempts: { increment: 1 } },
+      data: { attempts: { increment: 1 }, reasonCode: reason?.reasonCode, reasonDetail: reason?.reasonDetail },
+    });
+    return result.count;
+  }
+
+  public async registerStuck(scope: AccountingScope, item: ReconcilePendingCapture, now: Date): Promise<ReconcilePendingItem> {
+    const key = { ...accountingScopeWhere(scope), sourceType: item.sourceType, sourceId: item.sourceId };
+    const { reasonCode, reasonDetail } = item;
+    await prisma.reconcilePendingItem.updateMany({
+      where: { ...key, resolvedAt: { not: null } },
+      data: { reasonCode, reasonDetail, attempts: 1, firstSeenAt: now, alertedAt: null, resolvedAt: null },
+    });
+    return prisma.reconcilePendingItem.upsert({
+      where: { userId_unitId_sourceType_sourceId: key },
+      create: { ...key, reasonCode, reasonDetail, firstSeenAt: now },
+      update: {},
+    });
+  }
+
+  public async markAgedAlerted(
+    scope: AccountingScope,
+    item: Pick<ReconcilePendingItem, 'id' | 'lastSeenAt'>,
+    marks: { now: Date; alertedBefore: Date },
+  ): Promise<number> {
+    const result = await prisma.reconcilePendingItem.updateMany({
+      where: {
+        ...accountingScopeWhere(scope),
+        id: item.id,
+        lastSeenAt: item.lastSeenAt,
+        resolvedAt: null,
+        OR: [{ alertedAt: null }, { alertedAt: { lt: marks.alertedBefore } }],
+      },
+      data: { alertedAt: marks.now, lastSeenAt: item.lastSeenAt },
     });
     return result.count;
   }

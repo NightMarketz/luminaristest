@@ -156,6 +156,10 @@ const PLUGIN_MANIFEST: readonly PluginFieldManifest[] = [
     writes: ['appointmentId'],
   },
   { plugin: 'SalesPlugin/stockSync', table: 'productUnits', reads: ['productId', 'unitId', 'stock', 'reserved'], writes: ['stock', 'reserved'] },
+  { plugin: 'SalesPlugin/expiryGuard', table: 'productUnits', reads: ['productId', 'unitId', 'nextExpiryDate'], writes: [] },
+  { plugin: 'SalesPlugin/expiryGuard', table: 'units', reads: ['timeZone'], writes: [] },
+  { plugin: 'ProductCatalogPlugin', table: 'productUnits', reads: ['reorderPoint'], writes: [] },
+  { plugin: 'ProductCatalogPlugin', table: 'products', reads: ['isActive', 'barcode'], writes: [] },
   {
     plugin: 'SalesPlugin/stockSync',
     table: 'stockMovements',

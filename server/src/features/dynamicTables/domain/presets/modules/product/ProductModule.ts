@@ -1,10 +1,12 @@
 import type { ITableSchema } from '../../../../models/DynamicTable.model';
 import {
   brand,
+  date,
   description,
   isActive,
   name,
   productId,
+  reorderPoint,
   salePrice,
   sku,
   stock,
@@ -29,6 +31,28 @@ export const productModule = {
       brand,
       description,
       sku,
+      // GTIN impresso pelo fabricante; código criado pela loja vai em `sku`. O dígito é conferido no ProductCatalogPlugin.
+      {
+        name: 'barcode',
+        label: 'Barcode',
+        type: 'string',
+        required: false,
+        unique: true,
+        format: 'custom',
+        regex: '^(\\d{8}|\\d{12}|\\d{13}|\\d{14})$',
+      },
+      {
+        name: 'unitOfMeasure',
+        label: 'Unit of Measure',
+        type: 'string',
+        required: false,
+        defaultValue: 'UN',
+        validation: { minLength: 1, maxLength: 6 }, // o limite do `uCom` da NF-e
+      },
+      // CP-22: cada variação é uma linha de produto. `variantGroup` = id do produto de origem; só o ProductVariantService grava.
+      { name: 'variantGroup', label: 'Variant Group', type: 'string', required: false, hidden: true, readOnly: true },
+      { name: 'color', label: 'Color', type: 'string', required: false, validation: { maxLength: 40 } },
+      { name: 'size', label: 'Size', type: 'string', required: false, validation: { maxLength: 40 } },
       {
         name: 'category',
         label: 'Category',
@@ -91,6 +115,8 @@ export const productUnitModule = {
         defaultValue: 0,
         readOnly: true,                   // managed exclusively by the system
       },
+      { ...reorderPoint, label: 'Minimum Stock' },
+      { ...date, name: 'nextExpiryDate', label: 'Next Expiry Date', required: false }, // a mais próxima na prateleira, digitada
     ],
     compositeUnique: [
       {

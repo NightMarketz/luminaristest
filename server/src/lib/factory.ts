@@ -112,6 +112,7 @@ import { AccountantAssignmentRepository } from '../features/accounting/repositor
 import { AccountingPolicyVersionRepository } from '../features/accounting/repositories/AccountingPolicyVersionRepository';
 import { InventoryRepository } from '../features/accounting/repositories/InventoryRepository';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
+import { StockAdjustmentRepository } from '../features/accounting/repositories/StockAdjustmentRepository';
 import { BankSettlementRepository } from '../features/accounting/repositories/BankSettlementRepository';
 import { FiscalProfileRepository } from '../features/accounting/repositories/FiscalProfileRepository';
 import { ServiceFiscalProfileRepository } from '../features/accounting/repositories/ServiceFiscalProfileRepository';
@@ -170,6 +171,9 @@ import { AccountingScopeResetService } from '../features/accounting/services/Acc
 import { PackageBalancePolicy } from '../features/packages/policies/PackageBalancePolicy';
 import { SchedulingPolicy } from '../features/scheduling/policies/SchedulingPolicy';
 import { PackageAcceptancePolicy } from '../features/packages/policies/PackageAcceptancePolicy';
+import { ProductCatalogPolicy } from '../features/integration/policies/ProductCatalogPolicy';
+import { ProductCatalogService } from '../features/integration/services/ProductCatalogService';
+import { ProductVariantService } from '../features/integration/services/ProductVariantService';
 
 // Features - Services
 import { ChatInstanceService } from '../features/chatInstances/services/ChatInstanceService';
@@ -243,6 +247,7 @@ import { resolveUnitCnpjFromUnits, resolveUnitNameFromUnits } from '../features/
 import { CollectionChargeService } from '../features/accounting/services/CollectionChargeService';
 import { ReleaseReportService } from '../features/accounting/services/ReleaseReportService';
 import { JobWatermarkRepository } from '../jobs/repositories/JobWatermarkRepository';
+import { SubledgerRedriveRepository } from '../jobs/repositories/SubledgerRedriveRepository';
 import { MercadoPagoCollectionProvider } from '../features/accounting/adapters/collection/MercadoPagoCollectionProvider';
 import { TaxAssessmentService } from '../features/accounting/services/TaxAssessmentService';
 import { PresumidoTetoService } from '../features/accounting/services/PresumidoTetoService';
@@ -264,6 +269,9 @@ import { IbsCbsPacoteRepository } from '../features/accounting/repositories/IbsC
 import { AccountingDeliveryService } from '../features/accounting/services/AccountingDeliveryService';
 import { AccountingReviewService } from '../features/accounting/services/AccountingReviewService';
 import { InventoryService } from '../features/accounting/services/InventoryService';
+import { StockAdjustmentService } from '../features/accounting/services/StockAdjustmentService';
+import { OpeningOverlapService } from '../features/accounting/services/OpeningOverlapService';
+import { StockOriginReader } from '../features/accounting/services/StockOriginReader';
 import { NfeImportService } from '../features/accounting/services/NfeImportService';
 import { NfeSaleReconciliationService } from '../features/accounting/services/NfeSaleReconciliationService';
 import { NfePreviewService } from '../features/accounting/services/NfePreviewService';
@@ -505,6 +513,7 @@ import type { IDimensionRepository } from '../features/accounting/repositories/I
 import type { ICounterpartyRepository } from '../features/accounting/repositories/ICounterpartyRepository';
 import type { IInventoryRepository } from '../features/accounting/repositories/IInventoryRepository';
 import type { IReconcilePendingRepository } from '../features/accounting/repositories/IReconcilePendingRepository';
+import type { IStockAdjustmentRepository } from '../features/accounting/repositories/IStockAdjustmentRepository';
 import type { IBankSettlementRepository } from '../features/accounting/repositories/IBankSettlementRepository';
 import type { IFiscalProfileRepository } from '../features/accounting/repositories/IFiscalProfileRepository';
 import type { IServiceFiscalProfileRepository } from '../features/accounting/repositories/IServiceFiscalProfileRepository';
@@ -541,6 +550,7 @@ import type { ISchedulingRowRepository } from '../features/scheduling/repositori
 import type { ISchedulingPolicy } from '../features/scheduling/policies/ISchedulingPolicy';
 import type { IPackageAcceptanceRepository } from '../features/packages/repositories/IPackageAcceptanceRepository';
 import type { IPackageAcceptancePolicy } from '../features/packages/policies/IPackageAcceptancePolicy';
+import type { IProductCatalogPolicy } from '../features/integration/policies/IProductCatalogPolicy';
 
 /**
  * BE-INCR-BINDING-PRESS (F-P1-3a, item 14 do BRIEF) — constrói o array de `IAccountingEventMapper`
@@ -1039,6 +1049,7 @@ export class ApplicationFactory {
     counterparty: ICounterpartyRepository;
     inventory: IInventoryRepository;
     reconcilePending: IReconcilePendingRepository;
+    stockAdjustment: IStockAdjustmentRepository;
     bankSettlement: IBankSettlementRepository;
     fiscalProfile: IFiscalProfileRepository;
     serviceFiscalProfile: IServiceFiscalProfileRepository;
@@ -1110,6 +1121,7 @@ export class ApplicationFactory {
     packageBalance: IPackageBalancePolicy;
     scheduling: ISchedulingPolicy;
     packageAcceptance: IPackageAcceptancePolicy; // FE-INCR-PACOTE-VALIDADE
+    productCatalog: IProductCatalogPolicy; // BE-INCR-CADASTRO-PRODUTO CP-12
     legalParameter: ILegalParameterPolicy; // BE-INCR-LEGAL-PARAMS PR-1 (item 12: policy própria, escopo plataforma)
     dp: IDpPolicy; // BE-INCR-DP-F0-F1 PR-1 (item 14, D-7: policy própria do DP)
   };
@@ -1168,6 +1180,8 @@ export class ApplicationFactory {
     tieOutDiagnostic: TieOutDiagnosticService;
     counterparty: CounterpartyService;
     inventory: InventoryService;
+    stockAdjustment: StockAdjustmentService;
+    openingOverlap: OpeningOverlapService;
     nfeImport: NfeImportService;
     nfeSaleReconciliation: NfeSaleReconciliationService;
     reconcilePending: ReconcilePendingService;
@@ -1239,6 +1253,8 @@ export class ApplicationFactory {
     packageBalance: PackageBalanceService;
     availability: AvailabilityService;
     packageAcceptance: PackageAcceptanceService; // FE-INCR-PACOTE-VALIDADE
+    productCatalog: ProductCatalogService; // BE-INCR-CADASTRO-PRODUTO CP-12
+    productVariant: ProductVariantService; // BE-INCR-CADASTRO-PRODUTO CP-23/24
     legalParameter: LegalParameterService; // BE-INCR-LEGAL-PARAMS PR-1
     presetSync: PresetSyncService;
     moduleInstall: ModuleInstallService;
@@ -1353,6 +1369,7 @@ export class ApplicationFactory {
       counterparty: new CounterpartyRepository(),
       inventory: new InventoryRepository(),
       reconcilePending: new ReconcilePendingRepository(),
+      stockAdjustment: new StockAdjustmentRepository(),
       bankSettlement: new BankSettlementRepository(),
       fiscalProfile: new FiscalProfileRepository(),
       serviceFiscalProfile: new ServiceFiscalProfileRepository(),
@@ -1425,6 +1442,7 @@ export class ApplicationFactory {
       packageBalance: new PackageBalancePolicy(),
       scheduling: new SchedulingPolicy(),
       packageAcceptance: new PackageAcceptancePolicy(),
+      productCatalog: new ProductCatalogPolicy(),
       legalParameter: new LegalParameterPolicy(),
       dp: new DpPolicy(), // BE-INCR-DP-F0-F1 PR-1 (item 14)
     };
@@ -1442,6 +1460,8 @@ export class ApplicationFactory {
       this.repositories.dynamicTable,
       this.policies.dynamicTable,
       dynamicTableSchemaValidator,
+      undefined,
+      BR_DEFAULT_TIME_ZONE, // CP-11: unidade sem fuso segue o padrão da borda, não o fuso do processo
     );
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
@@ -1497,7 +1517,13 @@ export class ApplicationFactory {
     const saleCreationService = new SaleCreationService(
       dynamicTableService,
       (tx) =>
-        new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable, dynamicTableSchemaValidator),
+        new DynamicTableService(
+          this.repositories.dynamicTable.withTransaction(tx),
+          this.policies.dynamicTable,
+          dynamicTableSchemaValidator,
+          undefined,
+          BR_DEFAULT_TIME_ZONE,
+        ),
       dynamicTableWriteEffects,
       (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );
@@ -1714,13 +1740,44 @@ export class ApplicationFactory {
     const stockRowPort: StockRowPort = this.repositories.dynamicTable;
     const stockRowWriterPort: StockRowWriterPort = dynamicTableService;
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
+    const physicalStockSync = new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects);
+    // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
+    // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
+    // NOT through this Service — see that file's comment on why (system actor, no Policy check).
+    const reconcilePendingService = new ReconcilePendingService(
+      this.repositories.reconcilePending,
+      this.policies.accounting,
+      auditService,
+    );
+    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
+    const openingOverlapService = new OpeningOverlapService(
+      this.repositories.stockAdjustment,
+      this.repositories.journalEntry,
+      this.repositories.reconcilePending,
+      pendingRecorder,
+      postingService,
+    );
+    const stockAdjustmentService = new StockAdjustmentService(
+      this.repositories.stockAdjustment,
+      this.repositories.inventory,
+      this.repositories.reconcilePending,
+      reconcilePendingService,
+      this.repositories.posting,
+      this.repositories.journalEntry,
+      inventoryService,
+      new StockOriginReader(this.repositories.dynamicTable),
+      physicalStockSync,
+      postingService,
+      openingOverlapService,
+      auditService,
+      this.policies.accounting,
+    );
     const depreciationRateService = new DepreciationRateService(
       this.repositories.depreciationRate,
       legalParameterService,
       auditService,
       this.policies.accounting,
     );
-    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
     const payableService = new PayableService(
       this.repositories.payable,
       this.repositories.account,
@@ -1734,7 +1791,7 @@ export class ApplicationFactory {
       // LAC-E F-E2: existence gate for inventoryProductRef against the DT `products` catalog.
       new DynamicTableProductRefLookup(productRefPort),
       // F-D2=(b): espelho físico da compra (movimento DT via escrita isSystem, best-effort).
-      new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects),
+      physicalStockSync,
       // BE-INCR-FIXED-ASSETS PR-5 (F-FA12 → a): modo 4 (fixedAssetItems) resolve class.costAccountId
       // via este repo — mesma instância do resto do módulo C8.
       this.repositories.fixedAssetClass,
@@ -1839,6 +1896,7 @@ export class ApplicationFactory {
       this.repositories.fiscalProfile, // IBS-CBS-2027 PR-1, L1: CST do perfil para a RN E0959
     );
     // BE-INCR-NFCE (nó X10a, PR-2): perfil fiscal do produto (F-NFCE-3 b) — a montagem da NF-e/NFC-e (PR-3) também o lê.
+    const brProductFiscalProfileService = new BrProductFiscalProfileService(this.repositories.brProductFiscalProfile, this.policies.accounting, auditService);
     const productFiscalProfileService = new ProductFiscalProfileService(
       this.repositories.productFiscalProfile,
       this.policies.accounting,
@@ -2199,7 +2257,7 @@ export class ApplicationFactory {
       fiscalProfile: fiscalProfileService,
       serviceFiscalProfile: serviceFiscalProfileService,
       productFiscalProfile: productFiscalProfileService,
-      brProductFiscalProfile: new BrProductFiscalProfileService(this.repositories.brProductFiscalProfile, this.policies.accounting, auditService),
+      brProductFiscalProfile: brProductFiscalProfileService,
       issBeneficioMunicipal: new IssBeneficioMunicipalService(this.repositories.issBeneficioMunicipal, this.policies.accounting, auditService),
       taxOptimization: taxOptimizationService, // EFICIENCIA-FISCAL PR-1
       // EFICIENCIA-FISCAL PR-4 (itens 22–23): relatório de economia. A medida vem da apuração do Simples, montada mais abaixo
@@ -2452,6 +2510,7 @@ export class ApplicationFactory {
         postingService,
         postingService,
         this.repositories.accountingPeriod, // ITG 2000 item 36: período fechado e reaberto na prévia
+        openingOverlapService, // ESTOQUE-COM-VALOR EV-16: o estoque do balanço que uma carga já tinha lançado
       ),
       receipt: new ReceiptService(
         this.repositories.journalEntry,
@@ -2547,6 +2606,8 @@ export class ApplicationFactory {
         this.policies.accounting,
       ),
       inventory: inventoryService,
+      stockAdjustment: stockAdjustmentService,
+      openingOverlap: openingOverlapService,
       // BE-INCR-NFE — fiscal ingestion. INTEGRATION services (Contract §2.1 / T10): they live outside
       // the DynamicTable engine, own no table, and never postEntry. Compra reuses the SAME
       // PayableService instance (all money through createPayable); venda reads the ledger and attaches
@@ -2573,14 +2634,7 @@ export class ApplicationFactory {
         this.repositories.productDestinationDefault, // ITEM-DESTINATION PR-2 (item 19): o mesmo resolver do import
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia das tabelas legais da NF-e
       ),
-      // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
-      // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
-      // NOT through this Service — see that file's comment on why (system actor, no Policy check).
-      reconcilePending: new ReconcilePendingService(
-        this.repositories.reconcilePending,
-        this.policies.accounting,
-        auditService,
-      ),
+      reconcilePending: reconcilePendingService,
       // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do
       // plano só para VALIDAR `accountId` (M310.COD_CTA ∈ J050); nunca posta no razão. ECF 3C (Fork
       // F-3C-2 a): LÊ a DRE (`incomeStatement`) para derivar o PF/BC no fechamento do trimestre — leitura,
@@ -2730,6 +2784,25 @@ export class ApplicationFactory {
       accountingReview: accountingReviewService,
       packageBalance: packageBalanceService,
       availability: new AvailabilityService(this.repositories.schedulingRow, this.policies.scheduling), // BE-INCR-ESCALA-BASE PR-3
+      productCatalog: new ProductCatalogService(this.policies.productCatalog, dynamicTableReader),
+      productVariant: new ProductVariantService(
+        this.policies.productCatalog,
+        dynamicTableReader,
+        // Até 100 produtos por pedido: o prazo padrão da transação (5 s) não basta. 30 s é o da instalação de preset.
+        (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: 30000 }),
+        (tx) =>
+          new DynamicTableService(
+            this.repositories.dynamicTable.withTransaction(tx),
+            this.policies.dynamicTable,
+            dynamicTableSchemaValidator,
+            undefined,
+            BR_DEFAULT_TIME_ZONE,
+          ),
+        productFiscalProfileService,
+        brProductFiscalProfileService,
+        auditService,
+        dynamicTableWriteEffects,
+      ),
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
@@ -3186,6 +3259,8 @@ export class ApplicationFactory {
   public getAccountingScopeResolver = (): IAccountingScopeResolver => this.services.accountingScopeResolver;
   public getAccountingPolicyVersionService = (): AccountingPolicyVersionService => this.services.accountingPolicyVersion;
   public getInventoryService = (): InventoryService => this.services.inventory;
+  public getStockAdjustmentService = (): StockAdjustmentService => this.services.stockAdjustment;
+  public getOpeningOverlapService = (): OpeningOverlapService => this.services.openingOverlap;
   public getNfeImportService = (): NfeImportService => this.services.nfeImport;
   public getNfeSaleReconciliationService = (): NfeSaleReconciliationService =>
     this.services.nfeSaleReconciliation;
@@ -3249,6 +3324,8 @@ export class ApplicationFactory {
   public getPackageBalanceService = (): PackageBalanceService => this.services.packageBalance;
   public getAvailabilityService = (): AvailabilityService => this.services.availability;
   public getPackageAcceptanceService = (): PackageAcceptanceService => this.services.packageAcceptance;
+  public getProductCatalogService = (): ProductCatalogService => this.services.productCatalog;
+  public getProductVariantService = (): ProductVariantService => this.services.productVariant;
   public getLegalParameterService = (): LegalParameterService => this.services.legalParameter;
   public getTaxAssessmentRecalcService = (): TaxAssessmentRecalcService => this.services.taxAssessmentRecalc;
   // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 11, emenda 29/09): módulo neutro features/fx
@@ -3331,6 +3408,8 @@ export class ApplicationFactory {
   public getKnowledgeGraphRepository = (): IKnowledgeGraphRepository => this.repositories.knowledgeGraph;
   /** Marca d'água por job (`job_watermarks`). Job não importa `repositories/` (regra J1): pede o repositório aqui. */
   public getJobWatermarkRepository = (): JobWatermarkRepository => this.repositories.jobWatermark;
+  /** Leituras entre donos do job de re-drive do subrazão (regra J1). */
+  public getSubledgerRedriveRepository = (): SubledgerRedriveRepository => new SubledgerRedriveRepository(this.repositories.reconcilePending);
 }
 
 export function getFactory(): ApplicationFactory {

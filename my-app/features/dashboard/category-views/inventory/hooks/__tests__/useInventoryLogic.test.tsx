@@ -48,17 +48,59 @@ describe('useInventoryLogic', () => {
       inventoryLookup: { ...inventoryLookup, i0: { u1: rec('pu4', { stock: 0 }) }, i3: { u1: rec('pu5', { stock: 3, salePrice: 2 }) } },
     });
     expect(ids(result.current.filteredProducts)).toEqual(['p2', 'p3', 'i3', 'p1']);
-    expect(result.current.stats).toEqual({ totalSkus: 4, totalItems: 37, criticalItems: 1, totalValue: 244 });
+    expect(result.current.stats).toEqual({ totalSkus: 4, totalItems: 37, criticalItems: 1, expiringItems: 0, expiredItems: 0, totalValue: 244 });
     act(() => result.current.setLowStockOnly(true));
     expect(ids(result.current.filteredProducts)).toEqual(['p2']);
   });
 
   it('soma itens, valor e críticos, e o filtro de unidade restringe as colunas', () => {
     const { result } = setup();
-    expect(result.current.stats).toEqual({ totalSkus: 3, totalItems: 34, criticalItems: 1, totalValue: 238 });
+    expect(result.current.stats).toEqual({ totalSkus: 3, totalItems: 34, criticalItems: 1, expiringItems: 0, expiredItems: 0, totalValue: 238 });
     expect(result.current.unitOptions).toEqual([{ id: 'u1', name: 'Matriz' }, { id: 'u2', name: 'Unidade' }]);
     act(() => result.current.setUnitFilter('u2'));
     expect(ids(result.current.activeUnits)).toEqual(['u2']);
+  });
+
+  it('com mínimos diferentes, o estoque baixo mostra só a linha da unidade em falta', () => {
+    const product = products[0];
+    const lines = { u1: rec('a', { stock: 6, reorderPoint: 10 }), u2: rec('b', { stock: 6, reorderPoint: 2 }) };
+    const { result } = setup({ products: [product], inventoryLookup: { p1: lines } });
+    const shown = () => result.current.activeUnits.filter(u => result.current.matchesRowFilter(product, u.id, lines[u.id as 'u1']));
+    expect(result.current.hasRowFilter).toBe(false);
+    expect(ids(shown())).toEqual(['u1', 'u2']);
+    act(() => result.current.setLowStockOnly(true));
+    expect(result.current.hasRowFilter).toBe(true);
+    expect(ids(result.current.filteredProducts)).toEqual(['p1']);
+    expect(ids(shown())).toEqual(['u1']);
+    expect(result.current.stats.criticalItems).toBe(1);
+    // A unidade escolhida não está em falta: o produto sai da lista.
+    act(() => result.current.setUnitFilter('u2'));
+    expect(ids(result.current.filteredProducts)).toEqual([]);
+  });
+
+  it('filtros e contadores de validade; limpar a data tira das duas listas', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-31T15:00:00Z'));
+    try {
+      const lookup = (p1: unknown) => ({
+        p1: { u1: rec('a', { stock: 9, nextExpiryDate: p1 }) },
+        p2: { u1: rec('b', { stock: 9, nextExpiryDate: '2027-02-10T00:00:00.000Z' }) },
+        p3: { u1: rec('c', { stock: 9 }) },
+      });
+      const { result } = setup({ inventoryLookup: lookup('2027-01-30T00:00:00.000Z') });
+      expect(result.current.stats).toMatchObject({ expiredItems: 1, expiringItems: 1 });
+      act(() => result.current.setExpiryFilter('expired'));
+      expect(ids(result.current.filteredProducts)).toEqual(['p1']);
+      act(() => result.current.setExpiryFilter('expiring'));
+      expect(ids(result.current.filteredProducts)).toEqual(['p2']);
+
+      const cleared = setup({ inventoryLookup: lookup(null) }).result;
+      expect(cleared.current.stats).toMatchObject({ expiredItems: 0, expiringItems: 1 });
+      act(() => cleared.current.setExpiryFilter('expired'));
+      expect(cleared.current.filteredProducts).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('pagina o estoque em 25 e volta à página 1 quando a busca muda', () => {

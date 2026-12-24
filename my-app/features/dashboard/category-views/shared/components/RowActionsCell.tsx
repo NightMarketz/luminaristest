@@ -15,6 +15,7 @@ import { useTranslation } from 'next-i18next';
 import { MdDelete } from 'react-icons/md';
 import EditRecordButton from '../../../components/shared/EditRecordButton';
 import type { ITableSchema, IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
+import type { RecordFormRules } from '../../../components/forms/recordFormRules';
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -34,6 +35,8 @@ interface RowActionsCellProps {
     onEditSuccess: () => void;
     tableName?: string;
     tableInternalName?: string;
+    /** Regras da tabela por cima do formulário genérico */
+    editRules?: RecordFormRules;
 
     // ── Delete ────────────────────────────────────────────────
     /** undefined = sem botão de delete */
@@ -60,6 +63,7 @@ export function RowActionsCell({
     onEditSuccess,
     tableName,
     tableInternalName,
+    editRules,
     onDeleteClick,
     deleteTitle,
     extraActions,
@@ -88,6 +92,7 @@ export function RowActionsCell({
                     onSuccess={onEditSuccess}
                     tableName={tableName}
                     tableInternalName={tableInternalName}
+                    rules={editRules}
                     className="text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/30"
                 />
                 {extraActions}

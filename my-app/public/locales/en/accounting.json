@@ -1016,21 +1016,39 @@
       "total": "Total:",
       "valid": "Valid:",
       "invalid": "Invalid:",
-      "committed": "Saved:"
+      "committed": "Saved:",
+      "notSaved": "Not saved:"
     },
     "table": {
       "row": "Row",
       "status": "Status",
       "field": "Field",
       "error": "Error",
-      "showingLimited": "Showing 200 of {{total}} rows."
+      "showingLimited": "Showing {{shown}} of {{total}} rows.",
+      "showMore": "Show more rows",
+      "notSaved": "Not saved",
+      "retry": "Try again"
     },
     "error": {
       "generic": "An error occurred. Please try again.",
       "invalidFile": "Invalid file — upload CSV or XLSX.",
       "fileTooLarge": "File too large.",
       "asOfRequired": "Enter the date (asOf) for BS/IS.",
-      "accountRequired": "Enter the account code for the General Ledger."
+      "accountRequired": "Enter the account code for the General Ledger.",
+      "rowsFailed": "Couldn't load the result of each row."
+    },
+    "openingGuard": {
+      "compensated": "The balance sheet brought stock that the opening stock had already recorded. Offset by the system:",
+      "uncovered": "Stock the balance sheet no longer covers, recorded by the system:",
+      "entry": "Entry of",
+      "compensation": "offset of stock already counted",
+      "uncoveredKind": "stock not covered by the balance sheet",
+      "stopped": "Stopped (resolve it in Inventory, Adjustments tab):",
+      "reason": {
+        "ACCOUNTING_PERIOD_NOT_OPEN": "the posting month is closed",
+        "LEDGER_BLOCKED": "the entry was refused by the chart of accounts",
+        "UNKNOWN": "the entry has not finished"
+      }
     }
   },
   "reconciliation": {
@@ -2478,13 +2496,19 @@
         "cfopPadrao": "Default CFOP (4 digits) *",
         "csosn": "CSOSN (Simples company)",
         "cstIcms": "ICMS CST (outside Simples)",
-        "uCom": "Sales unit (e.g. UN) *",
-        "cEan": "Barcode, or SEM GTIN *",
+        "uCom": "Sales unit (empty = the product record’s)",
+        "cEan": "Barcode (empty = the product record’s)",
         "cstPis": "PIS CST *",
         "cstCofins": "Cofins CST *",
         "ibsCbsCst": "IBS/CBS CST (3 digits)",
         "ibsCbsClassTrib": "IBS/CBS classification (6 digits)",
         "xProd": "Product name on the invoice (empty = registered name)"
+      },
+      "catalog": {
+        "value": "From the product record: {{value}}",
+        "noGtin": "No barcode in the product record: the invoice will say SEM GTIN.",
+        "internalCode": "The code in the product record ({{value}}) is internal to the store: the invoice will say SEM GTIN.",
+        "noUnit": "The product record has no unit of measure: fill it here or there, otherwise the invoice cannot be issued."
       },
       "origem": {
         "0": "Domestic",
@@ -3306,7 +3330,9 @@
       "IMPOSTO_JA_RECOLHIDO": "Withheld tax already paid — reverse the tax payment before cancelling",
       "JCP_JA_PAGO": "JCP has a payment booked — reverse the payment and repeat the cancellation",
       "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock",
-      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan"
+      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan",
+      "PHYSICAL_BLOCKED": "Stock adjustment stopped at the physical stock — check the product's balance and reservations; then Rescan",
+      "LEDGER_BLOCKED": "Stock adjustment stopped at the journal entry — check the unit's chart of accounts; then Rescan"
     }
   },
   "simples": {

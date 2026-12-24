@@ -50,17 +50,34 @@ export interface IReconcilePendingRepository {
   markAlerted(scope: AccountingScope, sourceType: string, sourceId: string, tx?: Prisma.TransactionClient): Promise<number>;
 
   /**
-   * Bumps `attempts` on a still-unresolved row without changing `reasonCode`/`reasonDetail`
-   * (checklist item 6/7: a rescan that STILL fails — e.g. a poison `MAX_CENTS_EXCEEDED` retried
-   * again — must show the attempt happened, without the retry path re-describing the failure
-   * itself; `retryOneReconcilePendingItem` deliberately returns only resolved/still_pending, not
-   * a reason string). No-op (count 0) if the row was resolved concurrently.
+   * Bumps `attempts` on a still-unresolved row (checklist item 6/7: a rescan that STILL fails —
+   * e.g. a poison `MAX_CENTS_EXCEEDED` retried again — must show the attempt happened). Without
+   * `reason` the row keeps the one it has; with it, the row says what stopped the retry now.
+   * No-op (count 0) if the row was resolved concurrently.
    */
   bumpAttempts(
     scope: AccountingScope,
     sourceType: string,
     sourceId: string,
+    reason?: Pick<ReconcilePendingCapture, 'reasonCode' | 'reasonDetail'>,
     tx?: Prisma.TransactionClient,
+  ): Promise<number>;
+
+  /**
+   * CANCELLING PR-2 (2.3) — primeiro registro de um item que o job de re-drive achou preso. Diferente de `upsertPending`: pendência aberta fica
+   * como está (não conta tentativa) e a já resolvida recomeça do zero (`attempts` 1, `firstSeenAt` = agora), senão a idade contaria a prisão
+   * anterior. Devolve a linha aberta.
+   */
+  registerStuck(scope: AccountingScope, item: ReconcilePendingCapture, now: Date): Promise<ReconcilePendingItem>;
+
+  /**
+   * CANCELLING PR-2 (2.5) — CAS do alerta por IDADE: pendência aberta, sem alerta desde `alertedBefore`, e intocada desde a leitura. Regrava
+   * `lastSeenAt` com o próprio valor: é `@updatedAt`, e alertar não pode adiar a próxima tentativa. 1 = esta chamada é quem alerta.
+   */
+  markAgedAlerted(
+    scope: AccountingScope,
+    item: Pick<ReconcilePendingItem, 'id' | 'lastSeenAt'>,
+    marks: { now: Date; alertedBefore: Date },
   ): Promise<number>;
 
   /** Read a single pending item by id, scoped. */

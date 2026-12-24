@@ -1,14 +1,30 @@
 
+import type { CreateStockAdjustmentInput } from '@/types/contracts/accounting/StockAdjustmentDto.gen';
+import type { accountingService } from '@/lib/services/accounting.service';
+import type { inventoryValuedService } from '@/lib/services/inventoryValued.service';
 import { ApiClient } from '../utils/ApiClient';
 import { DataGenerator } from '../utils/DataGenerator';
+
+type SeedRow = { id: string; data?: Record<string, unknown> };
+export type SeedStockProduct = { id: string; initialStock: number; salePrice?: number; usageType?: string };
+
+/** Chamadas de contabilidade e estoque valorado; quem as liga é o `useDevSeed`. */
+export type SeedOpeningDeps = {
+    listPeriods: typeof accountingService.listPeriods;
+    seedYear: typeof accountingService.seedYear;
+    openPeriod: typeof accountingService.openPeriod;
+    createAdjustment: typeof inventoryValuedService.createAdjustment;
+};
 
 export class SeedInventory {
     private api: ApiClient;
     private gen: DataGenerator;
+    private deps: SeedOpeningDeps;
 
-    constructor(api: ApiClient, gen: DataGenerator) {
+    constructor(api: ApiClient, gen: DataGenerator, deps: SeedOpeningDeps) {
         this.api = api;
         this.gen = gen;
+        this.deps = deps;
     }
 
     async seedProductUnits(productUnitsId: string, products: Array<string | { id: string }>, units: string[]) {
@@ -22,7 +38,6 @@ export class SeedInventory {
         for (const prod of products) {
             const prodId = typeof prod === 'string' ? prod : prod.id;
             for (const uId of units) {
-                type SeedRow = { id: string; data?: Record<string, unknown> };
                 let entry = existing.find((e) =>
                     String((e as SeedRow).data?.productId) === String(prodId) &&
                     String((e as SeedRow).data?.unitId) === String(uId)
@@ -42,31 +57,28 @@ export class SeedInventory {
         }
     }
 
+    /**
+     * Estoque de partida (EV-24). Produto de venda entra pela carga inicial valorada (um documento por unidade): o servidor
+     * recusa a entrada manual dele. Produto de uso interno segue pela movimentação.
+     */
     async seedStockMovements(
         stockMovementsId: string,
         productUnitsId: string,
-        products: { id: string, initialStock: number, salePrice?: number }[],
+        products: SeedStockProduct[],
         units: string[],
         supplierId: string
     ): Promise<void> {
-        console.log('[SeedInventory] seeding Initial Stock Movements...');
+        console.log('[SeedInventory] seeding Initial Stock...');
+        const saleProducts = products.filter((p) => p.usageType !== 'Internal Use');
+        const internalProducts = products.filter((p) => p.usageType === 'Internal Use');
 
-        // 1. Create Movements
-        for (const prod of products) {
-            for (const uId of units) {
-                // Idempotency: Check if we already seeded this (simplistic check)
-                // Ideally we check if stock is already high enough
-                type SeedRow2 = { id: string; data?: Record<string, unknown> };
-                const unitsData = await this.api.getRows(productUnitsId);
-                const entry = unitsData.find((u) => (u as SeedRow2).data?.productId === prod.id && (u as SeedRow2).data?.unitId === uId) as SeedRow2 | undefined;
-                const currentStock = Number(entry?.data?.stock || 0);
+        // 1. Carga inicial + movimentos de uso interno
+        for (const uId of units) {
+            const stockOf = await this.stockByProduct(productUnitsId, uId);
+            if (saleProducts.some((p) => !stockOf.get(p.id))) await this.loadOpeningStock(uId, saleProducts);
 
-                if (currentStock >= prod.initialStock) {
-                    console.log(`[SeedInventory] Stock already sufficient for ${prod.id} in ${uId} (${currentStock})`);
-                    continue;
-                }
-
-                // Add movement
+            for (const prod of internalProducts) {
+                if ((stockOf.get(prod.id) ?? 0) >= prod.initialStock) continue;
                 await this.api.postRow(stockMovementsId, {
                     productId: prod.id,
                     unitId: uId,
@@ -91,58 +103,60 @@ export class SeedInventory {
                 for (const uId of units) {
                     const entry = allUnits.find((u) => (u as SeedRow3).data?.productId === prod.id && (u as SeedRow3).data?.unitId === uId) as SeedRow3 | undefined;
                     if (entry && Number(entry.data?.salePrice || 0) !== prod.salePrice) {
-                        await this.api.putRow(productUnitsId, entry.id, { ...entry.data, salePrice: prod.salePrice }, 'Product Units');
+                        // Só o preço: `stock`, `reserved`, produto e unidade são somente leitura e derrubam o PUT.
+                        await this.api.putRow(productUnitsId, entry.id, { salePrice: prod.salePrice }, 'Product Units');
                     }
                 }
             }
         }
 
-        // 3. VERIFY AND FIX (Self-Healing)
-        console.log('[SeedInventory] Verifying and Healing Stock Levels...');
-        for (const prod of products) {
-            for (const uId of units) {
-                await this.verifyAndHeal(productUnitsId, prod.id, uId, prod.initialStock);
-            }
+        // 3. Conferência (só leitura: o saldo não se conserta por fora da carga)
+        for (const uId of units) {
+            const stockOf = await this.stockByProduct(productUnitsId, uId);
+            const empty = products.filter((p) => !stockOf.get(p.id));
+            if (empty.length > 0) throw new Error(`[SeedInventory] Sem estoque na unidade ${uId}: ${empty.map((p) => p.id).join(', ')}`);
         }
     }
 
-    private async verifyAndHeal(tableId: string, prodId: string, uId: string, minStock: number) {
-        let attempts = 0;
-        while (attempts < 5) {
-            type SeedRow4 = { id: string; data?: Record<string, unknown> };
-            const rows = await this.api.getRows(tableId);
-            const entry = rows.find((r) => (r as SeedRow4).data?.productId === prodId && (r as SeedRow4).data?.unitId === uId) as SeedRow4 | undefined;
-
-            if (!entry) {
-                console.warn(`[SeedInventory] Missing Product Unit for ${prodId} in ${uId}!`);
-                return; // Should have been created above
-            }
-
-            const stock = Number(entry.data?.stock || 0);
-            const reserved = Number(entry.data?.reserved || 0);
-
-            // Self-Heal: Phantom Reservations
-            if (reserved > 0) {
-                console.warn(`[SeedInventory] Healing Phantom Reservation for ${prodId}: ${reserved} -> 0`);
-                await this.api.putRow(tableId, entry.id, { ...entry.data, reserved: 0 }, 'Product Units (Fix)');
-                continue; // Retry loop immediately
-            }
-
-            // Self-Heal: Stock Update Failure (Plugin lag or failure)
-            if (stock < minStock && attempts > 2) {
-                console.error(`[SeedInventory] FORCE FIXING Stock for ${prodId}: ${stock} -> ${minStock}`);
-                await this.api.putRow(tableId, entry.id, { ...entry.data, stock: minStock }, 'Product Units (Force)');
-                // We force set it, so we can assume it's good (or next loop will confirm)
-            }
-
-            if (stock >= minStock && reserved === 0) {
-                console.log(`[SeedInventory] Stock OK: ${prodId} in ${uId} = ${stock}`);
-                return;
-            }
-
-            await new Promise(r => setTimeout(r, 1000));
-            attempts++;
-        }
-        console.warn(`[SeedInventory] FAILED to verify stock for ${prodId} in ${uId} after 5 attempts.`);
+    private async stockByProduct(productUnitsId: string, unitId: string): Promise<Map<string, number>> {
+        const rows = (await this.api.getRows(productUnitsId)) as SeedRow[];
+        return new Map(
+            rows.filter((r) => r.data?.unitId === unitId).map((r) => [String(r.data?.productId), Number(r.data?.stock ?? 0)])
+        );
     }
+
+    /** A carga lança no razão na data de hoje: o mês precisa estar aberto, e a unidade recém-criada não tem período. */
+    private async openCurrentPeriod(unitId: string, year: number, month: number): Promise<void> {
+        let periods = await this.deps.listPeriods(unitId, year);
+        if (periods.length === 0) periods = await this.deps.seedYear(unitId, year);
+        const period = periods.find((p) => p.month === month);
+        if (period && period.status !== 'OPEN') await this.deps.openPeriod(period.id, unitId);
+    }
+
+    /** Quantidade e custo são fixos por posição e a chave é fixa por unidade: rodar de novo repete o mesmo documento. */
+    private async loadOpeningStock(unitId: string, products: SeedStockProduct[]): Promise<void> {
+        const today = new Date();
+        const pad = (n: number) => String(n).padStart(2, '0');
+        await this.openCurrentPeriod(unitId, today.getFullYear(), today.getMonth() + 1);
+
+        const adjustment = await this.deps.createAdjustment({
+            unitId,
+            clientKey: await seedUuid(`seed-opening:${unitId}`),
+            kind: 'OPENING',
+            occurredOn: `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
+            note: 'Seed de desenvolvimento',
+            // O catálogo do seed nunca é vazio; o contrato pede ao menos uma linha.
+            lines: products.map((p, i) => ({ productRef: p.id, qty: p.initialStock, unitCostCents: 1000 + i * 250 })) as CreateStockAdjustmentInput['lines'],
+        });
+        if (adjustment.status !== 'APPLIED') {
+            throw new Error(`[SeedInventory] Carga inicial parada (${adjustment.status}): ${adjustment.blockedReason ?? ''}`);
+        }
+    }
+}
+
+/** UUID estável a partir de um texto: a `clientKey` do ajuste precisa ser uuid e a mesma a cada execução. */
+async function seedUuid(seed: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(seed));
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }

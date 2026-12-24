@@ -65,6 +65,19 @@ export type PostingWithAccount = Posting & {
 /** A JournalEntry with postings that include account info. */
 export type JournalEntryWithFullPostings = JournalEntry & { postings: PostingWithAccount[] };
 
+/** What an entry did to one account. Days are YYYY-MM-DD; a reversed entry comes with `live` false and the day of its reversal. */
+export interface AccountEffectEntry {
+  id: string;
+  sourceType: string;
+  sourceId: string;
+  date: string;
+  /** Debit minus credit. */
+  netCents: number;
+  /** Posted or Reconciled. */
+  live: boolean;
+  reversedOn: string | null;
+}
+
 /**
  * Contract for journal-entry (lançamento) data access. First-class Prisma.
  * Scoped via AccountingScope. Posted/Reversed entries are immutable except for the
@@ -118,6 +131,9 @@ export interface IJournalEntryRepository {
     to: Date,
     tx?: Prisma.TransactionClient,
   ): Promise<Array<{ id: string; sourceId: string; date: Date; debitCents: bigint; debitAccountIds: string[] }>>;
+
+  /** What every entry of these sources did to one account, the oldest first. */
+  findAccountEffectBySource(scope: AccountingScope, sourceTypes: readonly string[], accountCode: string, tx?: Prisma.TransactionClient): Promise<AccountEffectEntry[]>;
 
   /**
    * Transitions an entry's status (e.g. Posted -> Reversed). Throws if not found in scope.

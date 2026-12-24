@@ -12,6 +12,7 @@ import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolic
 import { calcularMes, STATUS_LANCADO, type EventoDoMes } from '@/features/accounting/models/profitDistribution';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
+import { runSubledgerRedrive } from '@/jobs/subledgerRedrive.job';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();
@@ -704,6 +705,101 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
         return { ...presa, estorno: await estornarNoRazao(dono, presa.entryId) };
       };
 
+      // CANCELLING PR-2, item 2.11 (F-RD-3 b; dono, 25/11): o que a queda deixou, o job conclui; o estornado à mão só sai pela pessoa.
+      describe('redriveLancamento — o re-drive do PENDING_POST que o job chama', () => {
+        const escopo = (dono: Dono) => resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId);
+        const redrive = (dono: Dono, id: string) => getFactory().getProfitDistributionService().redriveLancamento(escopo(dono), id);
+        const bandeja = (dono: Dono, id: string) => prisma.reconcilePendingItem.findMany({ where: { userId: dono.id, sourceType: 'profit_distribution.lancamento', sourceId: id } });
+        const noRazao = (dono: Dono) => prisma.journalEntry.findMany({ where: { userId: dono.id }, include: { postings: { orderBy: { id: 'asc' } } }, orderBy: { createdAt: 'asc' } });
+
+        it('queda antes do lançamento: lança uma vez, na data gravada, e vincula; repetir não lança de novo', async () => {
+          const dono = await cenario();
+          const id = (await semLancar(dono, '2026-03-20')).id;
+          expect(await lancamentos(dono)).toHaveLength(0);
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          const [l, ...resto] = await lancamentos(dono);
+          expect([l.date.toISOString().slice(0, 10), resto.length]).toEqual(['2026-03-20', 0]);
+          expect(await linha(id)).toMatchObject({ status: 'POSTED', entryId: l.id });
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await lancamentos(dono)).toHaveLength(1);
+          expect(await bandeja(dono, id)).toEqual([]);
+        }, PRAZO);
+
+        it('queda depois do lançamento: só vincula o que já está no razão, sem tocar nele', async () => {
+          const dono = await cenario();
+          const { id, entryId } = await semVinculo(dono);
+          const antes = await noRazao(dono);
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await linha(id)).toMatchObject({ status: 'POSTED', entryId });
+          expect(await noRazao(dono)).toEqual(antes);
+        }, PRAZO);
+
+        it('estornado à mão: três ciclos depois o registro e o razão estão iguais e nada foi à bandeja; a pessoa ainda cancela', async () => {
+          const dono = await cenario();
+          const { id } = await presaEstornada(dono);
+          const antes = [await linha(id), await noRazao(dono)];
+          for (let i = 0; i < 3; i++) expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect([await linha(id), await noRazao(dono)]).toEqual(antes);
+          expect(await bandeja(dono, id)).toEqual([]);
+          expect((await cancelar(dono, id)).status).toBe(200);
+        }, PRAZO);
+
+        it('o estorno manual chega entre a leitura e a gravação: a releitura na tx recusa o vínculo, e nada vai à bandeja', async () => {
+          const dono = await cenario();
+          const { id, entryId } = await semVinculo(dono);
+          const real = ProfitDistributionRepository.prototype.runTransaction;
+          jest.spyOn(ProfitDistributionRepository.prototype, 'runTransaction').mockImplementationOnce(async function (this: ProfitDistributionRepository, fn) {
+            await estornarNoRazao(dono, entryId);
+            return real.call(this, fn);
+          } as typeof real);
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await linha(id)).toMatchObject({ status: 'PENDING_POST', entryId: null });
+          expect(await bandeja(dono, id)).toEqual([]);
+        }, PRAZO);
+
+        it('período fechado: blocked com pendência transitória, sem lançar; reaberto, conclui e fecha a pendência', async () => {
+          const dono = await cenario();
+          const id = (await semLancar(dono, '2026-03-20')).id;
+          const periodo = (status: 'HARD_CLOSED' | 'OPEN') => prisma.accountingPeriod.updateMany({ where: { userId: dono.id, year: 2026, month: 3 }, data: { status } });
+          await periodo('HARD_CLOSED');
+          expect(await redrive(dono, id)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+          expect(await bandeja(dono, id)).toMatchObject([{ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', resolvedAt: null, alertedAt: null }]);
+          expect(await lancamentos(dono)).toHaveLength(0);
+          await periodo('OPEN');
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+        }, PRAZO);
+
+        it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {
+          const dono = await cenario();
+          const vivo = await semVinculo(dono);
+          const estornado = await presaEstornada(dono, '2026-04-10');
+          const envelhecer = () => prisma.profitDistributionEvent.updateMany({ where: { id: { in: [vivo.id, estornado.id] } }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect((await linha(vivo.id)).status).toBe('PENDING_POST');
+          await envelhecer();
+          const antes = await noRazao(dono);
+          for (let i = 0; i < 3; i++) await runSubledgerRedrive();
+          expect([await linha(vivo.id), await linha(estornado.id)]).toMatchObject([{ status: 'POSTED', entryId: vivo.entryId }, { status: 'PENDING_POST', entryId: null }]);
+          expect(await noRazao(dono)).toEqual(antes);
+          expect([(await bandeja(dono, vivo.id)).length, await bandeja(dono, estornado.id)]).toEqual([1, []]);
+        }, PRAZO);
+
+        it('o job: preso em CANCELLING com o razão já estornado conclui em um ciclo, sem 2º estorno', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          await redrive(dono, id);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda'));
+          expect((await cancelar(dono, id)).status).toBe(500);
+          expect((await linha(id)).status).toBe('CANCELLING');
+          const antes = (await noRazao(dono)).length;
+          await prisma.profitDistributionEvent.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await prisma.reconcilePendingItem.updateMany({ where: { sourceId: id }, data: { lastSeenAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect([(await linha(id)).status, (await noRazao(dono)).length]).toEqual(['CANCELLED', antes]);
+        }, PRAZO);
+      });
+
       it('200, um lançamento e um estorno antes e depois, vínculo, autor, motivo e uma trilha de cada; período fechado não impede; repetir dá o 409 de sempre', async () => {
         const dono = await cenario();
         const { id, entryId } = await presaEstornada(dono);
@@ -783,11 +879,11 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
         // 1. O /lancamento leu o lançamento vivo; antes do vínculo dele, alguém estorna no razão e cancela.
         const dono = await cenario();
         const a = await semVinculo(dono);
-        jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockImplementationOnce(async function (this: ProfitDistributionRepository, ...args) {
+        jest.spyOn(ProfitDistributionRepository.prototype, 'runTransaction').mockImplementationOnce(async function (this: ProfitDistributionRepository, fn) {
           await estornarNoRazao(dono, a.entryId);
           expect(resposta(await cancelar(dono, a.id))).toEqual(CANCELADA);
-          return vincular.apply(this, args);
-        });
+          return abrirTx.call(this, fn);
+        } as typeof abrirTx);
         expect((await lancar(dono, a.id)).body.data.status).toBe('CANCELLED');
         expect([await status(a.id), await razao(dono), (await trilhas(a.id)).length]).toEqual(['CANCELLED', 2, 2]);
         // 2. O vínculo entra entre a leitura e a transação do cancelamento: recusa, e repetir conclui pelo caminho comum.

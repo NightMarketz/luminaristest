@@ -9,12 +9,18 @@
  *   reconcile — commit() de novo: só re-tenta linhas ainda VALID; postEntry deduplica por sourceId (também entre jobs do mesmo arquivo)
  *              teste: DataExchangeImportService.test.ts › "derives a stable sourceId across re-imports of the same file (cross-job idempotency)" (estabilidade do sourceId; dedup = PostingService)
  *              retry de job PARTIAL (só linhas VALID): [sem teste — GAP-MAP]
+ *   depois — saldos iniciais: a guarda do dobro do estoque (EV-16, `OpeningOverlapService.settleUnit`), em transações próprias. Nunca
+ *              lança: a importação já está feita, e o que parar fica na bandeja para a passada do reconcile
+ *              teste: OpeningOverlapService.integration.test.ts › "critério 27: importa, nada é lançado e fica a pendência com o motivo; com data em mês aberto lança uma vez e a pendência fecha"
  *   fora da tx — arquivo-fonte salvo no storage antes do tx do upload (compensação TX-001 apaga o órfão)
  *              teste: [sem teste — GAP-MAP]
  */
 import { createHash } from 'node:crypto';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '@/lib/logger';
+
+const ENTRY_REVERSED_MESSAGE =
+  'Este lançamento já foi importado e depois estornado, por isso não foi lançado de novo. Para lançá-lo outra vez, informe uma externalReference diferente na planilha.';
 
 /** ERRO-CRU-AO-CLIENTE: `row.errorMessage` sai no DTO — o motivo de domínio passa; o resto fica só no log. */
 function rowErrorMessage(e: unknown): string {
@@ -28,6 +34,7 @@ import type { AccountingScope } from '../models/AccountingScope';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from './AuditService';
+import type { OpeningOverlapService } from './OpeningOverlapService';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE, type ImportKind, type ValidatedRow } from '../models/DataExchange.model';
 import { validateImport, ImportHeaderError, type AccountLike } from './dataExchangeValidators';
 import {
@@ -102,6 +109,7 @@ export class DataExchangeImportService {
     private readonly accounts: IAccountReader,
     private readonly poster: IPoster,
     private readonly periods: IPeriodReader,
+    private readonly openingOverlap: Pick<OpeningOverlapService, 'settleUnit'>,
   ) {}
 
   /** Job summary (scoped). */
@@ -279,7 +287,9 @@ export class DataExchangeImportService {
       });
       return j;
     });
-    return toJobResponse(updated);
+    const openingGuard =
+      kind === 'IMPORT_OPENING_BALANCES' && committed > 0 ? (await this.openingOverlap.settleUnit(scope)).guard : undefined;
+    return { ...toJobResponse(updated), ...(openingGuard && { openingGuard }) };
   }
 
   /**
@@ -365,13 +375,18 @@ export class DataExchangeImportService {
         // class and searchable, and two documents sharing an externalRef under different sourceIds
         // no longer collide.
         const externalRef = head.externalReference?.trim() || undefined;
+        const sourceId = this.journalSourceId(fileSha, key, head.externalReference);
+        // postEntry dedups on this key even when the entry it finds was reversed: the row would read COMMITTED with nothing
+        // standing in the ledger. Unlike the opening balance, one row among many is refused, not reposted (cab1).
+        const found = await this.poster.findEntryStanding(scope, 'IMPORT_JOURNAL_ENTRIES', sourceId);
+        if (found?.standing === 'REVERSED') throw new ValidationError(ENTRY_REVERSED_MESSAGE);
         const entry = await this.poster.postEntry(scope, {
           unitId: scope.unitId,
           date: head.postingDate,
           description: head.description ?? 'Lançamento importado',
           sourceType: 'IMPORT_JOURNAL_ENTRIES',
           extemporaneousReason: head.extemporaneousReason,
-          sourceId: this.journalSourceId(fileSha, key, head.externalReference),
+          sourceId,
           sourceDocument: {
             externalRef,
             description: head.description ?? 'Lançamento importado',

@@ -1016,21 +1016,39 @@
       "total": "Total:",
       "valid": "Válidas:",
       "invalid": "Inválidas:",
-      "committed": "Gravadas:"
+      "committed": "Gravadas:",
+      "notSaved": "Não gravadas:"
     },
     "table": {
       "row": "Linha",
       "status": "Status",
       "field": "Campo",
       "error": "Erro",
-      "showingLimited": "Mostrando 200 de {{total}} linhas."
+      "showingLimited": "Mostrando {{shown}} de {{total}} linhas.",
+      "showMore": "Mostrar mais linhas",
+      "notSaved": "Não gravada",
+      "retry": "Tentar de novo"
     },
     "error": {
       "generic": "Ocorreu um erro. Tente novamente.",
       "invalidFile": "Arquivo inválido — envie CSV ou XLSX.",
       "fileTooLarge": "Arquivo muito grande.",
       "asOfRequired": "Informe a data (asOf) para BP/DRE.",
-      "accountRequired": "Informe o código da conta para o Razão."
+      "accountRequired": "Informe o código da conta para o Razão.",
+      "rowsFailed": "Não foi possível carregar o resultado de cada linha."
+    },
+    "openingGuard": {
+      "compensated": "O balanço trouxe estoque que a carga inicial já tinha lançado. Compensado pelo sistema:",
+      "uncovered": "Estoque que o balanço deixou de cobrir, lançado pelo sistema:",
+      "entry": "Lançamento de",
+      "compensation": "compensação do estoque já contado",
+      "uncoveredKind": "estoque sem cobertura do balanço",
+      "stopped": "Ficou parado (resolva em Estoque, aba Ajustes):",
+      "reason": {
+        "ACCOUNTING_PERIOD_NOT_OPEN": "o mês do lançamento está fechado",
+        "LEDGER_BLOCKED": "o lançamento foi recusado pelo plano de contas",
+        "UNKNOWN": "o lançamento não terminou"
+      }
     }
   },
   "reconciliation": {
@@ -2478,13 +2496,19 @@
         "cfopPadrao": "CFOP padrão (4 dígitos) *",
         "csosn": "CSOSN (empresa do Simples)",
         "cstIcms": "CST do ICMS (fora do Simples)",
-        "uCom": "Unidade de venda (ex.: UN) *",
-        "cEan": "Código de barras, ou SEM GTIN *",
+        "uCom": "Unidade de venda (vazio = a do cadastro)",
+        "cEan": "Código de barras (vazio = o do cadastro)",
         "cstPis": "CST do PIS *",
         "cstCofins": "CST da Cofins *",
         "ibsCbsCst": "CST do IBS/CBS (3 dígitos)",
         "ibsCbsClassTrib": "Classificação do IBS/CBS (6 dígitos)",
         "xProd": "Nome do produto na nota (vazio = nome do cadastro)"
+      },
+      "catalog": {
+        "value": "Do cadastro: {{value}}",
+        "noGtin": "Cadastro sem código de barras: a nota sai com SEM GTIN.",
+        "internalCode": "O código do cadastro ({{value}}) é interno da loja: a nota sai com SEM GTIN.",
+        "noUnit": "O cadastro não tem unidade de medida: preencha aqui ou no cadastro, senão a nota não sai."
       },
       "origem": {
         "0": "Nacional",
@@ -3306,7 +3330,9 @@
       "IMPOSTO_JA_RECOLHIDO": "Imposto retido já recolhido — estorne o DARF antes de cancelar",
       "JCP_JA_PAGO": "JCP com pagamento lançado — estorne a baixa e repita o cancelamento",
       "CANCEL_REDRIVE_FAILED": "Cancelamento em andamento que ainda não concluiu — será repetido; confira o período e o estoque",
-      "STOCK_NOT_VALUED": "Venda com produto sem valor no estoque contábil — o custo espera o produto ter valor; depois, Re-varrer"
+      "STOCK_NOT_VALUED": "Venda com produto sem valor no estoque contábil — o custo espera o produto ter valor; depois, Re-varrer",
+      "PHYSICAL_BLOCKED": "Ajuste de estoque parado no estoque físico — confira o saldo e as reservas do produto; depois, Re-varrer",
+      "LEDGER_BLOCKED": "Ajuste de estoque parado no lançamento — confira o plano de contas da unidade; depois, Re-varrer"
     }
   },
   "simples": {

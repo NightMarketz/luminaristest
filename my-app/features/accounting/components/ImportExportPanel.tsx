@@ -2,6 +2,7 @@
 // classic runtime and needs React in scope (same pattern as crm/ui/StatusBadge, the tested precedent).
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
+import { OpeningGuardNotice } from './OpeningGuardNotice';
 import { FiUploadCloud, FiDownload, FiCheckCircle, FiAlertTriangle, FiRefreshCw } from 'react-icons/fi';
 import {
   dataExchangeService,
@@ -45,6 +46,21 @@ export function statusBadge(status: string, invalidRows = 0): string {
   return 'bg-neutral-700/40 text-neutral-300';
 }
 
+const ROWS_PER_PAGE = 200;
+
+/** O servidor deixa a linha que falhou ao gravar como VALID, com o motivo, para uma nova tentativa. */
+const notSaved = (r: DataExchangeRow) => r.status === 'VALID' && Boolean(r.errorMessage);
+
+/**
+ * Linhas da tabela: as que têm motivo, com as recusadas ao confirmar primeiro (as inválidas o usuário já viu na
+ * prévia). Sem nenhuma, todas.
+ */
+function rowsToShow(rows: DataExchangeRow[]): DataExchangeRow[] {
+  const others = rows.filter((r) => !notSaved(r) && (r.status === 'INVALID' || Boolean(r.errorMessage)));
+  const withReason = [...rows.filter(notSaved), ...others];
+  return withReason.length > 0 ? withReason : rows;
+}
+
 export function ImportExportPanel({
   unitId,
   onCommitSuccess,
@@ -68,6 +84,8 @@ export function ImportExportPanel({
   const [committing, setCommitting] = useState(false);
   const [job, setJob] = useState<DataExchangeJob | null>(null);
   const [rows, setRows] = useState<DataExchangeRow[]>([]);
+  const [rowLimit, setRowLimit] = useState(ROWS_PER_PAGE);
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
   // Export state
@@ -85,10 +103,14 @@ export function ImportExportPanel({
   const needsAccount = exportKind === 'EXPORT_GENERAL_LEDGER';
 
   async function refreshRows(jobId: string) {
+    setRowsFailed(false);
+    setRowLimit(ROWS_PER_PAGE);
     try {
       setRows(await dataExchangeService.getRows(jobId, unitId));
     } catch {
-      /* preview is best-effort */
+      // A lista antiga não tem o resultado novo: some, para não passar por ele.
+      setRows([]);
+      setRowsFailed(true);
     }
   }
 
@@ -100,6 +122,7 @@ export function ImportExportPanel({
     setImportError(null);
     setJob(null);
     setRows([]);
+    setRowsFailed(false);
     try {
       const created = await dataExchangeService.importFile(importKind, unitId, file, (postsEntries && extemporaneousReason.trim()) || undefined);
       setJob(created);
@@ -171,8 +194,8 @@ export function ImportExportPanel({
   }
 
   const committable = job !== null && job.validRows > 0 && job.status !== 'COMMITTED';
-  const invalidRows = rows.filter((r) => r.status === 'INVALID');
-  const previewRows = invalidRows.length > 0 ? invalidRows : rows;
+  const previewRows = rowsToShow(rows);
+  const notSavedCount = rows.filter(notSaved).length;
 
   return (
     <div className="space-y-8">
@@ -247,7 +270,18 @@ export function ImportExportPanel({
               <span className="text-emerald-400">{t('importExport.stats.valid', 'Válidas:')} <strong>{job.validRows}</strong></span>
               <span className="text-red-400">{t('importExport.stats.invalid', 'Inválidas:')} <strong>{job.invalidRows}</strong></span>
               {job.committedRows > 0 && <span className="text-neutral-300">{t('importExport.stats.committed', 'Gravadas:')} <strong>{job.committedRows}</strong></span>}
+              {notSavedCount > 0 && <span className="text-red-400">{t('importExport.stats.notSaved', 'Não gravadas:')} <strong>{notSavedCount}</strong></span>}
             </div>
+
+            {rowsFailed && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+                {t('importExport.error.rowsFailed', 'Não foi possível carregar o resultado de cada linha.')}
+                <button type="button" onClick={() => refreshRows(job.id)} className="font-semibold underline hover:text-red-200">
+                  {t('importExport.table.retry', 'Tentar de novo')}
+                </button>
+              </div>
+            )}
+            {job.openingGuard && <OpeningGuardNotice guard={job.openingGuard} />}
 
             {previewRows.length > 0 && (
               <div className="overflow-x-auto rounded-2xl border border-neutral-800">
@@ -261,11 +295,13 @@ export function ImportExportPanel({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-800">
-                    {previewRows.slice(0, 200).map((r) => (
+                    {previewRows.slice(0, rowLimit).map((r) => (
                       <tr key={r.rowNumber} className="text-neutral-300">
                         <td className="px-3 py-2 tabular-nums">{r.rowNumber}</td>
                         <td className="px-3 py-2">
-                          <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge(r.status)}`}>{r.status}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-xs ${statusBadge(notSaved(r) ? 'FAILED' : r.status)}`}>
+                            {notSaved(r) ? t('importExport.table.notSaved', 'Não gravada') : r.status}
+                          </span>
                         </td>
                         <td className="px-3 py-2 text-neutral-400">{r.field ?? '—'}</td>
                         <td className="px-3 py-2 text-neutral-400">{r.errorMessage ?? '—'}</td>
@@ -273,9 +309,12 @@ export function ImportExportPanel({
                     ))}
                   </tbody>
                 </table>
-                {previewRows.length > 200 && (
-                  <div className="bg-neutral-900 px-3 py-2 text-xs text-neutral-500">
-                    {t('importExport.table.showingLimited', 'Mostrando 200 de {{total}} linhas.', { total: previewRows.length })}
+                {previewRows.length > rowLimit && (
+                  <div className="flex flex-wrap items-center gap-3 bg-neutral-900 px-3 py-2 text-xs text-neutral-500">
+                    {t('importExport.table.showingLimited', 'Mostrando {{shown}} de {{total}} linhas.', { shown: rowLimit, total: previewRows.length })}
+                    <button type="button" onClick={() => setRowLimit((n) => n + ROWS_PER_PAGE)} className="font-semibold text-emerald-400 hover:text-emerald-300">
+                      {t('importExport.table.showMore', 'Mostrar mais linhas')}
+                    </button>
                   </div>
                 )}
               </div>

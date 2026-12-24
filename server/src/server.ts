@@ -20,6 +20,7 @@ import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
 import { complianceCycleScheduler } from './jobs/ComplianceCycleScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
+import { subledgerRedriveScheduler } from './jobs/SubledgerRedriveScheduler';
 
 const PORT = process.env.PORT || 3001;
 
@@ -74,6 +75,7 @@ async function bootstrap(): Promise<void> {
     documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
     documentMaintenanceScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
     emailDeliveryScheduler.start(); // BE-INCR-RECUPERAR-SENHA item 14: fila de e-mail, a cada 60 s
+    subledgerRedriveScheduler.start(); // CANCELLING PR-2 (72d3): retoma o preso do subrazão, a cada 5 min
   });
 }
 
@@ -139,6 +141,7 @@ function gracefulShutdown() {
   proposalExpiryScheduler.stop();
   documentMaintenanceScheduler.stop();
   emailDeliveryScheduler.stop();
+  const redriveParado = subledgerRedriveScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
@@ -152,10 +155,11 @@ function gracefulShutdown() {
   if (forceExitTimer.unref) forceExitTimer.unref();
 
   const disconnectAndExit = () => {
-    // O turno em curso termina antes de o banco fechar; o teto de 10 s acima continua valendo.
+    // O turno em curso e o item que o re-drive está concluindo terminam antes de o banco fechar; o teto de 10 s acima continua valendo.
     const closing = (queue: string) => (err: unknown) =>
       logger.error('Error closing a queue', { queue, errorName: err instanceof Error ? err.name : typeof err });
     Promise.all([
+      redriveParado.catch(closing('subledger_redrive')),
       teammateTurnWorker.stop().catch(closing('teammate_turns')),
       documentProcessingWorker.stop().catch(closing('document_processing')),
     ])

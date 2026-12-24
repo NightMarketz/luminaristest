@@ -152,7 +152,17 @@ describe('ReconcilePendingService', () => {
       expect(result).toEqual({ attempted: 1, resolved: 0, stillPending: 1 });
       expect(resolvePending).not.toHaveBeenCalled();
       expect(auditAppend).not.toHaveBeenCalled();
-      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1');
+      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1', undefined);
+    });
+
+    it('EV-14: a retry that says what stopped it this time hands the reason to the row', async () => {
+      const reason = { reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: 'mês fechado' };
+      retryMock.mockResolvedValueOnce({ outcome: 'still_pending', reason });
+      const { service, bumpAttempts } = build({ findUnresolvedResult: [pendingRow({ sourceType: 'sale.cogs', reasonCode: 'STOCK_NOT_VALUED' })] });
+
+      await service.rescan(scope, { unitId: 'unit-1' });
+
+      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.cogs', 'sale-1', reason);
     });
 
     it('a retry that THROWS stays pending and NEVER propagates (checklist item 6: "nenhuma exceção sobe")', async () => {
@@ -165,7 +175,7 @@ describe('ReconcilePendingService', () => {
         resolved: 0,
         stillPending: 1,
       });
-      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1');
+      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1', undefined);
     });
 
     it('re-runs SÓ the ids subset when given (never a fresh full scope scan)', async () => {
