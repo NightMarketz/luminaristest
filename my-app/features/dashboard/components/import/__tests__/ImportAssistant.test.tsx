@@ -32,7 +32,7 @@ const job = (over: Partial<CadastroImportJob> = {}): CadastroImportJob => ({
   id: 'j1', kind: 'IMPORT_CUSTOMERS', status: 'VALIDATED', totalRows: 1200, validRows: 1200, invalidRows: 0,
   toCreate: 1200, toUpdate: 0, toSkip: 0, committedRows: 0, failedRows: 0, remaining: 1200,
   originalName: 'clientes.csv', createdAt: '2026-12-24T12:00:00.000Z', committedAt: null, undoneRows: 0, keptRows: 0,
-  previewExpiresAt: null, personalDataPurged: false, ...over,
+  previewExpiresAt: '2026-12-31T12:00:00.000Z', personalDataPurged: false, ...over,
 });
 const row = (rowNumber: number, over: Partial<CadastroImportRow> = {}): CadastroImportRow => ({
   rowNumber, status: 'VALID', action: 'CREATE', externalCode: null, warnings: [], errors: [], ...over,
