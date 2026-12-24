@@ -396,7 +396,7 @@ describe('42: o fecho automático', () => {
       .set(as(cookie))
       .send({ currentPassword: PASSWORD, password: 'DoPerfil1' });
     expect([profile.status, Boolean(sessionCookie(profile))]).toEqual([200, true]);
-    const signup = { username: 'nova-conta', email: 'nova@test.co', password: PASSWORD };
+    const signup = { username: 'nova-conta', email: 'nova@test.co', password: PASSWORD, recoveryPhone: '11988887777' };
     expect((await request(app).post('/api/auth/register').send(signup)).status).toBe(201);
 
     expect(await rowOf(row.id)).toEqual(row);
