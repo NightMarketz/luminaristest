@@ -301,7 +301,8 @@ export const getServerSideProps: GetServerSideProps = async (context) => {
     // FE-INCR-DFE PR-2: o detalhe da venda monta a emissão de NFS-e (features/accounting/components/dfe, chaves `dfe.*`)
     'accounting',
     'analytics',
-    'chatMessages'
+    'chatMessages',
+    'cadastro_import' // botão Importar das listas de clientes, produtos e serviços
   ]);
 
   // O cabeçalho `Cookie` vai inteiro para a API, que é quem sabe ler a sessão. Rede fora do ar continua lançando.
