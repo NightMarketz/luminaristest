@@ -23551,6 +23551,54 @@
         }
       }
     },
+    "/api/auth/password-reset/release/cancel": {
+      "post": {
+        "summary": "Cancela o pedido de liberação da senha da própria conta",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "pedido cancelado; links de troca de senha abertos deixam de valer"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID ou corpo inválido"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "PASSWORD_RELEASE_NOT_FOUND"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          }
+        }
+      }
+    },
     "/api/auth/recovery-state": {
       "get": {
         "summary": "Estado da recuperação da própria conta",

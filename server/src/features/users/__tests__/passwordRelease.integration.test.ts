@@ -14,12 +14,14 @@ import { canonicalizeAuditPayload } from '@/features/accounting/domain/audit/aud
 import { RecoveryStateSchema } from '@/features/users/dtos/SecondFactorDto';
 import { Role } from '../models/User.model';
 import { PasswordReleaseRepository } from '../repositories/PasswordReleaseRepository';
+import { PasswordResetTokenRepository } from '../repositories/PasswordResetTokenRepository';
 
 const PASSWORD = 'SenhaAntiga1';
 const HOUR = 3_600_000;
 const releases = new PasswordReleaseRepository();
 const app = makeApp();
 const STATE = '/api/auth/recovery-state';
+const CANCEL = '/api/auth/password-reset/release/cancel';
 const ORIGEM = () => process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 let ips = 0;
 
@@ -165,5 +167,135 @@ describe('43: a trilha do pedido não leva dado pessoal', () => {
     expect(keys('password.release_cancelled')).toEqual(['operator', 'requestId', 'userId', 'via']);
     expect(keys('password.release_used')).toEqual(['requestId', 'userId']);
     expect(keys('password.release_expired')).toEqual(['requestId', 'userId']);
+  });
+});
+
+const cancel = (cookie: string, currentPassword = PASSWORD) =>
+  request(app).post(CANCEL).set(as(cookie)).send({ currentPassword });
+const events = async (eventType: string) =>
+  (await prisma.auditEvent.findMany({ where: { eventType } })).map((e) => JSON.parse(e.payload as string));
+const teamLink = (user: { id: string; password: string; email: string }, secret: string) =>
+  new PasswordResetTokenRepository().create({
+    userId: user.id,
+    secret,
+    origin: 'TEAM',
+    accountMark: accountMark(user.password, user.email),
+    expiresAt: new Date(Date.now() + HOUR),
+  });
+const confirm = (token: string, newPassword = 'SenhaNova1') =>
+  request(app).post('/api/auth/password-reset/confirm').set('X-Forwarded-For', `10.3.0.${(ips += 1)}`).send({ token, newPassword });
+const failTrail = () =>
+  prisma.$executeRawUnsafe(`CREATE TRIGGER fail_trail BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'sem trilha'); END`);
+const dropFailTrail = () => prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS fail_trail');
+const closed = (id: string, via: string) => ({ status: 'CANCELLED', slot: `closed:${id}`, closedBy: via, closeReason: via });
+
+describe('41: cancelar por quem está na conta', () => {
+  afterEach(async () => {
+    await dropFailTrail();
+    jest.restoreAllMocks();
+  });
+
+  it('36: sem sessão é 401 e nada muda', async () => {
+    const ana = await account();
+    const row = await openRelease(ana);
+
+    const res = await request(app).post(CANCEL).set('Origin', ORIGEM()).send({ currentPassword: PASSWORD });
+
+    expect(res.status).toBe(401);
+    expect(await rowOf(row.id)).toEqual(row);
+  });
+
+  it('cancela o pedido liberado: fecha, grava um evento, mata o link da equipe e o segundo cancelamento é 409', async () => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await openRelease(ana);
+    await prisma.passwordReleaseRequest.update({ where: { id: row.id }, data: { status: 'RELEASED' } });
+    await teamLink(ana, 'link-da-equipe');
+
+    const res = await cancel(cookie);
+
+    expect([res.status, res.body]).toEqual([200, { success: true }]);
+    expect(await rowOf(row.id)).toMatchObject(closed(row.id, 'SESSION'));
+    expect(await events('password.release_cancelled')).toEqual([{ userId: ana.id, requestId: row.id, via: 'SESSION' }]);
+    expect(await stateOf(cookie)).toBeNull();
+    expect((await confirm('link-da-equipe')).body.code).toBe('password_reset_invalid');
+    const again = await cancel(cookie);
+    expect([again.status, again.body.code]).toEqual([409, 'PASSWORD_RELEASE_NOT_FOUND']);
+  });
+
+  it('senha errada: 400, o pedido segue, e a 6ª tentativa é 429, somada com a das outras rotas de senha', async () => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await openRelease(ana);
+
+    const phone = await request(app)
+      .post('/api/auth/recovery-phone/first')
+      .set(as(cookie))
+      .send({ phone: '11988887777', currentPassword: 'errada' });
+    expect(phone.body.code).toBe('CURRENT_PASSWORD_INVALID');
+    for (let i = 0; i < 4; i += 1) {
+      const res = await cancel(cookie, 'errada');
+      expect([res.status, res.body.code]).toEqual([400, 'CURRENT_PASSWORD_INVALID']);
+    }
+
+    expect((await cancel(cookie)).status).toBe(429);
+    expect(await rowOf(row.id)).toEqual(row);
+    expect(await events('password.release_cancelled')).toEqual([]);
+  });
+
+  it('só alcança a própria conta: o id não vem do cliente', async () => {
+    const ana = await account();
+    const bia = await account();
+    const cookie = await enter(bia);
+    const row = await openRelease(ana);
+
+    const forged = await request(app)
+      .post(`${CANCEL}?userId=${ana.id}`)
+      .set(as(cookie))
+      .send({ currentPassword: PASSWORD, userId: ana.id });
+    const own = await cancel(cookie);
+
+    expect(forged.status).toBe(400);
+    expect([own.status, own.body.code]).toEqual([409, 'PASSWORD_RELEASE_NOT_FOUND']);
+    expect(await rowOf(row.id)).toEqual(row);
+  });
+
+  it.each([
+    ['vencido', 24 + 168 + 1, false],
+    ['com a senha ou o e-mail trocados depois', 0, true],
+  ])('pedido %s: 409, como se não houvesse, e nada é escrito', async (_caso, ageH, staleMark) => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await openRelease(staleMark ? { ...ana, email: 'antigo@test.co' } : ana, ageH);
+    await teamLink(ana, 'de-outra-origem');
+
+    expect((await cancel(cookie)).body.code).toBe('PASSWORD_RELEASE_NOT_FOUND');
+    expect(await rowOf(row.id)).toEqual(row);
+    expect(await prisma.passwordResetToken.count({ where: { supersededAt: null } })).toBe(1);
+  });
+
+  it('sem trilha, nada muda: o pedido segue aberto e o link vivo', async () => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await openRelease(ana);
+    await teamLink(ana, 'link-da-equipe');
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await failTrail();
+
+    expect((await cancel(cookie)).status).toBeGreaterThanOrEqual(500);
+
+    expect(await rowOf(row.id)).toEqual(row);
+    expect(await prisma.passwordResetToken.count({ where: { supersededAt: null } })).toBe(1);
+  });
+
+  it('dois cancelamentos ao mesmo tempo: um 200, um 409 e um evento', async () => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    await openRelease(ana);
+
+    const both = await Promise.all([cancel(cookie), cancel(cookie)]);
+
+    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await events('password.release_cancelled')).toHaveLength(1);
   });
 });

@@ -5,6 +5,7 @@
 import { handler } from '@/controllers/secondFactorController';
 import { getFactory } from '@/lib/factory';
 import { RecoveryPhoneFirstSchema } from '@/features/users/dtos/SecondFactorDto';
+import { PasswordReleaseCancelSchema } from '@/features/users/dtos/PasswordResetDto';
 
 const service = () => getFactory().getRecoveryContactService();
 
@@ -19,4 +20,9 @@ export const getRecoveryState = handler(async (actor) => ({
 export const setFirstRecoveryPhone = handler(async (actor, req) => {
   const { phone, currentPassword } = RecoveryPhoneFirstSchema.parse(req.body);
   await service().registerFirst(actor, phone, currentPassword);
+});
+
+export const cancelPasswordRelease = handler(async (actor, req) => {
+  const { currentPassword } = PasswordReleaseCancelSchema.parse(req.body);
+  await releases().cancelByOwner(actor, currentPassword);
 });

@@ -13,4 +13,12 @@ export class PasswordReleaseRepository implements IPasswordReleaseRepository {
   public create(data: NewPasswordRelease, tx: Prisma.TransactionClient): Promise<PasswordReleaseRequest> {
     return tx.passwordReleaseRequest.create({ data: { ...data, status: 'PENDING' } });
   }
+
+  public async cancel(id: string, closedBy: string, now: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.passwordReleaseRequest.updateMany({
+      where: { id, status: { in: OPEN }, expiresAt: { gt: now } },
+      data: { status: 'CANCELLED', slot: `closed:${id}`, closedAt: now, closedBy, closeReason: closedBy },
+    });
+    return count === 1;
+  }
 }

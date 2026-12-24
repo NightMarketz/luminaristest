@@ -2104,6 +2104,8 @@ export class ApplicationFactory {
     const passwordReleaseService = new PasswordReleaseService({
       releases: this.repositories.passwordRelease,
       users: this.repositories.user,
+      tokens: this.repositories.passwordResetToken,
+      audit: auditService,
     });
     this.services = {
       passwordRelease: passwordReleaseService,
