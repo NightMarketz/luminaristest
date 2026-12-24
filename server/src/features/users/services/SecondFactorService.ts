@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from 'generated/prisma';
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { logger } from '../../../lib/logger';
 import { drawPositions, generatePhrase, hashPhrase, normalizePhrase } from '../../../lib/recoveryPhrase';
 import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
@@ -17,6 +18,7 @@ import {
   PENDING_TTL_MS,
   RESET_TTL_MS,
   RESET_WAIT_MS,
+  SECOND_FACTOR_DEVICE_REMEMBERED,
   SECOND_FACTOR_DISABLED,
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
@@ -28,6 +30,9 @@ import {
   SecondFactorLockedError,
   TOTP_ISSUER,
   TotpCodeSchema,
+  TRUSTED_DEVICE_TTL_MS,
+  deviceKeyHash,
+  trustedDeviceLabel,
   type ConfirmWords,
   type IResetRequest,
   type IUserSecondFactor,
@@ -102,6 +107,37 @@ export class SecondFactorService {
   /** A conta pede o segundo passo no login? Lido depois da senha certa. */
   public async isEnabled(userId: string): Promise<boolean> {
     return Boolean((await this.repo.findActive(userId))?.enabledAt);
+  }
+
+  /**
+   * Grava o aparelho e devolve a chave do cookie (item 35). Fica fora da transação do login, que já valeu: falhou,
+   * volta `null` e a sessão sai sem o aparelho lembrado. A versão do token é relida depois da escrita; se a senha
+   * trocou ou o fator caiu no meio, o aparelho não nasce.
+   */
+  public async rememberDevice(userId: string, tokenVersion: number, userAgent: string | undefined): Promise<string | null> {
+    const key = randomBytes(32).toString('base64url');
+    try {
+      const tenantUserId = (await this.users.getAuthState(userId))?.membership?.tenantUserId ?? userId;
+      await this.repo.runTransaction(async (tx) => {
+        const device = await this.repo.createTrustedDevice(
+          {
+            userId,
+            keyHash: deviceKeyHash(key),
+            label: trustedDeviceLabel(userAgent),
+            expiresAt: new Date(Date.now() + TRUSTED_DEVICE_TTL_MS),
+          },
+          tx,
+        );
+        if ((await this.users.getTokenVersion(userId, tx)) !== tokenVersion) throw challengeExpired();
+        const payload = { userId, deviceId: device.id };
+        await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_DEVICE_REMEMBERED, payload);
+      });
+      return key;
+    } catch (error) {
+      // Só o nome do erro: a mensagem do Prisma repete os dados da escrita.
+      logger.warn('[second-factor] o aparelho não ficou lembrado', { userId, error: (error as Error).name });
+      return null;
+    }
   }
 
   /** Passo 2 com o código do aplicativo (item 22). */

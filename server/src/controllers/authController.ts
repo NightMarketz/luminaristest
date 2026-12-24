@@ -7,7 +7,8 @@ import {
   readChallengeToken,
   verifyToken,
 } from '../lib/jwt';
-import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
+import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie, setTrustedDeviceCookie } from '@/lib/sessionCookie';
+import { TRUSTED_DEVICE_TTL_MS } from '@/features/users/models/SecondFactor.model';
 import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
 import { AppError } from '@/lib/errors';
@@ -98,7 +99,7 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
 
     const challenge = readChallengeToken(readChallengeCookie(req));
     const service = getFactory().getSecondFactorService();
-    const { code, recoveryPhrase } = parsed.data; // o `refine` garante um dos dois
+    const { code, recoveryPhrase, rememberDevice } = parsed.data; // o `refine` garante um dos dois
     const { user, tokenVersion, rememberMe } =
       code !== undefined
         ? await service.loginWithCode(challenge, code)
@@ -107,6 +108,10 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
     clearChallengeCookie(res);
+    if (rememberDevice) {
+      const key = await service.rememberDevice(user.id, tokenVersion, req.get('user-agent'));
+      if (key) setTrustedDeviceCookie(res, key, TRUSTED_DEVICE_TTL_MS);
+    }
     const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
     return res.json({ success: true, data });
   } catch (error) {

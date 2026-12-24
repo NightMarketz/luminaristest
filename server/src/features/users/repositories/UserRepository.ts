@@ -245,8 +245,8 @@ export class UserRepository implements IUserRepository {
   }
 
   /** Current token version, or null when the user does not exist (§3.4 #3). */
-  public async getTokenVersion(id: string): Promise<number | null> {
-    const row = await prisma.user.findUnique({ where: { id }, select: { tokenVersion: true } });
+  public async getTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number | null> {
+    const row = await (tx ?? prisma).user.findUnique({ where: { id }, select: { tokenVersion: true } });
     return row ? row.tokenVersion : null;
   }
 

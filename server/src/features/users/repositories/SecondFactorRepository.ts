@@ -3,6 +3,7 @@ import prisma from '../../../lib/prisma';
 import {
   NO_PENDING_RECOVERY,
   type IResetRequest,
+  type ITrustedDevice,
   type IUserSecondFactor,
   type NewResetRequest,
   type PendingRecovery,
@@ -160,6 +161,13 @@ export class SecondFactorRepository implements ISecondFactorRepository {
         data: { status: 'EXPIRED', slot: `closed:${id}`, closedAt: now, closedBy },
       }),
     );
+  }
+
+  public createTrustedDevice(
+    data: Pick<ITrustedDevice, 'userId' | 'keyHash' | 'label' | 'expiresAt'>,
+    tx: Tx,
+  ): Promise<ITrustedDevice> {
+    return tx.userTrustedDevice.create({ data });
   }
 
   private async changed(write: PromiseLike<{ count: number }>): Promise<boolean> {

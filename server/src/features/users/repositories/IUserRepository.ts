@@ -175,7 +175,7 @@ export interface IUserRepository {
   hasRestrictedDependents(id: string): Promise<boolean>;
 
   /** Current token version, or null when the user does not exist. */
-  getTokenVersion(id: string): Promise<number | null>;
+  getTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number | null>;
 
   /** Token version plus the row's timestamps, for the auth middleware (§3.4 #20); null when the user does not exist. */
   getAuthState(id: string): Promise<AuthState | null>;

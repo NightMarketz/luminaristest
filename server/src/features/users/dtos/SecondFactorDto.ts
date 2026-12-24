@@ -44,9 +44,15 @@ export const SecondFactorResetSchema = z.object({ currentPassword }).strict();
 
 /** Passo 2 do login (item 22): o desafio vem no cookie, nunca no corpo. */
 export const LoginSecondFactorSchema = z
-  .object({ code: TotpCodeSchema.optional(), recoveryPhrase: z.string().min(1).max(400).optional() })
+  .object({
+    code: TotpCodeSchema.optional(),
+    recoveryPhrase: z.string().min(1).max(400).optional(),
+    rememberDevice: z.boolean().optional(),
+  })
   .strict()
-  .refine((d) => Boolean(d.code) !== Boolean(d.recoveryPhrase), { message: 'code ou recoveryPhrase, um só' });
+  .refine((d) => Boolean(d.code) !== Boolean(d.recoveryPhrase), { message: 'code ou recoveryPhrase, um só' })
+  // A frase desliga o fator e revoga os aparelhos: não há o que lembrar, e aceitar e ignorar esconderia isso.
+  .refine((d) => !(d.recoveryPhrase && d.rememberDevice), { message: 'rememberDevice só vale com code' });
 export const SecondFactorChallengeResponseSchema = z.object({ secondFactorRequired: z.literal(true) }).strict();
 const sessionUser = z
   .object({
