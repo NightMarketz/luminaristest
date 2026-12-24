@@ -224,6 +224,24 @@ describe('assistente de importação', () => {
     expect(api.undo).not.toHaveBeenCalled();
   });
 
+  it('desfazer pelo resultado não deixa o foco cair no body', async () => {
+    api.upload.mockResolvedValue({ job: job(), warnings: [] });
+    api.commit.mockResolvedValue(job({ status: 'COMMITTED', committedRows: 1200, remaining: 0 }));
+    api.undo.mockResolvedValue(job({ status: 'UNDONE', committedRows: 1200, remaining: 0, undoneRows: 1200 }));
+    open();
+    await sendFile();
+    fireEvent.click(await screen.findByRole('button', { name: /^preview\.import/ }));
+    const undo = await screen.findByRole('button', { name: 'result.undo_this' });
+    undo.focus();
+    fireEvent.click(undo);
+    const confirm = await screen.findByRole('button', { name: 'undo.confirm' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    await screen.findByText('result.undone {"count":1200,"kept":0}');
+    await waitFor(() => expect(screen.queryByText('undo.message')).toBeNull());
+    expect(document.activeElement?.tagName).not.toBe('BODY');
+  });
+
   it('desfazer que falha na primeira chamada continua desfazendo, não grava', async () => {
     const previous = job({ status: 'COMMITTED', committedRows: 10, remaining: 0 });
     api.listJobs.mockResolvedValue({ items: [previous], total: 1, page: 1, limit: 20 });

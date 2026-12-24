@@ -25,11 +25,12 @@ export function ImportAssistant({ kind, onClose, onDataChanged }: ImportAssistan
   const heading = useRef<HTMLHeadingElement>(null);
   const shownStep = useRef(state.step);
 
+  // Ao trocar de passo, e sempre que o botão que tinha o foco sai da tela (desfazer, continuar), o foco vai ao título.
   useEffect(() => {
-    if (shownStep.current === state.step) return;
+    if (shownStep.current === state.step && document.activeElement !== document.body) return;
     shownStep.current = state.step;
     heading.current?.focus();
-  }, [state.step]);
+  }, [state.step, state.work]);
 
   const ask = useCallback((title: string, message: string, confirmLabel: string, action: () => void) => {
     if (asking.current) return;
