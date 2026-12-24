@@ -215,4 +215,12 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     const again = await run('IMPORT_CUSTOMERS', ['nome;telefone;email', 'Z;11987654321;z@x.com'], { records: [stored] });
     expect(again.rows[0].data).not.toHaveProperty('phone');
   });
+
+  it('mais de 2 casas decimais tem mensagem própria', async () => {
+    const lines = ['A;1,005', 'B;R$ 1.234,567', 'C;1.2345', 'D;abc'];
+    const { rows } = await run('IMPORT_PRODUCTS', ['nome;preco_venda', ...lines]);
+    const specific = 'A coluna "preco_venda" tem mais de 2 casas decimais; arredonde na planilha.';
+    expect(rows.slice(0, 3).map((r) => r.errors[0].message)).toEqual([specific, specific, specific]);
+    expect(rows[3].errors[0].message).toContain('não tem um valor em reais');
+  });
 });

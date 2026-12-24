@@ -73,6 +73,16 @@ export function parseMoney(cell: TypedCell): number | null {
   return cents === null ? null : cents / 100;
 }
 
+const EXTRA_DECIMALS = /^-?\s*(R\$\s*)?-?((\d{1,3}(\.\d{3})*|\d+),\d{3,}|\d+\.\d{4,})$/;
+
+/** O valor foi recusado por ter mais de 2 casas (e não por não ser um número). */
+export function hasExtraDecimals(cell: TypedCell): boolean {
+  if (cellToCents(cell) !== null) return false;
+  if (cell.kind !== 'number') return EXTRA_DECIMALS.test(cell.text.trim());
+  const value = cell.number ?? NaN;
+  return Number.isFinite(value) && Number(value.toFixed(2)) !== value;
+}
+
 export function parseInteger(cell: TypedCell): number | null {
   if (cell.kind === 'date') return null;
   const value = cell.kind === 'number' ? cell.number : /^\d+$/.test(cell.text) ? Number(cell.text) : undefined;

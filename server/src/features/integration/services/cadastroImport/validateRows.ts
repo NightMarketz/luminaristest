@@ -4,7 +4,7 @@ import { CADASTRO_COLUMNS, foldText, mapHeaders, type CadastroColumn } from './c
 import type { CadastroImportKind, CadastroImportMode, InstalledField, RowIssue, RowWarning, ValidatedRow } from './contracts';
 import type { ExistingIndex } from './existingIndex';
 import {
-  formatPhone, isFormulaError, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo, phoneKey,
+  formatPhone, hasExtraDecimals, isFormulaError, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo, phoneKey,
   taxIdKey,
 } from './formats';
 
@@ -42,7 +42,9 @@ function parseCell(column: CadastroColumn, cell: TypedCell): Parsed {
     }
     case 'cep': return ok(parseCep(cell), 'precisa de um CEP com 8 dígitos.');
     case 'uf': return ok(parseUf(cell.text), 'precisa da sigla de um estado, como SP.');
-    case 'money': return ok(parseMoney(cell), 'não tem um valor em reais, como 1.234,56.');
+    case 'money':
+      if (hasExtraDecimals(cell)) return { problem: 'tem mais de 2 casas decimais; arredonde na planilha.' };
+      return ok(parseMoney(cell), 'não tem um valor em reais, como 1.234,56.');
     case 'integer': return ok(parseInteger(cell), 'precisa de um número inteiro.');
     case 'usage': return ok(parseUsage(cell.text), 'aceita venda, interno ou ambos.');
     case 'yesNo': return ok(parseYesNo(cell.text), 'aceita sim ou não.');
