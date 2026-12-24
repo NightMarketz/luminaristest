@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { getUsers, getUserById, createUser, updateUser, deleteUser, updateMyPreferences } from '../controllers/userController';
+import { resetSecondFactor } from '../controllers/secondFactorController';
+// A mesma instância das rotas do fator: as senhas erradas somam (escolha 15 b, por quem libera).
+import { wrongPasswordLimiter } from './auth';
 
 const router = Router();
 
@@ -26,6 +29,7 @@ router.get('/:id', getUserById);
 router.post('/', registerLimiter, createUser);
 router.put('/:id', updateUser);
 router.delete('/:id', deleteUser);
+router.post('/:id/second-factor/reset', wrongPasswordLimiter, resetSecondFactor);
 router.patch('/me/preferences', updateMyPreferences);
 
 export default router;

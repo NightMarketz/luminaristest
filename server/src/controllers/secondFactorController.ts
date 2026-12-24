@@ -1,7 +1,8 @@
 /**
  * Rotas de ligar, trocar a frase e desligar o segundo fator (BRIEF BE-INCR-SEGUNDO-FATOR-LOGIN, itens 15 a 18).
  *
- * A conta é sempre a da sessão: nenhum handler lê id de corpo, query ou caminho. Segredo, código e frase não vão a log.
+ * Sob `/api/auth/second-factor` a conta é sempre a da sessão: esses handlers não leem id de corpo, query ou caminho. A
+ * única rota sobre outra conta é a liberação, em `/api/users/:id`. Segredo, código e frase não vão a log.
  */
 import type { Request, Response } from 'express';
 import { handleApiError } from '@/lib/apiUtils';
@@ -16,6 +17,7 @@ import {
   RecoveryPhraseConfirmSchema,
   SecondFactorConfirmSchema,
   SecondFactorDisableSchema,
+  SecondFactorResetSchema,
   SecondFactorSetupSchema,
 } from '@/features/users/dtos/SecondFactorDto';
 import type { UserContext } from '@/types/UserContext';
@@ -68,6 +70,12 @@ export const disableSecondFactor = handler(async (actor, req, res) => {
   const { currentPassword } = SecondFactorDisableSchema.parse(req.body);
   const { tokenVersion } = await service().disable(actor, currentPassword);
   reissueSession(req, res, tokenVersion);
+});
+
+/** Liberação de um funcionário pela Luminaris (item 25). */
+export const resetSecondFactor = handler(async (actor, req) => {
+  const { currentPassword } = SecondFactorResetSchema.parse(req.body);
+  await service().resetByAdmin(actor, req.params.id, currentPassword);
 });
 
 export const changeRecoveryPhrase = handler(async (actor, req) => {

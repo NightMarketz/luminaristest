@@ -24,6 +24,9 @@ export const RecoveryPhoneSchema = z
   .strict()
   .refine((d) => Boolean(d.code) !== Boolean(d.currentPassword), { message: 'code ou currentPassword, um só' });
 
+/** Liberação da conta de um funcionário (item 25): o alvo vem do caminho; a prova é a senha de quem libera. */
+export const SecondFactorResetSchema = z.object({ currentPassword }).strict();
+
 /** Passo 2 do login (item 22): o desafio vem no cookie, nunca no corpo. */
 export const LoginSecondFactorSchema = z
   .object({ code: TotpCodeSchema.optional(), recoveryPhrase: z.string().min(1).max(400).optional() })

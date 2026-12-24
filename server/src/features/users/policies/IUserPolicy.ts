@@ -59,4 +59,18 @@ export interface IUserPolicy {
    * só sobre a própria conta, para qualquer papel. Liberar a conta de outra pessoa é outra regra.
    */
   canManageOwnSecondFactor(actor: UserContext | null, targetUserId: string): boolean;
+
+  /** Quem libera o fator de outra conta por `/api/users/:id` (item 25): só a Luminaris (`ADMIN`, nunca como funcionário). */
+  canResetAnySecondFactor(actor: UserContext | null): boolean;
+
+  /**
+   * Se ESTE alvo pode ser liberado na hora: conta comum que é funcionário ativo. Dono de dados, `ADMIN` e
+   * `PLATFORM_ADMIN` só pelo pedido com espera.
+   */
+  canResetSecondFactor(
+    actor: UserContext | null,
+    targetUserId: string,
+    targetRole: string,
+    membership: { status: string } | null,
+  ): boolean;
 } 

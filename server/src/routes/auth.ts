@@ -36,7 +36,7 @@ const registerLimiter = rateLimit({
 // Segundo fator, escolha 15 b: senha errada nas rotas que pedem senha, 5 por conta em 1 h, somadas. Conta antes de
 // conferir (rajada em paralelo não passa de 5) e devolve o que não foi senha errada. Em memória: quem ainda não ligou
 // não tem linha onde contar, e o deploy roda um processo. A conferência de código e de frase conta no banco.
-const wrongPasswordLimiter = rateLimit({
+export const wrongPasswordLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
   keyGenerator: (req) => String(req.headers['x-user-id']), // posto pelo `authMiddleware`; o do cliente é apagado
