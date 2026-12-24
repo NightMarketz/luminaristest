@@ -64,27 +64,23 @@ async function account(boss?: string): Promise<UserContext> {
   };
 }
 
-/** Liga o fator pelo serviço; devolve a conta, o segredo e a frase. */
+/** Liga o fator pelo serviço. */
 async function protectedAccount() {
   const actor = await account();
   const setup = await service().start(actor, PASSWORD, PHONE);
   const words = setup.confirmPositions.map((position) => ({ position, word: setup.recoveryPhrase[position - 1] }));
   await service().confirm(actor, codeFor(setup.secret), words);
   await prisma.userSecondFactor.updateMany({ where: { userId: actor.userId }, data: { lastCounter: null } });
-  return { actor, secret: setup.secret, phrase: setup.recoveryPhrase.join(' ') };
+  return { actor };
 }
 
 const codeFor = (secret: string) => totp.totpCode(secret, Math.floor(Date.now() / 30000));
-const wrongCode = (secret: string) => {
-  const valid = [-1, 0, 1, 2].map((o) => totp.totpCode(secret, Math.floor(Date.now() / 30000) + o));
-  return ['000000', '111111', '222222', '333333', '444444'].find((c) => !valid.includes(c))!;
-};
 
 const CHECKS = [
   ...['--operador', 'Operadora Um', '--conferente', 'Conferente Dois', '--documento', 'CNH'],
   ...['--video', '--cnpj-confere', '--avisei-email', '--avisei-telefone'],
 ];
-const run = (argv: string[], now?: Date) => resetSecondFactorCli(argv, now);
+const run = resetSecondFactorCli;
 const open = (email: string, extra: string[] = [], now?: Date) => run(['abrir', '--email', email, ...CHECKS, ...extra], now);
 const requests = (userId: string) =>
   prisma.secondFactorResetRequest.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
@@ -275,5 +271,35 @@ describe('efetivar (item 47; critérios 20, 22 e 27)', () => {
     expect(await enabled(actor.userId)).toBe(true);
     expect(await execute('nao-existe')).toBe(1);
     expect(await run(['efetivar', '--pedido', id])).toBe(2);
+  });
+});
+
+describe('cancelar pela equipe (item 48)', () => {
+  const cancel = (id: string, motivo = 'cliente achou o aparelho') =>
+    run(['cancelar', '--pedido', id, '--operador', 'Operadora Um', '--motivo', motivo]);
+
+  it('efetivar e cancelar ao mesmo tempo deixam um só vencedor, e o fator acompanha; cancelado não efetiva', async () => {
+    const { actor, id } = await requested(25 * HOUR);
+    expect(await Promise.all([execute(id), cancel(id)])).toEqual([0, 0]);
+    const [row] = await requests(actor.userId);
+    expect(['EXECUTED', 'CANCELLED']).toContain(row.status);
+    expect(await enabled(actor.userId)).toBe(row.status === 'CANCELLED');
+    expect(await events(actor.userId)).toHaveLength(2);
+
+    const other = await requested(25 * HOUR);
+    expect(await cancel(other.id)).toBe(0);
+    expect(await execute(other.id)).toBe(0);
+    expect(await enabled(other.actor.userId)).toBe(true);
+    const event = (await events(other.actor.userId)).at(-1)!;
+    expect(event).toMatchObject({ eventType: 'second_factor.reset_cancelled', actorType: 'SYSTEM' });
+    expect(JSON.parse(event.payload)).toMatchObject({ via: 'CLI', operator: 'Operadora Um' });
+    expect(event.payload).not.toContain('aparelho'); // o motivo fica só no pedido
+  });
+
+  it('motivo com telefone ou ausente sai 2 e não cancela', async () => {
+    const { actor, id } = await requested();
+    expect(await cancel(id, 'ligou do 11 98888-7777')).toBe(2);
+    expect(await run(['cancelar', '--pedido', id, '--operador', 'Operadora Um'])).toBe(2);
+    expect((await requests(actor.userId))[0].status).toBe('PENDING');
   });
 });

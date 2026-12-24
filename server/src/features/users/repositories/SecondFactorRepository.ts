@@ -144,6 +144,15 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     );
   }
 
+  public cancelReset(id: string, by: { closedBy: string; closeReason: string }, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.secondFactorResetRequest.updateMany({
+        where: { id, status: 'PENDING', expiresAt: { gt: now } },
+        data: { ...by, status: 'CANCELLED', slot: `closed:${id}`, closedAt: now },
+      }),
+    );
+  }
+
   public expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean> {
     return this.changed(
       tx.secondFactorResetRequest.updateMany({

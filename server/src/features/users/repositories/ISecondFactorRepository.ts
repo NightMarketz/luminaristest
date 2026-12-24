@@ -46,6 +46,8 @@ export interface ISecondFactorRepository {
   findResetById(id: string, tx: Tx): Promise<IResetRequest | null>;
   /** `PENDING → EXECUTED`, só entre `availableAt` e `expiresAt`: é a única porta para desligar o fator pelo pedido. */
   executeReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
+  /** `PENDING → CANCELLED`, só antes de vencer. */
+  cancelReset(id: string, by: { closedBy: string; closeReason: string }, now: Date, tx: Tx): Promise<boolean>;
   /** `PENDING → EXPIRED`, só se venceu até `now`. */
   expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
 }

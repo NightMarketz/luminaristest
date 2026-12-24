@@ -22,6 +22,7 @@ import {
   SECOND_FACTOR_PHRASE_CHANGED,
   SECOND_FACTOR_PHRASE_USED,
   SECOND_FACTOR_RESET,
+  SECOND_FACTOR_RESET_CANCELLED,
   SECOND_FACTOR_RESET_EXPIRED,
   SECOND_FACTOR_RESET_REQUESTED,
   SecondFactorLockedError,
@@ -61,7 +62,7 @@ type AuditPort = {
   ): Promise<void>;
 };
 
-export type ResetTarget = { kind: 'not-found' | 'member' } | ({ kind: 'owner'; userId: string; email: string } & ResetNotices);
+export type ResetTarget = { kind: 'not-found' } | { kind: 'member' } | ({ kind: 'owner'; userId: string; email: string } & ResetNotices);
 export type OpenResetResult =
   | { kind: 'no-factor' }
   | { kind: 'opened' | 'already-open'; id: string; availableAt: Date }
@@ -245,6 +246,24 @@ export class SecondFactorService {
       await this.users.incrementTokenVersion(userId, tx);
       const payload = { userId, via: 'CLI', operator, requestId };
       await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET, payload, 'SYSTEM');
+      return { kind: 'done' as const };
+    });
+  }
+
+  /** Cancelamento pela equipe (item 48). O motivo fica no pedido, não na trilha. */
+  public cancelResetByTeam(
+    requestId: string,
+    operator: string,
+    reason: string,
+    now: Date,
+  ): Promise<ResetRefusal | { kind: 'done' }> {
+    return this.repo.runTransaction(async (tx) => {
+      const won = await this.repo.cancelReset(requestId, { closedBy: operator, closeReason: reason }, now, tx);
+      const request = await this.repo.findResetById(requestId, tx);
+      if (!won || !request) return this.refusal(request, now);
+      const { userId } = request;
+      const payload = { userId, via: 'CLI', operator, requestId };
+      await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET_CANCELLED, payload, 'SYSTEM');
       return { kind: 'done' as const };
     });
   }

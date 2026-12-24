@@ -27,6 +27,7 @@ export const SECOND_FACTOR_PHRASE_CHANGED = 'second_factor.recovery_phrase_chang
 export const SECOND_FACTOR_PHRASE_USED = 'second_factor.recovery_phrase_used';
 export const SECOND_FACTOR_RESET = 'second_factor.reset';
 export const SECOND_FACTOR_RESET_REQUESTED = 'second_factor.reset_requested';
+export const SECOND_FACTOR_RESET_CANCELLED = 'second_factor.reset_cancelled';
 export const SECOND_FACTOR_RESET_EXPIRED = 'second_factor.reset_expired';
 
 /** Pedido de liberação (itens 45 a 51): espera até poder efetivar e prazo para efetivar depois disso. */

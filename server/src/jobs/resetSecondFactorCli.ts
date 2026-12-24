@@ -12,7 +12,6 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { z } from 'zod';
 import { getFactory } from '../lib/factory';
-import prisma from '../lib/prisma';
 import {
   RESET_DOCUMENT_TYPES,
   ResetTeamTextSchema,
@@ -25,7 +24,8 @@ const USAGE = `uso: npm run second-factor:reset -- <comando> (--help mostra este
       só mostra para quem avisar; não escreve
   abrir --email <conta> --operador <quem roda> --conferente <quem fez o vídeo> --documento ${RESET_DOCUMENT_TYPES.join('|')}
         --video --cnpj-confere --avisei-email --avisei-telefone [--avisei-telefones-anteriores <quantos>]
-  efetivar --pedido <id> --operador <quem roda>      desliga o fator, só depois das 24 h`;
+  efetivar --pedido <id> --operador <quem roda>      desliga o fator, só depois das 24 h
+  cancelar --pedido <id> --operador <quem roda> --motivo <texto curto>`;
 
 const text = { type: 'string' } as const;
 const flag = { type: 'boolean' } as const;
@@ -42,6 +42,7 @@ const OPTIONS: Record<string, NonNullable<ParseArgsConfig['options']>> = {
     'avisei-telefones-anteriores': text,
   },
   efetivar: { pedido: text, operador: text },
+  cancelar: { pedido: text, operador: text, motivo: text },
 };
 
 const declared = z.literal(true);
@@ -58,6 +59,7 @@ const OpenArgs = z.object({
 
 const requestId = z.string().min(1).max(40);
 const ExecuteArgs = z.object({ pedido: requestId, operador: ResetTeamTextSchema });
+const CancelArgs = ExecuteArgs.extend({ motivo: ResetTeamTextSchema });
 
 type Values = Record<string, string | boolean | undefined>;
 
@@ -81,7 +83,6 @@ async function abrir(values: Values, now: Date): Promise<number> {
     console.error('Conta de funcionário: libere pelo dono ou pela Luminaris.');
     return 5;
   }
-  if (target.kind !== 'owner') return 1;
   if (Object.keys(values).length === 1) {
     console.log(`Avise antes de abrir. Nada foi gravado.\ne-mail: ${target.email}\n${phones(target)}`);
     return 0;
@@ -145,12 +146,22 @@ async function efetivar(values: Values, now: Date): Promise<number> {
   return 0;
 }
 
+async function cancelar(values: Values, now: Date): Promise<number> {
+  const args = CancelArgs.safeParse(values);
+  if (!args.success) return usageError(`faltou ou está inválido: ${flagsOf(args.error)}`);
+  const { pedido, operador, motivo } = args.data;
+  const result = await service().cancelResetByTeam(pedido, operador, motivo, now);
+  if (result.kind !== 'done') return refused(result);
+  console.log('Pedido cancelado. O segundo fator segue ligado.');
+  return 0;
+}
+
 function usageError(reason: string): number {
   console.error(`erro: ${reason}\n${USAGE}`);
   return 2;
 }
 
-const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar };
+const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar, cancelar };
 
 /** Roda o comando e devolve o código de saída. Nunca chama `process.exit` (testável); `now` é o relógio. */
 export async function resetSecondFactorCli(argv: string[], now: Date = new Date()): Promise<number> {
@@ -170,9 +181,5 @@ export async function resetSecondFactorCli(argv: string[], now: Date = new Date(
 }
 
 if (require.main === module) {
-  resetSecondFactorCli(process.argv.slice(2))
-    .then((code) => {
-      process.exitCode = code;
-    })
-    .finally(() => prisma.$disconnect());
+  void resetSecondFactorCli(process.argv.slice(2)).then((code) => process.exit(code));
 }
