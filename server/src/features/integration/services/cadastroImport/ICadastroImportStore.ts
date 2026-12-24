@@ -19,8 +19,8 @@ export interface Page<T> {
 /** O que as respostas de job precisam além da própria linha do job. */
 export interface ICadastroJobCounters {
   countCadastroRows(scope: AccountingScope, jobIds: string[]): Promise<CadastroRowCount[]>;
-  /** Dos jobs dados, os que já perderam os dados pessoais das linhas (limpeza de 30 dias). */
-  findPurgedCadastroJobIds(scope: AccountingScope, jobIds: string[]): Promise<string[]>;
+  /** Dos jobs dados, os que ainda guardam dado pessoal nas linhas (a limpeza de 30 dias os esvazia). */
+  listCadastroJobIdsWithPersonalData(scope: AccountingScope, jobIds: string[]): Promise<Set<string>>;
 }
 
 export interface ICadastroImportStore extends ICadastroJobCounters {

@@ -107,6 +107,18 @@ describe('lista, resumo e linhas', () => {
     expect((await request(app).get(url(UNIT, `/${job.id}/rows`)).query({ limit: 201 }).set(auth)).status).toBe(400);
   });
 
+  it('job que ainda guarda qualquer dado pessoal não aparece como limpo', async () => {
+    const { owner, auth } = await setup();
+    const raw = await seedJob(owner.id, UNIT);
+    await seedRows(owner.id, raw.id, [{ rawJson: '' }, { rawJson: '[["nome","Ana"]]' }]);
+    const normalized = await seedJob(owner.id, UNIT);
+    await seedRows(owner.id, normalized.id, [{ rawJson: '' }]);
+    await prisma.accountingDataExchangeRow.updateMany({ where: { jobId: normalized.id }, data: { normalizedJson: '{}' } });
+
+    const res = await request(app).get(url(UNIT)).set(auth);
+    expect(res.body.data.items.map((j: { personalDataPurged: boolean }) => j.personalDataPurged)).toEqual([false, false]);
+  });
+
   it('linhas: filtra por estado e devolve erros e avisos; job limpo aparece como sem dados pessoais', async () => {
     const { owner, auth } = await setup();
     const job = await seedJob(owner.id, UNIT);
