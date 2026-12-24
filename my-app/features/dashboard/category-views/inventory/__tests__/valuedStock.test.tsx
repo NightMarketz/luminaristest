@@ -133,6 +133,21 @@ describe('aba de estoque (EV-17, EV-18, EV-21)', () => {
     expect(screen.getByRole('button', { name: 'sem custo' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
   });
+  it('a faixa da conta provisória aponta o que foi compensado contra o balanço e o que parou', async () => {
+    h.api.listAll.mockResolvedValue({
+      ...view([], 2000),
+      openingGuard: {
+        compensatedCents: 10000, uncoveredCents: 0,
+        entries: [{ entryId: 'e1', kind: 'compensation', date: '2026-12-01', cents: 10000 }],
+        stopped: [{ adjustmentId: 'a1', reason: 'LEDGER_BLOCKED' }],
+      },
+    });
+    show();
+    expect(await screen.findByText(/Compensado contra o balanço de abertura: R\$\s100,00/)).toBeTruthy();
+    expect(screen.getByText(/Lançamento de 01\/12\/2026: R\$\s100,00/)).toBeTruthy();
+    expect(screen.getByText(/Parado, veja a aba Ajustes\./).textContent).toContain('plano de contas');
+    expect(document.body.textContent).not.toContain('LEDGER_BLOCKED');
+  });
   it('"sem custo" abre o modal só com aquele produto', async () => {
     h.api.listUnvalued.mockResolvedValue([unvalued('p1'), unvalued('p2', 7)]);
     show();

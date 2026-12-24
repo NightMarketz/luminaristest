@@ -109,6 +109,29 @@ describe('ImportExportPanel — onCommitSuccess (FE-INCR6 W1)', () => {
     expect(screen.queryByLabelText('Razão do registro extemporâneo')).toBeNull();
   });
 
+  // EV-16 (L-20261223-183927-56f2): quem importa o balanço depois da carga inicial precisa ver o que o sistema fez.
+  it('mostra o que a guarda compensou, o lançamento e o que parou, sem código cru', async () => {
+    const openingGuard = {
+      compensatedCents: 10000,
+      uncoveredCents: 0,
+      entries: [{ entryId: 'e1', kind: 'compensation', date: '2026-12-01', cents: 10000 }],
+      stopped: [{ adjustmentId: 'a2', reason: 'ACCOUNTING_PERIOD_NOT_OPEN' }],
+    };
+    await uploadAndCommit(job({ status: 'COMMITTED', committedRows: 2, openingGuard }), vi.fn());
+    const notice = await screen.findByRole('status');
+    expect(notice.textContent).toMatch(/Compensado pelo sistema: R\$\s100,00/);
+    expect(notice.textContent).toMatch(/Lançamento de 01\/12\/2026: R\$\s100,00 \(compensação/);
+    expect(notice.textContent).toContain('Ficou parado');
+    expect(notice.textContent).not.toContain('ACCOUNTING_PERIOD_NOT_OPEN');
+  });
+
+  it('sem nada da guarda, a importação não ganha aviso', async () => {
+    const spy = vi.fn();
+    await uploadAndCommit(job({ status: 'COMMITTED', committedRows: 2 }), spy);
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('NÃO chama onCommitSuccess quando nada foi gravado (job FAILED, committedRows = 0)', async () => {
     const spy = vi.fn();
     await uploadAndCommit(job({ status: 'FAILED', committedRows: 0 }), spy);
