@@ -387,3 +387,66 @@ describe('efetivar (item 39)', () => {
     expect(output()).toContain('--operador');
   });
 });
+
+const cancel = (id: string, now?: Date) =>
+  run(['cancelar', '--pedido', id, '--operador', 'Operadora Um', '--motivo', 'titular não reconhece'], now);
+
+describe('cancelar (item 40)', () => {
+  it('cancela com o motivo no pedido, fora da trilha, e efetivar deixa de emitir', async () => {
+    const { user, id } = await opened();
+
+    expect(await cancel(id)).toBe(0);
+
+    expect((await requests(user.id))[0]).toMatchObject({
+      status: 'CANCELLED',
+      closedBy: 'Operadora Um',
+      closeReason: 'titular não reconhece',
+    });
+    const [, event] = await events(user.id);
+    expect(event).toMatchObject({ eventType: 'password.release_cancelled', actorType: 'SYSTEM' });
+    expect(JSON.parse(event.payload)).toEqual({ userId: user.id, requestId: id, via: 'CLI', operator: 'Operadora Um' });
+    expect(await issue(id)).toBe(0);
+    expect(await links(user.id)).toHaveLength(0);
+  });
+
+  it('o link já emitido pelo pedido cancelado deixa de valer (L-20261224-132600-e9e4)', async () => {
+    const { user, id } = await opened();
+    await issue(id);
+    const [secret] = secrets();
+    const before = await passwordOf(user.id);
+
+    expect(await cancel(id)).toBe(0);
+
+    expect(await openLinks(user.id)).toHaveLength(0);
+    await expect(confirm(secret)).rejects.toMatchObject({ errorCode: 'password_reset_invalid' });
+    expect(await passwordOf(user.id)).toBe(before);
+  });
+
+  it('pedido vencido: não muda de estado, mas o link emitido no fim do prazo é anulado', async () => {
+    const { user, id } = await opened(192);
+    const [{ expiresAt }] = await requests(user.id);
+    await issue(id, new Date(expiresAt.getTime() - 60_000));
+    expect(await openLinks(user.id)).toHaveLength(1);
+    out = [];
+
+    expect(await cancel(id, new Date(expiresAt.getTime() + 60_000))).toBe(0);
+
+    expect(output()).toContain('venceu');
+    expect(await openLinks(user.id)).toHaveLength(0);
+    expect((await requests(user.id))[0].status).toBe('RELEASED');
+  });
+
+  it('cancelar de novo sai 0 sem escrever; inexistente sai 1; sem --motivo sai 2', async () => {
+    const { user, id } = await opened();
+    await cancel(id);
+    const [closed] = await requests(user.id);
+
+    expect(await cancel(id)).toBe(0);
+    expect(await requests(user.id)).toEqual([closed]);
+    expect(await events(user.id)).toHaveLength(2);
+    expect(await cancel('pwdr_nao-existe')).toBe(1);
+    out = [];
+    expect(await run(['cancelar', '--pedido', id, '--operador', 'Operadora Um'])).toBe(2);
+    expect(output()).toContain('--motivo');
+  });
+});

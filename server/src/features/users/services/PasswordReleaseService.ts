@@ -218,6 +218,33 @@ export class PasswordReleaseService {
     });
   }
 
+  /**
+   * Cancela pela equipe (item 40). Na mesma transação morrem os links abertos da conta: o que o pedido já emitiu não
+   * pode valer depois de cancelado. O motivo fica no pedido, não na trilha. Pedido vencido não muda de estado, mas o
+   * link emitido no fim do prazo ainda vale por até 1 hora: esse também é anulado.
+   */
+  public cancelByTeam(
+    requestId: string,
+    operator: string,
+    reason: string,
+    now: Date,
+  ): Promise<ReleaseRefusal | { kind: 'done' }> {
+    const { releases, tokens, users } = this.deps;
+    return users.runTransaction(async (tx): Promise<ReleaseRefusal | { kind: 'done' }> => {
+      await releases.lock({ id: requestId }, tx);
+      const request = await releases.findById(requestId, tx);
+      if (!request) return { kind: 'not-found' };
+      if (!isOpen(request.status)) return { kind: 'closed', status: request.status };
+
+      const { userId } = request;
+      await tokens.supersedeOpen(userId, now, tx);
+      if (!(await releases.cancel(requestId, operator, now, tx, reason))) return { kind: 'expired' };
+      const payload = { userId, requestId, via: 'CLI', operator };
+      await this.record(tx, userId, 'password.release_cancelled', payload, 'TEAM');
+      return { kind: 'done' };
+    });
+  }
+
   /** Sessão emitida por senha (item 42): quem sabe a senha e entrou desfaz o pedido, na transação de quem emite. */
   public async closeByLogin(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<void> {
     await this.cancel(tx, userId, 'LOGIN', now);

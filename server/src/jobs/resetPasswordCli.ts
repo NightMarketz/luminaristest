@@ -23,7 +23,9 @@ const USAGE = `uso: node dist/jobs/resetPasswordCli.js <comando> (--help mostra 
         --video --cnpj-confere --avisei-telefone [--avisei-telefones-anteriores <quantos>] [--avisei-email]
       --avisei-email só quando o aviso do sistema não saiu e você avisou por outra caixa
   efetivar --pedido <id> --operador <quem roda>
-      imprime um link de 1 hora, só depois das 24 h; até 3 por pedido, e o novo anula o anterior`;
+      imprime um link de 1 hora, só depois das 24 h; até 3 por pedido, e o novo anula o anterior
+  cancelar --pedido <id> --operador <quem roda> --motivo <texto curto>
+      cancela o pedido e anula os links abertos da conta`;
 
 const text = { type: 'string' } as const;
 const flag = { type: 'boolean' } as const;
@@ -40,6 +42,7 @@ const OPTIONS: Record<string, NonNullable<ParseArgsConfig['options']>> = {
     'avisei-telefones-anteriores': text,
   },
   efetivar: { pedido: text, operador: text },
+  cancelar: { pedido: text, operador: text, motivo: text },
 };
 
 const declared = z.literal(true);
@@ -55,6 +58,7 @@ const OpenArgs = z.object({
 });
 
 const ExecuteArgs = z.object({ pedido: z.string().min(1).max(40), operador: ResetTeamTextSchema });
+const CancelArgs = ExecuteArgs.extend({ motivo: ResetTeamTextSchema });
 
 type Values = Record<string, string | boolean | undefined>;
 
@@ -159,6 +163,16 @@ async function efetivar(values: Values, now: Date): Promise<number> {
   }
 }
 
+async function cancelar(values: Values, now: Date): Promise<number> {
+  const args = CancelArgs.safeParse(values);
+  if (!args.success) return usageError(`faltou ou está inválido: ${flagsOf(args.error)}`);
+  const { pedido, operador, motivo } = args.data;
+  const result = await service().cancelByTeam(pedido, operador, motivo, now);
+  if (result.kind !== 'done') return refused(result);
+  console.log('Pedido cancelado e links abertos anulados. A senha da conta segue a mesma.');
+  return 0;
+}
+
 function accountNotFound(): number {
   console.error('erro: conta não encontrada.');
   return 1;
@@ -169,7 +183,7 @@ function usageError(reason: string): number {
   return 2;
 }
 
-const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar };
+const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar, cancelar };
 
 /** Roda o comando e devolve o código de saída. Nunca chama `process.exit` (testável); `now` é o relógio. */
 export async function resetPasswordCli(argv: string[], now: Date = new Date()): Promise<number> {
