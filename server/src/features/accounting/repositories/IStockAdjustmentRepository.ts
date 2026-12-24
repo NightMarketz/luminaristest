@@ -52,7 +52,10 @@ export interface IStockAdjustmentRepository {
   setCoverage(scope: AccountingScope, id: string, coverage: { coveredCents: number; postCents: number }, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines>;
 
   /** Takes the possession of an intent (`APPLYING` or `REVERSING`) nobody holds at `now` and clears its old reason. `false`: held or finished. */
-  claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease): Promise<boolean>;
+  claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease, tx?: Prisma.TransactionClient): Promise<boolean>;
+
+  /** The day of the entry still to be posted (`occurredOn`) or reversed (`reversalDate`). In the transaction that took the possession. */
+  changeDate(scope: AccountingScope, id: string, date: { occurredOn: string } | { reversalDate: string }, tx: Prisma.TransactionClient): Promise<boolean>;
 
   /**
    * `from` → `REVERSING` together with the possession, when nobody holds it at `now`. In the same transaction as the subledger

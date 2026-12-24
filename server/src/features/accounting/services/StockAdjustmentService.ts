@@ -7,12 +7,18 @@
  *              teste: StockAdjustmentService.passos.integration.test.ts › "período fecha entre a transação e o lançamento: APPLYING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, termina"
  *   commit 2 — fecho: CAS APPLYING → APPLIED + entryId, only by the lease holder, with the audit event
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o razão e o fecho: a retomada acha o lançamento que já existe e grava o entryId dele"
- *   reconcile — resume(): reruns the steps left, each idempotent by its own key; `create` with the same key goes through it
+ *   reconcile — resume(): reruns the steps left, each idempotent by its own key; `create` with the same key goes through it. A new
+ *              date is taken together with the lease, and only while the entry does not exist
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o físico e o razão: repetir o pedido com a mesma chave retoma, sem segunda linha física"
+ *              teste: StockAdjustmentService.retomada.integration.test.ts › "lançamento que já existe: data nova é 409 e não muda nada; sem data, ou com a mesma, termina"
  *   fora da tx — the intent, its lines and the subledger movements commit BEFORE, in one transaction of their own; then the
  *              physical rows, one commit per batch, read by `detailKey` before the write; the on-demand accounts are ensured
  *              before `postEntry`, create-if-missing
  *              teste: StockAdjustmentService.passos.integration.test.ts › "critério 12: queda depois da transação e antes do físico deixa a intenção; a retomada termina com uma linha e um lançamento"
+ *   vendas — between the two commits, applying only: the cost of each sale that waited for the value, by `rescan`, in the sale's own
+ *              transactions. Idempotent by the sale: it has its entry and its pending item is resolved, whatever happens to the close
+ *              teste: StockAdjustmentService.retomada.integration.test.ts › "queda antes das vendas ou antes do fecho: tentar de novo custeia cada venda uma vez só"
+ *              teste: StockAdjustmentService.retomada.integration.test.ts › "quem perde a posse entre duas vendas para ali: nem a outra venda, nem o fecho"
  *   estorno — reverse()/abort(): one transaction of their own takes the state to `REVERSING` with the subledger `REVERSAL` of every
  *              line (refused = nothing changes); then the physical counter-rows, `reverseEntry` of the entry found by the source and
  *              the close `REVERSING` → `REVERSED`. Same lease, same resume(); nothing is redone, whatever the interval it stopped in
@@ -59,6 +65,7 @@ import type { AuditService } from './AuditService';
 import type { IInventoryAdjustmentService } from './IInventoryService';
 import type { IPhysicalStockAdjustmentSync } from './PhysicalStockSync';
 import type { PostingService } from './PostingService';
+import type { ReconcilePendingService } from './ReconcilePendingService';
 import type { OriginProduct, SoldProductLine, StockOriginReader } from './StockOriginReader';
 
 /** What the pre-checks read from the origin before the transaction. */
@@ -97,6 +104,7 @@ export class StockAdjustmentService {
     private readonly adjustmentRepo: IStockAdjustmentRepository,
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findAllActive' | 'findProductRefsWithLiveInbound' | 'findSaleProductsWithCogs'>,
     private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved'>,
+    private readonly pendingService: Pick<ReconcilePendingService, 'rescan'>,
     private readonly postingRepo: Pick<IPostingRepository, 'sumLiveBalanceBySource'>,
     private readonly journalEntryRepo: Pick<IJournalEntryRepository, 'findBySource'>,
     private readonly inventoryService: IInventoryAdjustmentService,
@@ -147,19 +155,42 @@ export class StockAdjustmentService {
     return this.undo(scope, id, { from: 'APPLYING', reversalDate: input.reversalDate, reason: null });
   }
 
-  /** Runs the steps an intent (`APPLYING` or `REVERSING`) still has. Finished: returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. */
-  async resume(scope: AccountingScope, id: string): Promise<StockAdjustmentResponse> {
+  /**
+   * Runs the steps an intent (`APPLYING` or `REVERSING`) still has: the "try again" of EV-12, also what the reconcile calls. Finished:
+   * returns it. Held by somebody else: 409 `ADJUSTMENT_BUSY`. `date` moves the entry still to be posted to an open month, together with
+   * the possession: refused, neither happens.
+   */
+  async resume(scope: AccountingScope, id: string, { date }: { date?: string } = {}): Promise<StockAdjustmentResponse> {
     this.assertCanManage(scope);
+    if (date && this.isIntent(await this.get(scope, id))) await this.postingService.assertPeriodOpenFor(scope, date);
     const lease = this.newLease();
-    const won = await this.adjustmentRepo.claimLease(scope, id, lease);
+    const won = await this.adjustmentRepo.runTransaction(async (tx) => {
+      const claimed = await this.adjustmentRepo.claimLease(scope, id, lease, tx);
+      if (claimed && date) await this.changeDate(scope, tx, id, date);
+      return claimed;
+    });
     const adjustment = await this.get(scope, id);
     if (won) return this.runSteps(scope, adjustment, lease.owner);
-    if ((ADJUSTMENT_INTENT_STATUSES as readonly string[]).includes(adjustment.status)) throw new AdjustmentBusyError();
+    if (this.isIntent(adjustment)) throw new AdjustmentBusyError();
     return this.toResponse(adjustment);
   }
 
+  /** Once the entry exists its day is settled: the document and the ledger say the same one. The stock keeps the day it moved. */
+  private async changeDate(scope: AccountingScope, tx: Prisma.TransactionClient, id: string, date: string): Promise<void> {
+    const adjustment = await this.get(scope, id, tx);
+    const reversing = adjustment.status === 'REVERSING';
+    const current = reversing ? adjustment.reversalDate : adjustment.occurredOn;
+    if (current === date) return;
+    const entry = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id, tx);
+    const settled = reversing && entry ? await this.journalEntryRepo.findBySource(scope, 'reversal', entry.id, tx) : entry;
+    if (settled) {
+      throw new ConflictError(`O lançamento já foi feito com a data ${current}, que não muda mais. Tente de novo sem informar outra data.`, 'INVALID_STATE');
+    }
+    await this.adjustmentRepo.changeDate(scope, id, reversing ? { reversalDate: date } : { occurredOn: date }, tx);
+  }
+
   // ---------------------------------------------------------------------------
-  // Steps after the transaction: physical → ledger → close
+  // Steps after the transaction: physical → ledger → sales waiting for the value → close
   // ---------------------------------------------------------------------------
 
   private async runSteps(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<StockAdjustmentResponse> {
@@ -170,6 +201,7 @@ export class StockAdjustmentService {
       await (reversing ? this.physicalReversalStep(scope, adjustment, owner) : this.physicalStep(scope, adjustment, owner));
       blocked = 'LEDGER_BLOCKED';
       const entryId = await (reversing ? this.ledgerReversalStep(scope, adjustment, owner) : this.ledgerStep(scope, adjustment, owner));
+      if (!reversing) await this.salesStep(scope, adjustment, owner);
       await this.close(scope, adjustment, owner, entryId);
     } catch (error) {
       if (error instanceof AdjustmentBusyError) throw error;
@@ -187,6 +219,31 @@ export class StockAdjustmentService {
       if (!isRule) throw error;
     }
     return this.toResponse(await this.get(scope, adjustment.id));
+  }
+
+  /**
+   * Books the cost of the sales that were waiting for these products to have value (EV-14): the reconcile only sees what changed
+   * lately, so an old one would wait forever. `Finalized` is read again right before each sale. A sale that fails keeps its pending
+   * item and holds neither the others nor the close; the lease is renewed before each one, so whoever lost it stops here.
+   */
+  private async salesStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<void> {
+    const adjusted = new Set(adjustment.lines.map((l) => l.productRef));
+    const waits = (lines: SoldProductLine[]) => lines.filter((l) => adjusted.has(l.productRef)).map((l) => l.saleId);
+    const pending = await this.findPendingCogs(scope);
+    const waiting = new Set(waits(await this.origin.finalizedProductLines(scope, pending.map((p) => p.sourceId))));
+    for (const { id: pendingId, sourceId: saleId } of pending.filter((p) => waiting.has(p.sourceId))) {
+      await this.renewLease(scope, adjustment.id, owner);
+      try {
+        const stillWaits = waits(await this.origin.finalizedProductLines(scope, [saleId])).length > 0;
+        if (stillWaits) await this.pendingService.rescan(scope, { unitId: scope.unitId, ids: [pendingId] });
+      } catch (error) {
+        logger.warn('StockAdjustment: a sale waiting for the value was not booked, its pending item stays', {
+          adjustmentId: adjustment.id,
+          saleId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
   }
 
   /** The last commit: the final state and, for an applied adjustment, its audit event (the reversal was audited when it was asked for). */
@@ -417,8 +474,12 @@ export class StockAdjustmentService {
   }
 
   private async readPendingSaleLines(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<SoldProductLine[]> {
-    const pending = (await this.pendingRepo.findUnresolved(scope, undefined, tx)).filter((p) => p.sourceType === INVENTORY_COGS_SOURCE_TYPE);
-    return this.origin.finalizedProductLines(scope, pending.map((p) => p.sourceId), tx);
+    return this.origin.finalizedProductLines(scope, (await this.findPendingCogs(scope, tx)).map((p) => p.sourceId), tx);
+  }
+
+  /** The open "cost not booked" items of the unit's sales; their `sourceId` is the sale. */
+  private async findPendingCogs(scope: AccountingScope, tx?: Prisma.TransactionClient) {
+    return (await this.pendingRepo.findUnresolved(scope, undefined, tx)).filter((p) => p.sourceType === INVENTORY_COGS_SOURCE_TYPE);
   }
 
   // ---------------------------------------------------------------------------
@@ -623,8 +684,12 @@ export class StockAdjustmentService {
     return input.lines.reduce((sum, l) => sum + l.qty * l.unitCostCents, 0);
   }
 
-  private async get(scope: AccountingScope, id: string): Promise<StockAdjustmentWithLines> {
-    const adjustment = await this.adjustmentRepo.findById(scope, id);
+  private isIntent({ status }: { status: string }): boolean {
+    return (ADJUSTMENT_INTENT_STATUSES as readonly string[]).includes(status);
+  }
+
+  private async get(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines> {
+    const adjustment = await this.adjustmentRepo.findById(scope, id, tx);
     if (!adjustment) throw new NotFoundError('Ajuste de estoque não encontrado.');
     return adjustment;
   }

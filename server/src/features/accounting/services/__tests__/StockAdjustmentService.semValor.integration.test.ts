@@ -8,7 +8,6 @@ import { getFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema } from '@test/helpers';
 import { abrirSalao, entreOPreChequeEATransacao, type Salao } from '@test/helpers/stockAdjustment';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
-import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
 
 let s: Salao;
 const app = makeApp();
@@ -39,9 +38,6 @@ it('critério 4: 10 por ajuste manual e 2 vendidas sem custo listam 10; valorar 
   const r = await s.ajustar(s.corpo('VALUATION', [[p, 10, 1_200]]));
   expect(r).toMatchObject({ kind: 'VALUATION', valueCents: 12_000 });
   expect(await s.fisico(p)).toBe(8);
-  expect(await s.valorado(p)).toMatchObject({ qty: 10, cents: 12_000 });
-  // A mesma chamada retomar a venda é o EV-14 (PR-3); aqui o caminho que já existe prova que o valor basta para o custo.
-  await expect(retryOneReconcilePendingItem(s.scope(), { sourceType: 'sale.cogs', sourceId: saleId })).resolves.toMatchObject({ outcome: 'resolved' });
   expect(await s.lancamentos('sale.cogs', saleId)).toHaveLength(1);
   expect(await s.valorado(p)).toMatchObject({ qty: 8, cents: 9_600 });
   expect(await semValor(p)).toBeNull();
@@ -55,7 +51,8 @@ it('critério 5: esgotado (físico 0) com 3 vendidas sem custo aparece com 3 e p
   // Carga inicial não: o vendido já consumiu unidades que ela não veria.
   await expect(s.ajustar(s.corpo('OPENING', [[p, 3, 500]]))).rejects.toMatchObject({ errorCode: 'OPENING_NOT_ALLOWED', details: { products: [{ productRef: p, reason: 'HAS_SALES_WITHOUT_COST' }] } });
   await s.ajustar(s.corpo('VALUATION', [[p, 3, 500]]));
-  expect(await s.valorado(p)).toMatchObject({ qty: 3, cents: 1_500 });
+  // As 3 entram com valor e saem para o custo da venda na mesma chamada (EV-14).
+  expect(await s.valorado(p)).toMatchObject({ qty: 0, cents: 0 });
 });
 
 it('critério 6: venda que já baixou o subrazão e parou no lançamento não conta; VALUATION de 2 é 400 NOTHING_TO_VALUE', async () => {
