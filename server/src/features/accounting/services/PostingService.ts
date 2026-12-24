@@ -1,9 +1,9 @@
-import { AccountingPeriodNotOpenError, AppError, ForbiddenError, MaxCentsExceededError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { AccountingPeriodNotOpenError, AppError, ConflictError, ForbiddenError, MaxCentsExceededError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { Account, SourceDocument } from 'generated/prisma';
 import { fiscalYearOf } from '../models/dates';
-import { CANONICAL_ACCOUNTS, isCodigoDoPlanoPadrao, isContaDoPlanoPadrao } from '../fixtures/ChartOfAccountsFixture';
+import { CANONICAL_ACCOUNTS, ON_DEMAND_ACCOUNTS, isCodigoDoPlanoPadrao, isContaDoPlanoPadrao } from '../fixtures/ChartOfAccountsFixture';
 import type { CanonicalAccount } from '../fixtures/ChartOfAccountsFixture';
 import { CLOSING_SOURCE_TYPE, reversedClosingSourceId } from '../models/closing';
 import { MAX_CENTS, centsFromDb } from '../models/money';
@@ -230,9 +230,37 @@ export class PostingService {
    * installs the canonical chart through this same method (adapter in `lib/factory.ts`).
    */
   public async ensureChartOfAccounts(scope: AccountingScope): Promise<void> {
+    // Só quando alguma conta do plano padrão nasceu (ou voltou) agora: este método roda em todo lançamento, e o referencial
+    // de uma versão aberta depois chega pelo passo 7 do kit (adaptador da factory).
+    if (await this.ensureAccounts(scope, CANONICAL_ACCOUNTS)) await this.canonicalReferential?.ensureCanonicalMappings(scope);
+  }
+
+  /**
+   * Creates the system accounts that live outside the standard chart (`ON_DEMAND_ACCOUNTS`), for the caller about to post to
+   * them. Unlike the standard chart, a live user account on the code is a refusal: the entry would land on it.
+   */
+  public async ensureOnDemandAccounts(scope: AccountingScope): Promise<void> {
+    await this.assertOnDemandAccountsFree(scope);
+    await this.ensureAccounts(scope, ON_DEMAND_ACCOUNTS);
+  }
+
+  /** 409 `SYSTEM_ACCOUNT_CODE_TAKEN` when a live user account holds the code of an on-demand account. Reads only. */
+  public async assertOnDemandAccountsFree(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<void> {
+    for (const { code } of ON_DEMAND_ACCOUNTS) {
+      const existing = await this.accountRepo.findByCode(scope, code, tx);
+      if (!existing || isContaDoPlanoPadrao(existing)) continue;
+      throw new ConflictError(
+        `O código ${code} é reservado ao sistema e está em uso pela conta ${code} (${existing.name}). Apague essa conta, se ela não tiver lançamentos, para continuar.`,
+        'SYSTEM_ACCOUNT_CODE_TAKEN',
+      );
+    }
+  }
+
+  /** Create-if-missing by code, shared by the standard chart and the on-demand accounts. True when some account was missing. */
+  private async ensureAccounts(scope: AccountingScope, accounts: ReadonlyArray<CanonicalAccount>): Promise<boolean> {
     const { userId, unitId } = accountingScopeWhere(scope);
     let criou = false;
-    for (const account of CANONICAL_ACCOUNTS) {
+    for (const account of accounts) {
       const existing = await this.accountRepo.findByCode(scope, account.code);
       if (existing) {
         // Lacuna ad40 (furo 1): conta do usuário viva no código do plano padrão. Fica no lugar (sem caminho de dado:
@@ -278,9 +306,7 @@ export class PostingService {
         });
       }
     }
-    // Só quando alguma conta do plano padrão nasceu (ou voltou) agora: este método roda em todo lançamento, e o referencial
-    // de uma versão aberta depois chega pelo passo 7 do kit (adaptador da factory).
-    if (criou) await this.canonicalReferential?.ensureCanonicalMappings(scope);
+    return criou;
   }
 
   /** Resolve a leaf account by code, asserting it exists and accepts ledger lines. */
