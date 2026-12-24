@@ -28,9 +28,9 @@ interface MailScope {
   ownerUserId: string;
   requestedBy: string;
 }
-interface AccountMail {
+export interface AccountMail {
   sender: 'PLATFORM';
-  purpose: 'PASSWORD_RESET' | 'PASSWORD_CHANGED_NOTICE';
+  purpose: 'PASSWORD_RESET' | 'PASSWORD_CHANGED_NOTICE' | 'PASSWORD_RELEASE_NOTICE';
   idempotencyKey: string;
   to: string[];
   templateKey: string;
@@ -38,7 +38,7 @@ interface AccountMail {
   vars: Record<string, string>;
   attachmentJobIds: string[];
 }
-interface MailBody {
+export interface MailBody {
   subject: string;
   text: string;
   html: string;
@@ -57,7 +57,9 @@ export interface AccountAuditPort {
     tx: Prisma.TransactionClient,
     scope: AccountingScope,
     input: {
-      actorUserId: string;
+      /** `null` com `actorType: 'SYSTEM'`: quem agiu foi a equipe, pelo comando. */
+      actorUserId: string | null;
+      actorType?: 'SYSTEM';
       eventType: string;
       targetType: string;
       targetId: string;
@@ -97,9 +99,22 @@ export function accountSecurityScope(ownerUserId: string, actorUserId: string): 
 
 export const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
 const ownerOf = (account: AccountSecurity) => account.membership?.tenantUserId ?? account.id;
-const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.locale === 'pt' ? 'pt' : 'en');
+export const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.locale === 'pt' ? 'pt' : 'en');
 /** O mesmo formato que a porta de e-mail aceita: endereço fora dele faria o envio estourar. */
-const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse(account.email).success;
+export const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse(account.email).success;
+
+/** Data e hora como vão escritas num e-mail da conta. */
+export function mailDateTime(date: Date, locale: 'pt' | 'en'): string {
+  return new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Sao_Paulo',
+    timeZoneName: 'short',
+  }).format(date);
+}
 
 export class PasswordResetService {
   private readonly now: () => Date;
@@ -172,15 +187,6 @@ export class PasswordResetService {
 
   private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {
     const locale = localeOf(account);
-    const when = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'America/Sao_Paulo',
-      timeZoneName: 'short',
-    });
     return {
       sender: 'PLATFORM',
       purpose: 'PASSWORD_CHANGED_NOTICE',
@@ -188,7 +194,7 @@ export class PasswordResetService {
       to: [account.email],
       templateKey: 'password-changed-notice',
       locale,
-      vars: { changedAt: when.format(changedAt) },
+      vars: { changedAt: mailDateTime(changedAt, locale) },
       attachmentJobIds: [],
     };
   }

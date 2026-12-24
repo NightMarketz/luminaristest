@@ -1,28 +1,76 @@
 /**
- * Pedido de liberação da senha (BE-INCR-RECUPERAR-SENHA, itens 37 e 41 a 43): a vida do pedido para quem está na conta.
- * Abrir, emitir o link e cancelar pela equipe são do comando do PR-7b.
+ * Pedido de liberação da senha (BE-INCR-RECUPERAR-SENHA, itens 37 a 43): a vida do pedido, para quem está na conta e para
+ * a equipe. Não há rota de API para abrir nem emitir: o que é da equipe só o comando `resetPasswordCli` chama. Nenhum
+ * caminho daqui pede, grava ou mostra senha.
  */
 import bcrypt from 'bcryptjs';
 import type { PasswordReleaseRequest, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../types/UserContext';
-import { accountMark } from '../../../lib/authDigest';
+import { accountMark, digest } from '../../../lib/authDigest';
 import { AppError, ConflictError } from '../../../lib/errors';
 import type { IPasswordReleaseRepository } from '../repositories/IPasswordReleaseRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';
-import type { IUserRepository } from '../repositories/IUserRepository';
+import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { RecoveryState } from '../dtos/SecondFactorDto';
-import { accountSecurityScope, type AccountAuditPort } from './PasswordResetService';
+import type { ResetDocumentType, ResetNotices } from '../models/SecondFactor.model';
+import type { RecoveryContactService } from './RecoveryContactService';
+import {
+  accountSecurityScope,
+  hasValidEmail,
+  localeOf,
+  mailDateTime,
+  type AccountAuditPort,
+  type AccountMail,
+  type AccountMailPort,
+  type MailBody,
+} from './PasswordResetService';
+
+/** Da abertura até poder emitir o link, e quanto o pedido vale depois disso. */
+const WAIT_MS = 24 * 3_600_000;
+const TTL_MS = 168 * 3_600_000;
 
 /** Quem fechou o pedido pela conta: vai a `closedBy`, `closeReason` e à trilha. */
 type AccountVia = 'SESSION' | 'LOGIN' | 'RESET';
 
 export interface PasswordReleaseDeps {
   releases: IPasswordReleaseRepository;
-  users: Pick<IUserRepository, 'findAccountSecurity' | 'getPasswordHash' | 'runTransaction'>;
+  users: Pick<
+    IUserRepository,
+    'findAccountSecurity' | 'getPasswordHash' | 'getUserByEmail' | 'getAuthState' | 'runTransaction'
+  >;
+  contacts: Pick<RecoveryContactService, 'read' | 'previousPhones'>;
+  mail: Pick<AccountMailPort, 'reserveTransient' | 'sendNow'> & {
+    findByKey(ownerUserId: string, key: string): Promise<{ messageId: string; status: string; createdAt: Date } | null>;
+  };
+  renderEmail: (templateKey: string, locale: 'pt' | 'en', vars: Record<string, string>) => MailBody;
   tokens: Pick<IPasswordResetTokenRepository, 'supersedeOpen'>;
   audit: AccountAuditPort;
   now?: () => Date;
 }
+
+export type TeamTarget =
+  | { kind: 'not-found' }
+  | { kind: 'member' }
+  | ({ kind: 'owner'; userId: string; email: string } & ResetNotices);
+
+export interface OpenReleaseInput {
+  userId: string;
+  operator: string;
+  verifier: string;
+  documentType: ResetDocumentType;
+  /** Quantos números anteriores a equipe disse que avisou. */
+  notified: number | undefined;
+  /** A equipe avisou por outra caixa: abre mesmo que o aviso do sistema não saia. */
+  emailDeclared: boolean;
+  now: Date;
+}
+
+export type OpenReleaseResult =
+  | { kind: 'not-found' }
+  | { kind: 'already-open'; id: string; availableAt: Date }
+  | ({ kind: 'notices-mismatch' } & ResetNotices)
+  | { kind: 'notice-not-sent' }
+  | { kind: 'opened'; id: string; availableAt: Date };
 
 export class PasswordReleaseService {
   private readonly now: () => Date;
@@ -53,6 +101,76 @@ export class PasswordReleaseService {
       if (!(await this.valid(actor.userId, now, tx)) || !(await this.cancel(tx, actor.userId, 'SESSION', now))) {
         throw new ConflictError('Não há pedido de liberação aberto.', 'PASSWORD_RELEASE_NOT_FOUND');
       }
+    });
+  }
+
+  /** Quem avisar, antes de abrir. Não escreve. */
+  public async teamTarget(email: string, now: Date): Promise<TeamTarget> {
+    const user = await this.deps.users.getUserByEmail(email);
+    if (!user) return { kind: 'not-found' };
+    if ((await this.deps.users.getAuthState(user.id))?.membership) return { kind: 'member' };
+    return { kind: 'owner', userId: user.id, email: user.email, ...(await this.notices(user.id, now)) };
+  }
+
+  /**
+   * Abre o pedido (item 38). A senha segue como está. O aviso ao titular sai ANTES de o pedido existir; o que puder
+   * recusar (pedido já aberto, telefones que não batem) é conferido antes dele e de novo na transação que grava.
+   */
+  public async openByTeam(input: OpenReleaseInput): Promise<OpenReleaseResult> {
+    const { userId, operator, verifier, documentType, emailDeclared, now } = input;
+    const account = await this.deps.users.findAccountSecurity(userId);
+    if (!account) return { kind: 'not-found' };
+    const open = await this.valid(userId, now);
+    if (open) return { kind: 'already-open', id: open.id, availableAt: open.availableAt };
+    const seen = await this.notices(userId, now);
+    if ((input.notified ?? 0) !== seen.previous.length) return { kind: 'notices-mismatch', ...seen };
+
+    // O id vem da conta, da marca e de quantos pedidos ela já teve: enquanto o pedido não for gravado, rodar de novo cai
+    // na mesma chave de aviso e não manda um segundo.
+    const mark = accountMark(account.password, account.email);
+    const made = await this.deps.releases.countByUser(userId);
+    const id = `pwdr_${digest('password-release-id', `${userId}:${made}:${mark}`).slice(0, 24)}`;
+    const availableAt = new Date(now.getTime() + WAIT_MS);
+    const sent = await this.sendNotice(account, id, availableAt, now);
+    if (!sent && !emailDeclared) return { kind: 'notice-not-sent' };
+
+    return this.deps.users.runTransaction(async (tx): Promise<OpenReleaseResult> => {
+      const { releases } = this.deps;
+      await releases.lock({ userId }, tx); // dois `abrir` não leem a vaga livre ao mesmo tempo
+      const current = await this.deps.users.findAccountSecurity(userId, tx);
+      // Senha ou e-mail mudaram entre o aviso e a gravação: o aviso pode ter ido para o endereço antigo.
+      if (!current || accountMark(current.password, current.email) !== mark) return { kind: 'notice-not-sent' };
+      const held = await releases.findOpen(userId, tx);
+      if (held && held.expiresAt > now && held.accountMark === mark) {
+        return { kind: 'already-open', id: held.id, availableAt: held.availableAt };
+      }
+      const notices = await this.notices(userId, now, tx);
+      if ((input.notified ?? 0) !== notices.previous.length) return { kind: 'notices-mismatch', ...notices };
+
+      if (held) await this.closeStale(tx, held, operator, now);
+      const checks = ['video', 'documento_com_foto', 'cnpj_confere'];
+      if (sent) checks.push('aviso_email');
+      if (emailDeclared) checks.push('aviso_email_equipe');
+      checks.push('aviso_telefone');
+      if (notices.previous.length) checks.push('aviso_telefones_anteriores');
+      const created = await releases.create(
+        {
+          id,
+          userId,
+          requestedBy: operator,
+          verifiedBy: verifier,
+          documentType,
+          checks: checks.join(','),
+          accountMark: mark,
+          createdAt: now,
+          availableAt,
+          expiresAt: new Date(availableAt.getTime() + TTL_MS),
+        },
+        tx,
+      );
+      const payload = { userId, requestId: id, operator, verifier, documentType, checks: created.checks };
+      await this.record(tx, userId, 'password.release_requested', payload, 'TEAM');
+      return { kind: 'opened', id, availableAt };
     });
   }
 
@@ -87,14 +205,74 @@ export class PasswordReleaseService {
     return true;
   }
 
+  /** Tira da vaga o pedido que já não vale: vencido (`EXPIRED`) ou com a marca da conta trocada (`ACCOUNT_CHANGED`). */
+  private async closeStale(
+    tx: Prisma.TransactionClient,
+    held: PasswordReleaseRequest,
+    operator: string,
+    now: Date,
+  ): Promise<void> {
+    const { id: requestId, userId } = held;
+    if (await this.deps.releases.expire(requestId, operator, now, tx)) {
+      await this.record(tx, userId, 'password.release_expired', { userId, requestId }, 'TEAM');
+    } else if (await this.deps.releases.cancel(requestId, 'ACCOUNT_CHANGED', now, tx)) {
+      const payload = { userId, requestId, via: 'ACCOUNT_CHANGED', operator };
+      await this.record(tx, userId, 'password.release_cancelled', payload, 'TEAM');
+    }
+  }
+
+  private async notices(userId: string, now: Date, tx?: Prisma.TransactionClient): Promise<ResetNotices> {
+    const contact = await this.deps.contacts.read(userId, tx);
+    return { phone: contact?.phone ?? null, previous: await this.deps.contacts.previousPhones(userId, now, tx) };
+  }
+
+  /**
+   * Devolve se o titular foi avisado. Aviso enviado há menos que a espera vale; o que falhou, ficou sem resposta ou é
+   * antigo (a data que ele anuncia já passou) abre uma tentativa com chave própria; o que ainda está na vez de sair é
+   * assumido por `sendNow`, que só um processo ganha.
+   */
+  private async sendNotice(account: AccountSecurity, requestId: string, availableAt: Date, now: Date): Promise<boolean> {
+    if (!hasValidEmail(account)) return false;
+    const { mail, renderEmail, users } = this.deps;
+    const base = `pwd-release:${requestId}:aberto`;
+    let attempt = 1;
+    let key = base;
+    let prior = await mail.findByKey(account.id, key);
+    while (prior && prior.status !== 'QUEUED') {
+      if (prior.status === 'SENDING') return false;
+      if (prior.status === 'SENT' && now.getTime() - prior.createdAt.getTime() < WAIT_MS) return true;
+      key = `${base}:${(attempt += 1)}`;
+      prior = await mail.findByKey(account.id, key);
+    }
+
+    const locale = localeOf(account);
+    const notice: AccountMail = {
+      sender: 'PLATFORM',
+      purpose: 'PASSWORD_RELEASE_NOTICE',
+      idempotencyKey: key,
+      to: [account.email],
+      templateKey: 'password-release-notice',
+      locale,
+      vars: { availableAt: mailDateTime(availableAt, locale) },
+      attachmentJobIds: [],
+    };
+    const scope = { ownerUserId: account.id, requestedBy: 'CLI' };
+    const { messageId } = await users.runTransaction((tx) => mail.reserveTransient(scope, notice, tx));
+    const body = renderEmail(notice.templateKey, locale, notice.vars);
+    const result = (await mail.sendNow(messageId, body)) as { status: string };
+    return result.status === 'SENT';
+  }
+
+  /** `by`: quem agiu foi a própria conta ou, pelo comando, a equipe (sem usuário do sistema a apontar). */
   private record(
     tx: Prisma.TransactionClient,
     userId: string,
     eventType: string,
     payload: Record<string, string>,
+    by: 'ACCOUNT' | 'TEAM' = 'ACCOUNT',
   ): Promise<void> {
     return this.deps.audit.append(tx, accountSecurityScope(userId, userId), {
-      actorUserId: userId,
+      ...(by === 'TEAM' ? { actorUserId: null, actorType: 'SYSTEM' as const } : { actorUserId: userId }),
       eventType,
       targetType: 'User',
       targetId: userId,
