@@ -10,6 +10,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { canonicalizeAuditPayload } from '@/features/platform/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 
 const app = makeApp();
 const URL = '/api/accounting/tax-optimization/servicos/avaliar';
@@ -66,7 +67,7 @@ describe('EFICIENCIA-FISCAL PR-5 — avaliação dos serviços (itens 27, 30, 31
 
     const ev = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'tax.suggestion.proposed' } });
     expect(ev).toHaveLength(1);
-    expect(() => canonicalizeAuditPayload('tax.suggestion.proposed', JSON.parse(ev[0].payload))).not.toThrow();
+    expect(() => canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'tax.suggestion.proposed', JSON.parse(ev[0].payload))).not.toThrow();
   });
 
   it('itens 30 e 32: 16 % com esteticista ⇒ WARN; estético com NBS de saúde ⇒ NBS_SAUDE_2027 com a economia pela CBS de 10,4%', async () => {

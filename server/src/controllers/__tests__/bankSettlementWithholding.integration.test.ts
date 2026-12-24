@@ -7,7 +7,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { PAYLOAD_ALLOWLIST } from '@/features/platform/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { ReconciliationService } from '@/features/accounting/services/ReconciliationService';
 import { ValidationError } from '@/lib/errors';
 
@@ -149,7 +149,7 @@ describe('RETENCOES-FONTE item 26 — retenção sofrida na baixa pela concilia�
     const ev = await prisma.auditEvent.findFirstOrThrow({ where: { scopeUserId: dono.id, eventType: 'bank_settlement.confirmed' }, orderBy: { seq: 'desc' } });
     const payload = JSON.parse(ev.payload) as Record<string, string>;
     expect(payload.withheldCents).toBe('6150');
-    expect(Object.keys(payload).every((k) => PAYLOAD_ALLOWLIST['bank_settlement.confirmed'].includes(k))).toBe(true);
+    expect(Object.keys(payload).every((k) => AUDIT_EVENT_CATALOG['bank_settlement.confirmed'].keys.includes(k))).toBe(true);
   }, PRAZO_LONGO);
 
   it('soma que não é a falta da linha ⇒ 400 withholding_mismatch sem efeito; sem retenção, a mesma linha é baixa parcial', async () => {

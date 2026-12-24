@@ -36,7 +36,7 @@ export interface IBindingValidationService {
  *
  * Os 3 eventTypes emitidos por `BindingCompileService.compile()` (`binding.compiled`,
  * `binding.activated`, `binding.validation_failed`) entram na allowlist de
- * `features/platform/domain/audit/auditCanonical.ts` NA MESMA mudança (item 15 do BRIEF) — disciplina
+ * `domain/audit/accountingBindingAuditEvents.ts` NA MESMA mudança (item 15 do BRIEF) — disciplina
  * de PII: só ids/versão/sectorKey/status, nunca nome/label.
  */
 export interface IBindingAuditPort {
@@ -246,8 +246,8 @@ export class BindingCompileService {
       );
 
       // Audit (item 15 do BRIEF): SEMPRE registra a compilação, NA MESMA tx que a escreveu — ids/
-      // versão/sectorKey/status apenas (disciplina de PII, nunca nome/label — ver PAYLOAD_ALLOWLIST
-      // de `auditCanonical.ts`).
+      // versão/sectorKey/status apenas (disciplina de PII, nunca nome/label — ver
+      // `accountingBindingAuditEvents.ts`).
       await this.auditPort.append(tx, scope, {
         eventType: 'binding.compiled',
         targetId: created.id,

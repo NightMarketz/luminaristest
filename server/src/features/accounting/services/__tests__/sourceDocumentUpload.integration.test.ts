@@ -12,6 +12,7 @@ import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import * as storage from '@/lib/attachmentStorage';
 import { AuditService } from '@/features/accounting/services/AuditService';
 import { canonicalizeAuditPayload } from '@/features/platform/domain/audit/auditCanonical';
+import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 
 const app = makeApp();
 let user: { id: string; username: string };
@@ -56,7 +57,7 @@ describe('POST /api/accounting/source-documents', () => {
     const payload = { sourceDocumentId: v.id, attachmentId: v.attachment.id, sourceType: 'tax.simples.das', mimeType: 'application/pdf', sizeBytes: String(PDF.length), sha256: sha };
     expect(JSON.parse(ev.payload)).toEqual(payload);
     // A allowlist não deixa passar o nome do arquivo nem a referência humana (texto livre).
-    expect(JSON.parse(canonicalizeAuditPayload('source_document.uploaded', { ...payload, fileName: 'x.pdf', externalRef: 'y' }))).toEqual(payload);
+    expect(JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'source_document.uploaded', { ...payload, fileName: 'x.pdf', externalRef: 'y' }))).toEqual(payload);
   });
 
   it('download do anexo pelo GET /attachments/:id devolve os mesmos bytes', async () => {

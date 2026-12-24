@@ -24,6 +24,7 @@
  * `SubledgerFilters.integration.test.ts`, que é o precedente da casa para exercitar repo real.
  */
 import prisma from '@/lib/prisma';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers/db';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { AuditService } from '@/features/accounting/services/AuditService';
@@ -69,6 +70,7 @@ function buildRealService(): PostingService {
       new PostingAuditUnitOfWork(postingRepo),
       new AccountingAuditReadGuard(new AccountingPolicy()),
       new CounterpartyNamesReader(new CounterpartyRepository()),
+      AUDIT_EVENT_CATALOG,
     ),
     new SourceProvenanceRepository(),
     new DimensionRepository(),

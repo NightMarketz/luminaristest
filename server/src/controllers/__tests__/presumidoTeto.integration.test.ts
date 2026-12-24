@@ -10,10 +10,9 @@ import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { TaxAssessmentRepository } from '@/features/accounting/repositories/TaxAssessmentRepository';
-import { PAYLOAD_ALLOWLIST } from '@/features/platform/domain/audit/auditCanonical';
 import { LEDGER_STATUSES } from '@/features/accounting/models/ledgerStatus';
 import { CLOSING_SOURCE_TYPE } from '@/features/accounting/models/closing';
-import { getFactory } from '@/lib/factory';
+import { AUDIT_EVENT_CATALOG, getFactory } from '@/lib/factory';
 import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
 
 const app = makeApp();
@@ -161,7 +160,7 @@ describe('PRESUMIDO-TETO-78MI — teto do Lucro Presumido (Lei 9.718/1998 arts. 
     expect(ok.body.data.receitaTotalAnoAnteriorCents).toBe(String(TETO + 1));
     const ev = (await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'company_fiscal_profile.updated' }, orderBy: { seq: 'asc' } })).map((e) => JSON.parse(e.payload));
     expect(ev.at(-1)).toMatchObject({ receitaTotalAnoAnteriorCents: String(TETO + 1) });
-    expect(Object.keys(ev.at(-1)!).every((k) => PAYLOAD_ALLOWLIST['company_fiscal_profile.updated'].includes(k))).toBe(true);
+    expect(Object.keys(ev.at(-1)!).every((k) => AUDIT_EVENT_CATALOG['company_fiscal_profile.updated'].keys.includes(k))).toBe(true);
 
     const simples = await put(dono, 2025, { regime: 'SIMPLES', receitaTotalAnoAnteriorCents: 1 });
     expect(simples.status).toBe(400);

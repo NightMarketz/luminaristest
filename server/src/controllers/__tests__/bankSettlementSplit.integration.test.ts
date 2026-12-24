@@ -9,7 +9,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { PAYLOAD_ALLOWLIST } from '@/features/platform/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { ReconciliationService } from '@/features/accounting/services/ReconciliationService';
 import { ValidationError } from '@/lib/errors';
 
@@ -119,7 +119,7 @@ describe('IBS-CBS-2027 PR-4 — split payment no F7', () => {
     const ev = await prisma.auditEvent.findFirstOrThrow({ where: { scopeUserId: dono.id, eventType: 'bank_settlement.confirmed' } });
     const payload = JSON.parse(ev.payload) as Record<string, string>;
     expect(payload).toMatchObject({ splitIbsCents: '100', splitCbsCents: '900', splitCompetencia: '2027-01', splitIbsReceiptId: splits[0].id, splitCbsReceiptId: splits[1].id });
-    expect(Object.keys(payload).every((k) => PAYLOAD_ALLOWLIST['bank_settlement.confirmed'].includes(k))).toBe(true);
+    expect(Object.keys(payload).every((k) => AUDIT_EVENT_CATALOG['bank_settlement.confirmed'].keys.includes(k))).toBe(true);
   });
 
   it('item 20: a apuração da competência mostra SPLIT_EXTINCAO_n por tributo; saldo segue débitos − créditos', async () => {

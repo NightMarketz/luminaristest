@@ -48,7 +48,7 @@ export const RESOLUTION_TARGET_AUDIT_TYPE: Record<ResolutionTarget, string> = {
 /** `sourceType` do lançamento de acerto (item 5) — chave de idempotência com `sourceId = findingId`. */
 export const REVIEW_ADJUSTMENT_SOURCE_TYPE = 'review_adjustment';
 
-/** Audit event keys — os seis estão na allowlist de `auditCanonical.ts` (item 12). */
+/** Audit event keys — os seis estão no catálogo `accountingAuditEvents.ts` (item 12). */
 export const REVIEW_OPENED = 'review.opened';
 export const REVIEW_FINDING_ADDED = 'review.finding_added';
 export const REVIEW_FINDING_RESOLVED = 'review.finding_resolved';

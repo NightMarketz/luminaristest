@@ -14,7 +14,7 @@ import { SpedEcfRealGenerationService, SPED_ECF_REAL_JOB_KIND } from '../SpedEcf
 import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
 import { ForbiddenError, ValidationError } from '../../../../lib/errors';
 import { logger } from '../../../../lib/logger';
-import { PAYLOAD_ALLOWLIST } from '../../../platform/domain/audit/auditCanonical';
+import { ACCOUNTING_BR_AUDIT_EVENTS } from '../../paises/br/domain/audit/accountingBrAuditEvents';
 import type { SpedEcfRealRequestDto } from '../../dtos/SpedEcfRealDto';
 import type { AccountingDataExchangeJob, LalurParteBAccount } from 'generated/prisma';
 import type { LalurClosingWithBalances, LalurEntryWithRelations, LalurMovementWithRelations } from '../../paises/br/repositories/ILalurRepository';
@@ -306,7 +306,7 @@ describe('SpedEcfRealGenerationService.generate', () => {
     const { service, append } = buildService();
     await service.generate(scope, makeDto());
     const input = (append.mock.calls[0] as unknown as [unknown, unknown, { payload: Record<string, unknown> }])[2];
-    const allowed = PAYLOAD_ALLOWLIST['sped.ecf_generated'];
+    const allowed = ACCOUNTING_BR_AUDIT_EVENTS['sped.ecf_generated'].keys;
     expect(Object.keys(input.payload).sort()).toEqual([...allowed].sort());
     expect(input.payload.kind).toBe('EXPORT_SPED_ECF_REAL');
     expect(input.payload.lalurEntries).toBe('4');
