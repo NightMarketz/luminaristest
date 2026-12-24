@@ -323,6 +323,12 @@ test('gitflow: develop, feature/* e release/* são bases; branch longa não sofr
   }
 });
 
+test('gitflow: ok do dono só na main', () => {
+  assert.equal(merges(roda({ abertos: [pr(93)], comentarios: { 93: [] } }).chamadas).length, 0);
+  const naDevelop = pr(94, { baseRefName: 'develop' });
+  assert.equal(merges(roda({ abertos: [naDevelop], comentarios: { 94: [] } }).chamadas).length, 1);
+});
+
 test('16: integration/* exige os 5 checks presentes e verdes (lá CLEAN não prova nada)', () => {
   const naInt = pr(79, { baseRefName: 'integration/x' });
   assert.equal(roda({ abertos: [naInt] }).ultimo.acao, 'mergeou');

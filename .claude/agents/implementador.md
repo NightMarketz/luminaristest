@@ -1,6 +1,6 @@
 ---
 name: implementador
-description: "Implementa uma entrega de BRIEF ratificado, em PR que sai da main e volta para ela, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro ou pela rotina Correção de PR. Substitui o agente executor, aposentado em 10/11."
+description: "Implementa uma entrega de BRIEF ratificado, em PR que segue o Gitflow do CLAUDE.md, ou corrige um PR com FAIL da revisão, check vermelho ou conflito. Trabalha pelas skills sessao-feature, sessao-instrumentacao e sessao-correcao. A prova é o CI do PR. Não mergeia. Despachado pelo maestro ou pela rotina Correção de PR. Substitui o agente executor, aposentado em 10/11."
 model: sonnet
 ---
 

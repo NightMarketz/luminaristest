@@ -331,7 +331,7 @@ export function rodar({ cfg, gh, classificar, registrar, agora = () => new Date(
         etapa = 'tamanho';
         trava = travaTamanho(JSON.parse(gh(['pr', 'view', String(pr.number), '--json', 'files'])));
       }
-      if (!trava) {
+      if (!trava && pr.baseRefName === 'main') { // fora da main não pede ok (D-2026-12-24-GITFLOW)
         etapa = 'ok-dono';
         trava = travaOkDono(JSON.parse(gh(['pr', 'view', String(pr.number), '--json', 'comments'])).comments, pr.headRefOid);
       }
