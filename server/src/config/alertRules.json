@@ -304,7 +304,7 @@
       "metricName": null,
       "severity": "high",
       "emitters": ["server/src/jobs/subledgerRedrive.job.ts"],
-      "trigger": "Pendência transitória do subrazão aberta há mais que SUBLEDGER_REDRIVE_ALERT_AGE_MS (1 h): um alerta por motivo com os sourceIds, e o mesmo item só volta a alertar 24 h depois (alertedAt).",
+      "trigger": "Pendência transitória da bandeja (subrazão, venda, CRM ou pacote) aberta há mais que SUBLEDGER_REDRIVE_ALERT_AGE_MS (1 h): um alerta por motivo com os sourceIds, e o mesmo item só volta a alertar 24 h depois (alertedAt).",
       "expectedAction": "Ler o motivo da pendência na bandeja (reasonDetail). Período fechado: reabrir ou decidir com o contador; o job retoma sozinho. Erro isolado: corrigir a causa e, com pressa, usar o rescan manual.",
       "autoHealEligible": false
     },
