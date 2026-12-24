@@ -251,6 +251,8 @@ describe('cadastro (item 32)', () => {
       password: 'Passw0rd!',
       recoveryPhone: PHONE,
     });
+    // a tela mostra a recusa; o aviso global repetiria o nome do campo (`recoveryPhone: …`) por cima do botão
+    expect(api.post.mock.calls[0][2]).toEqual({ silent: true });
     expect(nav.push.mock.calls).toEqual([['/users/login?created=true']]);
     expect(screen.getByText('recoveryPhone.hint')).toBeTruthy();
   });
