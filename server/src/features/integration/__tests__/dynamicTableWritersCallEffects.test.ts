@@ -23,6 +23,8 @@ const EXEMPT: Record<string, string> = {
   // Escala (BE-INCR-ESCALA-BASE itens 12/22): só o script de rollout os chama, e ele chama o efeito por dono no fim.
   'features/scheduling/services/SchedulingRolloutService.ts': 'orquestrado por scripts/scheduling-rollout.ts',
   'features/scheduling/services/WorkScheduleMigrationService.ts': 'orquestrado por scripts/scheduling-rollout.ts',
+  // E-mail do cliente opcional (IP-21): quem chama o efeito por conta alterada é o script.
+  'features/integration/services/CustomersEmailRolloutService.ts': 'orquestrado por scripts/customers-email-rollout.ts',
 };
 
 function walk(dir: string, out: string[] = []): string[] {
