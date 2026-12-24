@@ -57,6 +57,35 @@ export const EXPORT_KINDS = [
 export const CADASTRO_IMPORT_KINDS = ['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES'] as const;
 export type CadastroImportKind = (typeof CADASTRO_IMPORT_KINDS)[number];
 
+export const CADASTRO_JOB_STATUSES = ['VALIDATED', 'COMMITTING', 'COMMITTED', 'PARTIAL', 'FAILED', 'UNDONE'] as const;
+export type CadastroJobStatus = (typeof CADASTRO_JOB_STATUSES)[number];
+
+/** `KEPT` = o desfazer manteve o registro (editado depois ou em uso). */
+export const CADASTRO_ROW_STATUSES = ['VALID', 'INVALID', 'COMMITTED', 'FAILED', 'SKIPPED', 'UNDONE', 'KEPT'] as const;
+export type CadastroRowStatus = (typeof CADASTRO_ROW_STATUSES)[number];
+
+export const CADASTRO_ROW_ACTIONS = ['CREATE', 'UPDATE', 'SKIP'] as const;
+export type CadastroRowAction = (typeof CADASTRO_ROW_ACTIONS)[number];
+
+/** Contagem de linhas de um job de cadastro por estado e ação. */
+export interface CadastroRowCount {
+  jobId: string;
+  status: string;
+  action: string | null;
+  count: number;
+}
+
+/**
+ * Troca condicional (compara e troca) do estado de um job de cadastro. Vence quem encontra o job num estado de `from`, ou
+ * já em `to` parado desde antes de `staleBefore` (lote que caiu no meio).
+ */
+export interface CadastroJobTransition {
+  from: readonly CadastroJobStatus[];
+  to: CadastroJobStatus;
+  staleBefore?: Date;
+  data?: Pick<UpdateJobInput, 'committedRows' | 'committedById' | 'committedAt'>;
+}
+
 /** `sourceType` of the entry an opening balance import posts; the stock adjustment reads it to avoid posting twice (EV-9). */
 export const OPENING_BALANCE_IMPORT_SOURCE_TYPE = 'ACCOUNTING_OPENING_BALANCE_IMPORT';
 
@@ -77,7 +106,8 @@ export type DataExchangeStatus =
   | 'COMMITTED'
   | 'PARTIAL'
   | 'FAILED'
-  | 'EXPORTED';
+  | 'EXPORTED'
+  | 'UNDONE'; // só jobs de cadastro
 
 export type { SpreadsheetFormat };
 
@@ -95,7 +125,7 @@ export interface CreateJobInput {
   userId: string;
   unitId: string;
   direction: DataExchangeDirection;
-  kind: DataExchangeKind;
+  kind: DataExchangeKind | CadastroImportKind;
   status: DataExchangeStatus;
   requestedById: string;
   /** Período coberto pelo artefato SPED (date-only, UTC 00:00). Só os exports SPED preenchem. */
@@ -179,6 +209,8 @@ export interface ValidatedRow {
 
 /** Row create shape for the repository (tenancy + jobId added at persist time). */
 export interface CreateRowInput extends ValidatedRow {
+  action?: CadastroRowAction | null;
+  externalCode?: string | null;
   userId: string;
   unitId: string;
   jobId: string;
@@ -186,7 +218,12 @@ export interface CreateRowInput extends ValidatedRow {
 
 /** Partial mutation of a row at commit time (outcome + created target). */
 export interface UpdateRowInput {
-  status?: RowStatus;
+  status?: RowStatus | CadastroRowStatus;
+  field?: string | null;
+  action?: CadastroRowAction | null;
+  relatedWrites?: string | null;
+  writtenVersion?: number | null;
+  previousVersion?: number | null;
   errorCode?: string | null;
   errorMessage?: string | null;
   targetType?: string | null;
