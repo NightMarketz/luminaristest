@@ -75,6 +75,16 @@ function detectDelimiter(text: string): string {
   return Object.keys(counts).reduce((best, d) => (counts[d] > counts[best] ? d : best), ';');
 }
 
+/** Grade acima do teto é erro do cliente (400), em XLSX e em CSV, nos dois leitores. */
+function assertCellCap(cells: number): void {
+  if (cells > MAX_IMPORT_CELLS) {
+    const limit = MAX_IMPORT_CELLS.toLocaleString('pt-BR');
+    throw new ValidationError(
+      `A planilha é grande demais: passa de ${limit} de células. Divida o arquivo em partes menores.`,
+    );
+  }
+}
+
 /** RFC-4180-core CSV parse into a matrix of raw string cells (quotes/escapes/newlines handled). */
 function parseCsvMatrix(text: string): string[][] {
   const rows: string[][] = [];
@@ -82,6 +92,7 @@ function parseCsvMatrix(text: string): string[][] {
   let field = '';
   let inQuotes = false;
   const delimiter = detectDelimiter(text);
+  let cells = 0;
 
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -96,8 +107,10 @@ function parseCsvMatrix(text: string): string[][] {
       inQuotes = true;
     } else if (c === delimiter) {
       row.push(field); field = '';
+      assertCellCap(++cells);
     } else if (c === '\n') {
       row.push(field); field = '';
+      assertCellCap(++cells);
       rows.push(row); row = [];
     } else if (c === '\r') {
       // ignore; the paired \n ends the record
@@ -110,6 +123,8 @@ function parseCsvMatrix(text: string): string[][] {
     row.push(field);
     rows.push(row);
   }
+  // Os leitores alinham toda linha à largura do cabeçalho: o teto vale para essa grade também.
+  assertCellCap(rows.length * (rows[0]?.length ?? 0));
   return rows;
 }
 
@@ -180,11 +195,7 @@ async function xlsxMatrix<T>(
     // atalho: this caps AFTER exceljs decompresses into its row model — the true
     // decompression cap needs a streaming reader (exceljs WorkbookReader) or an unzip
     // size check; deferred until a real bomb is observed. Upload is already ≤10 MB.
-    if (ws.rowCount * ws.columnCount > MAX_IMPORT_CELLS) {
-      throw new Error(
-        `Spreadsheet too large: ${ws.rowCount}×${ws.columnCount} cells exceeds the ${MAX_IMPORT_CELLS} limit.`,
-      );
-    }
+    assertCellCap(ws.rowCount * ws.columnCount);
     ws.eachRow({ includeEmpty: false }, (excelRow, rowNumber) => {
       const cells: T[] = [];
       // row.values is 1-indexed with a leading undefined; walk columns explicitly.
