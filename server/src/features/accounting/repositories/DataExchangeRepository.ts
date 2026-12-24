@@ -402,7 +402,8 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   }
 
   /**
-   * `externalCode → targetId` de várias chaves de uma vez, só de linha `COMMITTED` do mesmo dono e tipo (todas as unidades).
+   * `externalCode → targetId` de várias chaves de uma vez, do mesmo dono e tipo (todas as unidades). Vale a linha `COMMITTED` e a
+   * `KEPT`: o desfazer manteve o registro, então o código ainda é dele.
    * Os ids de cada código vêm do mais novo para o mais velho: quem chama usa o primeiro que ainda existe.
    */
   public async findExternalCodeTargets(
@@ -418,7 +419,12 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     for (let i = 0; i < unicos.length; i += CODES_PER_QUERY) {
       rows.push(
         ...(await (tx ?? prisma).accountingDataExchangeRow.findMany({
-          where: { userId: ownerUserId, externalCode: { in: unicos.slice(i, i + CODES_PER_QUERY) }, status: 'COMMITTED', job: { kind } },
+          where: {
+            userId: ownerUserId,
+            externalCode: { in: unicos.slice(i, i + CODES_PER_QUERY) },
+            status: { in: ['COMMITTED', 'KEPT'] },
+            job: { kind },
+          },
           select: { externalCode: true, targetId: true },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         })),

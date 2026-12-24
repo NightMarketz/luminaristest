@@ -153,6 +153,22 @@ describe('desfazer criação', () => {
     expect((await undo(auth, first)).body.data).toMatchObject({ undoneRows: 0, keptRows: 1 });
     expect((await liveData(owner.id, 'services'))[0].data.price).toBe(12);
   });
+
+  it('reenviar o arquivo depois de desfazer: o serviço mantido é achado pelo código, não duplicado', async () => {
+    const { owner, user, auth } = await setupOwner();
+    const file = csv('codigo;nome;categoria;preco;duracao_min', 'S1;Corte;Cabelo;10,00;30', 'S2;Escova;Cabelo;20,00;30');
+    const first = await imported(auth, SERVICES, file);
+    const [kept] = await liveData(owner.id, 'services');
+    await dt().updateTableData(user, kept.id, { data: { price: 15 } } as never);
+    expect((await undo(auth, first)).body.data).toMatchObject({ undoneRows: 1, keptRows: 1 });
+
+    const again = await upload(auth, SERVICES, file);
+    expect(again.body.data.job).toMatchObject({ validRows: 2, toCreate: 1, toUpdate: 1 });
+    await commit(auth, again.body.data.job.id);
+    const services = await liveData(owner.id, 'services');
+    expect(services.map((s) => s.data.name).sort()).toEqual(['Corte', 'Escova']);
+    expect(services.find((s) => s.data.name === 'Corte')!.id).toBe(kept.id);
+  });
 });
 
 describe('estados, queda e lotes', () => {
