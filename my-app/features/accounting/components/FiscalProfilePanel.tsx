@@ -304,7 +304,7 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               </label>
               {form.issRetidoTomadorPj && (
                 <p role="status" className="text-xs text-amber-300">
-                  {t('fiscalProfile.issRetidoWarn', 'Atenção: a emissão recusa hoje — falta o endereço do tomador (F-DFE-14).')}
+                  {t('fiscalProfile.issRetidoWarn', 'Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.')}
                 </p>
               )}
             </fieldset>

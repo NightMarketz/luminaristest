@@ -211,11 +211,11 @@ describe('FiscalProfilePanel', () => {
     });
   });
 
-  it('ISS retido pelo tomador PJ marcado → aviso de que a emissão recusa hoje', async () => {
+  it('ISS retido pelo tomador PJ marcado → aviso para ainda não ligar', async () => {
     await ready();
-    expect(screen.queryByText(/a emissão recusa hoje/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ainda não ligue: a nota para cliente com CNPJ/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('ISS retido pelo tomador pessoa jurídica'));
-    expect(screen.getByText(/a emissão recusa hoje/)).toBeInTheDocument();
+    expect(screen.getByText(/Ainda não ligue: a nota para cliente com CNPJ/)).toBeInTheDocument();
   });
 
   it('troca de unidade com resposta atrasada: a unidade antiga NÃO preenche o formulário nem vai no PUT da nova (review A1)', async () => {
