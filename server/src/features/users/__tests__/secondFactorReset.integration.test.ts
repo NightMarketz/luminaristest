@@ -52,7 +52,7 @@ async function account(role: Role = Role.USER, bossId?: string) {
   return { ...user, jar: sessionCookie(res) };
 }
 
-async function enable(user: { jar: string }, phone: string | undefined = '11988887777') {
+async function enable(user: { jar: string }, phone: string | null = '11988887777') {
   const setup = await post(user.jar, `${BASE}/setup`, { currentPassword: PASSWORD, ...(phone ? { phone } : {}) });
   const data = SecondFactorSetupResponseSchema.parse(setup.body.data);
   const words = data.confirmPositions.map((position) => ({ position, word: data.recoveryPhrase[position - 1] }));
@@ -67,7 +67,7 @@ const on = (userId: string) => prisma.userSecondFactor.count({ where: { userId, 
 async function cast() {
   const boss = await account();
   const member = await account(Role.USER, boss.id);
-  await enable(member, undefined);
+  await enable(member, null);
   const admin = await account(Role.ADMIN);
   return { boss, member, admin };
 }
