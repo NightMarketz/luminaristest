@@ -29,24 +29,25 @@ export function useStockAdjustments(unitId: string, onChanged: () => void) {
   const [loaded, setLoaded] = useState<Loaded>(() => blank('loading'));
   const begin = useLatestRequest();
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const isCurrent = begin();
-    setLoaded((prev) => (prev.status === 'ready' ? prev : blank('loading')));
-    try {
-      const [view, capabilities] = await Promise.all([
-        inventoryValuedService.listAdjustments(unitId, page, ADJUSTMENTS_PER_PAGE),
-        inventoryValuedService.capabilities(),
-      ]);
+    return Promise.all([
+      inventoryValuedService.listAdjustments(unitId, page, ADJUSTMENTS_PER_PAGE),
+      inventoryValuedService.capabilities(),
+    ]).then(([view, capabilities]) => {
       if (!isCurrent()) return;
       setLoaded({ status: 'ready', items: view.items, total: view.total, canWrite: capabilities.includes('accounting.post') });
-    } catch (err) {
+    }, (err: unknown) => {
       if (!isCurrent()) return;
       setLoaded(blank((err as { status?: number }).status === 403 ? 'forbidden' : 'error'));
-    }
+    });
   }, [unitId, page, begin]);
 
   useEffect(() => { void load(); }, [load]);
-  const reload = useLatestCallback(load);
+  const reload = useLatestCallback(() => {
+    setLoaded((prev) => (prev.status === 'ready' ? prev : blank('loading')));
+    return load();
+  });
 
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
