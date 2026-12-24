@@ -147,6 +147,15 @@ const waitText = ({ period, by }: NonNullable<AutoConfirmFacts['waitsFor']>): st
 export const hasMovement = (preview: OccurrencePreview | null): boolean =>
   preview === null || Object.values(preview.taxes).some((t) => [t.baseCents, t.dueCents, t.payableCents].some((cents) => cents !== null && BigInt(cents) !== 0n));
 
+/**
+ * Item 17b — a rotina pode provisionar pela prévia? O alcance é o da confirmação automática, e o que trava uma trava a outra (dono,
+ * 23/12/2026); o passo da pessoa não trava, é por ele que a estimada espera.
+ */
+export function canProvisionEstimate(f: Pick<AutoConfirmFacts, 'enabledSince' | 'cutoffDay' | 'today' | 'prerequisites' | 'blockingNotices'>): boolean {
+  const reachable = !autoConfirmReach({ ...f, confirmedByPersonOn: null, confirmedByRoutine: false });
+  return reachable && f.prerequisites.length === 0 && f.blockingNotices.length === 0 && f.today >= f.cutoffDay;
+}
+
 export const isFinal = (state: OccurrenceState): boolean => state === 'COMPLETED' || state === 'WAIVED';
 
 /** Situação do prazo, derivada na leitura e nunca gravada; `null` em estado final. */

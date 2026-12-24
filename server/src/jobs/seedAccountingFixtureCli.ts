@@ -42,6 +42,7 @@ import { MAX_CENTS } from '../features/accounting/models/money';
 import { scopeToday } from '../features/accounting/models/dates';
 import { CLOSING_SOURCE_TYPE, closingSourceId } from '../features/accounting/models/closing';
 import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import type { PostEntryInput } from '../features/accounting/dtos/PostingDto';
 import { UpsertFiscalProfileSchema } from '../features/accounting/dtos/FiscalProfileDto';
 import { buildQuickPreset } from '../features/onboarding/services/buildQuickPreset';
@@ -247,7 +248,7 @@ function tenantContext(user: User): UserContext {
   return {
     id: user.id, userId: user.id, name: user.name ?? '', username: user.username, email: user.email,
     role: Role.USER, userRole: Role.USER, userEmail: user.email, userName: user.name ?? '',
-    createdAt: user.createdAt, updatedAt: user.updatedAt, timeZone: 'America/Sao_Paulo',
+    createdAt: user.createdAt, updatedAt: user.updatedAt, timeZone: resolveAccountingScopeInternal({ userId: user.id }, 'seed').timeZone,
     tenantUserId: user.id, actorKind: 'OWNER', access: null, // job de dono (UT-1.2)
   };
 }
@@ -307,14 +308,7 @@ export async function seedTenant(
   // salão na mesma unidade colidem em 'sale.finalized' e o boot aborta (achado no boot real, 24/09).
   const unitName = `${args.unitId}-${t.username.replace(/^seed-/, '')}`;
   const unitId = await ensureTenantUnit(services, tenantContext(user), t, unitName);
-  const scope: AccountingScope = {
-    ownerUserId: userId,
-    actorUserId: userId,
-    unitId: unitId,
-    ledgerCode: 'DEFAULT',
-    baseCurrencyCode: 'BRL',
-    timeZone: 'America/Sao_Paulo',
-  };
+  const scope = resolveAccountingScopeInternal({ userId }, unitId);
   const report: SeedTenantReport = {
     username: t.username, regime: t.regime, userId, unitId: unitId,
     entriesCreated: 0, entriesExisting: 0, payablesCreated: 0, receivablesCreated: 0, closedYears: [], tieOut: [],
@@ -451,7 +445,7 @@ export async function runCli(argv: string[] = process.argv.slice(2), env: NodeJS
 
   try {
     const services = ApplicationFactory.getInstance().services;
-    const today = scopeToday({ timeZone: 'America/Sao_Paulo' });
+    const today = scopeToday(resolveAccountingScopeInternal({ userId: 'PLATFORM' }, 'seed'));
     const reports: SeedTenantReport[] = [];
     for (const [i, t] of SEED_TENANTS.entries()) {
       reports.push(await seedTenant(services, args, i, t, env.SEED_ACCOUNTING_PASSWORD, today));

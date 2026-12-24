@@ -79,7 +79,7 @@ describe('spreadsheet lib (BE-INCR-6)', () => {
     const ws = wb.addWorksheet('Sheet1');
     ws.getCell(2001, 1001).value = 'x'; // 2001 × 1001 = 2,003,001 cells > ceiling
     const buf = Buffer.from(await wb.xlsx.writeBuffer());
-    await expect(parseTable(buf, 'xlsx')).rejects.toThrow(/too large/i);
+    await expect(parseTable(buf, 'xlsx')).rejects.toThrow(/grande demais/);
   });
 
   it('accepts a normal XLSX under the cell ceiling', async () => {

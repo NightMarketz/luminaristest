@@ -38,7 +38,7 @@ export type EventoQueCancela = (typeof EVENTOS_QUE_CANCELAM)[number];
  */
 export const AVISO_CANCEL_EM_ANDAMENTO = 'cancelamento_em_andamento';
 
-/** PR-3 (item 20; dono 07/11) — eventType da entrada e da saída por indeferimento da análise fiscal (allowlist em auditCanonical). */
+/** PR-3 (item 20; dono 07/11) — eventType da entrada e da saída por indeferimento da análise fiscal (catálogo em accountingBrAuditEvents). */
 export const DFE_CANCEL_ANALYSIS_EVENT = 'dfe.cancel_analysis';
 
 /** Resumo do passo de eventos no tick do `dfe_poll_pending` (item 18). `avisos` nomeia a nota por número e série (A3). */

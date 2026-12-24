@@ -203,8 +203,8 @@ export class ReleaseReportService {
       return 'skipped';
     }
     const key = releaseReportWatermarkKey(account.id);
-    const from = (await this.watermarks.get(key)) ?? brtMidnightOf(account.credentialSetAt ?? account.createdAt);
-    const to = brtMidnightOf(this.now());
+    const from = (await this.watermarks.get(key)) ?? brtMidnightOf(scope, account.credentialSetAt ?? account.createdAt);
+    const to = brtMidnightOf(scope, this.now());
     if (from.getTime() >= to.getTime()) return 'skipped';
 
     const port = this.providerFor(account.provider);
@@ -225,8 +225,8 @@ export class ReleaseReportService {
       unitId: account.unitId,
       glAccountId: account.glAccountId,
       statementRef: file.fileName.slice(0, 120),
-      periodStart: brtDateOnly(from),
-      periodEnd: brtDateOnly(new Date(end.getTime() - 1)),
+      periodStart: brtDateOnly(scope, from),
+      periodEnd: brtDateOnly(scope, new Date(end.getTime() - 1)),
       format: 'mp_release',
     };
     const parsed = parseMpReleaseReport(buffer);

@@ -17,6 +17,8 @@
  *              teste: PayableService.test.ts › "does NOT re-post when the recognition already exists (idempotent)"
  *              passo 1b: título CANCELLING (intenção gravada, cancelamento não concluído) — repete só o idempotente e conclui; o passo 1 o PULA (senão re-recebe o estoque)
  *              teste: PayableService.cancelling.integration.test.ts › "razão JÁ estornado + período FECHOU ⇒ conclui (o replay do reverseEntry vem antes do gate de período)" (asserta a 2ª passada)
+ *              passo 2 em duas fases (77aa): a baixa em trânsito finaliza com evento próprio; o título que sobrou em PAYING só recalcula, sem evento
+ *              teste: SubledgerSettlementRedrive.integration.test.ts › "redriveSettlement: um título por vez — conclui só o pedido; título fora de trânsito não é tocado; período fechado devolve blocked com o código"
  *   fora da tx — entrada de estoque (receiveStock; falha não compensa, o reconcile re-dirige) e rascunho de imobilizado (modo 4)
  *              teste: PayableService.test.ts › "does NOT compensate the recognition when the INBOUND fails (reconcile re-drives)"
  *   estorno — cancelPayment: reverseEntry (commit 1, idempotente) e DEPOIS a tx do subrazão (commit 2). Crash entre os dois = razão estornado +
@@ -78,7 +80,7 @@ import type { ISourceProvenanceRepository } from '../repositories/ISourceProvena
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
-import type { ReconcilePendingRecorder } from './reconcilePendingRecorder';
+import type { CancelRedriveResult, ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
 import type { IInventoryService } from './IInventoryService';
@@ -183,6 +185,16 @@ function reconcileBlockedCode(error: unknown): string | null {
   const bridge = syncSkipErrorCode(error);
   if (bridge) return bridge;
   return error instanceof AppError && RECONCILE_BLOCKED_CODES.includes(error.errorCode) ? error.errorCode : null;
+}
+
+/** Contadores do re-drive das baixas; `blockedCode` = o último código determinístico que barrou uma delas. */
+interface SettlementTally {
+  settlementsPosted: number;
+  finalized: number;
+  reversalsCompleted: number;
+  blocked: number;
+  failed: number;
+  blockedCode?: string;
 }
 
 export class PayableService implements IFixedAssetDraftRedriver {
@@ -1371,8 +1383,6 @@ export class PayableService implements IFixedAssetDraftRedriver {
       throw new ForbiddenError('Você não tem permissão para reconciliar contas a pagar.');
     }
     let recognitionsPosted = 0;
-    let settlementsPosted = 0;
-    let finalized = 0;
     let reversalsCompleted = 0;
     let blocked = 0;
     let failed = 0;
@@ -1505,8 +1515,38 @@ export class PayableService implements IFixedAssetDraftRedriver {
       }
     }
 
-    // 2. Every active payment must carry its settlement entry AND its payable must be finalized.
-    const payments = await this.payableRepo.findAllActivePayments(scope);
+    // 2. Every active payment must carry its settlement entry AND its payable must be finalized (mesmo código do `redriveSettlement`).
+    const baixas = await this.redriveSettlements(scope, await this.payableRepo.findAllActivePayments(scope));
+    reversalsCompleted += baixas.reversalsCompleted;
+    blocked += baixas.blocked;
+    failed += baixas.failed;
+    const { settlementsPosted, finalized } = baixas;
+
+    logger.info('AP reconcile pass complete', { recognitionsPosted, settlementsPosted, finalized, reversalsCompleted, blocked, failed });
+    return { recognitionsPosted, settlementsPosted, finalized, reversalsCompleted, blocked, failed };
+  }
+
+  /**
+   * Re-drive de UM título preso em `PAYING` (o que o job de re-drive chama; sem rota nova): as mesmas duas fases do passo 2 do reconcile, só
+   * sobre as baixas dele. `blocked` = a baixa em trânsito esbarrou num código determinístico (período fechado, …); `still_pending` = o resto.
+   */
+  async redriveSettlement(scope: AccountingScope, payableId: string): Promise<CancelRedriveResult> {
+    if (!this.policy.canManagePayable(scope)) {
+      throw new ForbiddenError('Você não tem permissão para reconciliar contas a pagar.');
+    }
+    if ((await this.payableRepo.findById(scope, payableId))?.status !== 'PAYING') return { outcome: 'completed' };
+    const { blockedCode } = await this.redriveSettlements(scope, await this.payableRepo.findActivePayments(scope, payableId));
+    if ((await this.payableRepo.findById(scope, payableId))?.status !== 'PAYING') return { outcome: 'completed' };
+    return blockedCode ? { outcome: 'blocked', code: blockedCode } : { outcome: 'still_pending' };
+  }
+
+  /**
+   * CANCELLING PR-2 (2.1/2.8, 77aa) — o passo 2 em duas fases. Fase A, baixa a baixa: lançamento ausente, direção reversa e a baixa em trânsito
+   * (finaliza e emite `settlement_registered` com o PRÓPRIO id). Fase B, título a título: o que sobrou em `PAYING`. A vem antes para a B nunca
+   * consumir o CAS que a A emitiria. Uma falha não aborta as demais.
+   */
+  private async redriveSettlements(scope: AccountingScope, payments: readonly PayablePayment[]): Promise<SettlementTally> {
+    const tally: SettlementTally = { settlementsPosted: 0, finalized: 0, reversalsCompleted: 0, blocked: 0, failed: 0 };
     for (const payment of payments) {
       try {
         // RETENCOES-FONTE PR-2 (item 21): baixa sem caixa da retenção sem lançamento ⇒ posta (idempotente por paymentId).
@@ -1526,7 +1566,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
             );
             await this.payableRepo.updatePayment(scope, payment.id, { entryId: entry.id });
             await this.withholding.repo.setEntryId(scope, tw.id, entry.id);
-            settlementsPosted += 1;
+            tally.settlementsPosted += 1;
           }
           continue;
         }
@@ -1534,7 +1574,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
         // DIREÇÃO REVERSA (Onda 2.1): o razão já estornou o pagamento (commit 1 de um cancelPayment) e ele segue ACTIVE ⇒ conclui o
         // estorno no subrazão. NUNCA cai no finalize abaixo: finalizar como pago um lançamento Reversed reabriria a divergência.
         if (settlement && isReversedEntry(settlement)) {
-          if (await this.completeReversedPayment(scope, payment, settlement)) reversalsCompleted += 1;
+          if (await this.completeReversedPayment(scope, payment, settlement)) tally.reversalsCompleted += 1;
           continue;
         }
         if (!settlement) {
@@ -1545,7 +1585,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
             scope,
             this.buildSettlementInputFromRow(scope, payable, payment, creditCode, await this.settlementDebitCode(scope, payable)),
           );
-          settlementsPosted += 1;
+          tally.settlementsPosted += 1;
         }
         // Finalize atomically — link the entry, mark PAID, and re-emit the AP-domain audit event
         // that the crashed normal-path finalize tx never wrote. The ledger 'entry.posted' audit
@@ -1557,12 +1597,10 @@ export class PayableService implements IFixedAssetDraftRedriver {
         const payable = await this.payableRepo.findById(scope, payment.payableId);
         const settlementEntryId = settlement.id;
         const needsEntryLink = payment.entryId !== settlementEntryId;
-        const maybeFinalize = payable?.status === 'PAYING'; // preliminary read — the CAS below is authoritative
-        if (needsEntryLink || maybeFinalize) {
+        // 77aa: `registerPayment` liga o lançamento e finaliza na MESMA tx, então "sem ligação" é a baixa em trânsito — só ela finaliza com evento.
+        if (needsEntryLink) {
           await this.payableRepo.runTransaction(async (tx) => {
-            if (needsEntryLink) {
-              await this.payableRepo.updatePayment(scope, payment.id, { entryId: settlementEntryId }, tx);
-            }
+            await this.payableRepo.updatePayment(scope, payment.id, { entryId: settlementEntryId }, tx);
             // Atomic PAYING→PAID|PARTIALLY_PAID by balance: emit + count ONLY when THIS pass performed
             // the transition. Closes the double-emit under two overlapping reconcile passes (or a
             // reconcile-vs-normal race). Under PAYING `payable.paidCents` already holds this payment.
@@ -1586,28 +1624,55 @@ export class PayableService implements IFixedAssetDraftRedriver {
                   remainingCents: String(centsFromDb(payable!.amountCents) - paidCentsAfter),
                 },
               });
-              finalized += 1;
+              tally.finalized += 1;
             }
           });
         }
       } catch (error) {
         const skipCode = reconcileBlockedCode(error);
         if (skipCode) {
-          blocked += 1;
+          tally.blocked += 1;
+          tally.blockedCode = skipCode;
           logger.warn('AP reconcile: settlement re-drive blocked — deterministic non-retriable code', {
             paymentId: payment.id, code: skipCode,
           });
           // CANCELLING PR-0 (0.9, 9d3e): o BLOCKED determinístico da direção reversa fica gravado na bandeja e alerta na 1ª captura.
           await this.recordPaymentCancelBlocked(scope, payment.id, skipCode, error);
         } else {
-          failed += 1;
+          tally.failed += 1;
           logger.warn('AP reconcile: settlement re-drive failed', { paymentId: payment.id, error });
         }
       }
     }
 
-    logger.info('AP reconcile pass complete', { recognitionsPosted, settlementsPosted, finalized, reversalsCompleted, blocked, failed });
-    return { recognitionsPosted, settlementsPosted, finalized, reversalsCompleted, blocked, failed };
+    for (const payableId of new Set(payments.map((p) => p.payableId))) {
+      try {
+        if (await this.settleStrandedPaying(scope, payableId)) tally.finalized += 1;
+      } catch (error) {
+        tally.failed += 1;
+        logger.warn('AP reconcile: recálculo do título em PAYING falhou', { payableId, error });
+      }
+    }
+    return tally;
+  }
+
+  /**
+   * FASE B (77aa): título em `PAYING` sem baixa em trânsito (a que o deixou assim foi estornada com saldo > 0) ⇒ só o CAS de recálculo, SEM
+   * `settlement_registered`: a transição veio do estorno, que já tem o evento dele. Baixa sem lançamento ligado, ou saldo que não é a soma das
+   * baixas ativas (queda entre o claim e a linha da baixa) ⇒ não mexe: marcaria como pago dinheiro que não está no razão.
+   */
+  private async settleStrandedPaying(scope: AccountingScope, payableId: string): Promise<boolean> {
+    if ((await this.payableRepo.findById(scope, payableId))?.status !== 'PAYING') return false;
+    return this.payableRepo.runTransaction(async (tx) => {
+      const row = await this.payableRepo.findByIdWithPayments(scope, payableId, tx);
+      const ativas = (row?.payments ?? []).filter((p) => p.status === 'ACTIVE');
+      if (!row || ativas.length === 0 || ativas.some((p) => p.kind !== WITHHOLDING_KIND && !p.entryId)) return false;
+      if (ativas.reduce((soma, p) => soma + p.amountCents, BigInt(0)) !== row.paidCents) {
+        logger.warn('AP reconcile: título em PAYING com saldo diferente da soma das baixas ativas — não recalculado', { payableId });
+        return false;
+      }
+      return (await this.payableRepo.finalizeIfPaying(scope, payableId, centsFromDb(row.amountCents), tx)) === 1;
+    });
   }
 
   /**

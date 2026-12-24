@@ -1129,8 +1129,8 @@ export class FiscalDocumentLifecycleService {
     desde.setUTCDate(desde.getUTCDate() - 1);
     const docs = await this.repo.listParaEventos(desde, limit, partners);
     for (const doc of docs) {
-      const teto = janelaEventos({ kind: 'NFSE', nfseDhProc: doc.nfseDhProc }, null).substituirTeto;
       const scope = resolveAccountingScopeInternal({ userId: doc.userId }, doc.unitId);
+      const teto = janelaEventos(scope, { kind: 'NFSE', nfseDhProc: doc.nfseDhProc }, null).substituirTeto;
       if (teto == null || foraDaJanela(teto, agora)) {
         // Revisão #1141 (achado 2): a nota entre o pré-filtro e o teto exato também é tocada — senão o `updatedAt` congela,
         // ela fica no topo do rodízio e ocupa o teto (starvation). Sai sozinha da consulta quando `desde` passar dela.

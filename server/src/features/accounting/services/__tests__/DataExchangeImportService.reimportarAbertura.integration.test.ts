@@ -157,4 +157,23 @@ describe('Reimportar o mesmo arquivo de saldos iniciais', () => {
     expect(linhas.every((l) => l.errorCode === 'POST_FAILED' && !!l.errorMessage)).toBe(true);
     expect(await saldoDoCaixa(scope)).toBe(0);
   });
+
+  it('arquivo salvo por Excel brasileiro (`;` e Windows-1252) lança os mesmos valores, com o acento certo', async () => {
+    const scope = await unidade();
+    const texto =
+      'accountCode;postingDate;description;debitCents;creditCents\r\n' +
+      `1.1.1.01;${DIA};Saldo de março;${CENTAVOS};0\r\n` +
+      `4.1;${DIA};Saldo de março;0;${CENTAVOS}\r\n`;
+    const lote = await importador().uploadAndValidate(scope, 'IMPORT_OPENING_BALANCES', {
+      originalname: 'saldos.csv',
+      mimetype: 'text/csv',
+      buffer: Buffer.from(texto, 'latin1'),
+    });
+    expect(lote).toMatchObject({ validRows: 2, invalidRows: 0 });
+    expect(await importador().commit(scope, lote.id)).toMatchObject({ status: 'COMMITTED', committedRows: 2 });
+
+    const linhas = await prisma.accountingDataExchangeRow.findMany({ where: { jobId: lote.id } });
+    expect(linhas.map((l) => l.rawJson).join()).toContain('Saldo de março');
+    expect(await saldoDoCaixa(scope)).toBe(CENTAVOS);
+  });
 });

@@ -13,14 +13,15 @@ import { deliverAlertWebhook, sendAlertWebhook, type AlertDelivery, type AlertPa
 import { confirmarAlertasDePoll, readDfePollAfterMs, runDfePollPending } from './dfePollPending.job';
 import type { AlertaDePoll, PollSummary } from '../features/accounting/services/FiscalDocumentLifecycleService';
 import { scopeDay } from '../features/accounting/models/dates';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import type { ContingenciaTickSummary } from '../features/accounting/dtos/NfceContingenciaDto';
 import { readMsEnv } from './readMsEnv';
 
 const JOB = 'dfe_poll_pending';
 const DEFAULT_INTERVAL_MS = 120_000; // 2 minutos
 const DEFAULT_INITIAL_DELAY_MS = 30_000;
-/** C3: o "dia corrido" do alerta é o de Brasília (fuso constante do AccountingScope), não o UTC. */
-const FUSO_DO_ALERTA = { timeZone: 'America/Sao_Paulo' };
+/** C3: o "dia corrido" do alerta é o de Brasília (o fuso do AccountingScope), não o UTC. O alerta não tem tenant. */
+const FUSO_DO_ALERTA = resolveAccountingScopeInternal({ userId: 'PLATFORM' }, 'dfe-poll');
 
 /** Gate P4 (ADR-OBSERVABILIDADE OBS-R9): every scheduler line carries a `job.*` catalog event. */
 type JobLogger = EventLogger;
