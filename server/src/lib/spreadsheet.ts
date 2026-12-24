@@ -34,6 +34,19 @@ const BOM = '﻿';
 /** Cell-count ceiling for an imported XLSX grid — zip-bomb guard (SEC audit 2026-07-15). */
 export const MAX_IMPORT_CELLS = 2_000_000;
 
+// Os bytes 0x80-0x9F do Windows-1252 (os demais são iguais ao latin1). Tabela própria: há versão do Node em que
+// `TextDecoder('windows-1252')` decodifica como latin1. Os 5 bytes sem caractere no 1252 ficam como estão.
+const CP1252_HIGH = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ';
+
+/** UTF-8 (o BOM sai no decode); se os bytes não são UTF-8 válido, Windows-1252 — o CSV do Excel brasileiro (IP-2). */
+function decodeCsv(buffer: Buffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+  } catch {
+    return buffer.toString('latin1').replace(/[\x80-\x9f]/g, (c) => CP1252_HIGH[c.charCodeAt(0) - 0x80]);
+  }
+}
+
 /**
  * Separador do CSV pela linha de cabeçalho, fora de aspas: o que der mais colunas entre `;`, `,` e tabulação; empate fica
  * com `;` (BE-INCR-IMPORTACAO-PLANILHA IP-1; regra do Odoo, `base_import.py:640-657`). `;` vem primeiro para ganhar o empate.
@@ -51,7 +64,6 @@ function detectDelimiter(text: string): string {
 
 /** RFC-4180-core CSV parse into a matrix of raw string cells (quotes/escapes/newlines handled). */
 function parseCsvMatrix(text: string): string[][] {
-  if (text.startsWith(BOM)) text = text.slice(1);
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -111,7 +123,7 @@ export async function parseTable(buffer: Buffer, format: SpreadsheetFormat): Pro
   let matrix: string[][];
 
   if (format === 'csv') {
-    matrix = parseCsvMatrix(buffer.toString('utf8'));
+    matrix = parseCsvMatrix(decodeCsv(buffer));
   } else {
     const wb = new ExcelJS.Workbook();
     // Node's global Buffer is generic in newer @types/node and doesn't structurally match

@@ -32,3 +32,22 @@ describe('leitor de CSV brasileiro (IP-1)', () => {
     expect(t).toEqual({ headers: ['code', 'name'], rows: [['1.1', 'Banco, Caixa']] });
   });
 });
+
+describe('codificação do CSV (IP-2)', () => {
+  it('não UTF-8 é lido como Windows-1252 (guarda §10.1)', async () => {
+    const bytes = Buffer.from('nome;email\nJos\xe9;a@b.c\n', 'latin1');
+    const t = await parseTable(bytes, 'csv');
+    expect(t.headers).toEqual(['nome', 'email']);
+    expect(t.rows).toEqual([['José', 'a@b.c']]);
+  });
+
+  it('lê os caracteres que só o 1252 tem (euro, aspas curvas, travessão)', async () => {
+    const t = await parseTable(Buffer.from('a\n\x80 \x93x\x94 \x96\n', 'latin1'), 'csv');
+    expect(t.rows).toEqual([['€ “x” –']]);
+  });
+
+  it('UTF-8 com BOM perde o BOM e mantém o acento', async () => {
+    const t = await csv('﻿nome\nJoão\n');
+    expect(t).toEqual({ headers: ['nome'], rows: [['João']] });
+  });
+});
