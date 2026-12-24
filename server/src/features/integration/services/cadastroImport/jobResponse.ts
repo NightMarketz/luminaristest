@@ -60,11 +60,11 @@ export async function describeJobs(
 ): Promise<CadastroImportJobResponse[]> {
   if (jobs.length === 0) return [];
   const ids = jobs.map((j) => j.id);
-  const [counts, purged] = await Promise.all([
+  const [counts, withData] = await Promise.all([
     store.countCadastroRows(scope, ids),
-    store.findPurgedCadastroJobIds(scope, ids),
+    store.listCadastroJobIdsWithPersonalData(scope, ids),
   ]);
-  return jobs.map((job) => toJobResponse(job, counts.filter((c) => c.jobId === job.id), purged.includes(job.id)));
+  return jobs.map((job) => toJobResponse(job, counts.filter((c) => c.jobId === job.id), !withData.has(job.id)));
 }
 
 export function toRowResponse(row: AccountingDataExchangeRow): CadastroImportRowResponse {
