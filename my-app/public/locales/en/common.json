@@ -215,6 +215,13 @@
     "collapse_filters": "Collapse filters",
     "drag_to_resize": "Drag to resize"
   },
+  "list_load": {
+    "error": "Could not load the list.",
+    "error_partial": "Some data did not load. What you see may be incomplete or out of date.",
+    "forbidden": "You do not have permission to see this list.",
+    "forbidden_partial": "You do not have permission to see part of this data.",
+    "retry": "Try again"
+  },
   "products_view": {
     "title": "Products",
     "new_product": "New Product",

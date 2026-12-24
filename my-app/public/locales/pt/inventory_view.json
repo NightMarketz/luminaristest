@@ -9,6 +9,7 @@
   "no_items_found": "Nenhum item encontrado nos parâmetros atuais.",
   "no_data_found": "Nenhum dado encontrado",
   "check_tables": "Verifique se as tabelas de Produtos e Unidades estão instaladas e populadas.",
+  "stock_list": "Lista de estoque",
   "table": {
     "product_description": "Produto / Descrição",
     "location": "Localização (Unidade)",

@@ -14,6 +14,7 @@ vi.mock('../../hooks', () => ({
   useProductsData: () => ({
     products: data.products,
     isLoading: data.isLoading,
+    listLoad: { isFirstLoad: data.isLoading && data.products.length === 0, problem: null, blocked: false, retry: () => {} },
     units: [],
     inventoryLookup: {},
     productTableId: 't1',

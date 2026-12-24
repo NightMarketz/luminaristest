@@ -20,6 +20,7 @@ import type { IDynamicTable } from '../../components/shared/dynamic-tables.clien
 import { isTableSchema } from '../../components/shared/dynamic-tables.client';
 import FloatingActionButton from '../../components/shared/FloatingActionButton';
 import { EmptyState } from '../../shared/components/EmptyState';
+import { ListLoadProblem } from '../../shared/components/ListLoadProblem';
 import { MdInventory2 } from 'react-icons/md';
 import { StandardPagination } from '../../shared/components/StandardPagination';
 
@@ -58,6 +59,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     productTableId,
     inventoryTableId,
     isLoading,
+    listLoad,
     refetchProducts,
     refetchInventory,
     categories,
@@ -110,6 +112,9 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
     rescueFocus.current = false;
     listRef.current?.focus();
   }, [products, variantSource]);
+
+  // O botão some enquanto recarrega: o foco vai antes para a lista.
+  const retryLoad = () => { listRef.current?.focus(); listLoad.retry(); };
 
   // --- Filter State ---
   const { isOpen: isFilterOpen, toggle: toggleFilter } = useFilterPersistence('products', false);
@@ -215,14 +220,19 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
           aria-label={t('products_view.title', 'Produtos')}
           className="flex-1 overflow-auto custom-scrollbar bg-gray-50/20 dark:bg-neutral-900/20"
         >
+          {listLoad.problem && !listLoad.blocked && (
+            <ListLoadProblem problem={listLoad.problem} partial onRetry={retryLoad} />
+          )}
           {/* recarga depois de gravar mantém a lista: trocá-la por "carregando" joga o foco no body */}
-          {isLoading && products.length === 0 ? (
+          {listLoad.isFirstLoad ? (
             <div className="flex flex-col items-center justify-center h-64 space-y-3">
               <div className="w-8 h-8 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" />
               <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                 {t('products_view.loading', 'Carregando dados...')}
               </p>
             </div>
+          ) : listLoad.problem && listLoad.blocked ? (
+            <ListLoadProblem problem={listLoad.problem} onRetry={retryLoad} />
           ) : filteredProducts.length === 0 ? (
             <div className="h-full flex items-center justify-center p-12">
               <EmptyState message={t('products_view.empty_state', 'Nenhum produto atende aos filtros selecionados.')} />
