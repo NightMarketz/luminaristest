@@ -1,6 +1,6 @@
 import type { CompanyFiscalProfile, LegalParameter } from 'generated/prisma';
 import { contadorDeDiasUteis, enesimoDiaUtilDepois } from '../../../../../lib/diaUtil';
-import type { ExpectedOccurrence } from '../../../models/complianceCycle';
+import type { ExpectedYear } from '../../../models/complianceCycle';
 import { ingressoComReceitasAnteriores, matrizObrigacoesDe } from '../../../models/obrigacoesPorRegime';
 import type { RegimeEmpresa } from '../../../models/regimeEmpresa';
 import type { ObligationCalendarPort } from '../../../ports/ObligationCalendarPort';
@@ -44,7 +44,7 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
     private readonly legalParams: FotografiaLegal,
   ) {}
 
-  async expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedOccurrence[] | null> {
+  async expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedYear | null> {
     const [doAno, anterior] = await Promise.all([fiscalYear, fiscalYear - 1].map((ano) => this.companyProfileRepo.findByYear({ ownerUserId }, ano)));
     const perfil = doAno ?? (anterior && continuaNoAnoSeguinte(anterior) ? { ...anterior, anoCalendario: fiscalYear } : null);
     if (!perfil) return null;
@@ -75,7 +75,7 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
     );
     if (doAno) return esperadas;
     const pergunta = `Prazo pelo regime de ${fiscalYear - 1}. Cadastre o perfil fiscal da empresa de ${fiscalYear} para confirmá-lo.`;
-    return esperadas.map((o) => ({ ...o, pendingQuestion: [pergunta, o.pendingQuestion].filter(Boolean).join(' ') }));
+    return { ...esperadas, occurrences: esperadas.occurrences.map((o) => ({ ...o, pendingQuestion: [pergunta, o.pendingQuestion].filter(Boolean).join(' ') })) };
   }
 
   periodBounds(period: string): { start: string; end: string } {

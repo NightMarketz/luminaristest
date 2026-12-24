@@ -11,7 +11,7 @@ const ref = (period: string) => ({ period }) as OccurrenceRef;
 const esperada = (obligation: string, period: string) => ({ obligation, period }) as ExpectedOccurrence;
 const linha = (tributo: string, anoCalendario: number, periodo: string) => ({ tributo, anoCalendario, periodo, status: 'CONFIRMED', deletedAt: null }) as never;
 
-function mit({ calendario = {} as Record<number, ExpectedOccurrence[]>, confirmadas = {} as Record<number, never[]>, erro = null as Error | null } = {}) {
+function mit({ calendario = {} as Record<number, ExpectedOccurrence[]>, confirmadas = {} as Record<number, never[]>, semPrazo = [] as string[], erro = null as Error | null } = {}) {
   const gerarPeloSistema = jest.fn(async () => {
     if (erro) throw erro;
     return { id: 'novo' } as never;
@@ -20,7 +20,7 @@ function mit({ calendario = {} as Record<number, ExpectedOccurrence[]>, confirma
     { gerarPeloSistema, vigentePeloSistema: async () => null },
     { findConfirmedByYear: async (_o, ano) => confirmadas[ano] ?? [] },
     { findByYear: async () => ({ regime: 'REAL' }) as never },
-    { expectedOccurrences: async (_o, ano) => calendario[ano] ?? null },
+    { expectedOccurrences: async (_o, ano) => (calendario[ano] ? { occurrences: calendario[ano], failures: semPrazo.map((obligation) => ({ obligation, error: new Error(`${obligation} sem prazo`) })) } : null) },
   );
   return { adapter, gerarPeloSistema };
 }
@@ -41,6 +41,13 @@ describe('MIT', () => {
     const completo = mit({ calendario, confirmadas: { ...confirmadas, 2026: [linha('IRPJ', 2026, 'A00'), linha('CSLL', 2026, 'A00')] } });
     expect(await completo.adapter.generateFile(scope, ref('2027-03'))).toMatchObject({ kind: 'GENERATED', created: true, record: { sourceId: 'novo' } });
     expect(await mit({ calendario }).adapter.generateFile(scope, ref('2027-04'))).toMatchObject({ prerequisites: [{ detail: 'Falta confirmar a apuração: PIS 2027-M04.' }] });
+  });
+
+  it('uma guia do MIT sem prazo no calendário ⇒ não se sabe o que falta confirmar: erro, nunca arquivo incompleto; a da CBS não importa', async () => {
+    const pis = mit({ calendario, semPrazo: ['PIS'] });
+    await expect(pis.adapter.generateFile(scope, ref('2027-05'))).rejects.toThrow('PIS sem prazo');
+    expect(pis.gerarPeloSistema).not.toHaveBeenCalled();
+    expect(await mit({ calendario, semPrazo: ['CBS', 'ECF'] }).adapter.generateFile(scope, ref('2027-05'))).toMatchObject({ kind: 'GENERATED' });
   });
 
   it('a DCTFWeb do 13º não tem MIT: não gera nem pede nada', async () => {

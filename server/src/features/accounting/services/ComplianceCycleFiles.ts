@@ -1,5 +1,5 @@
 import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
-import { isFinal, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
+import { assertCatalogued, isFinal, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
 import type { FileOutcome, ObligationDeclarationPort, ObligationFilePort } from '../ports/ObligationHandlerPort';
@@ -91,6 +91,7 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
       : !unitId
         ? waiting('UNIT_NOT_DEFINED', 'A empresa tem mais de uma unidade, ou nenhuma, com perfil fiscal, e ainda não há apuração confirmada que indique qual usar.')
         : await port.generateFile(this.deps.scopeFor(ownerUserId, unitId), row);
+    if (outcome.kind === 'AWAITING_PREREQUISITE') assertCatalogued(outcome.prerequisites, this.deps.calendar.countryPrerequisites);
     if (row.state === 'WAIVED' && (!unitId || outcome.kind === 'WAIVED' || (outcome.kind === 'AWAITING_PREREQUISITE' && outcome.prerequisites.length === 0))) {
       summary.unchanged += 1;
       return;
@@ -133,7 +134,9 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
   /** `AWAITING_PREREQUISITE → EXPECTED`, com a pergunta do calendário de volta no lugar do que faltava. */
   private async backToCalendar(ownerUserId: string, row: TaxObligationOccurrence, unitId: string | null): Promise<void> {
     const expected = await this.deps.calendar.expectedOccurrences(ownerUserId, row.fiscalYear);
-    const notice = expected?.find((e) => e.obligation === row.obligation && e.period === row.period)?.pendingQuestion ?? null;
+    const failure = expected?.failures.find((f) => f.obligation === row.obligation);
+    if (failure) throw failure.error;
+    const notice = expected?.occurrences.find((e) => e.obligation === row.obligation && e.period === row.period)?.pendingQuestion ?? null;
     await this.deps.repo.runTransaction(async (tx) => void (await this.deps.move(ownerUserId, row, 'EXPECTED', { unitId, prerequisites: [], notice, lastRunAt: new Date() }, tx)));
   }
 

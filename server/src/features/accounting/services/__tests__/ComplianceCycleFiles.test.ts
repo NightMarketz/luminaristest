@@ -7,14 +7,15 @@ const linha = (id: string, extra: Partial<TaxObligationOccurrence> = {}) =>
   ({ id, obligation: 'X', period: '2026-11', fiscalYear: 2026, state: 'EXPECTED', version: 0, notice: null, prerequisites: null, sourceType: null, sourceId: null, ...extra }) as TaxObligationOccurrence;
 const resumo = () => ({ files: 0, awaiting: 0, unchanged: 0, completed: 0 });
 
-function montar(linhas: TaxObligationOccurrence[], generateFile: ObligationFilePort['generateFile'], pergunta?: string) {
+function montar(linhas: TaxObligationOccurrence[], generateFile: ObligationFilePort['generateFile'], pergunta?: string, semPrazo: string[] = []) {
   const refresh = jest.fn(async () => undefined);
   const move = jest.fn(async () => undefined as never);
   const files = new ComplianceCycleFiles<ReturnType<typeof resumo>>({
     repo: { findById: async (_o: string, id: string) => linhas.find((l) => l.id === id) ?? null, refresh, runTransaction: async (fn: (tx: never) => unknown) => fn(undefined as never) } as never,
     calendar: {
       periodBounds: (p: string) => ({ start: `${p}-01`, end: `${p}-30` }),
-      expectedOccurrences: async () => linhas.map(({ obligation, period }) => ({ obligation, period, pendingQuestion: pergunta })),
+      countryPrerequisites: ['C'],
+      expectedOccurrences: async () => ({ occurrences: linhas.map(({ obligation, period }) => ({ obligation, period, pendingQuestion: pergunta })), failures: semPrazo.map((obligation) => ({ obligation, error: new Error('sem prazo') })) }),
     } as never,
     files: [{ family: 'F', obligations: ['X'], generateFile }],
     declarations: [],
@@ -49,6 +50,20 @@ describe('ComplianceCycleFiles', () => {
     expect((await rodar()).summary).toMatchObject({ unchanged: 1, awaiting: 0 });
     expect(move.mock.calls).toEqual([['pj', expect.objectContaining({ id: 'a' }), 'EXPECTED', { unitId: 'u1', prerequisites: [], notice: 'Houve folha?', lastRunAt: expect.any(Date) }, undefined]]);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('sem o prazo da obrigação, a pergunta do calendário não se perde: a volta ao começo falha e fica para a próxima passada', async () => {
+    const nada: FileOutcome = { kind: 'AWAITING_PREREQUISITE', prerequisites: [] };
+    const presa = linha('a', { state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'UNIT_NOT_DEFINED', detail: 'sem unidade' }] });
+    const { rodar, move } = montar([presa], async () => nada, 'Houve folha?', [presa.obligation]);
+    expect((await rodar()).ok).toBe(false);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('pré-requisito fora do catálogo ⇒ falha, e a ocorrência não muda (L-20261224-115135-7fc5)', async () => {
+    const { rodar, move, refresh } = montar([linha('a')], async () => ({ kind: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'INVENTADO', detail: 'x' }] }));
+    expect((await rodar()).ok).toBe(false);
+    expect([move.mock.calls, refresh.mock.calls]).toEqual([[], []]);
   });
 
   it('a falha de uma ocorrência não segura a outra', async () => {

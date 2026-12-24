@@ -5,7 +5,7 @@ import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import { autoConfirmBlock, autoConfirmReach, canProvisionEstimate, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
+import { assertCatalogued, autoConfirmBlock, autoConfirmReach, canProvisionEstimate, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
 import { scopeDay, scopeToday } from '../../platform/public/dates';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
@@ -69,6 +69,8 @@ interface FiscalYear {
   trackingSince: string | null;
   /** Tudo que a lei espera no ano, com o que veio antes de `trackingSince`; `null` = o calendário não se pronunciou. */
   expected: readonly ExpectedOccurrence[] | null;
+  /** Obrigações cujo prazo não saiu nesta passada: as linhas que elas já têm ficam como estão. */
+  unresolved: ReadonlySet<string>;
   /** Já passou o último prazo e nada novo apareceu: a rotina não mexe nele, mas a ordem entre períodos ainda o enxerga. */
   idle: boolean;
   /** Ano vencido reaberto por fato novo: ao fim da passada se carimba que foi olhado. */
@@ -161,6 +163,7 @@ export class ComplianceCycleService {
       for (const fiscalYear of [...(older.get(ownerUserId) ?? []), year - 1, year]) {
         ok = (await this.attempt({ ownerUserId, fiscalYear }, async () => void years.push(await this.openYear(ownerUserId, fiscalYear, today, summary)))) && ok;
       }
+      if (years.some((y) => y.unresolved.size > 0)) ok = false;
       for (const handler of this.deps.handlers) {
         ok = (await this.undoEstimates(handler, ownerUserId, years)) && ok;
         ok = (await this.runFamily(handler, ownerUserId, years, today, summary)) && ok;
@@ -401,14 +404,18 @@ export class ComplianceCycleService {
 
   /** Item 6 — materializa o ano e o lê. */
   private async openYear(ownerUserId: string, fiscalYear: number, today: string, summary: ComplianceCycleSummary): Promise<FiscalYear> {
-    const year = { ...(await this.readYear(ownerUserId, fiscalYear)), expected: await this.deps.calendar.expectedOccurrences(ownerUserId, fiscalYear) };
+    const calendar = await this.deps.calendar.expectedOccurrences(ownerUserId, fiscalYear);
+    for (const { obligation, error } of calendar?.failures ?? []) this.failed({ ownerUserId, fiscalYear, obligation }, error);
+    const unresolved = new Set(calendar?.failures.map((f) => f.obligation));
+    const year = { ...(await this.readYear(ownerUserId, fiscalYear)), expected: calendar?.occurrences ?? null, unresolved };
     // Dono, 23/12/2026: o que acabou antes do mês de adoção foi cumprido fora do sistema; sai do calendário sem se dizer pago.
     const since = year.trackingSince;
     const expected = since ? (year.expected?.filter((o) => this.deps.calendar.periodBounds(o.period).end >= since) ?? null) : year.expected;
     // Vencido o último prazo, um ano que já passou só volta se uma pessoa gravou um fato dele depois da última olhada.
-    const over = fiscalYear < Number(today.slice(0, 4)) && (expected ?? year.rows).every((o) => o.dueDate < today);
+    const due = expected ? [...expected, ...year.rows.filter((r) => unresolved.has(r.obligation))] : year.rows;
+    const over = fiscalYear < Number(today.slice(0, 4)) && due.every((o) => o.dueDate < today);
     if (over && !(await this.hasNewFacts(ownerUserId, fiscalYear, year.rows))) return { ...year, idle: true };
-    const changes = expected ? await this.materialize(ownerUserId, fiscalYear, expected, year.rows) : 0;
+    const changes = expected ? await this.materialize(ownerUserId, fiscalYear, expected, unresolved, year.rows) : 0;
     summary.materialized += changes;
     return { ...year, woken: over, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
   }
@@ -434,6 +441,7 @@ export class ComplianceCycleService {
       hasProfile: profile !== null,
       trackingSince: profile?.complianceTrackingSince ?? null,
       expected: null,
+      unresolved: new Set(),
       idle: false,
       enabledSince: Object.fromEntries(on.filter((family) => since[family]).map((family) => [family, since[family]])),
       cutoffOf: profile && on.length > 0 ? await this.deps.calendar.cutoffDays(ownerUserId, profile.complianceCutoffBusinessDay) : () => '',
@@ -480,7 +488,8 @@ export class ComplianceCycleService {
   private async undoEstimates(handler: ObligationHandlerPort, ownerUserId: string, years: readonly FiscalYear[]): Promise<boolean> {
     let ok = true;
     if (!handler.undoEstimates) return ok;
-    for (const { fiscalYear, rows, expected } of years.filter((y) => !y.idle)) {
+    // Sem o prazo não se sabe os períodos devidos: estornar agora tiraria a estimada de um mês que a lei pede.
+    for (const { fiscalYear, rows, expected } of years.filter((y) => !y.idle && !handler.obligations.some((o) => y.unresolved.has(o)))) {
       const owed = [...rows, ...(expected ?? [])].filter((r) => handler.obligations.includes(r.obligation)).map((r) => r.period);
       ok = (await this.attempt({ ownerUserId, fiscalYear, family: handler.family }, () => handler.undoEstimates!(ownerUserId, fiscalYear, owed, (unitId) => platformScope(ownerUserId, unitId)))) && ok;
     }
@@ -715,7 +724,7 @@ export class ComplianceCycleService {
   }
 
   /** Item 6 — deixa a tabela igual ao calendário e devolve quantas linhas mudaram. */
-  private async materialize(ownerUserId: string, fiscalYear: number, expected: readonly ExpectedOccurrence[], current: readonly TaxObligationOccurrence[]): Promise<number> {
+  private async materialize(ownerUserId: string, fiscalYear: number, expected: readonly ExpectedOccurrence[], unresolved: ReadonlySet<string>, current: readonly TaxObligationOccurrence[]): Promise<number> {
     const { repo } = this.deps;
     const live = new Map(current.map((r) => [keyOf(r), r]));
     const missing = expected.filter((e) => !live.has(keyOf(e)));
@@ -740,7 +749,7 @@ export class ComplianceCycleService {
       await repo.reschedule(ownerUserId, row, e, notice);
       changes += 1;
     }
-    for (const row of [...live.values()].filter(reevaluated)) {
+    for (const row of [...live.values()].filter((r) => reevaluated(r) && !unresolved.has(r.obligation))) {
       await repo.retire(ownerUserId, row);
       changes += 1;
     }
@@ -772,6 +781,7 @@ export class ComplianceCycleService {
       if (!prerequisite) throw error;
       return waitingFor(prerequisite);
     });
+    assertCatalogued(outcome.prerequisites, this.deps.calendar.countryPrerequisites);
     const pending = await this.deps.pendings.countOpenSince(ownerUserId, new Date(`${this.deps.calendar.periodBounds(row.period).start}T00:00:00.000Z`));
     if (pending === 0) return outcome;
     const sales = { code: 'PENDING_SALES', detail: `${pending} venda(s) ou evento(s) ainda não chegaram à contabilidade.` };
@@ -804,9 +814,13 @@ export class ComplianceCycleService {
       await step();
       return true;
     } catch (error) {
-      logger.warn('Ciclo de obrigações: a etapa falhou e será tentada na próxima passada', { ...context, error });
-      return false;
+      return this.failed(context, error);
     }
+  }
+
+  private failed(context: Record<string, unknown>, error: unknown): false {
+    logger.warn('Ciclo de obrigações: a etapa falhou e será tentada na próxima passada', { ...context, error });
+    return false;
   }
 }
 

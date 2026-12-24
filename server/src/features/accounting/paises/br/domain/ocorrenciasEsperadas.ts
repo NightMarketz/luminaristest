@@ -1,7 +1,7 @@
 import { datasDeVencimento } from '../../../../../lib/ibsCbsApuracao';
 import { linhaLegalVigente, ParametroLegalAusenteError } from '../../../../legalParameters/public/legalParameter';
 import type { LinhaLegal } from '../../../../legalParameters/public/legalParameter.types';
-import type { ExpectedOccurrence } from '../../../models/complianceCycle';
+import type { ExpectedOccurrence, ExpectedYear } from '../../../models/complianceCycle';
 import { vencimentoIbsCbsDe } from '../../../models/ibsCbsParams';
 import { resolverObrigacoes, type LinhaMatriz } from '../../../models/obrigacoesPorRegime';
 import { mesesEmAtividade } from '../../../models/taxAssessmentCalcAnual';
@@ -20,13 +20,22 @@ export function ocorrenciasEsperadas(
   prazos: readonly LinhaLegal[],
   feriados: readonly LinhaLegal[],
   ano: number,
-): ExpectedOccurrence[] {
+): ExpectedYear {
   const fimDaEmpresa = fimDasObrigacoes(perfil);
   const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, fimDaEmpresa);
-  if (meses.length === 0) return [];
+  if (meses.length === 0) return { occurrences: [], failures: [] };
   const competencias = meses.map((m) => `${ano}-${String(m).padStart(2, '0')}`);
   const trimestres = [...new Set(meses.map((m) => `${ano}-T0${Math.ceil(m / 3)}`))];
   const esperadas: ExpectedOccurrence[] = [];
+  const falhas = new Map<string, unknown>();
+  /** Um prazo com defeito tira do ano a obrigação dele, inteira, e só ela. */
+  const isolar = (obrigacao: string, montar: () => void): void => {
+    try {
+      montar();
+    } catch (error) {
+      falhas.set(obrigacao, error);
+    }
+  };
 
   const prazo = (obrigacao: ObrigacaoComPrazo, modalidade: ModalidadePrazo, periodo: string): Pick<ExpectedOccurrence, 'dueDate' | 'dueRule' | 'dueSource' | 'dueRuleParameterId'> | null => {
     const linha = linhaDePrazo(prazos, obrigacao, modalidade, periodo, perfil.codMun);
@@ -34,34 +43,37 @@ export function ocorrenciasEsperadas(
     const regra = regraDaLinha(linha);
     return { dueDate: vencimentoDe(regra, periodo, feriados, perfil.codMun, linha), dueRule: regra, dueSource: linha.fonte, dueRuleParameterId: linha.id };
   };
-  const incluir = (obrigacao: ObrigacaoComPrazo, modalidade: ModalidadePrazo, periodos: readonly string[], pergunta?: string): void => {
-    for (const periodo of periodos) {
-      const p = prazo(obrigacao, modalidade, periodo);
-      if (p) esperadas.push({ obligation: obrigacao, period: periodo, ...p, ...(pergunta ? { pendingQuestion: pergunta } : {}) });
-    }
-  };
+  const incluir = (obrigacao: ObrigacaoComPrazo, modalidade: ModalidadePrazo, periodos: readonly string[], pergunta?: string): void =>
+    isolar(obrigacao, () => {
+      for (const periodo of periodos) {
+        const p = prazo(obrigacao, modalidade, periodo);
+        if (p) esperadas.push({ obligation: obrigacao, period: periodo, ...p, ...(pergunta ? { pendingQuestion: pergunta } : {}) });
+      }
+    });
   const fim = fimDaEmpresa?.startsWith(`${ano}-`) ? fimDaEmpresa : null;
   /**
    * O último IRPJ e a última CSLL da empresa encerrada (o trimestre do evento, ou o ajuste do ano) vencem no fim do mês seguinte
    * ao evento, em quota única. O período não muda, porque é por ele que a apuração se liga à ocorrência.
    */
-  const incluirDarf = (obrigacao: 'DARF_IRPJ' | 'DARF_CSLL', modalidade: ModalidadePrazo, periodo: string, ultimo: boolean): void => {
-    const normal = prazo(obrigacao, modalidade, periodo);
-    const especial = fim && ultimo ? prazo(obrigacao, 'SITUACAO_ESPECIAL', fim) : null;
-    if (!fim || !normal || !especial || especial.dueDate === normal.dueDate) return incluir(obrigacao, modalidade, [periodo]);
-    esperadas.push({ obligation: obrigacao, period: periodo, ...especial, pendingQuestion: perguntaDeEncerramento(obrigacao, fim, normal.dueDate) });
-  };
+  const incluirDarf = (obrigacao: 'DARF_IRPJ' | 'DARF_CSLL', modalidade: ModalidadePrazo, periodo: string, ultimo: boolean): void =>
+    isolar(obrigacao, () => {
+      const normal = prazo(obrigacao, modalidade, periodo);
+      const especial = fim && ultimo ? prazo(obrigacao, 'SITUACAO_ESPECIAL', fim) : null;
+      if (!fim || !normal || !especial || especial.dueDate === normal.dueDate) return incluir(obrigacao, modalidade, [periodo]);
+      esperadas.push({ obligation: obrigacao, period: periodo, ...especial, pendingQuestion: perguntaDeEncerramento(obrigacao, fim, normal.dueDate) });
+    });
   /**
    * Empresa encerrada no ano: a declaração anual aparece no prazo de situação especial, que vence antes (entregar antes não dá
    * multa). No lucro o sistema sabe que a atividade parou, não se houve extinção: pergunta e diz o prazo normal. No Simples e no
    * MEI, o encerramento é a baixa, e não há o que perguntar.
    */
-  const incluirAnual = (obrigacao: DeclaracaoAnual, pergunta?: string): void => {
-    if (!fim) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
-    const normal = prazo(obrigacao, 'ANUAL', String(ano))?.dueDate;
-    const aviso = ehDoSimples(perfil.regime) ? avisoDeBaixa(obrigacao, fim) : perguntaDeEncerramento(obrigacao, fim, normal);
-    incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, aviso].filter(Boolean).join(' '));
-  };
+  const incluirAnual = (obrigacao: DeclaracaoAnual, pergunta?: string): void =>
+    isolar(obrigacao, () => {
+      if (!fim) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
+      const normal = prazo(obrigacao, 'ANUAL', String(ano))?.dueDate;
+      const aviso = ehDoSimples(perfil.regime) ? avisoDeBaixa(obrigacao, fim) : perguntaDeEncerramento(obrigacao, fim, normal);
+      incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, aviso].filter(Boolean).join(' '));
+    });
 
   const lucro = periodosIrpjCsll(perfil, ano);
   if (lucro) {
@@ -97,7 +109,7 @@ export function ocorrenciasEsperadas(
         incluirAnual('PGDAS_D_ANUAL', o.perguntaPendente);
         break;
       case 'IBS_CBS_APURACAO':
-        esperadas.push(...guiasIbsCbs(competencias, prazos, feriados, perfil.codMun));
+        for (const tributo of ['CBS', 'IBS'] as const) isolar(tributo, () => esperadas.push(...guiasIbsCbs(tributo, competencias, prazos, feriados, perfil.codMun)));
         break;
       case 'LIVRO_CAIXA': // não se entrega
       case 'RECEITAS_ANTERIORES_OPCAO': // fora do BRIEF (criada depois dele); o prazo está na própria linha da matriz
@@ -111,21 +123,26 @@ export function ocorrenciasEsperadas(
       if (depoisDaParada) o.pendingQuestion = [o.pendingQuestion, perguntaDaBaixa(parouEm)].filter(Boolean).join(' ');
     }
   }
-  return esperadas.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.obligation.localeCompare(b.obligation) || a.period.localeCompare(b.period));
+  return {
+    occurrences: esperadas
+      .filter((o) => !falhas.has(o.obligation))
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.obligation.localeCompare(b.obligation) || a.period.localeCompare(b.period)),
+    failures: [...falhas].map(([obligation, error]) => ({ obligation, error })),
+  };
 }
 
 /** A DCTFWeb anual só se entrega com valor a declarar (IN RFB 2.237/2024 art. 7º § 2º), e o sistema não sabe se houve 13º. */
 const PERGUNTA_DO_13 = 'A empresa pagou 13º salário a empregado neste ano? Se pagou, transmita a DCTFWeb do 13º até este prazo; se não, dispense com esse motivo.';
 
 /** CBS e IBS: só com a linha de vencimento publicada para a competência. */
-function guiasIbsCbs(competencias: readonly string[], prazos: readonly LinhaLegal[], feriados: readonly LinhaLegal[], codMun: string | null): ExpectedOccurrence[] {
-  return (['CBS', 'IBS'] as const).flatMap((tributo) => competencias.flatMap((competencia): ExpectedOccurrence[] => {
+function guiasIbsCbs(tributo: 'CBS' | 'IBS', competencias: readonly string[], prazos: readonly LinhaLegal[], feriados: readonly LinhaLegal[], codMun: string | null): ExpectedOccurrence[] {
+  return competencias.flatMap((competencia): ExpectedOccurrence[] => {
     const v = vencimentoIbsCbsDe(prazos, tributo, competencia);
     if (!v) return [];
     if (v.regra === null) throw new Error(`IBS_CBS ${v.linhaId}: regra de vencimento desconhecida '${v.valor}'.`);
     const { vencimento } = datasDeVencimento(v.regra, Number(competencia.slice(0, 4)), Number(competencia.slice(5)), feriados, codMun);
     return [{ obligation: tributo, period: competencia, dueDate: vencimento, dueRule: v.regra, dueSource: v.fonte, dueRuleParameterId: v.linhaId }];
-  }));
+  });
 }
 
 /**

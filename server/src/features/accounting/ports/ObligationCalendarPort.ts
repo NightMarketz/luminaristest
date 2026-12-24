@@ -1,4 +1,4 @@
-import type { ExpectedOccurrence } from '../models/complianceCycle';
+import type { ExpectedYear } from '../models/complianceCycle';
 
 /**
  * BE-INCR-CICLO-FISCAL PR-1 (nó CICLO-FISCAL, BRIEF §7) — o calendário de obrigações do país da empresa. O centro guarda e
@@ -11,9 +11,9 @@ export interface ObligationCalendarPort {
   readonly reviewableYears: number;
   /**
    * O que a lei espera da PJ no ano, por vencimento. Sem perfil fiscal do ano, o que o do ano anterior faz esperar, cada
-   * ocorrência com a pergunta que pede o cadastro; `null` = nem isso.
+   * ocorrência com a pergunta que pede o cadastro; `null` = nem isso. O prazo que não sai derruba só a obrigação dele.
    */
-  expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedOccurrence[] | null>;
+  expectedOccurrences(ownerUserId: string, fiscalYear: number): Promise<ExpectedYear | null>;
   /** Primeiro e último dia (date-only) do período; a ocorrência só é processada depois do último. */
   periodBounds(period: string): { start: string; end: string };
   /** Conta os dias úteis depois de `today` até `dueDate`, inclusive; 0 se o prazo é hoje ou já passou. */

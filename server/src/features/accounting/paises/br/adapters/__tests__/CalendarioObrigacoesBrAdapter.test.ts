@@ -27,10 +27,10 @@ it('sem perfil no ano ⇒ null, e não uma lista vazia', async () => {
 it('sem o perfil do ano, mas com o do anterior ⇒ os prazos do regime anterior, cada um pedindo o cadastro (L-20261223-134958-f74a)', async () => {
   const projetadas = await montar([perfil(2026, 'PRESUMIDO')]).adapter.expectedOccurrences('pj', 2027);
   const confirmadas = await montar([perfil(2026, 'PRESUMIDO'), perfil(2027, 'PRESUMIDO')]).adapter.expectedOccurrences('pj', 2027);
-  const semPergunta = (os: typeof projetadas) => os?.map(({ pendingQuestion: _pergunta, ...o }) => o);
-  expect(projetadas?.length).toBeGreaterThan(0);
+  const semPergunta = (ano: typeof projetadas) => ano?.occurrences.map(({ pendingQuestion: _pergunta, ...o }) => o);
+  expect(projetadas?.occurrences.length).toBeGreaterThan(0);
   expect(semPergunta(projetadas)).toEqual(semPergunta(confirmadas));
-  for (const o of projetadas ?? []) expect(o.pendingQuestion).toMatch(/^Prazo pelo regime de 2026\. Cadastre o perfil fiscal da empresa de 2027 para confirmá-lo\./);
+  for (const o of projetadas?.occurrences ?? []) expect(o.pendingQuestion).toMatch(/^Prazo pelo regime de 2026\. Cadastre o perfil fiscal da empresa de 2027 para confirmá-lo\./);
 });
 
 it.each([
@@ -38,7 +38,7 @@ it.each([
   ['com a baixa em 10/02/2027: só até ela', '2027-02-10', 2],
 ])('MEI sem o perfil do ano, %s', async (_caso, baixaCnpjEm, meses) => {
   const os = await montar([{ ...perfil(2026, 'MEI'), encerramentoAtividadeEm: '2026-10-15', baixaCnpjEm } as never]).adapter.expectedOccurrences('pj', 2027);
-  expect(os?.filter((o) => o.obligation === 'DAS')).toHaveLength(meses);
+  expect(os?.occurrences.filter((o) => o.obligation === 'DAS')).toHaveLength(meses);
 });
 
 it.each([
@@ -51,7 +51,8 @@ it.each([
 it('Presumido 2026: o calendário da lei, lido pela PJ', async () => {
   const { adapter, findByYear } = montar([perfil(2026, 'PRESUMIDO')]);
   const os = await adapter.expectedOccurrences('pj', 2026);
-  expect(os).toEqual(expect.arrayContaining([expect.objectContaining({ obligation: 'PIS', period: '2026-11', dueDate: '2026-12-24' })]));
+  expect(os?.failures).toEqual([]);
+  expect(os?.occurrences).toEqual(expect.arrayContaining([expect.objectContaining({ obligation: 'PIS', period: '2026-11', dueDate: '2026-12-24' })]));
   expect(findByYear).toHaveBeenCalledWith({ ownerUserId: 'pj' }, 2026);
 });
 
@@ -92,7 +93,7 @@ describe('dias úteis até o vencimento', () => {
 
   it('data fixa em dia não útil não muda (31/03/2029, sábado, depois da Sexta-feira Santa); o aviso conta até o último dia útil antes dela', async () => {
     const { adapter } = montar([perfil(2028, 'SIMPLES')]);
-    const anual = (await adapter.expectedOccurrences('pj', 2028))?.find((o) => o.obligation === 'PGDAS_D_ANUAL');
+    const anual = (await adapter.expectedOccurrences('pj', 2028))?.occurrences.find((o) => o.obligation === 'PGDAS_D_ANUAL');
     expect(anual).toMatchObject({ period: '2028', dueDate: '2029-03-31' });
     const ver = async (hoje: string) => {
       const dias = (await adapter.businessDayCounter('pj', hoje))(anual!.dueDate);

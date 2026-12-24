@@ -1,6 +1,6 @@
 import { FERIADOS_SEMENTE, legalParamsSeedRows, LEGAL_PARAMS_SEED_FILES, SIMPLES_SEED_FILES } from '@test/helpers/legalParams';
 import type { LinhaLegal } from '../../../../../legalParameters/models/legalParameter';
-import type { ExpectedOccurrence } from '../../../../models/complianceCycle';
+import type { ExpectedOccurrence, ExpectedYear } from '../../../../models/complianceCycle';
 import { matrizObrigacoesDe } from '../../../../models/obrigacoesPorRegime';
 import { vencimentoQuotaUnica } from '../../../../models/taxAssessmentMemoExport';
 import type { PerfilDoAno } from '../../models/cicloFiscal';
@@ -19,8 +19,15 @@ const PERFIL: PerfilDoAno = {
   derivadas: { ingressoComReceitasAnteriores: false },
   codMun: null,
 };
-const esperadas = (p: Partial<PerfilDoAno>, ano: number, linhas = LINHAS): ExpectedOccurrence[] =>
+/** O ano inteiro, com o que falhou. */
+const calendario = (p: Partial<PerfilDoAno>, ano: number, linhas = LINHAS): ExpectedYear =>
   ocorrenciasEsperadas({ ...PERFIL, ...p }, matrizObrigacoesDe(linhas, `${ano}-12-31`), linhas, FERIADOS_SEMENTE, ano);
+/** As ocorrências de um ano em que nada falhou. */
+const esperadas = (p: Partial<PerfilDoAno>, ano: number, linhas = LINHAS): ExpectedOccurrence[] => {
+  const { occurrences, failures } = calendario(p, ano, linhas);
+  expect(failures).toEqual([]);
+  return occurrences;
+};
 const contagem = (os: readonly ExpectedOccurrence[]): Record<string, number> =>
   os.reduce<Record<string, number>>((acc, o) => ({ ...acc, [o.obligation]: (acc[o.obligation] ?? 0) + 1 }), {});
 const uma = (os: readonly ExpectedOccurrence[], obligation: string, period: string) => os.find((o) => o.obligation === obligation && o.period === period);
@@ -201,14 +208,35 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
     expect([das('3550308', '2026-06'), das('3550308', '2026-07'), das('3304557', '2026-06'), das(null, '2026-06')]).toEqual(['2026-12-30', '2026-08-20', '2026-07-20', '2026-07-20']);
   });
 
-  it('prazo sem nenhuma linha publicada é erro nomeado, não obrigação que some do calendário', () => {
-    const semEcf = LINHAS.filter((l) => !(l.tabela === 'PRAZO_OBRIGACAO' && l.chave === 'ECF'));
-    expect(() => esperadas({}, 2026, semEcf)).toThrow(expect.objectContaining({ errorCode: 'PARAMETRO_LEGAL_AUSENTE' }));
-  });
+  describe('um prazo com defeito é falha da obrigação dele, e só dela (L-20261224-115136-789f)', () => {
+    const menos = (ano: number, ...fora: string[]) => esperadas({}, ano).filter((o) => !fora.includes(o.obligation));
 
-  it('linha com regra que o código não calcula é erro que cita a linha', () => {
-    const ruim = LINHAS.map((l) => (l.id === 'prz-ecf-anual' ? { ...l, valorTexto: 'DIA_99' } : l));
-    expect(() => esperadas({}, 2026, ruim)).toThrow("prz-ecf-anual: regra desconhecida 'DIA_99'");
+    it('sem nenhuma linha publicada: falha nomeada, não obrigação que some calada; as outras saem iguais', () => {
+      const semEcf = LINHAS.filter((l) => !(l.tabela === 'PRAZO_OBRIGACAO' && l.chave === 'ECF'));
+      expect(calendario({}, 2026, semEcf)).toEqual({ occurrences: menos(2026, 'ECF'), failures: [{ obligation: 'ECF', error: expect.objectContaining({ errorCode: 'PARAMETRO_LEGAL_AUSENTE' }) }] });
+    });
+
+    it('regra que o código não calcula: a falha cita a linha; o defeito de um mês tira a obrigação inteira, não só o mês', () => {
+      const ruim = [...LINHAS, linha({ id: 'pis-junho', chave: 'PIS', discriminador: 'MENSAL', valorTexto: 'DIA_99', vigenteDesde: '2026-06-01', vigenteAte: '2026-06-30' })];
+      const { occurrences, failures } = calendario({}, 2026, ruim);
+      expect(occurrences).toEqual(menos(2026, 'PIS'));
+      expect(failures).toEqual([{ obligation: 'PIS', error: new Error("PRAZO_OBRIGACAO pis-junho: regra desconhecida 'DIA_99'.") }]);
+    });
+
+    it('empresa encerrada: o prazo de situação especial com defeito tira o IRPJ e deixa a CSLL', () => {
+      const semEspecial = LINHAS.filter((l) => !(l.tabela === 'PRAZO_OBRIGACAO' && l.chave === 'DARF_IRPJ' && l.discriminador === 'SITUACAO_ESPECIAL'));
+      const { occurrences, failures } = calendario({ encerramentoAtividadeEm: '2026-08-10' }, 2026, semEspecial);
+      expect(failures.map((f) => f.obligation)).toEqual(['DARF_IRPJ']);
+      expect(contagem(occurrences)).toMatchObject({ DARF_CSLL: 3 });
+      expect(contagem(occurrences)).not.toHaveProperty('DARF_IRPJ');
+    });
+
+    it('vencimento da CBS com defeito: sai a CBS, fica o IBS', () => {
+      const ruim = LINHAS.map((l) => (l.tabela === 'IBS_CBS' && l.chave === 'CBS' && l.discriminador === 'VENCIMENTO' ? { ...l, valorTexto: 'DIA_99' } : l));
+      const { occurrences, failures } = calendario({}, 2027, ruim);
+      expect(occurrences).toEqual(menos(2027, 'CBS'));
+      expect(failures).toEqual([{ obligation: 'CBS', error: expect.objectContaining({ message: expect.stringContaining("'DIA_99'") }) }]);
+    });
   });
 
   it('sai por vencimento, sem repetir obrigação × período', () => {

@@ -57,7 +57,11 @@ export class MitObrigacaoAdapter implements ObligationFilePort {
     const esperadas: Array<Pick<TaxAssessment, 'tributo' | 'anoCalendario' | 'periodo' | 'status' | 'deletedAt'>> = [];
     const confirmadas: TaxAssessment[] = [];
     for (const a of anosDoPa(ano, mes)) {
-      for (const o of (await this.calendar.expectedOccurrences(ownerUserId, a)) ?? []) {
+      const { occurrences, failures } = (await this.calendar.expectedOccurrences(ownerUserId, a)) ?? { occurrences: [], failures: [] };
+      // Sem saber as guias que caem no mês, o MIT sairia incompleto.
+      const semPrazo = failures.find((f) => TRIBUTO_DA_GUIA[f.obligation]);
+      if (semPrazo) throw semPrazo.error;
+      for (const o of occurrences) {
         const tributo = TRIBUTO_DA_GUIA[o.obligation];
         if (!tributo) continue;
         const sufixo = o.period.slice(5);

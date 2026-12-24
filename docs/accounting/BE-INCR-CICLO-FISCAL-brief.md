@@ -316,6 +316,9 @@ Cada item é testável sozinho. **[F-CF-n]** = o fork que decidiu o item. Todos 
    é regra brasileira (forma do IRPJ, trimestres, modalidade de PIS/COFINS) e nasce em
    `paises/br/models/periodosEsperados.ts`; o `TaxAssessmentPeriodosService` (legado BR) passa a importá-la, e por isso
    **usa a entrada `LEGADO_BR`** dele na `P1` (ADR-PAIS-NA-BORDA R7, F-PBA-5 a; ver o bloco da emenda).
+   **Prazo com defeito** (linha legal ausente ou com regra desconhecida, `L-20261224-115136-789f`): a falha é da obrigação, não
+   do ano. O retorno é `ExpectedYear` (`occurrences` e `failures`); a obrigação que falhou sai inteira da lista, as linhas que
+   ela já tem ficam como estão, a passada conta a falha, e quem precisa da lista completa (o MIT) recusa em vez de seguir.
    Testes: Simples 2026 ⇒ 12 DAS + DEFIS em 03/2027; Presumido trimestral 2026 ⇒ 4×2 DARF + 12 PIS + 12 COFINS +
    12 DCTFWeb + ECD (se obrigatória) + ECF; Presumido 2027 ⇒ sem PIS/COFINS, com CBS (IBS só com linha publicada);
    Reinf `CONDICIONAL` aparece com a pergunta pendente; obrigação `NAO_SE_APLICA` não aparece; MEI 2026 ⇒ DASN-SIMEI
@@ -346,7 +349,8 @@ Cada item é testável sozinho. **[F-CF-n]** = o fork que decidiu o item. Todos 
    `PREVIOUS_PERIOD_PENDING`, `LEGAL_PARAMETER_MISSING`, `PROVISION_ACCOUNTS_MISSING`) e os brasileiros em
    `PRE_REQUISITOS_BR` (`paises/br/models/cicloFiscal.ts`: `TETO_PRESUMIDO_EXCEDIDO`, `LALUR_PARTE_B`,
    `CBS_REFERENCIA_PROVISORIA`, `REINF_SEM_CNPJ_DECLARANTE`, `REINF_SEM_CONTATO`, `SPED_SEM_GERACAO_ANTERIOR`,
-   `SPED_ENTRADA_INVALIDA`). Cada um com código, mensagem pt/en e uma de duas
+   `SPED_ENTRADA_INVALIDA`). Código fora das duas listas é falha da etapa, e a ocorrência não muda (`assertCatalogued`,
+   `L-20261224-115135-7fc5`). Cada um com código, mensagem pt/en e uma de duas
    origens, ambas **lidas**: (i) o erro nomeado do serviço dono, que o job só mapeia sem reimplementar a regra; ou (ii) um
    estado lido de repositório que já existe (perfil do ano, unidade, pendência de venda, encerramento do exercício,
    geração anterior do SPED). Os códigos:
@@ -590,7 +594,7 @@ export function assertTransition(from: OccurrenceState, to: OccurrenceState, rea
 // PR-1 — CENTRO: server/src/features/accounting/ports/ObligationCalendarPort.ts
 export interface ObligationCalendarPort {
   /** O que a lei do país espera da PJ no ano (F-CF-9). BR: ocorrenciasEsperadas + vencimentoDe + perfil, matriz, prazos, feriados. */
-  expectedOccurrences(scope: AccountingScope, fiscalYear: number, tx?: Prisma.TransactionClient): Promise<ExpectedOccurrence[]>;
+  expectedOccurrences(scope: AccountingScope, fiscalYear: number, tx?: Prisma.TransactionClient): Promise<ExpectedYear | null>; // { occurrences, failures }, item 4
   /** Dias úteis de `today` até `dueDate` pelo calendário do país (feriado nacional e, no BR, o municipal: §9 item 1). */
   businessDaysUntil(dueDate: string, today: string, codMun: string | null): number;
   /** Os códigos de pré-requisito que o país acrescenta aos do centro (i18n e DTO de leitura). */

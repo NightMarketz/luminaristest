@@ -26,6 +26,7 @@ class FaltaAliquota extends Error {}
 describe('ComplianceCycleService.process', () => {
   let pj: string;
   let expected: ExpectedOccurrence[] | null;
+  let semPrazo: string[] = [];
   let apagadas: string[] = [];
   let chamada: number;
   const preview = jest.fn<Promise<PreviewOutcome>, [{ unitId: string; actorUserId: string }, { obligation: string; period: string }]>();
@@ -45,7 +46,8 @@ describe('ComplianceCycleService.process', () => {
     calendar: {
       countryPrerequisites: [],
       reviewableYears: 2,
-      expectedOccurrences: async (_owner, ano) => (ano === 2026 ? expected : null),
+      expectedOccurrences: async (_owner, ano) =>
+        ano === 2026 && expected ? { occurrences: expected.filter((o) => !semPrazo.includes(o.obligation)), failures: semPrazo.map((obligation) => ({ obligation, error: new Error('regra desconhecida') })) } : null,
       periodBounds: (p) => ({ start: `${p}-01`, end: `${p}-30` }),
       businessDayCounter: async () => () => 9,
       cutoffDays: async () => () => '2026-12-07',
@@ -68,6 +70,7 @@ describe('ComplianceCycleService.process', () => {
     await prisma.companyFiscalProfile.create({ data: { userId: pj, anoCalendario: 2026, regime: 'PRESUMIDO', createdById: pj, updatedById: pj } });
     await unidade('un-1');
     expected = [espera('TA', '2026-11')];
+    semPrazo = [];
     chamada = 0;
     apagadas = [];
     lastConfirmedUnit.mockReset().mockResolvedValue(null);
@@ -302,6 +305,42 @@ describe('ComplianceCycleService.process', () => {
     await desde(null);
     await servico.process(HOJE);
     expect(await vivas()).toEqual(['TA 2026-08', 'TA 2026-09', 'TA 2026-10', 'TB 2026-09']);
+  });
+
+  it('prazo legal com defeito: conta a falha e não retira nem estorna o que é da obrigação; as outras seguem; corrigido, tudo volta (L-20261224-115136-789f)', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+    expected = [espera('TA', '2026-10'), espera('TB', '2026-10')];
+    await servico.process(HOJE);
+    expected = [espera('TA', '2026-10'), espera('TA', '2026-11'), espera('TB', '2026-10'), espera('TB', '2026-11')];
+    semPrazo = ['TA'];
+    undoEstimates.mockClear();
+    expect(await servico.process(HOJE)).toMatchObject({ companies: 1, failures: 1, materialized: 1, previews: 1, unchanged: 2 });
+    expect((await linhas()).map((l) => [l.obligation, l.period, l.state, l.deletedAt])).toEqual([
+      ['TA', '2026-10', 'PREVIEW_CALCULATED', null],
+      ['TB', '2026-10', 'PREVIEW_CALCULATED', null],
+      ['TB', '2026-11', 'PREVIEW_CALCULATED', null],
+    ]);
+    expect(undoEstimates.mock.calls.filter(([, ano]) => ano === 2026).map(([, , periodos]) => [...new Set(periodos)].sort())).toEqual([['2026-10', '2026-11']]); // só a família da TB
+    expect(warn.mock.calls.map(([, contexto]) => contexto)).toEqual([{ ownerUserId: pj, fiscalYear: 2026, obligation: 'TA', error: expect.any(Error) }]);
+    semPrazo = [];
+    expect(await servico.process(HOJE)).toMatchObject({ failures: 0, materialized: 1, previews: 1, unchanged: 3 });
+  });
+
+  it('ano anterior com um prazo com defeito: a linha que ainda vence mantém o ano à vista', async () => {
+    jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+    expected = [espera('TA', '2026-12', '2027-07-30'), espera('TB', '2026-12', '2027-01-20')];
+    await servico.process('2027-01-10');
+    semPrazo = ['TA'];
+    expect(await servico.process('2027-02-01')).toMatchObject({ failures: 1, unchanged: 2 });
+    expect(await servico.process('2027-08-02')).toMatchObject({ failures: 1, unchanged: 0 }); // vencidas as duas, só o aviso
+  });
+
+  it('pré-requisito fora do catálogo ⇒ falha, e a ocorrência não muda (L-20261224-115135-7fc5)', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => logger);
+    preview.mockResolvedValue({ preview: previa('7'), prerequisites: [{ code: 'INVENTADO', detail: 'x' }] });
+    expect(await servico.process(HOJE)).toMatchObject({ failures: 1, awaiting: 0, previews: 0 });
+    expect((await linhas())[0]).toMatchObject({ state: 'EXPECTED', version: 0, prerequisites: null });
+    expect(warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ error: expect.objectContaining({ message: expect.stringContaining("'INVENTADO'") }) }));
   });
 
   it('a confirmada e a concluída não são da rotina: nem recalcula, nem retira', async () => {

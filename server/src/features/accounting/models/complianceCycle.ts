@@ -50,6 +50,12 @@ export interface Prerequisite {
   detail: string;
 }
 
+/** O catálogo é fechado (BRIEF item 7): a tela traduz a pendência pelo código, e um código sem tradução não diz nada a ninguém. */
+export function assertCatalogued(prerequisites: readonly Prerequisite[], country: readonly string[]): void {
+  const unknown = prerequisites.find(({ code }) => !(CENTER_PREREQUISITES as readonly string[]).includes(code) && !country.includes(code));
+  if (unknown) throw new Error(`Pré-requisito '${unknown.code}' fora do catálogo do ciclo de obrigações.`);
+}
+
 /** Centavos em string inteira. `baseCents` nulo = o tributo não sai de uma base única (ex.: débito menos crédito). */
 export interface PreviewTax {
   baseCents: string | null;
@@ -76,6 +82,13 @@ export interface ExpectedOccurrence {
   dueRuleParameterId: string | null;
   /** A obrigação depende de uma resposta que falta; a pergunta acompanha a ocorrência em vez de escondê-la. */
   pendingQuestion?: string;
+}
+
+/** O calendário de um ano. Uma obrigação está em `occurrences` ou em `failures`, nunca nas duas. */
+export interface ExpectedYear {
+  occurrences: ExpectedOccurrence[];
+  /** A lei pede, e o prazo não saiu (linha legal ausente ou com defeito). Não é "deixou de ser devida": quem lê não a ignora. */
+  failures: ReadonlyArray<{ obligation: string; error: unknown }>;
 }
 
 export const DUE_STATUSES = ['ON_TIME', 'DUE_SOON', 'OVERDUE'] as const;
