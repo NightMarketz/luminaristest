@@ -1,10 +1,11 @@
 /**
  * CP-20 (BE-INCR-CADASTRO-PRODUTO) — repassa código de barras e unidade do perfil fiscal para o cadastro, conta a conta.
- * Rode depois do `product-catalog-rollout` e antes sobre uma cópia do banco real (`DATABASE_URL`).
+ * Rode depois do `product-catalog-rollout` e antes sobre uma cópia do banco real (`DATABASE_URL`). É a forma compilada
+ * (`npm run build`), a única que existe na imagem de produção, que não leva o `ts-node`.
  *
- *   npx ts-node -r tsconfig-paths/register src/scripts/product-catalog-fiscal-backfill.ts --dry-run --report ensaio.jsonl
- *   npx ts-node -r tsconfig-paths/register src/scripts/product-catalog-fiscal-backfill.ts --report repasse.jsonl
- *   npx ts-node -r tsconfig-paths/register src/scripts/product-catalog-fiscal-backfill.ts --undo repasse.jsonl
+ *   node dist/scripts/product-catalog-fiscal-backfill.js --dry-run --report ensaio.jsonl
+ *   node dist/scripts/product-catalog-fiscal-backfill.js --report repasse.jsonl
+ *   node dist/scripts/product-catalog-fiscal-backfill.js --undo repasse.jsonl
  *
  * O relatório é um JSON por linha, gravado antes de cada escrita: guarde-o com o backup do dia, porque a volta do CP-PR-4
  * depende dele. O arquivo não pode existir (uma segunda rodada não apaga o relatório da primeira).
