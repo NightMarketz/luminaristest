@@ -25,7 +25,7 @@
 | A2 | [[D7]] — PNCT | 31/12/2026 | Corrigir até o prazo, com o contador |
 | A4 | [[RETENCOES-FONTE]] — a CSRF muda | **01/01/2027** | Itens 25 e 30 (item 26 na `main`, #1837); ver B2 |
 | A5 | [[PES-4]] — licença-paternidade nova | 01/01/2027 | Dias por vigência e cadastro em `main` (#1669, #1677). Falta o cálculo, que espera o motor (B1 item 2) e o `executa` |
-| A6 | [[PAIS-NA-BORDA]] F1 (só a B4b) | 15/01/2027 | Um PR; tem `executa` |
+| A6 | [[PAIS-NA-BORDA]] F2 e F4 a F8 | **31/12/2026** | Forks ratificados e `executa` das seis fatias em 23/12. Falta o motor da folha (B1 item 2) na `main` até 26/12. Dia a dia na nota do nó |
 | A7 | [[H2]] → [[M2]] | antes do 1º cliente | Sign-off de browser e 1º deploy. Destrava [[OBS]], [[GOV-AUDITORIA-LACUNAS]], [[GOV-CONTADOR]], [[PACOTE-VALIDADE]] e a prova real do [[F5]] |
 | A8 | Parecer de advogado sobre a guarda do A1 | antes de emitir em produção | Contratar. Vale para [[X10a]], [[X10i]] e [[INTEGRA-CONTADOR]] |
 | A9 | [[X7]] (conferir o ISS com dado real) · [[W6]] (sign-off) | — | Resposta ou conferência do dono |
