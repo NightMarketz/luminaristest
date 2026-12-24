@@ -260,7 +260,6 @@ export const LOTE_DURO = [
 export const LOTE_CONFERIDO = [
   ['my-app/components/layout/AuthSplitLayout.tsx', 'só o layout visual da tela de login; não autentica nem guarda sessão (nome casa "auth")'],
   ['server/src/jobs/DataExchangeStaleSweepScheduler.ts', 'varredura de troca de dados parada; nome casa "psc" (SweeP SCheduler), nada de PSC'],
-  ['server/src/jobs/DocumentSweepScheduler.ts', 'varredura de documento parado e sobra em disco; nome casa "psc" (SweeP SCheduler), nada de PSC'],
   ['server/src/jobs/VecOrphanSweepScheduler.ts', 'varredura de vetor órfão; nome casa "psc" (SweeP SCheduler), nada de PSC'],
   ['my-app/features/accounting/governance/*Assignment*', 'atribuição de contador (assign ≠ sign): tela de governança; a regra de quem acessa está no server'],
   ['my-app/lib/services/accountantAssignments.service.ts', 'cliente HTTP da atribuição de contador (assign ≠ sign)'],

@@ -20,7 +20,7 @@ import { VecOrphanSweepScheduler } from '../VecOrphanSweepScheduler';
 import { TeammateTurnWorker } from '../TeammateTurnWorker';
 import { InMemoryTurnQueue } from '../../features/teammates/adapters/InMemoryTurnQueue';
 import { DocumentProcessingWorker } from '../DocumentProcessingWorker';
-import { DocumentSweepScheduler } from '../DocumentSweepScheduler';
+import { DocumentMaintenanceScheduler } from '../DocumentMaintenanceScheduler';
 import { InMemoryDocumentQueue } from '../../features/documents/adapters/InMemoryDocumentQueue';
 
 const boom = () => Promise.reject(new Error('upstream down'));
@@ -35,7 +35,7 @@ const cases: { file: string; source: string; build: (alert: jest.Mock) => { runO
   { file: 'MpReleaseReportScheduler.ts', source: 'mp_release_report', build: (alert) => new MpReleaseReportScheduler({ fetch: boom, log: silentLog(), alert }) },
   { file: 'ProposalExpiryScheduler.ts', source: 'proposal_expiry', build: (alert) => new ProposalExpiryScheduler({ expire: boom, log: silentLog(), alert }) },
   { file: 'PtaxRateScheduler.ts', source: 'ptax_rate', build: (alert) => new PtaxRateScheduler({ sync: boom, log: silentLog(), alert }) },
-  { file: 'DocumentSweepScheduler.ts', source: 'document_sweep', build: (alert) => new DocumentSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
+  { file: 'DocumentMaintenanceScheduler.ts', source: 'document_maintenance', build: (alert) => new DocumentMaintenanceScheduler({ sweep: boom, log: silentLog(), alert }) },
   { file: 'VecOrphanSweepScheduler.ts', source: 'vec_orphan_sweep', build: (alert) => new VecOrphanSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
 ];
 

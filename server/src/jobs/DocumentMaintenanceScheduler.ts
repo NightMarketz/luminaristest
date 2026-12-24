@@ -1,5 +1,5 @@
 /**
- * DocumentSweepScheduler — BE-INCR-RAG-DOCUMENTOS RAG-PR-D. No boot e de hora em hora: devolve à fila o documento com
+ * DocumentMaintenanceScheduler — BE-INCR-RAG-DOCUMENTOS RAG-PR-D. No boot e de hora em hora: devolve à fila o documento com
  * arquivo em disco que ficou sem job (F-RAG-E3) e o que espera orçamento de IA (item 22: virada de mês), e apaga do
  * disco a sobra de documento encerrado. Molde de `VecOrphanSweepScheduler`.
  */
@@ -8,39 +8,39 @@ import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 import { getFactory } from '../lib/factory';
 import { readMsEnv } from './readMsEnv';
 
-const JOB = 'document_sweep';
+const JOB = 'document_maintenance';
 const DEFAULT_INTERVAL_MS = 3_600_000;
 const DEFAULT_INITIAL_DELAY_MS = 5_000;
 
-export type DocumentSweepSummary = { requeued: number; removed: number; awaitingBudget: number };
+export type DocumentMaintenanceSummary = { requeued: number; removed: number; awaitingBudget: number };
 
-export interface DocumentSweepSchedulerDeps {
-  sweep?: () => Promise<DocumentSweepSummary>;
+export interface DocumentMaintenanceSchedulerDeps {
+  sweep?: () => Promise<DocumentMaintenanceSummary>;
   log?: EventLogger;
   alert?: (payload: AlertPayload) => void;
 }
 
-export interface DocumentSweepSchedulerStartOptions {
+export interface DocumentMaintenanceSchedulerStartOptions {
   intervalMs?: number;
   initialDelayMs?: number;
   allowInTest?: boolean;
 }
 
-export class DocumentSweepScheduler {
+export class DocumentMaintenanceScheduler {
   private running = false;
   private initialTimer: NodeJS.Timeout | null = null;
   private intervalTimer: NodeJS.Timeout | null = null;
-  private readonly sweep: () => Promise<DocumentSweepSummary>;
+  private readonly sweep: () => Promise<DocumentMaintenanceSummary>;
   private readonly log: EventLogger;
   private readonly alert: (payload: AlertPayload) => void;
 
-  constructor(deps: DocumentSweepSchedulerDeps = {}) {
+  constructor(deps: DocumentMaintenanceSchedulerDeps = {}) {
     this.sweep = deps.sweep ?? (() => getFactory().getDocumentJobService().sweep());
     this.log = deps.log ?? logger;
     this.alert = deps.alert ?? sendAlertWebhook;
   }
 
-  async runOnce(): Promise<DocumentSweepSummary | { skipped: 'lock' }> {
+  async runOnce(): Promise<DocumentMaintenanceSummary | { skipped: 'lock' }> {
     if (this.running) {
       this.log.event('warn', 'job.skipped', JOB, { job: JOB, reason: 'skipped_due_to_lock' });
       return { skipped: 'lock' };
@@ -53,14 +53,14 @@ export class DocumentSweepScheduler {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.log.event('error', 'job.failed', JOB, { job: JOB, error: message });
-      this.alert({ source: 'document_sweep', event: 'job_failed', timestamp: new Date().toISOString(), job: JOB, error: message });
+      this.alert({ source: 'document_maintenance', event: 'job_failed', timestamp: new Date().toISOString(), job: JOB, error: message });
       throw error;
     } finally {
       this.running = false;
     }
   }
 
-  start(options: DocumentSweepSchedulerStartOptions = {}): void {
+  start(options: DocumentMaintenanceSchedulerStartOptions = {}): void {
     if (process.env.NODE_ENV === 'test' && !options.allowInTest) {
       this.log.event('info', 'job.skipped', JOB, { job: JOB, reason: 'disabled_in_test' });
       return;
@@ -69,8 +69,8 @@ export class DocumentSweepScheduler {
       this.log.event('warn', 'job.skipped', JOB, { job: JOB, reason: 'already_started' });
       return;
     }
-    const intervalMs = options.intervalMs ?? readMsEnv('DOCUMENT_SWEEP_INTERVAL_MS', DEFAULT_INTERVAL_MS, 1);
-    const initialDelayMs = options.initialDelayMs ?? readMsEnv('DOCUMENT_SWEEP_INITIAL_DELAY_MS', DEFAULT_INITIAL_DELAY_MS, 0);
+    const intervalMs = options.intervalMs ?? readMsEnv('DOCUMENT_MAINTENANCE_INTERVAL_MS', DEFAULT_INTERVAL_MS, 1);
+    const initialDelayMs = options.initialDelayMs ?? readMsEnv('DOCUMENT_MAINTENANCE_INITIAL_DELAY_MS', DEFAULT_INITIAL_DELAY_MS, 0);
 
     const tick = (): void => {
       // eslint-disable-next-line no-restricted-syntax -- SANCTIONED: já registrado e alertado em runOnce (job.failed); o timer não pode morrer (OBS-R8)
@@ -99,4 +99,4 @@ export class DocumentSweepScheduler {
   }
 }
 
-export const documentSweepScheduler = new DocumentSweepScheduler();
+export const documentMaintenanceScheduler = new DocumentMaintenanceScheduler();

@@ -274,14 +274,14 @@
     },
     {
       "id": "ALT-021",
-      "source": "document_sweep",
+      "source": "document_maintenance",
       "event": "job_failed",
       "catalogLogEvent": "job.failed",
       "metricName": null,
       "severity": "warning",
-      "emitters": ["server/src/jobs/DocumentSweepScheduler.ts"],
+      "emitters": ["server/src/jobs/DocumentMaintenanceScheduler.ts"],
       "trigger": "Varredura de documentos falhou: arquivo sem job e documento esperando orçamento não voltaram à fila.",
-      "expectedAction": "Inspecionar logs job.failed de document_sweep, o Redis (REDIS_URL), o banco e DOCUMENTS_DIR.",
+      "expectedAction": "Inspecionar logs job.failed de document_maintenance, o Redis (REDIS_URL), o banco e DOCUMENTS_DIR.",
       "autoHealEligible": false
     }
   ]

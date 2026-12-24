@@ -77,7 +77,7 @@ export const ALERT_SOURCES = [
   'teammate_turns',
   // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
   'document_processing',
-  'document_sweep',
+  'document_maintenance',
 ] as const;
 
 export const ALERT_EVENTS = [

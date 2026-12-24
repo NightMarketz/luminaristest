@@ -128,7 +128,7 @@ export class DocumentService {
     }
   }
 
-  /** O que não sair aqui sai na varredura (`DocumentSweepScheduler`). */
+  /** O que não sair aqui sai na varredura (`DocumentMaintenanceScheduler`). */
   private async removeFile(documentId: string): Promise<void> {
     try {
       await this.files.delete(documentId);

@@ -6,7 +6,7 @@ import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepSc
 import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
 import { teammateTurnWorker } from './jobs/TeammateTurnWorker';
 import { documentProcessingWorker } from './jobs/DocumentProcessingWorker';
-import { documentSweepScheduler } from './jobs/DocumentSweepScheduler';
+import { documentMaintenanceScheduler } from './jobs/DocumentMaintenanceScheduler';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -69,7 +69,7 @@ async function bootstrap(): Promise<void> {
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
     teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
     documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
-    documentSweepScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
+    documentMaintenanceScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
   });
 }
 
@@ -132,7 +132,7 @@ function gracefulShutdown() {
   legalParamsRecalcScheduler.stop();
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
-  documentSweepScheduler.stop();
+  documentMaintenanceScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
