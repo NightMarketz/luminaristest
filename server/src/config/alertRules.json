@@ -304,8 +304,8 @@
       "metricName": null,
       "severity": "critical",
       "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
-      "trigger": "O Google recusou a chave do remetente (invalid_grant ou 401): nenhum e-mail sai.",
-      "expectedAction": "Gerar nova chave de renovação na caixa do remetente, atualizar PLATFORM_MAIL_REFRESH_TOKEN (e o par do cliente, se mudou) e recriar o contêiner. Link de senha não enviado precisa ser pedido de novo.",
+      "trigger": "O Google recusou o remetente: chave inválida (invalid_grant ou 401) ou app bloqueado pelo administrador do domínio (403 domainPolicy). Nenhum e-mail sai.",
+      "expectedAction": "Se for domainPolicy, liberar o app no console do administrador do Google. Senão, gerar nova chave de renovação na caixa do remetente, atualizar PLATFORM_MAIL_REFRESH_TOKEN (e o par do cliente, se mudou) e recriar o contêiner. Link de senha não enviado precisa ser pedido de novo.",
       "autoHealEligible": false
     },
     {
@@ -328,7 +328,7 @@
       "metricName": null,
       "severity": "high",
       "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
-      "trigger": "O Google recusou por limite: caixa no teto (429) ou cota do projeto (403 dailyLimitExceeded, motivo project_daily_limit no alerta).",
+      "trigger": "O Google recusou por limite: caixa no teto (429), ritmo alto demais (403 rateLimitExceeded ou userRateLimitExceeded) ou cota do projeto (403 dailyLimitExceeded, motivo project_daily_limit no alerta).",
       "expectedAction": "Sem motivo no alerta: esperar a janela da caixa. Com project_daily_limit: rever a cota do projeto no console do Google.",
       "autoHealEligible": false
     },
