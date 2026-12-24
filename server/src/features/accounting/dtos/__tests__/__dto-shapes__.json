@@ -1539,6 +1539,7 @@
                   "WithholdingProfile",
                   "TaxWithholding",
                   "InventoryItem",
+                  "StockAdjustment",
                   "KitUpgradeRun",
                   "KitUpgradePending",
                   "CompanySigner",
@@ -10710,6 +10711,241 @@
       },
       "required": [
         "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "StockAdjustmentDto.ts": {
+    "CreateStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientKey": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "lines": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productRef": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              },
+              "unitCostCents": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 8796093022207
+              }
+            },
+            "required": [
+              "productRef",
+              "qty",
+              "unitCostCents"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "unitId",
+        "clientKey",
+        "kind",
+        "occurredOn",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentLineSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "productRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qty": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "unitCostCents": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8796093022207
+        }
+      },
+      "required": [
+        "productRef",
+        "qty",
+        "unitCostCents"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "APPLYING",
+            "APPLIED",
+            "REVERSING",
+            "REVERSED"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "valueCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "coveredCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "postCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "entryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reversalEntryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productRef": {
+                "type": "string"
+              },
+              "qtyDelta": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "valueCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "productRef",
+              "qtyDelta",
+              "valueCents"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "occurredOn",
+        "valueCents",
+        "coveredCents",
+        "postCents",
+        "entryId",
+        "reversalEntryId",
+        "blockedReason",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "UnvaluedItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "productRef": {
+          "type": "string"
+        },
+        "physicalQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "soldWithoutCostQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "valuedQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "unvaluedQty": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "productRef",
+        "physicalQty",
+        "soldWithoutCostQty",
+        "valuedQty",
+        "unvaluedQty"
       ],
       "additionalProperties": false
     }
