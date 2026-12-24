@@ -18,6 +18,10 @@ export interface LoginSecondFactorInput {
 code?: string
 recoveryPhrase?: string
 }
+export interface RecoveryPhoneFirstInput {
+phone: string
+currentPassword: string
+}
 export interface RecoveryPhoneInput {
 phone: string
 code?: string
@@ -57,6 +61,14 @@ word: string
 position: number
 word: string
 })[]]
+}
+export interface RecoveryStateInput {
+phoneRequired: boolean
+phoneLast4: (string | null)
+passwordRelease: ({
+requestedAt: string
+availableAt: string
+} | null)
 }
 export interface SecondFactorChallengeResponseInput {
 secondFactorRequired: true

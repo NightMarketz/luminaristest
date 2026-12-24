@@ -24,6 +24,19 @@ export const RecoveryPhoneSchema = z
   .strict()
   .refine((d) => Boolean(d.code) !== Boolean(d.currentPassword), { message: 'code ou currentPassword, um só' });
 
+/** Primeiro registro do telefone de quem já tem conta (BRIEF BE-INCR-RECUPERAR-SENHA, item 34). */
+export const RecoveryPhoneFirstSchema = z.object({ phone, currentPassword }).strict();
+
+/** `GET /api/auth/recovery-state` (item 33). Do número, só o final; `passwordRelease` é preenchido pelo PR-6. */
+export const RecoveryStateSchema = z
+  .object({
+    phoneRequired: z.boolean(),
+    phoneLast4: z.string().length(4).nullable(),
+    passwordRelease: z.object({ requestedAt: z.string(), availableAt: z.string() }).strict().nullable(),
+  })
+  .strict();
+export type RecoveryState = z.infer<typeof RecoveryStateSchema>;
+
 /** Liberação da conta de um funcionário (item 25): o alvo vem do caminho; a prova é a senha de quem libera. */
 export const SecondFactorResetSchema = z.object({ currentPassword }).strict();
 
