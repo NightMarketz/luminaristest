@@ -109,6 +109,7 @@ model User {
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
   secondFactors              UserSecondFactor[] // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 (segundo fator no login)
   secondFactorResetRequests  SecondFactorResetRequest[] // PR-8 (pedido de liberação com espera)
+  passwordReleaseRequests    PasswordReleaseRequest[] // BE-INCR-RECUPERAR-SENHA item 37
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4611,6 +4612,31 @@ model SecondFactorResetRequest {
 
   @@unique([userId, slot])
   @@map("second_factor_reset_requests")
+}
+
+// BE-INCR-RECUPERAR-SENHA item 37: pedido de liberação da senha, um aberto por conta. Irmão do pedido do segundo fator,
+// com outro efeito. Sem número de documento, CNPJ, telefone, e-mail nem imagem.
+model PasswordReleaseRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slot         String    @default("open") // "closed:<id>" depois de fechado
+  status       String // PENDING | RELEASED (aberto) | USED | CANCELLED | EXPIRED
+  requestedBy  String // operador que abriu (pessoa da equipe)
+  verifiedBy   String // quem fez a chamada de vídeo
+  documentType String // só o tipo
+  checks       String // lista das conferências declaradas
+  availableAt  DateTime // criação + 24 h
+  expiresAt    DateTime // availableAt + 168 h
+  linksIssued  Int       @default(0)
+  accountMark  String // a marca da conta na abertura (escolha 8): senha ou e-mail trocados, o pedido não vale mais
+  closedAt     DateTime?
+  closedBy     String? // operador, "SESSION", "LOGIN", "RESET" ou "ACCOUNT_CHANGED"
+  closeReason  String? // motivo da equipe ou o mesmo que `closedBy`; fora da trilha
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId, slot])
+  @@map("password_release_requests")
 }
 
 // BE-INCR-RAG-DOCUMENTOS §2.1 (RAG-PR-C item 22): uma linha por chamada de IA do RAG. Sem FK para Document.
