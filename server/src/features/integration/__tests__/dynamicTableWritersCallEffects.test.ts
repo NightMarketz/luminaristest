@@ -25,6 +25,8 @@ const EXEMPT: Record<string, string> = {
   'features/scheduling/services/WorkScheduleMigrationService.ts': 'orquestrado por scripts/scheduling-rollout.ts',
   // E-mail do cliente opcional (IP-21): quem chama o efeito por conta alterada é o script.
   'features/integration/services/CustomersEmailRolloutService.ts': 'orquestrado por scripts/customers-email-rollout.ts',
+  // Importação de cadastro: grava uma linha dentro da tx; quem chama o efeito, uma vez por lote, é o serviço.
+  'features/integration/services/cadastroImport/rowWriter.ts': 'orquestrado por CadastroImportCommitService',
 };
 
 function walk(dir: string, out: string[] = []): string[] {

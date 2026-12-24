@@ -7,7 +7,8 @@ import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { MODULE_TABLE_SOURCES } from '@/features/dynamicTables/domain/presets/modules/registry';
 
 export const app = makeApp();
-export const UNIT = 'unit-imp';
+// Id no formato de registro: o campo de relação `mainUnitId` só aceita cuid.
+export const UNIT = 'cimpunit00000000000000001';
 
 const tables = {
   units: CoreSystemPreset.tables.units,
@@ -66,3 +67,14 @@ export const rowsOf = async (auth: Record<string, string>, jobId: string) =>
     warnings: Array<{ code: string }>;
     errors: Array<{ field: string; code: string; message: string }>;
   }>;
+
+export const jobUrl = (jobId: string, rest = '') => `/api/cadastro-imports/${UNIT}/jobs/${jobId}${rest}`;
+
+export const commit = (auth: Record<string, string>, jobId: string) => request(app).post(jobUrl(jobId, '/commit')).set(auth);
+
+/** Envia, confere o 201 e devolve o id do job. */
+export async function staged(auth: Record<string, string>, kind: string, file: Buffer, extra: Parameters<typeof upload>[3] = {}) {
+  const res = await upload(auth, kind, file, extra);
+  if (res.status !== 201) throw new Error(`envio recusado: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body.data.job.id as string;
+}

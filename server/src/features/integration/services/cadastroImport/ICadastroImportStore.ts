@@ -6,9 +6,11 @@ import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } fro
 import type { AccountingScope } from '../../../accounting/public/accountingScope.types';
 import type {
   CadastroImportKind,
+  CadastroJobTransition,
   CadastroRowCount,
   CreateJobInput,
   CreateRowInput,
+  UpdateRowInput,
 } from '../../../accounting/public/dataExchange.types';
 
 export interface Page<T> {
@@ -44,7 +46,28 @@ export interface ICadastroImportStore extends ICadastroJobCounters {
     sha256: string,
   ): Promise<AccountingDataExchangeJob | null>;
   /** Código da planilha → ids já gravados por ele, do mais novo ao mais velho (dono e tipo). */
-  findExternalCodeTargets(ownerUserId: string, kind: CadastroImportKind, codes: string[]): Promise<Map<string, string[]>>;
+  findExternalCodeTargets(
+    ownerUserId: string,
+    kind: CadastroImportKind,
+    codes: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Map<string, string[]>>;
+  findNextValidRows(scope: AccountingScope, jobId: string, limit: number): Promise<AccountingDataExchangeRow[]>;
+  updateRow(scope: AccountingScope, id: string, data: UpdateRowInput, tx?: Prisma.TransactionClient): Promise<void>;
+  transitionCadastroJob(
+    scope: AccountingScope,
+    id: string,
+    transition: CadastroJobTransition,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean>;
+  /** Renova o sinal de vida da confirmação se ela ainda é de quem leu `expected`; `null` = outra tomou a vez. */
+  touchCadastroCommit(
+    scope: AccountingScope,
+    id: string,
+    expected: Date,
+    committed: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<Date | null>;
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options?: { timeout: number }): Promise<T>;
 }
 

@@ -70,3 +70,8 @@ export const createCadastroImport = inUnit('write', async (user, scope, req, res
   const data = await getFactory().getCadastroImportUploadService().upload(user, scope, file, dto);
   return res.status(201).json({ success: true, data });
 });
+
+export const commitCadastroImport = inUnit('write', async (user, scope, req, res) => {
+  const data = await getFactory().getCadastroImportCommitService().commit(user, scope, req.params.jobId);
+  return res.json({ success: true, data });
+});

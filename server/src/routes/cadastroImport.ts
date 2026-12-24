@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  commitCadastroImport,
   createCadastroImport,
   getCadastroImportErrors,
   getCadastroImportJob,
@@ -19,5 +20,6 @@ router.get('/:unitId/jobs', listCadastroImportJobs);
 router.get('/:unitId/jobs/:jobId', getCadastroImportJob);
 router.get('/:unitId/jobs/:jobId/rows', listCadastroImportRows);
 router.get('/:unitId/jobs/:jobId/errors', getCadastroImportErrors);
+router.post('/:unitId/jobs/:jobId/commit', commitCadastroImport);
 
 export default router;

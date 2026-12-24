@@ -49,6 +49,7 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // content, filenames, or account balances (PII-safe).
   // Importação de cadastro (cliente, produto, serviço): só tipo, contagens e hash — nunca nome, CPF, e-mail ou telefone.
   'cadastro_import.uploaded':          ['jobId', 'kind', 'sha256', 'totalRows', 'validRows', 'invalidRows'],
+  'cadastro_import.committed':         ['jobId', 'kind', 'sha256', 'committedRows', 'failedRows', 'remaining'],
   'data_exchange.import_uploaded':     ['jobId', 'kind', 'direction', 'sha256', 'totalRows', 'validRows', 'invalidRows'],
   'data_exchange.import_committed':    ['jobId', 'kind', 'direction', 'sha256', 'totalRows', 'validRows', 'invalidRows', 'committedRows'],
   'data_exchange.import_failed':       ['jobId', 'kind', 'direction', 'errorCode'],
