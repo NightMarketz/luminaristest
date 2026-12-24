@@ -287,18 +287,29 @@ export function cellToIsoDate(cell: TypedCell): string | null {
 /**
  * Serialize a table to a CSV or XLSX buffer. CSV gets a UTF-8 BOM so Excel opens accented
  * text correctly (parseTable strips it on the way back in). XLSX writes one worksheet.
+ *
+ * `excelBr` (IP-4, só CSV) é o arquivo para a pessoa abrir no Excel brasileiro: separa com `;`, escreve número com vírgula
+ * e põe apóstrofo em TODO texto que começa com `= + - @`. Sem ele a saída não muda: os exports contábeis gravam dinheiro
+ * como texto e o apóstrofo estragaria valor negativo.
  */
-export async function serializeTable(table: OutTable, format: SpreadsheetFormat): Promise<Buffer> {
+export async function serializeTable(
+  table: OutTable,
+  format: SpreadsheetFormat,
+  { excelBr = false }: { excelBr?: boolean } = {},
+): Promise<Buffer> {
+  const delimiter = excelBr ? ';' : ',';
   if (format === 'csv') {
     const esc = (cell: OutCell): string => {
       let s = cell === null || cell === undefined ? '' : String(cell);
       // CSV formula injection: a leading = + - @ (tab/CR too) makes Excel/Sheets execute
       // the cell on open. Prefix a single quote to defuse — but NOT for plain numbers, so
       // legit negative money like "-100" stays numeric. (SEC audit 2026-07-15)
-      if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
-      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      const isNumber = excelBr ? typeof cell === 'number' : /^-?\d+(\.\d+)?$/.test(s);
+      if (/^[=+\-@\t\r]/.test(s) && !isNumber) s = `'${s}`;
+      if (excelBr && typeof cell === 'number') s = s.replace('.', ',');
+      return s.includes(delimiter) || /["\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
-    const lines = [table.headers, ...table.rows].map((r) => r.map(esc).join(','));
+    const lines = [table.headers, ...table.rows].map((r) => r.map(esc).join(delimiter));
     return Buffer.from(BOM + lines.join('\r\n'), 'utf8');
   }
 
