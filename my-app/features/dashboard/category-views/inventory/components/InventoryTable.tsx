@@ -338,10 +338,18 @@ export function InventoryTable({
                                                 return (
                                                     <td key={col.id} className="px-2 py-3">
                                                         <div className="flex items-center gap-3">
-                                                            <MdKeyboardArrowRight
-                                                                size={20}
-                                                                className={`text-gray-400 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
-                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => { e.stopPropagation(); toggleProduct(pid); }}
+                                                                aria-expanded={isExpanded}
+                                                                aria-label={t('inventory_view:table.toggle_units', { defaultValue: 'Unidades de {{name}}', name })}
+                                                                className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                                            >
+                                                                <MdKeyboardArrowRight
+                                                                    size={20}
+                                                                    className={`text-gray-400 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                                                                />
+                                                            </button>
                                                             <div role="button" tabIndex={0} className="flex flex-col cursor-pointer hover:underline decoration-blue-500/30 underline-offset-4" onClick={(e) => { e.stopPropagation(); onSelectProduct?.(prod); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onSelectProduct?.(prod); } }}>
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight truncate max-w-[200px]">{name}</span>
