@@ -23,11 +23,11 @@ const JOB = 'cadastro_import_retention';
 const FINISHED = new Set(['COMMITTED', 'PARTIAL', 'FAILED', 'UNDONE']);
 /**
  * Códigos cuja mensagem só cita coluna, número de linha ou limite da tabela (`cadastroImport/validateRows.ts`). Qualquer
- * outro pode repetir o que foi digitado (recusa da tabela, CPF completado, nome de unidade) e perde o texto.
+ * outro pode repetir o que foi digitado (recusa da tabela, nome de unidade) e perde o texto.
  */
 const VALUE_FREE_CODES = new Set([
   'REQUIRED', 'INVALID_VALUE', 'FORMULA_ERROR', 'DUPLICATE_IN_FILE', 'AMBIGUOUS_KEY', 'KEY_CONFLICT',
-  'PHONE_FORMAT', 'COLUMN_NOT_IN_TABLE', 'TAX_ID_CHANGED', 'NAME_ALREADY_EXISTS',
+  'PHONE_FORMAT', 'COLUMN_NOT_IN_TABLE', 'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS',
 ]);
 const ERASED = 'O detalhe desta mensagem foi apagado com os dados pessoais da planilha.';
 

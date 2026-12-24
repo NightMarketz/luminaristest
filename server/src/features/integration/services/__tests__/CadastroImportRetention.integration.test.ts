@@ -117,7 +117,10 @@ describe('IP-18: limpeza da importação de cadastro', () => {
           { field: 'nome', code: 'REQUIRED', message: 'Preencha a coluna "nome".' },
           { field: 'unidade', code: 'UNIT_NOT_FOUND', message: 'A coluna "unidade" não serve ("Sala da Ana").' },
         ],
-        [{ code: 'TAX_ID_PADDED', message: `Completamos com zeros à esquerda: confira o ${CPF}` }],
+        [
+          { code: 'TAX_ID_PADDED', message: 'Completamos com zeros à esquerda: confira o CPF' },
+          { code: 'AVISO_NOVO', message: `Texto que repete o ${CPF}` },
+        ],
       ),
     });
     await linha(job.id, {
@@ -139,7 +142,8 @@ describe('IP-18: limpeza da importação de cadastro', () => {
     const issues = decodeRowIssues(invalida.errorMessage);
     expect(issues.errors.map((e) => [e.field, e.code])).toEqual([['nome', 'REQUIRED'], ['unidade', 'UNIT_NOT_FOUND']]);
     expect(issues.errors[0].message).toBe('Preencha a coluna "nome".');
-    expect(issues.warnings.map((w) => w.code)).toEqual(['TAX_ID_PADDED']);
+    expect(issues.warnings.map((w) => w.code)).toEqual(['TAX_ID_PADDED', 'AVISO_NOVO']);
+    expect(issues.warnings[0].message).toBe('Completamos com zeros à esquerda: confira o CPF');
     // Texto fora do formato (ou com valor digitado) vira o motivo genérico, ainda legível por `decodeRowIssues`.
     expect(decodeRowIssues(falhou.errorMessage).errors).toEqual([
       expect.objectContaining({ field: 'email', code: 'TABLE_REFUSED' }),
