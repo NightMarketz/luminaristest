@@ -6,6 +6,9 @@ import type { AuditEvent, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import type { MaskableCounterparty } from '../domain/audit/auditFreeTextMask';
 
+/** Os eventos que a trilha aceita, já somados: cada domínio declara os seus e o `lib/factory.ts` os junta (itens 13 e 14). */
+export type { AuditEventCatalog } from '../models/AuditEventCatalog';
+
 /** Abre a transação própria em que o `verifyAuditChain` confere o head. */
 export interface AuditUnitOfWork {
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;

@@ -1,31 +1,22 @@
 /**
  * BE-INCR-AUDIT-FREETEXT-MASK — masker de nome de terceiro em campo livre.
- * Função pura + teste de CONTRATO do mapa contra a allowlist. Sem Prisma, sem tx.
+ * Função pura + teste de CONTRATO do `freeText` de cada evento contra as `keys` dele. Sem Prisma, sem tx.
  */
-import { PAYLOAD_ALLOWLIST } from '../auditCanonical';
-import {
-  MASKABLE_FREE_TEXT_KEYS,
-  maskThirdPartyNames,
-  type MaskableCounterparty,
-} from '../auditFreeTextMask';
+import { AUDIT_EVENT_CATALOG } from '../../../../../lib/factory';
+import { maskThirdPartyNames, type MaskableCounterparty } from '../auditFreeTextMask';
 
 const acme: MaskableCounterparty = { id: 'cp_acme', nameNormalized: 'acme ltda' };
 const sol: MaskableCounterparty = { id: 'cp_sol', nameNormalized: 'sol' };
 const jose: MaskableCounterparty = { id: 'cp_jose', nameNormalized: 'josé da conceição' };
 
-describe('MASKABLE_FREE_TEXT_KEYS — contrato contra PAYLOAD_ALLOWLIST', () => {
+describe('freeText do catálogo — contrato contra as keys do evento', () => {
   // A invariante que impede código morto e typo silencioso: mascarar uma chave que a
   // canonicalização descarta em seguida não teria efeito nenhum, e ninguém perceberia.
-  it('toda chave mascarável existe na allowlist do MESMO eventType', () => {
+  it('toda chave mascarável existe nas keys do MESMO eventType', () => {
     const orfas: string[] = [];
-    for (const [eventType, keys] of Object.entries(MASKABLE_FREE_TEXT_KEYS)) {
-      const allowed = PAYLOAD_ALLOWLIST[eventType];
-      if (!allowed) {
-        orfas.push(`${eventType} (eventType inexistente na allowlist)`);
-        continue;
-      }
-      for (const key of keys) {
-        if (!allowed.includes(key)) orfas.push(`${eventType}.${key}`);
+    for (const [eventType, { keys, freeText = [] }] of Object.entries(AUDIT_EVENT_CATALOG)) {
+      for (const key of freeText) {
+        if (!keys.includes(key)) orfas.push(`${eventType}.${key}`);
       }
     }
     expect(orfas).toEqual([]);
@@ -43,10 +34,9 @@ describe('MASKABLE_FREE_TEXT_KEYS — contrato contra PAYLOAD_ALLOWLIST', () => 
     // honesta, com o limite escrito, em vez de heurística com cara de regra.
     const CAMPOS_LIVRES = ['description', 'reason'];
     const semMascaramento: string[] = [];
-    for (const [eventType, allowedKeys] of Object.entries(PAYLOAD_ALLOWLIST)) {
-      const mascaradas = MASKABLE_FREE_TEXT_KEYS[eventType] ?? [];
-      for (const key of allowedKeys) {
-        if (CAMPOS_LIVRES.includes(key) && !mascaradas.includes(key)) {
+    for (const [eventType, { keys, freeText = [] }] of Object.entries(AUDIT_EVENT_CATALOG)) {
+      for (const key of keys) {
+        if (CAMPOS_LIVRES.includes(key) && !freeText.includes(key)) {
           semMascaramento.push(`${eventType}.${key}`);
         }
       }
@@ -63,7 +53,7 @@ describe('MASKABLE_FREE_TEXT_KEYS — contrato contra PAYLOAD_ALLOWLIST', () => 
   // + 2 de BE-INCR-KIT-SETOR PR-4 (`kit.upgrade_pending_accepted|rejected.reason`, o código fechado do conflito — declarado pela chave).
   // + 1 de RETENCOES-FONTE item 25 (`dfe.iss_rate_override.reason`, motivo de quem libera a alíquota divergente).
   it('cobre os 22 eventTypes de campo livre (13 do BRIEF + delivery.failed + bank_settlement.rejected + review.rejected + accountant_assignment.ended + policy_version.rejected + 2 do kit + fiscal.tax_obligation.marked + dfe.iss_rate_override)', () => {
-    expect(Object.keys(MASKABLE_FREE_TEXT_KEYS).sort()).toEqual(
+    expect(Object.keys(AUDIT_EVENT_CATALOG).filter((e) => AUDIT_EVENT_CATALOG[e].freeText).sort()).toEqual(
       [
         'entry.draft_updated',
         'entry.drafted',

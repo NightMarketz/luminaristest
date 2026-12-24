@@ -37,7 +37,7 @@ export type DepreciationRateSource = (typeof DEPRECIATION_RATE_SOURCES)[number];
 /** Linhas ANEXO_* são imutáveis (parecer D4, BRIEF item 2) — só CUSTOM aceita edição/criação livre. */
 export const isAnexoSource = (source: string): boolean => source !== 'CUSTOM';
 
-/** Allowlist do PR-1 (Passo 5) — `depreciation_rate.created`/`.hidden` no `auditCanonical.ts`. */
+/** Eventos do PR-1 (Passo 5) — `depreciation_rate.created`/`.hidden` no catálogo `accountingAuditEvents.ts`. */
 export const DEPRECIATION_RATE_CREATED = 'depreciation_rate.created';
 export const DEPRECIATION_RATE_HIDDEN = 'depreciation_rate.hidden';
 

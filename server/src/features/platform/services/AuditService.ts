@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import type { Prisma } from 'generated/prisma';
 import { ForbiddenError } from '../../../lib/errors';
 import type { IAuditRepository } from '../repositories/IAuditRepository';
-import type { AuditReadGuard, AuditUnitOfWork, PersonNamesReader } from '../ports/AuditPorts';
+import type { AuditEventCatalog, AuditReadGuard, AuditUnitOfWork, PersonNamesReader } from '../ports/AuditPorts';
 import type { AccountingScope } from '../models/AccountingScope';
 import {
   GENESIS_HASH,
@@ -12,7 +12,7 @@ import {
   canonicalizeAuditPayload,
   hashAuditCanonical,
 } from '../domain/audit/auditCanonical';
-import { MASKABLE_FREE_TEXT_KEYS, maskThirdPartyNames } from '../domain/audit/auditFreeTextMask';
+import { maskThirdPartyNames } from '../domain/audit/auditFreeTextMask';
 
 export type VerifyFailureReason =
   | 'MISSING_GENESIS'
@@ -45,6 +45,7 @@ export class AuditService {
     private readonly unitOfWork: AuditUnitOfWork,
     private readonly readGuard: AuditReadGuard,
     private readonly personNames: PersonNamesReader,
+    private readonly catalog: AuditEventCatalog,
   ) {}
 
   /**
@@ -65,7 +66,7 @@ export class AuditService {
     scope: AccountingScope,
     input: AuditEventInput,
   ): Promise<Record<string, unknown>> {
-    const maskableKeys = MASKABLE_FREE_TEXT_KEYS[input.eventType] ?? [];
+    const maskableKeys = this.catalog[input.eventType]?.freeText ?? [];
     const presentKeys = maskableKeys.filter((key) => typeof input.payload[key] === 'string');
     if (presentKeys.length === 0) return input.payload;
 
@@ -101,7 +102,7 @@ export class AuditService {
     // O hash é computado sobre o valor JÁ mascarado — mascarar depois seria impossível (chain
     // append-only), e antes da canonicalização é o único ponto em que todo evento passa.
     const maskedPayload = await this.maskFreeText(tx, scope, input);
-    const payloadCanonical = canonicalizeAuditPayload(input.eventType, maskedPayload);
+    const payloadCanonical = canonicalizeAuditPayload(this.catalog, input.eventType, maskedPayload);
 
     const tupleJson = buildAuditCanonicalTuple({
       eventId,

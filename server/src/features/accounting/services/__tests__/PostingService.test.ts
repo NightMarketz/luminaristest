@@ -807,7 +807,7 @@ describe('PostingService', () => {
       });
 
       // TRIAGEM-AUDIT-2026-08-15 A2, fork (b) — the audit payload allowlist keeps 'description'
-      // (auditCanonical.ts), but the append-only chain must never carry PII (e.g. supplier/customer
+      // (accountingAuditEvents.ts), but the append-only chain must never carry PII (e.g. supplier/customer
       // name). auditDescription is the sanitized boundary a subledger caller (PayableService,
       // ReceivableService) passes; the row's own `description` must stay untouched (ECD I250 hist).
       it('uses auditDescription (not description) in the entry.posted payload when the caller supplies it', async () => {

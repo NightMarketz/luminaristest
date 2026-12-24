@@ -12,7 +12,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { TaxAssessmentRepository } from '@/features/accounting/repositories/TaxAssessmentRepository';
-import { PAYLOAD_ALLOWLIST } from '@/features/platform/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 
 const app = makeApp();
 const UNIT = 'unit-x7-pr2';
@@ -128,7 +128,7 @@ describe('X7 PR-2 — apuração IRPJ/CSLL: prévia, confirmação, leitura', ()
 
     const ev = await eventos(dono, 'tax.assessment.confirmed');
     expect(ev).toHaveLength(2);
-    expect(Object.keys(ev[0]).sort()).toEqual([...PAYLOAD_ALLOWLIST['tax.assessment.confirmed']].sort());
+    expect(Object.keys(ev[0]).sort()).toEqual([...AUDIT_EVENT_CATALOG['tax.assessment.confirmed'].keys].sort());
     expect(ev.find((e) => e.tributo === 'IRPJ')).toMatchObject({ periodo: 'T01', anoCalendario: '2026', aPagarCents: '7400000', devidoCents: '7400000' });
 
     const deNovo = await confirm(dono, 'T01', '7400000', '2880000');
@@ -190,7 +190,7 @@ describe('X7 PR-2 — apuração IRPJ/CSLL: prévia, confirmação, leitura', ()
     expect(depois.filter((r) => r.status === 'SUPERSEDED').map((r) => r.periodo).sort()).toEqual(['T01', 'T01', 'T02', 'T02']);
     const sup = await eventos(dono, 'tax.assessment.superseded');
     expect(sup).toHaveLength(4);
-    expect(Object.keys(sup[0]).sort()).toEqual([...PAYLOAD_ALLOWLIST['tax.assessment.superseded']].sort());
+    expect(Object.keys(sup[0]).sort()).toEqual([...AUDIT_EVENT_CATALOG['tax.assessment.superseded'].keys].sort());
     expect(new Set(sup.map((e) => e.supersededById))).toEqual(new Set([sub.body.data.irpj.id, sub.body.data.csll.id]));
 
     // O T02 volta a ser confirmável (a ordem só exige o T01 vivo).
