@@ -146,7 +146,23 @@ describe('/api/dp dependentes, lançamentos e outras remunerações (F2 PR-1)', 
     expect([foraDoMes.status, foraDoMes.body.details?.campo]).toEqual([400, 'data']);
     const falta = await request(app).post(base).set(auth).send({ unitId: UNIT, competencia: '2026-03', rubrica: 'FALTAS', quantidadeMin: 440, data: '2026-03-11' });
     expect([falta.status, falta.body.data.data]).toEqual([201, '2026-03-11']);
+    // L1: um lançamento por dia de falta. O segundo do mesmo dia é recusado, na criação e na edição; outro dia entra.
+    const novaFalta = (data: string) => request(app).post(base).set(auth).send({ unitId: UNIT, competencia: '2026-03', rubrica: 'FALTAS', quantidadeMin: 60, data });
+    const repetida = await novaFalta('2026-03-11');
+    expect([repetida.status, repetida.body.code, repetida.body.details?.campo]).toEqual([400, 'DP_LANCAMENTO_INVALIDO', 'data']);
+    const outroDia = await novaFalta('2026-03-12');
+    expect(outroDia.status).toBe(201);
+    const editar = (body: object) => request(app).patch(`${base}/${outroDia.body.data.id}`).set(auth).send({ unitId: UNIT, ...body });
+    const paraOcupado = await editar({ data: '2026-03-11' });
+    expect([paraOcupado.status, paraOcupado.body.code, paraOcupado.body.details?.campo]).toEqual([400, 'DP_LANCAMENTO_INVALIDO', 'data']);
+    expect((await editar({ quantidadeMin: 120 })).status).toBe(200); // o próprio lançamento não conta como repetido
+    const extraNoDia = await request(app).post(base).set(auth).send({ unitId: UNIT, competencia: '2026-03', rubrica: 'HORA_EXTRA_50', quantidadeMin: 60, data: '2026-03-11' });
+    expect(extraNoDia.status).toBe(201); // outra rubrica no mesmo dia da falta
+    const viraFalta = await request(app).patch(`${base}/${extraNoDia.body.data.id}`).set(auth).send({ unitId: UNIT, rubrica: 'FALTAS' });
+    expect([viraFalta.status, viraFalta.body.details?.campo]).toEqual([400, 'data']);
     expect((await request(app).delete(`${base}/${falta.body.data.id}`).set(auth).query({ unitId: UNIT })).status).toBe(204);
+    expect((await editar({ data: '2026-03-11' })).status).toBe(200); // excluída a primeira, o dia volta a ficar livre
+    for (const x of [outroDia, extraNoDia]) expect((await request(app).delete(`${base}/${x.body.data.id}`).set(auth).query({ unitId: UNIT })).status).toBe(204);
     expect((await request(app).delete(`${base}/${id}`).set(authHeader(outro)).query({ unitId: UNIT_OUTRO })).status).toBe(404);
     expect((await request(app).delete(`${base}/${id}`).set(auth).query({ unitId: UNIT })).status).toBe(204);
     expect((await request(app).get(base).set(auth).query({ unitId: UNIT })).body.data).toHaveLength(1);

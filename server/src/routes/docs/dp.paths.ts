@@ -1380,7 +1380,7 @@
  *     post:
  *       summary: Inform an entry of the competence (always origem MANUAL)
  *       description: >-
- *         body rejected by the schema or by the rule => 400 DP_LANCAMENTO_INVALIDO with details.campo. Competence must cross the contract. Audited as dp.lancamento.created with ids, competence, rubrica and the
+ *         body rejected by the schema or by the rule => 400 DP_LANCAMENTO_INVALIDO with details.campo. Competence must cross the contract. A second live FALTAS on the same day => 400 with campo data. Audited as dp.lancamento.created with ids, competence, rubrica and the
  *         HMAC of the values (503 dp_audit_key_missing without DP_AUDIT_KEYS).
  *       tags: [DP]
  *       security: [{ bearerAuth: [] }]
@@ -1411,7 +1411,7 @@
  *     patch:
  *       summary: Change an entry; the rules of the creation are checked again
  *       description: >-
- *         body rejected by the schema or by the rule => 400 DP_LANCAMENTO_INVALIDO with details.campo. null clears quantidadeMin, valorCents or observacao.
+ *         body rejected by the schema or by the rule => 400 DP_LANCAMENTO_INVALIDO with details.campo. Moving to a day that already has a live FALTAS => 400 with campo data. null clears quantidadeMin, valorCents or observacao.
  *       tags: [DP]
  *       security: [{ bearerAuth: [] }]
  *       parameters:

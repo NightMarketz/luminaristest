@@ -96,6 +96,21 @@ function assertDataDoLancamento(l: DadosLancamento, v: VinculoDoLancamento): voi
   }
 }
 
+/**
+ * L1 — "um lançamento por dia de falta": recusa a segunda `FALTAS` viva do mesmo dia (duas somariam no desconto). `vivos`
+ * são os lançamentos vivos do vínculo na competência, lidos na mesma transação; `selfId` é o que está sendo editado.
+ */
+export function assertUmaFaltaPorDia(
+  l: Pick<DadosLancamento, 'rubrica' | 'data'>,
+  vivos: ReadonlyArray<{ id: string; rubrica: string; data: string | null }>,
+  selfId: string | null,
+): void {
+  if (!(RUBRICAS_COM_DATA_OBRIGATORIA as readonly string[]).includes(l.rubrica)) return;
+  if (vivos.some((x) => x.id !== selfId && x.rubrica === l.rubrica && x.data === l.data)) {
+    throw invalido('data', `Já há ${l.rubrica} em ${l.data} neste vínculo: é um lançamento por dia; altere o que existe.`);
+  }
+}
+
 /** Item 18 — o lançamento manual vivo que a precedência compara com o que o ponto apurou. */
 export interface LancamentoParaPrecedencia {
   id: string;

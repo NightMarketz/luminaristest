@@ -479,7 +479,8 @@ function mensal(v: VinculoSnapshot, ctx: ContextoFolha, b: Base, acc: AcumuladoD
   if (comissao > 0n) h.add('COMISSAO', valorInformado('Comissão', comissao, 'lançamento COMISSAO'));
 
   // Faltas (L1: cada falta pelo salário-hora da versão do dia dela) e DSR perdido (item 36), este com a escala e o valor
-  // do dia do trecho em que cai o repouso.
+  // do dia do trecho em que cai o repouso. Só repouso que a folha pagou: o de fora do
+  // vínculo e, no mensalista, o do dia que a Previdência paga (item 32, zero dias remunerados) não têm o que descontar.
   const faltas = v.lancamentos.filter((l) => l.rubrica === 'FALTAS' && l.data);
   for (const l of faltas) {
     const x = versaoVigente(v.versoes, l.data!) ?? b.ref;
@@ -487,7 +488,8 @@ function mensal(v: VinculoSnapshot, ctx: ContextoFolha, b: Base, acc: AcumuladoD
   }
   if (faltas.length > 0 && b.unidade !== UNIDADE_SALARIO_VARIAVEL) {
     const datas = faltas.map((l) => l.data!);
-    const perdidos = ts.map((t) => diasRepousoPerdidos(datas, ctx.competencia, t.escala, feriados, r.semanaDsrInicio, unico ? undefined : t.regra));
+    const naoPagos = b.fatias.filter((f) => f.afastamento?.pagoPor === 'PREVIDENCIA' && f.diasRemunerados === 0);
+    const perdidos = ts.map((t) => diasRepousoPerdidos(datas, ctx.competencia, t.escala, feriados, r.semanaDsrInicio, t.periodo, naoPagos));
     const total = perdidos.reduce((s, p) => s + p.dias.length, 0);
     ts.forEach((t, i) => {
       const valorDia: Fracao =

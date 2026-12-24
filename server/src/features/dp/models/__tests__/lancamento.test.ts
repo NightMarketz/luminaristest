@@ -7,7 +7,7 @@ import { ValidationError } from '../../../../lib/errors';
 import { DpPortResolver, type DpPortImplementations } from '../../ports/DpPortResolver';
 import type { JornadaApuradaItem, JornadaApuradaPort } from '../../ports/JornadaApuradaPort';
 import { CompetenciaSchema } from '../competencia';
-import { LANCAMENTO_UNIDADE, RUBRICAS_DE_JORNADA, assertLancamentoValido, conflitosComPonto, type DadosLancamento } from '../lancamento';
+import { LANCAMENTO_UNIDADE, RUBRICAS_DE_JORNADA, assertLancamentoValido, assertUmaFaltaPorDia, conflitosComPonto, type DadosLancamento } from '../lancamento';
 import { DP_MODULE_REGISTRY, type DpModuleRegistry } from '../moduleRegistry';
 import { DP_RUBRICAS } from '../rubricas/catalogo';
 
@@ -31,6 +31,21 @@ describe('item 16 — unidade do lançamento', () => {
     expect(Object.keys(LANCAMENTO_UNIDADE).sort()).toEqual(DP_RUBRICAS.filter((r) => r.calculo === 'INFORMADO').map((r) => r.codigo).sort());
     expect(LANCAMENTO_UNIDADE.COMISSAO).toBe('VALOR');
     for (const r of RUBRICAS_DE_JORNADA) expect(LANCAMENTO_UNIDADE[r]).toBe('MINUTOS');
+  });
+});
+
+describe('L1 — uma FALTAS por dia', () => {
+  const vivos = [{ id: 'a', rubrica: 'FALTAS', data: '2026-03-11' }, { id: 'b', rubrica: 'HORA_EXTRA_50', data: '2026-03-12' }];
+  const falta = (data: string) => ({ rubrica: 'FALTAS', data });
+
+  it('recusa a segunda do mesmo dia, com o campo data', () => {
+    expect(erro(() => assertUmaFaltaPorDia(falta('2026-03-11'), vivos, null)).campo).toBe('data');
+  });
+
+  it('aceita outro dia, a própria falta em edição, e outra rubrica no dia da falta', () => {
+    expect(() => assertUmaFaltaPorDia(falta('2026-03-12'), vivos, null)).not.toThrow();
+    expect(() => assertUmaFaltaPorDia(falta('2026-03-11'), vivos, 'a')).not.toThrow();
+    expect(() => assertUmaFaltaPorDia({ rubrica: 'HORA_EXTRA_50', data: '2026-03-12' }, vivos, null)).not.toThrow();
   });
 });
 

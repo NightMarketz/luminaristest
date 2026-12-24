@@ -161,6 +161,49 @@ describe('DP-F2 item 36 — faltas e DSR perdido na semana da falta (L1)', () =>
     // 40 h: divisor 200 h na forma de seis dias; 480 min × 15,00 = 120,00. Semana de 09 a 15/03: sábado e domingo.
     expect([linha(r, 'FALTAS'), linha(r, 'DSR_PERDIDO')]).toEqual([12000n, 20000n]);
   });
+
+  /** O repouso fora do contrato não foi pago: não há o que descontar. Falta de 440 min (100,00) em todos os casos. */
+  const comFalta = (data: string, v: Partial<EntradaVinculo>, extra: Partial<EntradasCenario> = {}) => {
+    const r = um({ ...MENSALISTA, ...v, lancamentos: [{ rubrica: 'FALTAS', quantidadeMin: 440, data }] }, extra);
+    return [codigos(r), linha(r, 'FALTAS'), linha(r, 'DSR_PERDIDO')];
+  };
+  const ABR = { competencia: '2026-04', dataPagamento: '2026-05-06' };
+
+  it('término na sexta 13/03 com falta em 11/03: o domingo 15/03 é depois do contrato, sem DSR perdido', () => {
+    expect(comFalta('2026-03-11', { dataTermino: '2026-03-13' })).toEqual([[], 10000n, undefined]);
+    // A borda: com o contrato até o próprio domingo, o repouso foi pago e se perde.
+    expect(comFalta('2026-03-11', { dataTermino: '2026-03-15' })).toEqual([[], 10000n, 10000n]);
+  });
+
+  it('admissão em 22/04 com falta em 23/04: perde o domingo 26, não o feriado de 21/04, anterior ao contrato', () => {
+    expect(comFalta('2026-04-23', { dataInicio: '2026-04-22' }, ABR)).toEqual([[], 10000n, 10000n]);
+    // A borda: admitido no próprio feriado, perde os dois.
+    expect(comFalta('2026-04-23', { dataInicio: '2026-04-21' }, ABR)).toEqual([[], 10000n, 20000n]);
+  });
+
+  it('feriado de 21/04 num dia pago pela Previdência não se perde de novo: volta em 23/04, falta em 24/04, perde só o domingo', () => {
+    const volta = (fim: string) => comFalta('2026-04-24', { afastamentos: [{ motivo: '03', inicio: '2026-03-01', fim }] }, ABR);
+    expect(volta('2026-04-22')).toEqual([[], 10000n, 10000n]);
+    // A borda: de volta no próprio feriado, a empresa o paga, e os dois se perdem.
+    expect(volta('2026-04-20')).toEqual([[], 10000n, 20000n]);
+  });
+
+  it('horista com término em 13/03: DSR dos domingos 1º e 8/03 pagos e nenhum perdido pela falta de 11/03', () => {
+    const r = um({
+      ...MENSALISTA, unidadeSalario: '1', salarioCents: '1500', dataTermino: '2026-03-13',
+      lancamentos: [{ rubrica: 'HORAS_NORMAIS', quantidadeMin: 4840 }, { rubrica: 'FALTAS', quantidadeMin: 440, data: '2026-03-11' }],
+    });
+    // 440 min × 15,00 = 110,00 por dia; domingos 1º e 8/03 dentro do contrato, 15/03 fora.
+    expect([codigos(r), linha(r, 'DSR_VARIAVEIS'), linha(r, 'FALTAS'), linha(r, 'DSR_PERDIDO')]).toEqual([[], 22000n, 11000n, undefined]);
+  });
+
+  it('DSR sobre variáveis na admissão e no término: só dias e feriados de dentro do contrato', () => {
+    const he = { rubrica: 'HORA_EXTRA_50', quantidadeMin: 600 }; // 204,55
+    // Admissão em 22/04: 8 dias de trabalho e 1 domingo (o feriado de 21/04 fica fora) ⇒ 25,57.
+    expect(linha(um({ ...MENSALISTA, dataInicio: '2026-04-22', lancamentos: [he] }, ABR), 'DSR_VARIAVEIS')).toBe(2557n);
+    // Término em 20/03: 17 dias de trabalho e 3 domingos ⇒ 36,10.
+    expect(linha(um({ ...MENSALISTA, dataTermino: '2026-03-20', lancamentos: [he] }), 'DSR_VARIAVEIS')).toBe(3610n);
+  });
 });
 
 describe('DP-F2 itens 38, 39 e F-DPF-6 — comissionista, aprendiz e piso', () => {
@@ -293,6 +336,17 @@ describe('mês com virada de regra de jornada (12/2026)', () => {
   it('falta em 14/12: o desconto é do dia dela (100,00) e o repouso perdido é de 19 e 20/12, no valor de depois (2 × 110,00)', () => {
     const r = um({ ...troca('330000'), lancamentos: [{ rubrica: 'FALTAS', quantidadeMin: 440, data: '2026-12-14' }] }, DEZ);
     expect([codigos(r), linha(r, 'FALTAS'), linha(r, 'DSR_PERDIDO')]).toEqual([[], 10000n, 22000n]);
+  });
+
+  it('término na sexta 18/12, depois da virada, com falta em 17/12: 19 e 20/12 estão fora do contrato, sem DSR perdido', () => {
+    const falta = (dataTermino: string) => um({ ...DE_42, dataTermino, lancamentos: [{ rubrica: 'FALTAS', quantidadeMin: 504, data: '2026-12-17' }] }, DEZ);
+    expect([codigos(falta('2026-12-18')), linha(falta('2026-12-18'), 'DSR_PERDIDO')]).toEqual([[], undefined]);
+    expect(linha(falta('2026-12-20'), 'DSR_PERDIDO')).toBe(20000n);
+  });
+
+  it('término em 23/12 com falta em 22/12: o feriado de 25/12 é depois do contrato, sem DSR perdido', () => {
+    const r = um({ ...DE_42, dataTermino: '2026-12-23', lancamentos: [{ rubrica: 'FALTAS', quantidadeMin: 504, data: '2026-12-22' }] }, DEZ);
+    expect([codigos(r), linha(r, 'DSR_PERDIDO')]).toEqual([[], undefined]);
   });
 
   it('vínculo encerrado antes da virada tem um trecho só: regra antiga e sem exigir data', () => {

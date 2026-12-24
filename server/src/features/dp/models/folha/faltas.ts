@@ -34,13 +34,20 @@ function inicioDaSemana(data: string, inicio: DiaSemana): number {
   return n - recuo;
 }
 
+interface Periodo {
+  inicio: string;
+  fim: string;
+}
+const contem = (p: Periodo, data: string) => p.inicio <= data && data <= p.fim;
+
 /**
  * Item 36 — dias de repouso perdidos: para cada semana (a partir de `semanaDsrInicio`) com falta injustificada, os dias
  * de repouso dessa semana que caem na competência — o repouso semanal e o feriado (Lei 605 arts. 6º e 8º [D01]).
  * O dia do repouso que cai no mês seguinte é da folha de lá. `datasFalta` = os dias da falta injustificada (o motor os
  * recebe da porta de jornada ou do snapshot; lacuna registrada no PR-2: o lançamento `MANUAL` não tem data).
- * `trecho`: conta só os repousos desses dias (mês com virada de regra de jornada); a falta continua valendo pela semana
- * inteira, mesmo que a semana atravesse a virada.
+ * `trecho`: conta só os repousos desses dias, o período do vínculo no mês, cortado na virada de regra de jornada (o repouso
+ * antes da admissão ou depois do término não foi pago); a falta continua valendo pela semana inteira, mesmo que a semana
+ * atravesse a virada. `naoPagos`: períodos de dentro do vínculo cujo repouso a folha não pagou; também não se perdem.
  */
 export function diasRepousoPerdidos(
   datasFalta: readonly string[],
@@ -48,12 +55,13 @@ export function diasRepousoPerdidos(
   escala: EscalaJornada,
   feriados: readonly string[],
   semanaDsrInicio: ValorRegra<DiaSemana>,
-  trecho?: { inicio: string; fim: string },
+  trecho?: Periodo,
+  naoPagos: readonly Periodo[] = [],
 ): { dias: string[]; prova: CalcNode } {
   const semanas = new Set(datasFalta.map((d) => inicioDaSemana(d, semanaDsrInicio.valor)));
   const dias = diasDoMes(competencia, escala, feriados)
     .porDia.filter((d) => d.tipo === 'REPOUSO' && semanas.has(inicioDaSemana(d.data, semanaDsrInicio.valor)))
-    .filter((d) => !trecho || (trecho.inicio <= d.data && d.data <= trecho.fim))
+    .filter((d) => (!trecho || contem(trecho, d.data)) && !naoPagos.some((p) => contem(p, d.data)))
     .map((d) => d.data);
   return {
     dias,
