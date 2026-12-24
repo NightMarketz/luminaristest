@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
-import { ehMei, simplesService, type AlertaSimples, type Apuracao, type DasOficial, type SimplesDasRegistroInput, type SimplesIssRetido } from '../../../lib/services/simples.service';
+import type { AlertaSimples, Apuracao, DasOficial, SimplesDasRegistroInput } from '../../../lib/services/simples.service';
+import { useSimplesIssRetido } from '../hooks/useSimplesIssRetido';
 import { formatCents } from '../lib/formatCents';
 import { ehBloqueante } from '../lib/simplesGrid';
 import { avisoReRegistro, sugestaoVencimento, toDasRegistro, type DasForm, type DasFormError } from '../lib/simplesForms';
@@ -45,23 +46,7 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
   const set = <K extends keyof DasForm>(k: K, v: DasForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   // RETENCOES-FONTE item 25 (P1): o valor retirado do DAS por ISS retido, confirmado pela pessoa. Prévia nova busca de novo.
-  const [consulta, setConsulta] = useState<{ previa: Apuracao; iss: SimplesIssRetido | null } | null>(null);
-  const [confirmado, setConfirmado] = useState<number | null>(null);
-  useEffect(() => {
-    if (!aberto || !previa || ehMei(previa)) return;
-    let vivo = true;
-    const receber = (iss: SimplesIssRetido | null) => {
-      if (!vivo) return;
-      setConsulta({ previa, iss });
-      setConfirmado(null);
-    };
-    simplesService.obterIssRetido(competencia, { unitId }).then(receber, () => receber(null));
-    return () => {
-      vivo = false;
-    };
-  }, [aberto, previa, competencia, unitId]);
-  const consultado = !!previa && (ehMei(previa) || consulta?.previa === previa);
-  const iss = consultado && consulta?.previa === previa ? consulta?.iss : undefined;
+  const { consultado, iss, confirmado, setConfirmado } = useSimplesIssRetido({ aberto, previa, competencia, unitId });
   const issConfirmado = !!iss && confirmado === iss.declaradoCents;
   const faltaIss = !consultado || iss === null || (!!iss?.exigeConfirmacao && !issConfirmado);
 
