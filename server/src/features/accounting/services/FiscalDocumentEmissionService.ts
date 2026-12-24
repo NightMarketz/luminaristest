@@ -60,6 +60,7 @@ import { RECEITA_NAO_USO_CODE, A_RECEBER_CODE } from '../fixtures/ChartOfAccount
 import { expiryCompetence, parseExpiryMovementKey } from '../models/expiryKey';
 import { centsFromDb } from '../models/money';
 import { faltanteIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
+import { enderecoDoTomador, tpRetIssqn, type TomadorDaNota } from '../models/enderecoTomador';
 import { conferirRegimeHerdado } from '../models/regimeEmpresa';
 import { fatorReducaoIssBp, issAliquotaNaTransicaoBp } from '../models/issTransicao';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
@@ -858,7 +859,7 @@ export class FiscalDocumentEmissionService {
     faltantes.push(...semIbsCbs);
 
     // (v) tomador: customerId obrigatório com taxId válido por DV (F-DFE-7 b).
-    let tomador: { cnpj?: string; cpf?: string; xNome: string } | null = null;
+    let tomador: TomadorDaNota | null = null;
     const customerId = typeof saleData.customerId === 'string' ? saleData.customerId : '';
     if (validSale) {
       if (!customerId) {
@@ -876,15 +877,9 @@ export class FiscalDocumentEmissionService {
             ...classification,
             xNome: String(customerData.name ?? saleData.simpleCustomerName ?? ''),
           };
+          faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData));
         }
       }
-    }
-    if (fiscalProfile?.issRetidoTomadorPj) {
-      // F-DFE-14 (b não coberto): a retenção com endereço do tomador precisa do Anexo A
-      // (UF, nome normalizado) -> IBGE, ainda não transcrito no corpus deste BRIEF — LACUNA DE SPEC.
-      faltantes.push(
-        'issRetidoTomadorPj=true exige toma/end (Anexo A UF->IBGE) — lacuna de spec, não implementado nesta fatia (F-DFE-14)',
-      );
     }
 
     // (vi) nenhum documento vivo para (venda, kind, cTribNac) — checado por grupo abaixo.
@@ -1000,7 +995,7 @@ export class FiscalDocumentEmissionService {
       anchorEntryId: anchor.id,
       serie: fp.dpsSerie,
       dCompet,
-      tpRetISSQN: fp.issRetidoTomadorPj ? 2 : 1,
+      tpRetISSQN: tpRetIssqn(fp.issRetidoTomadorPj, tomador),
       cnpjEmitente: unitCnpj,
       partnerAccountRef: fp.partnerAccountRef,
       competenciaAlerta: competenciaCruzouMes,
@@ -1329,13 +1324,8 @@ export class FiscalDocumentEmissionService {
     const customerData = (customerRow?.data ?? {}) as Record<string, unknown>;
     const taxId = this.classifyTaxId(String(customerData.taxId ?? ''));
     if (!taxId) faltantes.push(`cliente '${context.customerId}': taxId ausente ou inválido por dígito verificador`);
-    const tomador = taxId ? { ...taxId, xNome: String(customerData.name ?? '') } : null;
-
-    if (fiscalProfile?.issRetidoTomadorPj) {
-      faltantes.push(
-        'issRetidoTomadorPj=true exige toma/end (Anexo A UF->IBGE) — lacuna de spec, não implementado nesta fatia (F-DFE-14)',
-      );
-    }
+    const tomador: TomadorDaNota | null = taxId ? { ...taxId, xNome: String(customerData.name ?? '') } : null;
+    if (tomador) faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData));
 
     const today = scopeToday(scope);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && dCompet.slice(0, 7) !== today.slice(0, 7)) {
@@ -1396,10 +1386,28 @@ export class FiscalDocumentEmissionService {
       anchorEntryId: anchor!.id,
       serie: fp.dpsSerie,
       dCompet,
-      tpRetISSQN: fp.issRetidoTomadorPj ? 2 : 1,
+      tpRetISSQN: tpRetIssqn(fp.issRetidoTomadorPj, tomador),
       cnpjEmitente: unitCnpj,
       partnerAccountRef: fp.partnerAccountRef,
     };
+  }
+
+  /**
+   * F-DFE-14 (a) — nota com ISS retido: põe `toma/end` no tomador e devolve o que falta. Sem retenção (perfil desligado ou
+   * tomador CPF) não toca em nada. Simples com ISS pelo SN e retenção exige `pAliq` (E0621/E0628).
+   */
+  private aplicarRetencaoIss(
+    fp: { issRetidoTomadorPj: boolean; issAliquotaBp: number | null; regApTribSN: number | null; emissao: { opSimpNac: number | null } } | null,
+    tomador: TomadorDaNota,
+    cliente: Record<string, unknown>,
+  ): string[] {
+    if (!fp || tpRetIssqn(fp.issRetidoTomadorPj, tomador) === 1) return [];
+    const { end, faltantes } = enderecoDoTomador(cliente);
+    if (end) tomador.end = end;
+    if (fp.emissao.opSimpNac === 3 && fp.regApTribSN === 1 && !fp.issAliquotaBp) {
+      faltantes.push('perfil fiscal da unidade: ISS retido no Simples exige a alíquota do ISS (E0621/E0628)');
+    }
+    return faltantes;
   }
 
   private buildPayload(args: {
@@ -1411,7 +1419,7 @@ export class FiscalDocumentEmissionService {
     vDescIncondCents?: number;
     xDescServ: string;
     dCompet: string;
-    tomador: { cnpj?: string; cpf?: string; xNome: string } | null;
+    tomador: TomadorDaNota | null;
     ambiente: DfeAmbiente;
     /** ISS-TRANSICAO-IBS PR-2 item 8: fotografia de `ISS_TRANSICAO` (fator de 2029–2032) + `ISS_LIMITE` (o fim do ISS, Onda 3.2 #4). */
     linhasIssTransicao: readonly LinhaLegal[];
@@ -1424,6 +1432,7 @@ export class FiscalDocumentEmissionService {
     const opSimpNac = fp.emissao.opSimpNac;
     const isMei = opSimpNac === 2;
     const isSimples = opSimpNac === 3;
+    const tpRetISSQN = tpRetIssqn(fp.issRetidoTomadorPj, tomador);
     return {
       versao: '1.01',
       infDPS: {
@@ -1449,6 +1458,7 @@ export class FiscalDocumentEmissionService {
               ...(tomador.cnpj ? { CNPJ: tomador.cnpj } : {}),
               ...(tomador.cpf ? { CPF: tomador.cpf } : {}),
               xNome: tomador.xNome || 'Consumidor',
+              ...(tomador.end ? { end: tomador.end } : {}),
             }
           : { xNome: 'Consumidor' },
         serv: {
@@ -1466,7 +1476,7 @@ export class FiscalDocumentEmissionService {
           trib: {
             tribMun: {
               tribISSQN: 1,
-              tpRetISSQN: fp.issRetidoTomadorPj ? 2 : 1,
+              tpRetISSQN,
               // Anexo I v1.01 E0625/E0631: ME/EPP com ISS pelo SN e sem retenção NÃO informa pAliq (município ativo
               // ou não); com retenção é obrigatório (E0621/E0628). Regime normal: issAliquotaBp = município não
               // conveniado (E0619); vazio omite (E0617). Verificação legal 17/10/2026 (verif-2026-10-17-iss-nfse).
@@ -1476,7 +1486,7 @@ export class FiscalDocumentEmissionService {
               // com ISS pelo SN e retenção (regApTribSN 1): o % do Anexo já cai pela tabela — sem fator (não reduz duas
               // vezes). Simples com ISS fora do DAS (regApTribSN 2/3, "ISS pela NFS-e"): o pAliq é a alíquota municipal e
               // leva o fator como no regime normal (dono, chat, 2026-11-06, questionário: "Aplica o fator"; ADCT art. 128).
-              ...(fp.issAliquotaBp && !isMei && !(isSimples && fp.regApTribSN === 1 && !fp.issRetidoTomadorPj)
+              ...(fp.issAliquotaBp && !isMei && !(isSimples && fp.regApTribSN === 1 && tpRetISSQN === 1)
                 ? {
                     pAliq: bpToPctString(
                       isSimples && fp.regApTribSN === 1
