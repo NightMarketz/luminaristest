@@ -51,7 +51,7 @@ import type { ProductFiscalProfileService } from './ProductFiscalProfileService'
 import { selectDfeEmissor, type DfeSelection } from '../adapters/dfe/selectDfeEmissor';
 import { assertTpAmb, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort, DfeKind, EmitirInput, NfceSupl } from '../ports/DfeEmissorPort';
-import { bloqueioSessaoPsc, impressaoDigitalDaAssinatura, type AssinaturaDaUnidade, type DfeAssinaturaResolver } from './DfeAssinaturaResolver';
+import { bloqueioDaAssinatura, impressaoDigitalDaAssinatura, type AssinaturaDaUnidade, type DfeAssinaturaResolver } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler, type DfeResultApplier } from './dfeEnvio';
 import { prazoTransmissao } from '../models/nfceContingencia';
 import { scopeToday } from '../models/dates';
@@ -86,6 +86,8 @@ export interface PreviewResult {
   ok: boolean;
   faltantes: string[];
   competenciaAlerta: boolean;
+  /** EMISSAO-NATIVA-A1 (EN-9) — não barra a emissão: o certificado da unidade vence em até 30 dias. */
+  avisos?: string[];
   /** DPS (NFS-e) ou NF-e/NFC-e sem numeração (BE-INCR-NFCE item 22: a numeração e a chave nascem na tx do envio). */
   payloads: Array<DpsPayload | NfePayloadSemNumeracao>;
   tieOut: { vServCents: string; ledgerCents: string; matches: boolean };
@@ -294,6 +296,7 @@ export class FiscalDocumentEmissionService {
         ok: true,
         faltantes: [],
         competenciaAlerta: assembly.competenciaAlerta,
+        ...('avisos' in assembly && assembly.avisos.length ? { avisos: assembly.avisos } : {}),
         payloads: assembly.groups.map((g) => g.payload),
         tieOut: {
           vServCents: String(totalServiceCents),
@@ -454,7 +457,7 @@ export class FiscalDocumentEmissionService {
       if (faltantes.length) throw new ValidationError(`emissao_bloqueada: ${faltantes.length} pendência(s) — ver 'faltantes'.`, { faltantes });
     }
     const assinatura = await this.assinaturaDaUnidade(scope, selection.port);
-    if (!assinatura.ok && (assinatura.motivo !== 'TOKEN_EXPIRADO' || kind === 'NFSE')) throw bloqueioSessaoPsc(assinatura.motivo);
+    if (!assinatura.ok && (assinatura.motivo !== 'TOKEN_EXPIRADO' || kind === 'NFSE')) throw bloqueioDaAssinatura(assinatura);
     const aguardaAssinatura = !assinatura.ok;
     // X10a PR-9 (E-9, decisão 8): com a unidade em contingência no ambiente, a NFC-e sai off-line direto (tpEmis=9).
     const contingenciaAtiva = kind === 'NFCE' && selection.port.capabilities.contingenciaOffline === true && this.contingencia !== null;
@@ -1050,6 +1053,7 @@ export class FiscalDocumentEmissionService {
     cnpjEmitente: string;
     partnerAccountRef: string | null;
     competenciaAlerta: boolean;
+    avisos: string[];
   }> {
     const faltantes: string[] = [];
     const bloquear = (lista: string[]): never => {
@@ -1147,6 +1151,14 @@ export class FiscalDocumentEmissionService {
 
     const selection = selectDfeEmissor(process.env, kind);
     if (!selection.enabled) faltantes.push(selection.reason ?? 'porta de emissão desabilitada');
+    // EN-9: o que falta no certificado da unidade entra na mesma lista, na prévia e na emissão, antes do número.
+    let avisos: string[] = [];
+    if (selection.port.capabilities.certificadoDaUnidade) {
+      const a = await this.assinaturaDaUnidade(scope, selection.port);
+      if (a.ok) avisos = a.avisos ?? [];
+      else if (a.motivo !== 'CERTIFICADO_A1' || a.indisponivel) throw bloqueioDaAssinatura(a);
+      else faltantes.push(...a.faltantes);
+    }
 
     const unitsTable = await dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'units');
     const unitRow = unitsTable ? await dynamicTableRepo.findDataById(scope.unitId) : null;
@@ -1231,6 +1243,7 @@ export class FiscalDocumentEmissionService {
       cnpjEmitente: unitCnpj,
       partnerAccountRef: profile.partnerAccountRef,
       competenciaAlerta: false,
+      avisos,
     };
   }
 

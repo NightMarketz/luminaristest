@@ -116,6 +116,7 @@ import { LalurRepository } from '../features/accounting/paises/br/repositories/L
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
+import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapters/CertificadoA1DaUnidade';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
@@ -1826,7 +1827,15 @@ export class ApplicationFactory {
     );
     // X10a PR-8: o CSC da NFC-e (QR Code v2 quando a UF recusa a v3) entra no mesmo contexto do envio.
     const nfceCscService = new NfceCscService(this.repositories.nfceCsc, auditService, this.policies.accounting);
-    const dfeAssinaturaResolver = new DfeAssinaturaResolver(pscCredentialService, new PscAssinador(), nfceCscService);
+    // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
+    const fiscalCertificateService = new FiscalCertificateService(this.repositories.fiscalCertificate, auditService, this.policies.accounting, resolveUnitCnpjFromUnits);
+    // EMISSAO-NATIVA-A1 EN-5: o A1 é do país; o resolvedor (centro) só conhece a porta.
+    const dfeAssinaturaResolver = new DfeAssinaturaResolver(
+      pscCredentialService,
+      new PscAssinador(),
+      nfceCscService,
+      new CertificadoA1DaUnidade(fiscalCertificateService, resolveUnitCnpjFromUnits),
+    );
     // BE-INCR-DFE (nó X10b, PR-2): porta+adaptadores e montagem/envio da DPS (Fase B+C).
     const fiscalDocumentEmissionService = new FiscalDocumentEmissionService(
       this.repositories.fiscalDocument,
@@ -2599,13 +2608,7 @@ export class ApplicationFactory {
         auditService,
         this.policies.accounting,
       ),
-      // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
-      fiscalCertificate: new FiscalCertificateService(
-        this.repositories.fiscalCertificate,
-        auditService,
-        this.policies.accounting,
-        resolveUnitCnpjFromUnits,
-      ),
+      fiscalCertificate: fiscalCertificateService,
       // X10a PR-7 (EMENDA-PSC): cadastro de PSCs (PLATFORM_ADMIN) e credencial OAuth por unidade (const acima).
       pscProvider: new PscProviderService(this.repositories.pscProvider, auditService, new PscProviderPolicy()),
       pscCredential: pscCredentialService,

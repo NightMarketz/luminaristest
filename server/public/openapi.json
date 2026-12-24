@@ -10442,7 +10442,7 @@
         },
         "responses": {
           "200": {
-            "description": "{ ok, faltantes, competenciaAlerta, payloads, tieOut }"
+            "description": "{ ok, faltantes, competenciaAlerta, avisos?, payloads, tieOut }"
           },
           "401": {
             "$ref": "#/components/responses/UnauthorizedError"

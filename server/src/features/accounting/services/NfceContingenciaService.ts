@@ -29,7 +29,7 @@ import { impressaoDigitalDaAssinatura, type AssinaturaDaUnidade } from './DfeAss
 import type { FiscalNumberVoidService } from './FiscalNumberVoidService';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { DfeResultApplier } from './dfeEnvio';
-import { isFalhaDeComunicacao, type DfeAmbiente, type DfeCallContext, type DfeEmissorPort, type EmitirInput, type NfceSupl } from '../ports/DfeEmissorPort';
+import { DfeTransporteIndisponivelError, isFalhaDeComunicacao, type DfeAmbiente, type DfeCallContext, type DfeEmissorPort, type EmitirInput, type NfceSupl } from '../ports/DfeEmissorPort';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
@@ -244,7 +244,7 @@ export class NfceContingenciaService {
       }
       const ctx = await this.ctxDe(scope, full, port, payload);
       if (!ctx?.assinatura) {
-        logger.warn('dfe_contingencia_transmissao: sem sessão do PSC — a NFC-e off-line espera a reautorização', { documentId: doc.id });
+        logger.warn('dfe_contingencia_transmissao: sem assinatura da unidade (sessão do PSC ou certificado) — a NFC-e off-line espera', { documentId: doc.id });
         s.failed++;
         await this.adiar(scope, doc.id);
         return;
@@ -355,9 +355,11 @@ export class NfceContingenciaService {
       }
       let consulta;
       try {
-        consulta = await port.consultar(orfa.chave, { ambiente: orfa.ambiente as DfeAmbiente });
+        // EN-7: a consulta também sai com o certificado da unidade do documento.
+        const ctx = port.capabilities.certificadoDaUnidade ? await this.ctxDe(scope, doc, port, null) : undefined;
+        consulta = await port.consultar(orfa.chave, ctx ?? { ambiente: orfa.ambiente as DfeAmbiente });
       } catch (error) {
-        if (!isFalhaDeComunicacao(error)) throw error;
+        if (!isFalhaDeComunicacao(error) && !(error instanceof DfeTransporteIndisponivelError)) throw error;
         await this.repo.updateOrfa(orfa.id, { tentativas: orfa.tentativas + 1, ultimoErro: (error as Error).message.slice(0, 500) });
         return;
       }
