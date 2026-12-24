@@ -520,6 +520,9 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'second_factor.recovery_phrase_changed': ['userId'],
   'second_factor.recovery_phrase_used': ['userId'],
   'second_factor.reset': ['userId', 'via'],
+  // PR-8 — pedido de liberação com espera. Comandos da equipe: ator SYSTEM. Nunca telefone, e-mail nem documento.
+  'second_factor.reset_requested': ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'],
+  'second_factor.reset_expired': ['userId', 'requestId'],
 };
 
 /**

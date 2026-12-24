@@ -1,6 +1,12 @@
 import type { Prisma } from 'generated/prisma';
 import prisma from '../../../lib/prisma';
-import { NO_PENDING_RECOVERY, type IUserSecondFactor, type PendingRecovery } from '../models/SecondFactor.model';
+import {
+  NO_PENDING_RECOVERY,
+  type IResetRequest,
+  type IUserSecondFactor,
+  type NewResetRequest,
+  type PendingRecovery,
+} from '../models/SecondFactor.model';
 import type { ISecondFactorRepository, SealedTotpSecret } from './ISecondFactorRepository';
 
 type Tx = Prisma.TransactionClient;
@@ -113,6 +119,23 @@ export class SecondFactorRepository implements ISecondFactorRepository {
           secret: new Uint8Array(0),
           recoveryHash: null,
         },
+      }),
+    );
+  }
+
+  public findOpenReset(userId: string, tx?: Tx): Promise<IResetRequest | null> {
+    return (tx ?? prisma).secondFactorResetRequest.findFirst({ where: { userId, slot: 'open', status: 'PENDING' } });
+  }
+
+  public createReset(data: NewResetRequest, tx: Tx): Promise<IResetRequest> {
+    return tx.secondFactorResetRequest.create({ data: { ...data, status: 'PENDING' } });
+  }
+
+  public expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.secondFactorResetRequest.updateMany({
+        where: { id, status: 'PENDING', expiresAt: { lte: now } },
+        data: { status: 'EXPIRED', slot: `closed:${id}`, closedAt: now, closedBy },
       }),
     );
   }
