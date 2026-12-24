@@ -97,7 +97,7 @@ export async function abrirSalao(app: Express, username: string) {
       lines: lines.map(([productRef, qty, unitCostCents]) => ({ productRef, qty, unitCostCents })),
       ...over,
     }),
-    ajustar: (corpo: CreateStockAdjustmentInput) => getFactory().getStockAdjustmentService().create(scope(), corpo),
+    ajustar: async (corpo: CreateStockAdjustmentInput) => (await getFactory().getStockAdjustmentService().create(scope(), corpo)).adjustment,
     ajustes: () => prisma.stockAdjustment.count({ where: { userId: user.id } }),
   };
 }
