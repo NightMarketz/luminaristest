@@ -372,6 +372,13 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     return count === 1 ? next : null;
   }
 
+  public async skipPendingCadastroRows(scope: AccountingScope, jobId: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.accountingDataExchangeRow.updateMany({
+      where: { ...accountingScopeWhere(scope), jobId, job: SO_CADASTRO, status: 'VALID' },
+      data: { status: 'SKIPPED' },
+    });
+  }
+
   /**
    * O job anterior do mesmo arquivo que impede o reenvio sem `force`: concluído, ou parado no meio com linha gravada, e não
    * desfeito. O mais novo primeiro.

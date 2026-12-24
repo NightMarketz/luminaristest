@@ -78,3 +78,5 @@ export async function staged(auth: Record<string, string>, kind: string, file: B
   if (res.status !== 201) throw new Error(`envio recusado: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body.data.job.id as string;
 }
+
+export const undo = (auth: Record<string, string>, jobId: string) => request(app).post(jobUrl(jobId, '/undo')).set(auth);

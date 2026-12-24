@@ -27,6 +27,7 @@ const EXEMPT: Record<string, string> = {
   'features/integration/services/CustomersEmailRolloutService.ts': 'orquestrado por scripts/customers-email-rollout.ts',
   // Importação de cadastro: grava uma linha dentro da tx; quem chama o efeito, uma vez por lote, é o serviço.
   'features/integration/services/cadastroImport/rowWriter.ts': 'orquestrado por CadastroImportCommitService',
+  'features/integration/services/cadastroImport/rowUndo.ts': 'orquestrado por CadastroImportUndoService',
 };
 
 function walk(dir: string, out: string[] = []): string[] {

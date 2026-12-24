@@ -75,3 +75,8 @@ export const commitCadastroImport = inUnit('write', async (user, scope, req, res
   const data = await getFactory().getCadastroImportCommitService().commit(user, scope, req.params.jobId);
   return res.json({ success: true, data });
 });
+
+export const undoCadastroImport = inUnit('write', async (user, scope, req, res) => {
+  const data = await getFactory().getCadastroImportUndoService().undo(user, scope, req.params.jobId);
+  return res.json({ success: true, data });
+});

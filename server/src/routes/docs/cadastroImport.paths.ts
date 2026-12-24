@@ -62,6 +62,18 @@
  *       403: { description: Sem permissão de gravar na tabela do tipo }
  *       404: { description: Job inexistente, de outro dono ou de outra unidade }
  *       409: { description: "JOB_BUSY, INVALID_STATE ou PREVIEW_EXPIRED" }
+ * /api/cadastro-imports/{unitId}/jobs/{jobId}/undo:
+ *   post:
+ *     summary: Desfaz a importação (até 500 linhas por chamada; sem prazo)
+ *     tags: [CadastroImports]
+ *     parameters:
+ *       - { in: path, name: unitId, required: true, schema: { type: string } }
+ *       - { in: path, name: jobId, required: true, schema: { type: string } }
+ *     responses:
+ *       200: { description: "O job, com remaining, undoneRows e keptRows" }
+ *       403: { description: Sem permissão de gravar na tabela do tipo }
+ *       404: { description: Job inexistente, de outro dono ou de outra unidade }
+ *       409: { description: "JOB_BUSY ou INVALID_STATE" }
  * /api/cadastro-imports/{unitId}/jobs:
  *   get:
  *     summary: Lista as importações de cadastro da unidade, da mais nova para a mais antiga
