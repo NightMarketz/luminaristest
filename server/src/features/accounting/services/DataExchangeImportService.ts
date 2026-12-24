@@ -16,6 +16,9 @@ import { createHash } from 'node:crypto';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '@/lib/logger';
 
+const ENTRY_REVERSED_MESSAGE =
+  'Este lançamento já foi importado e depois estornado, por isso não foi lançado de novo. Para lançá-lo outra vez, informe uma externalReference diferente na planilha.';
+
 /** ERRO-CRU-AO-CLIENTE: `row.errorMessage` sai no DTO — o motivo de domínio passa; o resto fica só no log. */
 function rowErrorMessage(e: unknown): string {
   if (e instanceof AppError) return e.message;
@@ -365,13 +368,18 @@ export class DataExchangeImportService {
         // class and searchable, and two documents sharing an externalRef under different sourceIds
         // no longer collide.
         const externalRef = head.externalReference?.trim() || undefined;
+        const sourceId = this.journalSourceId(fileSha, key, head.externalReference);
+        // postEntry dedups on this key even when the entry it finds was reversed: the row would read COMMITTED with nothing
+        // standing in the ledger. Unlike the opening balance, one row among many is refused, not reposted (cab1).
+        const found = await this.poster.findEntryStanding(scope, 'IMPORT_JOURNAL_ENTRIES', sourceId);
+        if (found?.standing === 'REVERSED') throw new ValidationError(ENTRY_REVERSED_MESSAGE);
         const entry = await this.poster.postEntry(scope, {
           unitId: scope.unitId,
           date: head.postingDate,
           description: head.description ?? 'Lançamento importado',
           sourceType: 'IMPORT_JOURNAL_ENTRIES',
           extemporaneousReason: head.extemporaneousReason,
-          sourceId: this.journalSourceId(fileSha, key, head.externalReference),
+          sourceId,
           sourceDocument: {
             externalRef,
             description: head.description ?? 'Lançamento importado',
