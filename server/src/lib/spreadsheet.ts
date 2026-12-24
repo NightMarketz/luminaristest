@@ -22,6 +22,19 @@ export interface InTable {
   rows: string[][];
 }
 
+/**
+ * Célula com o tipo que o arquivo guardou (BE-INCR-IMPORTACAO-PLANILHA IP-3). CSV é sempre `string`; no XLSX, célula
+ * numérica traz `number` e célula de data traz `isoDate` (o dia escrito, sem hora nem fuso). `text` existe sempre.
+ */
+export type TypedCell = { text: string; kind: 'string' | 'number' | 'date'; number?: number; isoDate?: string };
+
+/** `rowNumbers[i]` = linha do arquivo de `rows[i]`, contando o cabeçalho como 1. Linha toda vazia não entra. */
+export interface TypedTable {
+  headers: string[];
+  rows: TypedCell[][];
+  rowNumbers: number[];
+}
+
 /** Output cells may be typed (numbers stay numeric in XLSX so Excel treats them as numbers). */
 export type OutCell = string | number | null | undefined;
 export interface OutTable {
@@ -114,52 +127,86 @@ function xlsxCellToString(value: ExcelJS.CellValue): string {
   return String(value).trim();
 }
 
+const textCell = (text: string): TypedCell => ({ text, kind: 'string' });
+
+/** Fórmula vale o resultado e o tipo dele; data do `exceljs` é UTC, então o dia sai por `getUTC*`, nunca pelo fuso local. */
+function xlsxTypedCell(value: ExcelJS.CellValue): TypedCell {
+  if (value === null || value === undefined) return textCell('');
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return textCell('');
+    const isoDate = isoDay(value.getUTCFullYear(), value.getUTCMonth() + 1, value.getUTCDate());
+    return { text: isoDate, kind: 'date', isoDate };
+  }
+  if (typeof value === 'number') {
+    // Inteiro grande (CPF, CNPJ, código de barras) nunca sai em notação científica.
+    return { text: Number.isInteger(value) ? BigInt(value).toString() : String(value), kind: 'number', number: value };
+  }
+  if (typeof value === 'object') {
+    const v = value as { text?: ExcelJS.CellValue; result?: ExcelJS.CellValue; error?: unknown; richText?: Array<{ text: string }> };
+    if (Array.isArray(v.richText)) return textCell(v.richText.map((r) => r.text).join('').trim());
+    if (v.text !== undefined) return xlsxTypedCell(v.text);
+    if (v.result !== undefined) return xlsxTypedCell(v.result);
+    // Erro (`#N/A`, `#DIV/0!`) fica como texto: vazio faria a importação ignorar a célula calada.
+    return textCell(v.error === undefined ? '' : String(v.error));
+  }
+  return textCell(String(value).trim());
+}
+
+const isoDay = (y: number, m: number, d: number): string =>
+  `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+/** Primeira aba do XLSX (D3) como matriz; `rowNumbers` é o número de cada linha na aba (as vazias não aparecem). */
+async function xlsxMatrix<T>(
+  buffer: Buffer,
+  toCell: (value: ExcelJS.CellValue) => T,
+): Promise<{ matrix: T[][]; rowNumbers: number[] }> {
+  const wb = new ExcelJS.Workbook();
+  // Node's global Buffer is generic in newer @types/node and doesn't structurally match
+  // exceljs's own Buffer param, though they're identical at runtime. Cast through unknown
+  // to the exact expected type (no `any`).
+  try {
+    await wb.xlsx.load(buffer as unknown as Parameters<typeof wb.xlsx.load>[0]);
+  } catch {
+    // BRD F-65.1: an unreadable file is the client's error (400), not a 500.
+    throw new ValidationError('The XLSX file could not be read (corrupted or not a spreadsheet).');
+  }
+  const ws = wb.worksheets[0];
+  const matrix: T[][] = [];
+  const rowNumbers: number[] = [];
+  if (ws) {
+    // Zip-bomb guard: a small compressed XLSX can expand to a huge grid. Reject an
+    // absurd cell count before we build the matrix + run validation (bounds downstream
+    // memory/CPU). (SEC audit 2026-07-15)
+    // atalho: this caps AFTER exceljs decompresses into its row model — the true
+    // decompression cap needs a streaming reader (exceljs WorkbookReader) or an unzip
+    // size check; deferred until a real bomb is observed. Upload is already ≤10 MB.
+    if (ws.rowCount * ws.columnCount > MAX_IMPORT_CELLS) {
+      throw new Error(
+        `Spreadsheet too large: ${ws.rowCount}×${ws.columnCount} cells exceeds the ${MAX_IMPORT_CELLS} limit.`,
+      );
+    }
+    ws.eachRow({ includeEmpty: false }, (excelRow, rowNumber) => {
+      const cells: T[] = [];
+      // row.values is 1-indexed with a leading undefined; walk columns explicitly.
+      const colCount = ws.columnCount;
+      for (let col = 1; col <= colCount; col++) {
+        cells.push(toCell(excelRow.getCell(col).value));
+      }
+      matrix.push(cells);
+      rowNumbers.push(rowNumber);
+    });
+  }
+  return { matrix, rowNumbers };
+}
+
 /**
  * Parse a CSV/XLSX buffer into `{headers, rows}`. XLSX reads the FIRST worksheet only
  * (D3); the first row is the header. Each row is aligned to the header count (missing
  * cells → '', extra cells dropped). An empty sheet/file yields empty headers + rows.
  */
 export async function parseTable(buffer: Buffer, format: SpreadsheetFormat): Promise<InTable> {
-  let matrix: string[][];
-
-  if (format === 'csv') {
-    matrix = parseCsvMatrix(decodeCsv(buffer));
-  } else {
-    const wb = new ExcelJS.Workbook();
-    // Node's global Buffer is generic in newer @types/node and doesn't structurally match
-    // exceljs's own Buffer param, though they're identical at runtime. Cast through unknown
-    // to the exact expected type (no `any`).
-    try {
-      await wb.xlsx.load(buffer as unknown as Parameters<typeof wb.xlsx.load>[0]);
-    } catch {
-      // BRD F-65.1: an unreadable file is the client's error (400), not a 500.
-      throw new ValidationError('The XLSX file could not be read (corrupted or not a spreadsheet).');
-    }
-    const ws = wb.worksheets[0];
-    matrix = [];
-    if (ws) {
-      // Zip-bomb guard: a small compressed XLSX can expand to a huge grid. Reject an
-      // absurd cell count before we build the matrix + run validation (bounds downstream
-      // memory/CPU). (SEC audit 2026-07-15)
-      // atalho: this caps AFTER exceljs decompresses into its row model — the true
-      // decompression cap needs a streaming reader (exceljs WorkbookReader) or an unzip
-      // size check; deferred until a real bomb is observed. Upload is already ≤10 MB.
-      if (ws.rowCount * ws.columnCount > MAX_IMPORT_CELLS) {
-        throw new Error(
-          `Spreadsheet too large: ${ws.rowCount}×${ws.columnCount} cells exceeds the ${MAX_IMPORT_CELLS} limit.`,
-        );
-      }
-      ws.eachRow({ includeEmpty: false }, (excelRow) => {
-        const cells: string[] = [];
-        // row.values is 1-indexed with a leading undefined; walk columns explicitly.
-        const colCount = ws.columnCount;
-        for (let col = 1; col <= colCount; col++) {
-          cells.push(xlsxCellToString(excelRow.getCell(col).value));
-        }
-        matrix.push(cells);
-      });
-    }
-  }
+  const matrix =
+    format === 'csv' ? parseCsvMatrix(decodeCsv(buffer)) : (await xlsxMatrix(buffer, xlsxCellToString)).matrix;
 
   if (matrix.length === 0) return { headers: [], rows: [] };
 
@@ -171,6 +218,70 @@ export async function parseTable(buffer: Buffer, format: SpreadsheetFormat): Pro
   // Drop fully-empty trailing rows (common with spreadsheet exports).
   while (rows.length > 0 && rows[rows.length - 1].every((c) => c === '')) rows.pop();
   return { headers, rows };
+}
+
+/** O mesmo leitor, com o tipo de cada célula (IP-3). `parseTable` segue como está para quem só quer texto. */
+export async function parseTypedTable(buffer: Buffer, format: SpreadsheetFormat): Promise<TypedTable> {
+  let matrix: TypedCell[][];
+  let numbers: number[];
+  if (format === 'csv') {
+    matrix = parseCsvMatrix(decodeCsv(buffer)).map((row) => row.map((c) => textCell(c.trim())));
+    numbers = matrix.map((_, i) => i + 1);
+  } else {
+    ({ matrix, rowNumbers: numbers } = await xlsxMatrix(buffer, xlsxTypedCell));
+  }
+
+  if (matrix.length === 0) return { headers: [], rows: [], rowNumbers: [] };
+
+  const headers = matrix[0].map((c) => c.text);
+  const rows: TypedCell[][] = [];
+  const rowNumbers: number[] = [];
+  matrix.slice(1).forEach((raw, i) => {
+    const row = headers.map((_, col) => raw[col] ?? textCell(''));
+    if (row.every((c) => c.text === '')) return;
+    rows.push(row);
+    rowNumbers.push(numbers[i + 1]);
+  });
+  return { headers, rows, rowNumbers };
+}
+
+/**
+ * Dinheiro em centavos inteiros, ou `null` se a célula não é um valor em reais. Célula numérica vale o número que o
+ * Excel guardou (nunca passa pela regra de texto); texto segue a regra do Brasil, por texto, nunca `float × 100`:
+ * vírgula é o decimal; um ponto seguido de exatamente 3 dígitos é milhar, senão é decimal. No máximo 2 casas.
+ */
+export function cellToCents(cell: TypedCell): number | null {
+  if (cell.kind === 'date') return null;
+  let plain: string;
+  if (cell.kind === 'number') {
+    const n = cell.number ?? NaN;
+    plain = n.toFixed(2);
+    // Sobra de float (0,1+0,2) fecha; 3ª casa de verdade não é arredondada calada.
+    if (!(Math.abs(n - Number(plain)) <= 1e-9 * Math.max(1, Math.abs(n)))) return null;
+  } else {
+    const t = cell.text.trim();
+    if (/^-?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d{1,2})?$/.test(t)) plain = t.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d+\.\d{1,2}$/.test(t)) plain = t;
+    else return null;
+  }
+  const match = /^(-?)(\d+)(?:\.(\d*))?$/.exec(plain);
+  if (!match) return null;
+  const [, sign, reais, fraction = ''] = match;
+  const cents = Number(reais + fraction.padEnd(2, '0'));
+  if (!Number.isSafeInteger(cents)) return null;
+  return sign && cents !== 0 ? -cents : cents;
+}
+
+/** `AAAA-MM-DD`, ou `null`. Célula data vale o dia escrito; texto é `dd/mm/aaaa`, validado como dia de calendário. */
+export function cellToIsoDate(cell: TypedCell): string | null {
+  if (cell.kind === 'date') return cell.isoDate ?? null;
+  if (cell.kind === 'number') return null;
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cell.text.trim());
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return isoDay(year, month, day);
 }
 
 /**
