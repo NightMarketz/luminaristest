@@ -195,7 +195,7 @@
  *       tags: [Auth]
  *       security: [{ bearerAuth: [] }]
  *       responses:
- *         '200': { description: 'enabled, enabledAt, recoveryPhraseCreatedAt, setupPending, phoneLast4' }
+ *         '200': { description: 'enabled, enabledAt, recoveryPhraseCreatedAt, setupPending, phoneLast4, resetRequest ({ requestedAt, availableAt } ou null)' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *
  *   /api/auth/second-factor/setup:
@@ -248,6 +248,23 @@
  *         '400': { description: 'CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '409': { description: Estado não permite a operação }
+ *         '429': { description: 6ª senha errada em 1 h }
+ *
+ *   /api/auth/second-factor/reset-request/cancel:
+ *     post:
+ *       summary: Cancela o pedido de liberação aberto da própria conta
+ *       tags: [Auth]
+ *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, required: [currentPassword], properties: { currentPassword: { type: string } } }
+ *       responses:
+ *         '200': { description: Pedido cancelado }
+ *         '400': { description: 'CURRENT_PASSWORD_INVALID ou VALIDATION_ERROR' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '409': { description: SECOND_FACTOR_RESET_REQUEST_NOT_FOUND }
  *         '429': { description: 6ª senha errada em 1 h }
  *
  *   /api/auth/second-factor/recovery-phrase:

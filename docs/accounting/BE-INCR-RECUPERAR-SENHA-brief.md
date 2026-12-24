@@ -165,7 +165,11 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 6. **`reserveTransient(scope, pedido, tx)`:** insere `QUEUED` com `transient: true` e sem corpo. **`sendNow(id,
    corpo)`:** assume e envia uma vez. Falha clara: `FAILED`. Sem resposta: `UNCERTAIN`. Nunca volta à fila.
 7. **Assumir o envio:** um `UPDATE … SET status='SENDING', claimedAt=agora WHERE id=? AND status='QUEUED'` que também
-   confere o teto da escolha 6 na mesma instrução. Zero linhas por teto: `FAILED` `platform_quota_instance` e alerta.
+   confere o teto da escolha 6 na mesma instrução. Zero linhas por teto: alerta, e a mensagem
+   transitória fica `FAILED` `platform_quota_instance`. A da fila (aviso de segurança) espera: segue `QUEUED`, com o
+   corpo, tenta de novo a cada hora e só vira `FAILED` 48 h depois de criada. Quem não pode esperar é o link, que vence
+   em 1 hora (PRE-ADR §3.8). Sem a espera, poucas contas enchem a cota e o aviso de troca de outra conta some
+   (decidido pela sessão, por delegação do dono, 22/12/2026).
 8. **Porta de transporte `MailTransport`** (`send(mensagem) → { ok, providerMessageId } | { erro, tipo }`) e
    `NullMailTransport`, que responde `platform_mail_not_configured`. É o padrão sem as variáveis de ambiente.
 9. **`dispatchDue(agora)`** para o agendador: envia `QUEUED` não transitórias vencidas; recusa clara volta a `QUEUED`
@@ -418,9 +422,13 @@ números não foram reaproveitados: a lista pula do 46 para o fim.
     é aceita; duas simultâneas quando só cabe uma: uma passa (decidido pela sessão, por delegação do dono, 22/12/2026)
     — *Verificação:* `recoveryPhone.integration.test.ts`.
 
-39. **Dado** 10 avisos de telefone assumidos em 24 horas, **quando** chega o 11º, **então** fica `FAILED` com
-    `platform_quota_instance` e o alerta é chamado; os 30 links de senha ainda saem (decidido pela sessão, por
+39. **Dado** 10 avisos de telefone assumidos em 24 horas, **quando** chega o 11º, **então** ele não sai agora
+    (`platform_quota_instance`) e o alerta é chamado; os 30 links de senha ainda saem (decidido pela sessão, por
     delegação do dono, 22/12/2026) — *Verificação:* `emailDelivery.integration.test.ts`.
+40. **Dado** um aviso da fila e o teto cheio, **quando** o ciclo roda, **então** o aviso segue `QUEUED` com nova tentativa
+    em 1 hora, sem gastar tentativa; sai uma vez quando a janela libera; 48 horas depois de criado e ainda sem vaga,
+    fica `FAILED`, sem corpo, com alerta (decidido pela sessão, por delegação do dono, 22/12/2026) — *Verificação:*
+    `emailDelivery.integration.test.ts`.
 
 Os critérios 33 e 37 saíram com a fatia do funcionário, para `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 A numeração não foi refeita.

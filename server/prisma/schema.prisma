@@ -108,6 +108,7 @@ model User {
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
   secondFactors              UserSecondFactor[] // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 (segundo fator no login)
+  secondFactorResetRequests  SecondFactorResetRequest[] // PR-8 (pedido de liberação com espera)
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4588,6 +4589,28 @@ model UserSecondFactor {
 
   @@unique([userId, slot])
   @@map("user_second_factors")
+}
+
+// SEGUNDO-FATOR PR-8: pedido de liberação, um aberto por conta. Sem documento, CNPJ, telefone nem imagem.
+model SecondFactorResetRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slot         String    @default("open") // "closed:<id>" depois de fechado
+  status       String // PENDING | EXECUTED | CANCELLED | EXPIRED
+  requestedBy  String // operador que abriu (pessoa da equipe)
+  verifiedBy   String // quem fez a chamada de vídeo
+  documentType String // RG | CNH | PASSAPORTE | RNE | OUTRO — só o tipo
+  checks       String // lista das conferências declaradas
+  availableAt  DateTime // criação + 24 h
+  expiresAt    DateTime // availableAt + 168 h
+  closedAt     DateTime?
+  closedBy     String? // operador, "SESSION" ou "LOGIN"
+  closeReason  String? // motivo da equipe, ou SESSION|LOGIN|DISABLED; fora da trilha
+  createdAt    DateTime  @default(now())
+
+  @@unique([userId, slot])
+  @@map("second_factor_reset_requests")
 }
 
 // BE-INCR-RAG-DOCUMENTOS §2.1 (RAG-PR-C item 22): uma linha por chamada de IA do RAG. Sem FK para Document.
