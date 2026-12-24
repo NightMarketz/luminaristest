@@ -10,7 +10,7 @@ import { marginRatio, newClientKey, parseReaisToCents, todayLocal } from '../lib
 (globalThis as unknown as { React: typeof React }).React = React;
 
 const h = vi.hoisted(() => ({
-  api: { listAll: vi.fn(), listUnvalued: vi.fn(), createAdjustment: vi.fn(), capabilities: vi.fn() },
+  api: { listAdjustments: vi.fn(async () => ({ items: [], total: 0 })), listAll: vi.fn(), listUnvalued: vi.fn(), createAdjustment: vi.fn(), capabilities: vi.fn() },
   notify: vi.fn(),
   refetchInventory: vi.fn(),
   data: { units: [] as unknown[], products: [] as unknown[], lookup: {} as Record<string, unknown>, empty: [] as unknown[], none: {} },
@@ -223,6 +223,12 @@ describe('aba de estoque (EV-17, EV-18, EV-21)', () => {
 });
 
 describe('gravar o ajuste (EV-18, EV-19)', () => {
+  it('o título da tela é o da aba de ajustes', async () => {
+    Element.prototype.scrollTo = () => {}; // o jsdom não tem
+    render(<InternalInventoryView tables={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ajustes');
+  });
   it('dois envios gravam uma vez; a carga inicial manda centavos inteiros e relê as listas', async () => {
     let release: (v: unknown) => void = () => {};
     h.api.createAdjustment.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
