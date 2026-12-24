@@ -10,7 +10,7 @@
 | Campo | Valor |
 |---|---|
 | Branch | <!-- nome da branch --> |
-| Destino | <!-- main, ou integration/<nome> e o motivo --> |
+| Destino | <!-- develop, feature/<nome> ou release/<versão>; main só para release e hotfix --> |
 | Sobreposição | <!-- PRs abertos nos mesmos arquivos (#n), ou "nenhuma" --> |
 | Dependências | <!-- "espera #n", ou "nenhuma" --> |
 | Tamanho | <!-- arquivos e linhas previstos; acima de 15 arquivos ou 800 linhas, por que não dividir --> |

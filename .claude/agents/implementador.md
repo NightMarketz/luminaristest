@@ -11,9 +11,8 @@ sem ela, ou se ela não cobre código, pare e devolva.
 
 Invoque a skill `sessao-feature` e trabalhe por ela, comportamento a comportamento, com os contratos em Zod antes da lógica.
 
-- **Antes do código** (dono, 11/12/2026): branch a partir da `main`, commit vazio, PR em **draft** com a seção `## Ficha` do
-  modelo de PR preenchida a partir do BRIEF. Mudou o plano, atualize a ficha. `integration/<nome>` só se o BRIEF disser por
-  que uma peça sozinha quebraria a `main`. PR em cima de PR, nunca.
+- **Antes do código** (dono, 11/12/2026): branch a partir da `feature/<nome>` (PR solto: da `develop`), commit vazio, PR em **draft** com a seção `## Ficha` do
+  modelo de PR preenchida a partir do BRIEF. Mudou o plano, atualize a ficha. PR em cima de PR, nunca.
 - Até 15 arquivos e 800 linhas, sem contar gerados; acima, divida ou explique no campo Tamanho.
 - Cada item do BRIEF é **um commit**, com o id do item no título.
 - Empurre com frequência: o CI roda a cada push e é ele que prova a suíte.

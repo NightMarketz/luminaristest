@@ -90,8 +90,8 @@ CICLO
    fork pendente, e ainda tem PR do BRIEF por abrir (um 'executa' cobre o BRIEF inteiro). Ordem: FILA-ORDEM.
    `node scripts/paralelo.mjs plano <NÓS>` → ondas. Abra uma sessão por nó da onda, com o agente `implementador` (no máximo 3 ao mesmo tempo,
    worktree próprio, `user_asked`), com este brief: "sessao-feature do <NÓ>, <PR-k> do BRIEF <caminho>; regras de PR no `CLAUDE.md`.
-   Antes do código, abra o PR em draft com commit vazio e a ficha preenchida. A branch sai da `main` e volta para a `main`,
-   sem PR em cima de PR; `integration/<nome>` só se uma peça sozinha quebraria a `main`, com o motivo no campo Destino.
+   Antes do código, abra o PR em draft com commit vazio e a ficha preenchida. A branch segue o Gitflow do `CLAUDE.md` (base `feature/<nome>`; PR solto, `develop`),
+   sem PR em cima de PR.
    Até 15 arquivos e 800 linhas (gerados não contam); acima, divida ou explique em Tamanho. Um
    commit por item do BRIEF com o id no título, e tire o draft só quando a entrega fechar com CI verde; tsc dos
    dois lados, testes do nó, check:arch; fold com `plano-vault.mjs fold` no próprio PR; abre o PR e NÃO mergeia.

@@ -13,7 +13,7 @@ dono, que vem no brief que você recebeu. Sem autorização, ou com autorizaçã
 
 ## O que as regras de PR acrescentam
 
-- Cada PR sai da `main` e volta para ela. `integration/<nome>` só quando uma peça sozinha quebraria a `main`: diga qual e por quê.
+- Gitflow (`CLAUDE.md`): diga a `feature/<nome>` da entrega; os PRs dela entram nela e, completa, ela volta para a `develop`.
 - O BRIEF novo abre com o **resumo para o dono** (formato em `sessao-planejamento`, "Resumo para o dono"); o plano técnico segue inteiro embaixo.
 - O BRIEF traz, por PR, a **ficha** pronta para colar: os 8 campos do `.github/pull_request_template.md`.
 - Cada PR cabe em 15 arquivos e 800 linhas, sem contar gerados; se não couber, diga por que não dividir.

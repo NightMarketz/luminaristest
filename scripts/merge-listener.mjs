@@ -36,7 +36,10 @@ export const CHECKS_OBRIGATORIOS = ['Frontend – build', 'Server – typecheck 
   'Governance – OPS-001 layer present', 'Skill governance – skill-audit run --all'];
 export const CAMPOS_FICHA = ['Branch', 'Destino', 'Sobreposição', 'Dependências', 'Tamanho', 'Aprovação', 'Depois de pronto',
   'Se der errado'];
-const INTEGRACAO = /^integration\//;
+// Bases sem merge queue: o script confere os checks e mergeia direto (D-2026-12-24-GITFLOW).
+const INTEGRACAO = /^(develop$|(integration|feature|release)\/)/;
+// Branch longa volta com merge commit, à mão: o squash deste robô perderia o histórico entre main e develop.
+const BRANCH_LONGA = /^(main$|develop$|(feature|release|hotfix)\/)/;
 const ROTULOS_BLOQUEIO = new Set(['nao-mergear', 'não-mergear']);
 const NAO_MERGEAR = /n[ãa]o mergear/i;
 const DEPENDABOT = /dependabot/i;
@@ -108,8 +111,9 @@ export function travasBaratas(pr, abertos) {
   if (pr.isCrossRepository) return { trava: 'repo', motivo: 'PR de fork' };
   if (pr.isDraft) return { trava: 'draft', motivo: 'PR em draft' };
   if (pr.baseRefName !== 'main' && !INTEGRACAO.test(pr.baseRefName)) {
-    return { trava: 'base', motivo: `base ${pr.baseRefName}: só main e integration/* (PR em cima de PR não entra)` };
+    return { trava: 'base', motivo: `base ${pr.baseRefName}: só main, develop, feature/*, release/* e integration/* (PR em cima de PR não entra)` };
   }
+  if (BRANCH_LONGA.test(pr.headRefName)) return { trava: 'gitflow', motivo: `${pr.headRefName}: entra com merge commit, fora do robô` };
   if (pr.mergeStateStatus === 'DIRTY') return { trava: 'conflito', motivo: 'em conflito com a base' };
   if (pr.mergeStateStatus !== 'CLEAN') return { trava: 'estado', motivo: `mergeStateStatus ${pr.mergeStateStatus}` };
   if (temRotulo(pr, CONFLITO)) return { trava: 'conflito', motivo: `etiqueta ${CONFLITO}: espera a correção` };
