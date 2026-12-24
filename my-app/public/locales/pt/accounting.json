@@ -1016,21 +1016,26 @@
       "total": "Total:",
       "valid": "Válidas:",
       "invalid": "Inválidas:",
-      "committed": "Gravadas:"
+      "committed": "Gravadas:",
+      "notSaved": "Não gravadas:"
     },
     "table": {
       "row": "Linha",
       "status": "Status",
       "field": "Campo",
       "error": "Erro",
-      "showingLimited": "Mostrando 200 de {{total}} linhas."
+      "showingLimited": "Mostrando {{shown}} de {{total}} linhas.",
+      "showMore": "Mostrar mais linhas",
+      "notSaved": "Não gravada",
+      "retry": "Tentar de novo"
     },
     "error": {
       "generic": "Ocorreu um erro. Tente novamente.",
       "invalidFile": "Arquivo inválido — envie CSV ou XLSX.",
       "fileTooLarge": "Arquivo muito grande.",
       "asOfRequired": "Informe a data (asOf) para BP/DRE.",
-      "accountRequired": "Informe o código da conta para o Razão."
+      "accountRequired": "Informe o código da conta para o Razão.",
+      "rowsFailed": "Não foi possível carregar o resultado de cada linha."
     }
   },
   "reconciliation": {
