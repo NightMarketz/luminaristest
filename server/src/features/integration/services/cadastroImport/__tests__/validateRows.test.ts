@@ -169,4 +169,19 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     expect(warnings).toEqual([{ code: 'UNKNOWN_COLUMN', message: 'A coluna "apelido" não é reconhecida e foi ignorada.' }]);
     await expect(run('IMPORT_CUSTOMERS', ['nome;email'])).rejects.toThrow('nenhuma linha além do cabeçalho');
   });
+
+  it('achado só pelo e-mail com outro CPF é INVALID (mãe e filha com o mesmo e-mail)', async () => {
+    const lines = ['Filha;529.982.247-25;maria@x.com', 'Maria;;maria@x.com'];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;cpf_cnpj;email', ...lines], { records: [maria] });
+    const message = 'O e-mail é de um cadastro com outro CPF ou CNPJ.';
+    expect(rows[0].errors).toEqual([{ field: 'cpf_cnpj', code: 'KEY_CONFLICT', message }]);
+    expect(rows[1]).toMatchObject({ status: 'VALID', action: 'UPDATE', targetId: 'c1' });
+  });
+
+  it('achado pelo código: trocar o CPF é correção e vale, com aviso', async () => {
+    const opts = { records: [maria], codes: [{ externalCode: 'A', targetId: 'c1' }] };
+    const { rows } = await run('IMPORT_CUSTOMERS', ['codigo;nome;cpf_cnpj;email', 'A;Maria;52998224725;maria@x.com'], opts);
+    expect(rows[0]).toMatchObject({ action: 'UPDATE', targetId: 'c1', data: { taxId: '529.982.247-25' } });
+    expect(rows[0].warnings.map((w) => w.code)).toEqual(['TAX_ID_CHANGED']);
+  });
 });

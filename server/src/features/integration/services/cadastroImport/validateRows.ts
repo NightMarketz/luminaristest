@@ -206,6 +206,14 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
       fail(names[names.length - 1], 'KEY_CONFLICT', `As chaves (${names.join(', ')}) apontam para cadastros diferentes.`);
     }
     const targetId = found.size === 1 ? [...found][0] : null;
+    const stored = (targetId !== null && existing.records.get(targetId)) || {};
+    // Achado só pelo e-mail, um CPF/CNPJ diferente é de outra pessoa (mãe e filha). Pelo código, é correção.
+    const changesTaxId =
+      typeof data.taxId === 'string' && typeof stored.taxId === 'string' && stored.taxId.trim() !== '' &&
+      taxIdKey(stored.taxId) !== taxIdKey(data.taxId);
+    if (changesTaxId && !keys.some((k) => k.column === 'codigo' && k.matches.length > 0)) {
+      fail('cpf_cnpj', 'KEY_CONFLICT', 'O e-mail é de um cadastro com outro CPF ou CNPJ.');
+    }
 
     // Unidade do cliente: no registro novo, a da planilha ou a da sessão; no existente, só se a célula veio preenchida.
     const setsMainUnit =
@@ -223,7 +231,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
       }
     } else if (targetId !== null) {
       if (setsMainUnit && unitName) data.mainUnitId = unitId;
-      dropSameValues(data, existing.records.get(targetId) ?? {});
+      dropSameValues(data, stored);
     }
 
     const valid = errors.length === 0;
@@ -231,6 +239,10 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
     if (valid) {
       // Linha inválida não ocupa a chave.
       for (const key of keys) taken.set(`${key.column}:${key.value}`, rowNumber);
+      if (changesTaxId && action === 'UPDATE') {
+        const message = 'O CPF ou CNPJ do cadastro será trocado pelo da linha.';
+        rowWarnings.push({ code: 'TAX_ID_CHANGED', message });
+      }
       const name = typeof data.name === 'string' ? foldText(data.name) : '';
       if (action === 'CREATE' && keys.length === 0 && existing.names.has(name)) {
         rowWarnings.push({ code: 'NAME_ALREADY_EXISTS', message: 'Já existe um cadastro com este nome.' });
