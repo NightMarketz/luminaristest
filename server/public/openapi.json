@@ -8149,7 +8149,9 @@
                 "IMPOSTO_JA_RECOLHIDO",
                 "JCP_JA_PAGO",
                 "CANCEL_REDRIVE_FAILED",
-                "STOCK_NOT_VALUED"
+                "STOCK_NOT_VALUED",
+                "PHYSICAL_BLOCKED",
+                "LEDGER_BLOCKED"
               ]
             }
           },

@@ -1,10 +1,10 @@
 /**
- * BE-INCR-ESTOQUE-COM-VALOR EV-12 e EV-14: tentar de novo um ajuste parado, com data nova só enquanto o lançamento não existe (critério 13),
- * e as vendas que esperavam o valor do produto (critérios 7 e 8).
+ * BE-INCR-ESTOQUE-COM-VALOR EV-12, EV-13 e EV-14: tentar de novo (com data nova enquanto o lançamento não existe), a passada do reconcile
+ * que termina o que parou, e as vendas que esperavam o valor do produto (critérios 7, 8 e 13).
  */
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
-import type { ConflictError } from '@/lib/errors';
+import { ConflictError } from '@/lib/errors';
 import { makeApp, pushTestSchema } from '@test/helpers';
 import { abrirSalao, DIA_AJUSTE, type Salao } from '@test/helpers/stockAdjustment';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
@@ -13,6 +13,7 @@ import { PostingService } from '@/features/accounting/services/PostingService';
 import { ReconcilePendingService } from '@/features/accounting/services/ReconcilePendingService';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
 import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
+import { reconcileStockAdjustments, runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
 
 const NOVEMBRO = '2026-11-05';
 const DIA_ESTORNO = '2026-10-20';
@@ -234,4 +235,70 @@ describe('vendas que esperavam o valor do produto (EV-14)', () => {
     await expect(tentar(id)).resolves.toMatchObject({ status: 'APPLIED' });
     expect([await custos(saleIds[0]), await custos(saleIds[1])]).toEqual([[1, 1], [1, 1]]);
   }, 30_000);
+});
+
+describe('passada do reconcile (EV-13)', () => {
+  const envelhecer = (id: string, minutos: number, posse: Date | null = null) =>
+    prisma.stockAdjustment.update({ where: { id }, data: { updatedAt: new Date(Date.now() - minutos * 60_000), leaseUntil: posse, leaseOwner: posse && 'outro' } });
+
+  it('termina o que parou há mais de 5 minutos, indo ou voltando; não toca no recente nem no que alguém está fazendo', async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      cai(PostingService.prototype, i === 3 ? 'reverseEntry' : 'postEntry');
+      if (i === 3) await expect(estornar((await carregar(await novo())).id)).rejects.toThrow('processo caiu');
+      else await expect(carregar(await novo())).rejects.toThrow('processo caiu');
+      ids.push((await ultimo()).id);
+    }
+    const [parado, recente, emAndamento, voltando] = ids;
+    await envelhecer(parado, 6);
+    await envelhecer(recente, 4);
+    await envelhecer(emAndamento, 6, new Date(Date.now() + 60_000));
+    await envelhecer(voltando, 6);
+    await runAccountingSyncReconcile();
+    expect((await Promise.all(ids.map(linha))).map((a) => a.status)).toEqual(['APPLIED', 'APPLYING', 'APPLYING', 'REVERSED']);
+    expect(await pendencia('inventory.adjustment', parado)).toBeNull();
+    await envelhecer(emAndamento, 6, new Date(0));
+    for (const id of [recente, emAndamento]) await tentar(id);
+  }, 60_000);
+
+  it('bloqueado vira pendência com o motivo; o mês reabre e reprocessar a pendência termina o ajuste e a resolve', async () => {
+    const id = await cargaBloqueada(await novo());
+    await s.periodo('OPEN');
+    const outro = await cargaBloqueada(await novo());
+    for (const a of [id, outro]) await envelhecer(a, 6);
+    await runAccountingSyncReconcile();
+    const item = await pendencia('inventory.adjustment', id);
+    expect(item).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: expect.stringContaining('fechado'), resolvedAt: null });
+    // O motivo é o da última tentativa: o que parava antes pode já não ser o que para agora.
+    await prisma.reconcilePendingItem.update({ where: { id: item!.id }, data: { reasonCode: 'PHYSICAL_BLOCKED', reasonDetail: 'antes' } });
+    await expect(getFactory().getReconcilePendingService().rescan(s.scope(), { unitId: s.unitId, ids: [item!.id] })).resolves.toEqual({ attempted: 1, resolved: 0, stillPending: 1 });
+    expect(await pendencia('inventory.adjustment', id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: item!.reasonDetail, attempts: 2 });
+    await s.periodo('OPEN');
+    await expect(getFactory().getReconcilePendingService().rescan(s.scope(), { unitId: s.unitId, ids: [item!.id] })).resolves.toEqual({ attempted: 1, resolved: 1, stillPending: 0 });
+    expect([(await linha(id)).status, (await pendencia('inventory.adjustment', id))!.resolvedAt]).toEqual(['APPLIED', expect.any(Date)]);
+    // Resolvida também quando quem termina é a pessoa, e quando ela desiste.
+    await expect(desistir(outro)).resolves.toMatchObject({ status: 'REVERSED' });
+    expect((await pendencia('inventory.adjustment', outro))!.resolvedAt).toEqual(expect.any(Date));
+  }, 60_000);
+
+  it('um ajuste que falha não para os outros; quem está ocupado não vira pendência', async () => {
+    const respostas: Record<string, () => Promise<{ status: 'APPLIED' | 'APPLYING'; blockedReason: string | null }>> = {
+      cai: async () => { throw new Error('banco ocupado'); },
+      ocupado: async () => { throw new ConflictError('em andamento', 'ADJUSTMENT_BUSY'); },
+      fisico: async () => ({ status: 'APPLYING', blockedReason: 'PHYSICAL_BLOCKED' }),
+      tomado: async () => ({ status: 'APPLYING', blockedReason: null }),
+      pronto: async () => ({ status: 'APPLIED', blockedReason: null }),
+    };
+    const reportPending = jest.fn(async () => undefined);
+    const summary = await reconcileStockAdjustments({
+      listStalled: async () => Object.keys(respostas).map((adjustmentId) => ({ ownerUserId: 'dono', unitId: 'u1', adjustmentId })),
+      resume: (scope, id) => (expect(scope).toMatchObject({ ownerUserId: 'dono', unitId: 'u1' }), respostas[id]()),
+      reportPending,
+    });
+    expect(summary).toMatchObject({ total: 5, synced: 1, blocked: 1, failed: 1, idempotentHits: 2 });
+    expect(reportPending.mock.calls).toMatchObject([
+      [{ sourceType: 'inventory.adjustment', sourceId: 'cai', reasonCode: 'FAILED', reasonDetail: 'banco ocupado' }],
+      [{ sourceType: 'inventory.adjustment', sourceId: 'fisico', reasonCode: 'PHYSICAL_BLOCKED', reasonDetail: expect.stringContaining('estoque físico') }],
+    ]);
+  });
 });
