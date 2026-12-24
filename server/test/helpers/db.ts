@@ -259,6 +259,7 @@ export async function resetDb(): Promise<void> {
   await prisma.userRecoveryPhoneHistory.deleteMany();
   await prisma.userRecoveryContact.deleteMany();
   await prisma.userSecondFactor.deleteMany(); // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 — folha do User
+  await prisma.secondFactorResetRequest.deleteMany(); // PR-8 — folha do User
   await prisma.user.deleteMany();
 }
 

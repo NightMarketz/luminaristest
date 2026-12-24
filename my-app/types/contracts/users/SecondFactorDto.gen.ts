@@ -87,6 +87,9 @@ word: string
 export interface SecondFactorDisableInput {
 currentPassword: string
 }
+export interface SecondFactorResetCancelInput {
+currentPassword: string
+}
 export interface SecondFactorResetInput {
 currentPassword: string
 }
@@ -114,6 +117,10 @@ enabledAt: (string | null)
 recoveryPhraseCreatedAt: (string | null)
 setupPending: boolean
 phoneLast4: (string | null)
+resetRequest: ({
+requestedAt: string
+availableAt: string
+} | null)
 }
 export interface UserDetailResponseInput {
 id: string

@@ -17,6 +17,8 @@ const phraseOnce = {
 export const SecondFactorSetupSchema = z.object({ currentPassword, phone: phone.optional() }).strict();
 export const SecondFactorConfirmSchema = z.object({ code: TotpCodeSchema, words: ConfirmWordsSchema }).strict();
 export const SecondFactorDisableSchema = z.object({ currentPassword }).strict();
+/** Cancelar o próprio pedido de liberação (item 49): o pedido é o da sessão; o id não vem do cliente. */
+export const SecondFactorResetCancelSchema = z.object({ currentPassword }).strict();
 export const RecoveryPhraseChangeSchema = z.object({ currentPassword, code: TotpCodeSchema }).strict();
 export const RecoveryPhraseConfirmSchema = z.object({ words: ConfirmWordsSchema }).strict();
 export const RecoveryPhoneSchema = z
@@ -66,5 +68,6 @@ export const SecondFactorStatusSchema = z
     recoveryPhraseCreatedAt: z.string().nullable(),
     setupPending: z.boolean(),
     phoneLast4: z.string().length(4).nullable(),
+    resetRequest: z.object({ requestedAt: z.string(), availableAt: z.string() }).strict().nullable(),
   })
   .strict();

@@ -399,6 +399,9 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     cancela o pedido aberto na mesma transação (`via: 'LOGIN'`). Quem tem o aparelho não precisa da liberação; se o
     pedido era de um impostor, o dono verdadeiro o derruba só por entrar. Login que pula o código por aparelho
     lembrado (PR-6) **não** cancela sozinho: a pessoa vê o aviso (item 51 e PR-9) e decide.
+    Todo caminho que desliga o fator (`disable`, frase no login, liberação pela Luminaris) fecha o pedido aberto na
+    mesma transação (`via: 'DISABLED'`; a frase, `'LOGIN'`), para um pedido antigo não desligar um fator ligado depois
+    (decidido pela sessão por delegação do dono, 22/12/2026: "Decide os outros por mim"; `L-20261224-122125-94e3`).
 51. **Estado:** `GET /api/auth/second-factor` ganha `resetRequest: { requestedAt, availableAt } | null`, sem nomes da
     equipe; pedido vencido devolve `null`. DTO e snapshot atualizados; os eventos `reset_requested`, `reset_cancelled` e
     `reset_expired` entram na allowlist do `auditCanonical.ts`.
@@ -614,7 +617,7 @@ model SecondFactorResetRequest { // PR-8
   expiresAt   DateTime  // availableAt + 168 h
   closedAt    DateTime?
   closedBy    String?   // operador, "SESSION" ou "LOGIN"
-  closeReason String?   // só no cancelamento pela equipe; mascarado na trilha
+  closeReason String?   // motivo da equipe, ou SESSION | LOGIN | DISABLED; o texto da equipe não vai à trilha
   createdAt   DateTime  @default(now())
   @@unique([userId, slot])
 }

@@ -316,6 +316,21 @@
       ],
       "additionalProperties": false
     },
+    "SecondFactorResetCancelSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "currentPassword"
+      ],
+      "additionalProperties": false
+    },
     "SecondFactorResetSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -421,6 +436,29 @@
               "type": "null"
             }
           ]
+        },
+        "resetRequest": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "requestedAt": {
+                  "type": "string"
+                },
+                "availableAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "requestedAt",
+                "availableAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -428,7 +466,8 @@
         "enabledAt",
         "recoveryPhraseCreatedAt",
         "setupPending",
-        "phoneLast4"
+        "phoneLast4",
+        "resetRequest"
       ],
       "additionalProperties": false
     },
