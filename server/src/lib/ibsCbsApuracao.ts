@@ -67,6 +67,8 @@ export interface ResumoIbsCbs {
 const dataBr = (d: string): string => d.split('-').reverse().join('/');
 
 const SPLIT = /^SPLIT_EXTINCAO_\d+$/;
+/** O que o split payment já extinguiu, somado da memória da apuração. */
+export const splitExtinto = (memoria: readonly MemoriaLinha[]): bigint => memoria.filter((l) => SPLIT.test(l.codigo)).reduce((s, l) => s + BigInt(l.valorCents), 0n);
 
 /**
  * Dia útil do art. 45 p.ú. (Decreto 12.955/2026, redação do Decreto 13.194/2026; Res. CGIBS 6/2026, redação da Res. 23/2026):
@@ -129,7 +131,7 @@ export function datasDeVencimento(
  */
 export function resumoIbsCbs(e: EntradaResumoIbsCbs): ResumoIbsCbs {
   const a = e.apuracao;
-  const split = a.memoria.filter((l) => SPLIT.test(l.codigo)).reduce((s, l) => s + BigInt(l.valorCents), 0n);
+  const split = splitExtinto(a.memoria);
   const liquido = a.saldoCents - split;
   const avisos: string[] = [];
   if (a.substituida) {

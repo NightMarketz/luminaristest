@@ -2612,8 +2612,8 @@ export class ApplicationFactory {
         pendings: this.repositories.reconcilePending,
         calendar: new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService),
         handlers: [
-          new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment),
-          new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment),
+          new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport, taxAssessmentService),
+          new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport),
           new IbsCbsObrigacaoAdapter(ibsCbsAssessmentService, this.repositories.consumptionTaxAssessment),
           new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
         ],

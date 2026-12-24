@@ -11,7 +11,12 @@ import { apurarRealTrimestral } from '../../../../models/taxAssessmentCalc';
 import { IbsCbsObrigacaoAdapter } from '../obrigacoes/IbsCbsObrigacaoAdapter';
 import { SimplesObrigacaoAdapter } from '../obrigacoes/SimplesObrigacaoAdapter';
 import { X7ObrigacaoAdapter } from '../obrigacoes/X7ObrigacaoAdapter';
+import { MODO_PIS_COFINS } from '../../../../models/pisCofinsCalc';
 import { X8ObrigacaoAdapter } from '../obrigacoes/X8ObrigacaoAdapter';
+
+const semUso = { previewPeloSistema: jest.fn(), recalcularPeloSistema: jest.fn(), confirmarPeloSistema: jest.fn(), reconcileProvisaoPeloSistema: jest.fn() };
+const repo = { findConfirmedByYear: jest.fn(), findMany: jest.fn() };
+const mit = { findByYear: jest.fn() };
 
 const scope = resolveAccountingScopeInternal({ userId: 'pj' }, 'un-1');
 const ocorrencia = (obligation: string, period: string): OccurrenceRef => ({ id: 'o', obligation, period, fiscalYear: Number(period.slice(0, 4)), dueDate: '2026-12-21', informedInput: null });
@@ -22,7 +27,7 @@ describe('X7 (IRPJ e CSLL)', () => {
   const previa = { irpj: linha('800', '120', '100'), csll: linha('1200', '108', '90'), provisaoContasConfiguradas: true, avisos: [] as string[], retencoesSugeridas: [] as unknown[], parametrosSha256: SHA, tetoExcedido: false };
   const montar = (over: object = {}) => {
     const previewPeloSistema = jest.fn().mockResolvedValue({ ...previa, ...over });
-    return { previewPeloSistema, x7: new X7ObrigacaoAdapter({ previewPeloSistema }, { findConfirmedByYear: jest.fn() }) };
+    return { previewPeloSistema, x7: new X7ObrigacaoAdapter({ ...semUso, previewPeloSistema }, repo, mit) };
   };
 
   it('trimestre: só o tributo da ocorrência, sem modo mensal', async () => {
@@ -66,10 +71,10 @@ describe('X7 (IRPJ e CSLL)', () => {
   it('unidade: a da última confirmação de IRPJ/CSLL, sem olhar as de PIS/Cofins', async () => {
     const em = (tributo: string, unitId: string, dia: string) => ({ tributo, unitId, confirmedAt: new Date(`2026-${dia}T12:00:00Z`) });
     const findConfirmedByYear = jest.fn().mockResolvedValue([em('IRPJ', 'velha', '04-20'), em('CSLL', 'nova', '07-20'), em('PIS', 'outra', '08-20')]);
-    const x7 = new X7ObrigacaoAdapter({ previewPeloSistema: jest.fn() }, { findConfirmedByYear });
+    const x7 = new X7ObrigacaoAdapter(semUso, { ...repo, findConfirmedByYear }, mit);
     expect(await x7.lastConfirmedUnit('pj', 2026)).toBe('nova');
     expect(findConfirmedByYear).toHaveBeenCalledWith('pj', 2026);
-    expect(await new X8ObrigacaoAdapter({ previewPeloSistema: jest.fn() }, { findConfirmedByYear }).lastConfirmedUnit('pj', 2026)).toBe('outra');
+    expect(await new X8ObrigacaoAdapter(semUso, { ...repo, findConfirmedByYear }, mit, semUso).lastConfirmedUnit('pj', 2026)).toBe('outra');
     findConfirmedByYear.mockResolvedValue([]);
     expect(await x7.lastConfirmedUnit('pj', 2026)).toBeNull();
   });
@@ -80,16 +85,27 @@ it('X8: a competência vira M11 e só o tributo da ocorrência sai', async () =>
     pis: linha('1000', '7', '5'), cofins: linha('1000', '30', '28'), provisaoContasConfiguradas: false, avisos: ['ajustes não informados: a base tributa toda a receita.'],
     retencoesSugeridas: [{ tributo: 'PIS', valorCents: '2', ids: [] }], parametrosSha256: SHA,
   });
-  const r = await new X8ObrigacaoAdapter({ previewPeloSistema }, { findConfirmedByYear: jest.fn() }).preview(scope, ocorrencia('COFINS', '2026-11'));
+  const r = await new X8ObrigacaoAdapter({ ...semUso, previewPeloSistema }, repo, mit, semUso).preview(scope, ocorrencia('COFINS', '2026-11'));
   expect(previewPeloSistema).toHaveBeenCalledWith(scope, expect.objectContaining({ anoCalendario: 2026, periodo: 'M11', ajustesBase: [], outrosCreditos: [], retencoes: [] }));
   expect(r).toMatchObject({ prerequisites: [{ code: 'PROVISION_ACCOUNTS_MISSING' }], preview: { taxes: { COFINS: { payableCents: '28' } }, notices: [{ code: 'AVISO_DA_APURACAO', blocking: false }] } });
+});
+
+it.each([
+  ['não cumulativo, sem o saldo credor do mês anterior', 'NAO_CUMULATIVO' as const, [], true],
+  ['não cumulativo, com o saldo lido ou informado, mesmo zero', 'NAO_CUMULATIVO' as const, [{ codigo: 'SALDO_CREDOR_ANTERIOR' }], false],
+  ['cumulativo, que não tem crédito', 'CUMULATIVO' as const, [], false],
+])('X8 %s: o aviso que trava só no 1º caso', async (_caso, modalidade, memoria, trava) => {
+  const t = { ...linha('1000', '7', '5'), modo: MODO_PIS_COFINS[modalidade], memoria };
+  const previewPeloSistema = jest.fn().mockResolvedValue({ pis: t, cofins: t, provisaoContasConfiguradas: true, avisos: [], retencoesSugeridas: [], parametrosSha256: SHA });
+  const { preview } = await new X8ObrigacaoAdapter({ ...semUso, previewPeloSistema }, repo, mit, semUso).preview(scope, ocorrencia('PIS', '2026-11'));
+  expect(preview.notices).toEqual(trava ? [expect.objectContaining({ code: 'SALDO_CREDOR_NAO_INFORMADO', blocking: true })] : []);
 });
 
 describe('IBS e CBS', () => {
   const previa = { status: 'CALCULATED', warnings: [], saldoCents: '500', saldoARecolherCents: '300', documentosSemGrupo: 0, parametrosSha256: SHA };
   const montar = (over: object) => {
     const previewPeloSistema = jest.fn().mockResolvedValue({ ...previa, ...over });
-    return { previewPeloSistema, adapter: new IbsCbsObrigacaoAdapter({ previewPeloSistema }, { findMany: jest.fn() }) };
+    return { previewPeloSistema, adapter: new IbsCbsObrigacaoAdapter({ ...semUso, previewPeloSistema }, { findMany: jest.fn() }) };
   };
 
   it('o a pagar já vem sem o split extinto, e não há base única', async () => {
@@ -120,7 +136,7 @@ it('Simples: a prévia é o espelho do DAS e o passo que falta é da pessoa; só
 });
 
 describe('erro do serviço dono → pré-requisito', () => {
-  const { toPrerequisite } = new X8ObrigacaoAdapter({ previewPeloSistema: jest.fn() }, { findConfirmedByYear: jest.fn() });
+  const { toPrerequisite } = new X8ObrigacaoAdapter(semUso, repo, mit, semUso);
   const lancado = (fn: () => unknown): unknown => {
     try {
       return fn();

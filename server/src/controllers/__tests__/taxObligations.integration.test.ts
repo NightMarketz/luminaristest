@@ -344,6 +344,31 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null });
   }, 60_000);
 
+  it('o dia em que cada família foi ligada: quem entra conta de hoje, quem já estava mantém, desligar e religar conta de novo, e a virada do ano herda', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const perfil = async (hoje: string, corpo: object, ano = 2026) => {
+      naData(`${hoje}T15:00:00.000Z`);
+      const r = await request(app).put(`/api/accounting/company-fiscal-profile/${ano}`).set(authHeader(dono)).send({ unitId: dono.unitId, regime: 'PRESUMIDO', ...corpo });
+      return r.status === 200 ? r.body.data.complianceAutoConfirmSince : r.status;
+    };
+    const ligar = (hoje: string, familias: string[], ano?: number) => perfil(hoje, { complianceAutoConfirmFamilies: familias }, ano);
+
+    expect(await perfil('2026-11-10', { complianceAutoConfirmSince: { PIS_COFINS: '2026-01-01' } })).toBe(400); // nunca vem do corpo
+    expect(await ligar('2026-11-10', ['PIS_COFINS'])).toEqual({ PIS_COFINS: '2026-11-10' });
+    expect(await ligar('2026-11-20', ['PIS_COFINS', 'IRPJ_CSLL'])).toEqual({ PIS_COFINS: '2026-11-10', IRPJ_CSLL: '2026-11-20' });
+    expect(await perfil('2026-11-25', {})).toEqual({ PIS_COFINS: '2026-11-10', IRPJ_CSLL: '2026-11-20' });
+    expect(await ligar('2026-11-26', ['IRPJ_CSLL'])).toEqual({ IRPJ_CSLL: '2026-11-20' });
+    expect(await ligar('2026-12-05', ['IRPJ_CSLL', 'PIS_COFINS'])).toEqual({ IRPJ_CSLL: '2026-11-20', PIS_COFINS: '2026-12-05' });
+    const evento = await prisma.auditEvent.findFirstOrThrow({ where: { scopeUserId: dono.id, eventType: 'company_fiscal_profile.updated' }, orderBy: { seq: 'desc' } });
+    expect(JSON.parse(evento.payload).complianceAutoConfirmSince).toBe('IRPJ_CSLL:2026-11-20,PIS_COFINS:2026-12-05');
+
+    naData('2027-01-04T15:00:00.000Z');
+    const copia = await request(app).post('/api/accounting/company-fiscal-profile/2027/copiar-de/2026').set(authHeader(dono)).query({ unitId: dono.unitId }).send({ unitId: dono.unitId });
+    expect(copia.body.data.complianceAutoConfirmSince).toEqual({ IRPJ_CSLL: '2026-11-20', PIS_COFINS: '2026-12-05' });
+    await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
+    expect(await ligar('2027-01-05', ['IRPJ_CSLL', 'IBS_CBS'], 2027)).toEqual({ IRPJ_CSLL: '2026-11-20', IBS_CBS: '2027-01-05' });
+  }, 60_000);
+
   it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
     const dono = await novoDono('SIMPLES');
     const ciclo = getFactory().getComplianceCycleService();

@@ -64,6 +64,19 @@
 > | `cicloFiscalAutoConfirmar`, `cicloFiscalDiaCorteUtil`, `unidadeApuracaoId` no `CompanyFiscalProfile` | `complianceAutoConfirmFamilies`, `complianceCutoffBusinessDay`, `assessmentUnitId` (colunas novas em inglês, F-PBA-1 a) | centro |
 > | `CICLO_TRANSICAO_INVALIDA` | `TAX_OBLIGATION_INVALID_TRANSITION` / `TAX_OBLIGATION_TRANSITION_CONFLICT` | centro |
 
+> **Emenda de 23/12/2026** (dono, três questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
+>
+> 1. **Ligar a confirmação automática no meio do ano** (item 16): *"Só dali em diante"*. O período cujo dia de corte caiu antes
+>    de a família ser ligada, ou que uma pessoa já tinha confirmado, é da pessoa.
+> 2. **Ordem dos meses** (item 17): *"Esperar os antigos"*. Período da pessoa, com movimento e em aberto, segura os seguintes da
+>    mesma cadeia até ela confirmar, marcar como pago ou dispensar; a obrigação diz qual período espera. Sem movimento, não segura.
+> 3. **Avisos que travam** (item 17): retenção não informada, modo mensal do Real presumido pelo sistema, documento de IBS/CBS sem
+>    os valores, o alerta que impede registrar o DAS e, no PIS/Cofins, o saldo credor do 1º mês não informado.
+> 4. **Marcar à mão** (item 14): entregue ou pago só *"após o período, com desfazer"*. Desfeita, a obrigação volta a `EXPECTED`.
+> 5. **O valor muda depois da marcação** (item 18): *"Só avisar"*. Obrigação marcada como paga, ou DCTFWeb do período marcada como
+>    entregue, conta como entrega. Desfeita a marcação, a rotina volta a refazer.
+> 6. **Resetar sistema**: o calendário só bloqueia *"se alguém já mexeu"* (marcou, informou entrada ou confirmou).
+
 ## Divergências registradas (passo 1 da `sessao-planejamento`)
 
 1. **A nota do nó nasce antes do PRE-ADR ratificado.** O `docs/plano/README.md` §Fold diz que proposta nova só vira nota

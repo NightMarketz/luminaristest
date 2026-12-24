@@ -2012,6 +2012,7 @@ model CompanyFiscalProfile {
   declaraCessaoMaoDeObraMedica     Boolean?
   // CICLO-FISCAL PR-2 (item 16; F-CF-3 b, F-CF-6 a, F-CF-10 a): política do ciclo de obrigações do ano.
   complianceAutoConfirmFamilies    Json? // string[]; vazio/null = desligado
+  complianceAutoConfirmSince       Json? // família -> AAAA-MM-DD em que foi ligada; só o serviço grava
   complianceCutoffBusinessDay      Int     @default(5) // n-ésimo dia útil do mês seguinte à competência
   assessmentUnitId                 String? // unidade que a rotina usa; null = a da última apuração confirmada
   createdById                      String?

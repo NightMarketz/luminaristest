@@ -4058,7 +4058,8 @@
       "AVISO_DA_APURACAO": "Assessment notice",
       "RETENCAO_NAO_INFORMADA": "Tax withheld on receipts was not entered in the assessment.",
       "MODO_MENSAL_PRESUMIDO": "Monthly estimate calculated on gross revenue.",
-      "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts."
+      "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts.",
+      "SALDO_CREDOR_NAO_INFORMADO": "The previous month's credit balance was not entered."
     }
   }
 }

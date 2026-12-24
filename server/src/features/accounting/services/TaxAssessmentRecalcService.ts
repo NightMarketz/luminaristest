@@ -27,7 +27,7 @@ export const ATOR_PLATAFORMA = 'PLATFORM';
 
 /** Item 10 (dono 07/10: "Entrou num arquivo MIT") — a substituída já tinha ido para o MIT/DCTFWeb. */
 export const AVISO_VALOR_MUDOU_APOS_ENTREGA =
-  'Valor mudou depois da entrega: um parâmetro legal retroativo mudou esta apuração e a anterior já estava num arquivo MIT gerado — confira a declaração retificadora e a guia complementar (o sistema não emite sozinho).';
+  'Valor mudou depois da entrega: um dado ou parâmetro legal do período mudou, e a apuração anterior já estava num arquivo MIT gerado — confira a declaração retificadora e a guia complementar (o sistema não emite sozinho).';
 
 /** Item 10 (dono 07/10: "Gravar a entrada; antigas viram aviso") — o job não tem com que reconfirmar. */
 export const avisoReconfirme = (motivo: string): string => `Parâmetro legal mudou — reconfirme esta apuração (${motivo}).`;
@@ -53,7 +53,7 @@ export function familiasDaLinha(linha: Pick<LegalParameter, 'tabela' | 'chave'> 
   }
 }
 
-const mesmosValores = (rec: RecalculoView, linhas: TaxAssessment[]): boolean =>
+export const mesmosValores = (rec: RecalculoView, linhas: TaxAssessment[]): boolean =>
   linhas.every((l) => {
     const r = rec.linhas[l.tributo];
     return (
@@ -65,6 +65,17 @@ const mesmosValores = (rec: RecalculoView, linhas: TaxAssessment[]): boolean =>
       r.diferencaPostergadaCents === l.diferencaPostergadaCents
     );
   });
+
+/** Item 10 (dono 07/10: "Entrou num arquivo MIT") — alguma destas linhas está num MIT gerado (PA do ano ou do seguinte). */
+export async function entrouNoMit(mitRepo: Pick<IMitExportRepository, 'findByYear'>, owner: string, linhas: readonly Pick<TaxAssessment, 'id' | 'anoCalendario'>[]): Promise<boolean> {
+  const ids = new Set(linhas.map((r) => r.id));
+  for (const ano of new Set(linhas.flatMap((r) => [r.anoCalendario, r.anoCalendario + 1]))) {
+    for (const mit of await mitRepo.findByYear(owner, ano)) {
+      if (Array.isArray(mit.apuracaoIds) && mit.apuracaoIds.some((id) => typeof id === 'string' && ids.has(id))) return true;
+    }
+  }
+  return false;
+}
 
 /** "M06/2026" | "T03" (o X7 devolve só o período, o ano é o da confirmação). */
 function periodoDaCascata(familia: Familia, anoBase: number, s: string): { ano: number; periodo: string } {
@@ -226,16 +237,8 @@ export class TaxAssessmentRecalcService {
     return r.reconfirmar;
   }
 
-  /** Item 10 (dono 07/10: "Entrou num arquivo MIT") — alguma das substituídas está num MIT gerado (PA do ano ou do seguinte). */
   private async avisoDeEntrega(owner: string, substituidas: TaxAssessment[]): Promise<string | null> {
-    const anos = [...new Set(substituidas.flatMap((r) => [r.anoCalendario, r.anoCalendario + 1]))];
-    const ids = new Set(substituidas.map((r) => r.id));
-    for (const ano of anos) {
-      for (const mit of await this.mitRepo.findByYear(owner, ano)) {
-        if (Array.isArray(mit.apuracaoIds) && mit.apuracaoIds.some((id) => typeof id === 'string' && ids.has(id))) return AVISO_VALOR_MUDOU_APOS_ENTREGA;
-      }
-    }
-    return null;
+    return (await entrouNoMit(this.mitRepo, owner, substituidas)) ? AVISO_VALOR_MUDOU_APOS_ENTREGA : null;
   }
 
   /**

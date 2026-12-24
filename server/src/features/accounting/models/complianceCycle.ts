@@ -82,6 +82,71 @@ export type DueStatus = (typeof DUE_STATUSES)[number];
 /** F-CF-7 a: avisa a partir de 5 dias úteis antes do vencimento. */
 export const NOTICE_BUSINESS_DAYS = 5;
 
+/** O que decide se a rotina confirma um período sozinha (F-CF-3, F-CF-6). Tudo já lido: a função abaixo só julga. */
+export interface AutoConfirmFacts {
+  today: string;
+  /** O dia em que a família foi ligada no perfil do ano; `null` = desligada, ou sem data (falha fechada). */
+  enabledSince: string | null;
+  cutoffDay: string;
+  /** Quem já confirmou este período: o dia da última pessoa, ou só a própria rotina. */
+  confirmedByPersonOn: string | null;
+  confirmedByRoutine: boolean;
+  /** Uma das obrigações que se confirmam juntas já não é da rotina: encerrada, provisória, à espera da pessoa. */
+  incomplete: boolean;
+  /** O que falta, em texto. */
+  prerequisites: readonly string[];
+  blockingNotices: readonly string[];
+  /** A entrada das obrigações do período: `UNKNOWN` = confirmada antes de o sistema guardá-la. */
+  input: 'SAME' | 'DIFFERENT' | 'UNKNOWN';
+  delivered: boolean;
+  /** O período anterior ainda em aberto, que confirmar este fecharia; `PERSON` = é de antes da confirmação automática. */
+  waitsFor: { period: string; by: 'ROUTINE' | 'PERSON' } | null;
+}
+
+/** `outOfReach` = o período não é da rotina. `reason` = o que a pessoa lê na ocorrência; `null` = o estado dela já diz. */
+export interface AutoConfirmBlock {
+  outOfReach: boolean;
+  reason: string | null;
+}
+
+/**
+ * F-CF-3 (dono, 23/12/2026: "só dali em diante"): a rotina só responde pelo período cujo dia de corte cai depois do dia em que
+ * a família foi ligada, e que nenhuma pessoa tinha confirmado até ali. O que ela mesma confirmou continua sendo dela.
+ */
+export function autoConfirmReach({
+  enabledSince,
+  cutoffDay,
+  confirmedByPersonOn,
+  confirmedByRoutine,
+}: Pick<AutoConfirmFacts, 'enabledSince' | 'cutoffDay' | 'confirmedByPersonOn' | 'confirmedByRoutine'>): AutoConfirmBlock | null {
+  if (!enabledSince) return { outOfReach: true, reason: null };
+  if (confirmedByRoutine || (cutoffDay > enabledSince && !(confirmedByPersonOn && confirmedByPersonOn <= enabledSince))) return null;
+  return { outOfReach: true, reason: 'Este período é anterior à confirmação automática: confira a prévia e confirme você, ou marque como pago se foi apurado fora do sistema.' };
+}
+
+/** Item 17 — o que impede a rotina de confirmar; `null` = pode. Vale igual para refazer o que já foi confirmado (item 18). */
+export function autoConfirmBlock(f: AutoConfirmFacts): AutoConfirmBlock | null {
+  const no = (reason: string | null): AutoConfirmBlock => ({ outOfReach: false, reason });
+  return (
+    autoConfirmReach(f) ??
+    (f.incomplete ? no('A rotina não confirma: uma das obrigações desta apuração já foi encerrada, ou espera você.') : null) ??
+    (f.prerequisites.length > 0 ? no(`A rotina não confirma: ${f.prerequisites.join(' ')}`) : null) ??
+    (f.blockingNotices.length > 0 ? no(`A rotina não confirma com este aviso: ${f.blockingNotices.join(' ')}`) : null) ??
+    (f.input === 'DIFFERENT' ? no('A entrada informada não é a mesma em todas as obrigações desta apuração: informe de novo.') : null) ??
+    (f.input === 'UNKNOWN' ? no('A apuração anterior não guardou o que foi informado: confirme você.') : null) ??
+    (f.delivered ? no('Uma versão anterior desta apuração já foi entregue: confirme você.') : null) ??
+    (f.waitsFor ? no(waitText(f.waitsFor)) : null) ??
+    (f.today < f.cutoffDay ? no(`A rotina confirma a partir de ${f.cutoffDay.split('-').reverse().join('/')}, o dia de corte da empresa.`) : null)
+  );
+}
+
+const waitText = ({ period, by }: NonNullable<AutoConfirmFacts['waitsFor']>): string =>
+  by === 'ROUTINE' ? `Espera a confirmação do período ${period}.` : `Espera você resolver o período ${period}: confirme a apuração dele, ou marque como paga ou dispensada.`;
+
+/** O período tem o que apurar? Sem prévia não se sabe, e conta como se tivesse. */
+export const hasMovement = (preview: OccurrencePreview | null): boolean =>
+  preview === null || Object.values(preview.taxes).some((t) => [t.baseCents, t.dueCents, t.payableCents].some((cents) => cents !== null && BigInt(cents) !== 0n));
+
 export const isFinal = (state: OccurrenceState): boolean => state === 'COMPLETED' || state === 'WAIVED';
 
 /** Situação do prazo, derivada na leitura e nunca gravada; `null` em estado final. */

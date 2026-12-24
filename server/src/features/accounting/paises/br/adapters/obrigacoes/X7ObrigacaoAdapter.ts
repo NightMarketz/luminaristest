@@ -1,8 +1,10 @@
 import type { AccountingScope } from '../../../../models/AccountingScope';
 import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';
 import type { TaxAssessmentService } from '../../../../services/TaxAssessmentService';
-import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
-import { TaxAssessmentPreviewSchema } from '../../../../dtos/TaxAssessmentDto';
+import type { ObligationConfirmationPort, ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
+import type { IMitExportRepository } from '../../../../repositories/IMitExportRepository';
+import { TaxAssessmentConfirmSchema, TaxAssessmentPreviewSchema } from '../../../../dtos/TaxAssessmentDto';
+import { ConfirmacaoDeDoisTributos } from './ConfirmacaoDeDoisTributos';
 import { avisoDeRetencao, avisosDe, contasDaProvisao, entradaDaOcorrencia, preRequisitoDoErro, unidadeDaUltima } from './comum';
 
 const TRIBUTO = { DARF_IRPJ: 'IRPJ', DARF_CSLL: 'CSLL' } as const;
@@ -12,11 +14,25 @@ export class X7ObrigacaoAdapter implements ObligationHandlerPort {
   readonly family = 'IRPJ_CSLL';
   readonly obligations = Object.keys(TRIBUTO);
   readonly toPrerequisite = preRequisitoDoErro;
+  readonly confirmation: ObligationConfirmationPort;
 
   constructor(
-    private readonly service: Pick<TaxAssessmentService, 'previewPeloSistema'>,
-    private readonly repo: Pick<ITaxAssessmentRepository, 'findConfirmedByYear'>,
-  ) {}
+    private readonly service: Pick<TaxAssessmentService, 'previewPeloSistema' | 'recalcularPeloSistema' | 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
+    private readonly repo: Pick<ITaxAssessmentRepository, 'findConfirmedByYear' | 'findMany'>,
+    mit: Pick<IMitExportRepository, 'findByYear'>,
+  ) {
+    this.confirmation = new ConfirmacaoDeDoisTributos({
+      chain: 'YEAR',
+      tributos: TRIBUTO,
+      alvo: (period) => ({ anoCalendario: Number(period.split('-')[0]), periodo: period.split('-')[1] }),
+      previewSchema: TaxAssessmentPreviewSchema,
+      confirmSchema: TaxAssessmentConfirmSchema,
+      service,
+      provisao: service,
+      repo,
+      mit,
+    });
+  }
 
   async lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null> {
     return unidadeDaUltima((await this.repo.findConfirmedByYear(ownerUserId, fiscalYear)).filter((r) => r.tributo === 'IRPJ' || r.tributo === 'CSLL'));
