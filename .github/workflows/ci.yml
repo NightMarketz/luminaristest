@@ -11,7 +11,7 @@ name: CI
 # entrada tem a sua), então uma não cancela a outra.
 on:
   push:
-    branches: [main]
+    branches: [main, develop, 'release/**']
   pull_request:
   merge_group:
     types: [checks_requested]

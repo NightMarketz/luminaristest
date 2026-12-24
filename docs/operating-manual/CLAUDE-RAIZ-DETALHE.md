@@ -167,7 +167,7 @@ da condição como evidência.
 
 Ficha, conflito, tamanho e limites: no raiz. O que fazer com cada PR vermelho: tabela do passo 2 do `.claude/prompts/maestro.md`.
 
-**Quem mergeia.** A classe sai de `node scripts/classe-risco.mjs pr <n>`. Sempre: CI todo verde, sem conflito, fora de draft. Fora desta tabela, ninguém.
+**Quem mergeia.** A classe sai de `node scripts/classe-risco.mjs pr <n>`. Sempre: CI todo verde, sem conflito, fora de draft. Fora desta tabela, ninguém. Na `main`, qualquer linha só com o ok do dono citando o número (dono, 24/12/2026); em `develop`, `feature/*`, `release/*` e `integration/*`, sem ok.
 
 | Quem | Pode mergear |
 |---|---|
@@ -175,11 +175,11 @@ Ficha, conflito, tamanho e limites: no raiz. O que fazer com cada PR vermelho: t
 | Engenheiro DevOps | Só o PR que o dono aprovou pelo número (dono, 23/12/2026), nas mesmas condições do Maestro, inclusive PASS no SHA de cabeça. Combina com o Maestro quem executa e relê o estado do PR antes de mergear. #1146, #1581, #1582 e #1440 só com ok do dono citando o número |
 | Rotina T3 "Merge do verde" | Verde sem tema (dinheiro, login, acesso ou lei; na dúvida, é tema); verde com tema e vermelho `lote: não`, só com PASS no SHA de cabeça. Nunca `lote: sim`; PR com a etiqueta `conflito-resolvido` só com PASS; nunca Dependabot; até 5 por rodada |
 | Rotina T3 "Merge do lote do dono" | Só #1146, #1581, #1582 e #1440, e só quando o dono citou o número, no mesmo SHA; com `revisor: obrigatório` ou tema, PASS nesse SHA; até 5 por rodada |
-| `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue) ou `integration/*`; nunca Dependabot; até 5 por execução, 20 por dia; só com comentário do dono com "OK" e a ponta atual (push novo invalida) e até 15 arquivos e 800 linhas, sem lockfiles. Não lê tema (verde passa sem ler `revisao`): lacuna L-20261218-205850-6cdc |
+| `scripts/merge-listener.mjs` (sem IA) | Verde, ou vermelho `lote: não` com status `revisao` verde no SHA de cabeça; com ficha completa; `main` (merge queue), `develop`, `feature/*`, `release/*` ou `integration/*`; nunca Dependabot nem origem em branch longa; até 5 por execução, 20 por dia; na `main`, só com comentário do dono com "OK" e a ponta atual (push novo invalida) e até 15 arquivos e 800 linhas, sem lockfiles. Não lê tema (verde passa sem ler `revisao`): lacuna L-20261218-205850-6cdc |
 | Sessão que coordena um tema | Só para dentro da sua `integration/<slug>`; vermelho de código, ou PR com tema (dinheiro, login, acesso ou lei; na dúvida, é tema), só com PASS no SHA de cabeça |
 | Qualquer outra sessão ou subagente | Nunca, nem verde |
 
-**Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, o robô só leva o PR que já tem o OK do dono na ponta e passa nas travas dele (a linha dele na tabela); a maestro e a "Merge do verde" deixam esse PR para ele. Todo o resto que ele recusa, inclusive por `ok-dono` e `tamanho` (e `lote: sim`, PR com a etiqueta `conflito-resolvido` sem status `revisao` verde), é do Maestro, pelas condições do raiz: sem tema, CI verde e Ficha; com tema, PASS na ponta. PR com tema nunca é deixado para o robô (ele não lê tema: lacuna L-20261218-205850-6cdc). O Maestro relê o estado do PR antes de mergear, para não disputar com o robô. A "Merge do verde" não mergeia com o robô ativo.
+**Um executor só:** com o segredo `MERGE_LISTENER_TOKEN`, `MERGE_LISTENER_ON=true` e `MERGE_LISTENER_DRY_RUN=false`, o robô só leva o PR que passa nas travas dele (na `main`, inclusive o OK do dono na ponta) (a linha dele na tabela); a maestro e a "Merge do verde" deixam esse PR para ele. Todo o resto que ele recusa, inclusive por `ok-dono` e `tamanho` (e `lote: sim`, PR com a etiqueta `conflito-resolvido` sem status `revisao` verde), é do Maestro, pelas condições do raiz: sem tema, CI verde e Ficha; com tema, PASS na ponta. PR com tema nunca é deixado para o robô (ele não lê tema: lacuna L-20261218-205850-6cdc). O Maestro relê o estado do PR antes de mergear, para não disputar com o robô. A "Merge do verde" não mergeia com o robô ativo.
 Linha que não casa com a tabela do `maestro.md` → o Maestro pergunta ao dono no resumo.
 
 ### `integration/*` aberta antes de 11/12

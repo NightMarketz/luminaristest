@@ -314,6 +314,21 @@ test('15: conflito resolvido por sessão pede PASS mesmo em PR verde', () => {
   assert.equal(merges(roda({ abertos, revisao: { sha78: 'success' } }).chamadas).length, 1);
 });
 
+test('gitflow: develop, feature/* e release/* são bases; branch longa não sofre squash do robô', () => {
+  for (const baseRefName of ['develop', 'feature/x', 'release/1.0']) {
+    assert.equal(travasBaratas(pr(1, { baseRefName }), []), null);
+  }
+  for (const headRefName of ['main', 'develop', 'feature/x', 'release/1.0', 'hotfix/y']) {
+    assert.equal(travasBaratas(pr(1, { headRefName }), []).trava, 'gitflow');
+  }
+});
+
+test('gitflow: ok do dono só na main', () => {
+  assert.equal(merges(roda({ abertos: [pr(93)], comentarios: { 93: [] } }).chamadas).length, 0);
+  const naDevelop = pr(94, { baseRefName: 'develop' });
+  assert.equal(merges(roda({ abertos: [naDevelop], comentarios: { 94: [] } }).chamadas).length, 1);
+});
+
 test('16: integration/* exige os 5 checks presentes e verdes (lá CLEAN não prova nada)', () => {
   const naInt = pr(79, { baseRefName: 'integration/x' });
   assert.equal(roda({ abertos: [naInt] }).ultimo.acao, 'mergeou');

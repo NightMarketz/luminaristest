@@ -33,6 +33,7 @@ CICLO
      o robô. Faltou algum dos três → o robô está parado: vale o texto abaixo como está.
      Comando falhou → não mergeie nada e relate.
    - **Ficha:** PR fora de draft sem a seção `## Ficha` completa (8 campos) não entra. Quem a escreve é a sessão do PR.
+   - **Base do PR (dono, 24/12/2026, vale sobre o resto deste passo):** `develop`, `feature/*`, `release/*` e `integration/*` mergeiam sem ok do dono, pelas mesmas linhas que a `main` tem na tabela. **Na `main`, merge só com o ok do dono citando o número**; sem ele, pergunta no resumo. Origem em branch longa: `--merge`, nunca `--squash`.
    - **Ok permanente de merge (dono, 18/12/2026; texto no `CLAUDE.md`, "Quem mergeia"):** sem número por PR, inclusive
      `lote: sim`. Tema = dinheiro, login, acesso ou lei: julgue pelo diff; em dúvida, é tema. #1146, #1581, #1582 e #1440
      só com ok do dono citando o número. Dependabot não tem Ficha: não entra por este ok, vai ao dono no resumo.
@@ -90,8 +91,8 @@ CICLO
    fork pendente, e ainda tem PR do BRIEF por abrir (um 'executa' cobre o BRIEF inteiro). Ordem: FILA-ORDEM.
    `node scripts/paralelo.mjs plano <NÓS>` → ondas. Abra uma sessão por nó da onda, com o agente `implementador` (no máximo 3 ao mesmo tempo,
    worktree próprio, `user_asked`), com este brief: "sessao-feature do <NÓ>, <PR-k> do BRIEF <caminho>; regras de PR no `CLAUDE.md`.
-   Antes do código, abra o PR em draft com commit vazio e a ficha preenchida. A branch sai da `main` e volta para a `main`,
-   sem PR em cima de PR; `integration/<nome>` só se uma peça sozinha quebraria a `main`, com o motivo no campo Destino.
+   Antes do código, abra o PR em draft com commit vazio e a ficha preenchida. A branch segue o Gitflow do `CLAUDE.md` (base `feature/<nome>`; PR solto, `develop`),
+   sem PR em cima de PR.
    Até 15 arquivos e 800 linhas (gerados não contam); acima, divida ou explique em Tamanho. Um
    commit por item do BRIEF com o id no título, e tire o draft só quando a entrega fechar com CI verde; tsc dos
    dois lados, testes do nó, check:arch; fold com `plano-vault.mjs fold` no próprio PR; abre o PR e NÃO mergeia.
@@ -132,8 +133,8 @@ CICLO
      resolve o conjunto pela causa comum ("no macro em vez de vários remendos", dono, 21/11). BRIEF **sem fork** (seção de
      forks vazia e nenhuma lacuna do grupo `com-dono`) → abra a `sessao-feature` dele no mesmo ciclo, citando no brief
      "dono, chat, 21/11: BRIEF de grupo sem fork — 'Sim, executa'". Com fork → pergunta do dia, e a execução espera.
-     Um PR por entrega, direto na `main`, um commit por lacuna; P0 e
-     gatilho `vazamento` saem em PR próprio, direto na `main`; merge pela classe de risco. Vale só para grupo da caixa.
+     Um PR por entrega, na `develop`, um commit por lacuna; P0 e
+     gatilho `vazamento` saem em PR próprio, na `develop` (urgência em produção: `hotfix/<nome>` da `main`); merge pela classe de risco. Vale só para grupo da caixa.
      Só as `aberta` do grupo vão a `em-sessao` ("planejamento do grupo <slug>"); `com-dono` fica com o dono e entra no
      BRIEF como fork pendente; `em-sessao`/`em-pr` seguem onde estão e o BRIEF as cita.
    - **Isolada** → pela tabela: duplicada → descartada; defeito/débito → sessao-instrumentacao e depois sessao-correcao, num PR só (`test:` e depois `fix:`, OPS-006);
