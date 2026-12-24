@@ -1,7 +1,14 @@
 import { Request, Response } from 'express';
 import { handleApiError } from '../lib/apiUtils';
-import { CHALLENGE_TTL_SECONDS, generateChallengeToken, generateToken, verifyToken } from '../lib/jwt';
-import { setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
+import {
+  CHALLENGE_TTL_SECONDS,
+  generateChallengeToken,
+  generateToken,
+  readChallengeToken,
+  verifyToken,
+} from '../lib/jwt';
+import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
+import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
 import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
 
@@ -54,6 +61,29 @@ export const login = async (req: Request, res: Response) => {
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
     return res.json({ success: true, data: { user, token } });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
+/**
+ * POST /api/auth/login/second-factor — passo 2. A conta vem só do cookie de desafio.
+ * Response contract: { success, data: { user } } e o cookie de sessão; o desafio é apagado.
+ */
+export const loginSecondFactor = async (req: Request, res: Response) => {
+  try {
+    const parsed = LoginSecondFactorSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
+
+    const challenge = readChallengeToken(readChallengeCookie(req));
+    const { user, tokenVersion, rememberMe } = await getFactory()
+      .getSecondFactorService()
+      .loginWithCode(challenge, parsed.data.code);
+    const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
+
+    setSessionCookie(res, token, verifyToken(token).exp as number);
+    clearChallengeCookie(res);
+    return res.json({ success: true, data: { user } });
   } catch (error) {
     return handleApiError(error, res);
   }

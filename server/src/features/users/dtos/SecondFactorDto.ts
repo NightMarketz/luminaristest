@@ -24,6 +24,24 @@ export const RecoveryPhoneSchema = z
   .strict()
   .refine((d) => Boolean(d.code) !== Boolean(d.currentPassword), { message: 'code ou currentPassword, um só' });
 
+/** Passo 2 do login (item 22): o desafio vem no cookie, nunca no corpo. */
+export const LoginSecondFactorSchema = z.object({ code: TotpCodeSchema }).strict();
+export const SecondFactorChallengeResponseSchema = z.object({ secondFactorRequired: z.literal(true) }).strict();
+const sessionUser = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    username: z.string(),
+    email: z.string(),
+    role: z.string(),
+    locale: z.string(),
+    currency: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .strict();
+export const LoginSecondFactorResponseSchema = z.object({ user: sessionUser }).strict();
+
 // Respostas: o segredo e a frase só existem nas duas que os criam.
 export const SecondFactorSetupResponseSchema = z
   .object({ secret: z.string(), otpauthUri: z.string(), ...phraseOnce })

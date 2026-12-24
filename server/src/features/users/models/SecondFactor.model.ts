@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors';
 import type { KeyringSpec } from '../../../lib/secretBox';
+import type { SafeUserProfile } from '../public/user.types';
 
 /** Keyring próprio (escolha 7): sem ele, ligar e conferir código respondem 503; nunca grava em claro. */
 export const AUTH_TOTP_KEYRING: KeyringSpec = {
@@ -53,6 +54,13 @@ export interface SecondFactorStatus {
   recoveryPhraseCreatedAt: string | null;
   setupPending: boolean;
   phoneLast4: string | null;
+}
+
+/** O que o passo 2 do login entrega à rota para ela assinar a sessão. */
+export interface SecondFactorLogin {
+  user: SafeUserProfile;
+  tokenVersion: number;
+  rememberMe: boolean;
 }
 
 export interface IUserSecondFactor {
