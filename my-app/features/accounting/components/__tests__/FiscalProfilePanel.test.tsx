@@ -230,11 +230,11 @@ describe('FiscalProfilePanel', () => {
     expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({ issDeducaoAccountId: 'a-iss', issRetidoTomadorAccountId: 'a-icms' });
   });
 
-  it('ISS retido pelo tomador PJ marcado → aviso para ainda não ligar', async () => {
+  it('ISS retido pelo tomador PJ marcado → aviso do que muda na nota e das contas a informar', async () => {
     await ready();
-    expect(screen.queryByText(/Ainda não ligue: a nota para cliente com CNPJ/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/a nota para cliente com CNPJ sai com ISS retido/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('ISS retido pelo tomador pessoa jurídica'));
-    expect(screen.getByText(/Ainda não ligue: a nota para cliente com CNPJ/)).toBeInTheDocument();
+    expect(screen.getByText(/a nota para cliente com CNPJ sai com ISS retido/)).toBeInTheDocument();
   });
 
   it('troca de unidade com resposta atrasada: a unidade antiga NÃO preenche o formulário nem vai no PUT da nova (review A1)', async () => {

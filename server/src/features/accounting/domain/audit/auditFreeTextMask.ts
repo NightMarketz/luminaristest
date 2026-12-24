@@ -78,6 +78,8 @@ export const MASKABLE_FREE_TEXT_KEYS: Record<string, readonly string[]> = {
   // (regra 3 da sessão de feature), registrada como lacuna de spec no relatório. Atenuante atual:
   // nenhum comando produz `FAILED` hoje, então este evento é inalcançável em produção.
   'delivery.failed':              ['reason'],
+  // RETENCOES-FONTE item 25 (P2): motivo digitado de quem libera a alíquota divergente do ISS retido.
+  'dfe.iss_rate_override':        ['reason'],
   // BE-INCR-REVIEW-LAYER (nó C11, item 12): motivo da rejeição da revisão — mesma classe.
   'review.rejected':              ['reason'],
   'accountant_assignment.ended':  ['reason'], // GOV-CONTADOR: motivo do encerramento é texto livre

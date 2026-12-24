@@ -306,7 +306,7 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
               </label>
               {form.issRetidoTomadorPj && (
                 <p role="status" className="text-xs text-amber-300">
-                  {t('fiscalProfile.issRetidoWarn', 'Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.')}
+                  {t('fiscalProfile.issRetidoWarn', 'Com isto ligado, a nota para cliente com CNPJ sai com ISS retido: o cliente paga o valor já sem o imposto e recolhe o ISS à prefeitura. Antes de ligar, informe as duas contas do ISS retido e confirme com o contador.')}
                 </p>
               )}
             </fieldset>

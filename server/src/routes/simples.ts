@@ -5,6 +5,7 @@ import {
   listParcerias,
   getSimplesHistorico,
   getSimplesSegregacao,
+  getSimplesIssRetido,
   putSimplesHistorico,
   putSimplesSegregacao,
   updateParceria,
@@ -33,6 +34,7 @@ router.put('/segregacao/:competencia', putSimplesSegregacao);
 // BE-INCR-SIMPLES-GET-ENTRADAS (itens 1–2) — leitura por competência; 404 sem registro (F-GE-1).
 router.get('/historico/:competencia', getSimplesHistorico);
 router.get('/segregacao/:competencia', getSimplesSegregacao);
+router.get('/segregacao/:competencia/iss-retido', getSimplesIssRetido);
 router.post('/parcerias', createParceria);
 router.get('/parcerias', listParcerias);
 router.patch('/parcerias/:id', updateParceria);

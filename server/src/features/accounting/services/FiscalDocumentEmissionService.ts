@@ -1,3 +1,5 @@
+import type { IssRetidoContabilService } from './IssRetidoContabilService';
+import { eventoAliquotaLiberada, type AliquotaIssLiberada, type DivergenciaAliquotaIss, type IssRetidoAliquotaService, type LiberacaoAliquotaIss } from './IssRetidoAliquotaService';
 import type { FiscalDocument, NfceContingencia } from 'generated/prisma';
 import { Prisma } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, PackageExpiryNfsePendingError, ValidationError } from '../../../lib/errors';
@@ -71,6 +73,8 @@ import type { JanelaEventos } from '../dtos/FiscalDocumentDto';
 import { janelaEventos } from '../models/janelaEventos';
 import { cancelamentoSemResposta } from '../models/eventosNfse';
 
+type GrupoNfse = { cTribNac: string; payload: DpsPayload };
+
 export const DFE_EMITTED_EVENT = 'dfe.emitted';
 
 const PACKAGE_RECEIVABLE_ACCOUNT = A_RECEBER_CODE; // A Receber (item 21 — débito do lançamento sale.package.sold)
@@ -91,6 +95,8 @@ export interface PreviewResult {
   avisos?: string[];
   /** DPS (NFS-e) ou NF-e/NFC-e sem numeração (BE-INCR-NFCE item 22: a numeração e a chave nascem na tx do envio). */
   payloads: Array<DpsPayload | NfePayloadSemNumeracao>;
+  /** RETENCOES-FONTE item 25 (P2): alíquota do ISS retido diferente da calculada — emitir pede `liberacaoAliquotaIss`. */
+  divergenciasAliquotaIss?: DivergenciaAliquotaIss[];
   tieOut: { vServCents: string; ledgerCents: string; matches: boolean };
 }
 
@@ -249,6 +255,20 @@ export class FiscalDocumentEmissionService {
     this.contingencia = svc;
   }
 
+  private issRetidoPendencias: IssRetidoContabilService['pendenciasDe'] | null = null;
+
+  /** RETENCOES-FONTE item 25 — avisos do ISS retido na leitura da nota, derivados do razão (late-bound na factory). */
+  setIssRetidoPendencias(fn: IssRetidoContabilService['pendenciasDe']): void {
+    this.issRetidoPendencias = fn;
+  }
+
+  private issRetidoAliquota: Pick<IssRetidoAliquotaService, 'divergencias' | 'exigirLiberacao'> | null = null;
+
+  /** RETENCOES-FONTE item 25 (P2) — conferência da alíquota do ISS retido contra a do Simples (late-bound na factory). */
+  setIssRetidoAliquota(svc: Pick<IssRetidoAliquotaService, 'divergencias' | 'exigirLiberacao'>): void {
+    this.issRetidoAliquota = svc;
+  }
+
   /** X10a PR-9 (decisão 4) — o handler da falha de comunicação para o `enviarTentativa` (o reenvio do ciclo também usa). */
   contingenciaHandler(): DfeContingenciaHandler | null {
     const c = this.contingencia;
@@ -292,6 +312,8 @@ export class FiscalDocumentEmissionService {
       const assembly =
         kind === 'NFSE' ? await this.assemble(scope, saleId, kind, ambiente, false, 'preview') : await this.assembleNfe(scope, saleId, kind, ambiente, false, 'preview');
       // F-EF-16 a: o tie-out da NFS-e é Σ (vServ − vDescIncond) = crédito 3.1 (a NF-e não destaca — sem a coluna no grupo).
+      // Item 25 (P2): a prévia mostra os dois números e a tela pede o motivo; quem barra é o `emit`.
+      const divergenciasAliquotaIss = kind === 'NFSE' ? ((await this.issRetidoAliquota?.divergencias(scope, assembly.groups as GrupoNfse[])) ?? []) : [];
       const totalServiceCents = assembly.groups.reduce((sum, g) => sum + g.vServCents - ('vDescIncondCents' in g ? g.vDescIncondCents : 0), 0);
       return {
         ok: true,
@@ -299,6 +321,7 @@ export class FiscalDocumentEmissionService {
         competenciaAlerta: assembly.competenciaAlerta,
         ...('avisos' in assembly && assembly.avisos.length ? { avisos: assembly.avisos } : {}),
         payloads: assembly.groups.map((g) => g.payload),
+        ...(divergenciasAliquotaIss.length ? { divergenciasAliquotaIss } : {}),
         tieOut: {
           vServCents: String(totalServiceCents),
           ledgerCents: String(assembly.ledgerCents),
@@ -327,7 +350,7 @@ export class FiscalDocumentEmissionService {
    * entre as linhas de serviço da venda (F-DFE-16 b). Todas as pré-condições são checadas ANTES de
    * qualquer tx/porta ser tocada (item 14 — 400 agregado com a lista completa).
    */
-  async emit(scope: AccountingScope, saleId: string, kind: FiscalDocumentKind): Promise<FiscalDocumentView[]> {
+  async emit(scope: AccountingScope, saleId: string, kind: FiscalDocumentKind, liberacaoAliquotaIss?: LiberacaoAliquotaIss): Promise<FiscalDocumentView[]> {
     if (!this.policy.canEmitFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para emitir documento fiscal.');
     }
@@ -338,9 +361,13 @@ export class FiscalDocumentEmissionService {
       throw new ValidationError(`dfe_disabled: ${selection.reason}`, { faltantes: [selection.reason ?? 'porta desabilitada'] });
     }
 
+    // Item 25 (P2): confere TODAS as notas da venda antes de consumir número ou chamar a porta.
+    const liberadas =
+      kind === 'NFSE' ? ((await this.issRetidoAliquota?.exigirLiberacao(scope, assembly.groups as GrupoNfse[], liberacaoAliquotaIss)) ?? []) : [];
     const created: FiscalDocumentWithAttempts[] = [];
     for (const group of assembly.groups) {
-      created.push(await this.createAndSend(scope, selection, kind, { ...assembly, saleId, group }));
+      const aliquotaIssLiberada = liberadas.find((l) => l.cTribNac === group.cTribNac);
+      created.push(await this.createAndSend(scope, selection, kind, { ...assembly, saleId, group, aliquotaIssLiberada }));
     }
     const prazos = await this.fiscalProfileService.resolveForEmission(scope);
     const feriados = await this.feriadosSeContingencia(created); // X10a PR-9: a NFC-e que saiu off-line já tem prazo
@@ -408,6 +435,7 @@ export class FiscalDocumentEmissionService {
       cnpjEmitente: string;
       partnerAccountRef: string | null;
       subst: { cMotivo: string; xMotivo: string | null };
+      aliquotaIssLiberada?: AliquotaIssLiberada;
     },
   ): Promise<FiscalDocumentWithAttempts> {
     const selection = selectDfeEmissor(process.env, original.kind as FiscalDocumentKind);
@@ -423,6 +451,7 @@ export class FiscalDocumentEmissionService {
       cnpjEmitente: args.cnpjEmitente,
       partnerAccountRef: args.partnerAccountRef,
       substitutes: { documentId: original.id, cMotivo: args.subst.cMotivo, xMotivo: args.subst.xMotivo },
+      aliquotaIssLiberada: args.aliquotaIssLiberada,
     });
   }
 
@@ -446,6 +475,8 @@ export class FiscalDocumentEmissionService {
       partnerAccountRef: string | null;
       /** BE-INCR-DFE-EVENTOS (item 11) — só no documento substituto. */
       substitutes?: { documentId: string; cMotivo: string; xMotivo: string | null };
+      /** RETENCOES-FONTE item 25 (P2) — alíquota divergente liberada com motivo: vai à trilha na tx da nota. */
+      aliquotaIssLiberada?: AliquotaIssLiberada;
     },
   ): Promise<FiscalDocumentWithAttempts> {
     const { group } = args;
@@ -534,6 +565,7 @@ export class FiscalDocumentEmissionService {
         },
         tx,
       );
+      if (args.aliquotaIssLiberada) await this.auditService.append(tx, scope, eventoAliquotaLiberada(scope, createdDoc.id, 1, args.aliquotaIssLiberada));
       // `dfe.emitted` registra o ENVIO: a nota que espera a assinatura o ganha quando sair (reenviar / callback OAuth).
       if (aguardaAssinatura) return createdDoc;
       await this.auditService.append(tx, scope, {
@@ -660,6 +692,7 @@ export class FiscalDocumentEmissionService {
     const prazos = docs.length ? await this.fiscalProfileService.resolveForEmission(scope) : null;
     // X10a PR-9: a órfã que o job não resolveu vira pendência; o prazo da NFC-e off-line usa os feriados nacionais.
     const orfas = this.contingencia ? await this.contingencia.pendenciasDe(scope, docs.map((d) => d.id)) : new Map<string, string[]>();
+    const issRetido = this.issRetidoPendencias ? await this.issRetidoPendencias(scope, docs) : new Map<string, string[]>();
     const feriados = await this.feriadosSeContingencia(docs);
     const views: FiscalDocumentView[] = [];
     const agora = new Date();
@@ -703,7 +736,7 @@ export class FiscalDocumentEmissionService {
       }
       // BE-INCR-DFE-EVENTOS PR-3 (item 20): a análise fiscal do cancelamento (e101103) espera o e105104 / e105105.
       if (doc.status === 'CANCEL_ANALYSIS') pendencias.push('cancelamento_em_analise');
-      pendencias.push(...(orfas.get(doc.id) ?? []));
+      pendencias.push(...(orfas.get(doc.id) ?? []), ...(issRetido.get(doc.id) ?? []));
       views.push(this.toView(scope, doc, pendencias, prazos, feriados));
     }
     return views;
@@ -724,7 +757,8 @@ export class FiscalDocumentEmissionService {
     cTribNac: string,
     ambiente: DfeAmbiente,
     saleKey?: string,
-  ): Promise<{ vServCents: number; payload: DpsPayload; cnpjEmitente: string; partnerAccountRef: string | null }> {
+    liberacaoAliquotaIss?: LiberacaoAliquotaIss,
+  ): Promise<{ vServCents: number; payload: DpsPayload; cnpjEmitente: string; partnerAccountRef: string | null; aliquotaIssLiberada?: AliquotaIssLiberada }> {
     // BE-INCR-PACOTE-VALIDADE (L2, dono 03/10): a nota de saldo vencido (saleKey = chave do movimento) remonta
     // pelo vencimento, nunca pela venda de origem (que é 100% pacote e recusaria em CONSUMO).
     if (saleKey && parseExpiryMovementKey(saleKey)) {
@@ -745,7 +779,9 @@ export class FiscalDocumentEmissionService {
         { faltantes: [`cTribNac '${cTribNac}' ausente na remontagem`] },
       );
     }
-    return { ...group, cnpjEmitente: assembly.cnpjEmitente, partnerAccountRef: assembly.partnerAccountRef };
+    // Item 25 (P2): a nota remontada passa pela mesma conferência; a liberação de uma tentativa não vale para a seguinte.
+    const [aliquotaIssLiberada] = (await this.issRetidoAliquota?.exigirLiberacao(scope, [group], liberacaoAliquotaIss)) ?? [];
+    return { ...group, cnpjEmitente: assembly.cnpjEmitente, partnerAccountRef: assembly.partnerAccountRef, aliquotaIssLiberada };
   }
 
   /**

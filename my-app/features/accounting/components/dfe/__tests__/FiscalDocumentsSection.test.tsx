@@ -263,6 +263,25 @@ describe('FiscalDocumentsSection', () => {
     expect(dfeService.get).toHaveBeenCalledWith('d1', 'u1');
   });
 
+  it('reenvio parado por alíquota do ISS divergente: mostra a mensagem, pede o motivo e reenvia com ele', async () => {
+    vi.mocked(dfeService.reenviar).mockRejectedValueOnce({ status: 400, code: 'ISS_RETIDO_ALIQUOTA_DIVERGENTE', error: 'na nota 5,00%, calculada 3,4320%' });
+    vi.mocked(dfeService.get).mockResolvedValue(doc({ status: 'REJECTED' }));
+    renderSection([doc({ status: 'REJECTED' })]);
+    await screen.findByTestId('fiscal-doc-d1');
+    expect(within(card()).queryByRole('textbox')).not.toBeInTheDocument();
+    fireEvent.click(within(card()).getByRole('button', { name: /Reenviar/ }));
+    expect(await screen.findByText('na nota 5,00%, calculada 3,4320%')).toBeInTheDocument();
+    const motivo = await within(card()).findByRole('textbox');
+    fireEvent.change(motivo, { target: { value: 'curto' } });
+    expect(within(card()).getByRole('button', { name: /Reenviar/ })).toBeDisabled();
+    fireEvent.change(motivo, { target: { value: 'orientação do contador' } });
+    vi.mocked(dfeService.reenviar).mockResolvedValueOnce(doc({ status: 'SENT', currentAttemptNo: 2 }));
+    fireEvent.click(within(card()).getByRole('button', { name: /Reenviar/ }));
+    await vi.waitFor(() => expect(dfeService.reenviar).toHaveBeenLastCalledWith('d1', { unitId: 'u1', liberacaoAliquotaIss: { motivo: 'orientação do contador' } }));
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('ficha-section-pessoas');
+  });
+
   it('403 da policy aparece íntegro', async () => {
     vi.mocked(dfeService.reenviar).mockRejectedValue({ status: 403, error: 'Você não tem permissão para emitir documento fiscal.' });
     vi.mocked(dfeService.get).mockResolvedValue(doc({ status: 'REJECTED' }));

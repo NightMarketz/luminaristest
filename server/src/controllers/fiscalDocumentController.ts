@@ -7,6 +7,7 @@ import {
   CancelFiscalDocumentSchema,
   EmitFiscalDocumentSchema,
   FiscalDocumentActionBodySchema,
+  ReenviarFiscalDocumentSchema,
   FiscalDocumentListQuerySchema,
   FiscalDocumentParamsSchema,
   FiscalDocumentScopeQuerySchema,
@@ -60,7 +61,7 @@ export const emitFiscalDocument = async (req: Request, res: Response) => {
     const body = EmitFiscalDocumentSchema.safeParse(req.body);
     if (!body.success) return res.status(400).json({ success: false, error: body.error.flatten() });
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, body.data.unitId, { access: 'write' });
-    const data = await getFactory().getFiscalDocumentEmissionService().emit(scope, body.data.saleId, body.data.kind);
+    const data = await getFactory().getFiscalDocumentEmissionService().emit(scope, body.data.saleId, body.data.kind, body.data.liberacaoAliquotaIss);
     return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);
@@ -139,11 +140,11 @@ export const reenviarFiscalDocument = async (req: Request, res: Response) => {
     const user = getUserContextFromRequest(req);
     if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
     const params = FiscalDocumentParamsSchema.safeParse(req.params);
-    const body = FiscalDocumentActionBodySchema.safeParse(req.body);
+    const body = ReenviarFiscalDocumentSchema.safeParse(req.body);
     if (!params.success) return res.status(400).json({ success: false, error: params.error.flatten() });
     if (!body.success) return res.status(400).json({ success: false, error: body.error.flatten() });
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, body.data.unitId, { access: 'write' });
-    const data = await getFactory().getFiscalDocumentLifecycleService().reenviar(scope, params.data.id);
+    const data = await getFactory().getFiscalDocumentLifecycleService().reenviar(scope, params.data.id, body.data.liberacaoAliquotaIss);
     return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);
@@ -180,7 +181,11 @@ export const substituirFiscalDocument = async (req: Request, res: Response) => {
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, body.data.unitId, { access: 'write' });
     const data = await getFactory()
       .getFiscalDocumentLifecycleService()
-      .substituir(scope, params.data.id, { cMotivo: body.data.cMotivo, ...(body.data.xMotivo ? { xMotivo: body.data.xMotivo } : {}) });
+      .substituir(scope, params.data.id, {
+        cMotivo: body.data.cMotivo,
+        ...(body.data.xMotivo ? { xMotivo: body.data.xMotivo } : {}),
+        ...(body.data.liberacaoAliquotaIss ? { liberacaoAliquotaIss: body.data.liberacaoAliquotaIss } : {}),
+      });
     return res.status(201).json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);

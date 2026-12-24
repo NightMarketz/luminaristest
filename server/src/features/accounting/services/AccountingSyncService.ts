@@ -19,6 +19,7 @@ import type { PostingService } from './PostingService';
 import type { AccountingScope } from '../models/AccountingScope';
 import { EVENT_KEY_PATTERN, type AccountingEvent, type AccountingSyncPort, type SyncResult } from '../ports/AccountingSyncPort';
 import type { IAccountingEventMapper } from '../domain/mappers/IAccountingEventMapper';
+import { dividirLiquidacao, type IssRetidoContabilService } from './IssRetidoContabilService';
 
 /**
  * A mapper registered WITH a unit scope — used by BE-INCR-BINDING-FEEDER (F-FEEDER-3 → composite
@@ -78,6 +79,7 @@ export class AccountingSyncService implements AccountingSyncPort {
   private readonly maxAttempts: number;
   private readonly retryDelayMs: number;
   private readonly declaredEventKeys: ReadonlySet<string> | null;
+  private readonly issRetido: Pick<IssRetidoContabilService, 'paraLiquidacao'> | null;
 
   /**
    * `opts.declaredEventKeys` (BE-INCR-KIT-SETOR PR-6, item 47) — o registro de eventos de negócio: a união das chaves
@@ -88,7 +90,7 @@ export class AccountingSyncService implements AccountingSyncPort {
   constructor(
     private readonly postingService: PostingService,
     entries: AccountingMapperEntry[],
-    opts: { maxAttempts?: number; retryDelayMs?: number; declaredEventKeys?: ReadonlySet<string> } = {},
+    opts: { maxAttempts?: number; retryDelayMs?: number; declaredEventKeys?: ReadonlySet<string>; issRetido?: Pick<IssRetidoContabilService, 'paraLiquidacao'> } = {},
   ) {
     // F-FEEDER-3 → composite key `unitId:sourceType` (was: `sourceType` alone, AccountingSyncService.ts:45
     // pré-feeder). A SCOPED entry keys on `${unitId}:${sourceType}`; a PLAIN mapper keys on `sourceType`
@@ -108,6 +110,7 @@ export class AccountingSyncService implements AccountingSyncPort {
     this.maxAttempts = opts.maxAttempts ?? 3;
     this.retryDelayMs = opts.retryDelayMs ?? 50;
     this.declaredEventKeys = opts.declaredEventKeys ?? null;
+    this.issRetido = opts.issRetido ?? null;
   }
 
   /**
@@ -158,7 +161,11 @@ export class AccountingSyncService implements AccountingSyncPort {
     }
 
     // map() may throw ValidationError (bad money / unbalanced source) — NOT retried.
-    const input = mapper.map(event);
+    const mapeado = mapper.map(event);
+    // RETENCOES-FONTE item 25: a venda com nota de ISS retido entra pelo líquido. Aqui, e não nos mapeadores, porque a ponte, o
+    // job e a revarredura passam todos por este ponto, com qualquer dos dois mapeadores de `sale.settled`.
+    const iss = event.sourceType === 'sale.settled' && this.issRetido ? await this.issRetido.paraLiquidacao(scope, event) : null;
+    const input = iss ? dividirLiquidacao(mapeado, iss) : mapeado;
 
     let lastError: unknown;
     for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {

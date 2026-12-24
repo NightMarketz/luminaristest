@@ -2597,7 +2597,7 @@
     },
     "dpsSerieNote": "No modo manual o portal numera a DPS (Guia do Emissor Web, G3) — a série só vale para outro parceiro.",
     "issWithheldHint": "Contas do ISS que o cliente retém na nota de serviço. Sem as duas, a nota com ISS retido não é emitida.",
-    "issRetidoWarn": "Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.",
+    "issRetidoWarn": "Com isto ligado, a nota para cliente com CNPJ sai com ISS retido: o cliente paga o valor já sem o imposto e recolhe o ISS à prefeitura. Antes de ligar, informe as duas contas do ISS retido e confirme com o contador.",
     "foraDoMes": {
       "AVISAR": "Avisar",
       "BLOQUEAR": "Bloquear"
@@ -2677,6 +2677,14 @@
     }
   },
   "dfe": {
+    "aliquotaIss": {
+      "calculada": "calculada",
+      "mes": "mês de referência",
+      "motivo": "Motivo para emitir com esta alíquota (de 15 a 255 letras; fica registrado com o seu nome):",
+      "nota": "na nota",
+      "semCalculo": "o sistema não conseguiu calcular:",
+      "titulo": "A alíquota do ISS retido na nota é diferente da calculada para o Simples. Corrija no perfil fiscal ou escreva o motivo para emitir assim."
+    },
     "ambiente": {
       "homologacao": "Homologação",
       "producao": "Produção"
@@ -2833,6 +2841,10 @@
     },
     "pendencia": {
       "cancelled_without_replacement": "Nota cancelada sem substituta — emita de novo pelo botão, se a venda continuar valendo.",
+      "iss_retido_falta_receber": "O cliente pagou a venda sem o ISS desta nota, e a nota mudou: falta receber dele essa diferença.",
+      "iss_retido_recebido_a_mais": "Você recebeu o ISS que o cliente devia reter. Devolva a diferença a ele ou combine o acerto.",
+      "iss_retido_sem_estorno": "A nota foi cancelada, mas o ISS retido continua lançado. O sistema tenta estornar sozinho; veja o motivo em Pendências.",
+      "iss_retido_sem_lancamento": "O ISS retido desta nota não está lançado. Se o sistema não conseguiu lançar, o motivo aparece em Pendências.",
       "releitura_divergente": "A nota autorizada diverge do que foi enviado — só sai cancelando e emitindo de novo.",
       "sale_cancelled_with_live_document": "A venda foi cancelada, mas esta nota continua válida — cancele a nota no portal e registre aqui."
     },
@@ -3384,6 +3396,7 @@
       "bloqueada": "A prévia tem alerta que bloqueia o registro do DAS — resolva antes.",
       "calculado": "Calculado (prévia)",
       "conflito": "As entradas mudaram depois do cálculo — calculamos de novo; confira a prévia e registre outra vez.",
+      "issMudou": "As notas com ISS retido deste mês mudaram depois que você conferiu. Recarregamos os valores: confira e confirme de novo.",
       "enviar": "Confirmar registro",
       "erro": {
         "numeroObrigatorio": "Informe o número do documento (até 40 caracteres).",
@@ -3448,6 +3461,26 @@
       "subtitle": "Receita bruta (e folha, para o fator R) dos meses antes de usar o sistema. O mês com receita no subrazão usa o subrazão; o histórico vale para os meses sem ela.",
       "title": "Histórico pré-adoção",
       "vazio": "Sem histórico declarado neste mês."
+    },
+    "issRetido": {
+      "somadas": "Notas no cálculo:",
+      "aviso": "O sistema sabe que a nota saiu com retenção, mas não sabe se o cliente recolheu o ISS. Confira o comprovante antes de tirar o valor do DAS.",
+      "calculado": "Pelas notas do mês",
+      "conferir": "Notas fora do cálculo, para conferir:",
+      "confirmo": "Conferi as notas e confirmo o valor fora do DAS mostrado acima.",
+      "declarado": "Fora do DAS agora",
+      "erro": "Não foi possível conferir as notas com ISS retido deste mês. Feche e abra de novo antes de salvar.",
+      "erroDas": "Não foi possível conferir as notas com ISS retido deste mês. Cancele e abra o registro de novo.",
+      "motivo": {
+        "cancelamento_ou_devolucao": "a venda teve cancelamento, devolução ou estorno",
+        "parceria": "a venda tem cota de parceiro",
+        "sem_receita_no_mes": "a venda não tem receita de serviço neste mês",
+        "virada_de_ano": "a receita é de um ano e o recebimento de outro"
+      },
+      "nota": "Nota",
+      "preenchida": "As parcelas abaixo vieram preenchidas pelas notas. Confira e salve: nada mudou no DAS ainda.",
+      "titulo": "Receita com ISS retido pelo cliente",
+      "usarCalculado": "Preencher com o valor das notas"
     },
     "mei": {
       "ano": "Ano do perfil fiscal",
