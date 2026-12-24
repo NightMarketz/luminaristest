@@ -1,7 +1,7 @@
 import type { NotaConferir, NotaSomada } from '../models/simplesIssRetido';
 import { z } from 'zod';
-import { isValidCompetencia, isValidDateOnly } from '../models/dates';
-import { MAX_CENTS } from '../models/money';
+import { isValidCompetencia, isValidDateOnly } from '../../platform/public/dates';
+import { MAX_CENTS } from '../../platform/public/money';
 import { CNPJ_REGEX, isValidCnpj } from '../../../lib/cnpj';
 import { SEGREGACAO_EXCLUI, type TributoSimples } from '../models/simplesCalc';
 import type { DocumentoRef } from './SourceDocumentUploadDto';

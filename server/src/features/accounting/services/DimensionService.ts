@@ -15,9 +15,9 @@ import type {
 } from '../dtos/DimensionDto';
 import type { IDimensionRepository } from '../repositories/IDimensionRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /** A definition with its values (flat list carrying parentId — the tree is in the data). */
 export interface DimensionCatalogEntry {

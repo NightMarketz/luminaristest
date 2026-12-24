@@ -1,5 +1,5 @@
 import { CreateReceivableSchema, ListReceivablesQuerySchema, RegisterReceiptSchema } from '../ReceivableDto';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 const validCreate = {
   unitId: 'unit-1', customerName: 'Cliente XPTO', documentNumber: 'FAT-1', description: 'x',

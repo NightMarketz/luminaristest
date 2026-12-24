@@ -1,7 +1,7 @@
 /** USUARIOS-DO-TENANT UT-3.1 (item 18): funcionário opera os livros do dono, só nas unidades dele. */
 import { UnitDeletedError, UnitNotFoundError } from '../../../../lib/errors';
 import type { TenantAccess } from '../../../tenantAccess/public/tenantAccess.types';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { AccountingScopeResolver } from '../AccountingScopeResolver';
 
 type RowState = 'live' | 'deleted' | null;

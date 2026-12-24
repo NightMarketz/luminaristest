@@ -13,8 +13,8 @@ import { AccountantRequiredError, PolicyApprovalRequiredError, PolicyNoAccountan
 import { LalurParteBAccountLookup } from '../../paises/br/adapters/LalurParteBAccountLookup';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
 import type { ActiveAccountant } from '../../models/AccountantAssignment.model';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../../repositories/IAccountingPolicyVersionRepository';
 import type { IFiscalProfileRepository } from '../../repositories/IFiscalProfileRepository';
@@ -22,7 +22,7 @@ import type { ICompanyFiscalProfileRepository } from '../../repositories/ICompan
 import type { IBankSettlementRepository } from '../../repositories/IBankSettlementRepository';
 import type { IAccountRepository } from '../../repositories/IAccountRepository';
 import type { ILalurRepository } from '../../paises/br/repositories/ILalurRepository';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import { FiscalProfileService } from '../FiscalProfileService';
 import { AccountingScopeSettingsService } from '../AccountingScopeSettingsService';
 import { AccountingPolicyVersionService } from '../AccountingPolicyVersionService';

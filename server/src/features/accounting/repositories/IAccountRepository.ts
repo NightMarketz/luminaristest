@@ -1,5 +1,5 @@
 import type { Account, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** Input for creating an Account (chart-of-accounts node). */
 export interface CreateAccountInput {

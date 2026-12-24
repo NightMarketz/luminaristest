@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MAX_CENTS } from '../../../models/money';
-import { isValidDateOnly } from '../../../models/dates';
+import { MAX_CENTS } from '../../../../platform/public/money';
+import { isValidDateOnly } from '../../../../platform/public/dates';
 import { queryBoolean } from '../../../dtos/queryPrimitives';
 import { CNPJ_REGEX, isValidCnpj } from '../../../../../lib/cnpj';
 import {

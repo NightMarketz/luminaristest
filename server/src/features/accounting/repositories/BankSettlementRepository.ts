@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
 import type { AccountingScopeSettings, BankSettlementItem, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { centsFromDb } from '../../platform/public/money';
 import { PAYABLE_SETTLEABLE_STATUSES } from '../models/Payable.model';
 import { RECEIVABLE_SETTLEABLE_STATUSES } from '../models/Receivable.model';
 import type { SufferedWithholdingInput } from '../dtos/ReceivableDto';

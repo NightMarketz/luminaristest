@@ -26,8 +26,8 @@
  */
 import { CashForecastReportService, CASH_FORECAST_HORIZON_DAYS } from '../CashForecastReportService';
 import { ForbiddenError, ValidationError } from '../../../../lib/errors';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { scopeToday, dayNumberFromDateOnly, dateOnlyFromDayNumber } from '../../models/dates';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { scopeToday, dayNumberFromDateOnly, dateOnlyFromDayNumber } from '../../../platform/public/dates';
 
 const scope: AccountingScope = {
   ownerUserId: 'u1',

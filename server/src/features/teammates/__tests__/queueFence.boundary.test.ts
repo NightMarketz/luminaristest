@@ -8,11 +8,6 @@ import path from 'path';
 const SRC = path.resolve(__dirname, '../../..');
 const ROOTS = ['features/teammates', 'lib/llm'];
 
-/** Do contábil entra só a trilha de auditoria. */
-const ACCOUNTING_ALLOWED = new Set([
-  'features/accounting/services/AuditService',
-  'features/accounting/public/accountingScope.types',
-]);
 /** Repositório de fora: só a caixa de propostas. */
 const REPOSITORY_ALLOWED = new Set(['features/chat/repositories/IActionProposalRepository']);
 
@@ -33,7 +28,8 @@ function violations(file: string): string[] {
     const target = path
       .relative(SRC, spec.startsWith('@/') ? path.join(SRC, spec.slice(2)) : path.resolve(path.dirname(file), spec))
       .replace(/\\/g, '/');
-    if (target.startsWith('features/accounting/') && !ACCOUNTING_ALLOWED.has(target)) out.push(target);
+    // A trilha de auditoria e o escopo moram na `platform`: do contábil não entra nada.
+    if (target.startsWith('features/accounting/')) out.push(target);
     const foreign = !target.startsWith('features/teammates/');
     if (foreign && /\/repositories\//.test(target) && !REPOSITORY_ALLOWED.has(target)) out.push(target);
   }

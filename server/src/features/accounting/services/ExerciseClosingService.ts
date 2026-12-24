@@ -10,11 +10,11 @@
  *   fora da tx — nada
  */
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
-import { MAX_CENTS } from '../models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { CLOSING_SOURCE_TYPE, closingSourceId } from '../models/closing';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { RETAINED_EARNINGS_CODE } from '../fixtures/ChartOfAccountsFixture';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';

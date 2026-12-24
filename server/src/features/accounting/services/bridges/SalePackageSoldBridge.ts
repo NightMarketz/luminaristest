@@ -18,8 +18,8 @@
 
 import { getFactory } from '../../../../lib/factory';
 import logger from '../../../../lib/logger';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { saleDayAsWritten } from '../../models/dates';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import { saleDayAsWritten } from '../../../platform/public/dates';
 import { buildSalePackageSoldEvent, syncSkipErrorCode } from '../../ports/AccountingSyncPort';
 import { loadPackageValidityDays, loadSalePackageInfo } from './saleItems';
 import { roundReaisToCents } from '../../../../lib/decimalMoney';

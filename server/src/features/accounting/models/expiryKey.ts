@@ -1,4 +1,4 @@
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly, isValidDateOnly } from './dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly, isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * BE-INCR-PACOTE-VALIDADE (BRIEF §3 itens 6 e F-PV-5) — competência e chave do movimento `expiry` do saldo de pacote.

@@ -20,9 +20,9 @@ import {
 import type { FiscalCertificateView } from '../dtos/FiscalCertificateDto';
 import type { IFiscalCertificateRepository } from '../repositories/IFiscalCertificateRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /** CNPJ da unidade (preset `units`, já sem máscara e em maiúsculas), ou null se ausente/inválido. */
 export type UnitCnpjResolver = (scope: AccountingScope) => Promise<string | null>;

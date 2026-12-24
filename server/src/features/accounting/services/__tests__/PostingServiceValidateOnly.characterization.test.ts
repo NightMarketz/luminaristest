@@ -32,8 +32,8 @@ import {
   ValidationError,
 } from '../../../../lib/errors';
 import { ecdChartStructureRule } from '../../paises/br/adapters/EcdChartStructureRule';
-import { MAX_CENTS } from '../../models/money';
-import type { AccountingScope } from '../../models/AccountingScope';
+import { MAX_CENTS } from '../../../platform/public/money';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const txHandle = { __tx: true };
 const $transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(txHandle));

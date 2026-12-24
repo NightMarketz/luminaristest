@@ -1,6 +1,6 @@
 import { validateImport, ImportHeaderError, type AccountLike } from '../dataExchangeValidators';
 import type { InTable } from '../../../../lib/spreadsheet';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 const accounts: AccountLike[] = [
   { code: '1.1.01', acceptsEntries: true },
