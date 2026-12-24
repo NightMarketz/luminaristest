@@ -270,7 +270,13 @@ export function cellToCents(cell: TypedCell): number | null {
     // Sobra de float (0,1+0,2) fecha; 3ª casa de verdade não é arredondada calada.
     if (!(Math.abs(n - Number(plain)) <= 1e-9 * Math.max(1, Math.abs(n)))) return null;
   } else {
-    const t = cell.text.trim();
+    let t = cell.text.trim();
+    // `R$` na frente (o Excel salva assim a coluna de moeda), com o sinal de um lado OU do outro. `\s` inclui o U+00A0.
+    const currency = /^(-?)\s*R\$\s*(-?)/.exec(t);
+    if (currency) {
+      if (currency[1] && currency[2]) return null;
+      t = `${currency[1]}${currency[2]}${t.slice(currency[0].length)}`;
+    }
     if (/^-?(\d+|[1-9]\d{0,2}(\.\d{3})+)(,\d{1,2})?$/.test(t)) plain = t.replace(/\./g, '').replace(',', '.');
     else if (/^-?\d+\.\d{1,2}$/.test(t)) plain = t;
     else return null;
