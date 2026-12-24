@@ -1,3 +1,4 @@
+import type { IssRetidoContabilService } from './IssRetidoContabilService';
 import type { FiscalDocument, NfceContingencia } from 'generated/prisma';
 import { Prisma } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, PackageExpiryNfsePendingError, ValidationError } from '../../../lib/errors';
@@ -247,6 +248,13 @@ export class FiscalDocumentEmissionService {
   /** X10a PR-9 (E-9) — liga a contingência off-line da NFC-e (late-bound: ela depende deste serviço para a assinatura). */
   setContingencia(svc: ContingenciaDaEmissao): void {
     this.contingencia = svc;
+  }
+
+  private issRetidoPendencias: IssRetidoContabilService['pendenciasDe'] | null = null;
+
+  /** RETENCOES-FONTE item 25 — avisos do ISS retido na leitura da nota, derivados do razão (late-bound na factory). */
+  setIssRetidoPendencias(fn: IssRetidoContabilService['pendenciasDe']): void {
+    this.issRetidoPendencias = fn;
   }
 
   /** X10a PR-9 (decisão 4) — o handler da falha de comunicação para o `enviarTentativa` (o reenvio do ciclo também usa). */
@@ -660,6 +668,7 @@ export class FiscalDocumentEmissionService {
     const prazos = docs.length ? await this.fiscalProfileService.resolveForEmission(scope) : null;
     // X10a PR-9: a órfã que o job não resolveu vira pendência; o prazo da NFC-e off-line usa os feriados nacionais.
     const orfas = this.contingencia ? await this.contingencia.pendenciasDe(scope, docs.map((d) => d.id)) : new Map<string, string[]>();
+    const issRetido = this.issRetidoPendencias ? await this.issRetidoPendencias(scope, docs) : new Map<string, string[]>();
     const feriados = await this.feriadosSeContingencia(docs);
     const views: FiscalDocumentView[] = [];
     const agora = new Date();
@@ -703,7 +712,7 @@ export class FiscalDocumentEmissionService {
       }
       // BE-INCR-DFE-EVENTOS PR-3 (item 20): a análise fiscal do cancelamento (e101103) espera o e105104 / e105105.
       if (doc.status === 'CANCEL_ANALYSIS') pendencias.push('cancelamento_em_analise');
-      pendencias.push(...(orfas.get(doc.id) ?? []));
+      pendencias.push(...(orfas.get(doc.id) ?? []), ...(issRetido.get(doc.id) ?? []));
       views.push(this.toView(scope, doc, pendencias, prazos, feriados));
     }
     return views;

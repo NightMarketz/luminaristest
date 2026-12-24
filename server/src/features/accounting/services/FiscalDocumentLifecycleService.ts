@@ -477,6 +477,26 @@ export class FiscalDocumentLifecycleService {
     this.contingencia = fn;
   }
 
+  private issRetido: ((scope: AccountingScope, documentId: string) => Promise<unknown>) | null = null;
+
+  /** RETENCOES-FONTE item 25 — liga o lançamento do ISS retido à autorização e ao cancelamento (late-bound na factory). */
+  setIssRetidoHandler(fn: ((scope: AccountingScope, documentId: string) => Promise<unknown>) | null): void {
+    this.issRetido = fn;
+  }
+
+  /** Depois do commit da nota. Falha não propaga: o fato do fisco vale e a reconciliação contábil refaz o lançamento. */
+  private async contabilizarIssRetido(scope: AccountingScope, documentId: string): Promise<void> {
+    if (!this.issRetido) return;
+    try {
+      await this.issRetido(scope, documentId);
+    } catch (error) {
+      logger.warn('dfe_iss_retido: lançamento falhou depois da nota — fica para a reconciliação', {
+        documentId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /**
    * F-ADN-5 a (D-2026-10-29-X10A-PR7-9-FORKS decisão 1): o resultado síncrono do envio passa pelo MESMO `applyResult` —
    * a factory liga isto em `FiscalDocumentEmissionService.setResultApplier`.
@@ -1632,6 +1652,7 @@ export class FiscalDocumentLifecycleService {
         },
       });
     });
+    await this.contabilizarIssRetido(scope, doc.id);
 
     if (doc.sourceDocumentId) {
       await this.postingService.retireSourceDocument(scope, doc.sourceDocumentId, `dfe_cancelled:${cMotivo ?? evento ?? '110111'}`);
@@ -2374,6 +2395,10 @@ export class FiscalDocumentLifecycleService {
         });
       }
     }
+
+    // RETENCOES-FONTE item 25: a substituição estorna o ISS da original e lança o da nota nova.
+    if (doc.substitutesDocumentId) await this.contabilizarIssRetido(scope, doc.substitutesDocumentId);
+    await this.contabilizarIssRetido(scope, doc.id);
 
     // BE-INCR-DFE-ANEXO-PENDENTE item 4 (F-PA-4 a): caminho rápido inline. Falha NÃO propaga — a autorização está
     // commitada e a pendência (gravada na tx acima) fica para a varredura do DfePollScheduler.

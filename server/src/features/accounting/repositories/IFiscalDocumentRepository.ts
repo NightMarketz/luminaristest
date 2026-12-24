@@ -246,6 +246,11 @@ export interface IFiscalDocumentRepository {
   listBySale(scope: AccountingScope, saleId: string, tx?: Prisma.TransactionClient): Promise<FiscalDocumentWithAttempts[]>;
   listByStatus(scope: AccountingScope, status: FiscalDocumentStatus, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
   /**
+   * RETENCOES-FONTE item 25 — NFS-e de produção com ISS retido em desacordo com o razão: válida sem lançamento, ou cancelada com o
+   * lançamento ainda não estornado. Leitura de sistema (todos os donos), para a reconciliação contábil.
+   */
+  listIssRetidoForaDoRazao(sourceType: string): Promise<Array<{ id: string; userId: string; unitId: string }>>;
+  /**
    * X14 PR-4 (item 31) — Σ `vServCents` das NFS-e AUTORIZADAS em produção (com ou sem divergência na releitura), vivas,
    * cuja `dCompet` cai na competência YYYY-MM.
    */

@@ -51,7 +51,14 @@ export interface Releitura {
 
 /** Deriva do contrato gerado: o filtro `status` (`FiscalDocumentDto.ts`) lista os mesmos 9 de `FISCAL_DOCUMENT_STATUSES` — SOT F-18.1. */
 export type FiscalDocumentStatus = NonNullable<FiscalDocumentListQueryInput['status']>;
-export type FiscalDocumentPendencia = 'releitura_divergente' | 'sale_cancelled_with_live_document' | 'cancelled_without_replacement';
+export type FiscalDocumentPendencia =
+  | 'releitura_divergente'
+  | 'sale_cancelled_with_live_document'
+  | 'cancelled_without_replacement'
+  | 'iss_retido_sem_lancamento'
+  | 'iss_retido_sem_estorno'
+  | 'iss_retido_recebido_a_mais'
+  | 'iss_retido_falta_receber';
 export type DfeAmbiente = 'homologacao' | 'producao';
 export type FiscalDocumentKind = 'NFSE' | 'NFE' | 'NFCE';
 

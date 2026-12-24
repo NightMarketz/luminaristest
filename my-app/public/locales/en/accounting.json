@@ -2591,7 +2591,7 @@
       "totTrib": "Approximate taxes (%)"
     },
     "issWithheldHint": "Accounts for the ISS the customer withholds on the service invoice. Without both, an invoice with withheld ISS is not issued.",
-    "issRetidoWarn": "Do not turn this on yet: invoices to business customers (CNPJ) would go out with ISS withheld, but the accounting for the withheld tax is not ready.",
+    "issRetidoWarn": "With this on, invoices to business customers (CNPJ) go out with ISS withheld: the customer pays the amount net of the tax and remits the ISS to the city. Before turning it on, set the two withheld-ISS accounts and check with your accountant.",
     "loading": "Loading…",
     "missing": "No tax profile: no sale issues an NFS-e until you save this form.",
     "noAccount": "— none —",
@@ -2833,6 +2833,10 @@
     },
     "pendencia": {
       "cancelled_without_replacement": "Invoice cancelled without a replacement — issue again with the button if the sale still stands.",
+      "iss_retido_falta_receber": "The customer paid the sale without the ISS on this invoice, and the invoice changed: that difference is still to be collected.",
+      "iss_retido_recebido_a_mais": "You received the ISS the customer should have withheld. Refund the difference or agree on how to settle it.",
+      "iss_retido_sem_estorno": "The invoice was cancelled, but its withheld ISS is still posted. The system retries the reversal by itself; see the reason under Pending items.",
+      "iss_retido_sem_lancamento": "The withheld ISS of this invoice is not posted. If the system could not post it, the reason is shown under Pending items.",
       "releitura_divergente": "The authorized invoice differs from what was sent — the only way out is to cancel and issue again.",
       "sale_cancelled_with_live_document": "The sale was cancelled, but this invoice is still valid — cancel it on the portal and record it here."
     },

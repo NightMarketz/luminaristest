@@ -2597,7 +2597,7 @@
     },
     "dpsSerieNote": "No modo manual o portal numera a DPS (Guia do Emissor Web, G3) — a série só vale para outro parceiro.",
     "issWithheldHint": "Contas do ISS que o cliente retém na nota de serviço. Sem as duas, a nota com ISS retido não é emitida.",
-    "issRetidoWarn": "Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.",
+    "issRetidoWarn": "Com isto ligado, a nota para cliente com CNPJ sai com ISS retido: o cliente paga o valor já sem o imposto e recolhe o ISS à prefeitura. Antes de ligar, informe as duas contas do ISS retido e confirme com o contador.",
     "foraDoMes": {
       "AVISAR": "Avisar",
       "BLOQUEAR": "Bloquear"
@@ -2833,6 +2833,10 @@
     },
     "pendencia": {
       "cancelled_without_replacement": "Nota cancelada sem substituta — emita de novo pelo botão, se a venda continuar valendo.",
+      "iss_retido_falta_receber": "O cliente pagou a venda sem o ISS desta nota, e a nota mudou: falta receber dele essa diferença.",
+      "iss_retido_recebido_a_mais": "Você recebeu o ISS que o cliente devia reter. Devolva a diferença a ele ou combine o acerto.",
+      "iss_retido_sem_estorno": "A nota foi cancelada, mas o ISS retido continua lançado. O sistema tenta estornar sozinho; veja o motivo em Pendências.",
+      "iss_retido_sem_lancamento": "O ISS retido desta nota não está lançado. Se o sistema não conseguiu lançar, o motivo aparece em Pendências.",
       "releitura_divergente": "A nota autorizada diverge do que foi enviado — só sai cancelando e emitindo de novo.",
       "sale_cancelled_with_live_document": "A venda foi cancelada, mas esta nota continua válida — cancele a nota no portal e registre aqui."
     },
