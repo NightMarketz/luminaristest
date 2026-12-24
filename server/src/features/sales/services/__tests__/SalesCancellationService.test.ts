@@ -107,11 +107,16 @@ describe('SalesCancellationService', () => {
       expect(assertPaidSaleReturnable).not.toHaveBeenCalled();
     });
 
-    it('rejects a non-Finalized sale (ValidationError) — no write, no bridge', async () => {
+    // Rascunho se cancela (só solta a reserva), mas não se devolve; venda já encerrada não muda.
+    it.each([
+      ['return_', 'Draft'],
+      ['cancel', 'Cancelled'],
+      ['cancel', 'Returned'],
+    ] as const)('%s de venda %s → ValidationError — no write, no bridge', async (action, status) => {
       const { svc, dynamicTableService } = buildService({
-        repo: { findDataById: jest.fn(async () => finalizedSaleRow({ status: 'Draft' })) },
+        repo: { findDataById: jest.fn(async () => finalizedSaleRow({ status })) },
       });
-      await expect(svc.cancel(user, baseInput)).rejects.toBeInstanceOf(ValidationError);
+      await expect(svc[action](user, baseInput)).rejects.toBeInstanceOf(ValidationError);
       expect(dynamicTableService.updateTableData).not.toHaveBeenCalled();
       expect(maybeReverseSale).not.toHaveBeenCalled();
     });
