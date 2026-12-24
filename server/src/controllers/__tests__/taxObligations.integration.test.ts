@@ -303,8 +303,8 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(daCofins).toMatchObject({ retencoes });
     expect(doPis).toEqual(daCofins);
     // Só a entrada muda na que está marcada: nem o estado, nem o aviso, nem a prévia com que foi paga.
-    const { version, updatedAt, informedInput, ...intacta } = paga;
-    expect([informedInput, version, updatedAt]).toEqual([null, expect.any(Number), expect.any(Date)]);
+    const { version, updatedAt, lastRunAt, informedInput, ...intacta } = paga;
+    expect([informedInput, version, updatedAt, lastRunAt]).toEqual([null, expect.any(Number), expect.any(Date), expect.any(Date)]);
     expect(await ocorrencia(dono, 'PIS', '2026-11')).toMatchObject(intacta);
 
     // Marcadas as duas e desfeitas em qualquer ordem, nenhuma perde a entrada.
