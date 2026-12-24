@@ -1,4 +1,786 @@
 {
+  "CadastroImportDto.ts": {
+    "CadastroImportErrorSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "FILE_ALREADY_IMPORTED"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "previousJobId": {
+                  "type": "string"
+                },
+                "importedAt": {
+                  "type": "string"
+                },
+                "remaining": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "previousJobId",
+                "importedAt",
+                "remaining"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "JOB_BUSY"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "jobId"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "INVALID_STATE"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "VALIDATED",
+                    "COMMITTING",
+                    "COMMITTED",
+                    "PARTIAL",
+                    "FAILED",
+                    "UNDONE"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "PREVIEW_EXPIRED"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "previewExpiresAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "previewExpiresAt"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "const": "IMPORT_TOO_MANY_ROWS"
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "rows": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "rows",
+                "max"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "details"
+          ]
+        }
+      ]
+    },
+    "CadastroImportJobListResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "IMPORT_CUSTOMERS",
+                  "IMPORT_PRODUCTS",
+                  "IMPORT_SERVICES"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "VALIDATED",
+                  "COMMITTING",
+                  "COMMITTED",
+                  "PARTIAL",
+                  "FAILED",
+                  "UNDONE"
+                ]
+              },
+              "totalRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "validRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "invalidRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "toCreate": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "toUpdate": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "toSkip": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "committedRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "failedRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "remaining": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "originalName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "committedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "undoneRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "keptRows": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "previewExpiresAt": {
+                "type": "string"
+              },
+              "personalDataPurged": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "status",
+              "totalRows",
+              "validRows",
+              "invalidRows",
+              "toCreate",
+              "toUpdate",
+              "toSkip",
+              "committedRows",
+              "failedRows",
+              "remaining",
+              "originalName",
+              "createdAt",
+              "committedAt",
+              "undoneRows",
+              "keptRows",
+              "previewExpiresAt",
+              "personalDataPurged"
+            ]
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "CadastroImportJobResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "IMPORT_CUSTOMERS",
+            "IMPORT_PRODUCTS",
+            "IMPORT_SERVICES"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "VALIDATED",
+            "COMMITTING",
+            "COMMITTED",
+            "PARTIAL",
+            "FAILED",
+            "UNDONE"
+          ]
+        },
+        "totalRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "validRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "invalidRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "toCreate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "toUpdate": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "toSkip": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "committedRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "failedRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "remaining": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "originalName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "committedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "undoneRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "keptRows": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "previewExpiresAt": {
+          "type": "string"
+        },
+        "personalDataPurged": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "totalRows",
+        "validRows",
+        "invalidRows",
+        "toCreate",
+        "toUpdate",
+        "toSkip",
+        "committedRows",
+        "failedRows",
+        "remaining",
+        "originalName",
+        "createdAt",
+        "committedAt",
+        "undoneRows",
+        "keptRows",
+        "previewExpiresAt",
+        "personalDataPurged"
+      ]
+    },
+    "CadastroImportKindSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "enum": [
+        "IMPORT_CUSTOMERS",
+        "IMPORT_PRODUCTS",
+        "IMPORT_SERVICES"
+      ]
+    },
+    "CadastroImportRowErrorSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "code",
+        "message"
+      ]
+    },
+    "CadastroImportRowListResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rowNumber": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "VALID",
+                  "INVALID",
+                  "COMMITTED",
+                  "FAILED",
+                  "SKIPPED",
+                  "UNDONE",
+                  "KEPT"
+                ]
+              },
+              "action": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "CREATE",
+                      "UPDATE",
+                      "SKIP"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "externalCode": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "warnings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                }
+              },
+              "errors": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "code",
+                    "message"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "rowNumber",
+              "status",
+              "action",
+              "externalCode",
+              "warnings",
+              "errors"
+            ]
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "limit"
+      ]
+    },
+    "CadastroImportRowResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "rowNumber": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "VALID",
+            "INVALID",
+            "COMMITTED",
+            "FAILED",
+            "SKIPPED",
+            "UNDONE",
+            "KEPT"
+          ]
+        },
+        "action": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "CREATE",
+                "UPDATE",
+                "SKIP"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "externalCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "field",
+              "code",
+              "message"
+            ]
+          }
+        }
+      },
+      "required": [
+        "rowNumber",
+        "status",
+        "action",
+        "externalCode",
+        "warnings",
+        "errors"
+      ]
+    },
+    "CadastroImportRowWarningSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "CreateCadastroImportSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "IMPORT_CUSTOMERS",
+            "IMPORT_PRODUCTS",
+            "IMPORT_SERVICES"
+          ]
+        },
+        "mode": {
+          "default": "CREATE_AND_UPDATE",
+          "type": "string",
+          "enum": [
+            "CREATE_AND_UPDATE",
+            "CREATE_ONLY"
+          ]
+        },
+        "force": {
+          "default": "false",
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ListCadastroImportJobsQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "IMPORT_CUSTOMERS",
+            "IMPORT_PRODUCTS",
+            "IMPORT_SERVICES"
+          ]
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 20,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "additionalProperties": false
+    },
+    "ListCadastroImportRowsQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "VALID",
+            "INVALID",
+            "COMMITTED",
+            "FAILED",
+            "SKIPPED",
+            "UNDONE",
+            "KEPT"
+          ]
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "additionalProperties": false
+    }
+  },
   "ProductCatalogDto.ts": {
     "CopyVariantFiscalProfilesSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

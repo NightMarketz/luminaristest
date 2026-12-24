@@ -64,7 +64,7 @@
 > | `cicloFiscalAutoConfirmar`, `cicloFiscalDiaCorteUtil`, `unidadeApuracaoId` no `CompanyFiscalProfile` | `complianceAutoConfirmFamilies`, `complianceCutoffBusinessDay`, `assessmentUnitId` (colunas novas em inglês, F-PBA-1 a) | centro |
 > | `CICLO_TRANSICAO_INVALIDA` | `TAX_OBLIGATION_INVALID_TRANSITION` / `TAX_OBLIGATION_TRANSITION_CONFLICT` | centro |
 
-> **Emenda de 23/12/2026** (dono, três questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
+> **Emenda de 23/12/2026** (dono, quatro questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
 >
 > 1. **Ligar a confirmação automática no meio do ano** (item 16): *"Só dali em diante"*. O período cujo dia de corte caiu antes
 >    de a família ser ligada, ou que uma pessoa já tinha confirmado, é da pessoa.
@@ -76,6 +76,22 @@
 > 5. **O valor muda depois da marcação** (item 18): *"Só avisar"*. Obrigação marcada como paga, ou DCTFWeb do período marcada como
 >    entregue, conta como entrega. Desfeita a marcação, a rotina volta a refazer.
 > 6. **Resetar sistema**: o calendário só bloqueia *"se alguém já mexeu"* (marcou, informou entrada ou confirmou).
+> 7. **Saiu do Simples com a estimada lançada** (item 17b): *"A rotina estorna"*, no mês dela ou, fechado, no 1º período aberto. Com
+>    DAS registrado, nada se mexe.
+> 8. **MIT gerado pela rotina** (itens 18 e 20): *"Refaz os dois"*. Ele só conta como entrega quando a DCTFWeb é marcada. O que uma
+>    pessoa gerou continua contando.
+> 9. **Fato novo na EFD-Reinf** (item 19): *"Reabre e gera"*. A dispensa que a rotina fez se desfaz, e o lote ainda não transmitido é
+>    trocado por outro completo. A dispensa feita por uma pessoa fica.
+> 10. **Contabilidade em mais de uma unidade** (item 21): *"Não gera e explica"*, na ECD e na ECF; a pessoa gera pela tela.
+> 11. **EFD-Reinf entregue fora do sistema** (itens 14 e 19): *"Sim, marca à mão"*, com recibo, só depois do período e com desfazer,
+>     na mensal e na trimestral. O envio é pelo portal ou pelo contador ([[D-2026-10-30-X10A-EMENDA-4-FORA-DE-ESCOPO]]), então
+>     nada grava o lote `TRANSMITIDO` que o item 14 esperava. Fato novo depois de entregue: a rotina só avisa.
+> 12. **DAS registrado com o mês fechado e sem estimada** (item 17b): *"Deixar como está"*. A provisão espera a reabertura do mês.
+> 13. **Primeira ECF de cada ano** (item 21): *"Fica assim"*. É da pessoa, porque o Y600 (sócios e valores pagos) é do ano e não se
+>     copia; a rotina refaz as seguintes do mesmo ano.
+>
+> Pela execução, sem mudar decisão: o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai
+> sem o resultado encerrado.
 
 ## Divergências registradas (passo 1 da `sessao-planejamento`)
 

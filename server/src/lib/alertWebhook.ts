@@ -81,6 +81,8 @@ export const ALERT_SOURCES = [
   'document_maintenance',
   // BE-INCR-RECUPERAR-SENHA item 15: o remetente de e-mail da plataforma e o ciclo que esvazia a fila.
   'platform_mail',
+  // BE-INCR-IMPORTACAO-PLANILHA IP-18: limpeza do arquivo e dos dados pessoais da importação de cadastro.
+  'cadastro_import_retention',
 ] as const;
 
 export const ALERT_EVENTS = [

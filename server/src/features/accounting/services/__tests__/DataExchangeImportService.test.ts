@@ -125,7 +125,7 @@ describe('DataExchangeImportService — chart of accounts', () => {
   it('accepts a `;` separated CSV in Windows-1252', async () => {
     const { repo } = makeRepo();
     const { poster, createAccount } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
     const file = { ...csv(''), buffer: Buffer.from('code;name;nature;acceptsEntries;parentCode\n3.1;Obrigações, diversas;Liability;true;\n', 'latin1') };
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_CHART_OF_ACCOUNTS', file);

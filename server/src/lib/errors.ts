@@ -608,3 +608,31 @@ export class SystemResetBlockedByAccountingError extends AppError {
     Object.setPrototypeOf(this, SystemResetBlockedByAccountingError.prototype);
   }
 }
+
+/** Mesma forma do `CadastroImportErrorSchema` (DTO); `lib/` não importa de feature, e o teste do DTO confere as duas. */
+type CadastroImportErrorBody =
+  | { code: 'FILE_ALREADY_IMPORTED'; details: { previousJobId: string; importedAt: string; remaining: number } }
+  | { code: 'JOB_BUSY'; details: { jobId: string } }
+  | { code: 'INVALID_STATE'; details: { status: string } }
+  | { code: 'PREVIEW_EXPIRED'; details: { previewExpiresAt: string } }
+  | { code: 'IMPORT_TOO_MANY_ROWS'; details: { rows: number; max: number } };
+
+const CADASTRO_IMPORT_ERRORS: Record<CadastroImportErrorBody['code'], { status: number; message: string }> = {
+  FILE_ALREADY_IMPORTED: { status: 409, message: 'Este arquivo já foi importado.' },
+  JOB_BUSY: { status: 409, message: 'Esta importação já está sendo gravada. Espere terminar.' },
+  INVALID_STATE: { status: 409, message: 'Esta importação não permite esta ação.' },
+  PREVIEW_EXPIRED: { status: 409, message: 'A prévia venceu. Envie o arquivo de novo.' },
+  IMPORT_TOO_MANY_ROWS: { status: 400, message: 'O arquivo tem linhas demais. Divida em arquivos menores.' },
+};
+
+/** BE-INCR-IMPORTACAO-PLANILHA IP-20: erro de negócio da importação de cadastro; `handleApiError` expõe `details`. */
+export class CadastroImportError extends AppError {
+  public readonly details: CadastroImportErrorBody['details'];
+
+  constructor(body: CadastroImportErrorBody) {
+    const { status, message } = CADASTRO_IMPORT_ERRORS[body.code];
+    super(message, status, body.code);
+    this.details = body.details;
+    Object.setPrototypeOf(this, CadastroImportError.prototype);
+  }
+}

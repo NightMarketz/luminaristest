@@ -440,6 +440,18 @@
       "trigger": "Exceção na passada do re-drive do subrazão (inclusive uma das buscas que não rodou; as outras seguem na mesma passada).",
       "expectedAction": "Inspecionar logs job.failed e job.reconcile_item_failed de subledger_redrive e a saúde do SQLite. Enquanto parado, o preso só sai pelas rotas manuais de reconcile e rescan.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-030",
+      "source": "cadastro_import_retention",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/CadastroImportRetentionScheduler.ts"],
+      "trigger": "A limpeza da importação de cadastro falhou, inteira ou em algum job: arquivo ou dado pessoal da planilha pode ter passado do prazo (7 e 30 dias).",
+      "expectedAction": "Inspecionar logs job.failed de cadastro_import_retention pelos jobIds, a permissão de ATTACHMENTS_DIR e o SQLite. O ciclo seguinte tenta de novo o que sobrou.",
+      "autoHealEligible": false
     }
   ]
 }

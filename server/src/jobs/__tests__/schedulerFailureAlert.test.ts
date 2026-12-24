@@ -9,6 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { AccountingSyncScheduler } from '../AccountingSyncScheduler';
+import { CadastroImportRetentionScheduler } from '../CadastroImportRetentionScheduler';
 import { CollectionChargePollScheduler } from '../CollectionChargePollScheduler';
 import type { ComplianceCycleSummary } from '../../features/accounting/services/ComplianceCycleService';
 import { ComplianceCycleScheduler } from '../ComplianceCycleScheduler';
@@ -32,6 +33,7 @@ const silentLog = () => ({ event: jest.fn() });
 
 const cases: { file: string; source: string; build: (alert: jest.Mock) => { runOnce(): Promise<unknown> } }[] = [
   { file: 'AccountingSyncScheduler.ts', source: 'accounting_sync_reconcile', build: (alert) => new AccountingSyncScheduler({ reconcile: boom, log: silentLog(), alert }) },
+  { file: 'CadastroImportRetentionScheduler.ts', source: 'cadastro_import_retention', build: (alert) => new CadastroImportRetentionScheduler({ run: boom, log: silentLog(), alert }) },
   { file: 'CollectionChargePollScheduler.ts', source: 'collection_charge_poll', build: (alert) => new CollectionChargePollScheduler({ poll: boom, log: silentLog(), alert }) },
   { file: 'ComplianceCycleScheduler.ts', source: 'compliance_cycle', build: (alert) => new ComplianceCycleScheduler({ run: boom, log: silentLog(), alert }) },
   { file: 'DataExchangeStaleSweepScheduler.ts', source: 'data_exchange_stale_sweep', build: (alert) => new DataExchangeStaleSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
