@@ -204,6 +204,11 @@ export class UserRepository implements IUserRepository {
     return user;
   }
 
+  public async getDocumentIds(id: string): Promise<string[]> {
+    const rows = await prisma.document.findMany({ where: { userId: id }, select: { id: true } });
+    return rows.map((d) => d.id);
+  }
+
   public async getAttachmentStorageKeys(id: string): Promise<string[]> {
     const rows = await prisma.crmAttachment.findMany({ where: { userId: id }, select: { storageKey: true } });
     return rows.map((r) => r.storageKey);

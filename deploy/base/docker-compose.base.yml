@@ -15,6 +15,7 @@ services:
       DATABASE_URL: file:/data/dev.db
       VECTOR_DB_PATH: /data/vectors.db
       ATTACHMENTS_DIR: /app/storage/attachments
+      DOCUMENTS_DIR: /app/storage/documents
       LOG_ACCESS_DIR: /app/logs/access
       # Registro de erros: só é gravado em volume (o contêiner é `read_only`).
       LOG_ERROR_DIR: /app/logs/errors
@@ -23,6 +24,7 @@ services:
     volumes:
       - sqlite_data:/data
       - attachments_data:/app/storage/attachments
+      - documents_data:/app/storage/documents
       - access_logs:/app/logs/access
       - error_logs:/app/logs/errors
     read_only: true
@@ -80,5 +82,6 @@ services:
 volumes:
   sqlite_data:
   attachments_data:
+  documents_data:
   access_logs:
   error_logs:

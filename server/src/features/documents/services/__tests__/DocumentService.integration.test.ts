@@ -17,7 +17,6 @@ import { Role } from '../../../users/models/User.model';
 import { NotFoundError, ForbiddenError, UnauthorizedError } from '@/lib/errors';
 import { DocumentStatus } from '../../models/Document.model';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, seedDocument, ctxFor } from '@test/helpers';
-import { ChunkRepository } from '../../repositories/ChunkRepository';
 import { ChunkVectorRepository } from '../../repositories/ChunkVectorRepository';
 import { getVecIndex } from '@/lib/vector/sqliteVec';
 import prisma from '@/lib/prisma';
@@ -40,24 +39,16 @@ function makeService() {
     deleteByDocument: jest.fn((id: string) => real.deleteByDocument(id)),
     deleteByUser: jest.fn((id: string) => real.deleteByUser(id)),
   };
-  const processing = {
-    extractText: jest.fn().mockResolvedValue('text'),
-  };
-  const embedder = {
-    currentStamp: jest.fn().mockResolvedValue(STAMP),
-    currentKey: jest.fn().mockResolvedValue(STAMP),
-    embed: jest.fn(async (_u: string, texts: string[]) => ({ vectors: texts.map(() => unit(0)), stamp: STAMP, dims: 768 })),
-  };
+  const files = { write: jest.fn(async () => {}), delete: jest.fn(async () => {}) };
+  const queue = { enqueue: jest.fn(async () => {}) };
   const service = new DocumentService(
     repo,
-    new ChunkRepository(),
     vector as any,
-    processing as any,
     new DocumentPolicy(),
-    {} as any, // userRepository — pipeline-only
-    embedder
+    files,
+    () => queue as any
   );
-  return { service, vector, processing, embedder, real };
+  return { service, vector, files, queue, real };
 }
 
 beforeAll(() => {

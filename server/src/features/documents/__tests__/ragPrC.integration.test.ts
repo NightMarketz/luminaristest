@@ -14,6 +14,23 @@ const mockRunDuring = async () => {
 // Vetor determinístico: texto com "alvo" aponta para o eixo 0; o resto fica mais longe.
 const mockVector = (text: string) => Array.from({ length: 768 }, (_v, i) => (i === 0 ? 1 : i === 1 && !text.includes('alvo') ? 1 : 0));
 
+// Geração de contexto (item 26): o resumo sai de um provedor de mentira; nenhum teste chama provedor real.
+const mockComplete = async () => ({
+  message: { content: JSON.stringify({ summary: 'resumo', documentType: null, entities: [] }) },
+  usage: { model: 'fake', promptTokens: 1, completionTokens: 1 },
+});
+jest.mock('@/lib/llm/OpenAiLlmProvider', () => ({
+  ...jest.requireActual('@/lib/llm/OpenAiLlmProvider'),
+  OpenAiLlmProvider: jest.fn(() => ({ complete: mockComplete })),
+}));
+jest.mock('@/lib/llm/GeminiLlmProvider', () => ({
+  ...jest.requireActual('@/lib/llm/GeminiLlmProvider'),
+  GeminiLlmProvider: jest.fn(() => ({ complete: mockComplete })),
+}));
+jest.mock('@/lib/llm/AnthropicLlmProvider', () => ({
+  ...jest.requireActual('@/lib/llm/AnthropicLlmProvider'),
+  AnthropicLlmProvider: jest.fn(() => ({ complete: mockComplete })),
+}));
 jest.mock('openai', () => {
   class OpenAI {
     constructor(private readonly o: { apiKey: string }) {}
@@ -73,9 +90,16 @@ import { DocumentProcessingPipeline } from '../services/DocumentProcessingPipeli
 import { DocumentProcessingService } from '../services/DocumentProcessingService';
 import { UserRepository } from '@/features/users/repositories/UserRepository';
 import type { IDocument } from '../models/Document.model';
+import { InMemoryDocumentQueue } from '../adapters/InMemoryDocumentQueue';
+import { setDocumentQueue } from '../adapters/documentQueueRegistry';
+import { DocumentProcessingWorker } from '@/jobs/DocumentProcessingWorker';
 
 const app = makeApp();
 setTurnQueue(new InMemoryTurnQueue());
+// RAG-PR-D item 28: a reindexação passa pela fila de documentos; o worker real consome.
+const documentQueue = new InMemoryDocumentQueue({ backoffMs: 0 });
+setDocumentQueue(documentQueue);
+new DocumentProcessingWorker({ queue: documentQueue, alert: () => {} }).start();
 
 const OPENAI_KEY = 'sk-openai-USUARIO-SEGREDO-1111';
 const GEMINI_KEY = 'AIza-gemini-USUARIO-SEGREDO-2222';
@@ -88,7 +112,10 @@ let dono: User;
 let outro: User;
 const logged: unknown[] = [];
 
-const reindexDone = () => getFactory().getDocumentReindexService().idle();
+const reindexDone = async () => {
+  await getFactory().getDocumentReindexService().idle();
+  await documentQueue.drain();
+};
 const reindexAll = (userId: string) =>
   new ChunkReindexService(
     getFactory().getChunkRepository(),
@@ -398,6 +425,32 @@ describe('troca de chave durante a indexação (item 21)', () => {
     const docId = await processed(dono, 'alvo do dono');
     expect((await docRow(docId)).status).toBe('COMPLETED');
     expect(await stamps(docId)).toEqual([GEMINI_STAMP]);
+  });
+
+  it('chave recusada trocada por outra do mesmo provedor no meio → COMPLETED com a nova', async () => {
+    const nova = 'sk-openai-NOVA-SEGREDO-5555';
+    mockRefused.add(OPENAI_KEY);
+    const id = await addKey(dono, 'openai', OPENAI_KEY);
+    mockDuring = async () => {
+      await removeKey(dono, id);
+      await addKey(dono, 'openai', nova);
+    };
+    mockCalls.length = 0;
+    const docId = await processed(dono, 'alvo do dono');
+    expect((await docRow(docId)).status).toBe('COMPLETED');
+    expect(mockCalls.at(-1)?.apiKey).toBe(nova);
+  });
+
+  it('um trecho não foi gravado e a chave foi recusada → segue ERROR depois da troca de chave', async () => {
+    mockRefused.add(OPENAI_KEY);
+    const id = await addKey(dono, 'openai', OPENAI_KEY);
+    jest.spyOn(getFactory().getChunkRepository(), 'create').mockRejectedValueOnce(new Error('disco'));
+    const docId = await processed(dono, Array.from({ length: 1200 }, (_v, i) => `alvo${i}`).join(' '));
+    expect((await docRow(docId)).status).toBe('ERROR');
+
+    await removeKey(dono, id);
+    await addKey(dono, 'gemini', GEMINI_KEY);
+    expect((await docRow(docId)).status).toBe('ERROR');
   });
 
   it('a chave muda em toda tentativa → para na 3ª, com erro nomeado', async () => {
