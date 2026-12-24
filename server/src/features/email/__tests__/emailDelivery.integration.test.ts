@@ -181,6 +181,21 @@ describe('assumir o envio (item 7)', () => {
     expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(false);
   });
 
+  it('aviso de telefone só usa a sobra do teto (40 - 30): o 11º não é assumido; link e outro aviso ainda são', async () => {
+    await claimedRows(9, 'RECOVERY_PHONE_NOTICE');
+    expect(await repo.claim(await queued('RECOVERY_PHONE_NOTICE'), NOW, quota)).toBe(true);
+    expect(await repo.claim(await queued('RECOVERY_PHONE_NOTICE'), NOW, quota)).toBe(false);
+    expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(true);
+    expect(await repo.claim(await queued('PASSWORD_CHANGED_NOTICE'), NOW, quota)).toBe(true);
+  });
+
+  it('teto menor que a parte do link: a sobra é 1, nunca 0 nem negativa', async () => {
+    const small = { ...quota, platformCap: 20 };
+    expect(await repo.claim(await queued('RECOVERY_PHONE_NOTICE'), NOW, small)).toBe(true);
+    expect(await repo.claim(await queued('RECOVERY_PHONE_NOTICE'), NOW, small)).toBe(false);
+    expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, small)).toBe(true);
+  });
+
   it('a janela é móvel: o que foi assumido há mais de 24 h não conta', async () => {
     await claimedRows(40, 'PASSWORD_RESET', new Date(NOW.getTime() - DAY - 1000));
     expect(await repo.claim(await queued('PASSWORD_RESET'), NOW, quota)).toBe(true);
@@ -309,6 +324,28 @@ describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
     expect(transport.sent).toHaveLength(40);
     expect(alerts).toEqual(['platform_quota_instance', 'platform_quota_instance']);
   }, 30_000);
+
+  it('avisos de telefone no teto: o 11º fica FAILED com alerta, e os 30 links ainda saem', async () => {
+    const transport = new FakeTransport();
+    const alerts: string[] = [];
+    const service = new EmailDeliveryService(new EmailMessageRepository(), transport, {
+      alert: (type) => alerts.push(type),
+    });
+    const send = async (request: SendEmailRequest) => {
+      const { messageId } = await reserve(service, request);
+      return service.sendNow(messageId, resetBody());
+    };
+    const phone = () => notice({ purpose: 'RECOVERY_PHONE_NOTICE' });
+    for (let i = 0; i < 10; i++) expect((await send(phone())).status).toBe('SENT');
+
+    const over = await send(phone());
+    expect(over.status).toBe('FAILED');
+    expect(await row(over.messageId)).toMatchObject({ failureType: 'platform_quota_instance', claimedAt: null });
+    expect(alerts).toEqual(['platform_quota_instance']);
+
+    for (let i = 0; i < 30; i++) expect((await send(reset())).status).toBe('SENT');
+    expect(transport.sent).toHaveLength(40);
+  }, 60_000);
 
   it('sendNow em mensagem com corpo gravado ou inexistente: erro de programação, nada enviado', async () => {
     const transport = new FakeTransport();

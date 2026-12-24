@@ -106,7 +106,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
    mata os links abertos.
 6. **Teto da instância:** 40 mensagens `PLATFORM` em 24 horas móveis (PRE-ADR §3.8). Destas, o link de senha usa no
    máximo 30; os avisos de segurança usam as 40. Sem a reserva, quatro endereços de rede esgotariam o teto só com
-   pedidos de link e nenhum aviso sairia. A conta é feita no mesmo `UPDATE` que assume o envio.
+   pedidos de link e nenhum aviso sairia. A conta é feita no mesmo `UPDATE` que assume o envio. O aviso de telefone
+   (`RECOVERY_PHONE_NOTICE`) usa no máximo o que sobra depois da parte do link (40 − 30 = 10), nunca menos que 1 quando
+   o teto configurado não passa de 30 (decidido pela sessão, por delegação do dono, 22/12/2026).
 7. **O segredo vai no fragmento do link** (`<ALLOWED_ORIGIN>/users/reset-password#t=<segredo>`). O fragmento não chega
    ao servidor nem ao registro de acesso. **Abrir a página não gasta o link:** só o `POST` com a senha nova gasta.
    Antivírus de e-mail que pré-abre o link não o consome.
@@ -413,6 +415,10 @@ números não foram reaproveitados: a lista pula do 46 para o fim.
     número antigo, **então** 429 `PHONE_CHANGE_LIMIT_DAY` e nada é gravado nem enfileirado; passada a janela, a troca
     é aceita; duas simultâneas quando só cabe uma: uma passa (decidido pela sessão, por delegação do dono, 22/12/2026)
     — *Verificação:* `recoveryPhone.integration.test.ts`.
+
+39. **Dado** 10 avisos de telefone assumidos em 24 horas, **quando** chega o 11º, **então** fica `FAILED` com
+    `platform_quota_instance` e o alerta é chamado; os 30 links de senha ainda saem (decidido pela sessão, por
+    delegação do dono, 22/12/2026) — *Verificação:* `emailDelivery.integration.test.ts`.
 
 Os critérios 33 e 37 saíram com a fatia do funcionário, para `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 A numeração não foi refeita.

@@ -15,7 +15,10 @@ export interface NewEmailMessage {
   requestedBy: string;
 }
 
-/** Teto de `PLATFORM` numa janela móvel. `resetCap` é a parte que o link de senha pode usar. */
+/**
+ * Teto de `PLATFORM` numa janela móvel. `resetCap` é a parte que o link de senha pode usar; o aviso de telefone só usa
+ * `platformCap - resetCap`, nunca menos que 1.
+ */
 export interface PlatformQuota {
   since: Date;
   platformCap: number;
