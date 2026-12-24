@@ -361,6 +361,10 @@ reconstrói a tabela).
 29. **Prévia do X7** (item 15 `RETIDO_MESES` e trimestrais): mesma sugestão para IRRF e CSLL sofridos. Teste.
 30. **ISS da Fase C**: o relatório por competência mostra o retido do `FiscalDocument` (`tpRetISSQN`) **ao lado** do retido
     gravado no AR. A divergência vira aviso, sem alterar a soma do documento. Teste.
+    **Emenda (dono, 24/12/2026: "Pode mandar seguir como vc recomendou"):** com a emenda do item 25, a dedução nasce na emissão da
+    NFS-e, então a comparação é da nota com a dedução lançada para a própria nota (`dfe.iss_retido`), e também com o que o
+    recebimento da venda descontou. Faltou ou divergiu: aviso na nota e no relatório por competência, que ganha as colunas
+    `issRetidoLancadoCents` e `issRetidoComDiferenca`. Nada é corrigido sozinho e `vIssCents` continua sendo a soma das notas.
 31. **Baixa do retido a compensar** (F-RET-14): a provisão do X7 ganha o par D IRPJ/CSLL a recolher / C IRRF/CSLL retido a
     compensar pela parte abatida (molde X8, `TaxAssessmentService.ts:672-678`), com o excedente no ativo (F-TA-9 a). Teste
     de balanceamento e de idempotência.
