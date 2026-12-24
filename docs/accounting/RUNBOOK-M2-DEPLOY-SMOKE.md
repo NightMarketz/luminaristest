@@ -282,6 +282,36 @@ R5. **Redis fora → ERP segue no ar** (bloco R; item 22 do BRIEF). Use o mesmo 
    esperados: listar, com o horário, separados do resto. Fora dessa janela, erro de Redis conta como erro novo.
    EVIDÊNCIA: [saída do comando]
 
+### Bloco F: NFC-e nativa com o A1 da unidade (condicional à decisão do dono de ligar a emissão)
+
+F0. **O bloco se aplica?** Só com autorização escrita do dono para o ambiente em questão. Sem ela: pular F1 a F3, deixar as
+   variáveis fora do env e registrar "não se aplica". Sem `DFE_PARTNER_NFCE` (nem `DFE_PARTNER`) a porta sobe desabilitada.
+   EVIDÊNCIA: [link ou data da autorização, com o ambiente]
+
+F1. **Variáveis no env do processo do server.** O modelo é o bloco "NFC-e nativa" do `server/.env.example`. O
+   `docker-compose.yml` lista as variáveis uma a uma: as que não estiverem no `environment:` do serviço não chegam ao processo.
+
+   | Variável | Valor | Se faltar |
+   |---|---|---|
+   | `DFE_PARTNER_NFCE` | `sefaz` | porta desabilitada: "DFE_PARTNER não configurado" |
+   | `DFE_PARTNER_ENV_NFCE` | `homologacao` ou `producao` | porta desabilitada: "DFE_PARTNER_ENV ausente ou inválido" |
+   | `DFE_ASSINADOR_NFCE` | `a1` | porta desabilitada: "DFE_ASSINADOR não configurado para NFCE" |
+   | `DFE_CERT_KEYS`, `DFE_CERT_KEY_ACTIVE` | chaveiro próprio, gerado como no passo 4 | 503 `dfe_cert_key_missing` no envio do certificado e na emissão |
+   | `DFE_SEFAZ_CA_FILE` | caminho do PEM da cadeia ICP-Brasil | valem só as autoridades do Node; caminho ilegível recusa a emissão antes do envio |
+   | `DFE_A1_GUARDA_PARECER_REF` | referência do parecer jurídico | em `producao`, porta desabilitada: `dfe_a1_guarda_sem_parecer`; em `homologacao` não é exigida |
+
+   `DFE_PARTNER`, `DFE_PARTNER_ENV` e `DFE_ASSINADOR` (sem o sufixo) valem para todos os tipos de nota sem valor próprio.
+   A chave de `DFE_CERT_KEYS` vai para um backup **separado** do backup do `.db`: sem ela os certificados guardados não abrem.
+
+F2. **Conferir sem imprimir a chave**, no ambiente do processo do server:
+   `node -e "const e=process.env;console.log(e.DFE_PARTNER_NFCE,e.DFE_PARTNER_ENV_NFCE,e.DFE_ASSINADOR_NFCE,(e.DFE_CERT_KEYS||'').split(',').map(x=>{const[v,b]=x.split(':');return v+':'+Buffer.from(b||'','base64').length+'B'}).join(','),'active='+e.DFE_CERT_KEY_ACTIVE,'parecer='+(e.DFE_A1_GUARDA_PARECER_REF?'sim':'nao'),'ca='+(e.DFE_SEFAZ_CA_FILE?require('fs').existsSync(e.DFE_SEFAZ_CA_FILE):'nao'))"`
+   Resultado esperado em homologação: `sefaz homologacao a1 1:32B active=1 parecer=nao ca=true`.
+   EVIDÊNCIA: [saída da conferência (NUNCA a chave) + onde fica o backup da chave (local, não o conteúdo)]
+
+F3. **Certificado de cada unidade.** Enviado pelo dono do negócio na tela de certificado da própria unidade, nunca por arquivo no
+   servidor. A prévia da nota nomeia o que falta: certificado ausente ou vencido, CNPJ diferente ou sem "autenticação de cliente".
+   EVIDÊNCIA: [prévia com 0 faltantes, por unidade]
+
 ## Desfecho (marcar UM)
 [ ] PASSOU — todos os passos com evidência conferindo com o esperado
 [ ] FALHOU — passo __ divergiu; evidência da divergência colada acima;
@@ -292,6 +322,7 @@ R5. **Redis fora → ERP segue no ar** (bloco R; item 22 do BRIEF). Use o mesmo 
 - Achados no caminho (fora do escopo deste runbook): [lista ou "nenhum"]
 - Atualização do artefato de rastreio: [§5.1 Bloco A item 5 do master map + data]
 - Bloco R: [ ] não se aplica (R0 = `0`)  [ ] aplicou. Desfecho de cada passo marcado acima.
+- Bloco F: [ ] não se aplica (F0)  [ ] aplicou. Desfecho de cada passo marcado acima.
 - Assinatura do executor: ____________
 
 ## Pendências do bloco R (código do PR-4 do TEAMMATES; nada aqui foi aplicado)

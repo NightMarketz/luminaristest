@@ -18,6 +18,7 @@ import { dfePollScheduler } from './jobs/DfePollScheduler';
 import { collectionChargePollScheduler } from './jobs/CollectionChargePollScheduler';
 import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
+import { complianceCycleScheduler } from './jobs/ComplianceCycleScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
 
 const PORT = process.env.PORT || 3001;
@@ -64,6 +65,7 @@ async function bootstrap(): Promise<void> {
     collectionChargePollScheduler.start(); // BE-INCR-PAYMENT-PROVIDER PR-2 (P2-9)
     mpReleaseReportScheduler.start(); // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-5)
     legalParamsRecalcScheduler.start(); // BE-INCR-LEGAL-PARAMS PR-4 (item 10): varredura dos jobs PENDING
+    complianceCycleScheduler.start(); // BE-INCR-CICLO-FISCAL PR-1 (item 10): só com COMPLIANCE_CYCLE_ENABLED=true
     ptaxRateScheduler.start(); // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 23): PTAX de fechamento do BCB
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
@@ -132,6 +134,7 @@ function gracefulShutdown() {
   collectionChargePollScheduler.stop();
   mpReleaseReportScheduler.stop();
   legalParamsRecalcScheduler.stop();
+  complianceCycleScheduler.stop();
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
   documentMaintenanceScheduler.stop();

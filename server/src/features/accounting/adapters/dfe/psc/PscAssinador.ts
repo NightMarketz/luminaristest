@@ -32,10 +32,18 @@ export function pscUrl(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 }
 
-export class PscAssinador implements AssinadorRemotoPort {
+export class PscAssinador {
   public readonly name = 'psc';
 
   constructor(private readonly timeoutMs: number = PSC_TIMEOUT_MS_PADRAO) {}
+
+  /** EN-4 — a porta de UMA credencial: o token fica neste fechamento e não entra no `DfeCallContext`. */
+  paraCredencial(cred: CredencialPscResolvida): AssinadorRemotoPort {
+    return {
+      name: this.name,
+      assinarHash: (digestB64, algoritmo, tipo, publica) => this.assinarHash(digestB64, algoritmo, tipo, { ...cred, ...publica }),
+    };
+  }
 
   async assinarHash(digestB64: string, algoritmo: AlgoritmoHash, tipo: TipoDfeAssinado, cred: CredencialPscResolvida): Promise<AssinaturaResultado> {
     if (!cred.escopo.includes(tipo)) {

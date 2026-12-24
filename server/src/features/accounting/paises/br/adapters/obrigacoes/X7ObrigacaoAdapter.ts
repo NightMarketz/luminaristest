@@ -9,7 +9,7 @@ const TRIBUTO = { DARF_IRPJ: 'IRPJ', DARF_CSLL: 'CSLL' } as const;
 
 /** CICLO-FISCAL PR-1 (itens 8 e 9) — IRPJ e CSLL: a prévia do X7, com o tributo da ocorrência. */
 export class X7ObrigacaoAdapter implements ObligationHandlerPort {
-  readonly family = 'X7';
+  readonly family = 'IRPJ_CSLL';
   readonly obligations = Object.keys(TRIBUTO);
   readonly toPrerequisite = preRequisitoDoErro;
 

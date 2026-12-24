@@ -586,6 +586,8 @@
   "interviewModulesIncluded": "(incluído)",
   "choiceCreateShort": "Criar agora",
   "choiceCustomizeAnyway": "Customizar mesmo assim",
+  "summaryConfirmYes": "Sim, está certo",
+  "summaryConfirmCorrect": "Não, corrigir",
 
   "record_details": "Detalhes do Registro",
   "generic_table": "Tabela Genérica",

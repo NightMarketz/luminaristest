@@ -13,6 +13,7 @@ import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { dynamicTableSchemaValidator } from '../../../../lib/factory';
 import { Role } from '@/features/users/models/User.model';
 import { ForbiddenError, ValidationError } from '@/lib/errors';
 import type { UserContext } from '@/lib/authUtils';
@@ -39,7 +40,7 @@ function ctxFor(userId: string): UserContext {
   };
 }
 
-const service = new DynamicTableService(new DynamicTableRepository(), new DynamicTablePolicy());
+const service = new DynamicTableService(new DynamicTableRepository(), new DynamicTablePolicy(), dynamicTableSchemaValidator);
 let tableId: string;
 let targetId: string;
 

@@ -286,6 +286,18 @@
     },
     {
       "id": "ALT-022",
+      "source": "compliance_cycle",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/ComplianceCycleScheduler.ts"],
+      "trigger": "A passada inteira do calendário de obrigações falhou: nenhuma empresa foi atualizada nesta rodada. Falha de uma empresa só aparece em job.completed, no campo failures.",
+      "expectedAction": "Inspecionar logs job.failed de compliance_cycle e a saúde do SQLite. A passada seguinte recomeça do estado gravado; até lá, prévias e avisos ficam como na última rodada.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-029",
       "source": "platform_mail",
       "event": "job_failed",
       "catalogLogEvent": "job.failed",

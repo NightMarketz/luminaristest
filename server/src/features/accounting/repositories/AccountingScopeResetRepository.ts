@@ -1,5 +1,5 @@
 import prisma from '../../../lib/prisma';
-import type { Prisma } from 'generated/prisma';
+import { Prisma } from 'generated/prisma';
 import {
   ACCOUNTING_RESET_BLOCKING,
   ACCOUNTING_RESET_SETUP,
@@ -21,9 +21,11 @@ interface UserScopedDelegate {
  * Critério por linha das tabelas divididas (`ACCOUNTING_RESET_SPLIT`): o que casa aqui BLOQUEIA; o complemento é SETUP.
  * `AccountingPolicyVersion`: contador envolvido = proposta (`proposedById`, o `propose` exige contador ativo) ou decisão
  * (`assignmentId`). O PUT direto sem contador grava os dois nulos (`applyDirectInTx`).
+ * `TaxObligationOccurrence`: alguém mexeu = marcou, digitou entrada, ou há apuração ou registro que a cumpre (`sourceId`).
  */
 const SPLIT_BLOCKING_WHERE: Record<SplitTable, Record<string, unknown>> = {
   AccountingPolicyVersion: { OR: [{ proposedById: { not: null } }, { assignmentId: { not: null } }] },
+  TaxObligationOccurrence: { OR: [{ markedById: { not: null } }, { sourceId: { not: null } }, { informedInput: { not: Prisma.AnyNull } }] },
 };
 
 /** `JournalEntry` → `tx.journalEntry` (o teste-guarda confere que todo nome classificado tem delegate). */
@@ -78,7 +80,7 @@ export class AccountingScopeResetRepository implements IAccountingScopeResetRepo
   }
 
   /**
-   * Nas divididas, só chega aqui depois do gate (nenhuma linha "com contador"), então o `userId` sozinho já alcança só a
+   * Nas divididas, só chega aqui depois do gate (nenhuma linha que bloqueia), então o `userId` sozinho já alcança só a
    * parte SETUP. FK Restrict para `User`/`AccountantAssignment` não pesa: apagamos as versões, não o pai.
    */
   public async deleteSetup(userId: string, tx: Prisma.TransactionClient): Promise<void> {
