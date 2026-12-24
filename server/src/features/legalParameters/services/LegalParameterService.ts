@@ -1,6 +1,6 @@
 import type { LegalParameter } from 'generated/prisma';
 import { ConflictError, ForbiddenError, LinhaLegalComDependenteError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { ILegalParameterRepository } from '../repositories/ILegalParameterRepository';

@@ -61,7 +61,7 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IReferentialMappingRepository } from '../repositories/IReferentialMappingRepository';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
-import type { IAuditRepository } from '../repositories/IAuditRepository';
+import type { AuditTrailReader } from '../../platform/public/audit';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
@@ -115,7 +115,7 @@ export class AccountingReviewService {
     private readonly mappingRepo: IReferentialMappingRepository,
     private readonly counterpartyRepo: ICounterpartyRepository,
     private readonly journalEntryRepo: IJournalEntryRepository,
-    private readonly auditRepo: IAuditRepository,
+    private readonly auditRepo: AuditTrailReader,
     private readonly postingService: PostingService,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
