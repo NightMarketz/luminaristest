@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAuth } from '../../lib/context/AuthContext';
@@ -10,6 +10,8 @@ import { resolveErrorMessage } from '../../lib/utils/error-handler';
 import { notify } from '../../lib/notifications/notify';
 import { AuthService } from '../../lib/services/auth.service';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
+import { LoginSecondFactorStep } from '../../features/users/security/LoginSecondFactorStep';
+import type { LoginSecondFactorResponseInput } from '../../types/contracts/users/SecondFactorDto.gen';
 import { FiMail, FiLock, FiAlertCircle, FiCheckCircle } from 'react-icons/fi';
 
 export const getServerSideProps: GetServerSideProps = async ({ locale }) => ({
@@ -27,6 +29,14 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const [loading, setLoading] = useState(false);
   const [showCreatedMessage, setShowCreatedMessage] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [secondStep, setSecondStep] = useState(false);
+  // Ao voltar do passo do código o botão que tinha o foco some: a senha o recebe.
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const cameBack = useRef(false);
+  useEffect(() => {
+    if (!secondStep && cameBack.current) passwordRef.current?.focus();
+    cameBack.current = secondStep;
+  }, [secondStep]);
 
   // `?created=true` mostra o aviso uma vez (ajuste no render) e o efeito tira o parâmetro da URL sem mexer em `router.query`.
   const createdParam = router.query.created === 'true';
@@ -50,6 +60,31 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
     setError(null);
   };
 
+  // A sessão já está no cookie `httpOnly` que o servidor gravou na resposta que trouxe o usuário.
+  const enter = (user: LoginSecondFactorResponseInput['user']) => {
+    login({
+      ...user,
+      role: user.role as Parameters<typeof login>[0]['role'], // atalho: o contrato gerado diz `string`
+      name: user.name ?? '',
+      locale: user.locale ?? 'en',
+      currency: user.currency ?? 'BRL',
+    });
+    router.push('/');
+  };
+
+  const finishSecondStep = ({ user, secondFactorOffByRecovery }: LoginSecondFactorResponseInput) => {
+    if (!secondFactorOffByRecovery) return enter(user);
+    // Carga completa, sem `login()`: com a sessão no contexto, o `withAuth` desta página mandaria para `/`.
+    const prefix = router.locale && router.locale !== router.defaultLocale ? `/${router.locale}` : '';
+    window.location.assign(`${prefix}/users/profile?secondFactor=recovery`);
+  };
+
+  const backToPassword = (message: string | null) => {
+    setSecondStep(false);
+    setFormData(prevState => ({ ...prevState, password: '' }));
+    setError(message);
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -59,14 +94,11 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
     try {
       const result = await AuthService.login({ ...formData, rememberMe });
 
-      // A sessão já está no cookie `httpOnly` que o servidor gravou nesta resposta.
-      login({
-        ...result.data.user,
-        name: result.data.user.name ?? '',
-        locale: result.data.user.locale ?? 'en',
-        currency: result.data.user.currency ?? 'BRL',
-      });
-      router.push('/');
+      if ('secondFactorRequired' in result.data) {
+        setSecondStep(true);
+        return;
+      }
+      enter(result.data.user as LoginSecondFactorResponseInput['user']); // atalho: `IUser.role` é a mesma string
 
     } catch (err) {
       setError(resolveErrorMessage(err, t));
@@ -77,8 +109,8 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
 
   return (
     <AuthSplitLayout 
-      title={t('signInToYourAccount')} 
-      subtitle={t('welcomeMessage', { appName: 'Luminaris' })}
+      title={secondStep ? t('secondFactor.stepTitle') : t('signInToYourAccount')}
+      subtitle={secondStep ? t('secondFactor.stepSubtitle') : t('welcomeMessage', { appName: 'Luminaris' })}
     >
       {showCreatedMessage && (
         <div className="mb-6 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400 flex items-start gap-3 animate-in fade-in zoom-in duration-300">
@@ -91,12 +123,19 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
       )}
 
       {error && (
-        <div className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
+        <div role="alert" className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
           <FiAlertCircle className="mt-1 flex-shrink-0" size={18} />
           <p className="text-sm font-medium">{error}</p>
         </div>
       )}
 
+      {secondStep ? (
+        <LoginSecondFactorStep
+          onSuccess={finishSecondStep}
+          onBack={() => backToPassword(null)}
+          onExpired={() => backToPassword(t('secondFactor.challengeExpired'))}
+        />
+      ) : (
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="space-y-4">
           <div className="group">
@@ -140,6 +179,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
                 <FiLock size={20} />
               </div>
               <input
+                ref={passwordRef}
                 id="password"
                 name="password"
                 type="password"
@@ -196,6 +236,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
           </p>
         </div>
       </form>
+      )}
     </AuthSplitLayout>
   );
 }

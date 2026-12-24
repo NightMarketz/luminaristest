@@ -65,6 +65,9 @@ export const LoginSecondFactorResponseSchema = z
   .object({ user: sessionUser, secondFactorOffByRecovery: z.literal(true).optional() })
   .strict();
 
+/** `GET /api/users/:id` (item 31): o campo só vem para quem pode liberar o fator de um funcionário. */
+export const UserDetailResponseSchema = sessionUser.extend({ secondFactorResetAllowed: z.boolean().optional() });
+
 // Respostas: o segredo e a frase só existem nas duas que os criam.
 export const SecondFactorSetupResponseSchema = z
   .object({ secret: z.string(), otpauthUri: z.string(), ...phraseOnce })

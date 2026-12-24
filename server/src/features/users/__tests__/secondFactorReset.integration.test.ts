@@ -6,6 +6,8 @@ import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/helpers';
 import prisma from '@/lib/prisma';
+import { getFactory } from '@/lib/factory';
+import type { UserContext } from '@/types/UserContext';
 import * as totp from '@/lib/totp';
 import { SecondFactorSetupResponseSchema } from '@/features/users/dtos/SecondFactorDto';
 import { Role } from '@/features/users/public/user.types';
@@ -142,5 +144,43 @@ describe('liberação do funcionário pela Luminaris (item 25, critério 9)', ()
     expect((await post(admin.jar, `${BASE}/disable`, { currentPassword: 'x' })).status).toBe(400);
     expect((await post(admin.jar, resetPath(member.id), { currentPassword: PASSWORD })).status).toBe(429);
     expect(await on(member.id)).toBe(1);
+  });
+});
+
+describe('GET /api/users/:id diz ao ADMIN se o alvo é funcionário ativo (item 31)', () => {
+  const view = (jar: string, id: string) => request(app).get(`/api/users/${id}`).set('Cookie', jar);
+
+  it('ADMIN: true no funcionário ativo; false no dono, em outro ADMIN, em si mesmo e no vínculo desligado', async () => {
+    const boss = await account();
+    const member = await account(Role.USER, boss.id);
+    const admin = await account(Role.ADMIN);
+    const other = await account(Role.ADMIN);
+    expect((await view(admin.jar, member.id)).body.data.secondFactorResetAllowed).toBe(true);
+    for (const target of [boss, other, admin]) {
+      expect((await view(admin.jar, target.id)).body.data.secondFactorResetAllowed).toBe(false);
+    }
+    await prisma.tenantMembership.updateMany({ where: { memberUserId: member.id }, data: { status: 'REVOKED' } });
+    expect((await view(admin.jar, member.id)).body.data.secondFactorResetAllowed).toBe(false);
+  });
+
+  it('a regra não responde a quem não libera: nem USER, nem quem age como funcionário', async () => {
+    const boss = await account();
+    const member = await account(Role.USER, boss.id);
+    const service = getFactory().getSecondFactorService();
+    const actor = { userId: boss.id, tenantUserId: boss.id, username: 'x', role: Role.USER } as UserContext; // atalho: a regra só lê estes
+    for (const who of [actor, { ...actor, role: Role.ADMIN, actorKind: 'MEMBER' as const }, null]) {
+      expect(await service.resetAllowedFor(who, member.id, Role.USER)).toBeUndefined();
+    }
+  });
+
+  it('quem não é ADMIN não recebe o campo, nem como false', async () => {
+    const boss = await account();
+    const member = await account(Role.USER, boss.id);
+    for (const id of [boss.id, member.id]) {
+      const res = await view(boss.jar, id);
+      expect(JSON.stringify(res.body)).not.toContain('secondFactorResetAllowed');
+    }
+    const own = await request(app).get('/api/users/me').set('Cookie', boss.jar);
+    expect(JSON.stringify(own.body)).not.toContain('secondFactorResetAllowed');
   });
 });
