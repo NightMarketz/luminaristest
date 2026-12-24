@@ -94,6 +94,7 @@ import { AccountantAssignmentRepository } from '../features/accounting/repositor
 import { AccountingPolicyVersionRepository } from '../features/accounting/repositories/AccountingPolicyVersionRepository';
 import { InventoryRepository } from '../features/accounting/repositories/InventoryRepository';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
+import { StockAdjustmentRepository } from '../features/accounting/repositories/StockAdjustmentRepository';
 import { BankSettlementRepository } from '../features/accounting/repositories/BankSettlementRepository';
 import { FiscalProfileRepository } from '../features/accounting/repositories/FiscalProfileRepository';
 import { ServiceFiscalProfileRepository } from '../features/accounting/repositories/ServiceFiscalProfileRepository';
@@ -232,6 +233,8 @@ import { IbsCbsPacoteRepository } from '../features/accounting/repositories/IbsC
 import { AccountingDeliveryService } from '../features/accounting/services/AccountingDeliveryService';
 import { AccountingReviewService } from '../features/accounting/services/AccountingReviewService';
 import { InventoryService } from '../features/accounting/services/InventoryService';
+import { StockAdjustmentService } from '../features/accounting/services/StockAdjustmentService';
+import { StockOriginReader } from '../features/accounting/services/StockOriginReader';
 import { NfeImportService } from '../features/accounting/services/NfeImportService';
 import { NfeSaleReconciliationService } from '../features/accounting/services/NfeSaleReconciliationService';
 import { NfePreviewService } from '../features/accounting/services/NfePreviewService';
@@ -473,6 +476,7 @@ import type { IDimensionRepository } from '../features/accounting/repositories/I
 import type { ICounterpartyRepository } from '../features/accounting/repositories/ICounterpartyRepository';
 import type { IInventoryRepository } from '../features/accounting/repositories/IInventoryRepository';
 import type { IReconcilePendingRepository } from '../features/accounting/repositories/IReconcilePendingRepository';
+import type { IStockAdjustmentRepository } from '../features/accounting/repositories/IStockAdjustmentRepository';
 import type { IBankSettlementRepository } from '../features/accounting/repositories/IBankSettlementRepository';
 import type { IFiscalProfileRepository } from '../features/accounting/repositories/IFiscalProfileRepository';
 import type { IServiceFiscalProfileRepository } from '../features/accounting/repositories/IServiceFiscalProfileRepository';
@@ -995,6 +999,7 @@ export class ApplicationFactory {
     counterparty: ICounterpartyRepository;
     inventory: IInventoryRepository;
     reconcilePending: IReconcilePendingRepository;
+    stockAdjustment: IStockAdjustmentRepository;
     bankSettlement: IBankSettlementRepository;
     fiscalProfile: IFiscalProfileRepository;
     serviceFiscalProfile: IServiceFiscalProfileRepository;
@@ -1123,6 +1128,7 @@ export class ApplicationFactory {
     tieOutDiagnostic: TieOutDiagnosticService;
     counterparty: CounterpartyService;
     inventory: InventoryService;
+    stockAdjustment: StockAdjustmentService;
     nfeImport: NfeImportService;
     nfeSaleReconciliation: NfeSaleReconciliationService;
     reconcilePending: ReconcilePendingService;
@@ -1298,6 +1304,7 @@ export class ApplicationFactory {
       counterparty: new CounterpartyRepository(),
       inventory: new InventoryRepository(),
       reconcilePending: new ReconcilePendingRepository(),
+      stockAdjustment: new StockAdjustmentRepository(),
       bankSettlement: new BankSettlementRepository(),
       fiscalProfile: new FiscalProfileRepository(),
       serviceFiscalProfile: new ServiceFiscalProfileRepository(),
@@ -1657,6 +1664,14 @@ export class ApplicationFactory {
     const stockRowPort: StockRowPort = this.repositories.dynamicTable;
     const stockRowWriterPort: StockRowWriterPort = dynamicTableService;
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
+    const stockAdjustmentService = new StockAdjustmentService(
+      this.repositories.stockAdjustment,
+      this.repositories.inventory,
+      inventoryService,
+      new StockOriginReader(this.repositories.dynamicTable),
+      postingService,
+      this.policies.accounting,
+    );
     const depreciationRateService = new DepreciationRateService(
       this.repositories.depreciationRate,
       legalParameterService,
@@ -2409,6 +2424,7 @@ export class ApplicationFactory {
         this.policies.accounting,
       ),
       inventory: inventoryService,
+      stockAdjustment: stockAdjustmentService,
       // BE-INCR-NFE — fiscal ingestion. INTEGRATION services (Contract §2.1 / T10): they live outside
       // the DynamicTable engine, own no table, and never postEntry. Compra reuses the SAME
       // PayableService instance (all money through createPayable); venda reads the ledger and attaches
@@ -3061,6 +3077,7 @@ export class ApplicationFactory {
   public getAccountingScopeResolver = (): IAccountingScopeResolver => this.services.accountingScopeResolver;
   public getAccountingPolicyVersionService = (): AccountingPolicyVersionService => this.services.accountingPolicyVersion;
   public getInventoryService = (): InventoryService => this.services.inventory;
+  public getStockAdjustmentService = (): StockAdjustmentService => this.services.stockAdjustment;
   public getNfeImportService = (): NfeImportService => this.services.nfeImport;
   public getNfeSaleReconciliationService = (): NfeSaleReconciliationService =>
     this.services.nfeSaleReconciliation;
