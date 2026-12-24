@@ -28,7 +28,7 @@ import { isSupportedTimeZone } from '../features/scheduling/models/timeZone';
 import { localDay } from '../features/scheduling/models/availability';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import type { IDynamicTableWriteEffects } from '../features/integration/services/IDynamicTableWriteEffects';
-import { getFactory } from '../lib/factory';
+import { dynamicTableSchemaValidator, getFactory } from '../lib/factory';
 
 export function ownerContext(user: { id: string; username: string; email: string; createdAt: Date; updatedAt: Date }): UserContext {
   return {
@@ -73,7 +73,7 @@ export async function runSchedulingRollout(now: Date = new Date(), effects?: IDy
   const deferredEffects: IDynamicTableWriteEffects = { afterDataWrite: (owner) => writeEffects.afterDataWrite(owner), afterStructureWrite: async () => undefined };
   const repo = new DynamicTableRepository();
   const policy = new DynamicTablePolicy();
-  const tables = new DynamicTableService(repo, policy);
+  const tables = new DynamicTableService(repo, policy, dynamicTableSchemaValidator);
   const rollout = new SchedulingRolloutService(new PresetSyncService(tables, repo, policy), repo, deferredEffects, tables, {
     findAllDataByTableId: (id) => repo.findAllDataByTableId(id),
     updateTableData: (user, id, dto, options) => tables.updateTableData(user, id, dto as never, options),

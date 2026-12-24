@@ -9,6 +9,7 @@ import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { dynamicTableSchemaValidator } from '../../../lib/factory';
 import { PresetSyncService } from '@/features/dynamicTables/services/PresetSyncService';
 import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import type { ITableSchema } from '@/features/dynamicTables/models/DynamicTable.model';
@@ -17,7 +18,7 @@ import { Role } from '@/features/users/models/User.model';
 import type { UserContext } from '@/lib/authUtils';
 
 const repo = new DynamicTableRepository();
-const service = new DynamicTableService(repo, new DynamicTablePolicy());
+const service = new DynamicTableService(repo, new DynamicTablePolicy(), dynamicTableSchemaValidator);
 
 function ctxOf(id: string, role: Role = Role.USER): UserContext {
   return { id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role, userRole: role, createdAt: new Date(), updatedAt: new Date() };
