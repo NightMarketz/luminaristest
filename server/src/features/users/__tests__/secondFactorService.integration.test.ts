@@ -104,7 +104,7 @@ describe('ligar (itens 7 e 8, critério 1)', () => {
     expect(setup.recoveryPhrase).toHaveLength(12);
     expect(setup.otpauthUri).toContain(setup.secret);
     expect(await service().status(actor)).toEqual({
-      enabled: false, enabledAt: null, recoveryPhraseCreatedAt: null, setupPending: true, phoneLast4: '7777',
+      enabled: false, enabledAt: null, recoveryPhraseCreatedAt: null, setupPending: true, phoneLast4: '7777', resetRequest: null,
     });
 
     const pending = await row(actor);
