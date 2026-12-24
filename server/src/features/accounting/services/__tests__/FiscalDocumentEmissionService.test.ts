@@ -894,6 +894,12 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     expect((await infDaPrevia({ ...simples, issAliquotaBp: 200 })).valores.trib.tribMun.pAliq).toBeUndefined();
   });
 
+  it.each([[true, 2], [false, 1]])('reenvio: a remontagem segue o perfil atual (retenção ligada: %s ⇒ tpRetISSQN %s)', async (issRetidoTomadorPj, esperado) => {
+    const r = await daVenda({ issRetidoTomadorPj }).service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
+    expect(r.payload.infDPS.valores.trib.tribMun.tpRetISSQN).toBe(esperado);
+    expect(r.payload.infDPS.toma?.end).toEqual(issRetidoTomadorPj ? END : undefined);
+  });
+
   it('saldo de pacote vencido: a segunda montagem segue a mesma regra', async () => {
     const { service, repo } = doSaldo();
     expect(await service.emitPackageExpiry(SCOPE, KEY)).toBe('emitted');

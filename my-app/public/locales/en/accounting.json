@@ -2788,7 +2788,7 @@
         "brasil": "Select Brasil.",
         "cIntContrib": "If the portal requires it, use the sale identifier.",
         "emitir": "Check the summary and click \"Emitir NFS-e\". Then \"Baixar XML\" (and the DANFSe) and upload the file below.",
-        "endereco": "If the portal asks, type the address from the customer record — the Luminaris DPS does not carry it.",
+        "endereco": "If the portal asks (it requires it when ISS is withheld), type the address from the customer record.",
         "fedNormal": "Do not provide PIS/COFINS.",
         "fedSimples": "Already filled by Simples — do not change.",
         "informarDps": "Do not check — the portal numbers the DPS.",

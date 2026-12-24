@@ -1339,6 +1339,8 @@ export class FiscalDocumentLifecycleService {
             currentAttemptNo: nextAttemptNo,
             errorsJson: null,
             ...(numero !== undefined ? { numero } : {}),
+            // F-DFE-14 (a): perfil ou cliente podem ter mudado; o relatório de ISS lê a retenção do documento.
+            ...('infDPS' in payload ? { tpRetISSQN: payload.infDPS.valores.trib.tribMun.tpRetISSQN } : {}),
             ...(doc.contingenciaSuplJson ? { contingenciaSuplJson: null } : {}), // X10a PR-9: a chave nova invalida o QR off-line
             whenStatusIn: [doc.status as FiscalDocumentStatus], // o callback e a rota podem disputar a mesma pendente
           },

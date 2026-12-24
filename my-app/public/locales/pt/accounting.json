@@ -2788,7 +2788,7 @@
         "brasil": "Marque Brasil.",
         "cIntContrib": "Se o portal exigir, use o identificador da venda.",
         "emitir": "Confira o resumo e clique em \"Emitir NFS-e\". Depois, \"Baixar XML\" (e o DANFSe) e envie o arquivo aqui embaixo.",
-        "endereco": "Se o portal pedir, digite o endereço a partir do cadastro do cliente — a DPS do Luminaris não o leva.",
+        "endereco": "Se o portal pedir (com ISS retido ele exige), digite o endereço a partir do cadastro do cliente.",
         "fedNormal": "Não informe PIS/COFINS.",
         "fedSimples": "Já preenchida pelo Simples — não altere.",
         "informarDps": "Não marque — o portal numera a DPS.",
