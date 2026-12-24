@@ -32,7 +32,7 @@ registros: ["server/src/lib/factory.ts", "server/.dependency-cruiser.cjs", "serv
 | F5 | Fiscal BR com nome de instância e o escopo `LEGADO_BR` | 28/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F5-brief.md) de 23/12, com `executa` de 23/12; 13 PRs; forks F-PBF5-1 e 2 ratificados |
 | F6 | Models mistos (27), em 6 ondas | 31/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F6-brief.md) de 23/12, com `executa` de 23/12; método, 6 ondas e a onda 1 completa (3 PRs); as ondas 2 a 6 pedem BRIEF próprio; forks F-PBF6-1 a 4 ratificados |
 | F7 | DP existente | 30/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F7-brief.md) de 23/12, com `executa` de 23/12; 5 PRs, depois do motor da folha; forks F-PBF7-1 a 3 ratificados |
-| F8 | Libs fiscais puras de `lib/` | 31/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F8-brief.md) de 23/12, com `executa` de 23/12; 5 PRs; forks F-PBF8-1 e 2 ratificados |
+| F8 | Libs fiscais puras de `lib/` | 31/12/2026 | BRIEF em PR próprio (`docs/accounting/BE-INCR-PAIS-NA-BORDA-F8-brief.md`), separado do #1828 pelo dono em 24/12 ('Sim, divide'); `executa` de 23/12, que só vale para código com esse BRIEF na `main`; 5 PRs; forks F-PBF8-1 e 2 ratificados |
 | — | Fim da convivência (`LEGADO_BR` vazio) | 31/12/2026 | — |
 
 ## Calendário até 31/12/2026 (dono, 23/12: *"quero tudo para antes do fim do ano"*)
