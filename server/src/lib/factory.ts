@@ -49,6 +49,7 @@ import { ReconciliationRepository } from '../features/accounting/repositories/Re
 import { DataExchangeRepository } from '../features/accounting/repositories/DataExchangeRepository';
 import { CadastroImportPolicy } from '../features/integration/policies/CadastroImportPolicy';
 import { CadastroImportReadService } from '../features/integration/services/CadastroImportReadService';
+import { CadastroImportUploadService } from '../features/integration/services/CadastroImportUploadService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
 import { ReferentialMappingRepository } from '../features/accounting/repositories/ReferentialMappingRepository';
 import { ReferentialAccountRepository } from '../features/accounting/repositories/ReferentialAccountRepository';
@@ -1137,6 +1138,7 @@ export class ApplicationFactory {
     dataExchangeExport: DataExchangeExportService;
     dataExchangeImport: DataExchangeImportService;
     cadastroImportRead: CadastroImportReadService;
+    cadastroImportUpload: CadastroImportUploadService;
     receipt: ReceiptService;
     danfe: DanfeService; // NFE-DANFE-IBSCBS PR-3 (item 20)
     sped: SpedGenerationService;
@@ -2421,6 +2423,13 @@ export class ApplicationFactory {
         dynamicTableReader,
         new CadastroImportPolicy(this.policies.dynamicTable),
       ),
+      cadastroImportUpload: new CadastroImportUploadService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+      ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
         this.policies.accounting,
@@ -3111,6 +3120,7 @@ export class ApplicationFactory {
   public getDataExchangeExportService = (): DataExchangeExportService => this.services.dataExchangeExport;
   public getDataExchangeImportService = (): DataExchangeImportService => this.services.dataExchangeImport;
   public getCadastroImportReadService = (): CadastroImportReadService => this.services.cadastroImportRead;
+  public getCadastroImportUploadService = (): CadastroImportUploadService => this.services.cadastroImportUpload;
   public getReceiptService = (): ReceiptService => this.services.receipt;
   public getDanfeService = (): DanfeService => this.services.danfe;
   public getSpedGenerationService = (): SpedGenerationService => this.services.sped;

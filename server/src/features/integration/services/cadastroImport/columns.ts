@@ -111,3 +111,9 @@ export function mapHeaders(kind: CadastroImportKind, headers: string[]): HeaderM
   }
   return { columns, ignored };
 }
+
+/** A linha é a de exemplo do modelo, sem mudança: cada coluna com o valor do modelo, e as sem exemplo vazias. */
+export function isExampleRow(kind: CadastroImportKind, headers: HeaderMap, cells: readonly string[]): boolean {
+  const texts = new Map(headers.columns.map(({ column, index }) => [column.name, cells[index]]));
+  return CADASTRO_COLUMNS[kind].every((column) => (texts.get(column.name) ?? '') === column.example);
+}
