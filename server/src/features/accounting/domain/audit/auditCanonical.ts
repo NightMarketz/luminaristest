@@ -518,6 +518,7 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'second_factor.enabled': ['userId'],
   'second_factor.disabled': ['userId'],
   'second_factor.recovery_phrase_changed': ['userId'],
+  'second_factor.recovery_phrase_used': ['userId'],
 };
 
 /**

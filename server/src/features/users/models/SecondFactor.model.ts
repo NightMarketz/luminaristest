@@ -24,6 +24,7 @@ export const PENDING_TTL_MS = 900 * 1000;
 export const SECOND_FACTOR_ENABLED = 'second_factor.enabled';
 export const SECOND_FACTOR_DISABLED = 'second_factor.disabled';
 export const SECOND_FACTOR_PHRASE_CHANGED = 'second_factor.recovery_phrase_changed';
+export const SECOND_FACTOR_PHRASE_USED = 'second_factor.recovery_phrase_used';
 
 /** Bloqueio por excesso de conferências: 400 com sessão (escolha 14); a rota leva `retryAfterSeconds` ao corpo. */
 export class SecondFactorLockedError extends AppError {

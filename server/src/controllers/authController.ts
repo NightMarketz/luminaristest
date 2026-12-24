@@ -68,7 +68,7 @@ export const login = async (req: Request, res: Response) => {
 
 /**
  * POST /api/auth/login/second-factor — passo 2. A conta vem só do cookie de desafio.
- * Response contract: { success, data: { user } } e o cookie de sessão; o desafio é apagado.
+ * Response contract: { success, data: { user, secondFactorOffByRecovery? } } e o cookie de sessão; o desafio é apagado.
  */
 export const loginSecondFactor = async (req: Request, res: Response) => {
   try {
@@ -76,14 +76,18 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
     if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
 
     const challenge = readChallengeToken(readChallengeCookie(req));
-    const { user, tokenVersion, rememberMe } = await getFactory()
-      .getSecondFactorService()
-      .loginWithCode(challenge, parsed.data.code);
+    const service = getFactory().getSecondFactorService();
+    const { code, recoveryPhrase } = parsed.data; // o `refine` garante um dos dois
+    const { user, tokenVersion, rememberMe } =
+      code !== undefined
+        ? await service.loginWithCode(challenge, code)
+        : await service.loginWithPhrase(challenge, recoveryPhrase as string);
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
     clearChallengeCookie(res);
-    return res.json({ success: true, data: { user } });
+    const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
+    return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);
   }
