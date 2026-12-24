@@ -2229,7 +2229,7 @@ export class ApplicationFactory {
         () => getDocumentQueue()
       ),
       documentSearch: documentSearchService,
-      user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
+      user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector, this.documentFiles),
       recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.

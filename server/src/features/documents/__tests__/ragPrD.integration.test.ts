@@ -74,6 +74,7 @@ import { makeApp, pushTestSchema, authHeader, resetDb, disconnectDb, seedUser } 
 import { InMemoryTurnQueue } from '@/features/teammates/adapters/InMemoryTurnQueue';
 import { setTurnQueue } from '@/features/teammates/adapters/turnQueueRegistry';
 import { DocumentProcessingWorker } from '@/jobs/DocumentProcessingWorker';
+import { Role } from '@/features/users/models/User.model';
 import { InMemoryDocumentQueue } from '../adapters/InMemoryDocumentQueue';
 import { setDocumentQueue } from '../adapters/documentQueueRegistry';
 import { DocumentJobSchema } from '../ports/DocumentQueue';
@@ -230,6 +231,32 @@ describe('upload pela fila (itens 23 e 24)', () => {
     await done();
     expect(extractions).toBe(0);
     expect(alert).not.toHaveBeenCalled();
+  });
+});
+
+describe('o arquivo não sobra em disco', () => {
+  it('conta excluída com o job pendente → o arquivo sai na hora e o job não faz nada', async () => {
+    newQueue(false);
+    await upload(dono, 'alvo um', 'um.pdf');
+    await upload(dono, 'alvo dois', 'dois.pdf');
+    const kept = await upload(outro, 'alvo do outro', 'outro.pdf');
+    const admin = await seedUser({ username: 'rag-d-admin', role: Role.ADMIN });
+
+    expect((await request(app).delete(`/api/users/${dono.id}`).set(authHeader({ id: admin.id, username: admin.username, role: Role.ADMIN }))).status).toBeLessThan(300);
+    expect(onDisk()).toEqual([kept]);
+
+    work();
+    await done();
+    expect(extractions).toBe(1);
+    expect(alert).not.toHaveBeenCalled();
+    expect(onDisk()).toEqual([]);
+  });
+
+  it('arquivo sem documento sai na varredura; nome que não é id fica', async () => {
+    fs.writeFileSync(path.join(filesDir, 'cm000000000000000000000001'), 'sobra');
+    fs.writeFileSync(path.join(filesDir, 'leiame.txt'), 'x');
+    expect(await jobs().sweep()).toMatchObject({ removed: 1, requeued: 0 });
+    expect(onDisk()).toEqual(['leiame.txt']);
   });
 });
 
