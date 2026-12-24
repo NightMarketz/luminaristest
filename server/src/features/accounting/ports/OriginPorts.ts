@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { UserContext } from '../../../types/UserContext';
 
 /**
@@ -39,6 +40,14 @@ export interface StockRowWriterPort {
     body: { data: Record<string, unknown> },
     options: { isSystem: true },
   ): Promise<unknown>;
+}
+
+/** Leituras do documento de ajuste de estoque (`products`, `productUnits`), sempre pelo `StockOriginReader`. */
+export interface StockOriginPort extends StockRowPort {
+  /** Busca GLOBAL por id, só linhas vivas — quem chama confere `dynamicTableId` (guarda cross-tenant). */
+  findDataByIds(rowIds: string[]): Promise<OriginRow[]>;
+  /** As mesmas leituras dentro da transação de quem chama. */
+  withTransaction(tx: Prisma.TransactionClient): StockOriginPort;
 }
 
 /** Existência de produto no catálogo (`products`) do dono. */

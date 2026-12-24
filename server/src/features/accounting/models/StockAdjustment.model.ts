@@ -13,3 +13,10 @@ export type StockAdjustmentKind = (typeof STOCK_ADJUSTMENT_KINDS)[number];
 /** `APPLYING`/`REVERSING` are intents with steps left: resumable, never final. */
 export const STOCK_ADJUSTMENT_STATUSES = ['DRAFT', 'APPLYING', 'APPLIED', 'REVERSING', 'REVERSED'] as const;
 export type StockAdjustmentStatus = (typeof STOCK_ADJUSTMENT_STATUSES)[number];
+
+/** Why a product cannot take an opening load (`OPENING_NOT_ALLOWED`), with the text the person reads. */
+export const OPENING_REFUSAL_REASONS = {
+  HAS_PHYSICAL_STOCK: 'já tem estoque físico: use "dar valor ao que já existe"',
+  HAS_STOCK_MOVEMENT: 'já tem entrada de estoque com valor nesta unidade',
+} as const;
+export type OpeningRefusalReason = keyof typeof OPENING_REFUSAL_REASONS;
