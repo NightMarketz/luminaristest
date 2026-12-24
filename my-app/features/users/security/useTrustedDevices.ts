@@ -15,14 +15,16 @@ export function useTrustedDevices() {
   const latest = useRef(0);
   const inFlight = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const turn = ++latest.current;
-    try {
-      const devices = await SecondFactorService.devices();
-      if (turn === latest.current) setState({ phase: 'ready', devices });
-    } catch (err) {
-      if (turn === latest.current) setState({ phase: 'error', error: err });
-    }
+    return SecondFactorService.devices().then(
+      (devices) => {
+        if (turn === latest.current) setState({ phase: 'ready', devices });
+      },
+      (err: unknown) => {
+        if (turn === latest.current) setState({ phase: 'error', error: err });
+      },
+    );
   }, []);
 
   useEffect(() => {
