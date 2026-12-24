@@ -109,6 +109,7 @@ model User {
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
   secondFactors              UserSecondFactor[] // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 (segundo fator no login)
   secondFactorResetRequests  SecondFactorResetRequest[] // PR-8 (pedido de liberação com espera)
+  trustedDevices             UserTrustedDevice[] // PR-6 (lembrar este aparelho)
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4589,6 +4590,21 @@ model UserSecondFactor {
 
   @@unique([userId, slot])
   @@map("user_second_factors")
+}
+
+// SEGUNDO-FATOR PR-6: aparelho lembrado, que dispensa o código (nunca a senha). Da chave do cookie só o resumo.
+model UserTrustedDevice {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyHash   String    @unique // SHA-256
+  label     String // navegador e sistema, de vocabulário fixo; vazio se não reconhecidos
+  expiresAt DateTime
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("user_trusted_devices")
 }
 
 // SEGUNDO-FATOR PR-8: pedido de liberação, um aberto por conta. Sem documento, CNPJ, telefone nem imagem.
