@@ -101,14 +101,17 @@ describe(`migração ${TARGET}`, () => {
     await client!.$disconnect();
 
     applyMigrations(db, [TARGET]);
-    const c = abrir();
-    expect(await objetos(c)).toEqual([
+    expect(await objetos(abrir())).toEqual([
       'stock_adjustment_lines',
       'stock_adjustment_lines_adjustmentId_productRef_key',
       'stock_adjustments',
       'stock_adjustments_userId_unitId_clientKey_key',
       'stock_adjustments_userId_unitId_status_idx',
     ]);
+    // As colunas que vieram depois (`reversalReason`): o client gerado grava a tabela como ela é hoje.
+    await client!.$disconnect();
+    applyMigrations(db, todas.slice(todas.indexOf(TARGET) + 1));
+    const c = abrir();
     const u = await c.user.create({ data: { name: 'm', username: 'm', email: 'm@test.local', password: 'x' } });
     await c.stockAdjustment.create({
       data: { userId: u.id, unitId: 'u', clientKey: 'k', bodyHash: 'h', kind: 'OPENING', occurredOn: '2026-06-15', valueCents: 1n, postCents: 1n, createdById: u.id, lines: { create: [{ productRef: 'p', qtyDelta: 1, valueCents: 1n }] } },
