@@ -266,6 +266,47 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect((await informar(pis.id, retencao)).status).toBe(403);
   }, 60_000);
 
+  it('entrada com uma irmã já marcada: ela guarda a mesma entrada, continua marcada e, desfeita, é calculada com ela', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await receita(dono, '2026-11-10', 100_000_00);
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const [pis, cofins] = [await ocorrencia(dono, 'PIS', '2026-11'), await ocorrencia(dono, 'COFINS', '2026-11')];
+    const informar = (id: string, input: unknown) => request(app).put(`${URL}/${id}/input`).set(authHeader(dono)).send({ unitId: dono.unitId, input });
+    const desfazer = (id: string) => request(app).post(`${URL}/${id}/unmark`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const entradas = async (period: string, ...obrigacoes: string[]) => Promise.all(obrigacoes.map(async (o) => (await ocorrencia(dono, o, period)).informedInput));
+
+    await marcar(dono, pis.id, { state: 'COMPLETED', kind: 'PAID' });
+    const paga = await ocorrencia(dono, 'PIS', '2026-11');
+    const retencoes = [{ tributo: 'PIS', valorCents: '1000' }, { tributo: 'COFINS', valorCents: '2000' }];
+    expect((await informar(cofins.id, { retencoes })).status).toBe(200);
+    const [doPis, daCofins] = await entradas('2026-11', 'PIS', 'COFINS');
+    expect(daCofins).toMatchObject({ retencoes });
+    expect(doPis).toEqual(daCofins);
+    // Só a entrada muda na que está marcada: nem o estado, nem o aviso, nem a prévia com que foi paga.
+    const { version, updatedAt, informedInput, ...intacta } = paga;
+    expect([informedInput, version, updatedAt]).toEqual([null, expect.any(Number), expect.any(Date)]);
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toMatchObject(intacta);
+
+    // Marcadas as duas e desfeitas em qualquer ordem, nenhuma perde a entrada.
+    await marcar(dono, cofins.id, { state: 'COMPLETED', kind: 'PAID' });
+    for (const { id } of [pis, cofins]) expect((await desfazer(id)).status).toBe(200);
+    expect(await entradas('2026-11', 'PIS', 'COFINS')).toEqual([daCofins, daCofins]);
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000', payableCents: '64000' } } });
+    expect((await ocorrencia(dono, 'COFINS', '2026-11')).preview).toMatchObject({ taxes: { COFINS: { dueCents: '300000', payableCents: '298000' } } });
+
+    // IRPJ e CSLL: a mesma regra.
+    const [irpj, csll] = [await ocorrencia(dono, 'DARF_IRPJ', '2026-T03'), await ocorrencia(dono, 'DARF_CSLL', '2026-T03')];
+    expect((await marcar(dono, irpj.id, { state: 'WAIVED', kind: 'WAIVED', reason: 'sem movimento' })).status).toBe(200);
+    expect((await informar(csll.id, { deducoes: [{ tributo: 'IRPJ', tipo: 'IRRF', valorCents: '1000' }] })).status).toBe(200);
+    expect((await desfazer(irpj.id)).status).toBe(200);
+    const [doIrpj, daCsll] = await entradas('2026-T03', 'DARF_IRPJ', 'DARF_CSLL');
+    expect(daCsll).not.toBeNull();
+    expect(doIrpj).toEqual(daCsll);
+  }, 60_000);
+
   it('política no perfil: grava e audita; ausente mantém; família ou unidade estranha recusa; a unidade escolhida vale na rotina', async () => {
     const dono = await novoDono('PRESUMIDO');
     const outraUnidade = `${dono.unitId}-b`;
