@@ -40,6 +40,17 @@ describe('toUpsertComEnquadramentoMei', () => {
       meiTransportadorCargas: true,
       meiOcupacoes: ['A-0001', 'B-0002'],
       simplesRegimeApuracao: 'COMPETENCIA',
+      simplesExclusaoEfeitosEm: null,
+      simplesCaixaPrazoCartaoDebitoDias: null,
+      simplesCaixaPrazoCartaoCreditoDias: null,
+      jcpBaseContas: null,
+      receitaTotalAnoAnteriorCents: null,
+      reinfClassTrib: null,
+      sociedadeEmpresaria: false,
+      alvaraSanitarioValidoAte: null,
+      alvaraSourceDocumentId: null,
+      declaraLocacaoImovelProprio: null,
+      declaraCessaoMaoDeObraMedica: null,
     });
   });
 
