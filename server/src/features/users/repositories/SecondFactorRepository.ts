@@ -102,10 +102,10 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     });
   }
 
-  public softDeleteEnabled(id: string, now: Date, tx: Tx): Promise<boolean> {
+  public softDeleteEnabled(id: string, now: Date, tx: Tx, recoveryHash?: string): Promise<boolean> {
     return this.changed(
       tx.userSecondFactor.updateMany({
-        where: { id, deletedAt: null, enabledAt: { not: null } },
+        where: { id, deletedAt: null, enabledAt: { not: null }, ...(recoveryHash !== undefined && { recoveryHash }) },
         data: {
           ...NO_PENDING_RECOVERY,
           slot: `deleted:${id}`,

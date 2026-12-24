@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from 'generated/prisma';
 import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
-import { drawPositions, generatePhrase, hashPhrase } from '../../../lib/recoveryPhrase';
+import { drawPositions, generatePhrase, hashPhrase, normalizePhrase } from '../../../lib/recoveryPhrase';
 import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
 import type { SecondFactorChallenge } from '../../../lib/jwt';
@@ -18,6 +18,7 @@ import {
   SECOND_FACTOR_DISABLED,
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
+  SECOND_FACTOR_PHRASE_USED,
   SecondFactorLockedError,
   TOTP_ISSUER,
   TotpCodeSchema,
@@ -75,6 +76,27 @@ export class SecondFactorService {
     const counter = this.matchCode(row, code, keyring);
     await this.repo.runTransaction((tx) => this.consume(row.id, counter, tx));
     return login;
+  }
+
+  /**
+   * Passo 2 com a frase (item 23): desliga o fator e sobe a versão do token. Não depende da chave. A versão gravada tem
+   * de ser a seguinte à do desafio: outro valor é senha trocada ou logout no meio, e nada é gravado.
+   */
+  public async loginWithPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
+    const { login, row, tenantUserId } = await this.challenged(challenge);
+    await this.countAttempt(row.id);
+    const words = normalizePhrase(phrase);
+    if (!words) throw invalidCode();
+    const userId = login.user.id;
+
+    const tokenVersion = await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx, hashPhrase(words)))) throw invalidCode();
+      const version = await this.users.incrementTokenVersion(userId, tx);
+      if (version !== login.tokenVersion + 1) throw challengeExpired();
+      await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_PHRASE_USED);
+      return version;
+    });
+    return { ...login, tokenVersion };
   }
 
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
@@ -370,7 +392,7 @@ export class SecondFactorService {
   }
 
   /** Trilha só com o id da conta, no escopo do dono dos dados (escolha 12). */
-  private record(tx: Tx, actor: UserContext, eventType: string): Promise<void> {
+  private record(tx: Tx, actor: Pick<UserContext, 'userId' | 'tenantUserId'>, eventType: string): Promise<void> {
     const scope: AccountingScope = {
       ownerUserId: actor.tenantUserId,
       actorUserId: actor.userId,
