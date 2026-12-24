@@ -211,6 +211,19 @@ describe('assistente de importação', () => {
     expect(screen.getByText('result.undone {"count":1199,"kept":1}')).toBeTruthy();
   });
 
+  // O clique e o Esc são do diálogo de confirmação: o assistente, que é o modal de baixo, não pode fechar junto.
+  it('clicar ou apertar Esc na confirmação não fecha o assistente', async () => {
+    api.listJobs.mockResolvedValue({ items: [job({ status: 'COMMITTED', committedRows: 10, remaining: 0 })], total: 1, page: 1, limit: 20 });
+    const { onClose } = open();
+    fireEvent.click(await screen.findByRole('button', { name: 'actions.undo' }));
+    fireEvent.mouseDown(await screen.findByRole('button', { name: 'undo.confirm' }));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'confirm.notClose' }), { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByText('undo.message')).toBeNull());
+    expect(api.undo).not.toHaveBeenCalled();
+  });
+
   it('desfazer que falha na primeira chamada continua desfazendo, não grava', async () => {
     const previous = job({ status: 'COMMITTED', committedRows: 10, remaining: 0 });
     api.listJobs.mockResolvedValue({ items: [previous], total: 1, page: 1, limit: 20 });
