@@ -2,6 +2,7 @@
  * Produto vencido na venda, pela API real (BE-INCR-CADASTRO-PRODUTO, CP-7, CP-9 e CP-11; critérios 12, 14 e 35 a 42).
  * O relógio é o `Date.now()` do processo, trocado por teste; a validade é a da unidade da venda.
  */
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
@@ -210,6 +211,62 @@ describe('CP-11 — produto vencido na venda', () => {
     expect([200, 400]).toContain(done.status);
     expect((await saleOf(saleId)).status).toBe(finalized ? 'Finalized' : 'Draft');
     expect(await stockOf(productId)).toEqual(finalized ? { stock: 8, reserved: 0 } : { stock: 10, reserved: 2 });
+  });
+
+  describe('unidade sem fuso cadastrado, com o processo em UTC (como em produção)', () => {
+    const originalTz = process.env.TZ;
+    let bareUnitId: string;
+
+    beforeAll(async () => {
+      process.env.TZ = 'UTC';
+      const bare = await post(tables.units, { name: 'Sem fuso' });
+      expect(bare.status).toBe(201);
+      bareUnitId = bare.body.data.id;
+      expect((await rowsOf(tables.units)).find((r) => r.id === bareUnitId)?.timeZone ?? null).toBeNull();
+    });
+    afterAll(() => {
+      if (originalTz === undefined) delete process.env.TZ;
+      else process.env.TZ = originalTz;
+    });
+
+    it('às 21h30 do dia da validade ainda vende: vale o fuso padrão da borda, não o do processo', async () => {
+      const productId = await newProduct('2027-01-31', bareUnitId);
+      const saleId = await newSale(bareUnitId);
+      at('2027-02-01T00:30:00.000Z');
+      expect((await addItem(saleId, productId, 1)).status).toBe(201);
+      expect((await finalize(saleId)).status).toBe(200);
+    });
+
+    it('à meia-noite do dia seguinte no fuso padrão recusa', async () => {
+      const productId = await newProduct('2027-01-31', bareUnitId);
+      const saleId = await newSale(bareUnitId);
+      at(DAY_1);
+      const res = await addItem(saleId, productId, 1);
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toContain('PRODUCT_EXPIRED');
+    });
+
+    it('a venda inteira por POST /api/sales segue o mesmo padrão', async () => {
+      const productId = await newProduct('2027-01-31', bareUnitId);
+      const createSale = () =>
+        request(app)
+          .post('/api/sales')
+          .set(authHeader(user))
+          .send({
+            attemptKey: randomUUID(),
+            salesTableId: tables.sales,
+            saleItemsTableId: tables.saleItems,
+            sale: { unitId: bareUnitId, date: '2027-01-31', simpleCustomer: true, simpleCustomerName: 'Ana Souza' },
+            items: [{ type: 'Product', productId, description: 'Item', quantity: 1, unitPrice: 50 }],
+            finalize: true,
+          });
+      at('2027-02-01T00:30:00.000Z');
+      expect((await createSale()).status).toBe(201);
+      at(DAY_1);
+      const refused = await createSale();
+      expect(refused.status).toBe(400);
+      expect(JSON.stringify(refused.body)).toContain('PRODUCT_EXPIRED');
+    });
   });
 
   it('serviço ligado a produto vencido vende normalmente (critério 42)', async () => {

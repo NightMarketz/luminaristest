@@ -1407,6 +1407,8 @@ export class ApplicationFactory {
       this.repositories.dynamicTable,
       this.policies.dynamicTable,
       dynamicTableSchemaValidator,
+      undefined,
+      BR_DEFAULT_TIME_ZONE, // CP-11: unidade sem fuso segue o padrão da borda, não o fuso do processo
     );
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
@@ -1462,7 +1464,13 @@ export class ApplicationFactory {
     const saleCreationService = new SaleCreationService(
       dynamicTableService,
       (tx) =>
-        new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable, dynamicTableSchemaValidator),
+        new DynamicTableService(
+          this.repositories.dynamicTable.withTransaction(tx),
+          this.policies.dynamicTable,
+          dynamicTableSchemaValidator,
+          undefined,
+          BR_DEFAULT_TIME_ZONE,
+        ),
       dynamicTableWriteEffects,
       (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );

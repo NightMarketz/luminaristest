@@ -109,6 +109,7 @@ export class DynamicTableService {
     policy: IDynamicTablePolicy,
     private readonly schemaValidator: SchemaValidator = new SchemaValidator(),
     private readonly governance: GovernanceEngine = new GovernanceEngine(),
+    private readonly defaultTimeZone?: string,
   ) {
     this.repository = repository;
     this.policy = policy;
@@ -1081,7 +1082,8 @@ export class DynamicTableService {
     return table;
   }
 
-  private async runRules(ctx: RuleContext, phase: 'beforeCreate' | 'afterCreate' | 'beforeUpdate' | 'afterUpdate' | 'beforeDelete' | 'afterDelete') {
+  private async runRules(operationCtx: RuleContext, phase: 'beforeCreate' | 'afterCreate' | 'beforeUpdate' | 'afterUpdate' | 'beforeDelete' | 'afterDelete') {
+    const ctx: RuleContext = { ...operationCtx, defaultTimeZone: this.defaultTimeZone };
     const plugins = globalRuleRegistry.getApplicable(ctx);
     for (const p of plugins) {
       const fn = p[phase];
