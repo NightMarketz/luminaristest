@@ -1,5 +1,23 @@
 // GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
 // Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export interface LoginSecondFactorResponseInput {
+user: {
+id: string
+name: string
+username: string
+email: string
+role: string
+locale: string
+currency: string
+createdAt: string
+updatedAt: string
+}
+secondFactorOffByRecovery?: true
+}
+export interface LoginSecondFactorInput {
+code?: string
+recoveryPhrase?: string
+}
 export interface RecoveryPhoneInput {
 phone: string
 code?: string
@@ -40,6 +58,9 @@ position: number
 word: string
 })[]]
 }
+export interface SecondFactorChallengeResponseInput {
+secondFactorRequired: true
+}
 export interface SecondFactorConfirmResponseInput {
 enabledAt: string
 }
@@ -64,6 +85,9 @@ word: string
 })[]]
 }
 export interface SecondFactorDisableInput {
+currentPassword: string
+}
+export interface SecondFactorResetInput {
 currentPassword: string
 }
 export interface SecondFactorSetupResponseInput {
