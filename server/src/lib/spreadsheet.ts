@@ -34,6 +34,21 @@ const BOM = '﻿';
 /** Cell-count ceiling for an imported XLSX grid — zip-bomb guard (SEC audit 2026-07-15). */
 export const MAX_IMPORT_CELLS = 2_000_000;
 
+/**
+ * Separador do CSV pela linha de cabeçalho, fora de aspas: o que der mais colunas entre `;`, `,` e tabulação; empate fica
+ * com `;` (BE-INCR-IMPORTACAO-PLANILHA IP-1; regra do Odoo, `base_import.py:640-657`). `;` vem primeiro para ganhar o empate.
+ */
+function detectDelimiter(text: string): string {
+  const counts: Record<string, number> = { ';': 0, ',': 0, '\t': 0 };
+  let inQuotes = false;
+  for (const c of text) {
+    if (c === '"') inQuotes = !inQuotes;
+    else if (!inQuotes && c === '\n') break;
+    else if (!inQuotes && c in counts) counts[c]++;
+  }
+  return Object.keys(counts).reduce((best, d) => (counts[d] > counts[best] ? d : best), ';');
+}
+
 /** RFC-4180-core CSV parse into a matrix of raw string cells (quotes/escapes/newlines handled). */
 function parseCsvMatrix(text: string): string[][] {
   if (text.startsWith(BOM)) text = text.slice(1);
@@ -41,6 +56,7 @@ function parseCsvMatrix(text: string): string[][] {
   let row: string[] = [];
   let field = '';
   let inQuotes = false;
+  const delimiter = detectDelimiter(text);
 
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -53,7 +69,7 @@ function parseCsvMatrix(text: string): string[][] {
       }
     } else if (c === '"') {
       inQuotes = true;
-    } else if (c === ',') {
+    } else if (c === delimiter) {
       row.push(field); field = '';
     } else if (c === '\n') {
       row.push(field); field = '';
