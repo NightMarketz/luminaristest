@@ -5,6 +5,8 @@ import { vecOrphanSweepScheduler } from './jobs/VecOrphanSweepScheduler';
 import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepScheduler';
 import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
 import { teammateTurnWorker } from './jobs/TeammateTurnWorker';
+import { documentProcessingWorker } from './jobs/DocumentProcessingWorker';
+import { documentSweepScheduler } from './jobs/DocumentSweepScheduler';
 import prisma from './lib/prisma';
 import { logger } from './lib/logger';
 import { sendAlertWebhook } from './lib/alertWebhook';
@@ -66,6 +68,8 @@ async function bootstrap(): Promise<void> {
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
     teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
+    documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
+    documentSweepScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
   });
 }
 
@@ -93,9 +97,10 @@ const purgeStartTimer = setTimeout(() => {
 }, PURGE_INITIAL_DELAY_MS);
 
 // R18 — PROCESSING watchdog: every 5 minutes, fail documents stuck in PROCESSING for > 10 minutes.
+// RAG-PR-D item 27: documento com job esperando ou em execução não é reprovado.
 const processingWatchdog = setInterval(() => {
   const cutoff = new Date(Date.now() - 10 * 60 * 1000);
-  ApplicationFactory.getInstance().getDocumentRepository().failStuckProcessing(cutoff).then((count) => {
+  ApplicationFactory.getInstance().getDocumentJobService().failStuck(cutoff).then((count) => {
     if (count > 0) {
       logger.warn(`Processing watchdog: marked ${count} stuck document(s) as FAILED`);
     }
@@ -127,6 +132,7 @@ function gracefulShutdown() {
   legalParamsRecalcScheduler.stop();
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
+  documentSweepScheduler.stop();
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
@@ -141,8 +147,12 @@ function gracefulShutdown() {
 
   const disconnectAndExit = () => {
     // O turno em curso termina antes de o banco fechar; o teto de 10 s acima continua valendo.
-    teammateTurnWorker.stop()
-      .catch((err: unknown) => logger.error('Error closing the teammate turn queue', { errorName: err instanceof Error ? err.name : typeof err }))
+    const closing = (queue: string) => (err: unknown) =>
+      logger.error('Error closing a queue', { queue, errorName: err instanceof Error ? err.name : typeof err });
+    Promise.all([
+      teammateTurnWorker.stop().catch(closing('teammate_turns')),
+      documentProcessingWorker.stop().catch(closing('document_processing')),
+    ])
       .then(() => prisma.$disconnect())
       .then(() => {
         logger.info('Database disconnected');

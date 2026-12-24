@@ -132,9 +132,22 @@ export class DocumentRepository implements IDocumentRepository {
     };
   }
 
-  async failStuckProcessing(cutoff: Date): Promise<number> {
+  async findStuckProcessingIds(cutoff: Date): Promise<string[]> {
+    const rows = await prisma.document.findMany({
+      where: { status: PrismaProcessingStatus.PROCESSING, updatedAt: { lt: cutoff } },
+      select: { id: true },
+    });
+    return rows.map((d) => d.id);
+  }
+
+  async findIdsAwaitingBudget(): Promise<string[]> {
+    const rows = await prisma.document.findMany({ where: { status: PrismaProcessingStatus.AWAITING_BUDGET }, select: { id: true } });
+    return rows.map((d) => d.id);
+  }
+
+  async failStuckProcessing(cutoff: Date, ids: string[]): Promise<number> {
     const { count } = await prisma.document.updateMany({
-      where: { status: DocumentStatus.PROCESSING as unknown as PrismaProcessingStatus, updatedAt: { lt: cutoff } },
+      where: { id: { in: ids }, status: PrismaProcessingStatus.PROCESSING, updatedAt: { lt: cutoff } },
       data: { status: DocumentStatus.FAILED as unknown as PrismaProcessingStatus, processingError: 'Processing timeout', processingDate: new Date() },
     });
     return count;
@@ -151,13 +164,14 @@ export class DocumentRepository implements IDocumentRepository {
     });
   }
 
-  async completeReindexed(userId: string, stamp: string): Promise<void> {
+  async completeReindexed(userId: string, stamp: string, documentId?: string): Promise<void> {
     await prisma.document.updateMany({
       where: {
         userId,
+        ...(documentId && { id: documentId }),
         OR: [
           { status: PrismaProcessingStatus.AWAITING_BUDGET },
-          { status: PrismaProcessingStatus.ERROR, processingError: { in: ERROS_DE_CHAVE_OU_PROVEDOR() } },
+          { status: { in: [PrismaProcessingStatus.ERROR, PrismaProcessingStatus.FAILED] }, processingError: { in: ERROS_DE_CHAVE_OU_PROVEDOR() } },
         ],
         chunks: { some: {}, every: { embeddingModel: stamp } },
       },

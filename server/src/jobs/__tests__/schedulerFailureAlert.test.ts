@@ -19,6 +19,9 @@ import { PtaxRateScheduler } from '../PtaxRateScheduler';
 import { VecOrphanSweepScheduler } from '../VecOrphanSweepScheduler';
 import { TeammateTurnWorker } from '../TeammateTurnWorker';
 import { InMemoryTurnQueue } from '../../features/teammates/adapters/InMemoryTurnQueue';
+import { DocumentProcessingWorker } from '../DocumentProcessingWorker';
+import { DocumentSweepScheduler } from '../DocumentSweepScheduler';
+import { InMemoryDocumentQueue } from '../../features/documents/adapters/InMemoryDocumentQueue';
 
 const boom = () => Promise.reject(new Error('upstream down'));
 const silentLog = () => ({ event: jest.fn() });
@@ -32,11 +35,23 @@ const cases: { file: string; source: string; build: (alert: jest.Mock) => { runO
   { file: 'MpReleaseReportScheduler.ts', source: 'mp_release_report', build: (alert) => new MpReleaseReportScheduler({ fetch: boom, log: silentLog(), alert }) },
   { file: 'ProposalExpiryScheduler.ts', source: 'proposal_expiry', build: (alert) => new ProposalExpiryScheduler({ expire: boom, log: silentLog(), alert }) },
   { file: 'PtaxRateScheduler.ts', source: 'ptax_rate', build: (alert) => new PtaxRateScheduler({ sync: boom, log: silentLog(), alert }) },
+  { file: 'DocumentSweepScheduler.ts', source: 'document_sweep', build: (alert) => new DocumentSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
   { file: 'VecOrphanSweepScheduler.ts', source: 'vec_orphan_sweep', build: (alert) => new VecOrphanSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
 ];
 
 /** PR-4 item 21: o worker de fila alerta no `failed` final, não num `runOnce`; `fire` leva um job até lá. */
 const workerCases: { file: string; source: string; fire: (alert: jest.Mock) => Promise<void> }[] = [
+  {
+    file: 'DocumentProcessingWorker.ts',
+    source: 'document_processing',
+    fire: async (alert) => {
+      const queue = new InMemoryDocumentQueue({ backoffMs: 0 });
+      const jobs = { process: jest.fn(boom), failed: jest.fn(async () => undefined), completed: jest.fn(async () => undefined) };
+      new DocumentProcessingWorker({ queue, jobs, log: silentLog(), alert }).start();
+      await queue.enqueue('cdocumento0000000000000001');
+      await queue.drain();
+    },
+  },
   {
     file: 'TeammateTurnWorker.ts',
     source: 'teammate_turns',

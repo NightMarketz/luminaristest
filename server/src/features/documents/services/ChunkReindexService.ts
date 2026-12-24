@@ -45,13 +45,18 @@ export class ChunkReindexService {
     return summary;
   }
 
-  private async reindexUser(userId: string, summary: ReindexSummary): Promise<void> {
+  /** Um documento só (job da fila, RAG-PR-D item 28). Lança: o job decide se repete. */
+  async reindexDocument(userId: string, documentId: string): Promise<void> {
+    await this.reindexUser(userId, { users: 1, reindexed: 0, awaitingBudget: 0, failed: 0 }, documentId);
+  }
+
+  private async reindexUser(userId: string, summary: ReindexSummary, documentId?: string): Promise<void> {
     const stamp = await this.embedder.currentStamp(userId);
     let pageDocumentIds: string[] = [];
     try {
       let afterId: string | undefined;
       for (;;) {
-        const page = await this.chunks.findStale({ stamp, userId, afterId, limit: this.pageSize });
+        const page = await this.chunks.findStale({ stamp, userId, documentId, afterId, limit: this.pageSize });
         if (page.length === 0) break;
         pageDocumentIds = page.map((c) => c.documentId);
         summary.reindexed += await this.embedAndStore(userId, page);
@@ -61,7 +66,7 @@ export class ChunkReindexService {
       // antes de uma troca de modelo), que a busca filtra por `embedding_model` e não enxerga.
       afterId = undefined;
       for (;;) {
-        const page = await this.chunks.findStamped({ stamp, userId, afterId, limit: this.pageSize });
+        const page = await this.chunks.findStamped({ stamp, userId, documentId, afterId, limit: this.pageSize });
         if (page.length === 0) break;
         const present = await this.vectors.findPresentChunkIds(page.map((c) => c.id), stamp);
         const missing = page.filter((c) => !present.has(c.id));
@@ -75,7 +80,7 @@ export class ChunkReindexService {
       }
       throw error;
     }
-    await this.documents?.completeReindexed(userId, stamp);
+    await this.documents?.completeReindexed(userId, stamp, documentId);
   }
 
   /** Uma chamada ao provedor por documento, para a linha de uso levar o `documentId`. */

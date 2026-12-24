@@ -259,6 +259,30 @@
       "trigger": "Turno de teammate que falhou no worker depois da última tentativa; o turno fica FAILED.",
       "expectedAction": "Inspecionar logs job.failed de teammate_turns pelo turnId, o Redis (REDIS_URL) e o provedor de IA do cliente.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-020",
+      "source": "document_processing",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/DocumentProcessingWorker.ts"],
+      "trigger": "Documento que falhou no worker depois da última tentativa; o documento em processamento fica FAILED.",
+      "expectedAction": "Inspecionar logs job.failed de document_processing pelo documentId, o Redis (REDIS_URL), o diretório DOCUMENTS_DIR e o provedor de IA do cliente.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-021",
+      "source": "document_sweep",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/DocumentSweepScheduler.ts"],
+      "trigger": "Varredura de documentos falhou: arquivo sem job e documento esperando orçamento não voltaram à fila.",
+      "expectedAction": "Inspecionar logs job.failed de document_sweep, o Redis (REDIS_URL), o banco e DOCUMENTS_DIR.",
+      "autoHealEligible": false
     }
   ]
 }

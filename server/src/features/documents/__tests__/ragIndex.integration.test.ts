@@ -16,6 +16,8 @@ import { ChunkRepository } from '../repositories/ChunkRepository';
 import { ChunkVectorRepository } from '../repositories/ChunkVectorRepository';
 import { DocumentRepository } from '../repositories/DocumentRepository';
 import { DocumentPolicy } from '../policies/DocumentPolicy';
+import { DocumentFileStore } from '@/lib/documentFileStore';
+import { InMemoryDocumentQueue } from '../adapters/InMemoryDocumentQueue';
 import { DocumentService } from '../services/DocumentService';
 import { DocumentProcessingPipeline } from '../services/DocumentProcessingPipeline';
 import { ChunkReindexService } from '../services/ChunkReindexService';
@@ -142,7 +144,7 @@ describe('item 9 — exclusão (caminho 2: vetor antes do SQL)', () => {
     await pipeline().processDocument(await asDoc(reciboAna.id), 'x');
     const reciboChunks = (await prisma.chunk.findMany({ where: { documentId: reciboAna.id } })).map((c) => c.id);
 
-    const docs = new DocumentService(documentRepo, chunkRepo, vectors, processing, new DocumentPolicy(), userRepo, embedder);
+    const docs = new DocumentService(documentRepo, vectors, new DocumentPolicy(), new DocumentFileStore(), () => new InMemoryDocumentQueue());
     await docs.deleteDocument(contratoAna.id, ctxFor({ id: ana.id, username: 'ana' }));
 
     expect((await vecRows()).sort()).toEqual(reciboChunks.sort());

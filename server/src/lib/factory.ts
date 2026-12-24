@@ -395,6 +395,11 @@ import { EmbeddingPreferenceRepository } from '../features/documents/repositorie
 import { DocumentAiUsageMeter } from '../features/documents/services/DocumentAiUsageMeter';
 import { ChunkReindexService } from '../features/documents/services/ChunkReindexService';
 import { DocumentReindexService } from '../features/documents/services/DocumentReindexService';
+import { DocumentProcessingPipeline } from '../features/documents/services/DocumentProcessingPipeline';
+import { DocumentJobService } from '../features/documents/services/DocumentJobService';
+import { ContextKeyResolver, DocumentContextGenerator } from '../features/documents/services/DocumentContextGenerator';
+import { getDocumentQueue } from '../features/documents/adapters/documentQueueRegistry';
+import { DocumentFileStore } from './documentFileStore';
 import { EmbeddingPreferenceService } from '../features/documents/services/EmbeddingPreferenceService';
 import { reindexOnCredentialChange } from '../features/documents/services/reindexOnCredentialChange';
 
@@ -1221,6 +1226,9 @@ export class ApplicationFactory {
   private readonly embedder: UserEmbedder;
   private readonly embeddingPreferences = new EmbeddingPreferenceRepository();
   private documentReindexService?: DocumentReindexService;
+  private documentJobService?: DocumentJobService;
+  private readonly documentFiles = new DocumentFileStore();
+  private readonly documentAiUsageMeter = new DocumentAiUsageMeter(new DocumentAiUsageRepository(), new LlmBudgetService(new TeammateUsageRepository()));
 
   private constructor() {
     // External services (singletons)
@@ -1237,7 +1245,7 @@ export class ApplicationFactory {
         new InstanceEmbeddingKeyResolver(),
       ),
       { openai: new OpenAIEmbeddingProvider(), gemini: new GeminiEmbeddingProvider() },
-      new DocumentAiUsageMeter(new DocumentAiUsageRepository(), new LlmBudgetService(new TeammateUsageRepository())),
+      this.documentAiUsageMeter,
     );
 
     this.ptaxClient = new BcbPtaxClient();
@@ -2215,12 +2223,10 @@ export class ApplicationFactory {
       ),
       document: new DocumentService(
         this.repositories.document,
-        this.repositories.chunk,
         this.repositories.vector,
-        new DocumentProcessingService(),
         this.policies.document,
-        this.repositories.user,
-        this.embedder
+        this.documentFiles,
+        () => getDocumentQueue()
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
@@ -3156,9 +3162,38 @@ export class ApplicationFactory {
   public getChunkRepository = (): ChunkRepository => this.repositories.chunk;
   public getUserEmbedder = (): UserEmbedder => this.embedder;
   public getDocumentReindexService = (): DocumentReindexService =>
-    (this.documentReindexService ??= new DocumentReindexService(
-      new ChunkReindexService(this.repositories.chunk, this.repositories.vector, this.embedder, undefined, this.repositories.document),
-    ));
+    (this.documentReindexService ??= new DocumentReindexService(this.repositories.document, () => getDocumentQueue()));
+  /** RAG-PR-D: o que o worker, a varredura e o watchdog fazem com cada documento. */
+  public getDocumentJobService = (): DocumentJobService => (this.documentJobService ??= this.buildDocumentJobService());
+  private buildDocumentJobService(): DocumentJobService {
+    const processing = new DocumentProcessingService();
+    return new DocumentJobService({
+      documents: this.repositories.document,
+      chunks: this.repositories.chunk,
+      files: this.documentFiles,
+      queue: () => getDocumentQueue(),
+      processing,
+      pipeline: new DocumentProcessingPipeline(
+        this.repositories.chunk,
+        this.repositories.vector,
+        processing,
+        this.repositories.document,
+        this.repositories.user,
+        this.embedder,
+      ),
+      reindexer: new ChunkReindexService(this.repositories.chunk, this.repositories.vector, this.embedder, undefined, this.repositories.document),
+      generator: new DocumentContextGenerator(
+        new ContextKeyResolver({
+          listLive: (userId) => this.repositories.llmCredential.listLive(userId),
+          findApiKey: (userId, provider) => this.services.llmCredential.findApiKey(userId, provider),
+          chosenProvider: (userId) => this.embeddingPreferences.get(userId),
+        }),
+        { anthropic: new AnthropicLlmProvider(), openai: new OpenAiLlmProvider(), gemini: new GeminiLlmProvider() },
+        this.documentAiUsageMeter,
+      ),
+      embedder: this.embedder,
+    });
+  }
   public getEmbeddingPreferenceService = (): EmbeddingPreferenceService =>
     new EmbeddingPreferenceService(this.embeddingPreferences, this.policies.document, this.getDocumentReindexService());
   public getDynamicTableRepository = (): IDynamicTableRepository => this.repositories.dynamicTable;
