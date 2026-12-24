@@ -289,13 +289,11 @@ export class SecondFactorService {
     const cutoff = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
     if (await this.repo.restartAttemptWindow(factorId, now, cutoff)) return;
     if (await this.repo.addAttempt(factorId, MAX_ATTEMPTS)) return;
-    throw new SecondFactorLockedError(await this.retryAfterSeconds(factorId, now));
-  }
-
-  private async retryAfterSeconds(factorId: string, now: Date): Promise<number> {
     const since = await this.repo.findFailedSince(factorId);
-    const left = since ? since.getTime() + ATTEMPT_WINDOW_MS - now.getTime() : ATTEMPT_WINDOW_MS;
-    return Math.max(1, Math.ceil(left / 1000));
+    // Sem janela viva não é bloqueio: a linha saiu por baixo (frase usada ou fator desligado em outro pedido).
+    if (!since) throw invalidCode();
+    const left = since.getTime() + ATTEMPT_WINDOW_MS - now.getTime();
+    throw new SecondFactorLockedError(Math.max(1, Math.ceil(left / 1000)));
   }
 
   /**
