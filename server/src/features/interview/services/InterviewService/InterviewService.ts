@@ -11,6 +11,13 @@ import { MODULE_REGISTRY, type ModuleSelector } from '../../../dynamicTables/pub
 import { isInterviewSessionError } from '../../models/InterviewSession.model';
 import { DEFAULT_INTERVIEW_LOCALE, INTERVIEW_TEXT, replyIn, type InterviewLocale } from '../../models/interviewText';
 
+/** Como toda confirmação de resumo começa, em cada idioma: o que vem antes do resumo em `confirmSummary`. */
+const SUMMARY_OPENINGS = Object.values(INTERVIEW_TEXT).map((text) => text.confirmSummary('\u0000').split('\u0000')[0]);
+
+/** A última fala da IA que é um resumo; depois dele o histórico pode ter texto de erro. */
+const lastSummaryQuestion = (messages: IMessage[]): string | undefined =>
+  messages.filter((m) => m.role === 'assistant' && SUMMARY_OPENINGS.some((opening) => m.content.startsWith(opening))).pop()?.content;
+
 /**
  * Serviço responsável por orquestrar todo o processo de entrevista com IA.
  * W4: construído pelo factory (`getInterviewService`) com o `CustomizationService` sobre a sessão persistida.
@@ -71,9 +78,9 @@ export class InterviewService {
     }
   }
 
-  /** Repete a pergunta de confirmação com o mesmo resumo (a última fala da IA) e os botões. */
+  /** Repete a pergunta de confirmação com o mesmo resumo e os botões. */
   private askSummaryAgain(messages: IMessage[], reason: SummaryChoiceReason, locale: InterviewLocale): IInterviewTurnResult {
-    const question = messages.filter((m) => m.role === 'assistant').pop()?.content;
+    const question = lastSummaryQuestion(messages);
     return {
       response: question || INTERVIEW_TEXT[locale].confirmSummaryAgain,
       nextStage: 'CONFIRMING_BUSINESS',
@@ -209,7 +216,7 @@ ${replyIn(locale)}`;
           const answer = messages.filter((m) => m.role === 'user').pop()?.content;
           if (!answer) return this.askSummaryAgain(messages, 'unclear', locale);
 
-          const summary = messages.filter((m) => m.role === 'assistant').pop()?.content ?? '';
+          const summary = lastSummaryQuestion(messages) ?? '';
           const verdict = await this.classifyClosed(
             `Resumo apresentado: ${summary}\nResposta do usuário: ${answer}`,
             config.completionCheckPrompt,

@@ -256,3 +256,30 @@ describe('item 7 — entidades identificadas, sem texto livre como gate', () => 
     expect(result.nextStage).toBe('IDENTIFYING_ENTITIES');
   });
 });
+
+describe('o resumo é a fala que começa como a confirmação, não a última da IA', () => {
+  const ERRO = "Sorry, I'm having trouble processing your request right now. Let's try again.";
+  const QUESTION_EN = 'Got it. So, in short, your business is: a beauty salon. Is that correct?';
+  const comErro = (summary: string): IMessage[] => [
+    { role: 'user', content: 'tenho um salão de beleza' },
+    { role: 'assistant', content: summary },
+    { role: 'user', content: 'hmm' },
+    { role: 'assistant', content: ERRO },
+    { role: 'user', content: 'isso' },
+  ];
+  const turn = (summary: string) => service().processTurn('CONFIRMING_BUSINESS', comErro(summary), 'u1');
+
+  it.each([['pt', QUESTION], ['en', QUESTION_EN]])('repetir a pergunta devolve o resumo (%s)', async (_locale, summary) => {
+    classify.mockResolvedValue('unclear');
+
+    expect((await turn(summary)).response).toBe(summary);
+  });
+
+  it.each([['pt', QUESTION], ['en', QUESTION_EN]])('o classificador recebe o resumo (%s)', async (_locale, summary) => {
+    classify.mockResolvedValue('unclear');
+
+    await turn(summary);
+
+    expect(classify.mock.calls[0][0]).toBe(`Resumo apresentado: ${summary}\nResposta do usuário: isso`);
+  });
+});
