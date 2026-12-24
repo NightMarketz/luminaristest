@@ -45,9 +45,12 @@ const inUnit =
 const adjustments = () => getFactory().getStockAdjustmentService();
 
 /** BE-INCR-ESTOQUE-COM-VALOR EV-2 — GET /api/accounting/inventory. */
-export const listInventory = inUnit('query', ListInventoryQuerySchema, async (scope, { unitId: _unitId, ...params }) => ({
-  data: await getFactory().getInventoryService().listInventoryView(scope, params),
-}));
+export const listInventory = inUnit('query', ListInventoryQuerySchema, async (scope, { unitId: _unitId, ...params }) => {
+  // The view refuses who cannot read; the guard summary has no policy of its own and is read only after it.
+  const view = await getFactory().getInventoryService().listInventoryView(scope, params);
+  const openingGuard = await getFactory().getOpeningOverlapService().summary(scope);
+  return { data: { ...view, ...(openingGuard && { openingGuard }) } };
+});
 
 /** EV-15 — GET /api/accounting/inventory/unvalued. */
 export const listUnvaluedInventory = inUnit('query', StockAdjustmentUnitQuerySchema, async (scope) => ({ data: await adjustments().listUnvalued(scope) }));

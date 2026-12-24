@@ -10017,6 +10017,80 @@
               "type": "null"
             }
           ]
+        },
+        "openingGuard": {
+          "type": "object",
+          "properties": {
+            "compensatedCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "uncoveredCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entryId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "compensation",
+                      "uncovered"
+                    ]
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "cents": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "entryId",
+                  "kind",
+                  "date",
+                  "cents"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "stopped": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "adjustmentId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "adjustmentId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "compensatedCents",
+            "uncoveredCents",
+            "entries",
+            "stopped"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -10024,6 +10098,81 @@
         "total",
         "ledgerDifferenceCents",
         "openingToClassifyCents"
+      ],
+      "additionalProperties": false
+    },
+    "OpeningGuardSummarySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "compensatedCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uncoveredCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entryId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compensation",
+                  "uncovered"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "cents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "entryId",
+              "kind",
+              "date",
+              "cents"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stopped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "adjustmentId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "adjustmentId",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "compensatedCents",
+        "uncoveredCents",
+        "entries",
+        "stopped"
       ],
       "additionalProperties": false
     }
