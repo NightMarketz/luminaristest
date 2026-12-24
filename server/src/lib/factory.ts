@@ -575,14 +575,7 @@ function buildSaleAccountingMappers(): IAccountingEventMapper[] {
  * um pro outro sem violar a fronteira do item 13.
  */
 function bindingScopeToAccountingScope(scope: BindingScope): AccountingScope {
-  return {
-    ownerUserId: scope.ownerUserId,
-    actorUserId: scope.actorUserId,
-    unitId: scope.unitId,
-    ledgerCode: 'DEFAULT',
-    baseCurrencyCode: 'BRL',
-    timeZone: 'America/Sao_Paulo',
-  };
+  return { ...resolveAccountingScopeInternal({ userId: scope.ownerUserId }, scope.unitId), actorUserId: scope.actorUserId };
 }
 
 /**

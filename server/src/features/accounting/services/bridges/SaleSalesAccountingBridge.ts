@@ -84,10 +84,10 @@ export async function maybeSyncSaleFinalized(
       return;
     }
 
-    const currency = typeof data.currency === 'string' ? data.currency : 'BRL';
     // Scope resolvido ANTES da data: o fallback "agora" precisa do fuso (sem ele postaria em D+1 à noite). `data.date` é
     // um DIA (o motor o grava como ISO à meia-noite UTC): lê-se como escrito — `scopeDay` o recuaria para o dia anterior.
     const scope = resolveAccountingScopeInternal(actor, unitId);
+    const currency = typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode;
     const occurredAt = saleDayAsWritten(scope, typeof data.date === 'string' ? data.date : undefined);
     const event = buildSaleFinalizedEvent({
       saleId: row.id,

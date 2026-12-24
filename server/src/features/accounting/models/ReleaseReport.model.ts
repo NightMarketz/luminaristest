@@ -1,4 +1,5 @@
 import { scopeDay } from './dates';
+import type { AccountingScope } from './AccountingScope';
 
 /**
  * BE-INCR-PAYMENT-PROVIDER PR-3 (nó F5) — relatório de liberações do Mercado Pago → extrato da PaymentAccount → F7.
@@ -30,19 +31,17 @@ export const RELEASE_REPORT_NO_PAYMENT_ACCOUNT = 'release_report_no_payment_acco
 /** P3-5: chave da watermark no `JobWatermarkRepository`. */
 export const releaseReportWatermarkKey = (paymentAccountId: string): string => `mp_release:${paymentAccountId}`;
 
-const SP = { timeZone: 'America/Sao_Paulo' };
-
 /**
  * 00:00 de Brasília do dia-calendário de `instant`, como instante UTC (P3-5: "hoje 00:00 BRT"; G4: o dia da credencial).
  * Offset fixo −03:00: sem horário de verão desde o Decreto 9.772/2019.
  */
-export function brtMidnightOf(instant: Date): Date {
-  return new Date(`${scopeDay(SP, instant)}T00:00:00.000-03:00`);
+export function brtMidnightOf(scope: Pick<AccountingScope, 'timeZone'>, instant: Date): Date {
+  return new Date(`${scopeDay(scope, instant)}T00:00:00.000-03:00`);
 }
 
 /** Dia-calendário de Brasília como `Date` meia-noite UTC — a convenção date-only de `periodStart/periodEnd`. */
-export function brtDateOnly(instant: Date): Date {
-  return new Date(`${scopeDay(SP, instant)}T00:00:00.000Z`);
+export function brtDateOnly(scope: Pick<AccountingScope, 'timeZone'>, instant: Date): Date {
+  return new Date(`${scopeDay(scope, instant)}T00:00:00.000Z`);
 }
 
 /** Chave de sobreposição (P3-4, F-PPB-4 a): `SOURCE_ID` + `DESCRIPTION`; linha sem SOURCE_ID não entra. */

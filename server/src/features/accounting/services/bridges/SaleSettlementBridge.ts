@@ -109,7 +109,7 @@ export async function maybeSyncSaleSettled(
       saleId: row.id,
       unitId,
       amount: totalAmount,
-      currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+      currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
       // Date the settlement by paidAt (D1-Q2); fall back to the sale date, then now.
       // `paidAt` é 'datetime' no preset e RegisterPaymentService grava `new Date().toISOString()` —
       // um INSTANTE, não um dia. Resolver o dia no fuso do escopo: um pagamento às 21h BRT

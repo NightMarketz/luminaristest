@@ -104,7 +104,7 @@ interface ProvisionAttempt {
 type Outcome = Omit<PreviewOutcome, 'preview'> & { preview: PreviewOutcome['preview'] | null };
 
 /** O dia da plataforma, o mesmo de todo escopo contábil. */
-const PLATFORM_CLOCK: Pick<AccountingScope, 'timeZone'> = { timeZone: 'America/Sao_Paulo' };
+const PLATFORM_CLOCK: Pick<AccountingScope, 'timeZone'> = resolveAccountingScopeInternal({ userId: 'PLATFORM' }, 'compliance-cycle');
 /** Os estados que a rotina reavalia pela prévia. A confirmada (`sourceId`) ela confere pela apuração. */
 const REEVALUATED: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'AWAITING_HUMAN'];
 /** Os estados de que a rotina confirma. Lista do que pode: estado novo fica de fora até alguém o pôr aqui. */
