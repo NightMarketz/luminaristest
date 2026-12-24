@@ -31,14 +31,14 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | C1 | núcleo do razão (`PostingService`, `PeriodService`, `AuditService`, `ExerciseClosingService`, `ReconciliationService` e os repositórios do razão) só importa uma **lista fechada** (§1.2): fiscal e localização (`paises/**`, `TaxAssessment*`, `ILalurRepository`, `lib/ofx\|cnab\|sped\|ecf…`) entram por porta de `ports/LedgerPorts.ts`. Emenda 2026-11-24 (§1.2) | **0** (5 → 0 no PR) |
 | P1 | o centro (`features/<d>/` fora de `paises/`) não importa `features/*/paises/**`, salvo o escopo nomeado `LEGADO_BR` (ADR-PAIS-NA-BORDA §3.1). Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
 | P2 | `features/*/paises/<cc>/` não importa `features/*/paises/<outro>/`. Emenda 2026-12-12 (§1.3) | **0** (em 12/12) |
-| LP1 | a plataforma `features/legalParameters/**` (fora de teste) não importa outra feature; resíduo nomeado da F2 no `pathNot` (3 arquivos da contabilidade, só encolhe). Emenda 2026-11-26 (§1.4) | **0** (em 26/11) |
+| LP1 | a plataforma `features/legalParameters/**` (fora de teste) não importa outra feature; salvo a porta `platform/public/`; resíduo nomeado da F2 no `pathNot` (desde 24/12 só o `AuditService`, só encolhe). Emendas 2026-11-26 (§1.4) e 2026-12-24 (§1.5) | **0** (em 26/11) |
 | PL1 | a pasta comum `features/platform/`, fora de `paises/`, não importa outra feature; `platform/paises/<cc>/` só por porta `public/` (`PL1b`). Emenda 2026-12-23 (§1.5) | **0** (em 23/12) |
 | F1 | libs fiscais puras (`lib/{sped,ecf,ecfReal,nfe*,nfse*,mit,cnab,ofx,cnpj,cpf,referentialCatalog}.ts`) só leem `features/*/models/` e `features/*/paises/<cc>/models/` (G1, §1.3) — nada de service/repository/Prisma/HTTP | 0 |
 | X1 | `lib/` (exceto `factory.ts`) não importa lógica de feature (models permitidos, inclusive `paises/<cc>/models/`, §1.3) | 0 |
 | X2 | produção não importa teste | 0 |
 | X3 | sem ciclo de import (ciclo que passa por `lib/factory.ts` é isento) | 16 |
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
-| I6 | `src/controllers/` não importa `features/accounting/models/resolveAccountingScopeInternal.ts` nem a porta `features/accounting/public/resolveAccountingScopeInternal.ts` (até 27/11/2026 o arquivo morava em `scope/`; §8.6) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
+| I6 | `src/controllers/` não importa `features/accounting/models/resolveAccountingScopeInternal.ts` nem a porta `features/accounting/public/resolveAccountingScopeInternal.ts` (até 27/11/2026 o arquivo morava em `scope/`; §8.6), nem os mesmos dois caminhos em `features/platform/`, onde a função mora desde 24/12 (§1.5) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
 | M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
 | M1 | feature só importa outra por `features/<x>/public/` ou, desde 23/12, `features/<x>/paises/<cc>/public/` (§1.5). Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
 | M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
@@ -195,6 +195,17 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
   `M1-cross-feature-via-public`. Plantios removidos.
 - **Prova da `PORTA_PURA`:** com a troca do PR-F2-5 plantada nos 130 importadores (59 em `models/` e `dtos/`), `check:arch` sai com 0 erro
   `L6`, contra os 68 que a revisão do #1828 contou na regra antiga. Sobram 18 erros de outras regras (`X1`, `F1`, `C1`, `LP1`, `M4`), tratados no item 16 do BRIEF. Desfeito.
+
+- **Emenda 2026-12-24 — o escopo entra na pasta comum (PR-F2-2, itens 7 a 9).** `AccountingScope`, `accountingScopeWhere` e
+  `resolveAccountingScopeInternal` moram em `platform/models/`; `accounting/models/{AccountingScope,resolveAccountingScopeInternal}.ts` são ponte.
+  - **`I6`:** passa a citar também `platform/{models,public}/resolveAccountingScopeInternal.ts`. Sem isso a regra não falharia: só deixaria de
+    proteger. Prova: `controllers/__sondaI6.ts` importando a porta da `platform` saía sem erro `I6` com a regra anterior; com a nova,
+    `error I6-controller-not-internal-scope` pela porta e por `models/`, `x 2 dependency violations`. Plantio removido.
+  - **`PORTA_PURA` (`L6`):** entram `platform/public/{accountingScope,resolveAccountingScopeInternal}.ts`, pelo critério de 23/12 (só reexportam
+    `models/`). O fato que as deixou de fora mudou: as duas pontes são models e as reexportam por valor. Sem as pontes, saem da lista.
+  - **`LP1`:** o `pathNot` passa a `^src/features/(platform/public/|accounting/services/AuditService\.ts$)`. Saem `dates` e
+    `accountingScope.types`; entra a porta da pasta comum, de onde `legalParameters` lê as duas. O `AuditService` sai no PR-F2-3.
+  - **Baseline:** 268 → 267. Sai `LegalParameterDto.ts → accounting/models/dates.ts` (`M1`), que deixou de existir.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
