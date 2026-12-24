@@ -137,6 +137,9 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
   /** `coluna:valor` das linhas válidas já vistas: a segunda com qualquer chave igual é recusada. */
   const taken = new Map<string, number>();
 
+  /** Cadastro já apontado por uma linha válida, mesmo que por outra chave. */
+  const takenTargets = new Map<string, number>();
+
   const rows = table.rows.map((cells, i): ValidatedRow => {
     const rowNumber = table.rowNumbers[i];
     const data: Record<string, unknown> = {};
@@ -206,6 +209,12 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
       fail(names[names.length - 1], 'KEY_CONFLICT', `As chaves (${names.join(', ')}) apontam para cadastros diferentes.`);
     }
     const targetId = found.size === 1 ? [...found][0] : null;
+    const firstOfTarget = targetId === null ? undefined : takenTargets.get(targetId);
+    if (firstOfTarget !== undefined && !errors.some((e) => e.code === 'DUPLICATE_IN_FILE')) {
+      const column = keys.find((k) => k.matches.length > 0)?.column ?? 'codigo';
+      const message = `A coluna "${column}" aponta para o mesmo cadastro da linha ${firstOfTarget}.`;
+      fail(column, 'DUPLICATE_IN_FILE', message);
+    }
     const stored = (targetId !== null && existing.records.get(targetId)) || {};
     // Achado só pelo e-mail, um CPF/CNPJ diferente é de outra pessoa (mãe e filha). Pelo código, é correção.
     const changesTaxId =
@@ -239,6 +248,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
     if (valid) {
       // Linha inválida não ocupa a chave.
       for (const key of keys) taken.set(`${key.column}:${key.value}`, rowNumber);
+      if (targetId !== null) takenTargets.set(targetId, rowNumber);
       if (changesTaxId && action === 'UPDATE') {
         const message = 'O CPF ou CNPJ do cadastro será trocado pelo da linha.';
         rowWarnings.push({ code: 'TAX_ID_CHANGED', message });

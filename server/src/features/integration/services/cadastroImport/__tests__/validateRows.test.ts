@@ -184,4 +184,13 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     expect(rows[0]).toMatchObject({ action: 'UPDATE', targetId: 'c1', data: { taxId: '529.982.247-25' } });
     expect(rows[0].warnings.map((w) => w.code)).toEqual(['TAX_ID_CHANGED']);
   });
+
+  it('duas linhas que acham o mesmo cadastro por chaves diferentes: a segunda é INVALID', async () => {
+    const opts = { records: [maria], codes: [{ externalCode: 'A', targetId: 'c1' }] };
+    const lines = ['A;Um;', ';Dois;12345678909', ';Três;12345678909'];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['codigo;nome;cpf_cnpj', ...lines], opts);
+    expect(rows.map((r) => r.status)).toEqual(['VALID', 'INVALID', 'INVALID']);
+    const message = 'A coluna "cpf_cnpj" aponta para o mesmo cadastro da linha 2.';
+    expect(rows[1].errors).toEqual([{ field: 'cpf_cnpj', code: 'DUPLICATE_IN_FILE', message }]);
+  });
 });
