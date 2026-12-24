@@ -10,7 +10,7 @@ import type {
 import { useTableData } from '../shared/dynamic-tables.client';
 
 export const TEMPLATE_NAMES: Record<CadastroImportKind, string> = {
-  IMPORT_CUSTOMERS: 'clientes', IMPORT_PRODUCTS: 'produtos', IMPORT_SERVICES: 'servicos',
+  IMPORT_CUSTOMERS: 'clientes', IMPORT_PRODUCTS: 'produtos', IMPORT_SERVICES: 'servicos', IMPORT_STOCK: 'estoque-inicial',
 };
 
 interface TableRef {
