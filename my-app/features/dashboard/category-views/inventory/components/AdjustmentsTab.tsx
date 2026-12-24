@@ -9,6 +9,7 @@ import { ADJUSTMENTS_PER_PAGE, useStockAdjustments, type AdjustmentAction, type 
 import { blockedText } from '../lib/adjustmentText';
 import { AdjustmentActionModal, type DatedAction } from './AdjustmentActionModal';
 import { AdjustmentFailureNotice } from './AdjustmentFailureNotice';
+import { useFocusFallback } from '../hooks/useFocusFallback';
 
 const button = 'rounded-xl border border-gray-200 dark:border-neutral-700 px-3 py-2 text-xs font-semibold hover:bg-gray-100 dark:hover:bg-neutral-800 disabled:opacity-50';
 const note = 'm-3 rounded-2xl border border-gray-200 dark:border-neutral-800 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3';
@@ -28,15 +29,22 @@ export function AdjustmentsTab({ unitId, onChanged }: { unitId: string; onChange
     const { t, i18n } = useTranslation(['inventory_view']);
     const { status, items, total, canWrite, page, setPage, reload, run, busy, failure, clearFailure } = useStockAdjustments(unitId, onChanged);
     const [dialog, setDialog] = useState<{ id: string; kind: DatedAction } | null>(null);
+    const { ref, arm } = useFocusFallback();
+    /** O mesmo bloco em todos os estados: é para ele que o foco volta. */
+    const region = (children: React.ReactNode) => (
+        <div ref={ref} tabIndex={-1} role="region" aria-label={t('inventory_view:tabs.adjustments', 'Ajustes')} className="flex h-full min-h-0 flex-col overflow-auto">
+            {children}
+        </div>
+    );
 
-    if (status === 'loading') return <div role="status" className={note}>{t('inventory_view:adjustments.loading', 'Carregando os ajustes...')}</div>;
-    if (status === 'forbidden') return <div role="alert" className={note}>{t('inventory_view:adjustments.forbidden', 'Sem permissão para ver os ajustes de estoque.')}</div>;
+    if (status === 'loading') return region(<div role="status" className={note}>{t('inventory_view:adjustments.loading', 'Carregando os ajustes...')}</div>);
+    if (status === 'forbidden') return region(<div role="alert" className={note}>{t('inventory_view:adjustments.forbidden', 'Sem permissão para ver os ajustes de estoque.')}</div>);
     if (status === 'error') {
-        return (
+        return region(
             <div role="alert" className={note}>
                 <span>{t('inventory_view:adjustments.load_error', 'Não deu para carregar os ajustes.')}</span>
-                <button type="button" className={button} onClick={() => void reload()}>{t('inventory_view:valued.retry', 'Tentar de novo')}</button>
-            </div>
+                <button type="button" className={button} onClick={() => { arm(); void reload(); }}>{t('inventory_view:valued.retry', 'Tentar de novo')}</button>
+            </div>,
         );
     }
 
@@ -57,8 +65,8 @@ export function AdjustmentsTab({ unitId, onChanged }: { unitId: string; onChange
         else notify(`${t('inventory_view:adjustments.still_stopped', 'O ajuste continua parado.')} ${blockedText(t, result.blockedReason)}`, 'warning');
     };
 
-    return (
-        <div className="flex h-full min-h-0 flex-col overflow-auto">
+    return region(
+        <>
             {failure && !dialog && <div className="px-3 pt-3"><AdjustmentFailureNotice failure={failure} /></div>}
             {total === 0 && <p className={note}>{t('inventory_view:adjustments.empty', 'Nenhum ajuste de estoque nesta unidade.')}</p>}
             <ul className="space-y-2 p-3">
@@ -86,6 +94,7 @@ export function AdjustmentsTab({ unitId, onChanged }: { unitId: string; onChange
                                     <button key={key} type="button" className={button} disabled={busy}
                                         onClick={() => {
                                             clearFailure();
+                                            arm();
                                             if (key === 'retry') void perform(a.id, { type: 'retry' });
                                             else setDialog({ id: a.id, kind: key });
                                         }}>
@@ -114,6 +123,6 @@ export function AdjustmentsTab({ unitId, onChanged }: { unitId: string; onChange
                     onConfirm={(action) => void perform(dialog.id, action)}
                 />
             )}
-        </div>
+        </>,
     );
 }
