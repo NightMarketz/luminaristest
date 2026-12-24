@@ -29,6 +29,7 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
   const [error, setError] = useState<string | null>(null);
   const [phoneInvalid, setPhoneInvalid] = useState(false);
   const sending = useRef(false);
+  const phoneRef = useRef<HTMLInputElement>(null);
   const [queryLoading, setQueryLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -51,7 +52,10 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
       router.push('/users/login?created=true');
     } catch (err: unknown) {
       const refused = (err as { error?: { fieldErrors?: Record<string, unknown> } }).error?.fieldErrors?.recoveryPhone;
-      if (refused) setPhoneInvalid(true);
+      if (refused) {
+        setPhoneInvalid(true);
+        phoneRef.current?.focus(); // o botão desabilitado no envio soltou o foco no body
+      }
       else setError(resolveErrorMessage(err, t));
     } finally {
       sending.current = false;
@@ -180,6 +184,7 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
               </div>
               <input
                 id="recoveryPhone"
+                ref={phoneRef}
                 name="recoveryPhone"
                 type="tel"
                 autoComplete="tel-national"
