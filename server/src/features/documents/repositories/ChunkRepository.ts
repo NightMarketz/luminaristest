@@ -40,11 +40,12 @@ export class ChunkRepository implements IChunkRepository {
     return rows.map(toOwner);
   }
 
-  async findStale(q: { stamp: string; userId?: string; afterId?: string; limit: number }): Promise<ChunkWithOwner[]> {
+  async findStale(q: { stamp: string; userId?: string; documentId?: string; afterId?: string; limit: number }): Promise<ChunkWithOwner[]> {
     const rows = await prisma.chunk.findMany({
       where: {
         OR: [{ embeddingModel: null }, { embeddingModel: { not: q.stamp } }],
         ...(q.userId ? { document: { userId: q.userId } } : {}),
+        ...(q.documentId ? { documentId: q.documentId } : {}),
         ...(q.afterId ? { id: { gt: q.afterId } } : {}),
       },
       include: WITH_OWNER,
@@ -54,11 +55,12 @@ export class ChunkRepository implements IChunkRepository {
     return rows.map(toOwner);
   }
 
-  async findStamped(q: { stamp: string; userId?: string; afterId?: string; limit: number }): Promise<ChunkWithOwner[]> {
+  async findStamped(q: { stamp: string; userId?: string; documentId?: string; afterId?: string; limit: number }): Promise<ChunkWithOwner[]> {
     const rows = await prisma.chunk.findMany({
       where: {
         embeddingModel: q.stamp,
         ...(q.userId ? { document: { userId: q.userId } } : {}),
+        ...(q.documentId ? { documentId: q.documentId } : {}),
         ...(q.afterId ? { id: { gt: q.afterId } } : {}),
       },
       include: WITH_OWNER,

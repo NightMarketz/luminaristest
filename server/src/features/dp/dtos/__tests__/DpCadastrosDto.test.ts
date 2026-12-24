@@ -52,15 +52,18 @@ describe('DpCadastrosDto', () => {
   });
 
   it('item 32 — convenção: fonte obrigatória, data de calendário, fim ≥ início', () => {
-    const c = { unitId: 'u1', sindicatoId: CUID, identificacao: 'MR000001/2026', vigenteDesde: '2026-03-01', fonte: 'Mediador MTE' };
+    const c = { unitId: 'u1', sindicatoId: CUID, identificacao: 'MR000001/2026', vigenteDesde: '2026-03-01', fonte: 'Mediador MTE', temTabelaDeJornada: true, exigeTermoRt: false };
     expect(CreateConvencaoSchema.safeParse(c).success).toBe(true);
     expect(CreateConvencaoSchema.safeParse({ ...c, fonte: undefined }).success).toBe(false);
+    expect(CreateConvencaoSchema.safeParse({ ...c, temTabelaDeJornada: undefined }).success).toBe(false);
+    expect(CreateConvencaoSchema.safeParse({ ...c, exigeTermoRt: undefined }).success).toBe(false);
+    expect(CreateConvencaoSchema.safeParse({ ...c, dataBaseMes: 13 }).success).toBe(false);
     expect(CreateConvencaoSchema.safeParse({ ...c, vigenteDesde: '2026-02-30' }).success).toBe(false);
     expect(CreateConvencaoSchema.safeParse({ ...c, vigenteAte: '2026-02-28' }).success).toBe(false);
   });
 
   it('item 33 — parâmetro: chave fechada, discriminador cuid, valor positivo até MAX_CENTS, cláusula obrigatória', () => {
-    const p = { unitId: 'u1', chave: 'PISO_SALARIAL_CENTS', discriminador: CUID, valorInt: '180000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-03-01' };
+    const p = { unitId: 'u1', chave: 'PISO_SALARIAL_CENTS', discriminador: CUID, valorInt: '180000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-03-01', vigenteAte: '2026-12-31', regime: 'GERAL', funcao: 'Cabeleireiro' };
     const ok = CreateConvencaoParametroSchema.safeParse(p);
     expect(ok.success && ok.data.valorInt).toBe(180000n);
     expect(CreateConvencaoParametroSchema.safeParse({ ...p, chave: 'ADICIONAL_NOTURNO_BP' }).success).toBe(false);
@@ -68,6 +71,10 @@ describe('DpCadastrosDto', () => {
     expect(CreateConvencaoParametroSchema.safeParse({ ...p, valorInt: '8796093022208' }).success).toBe(false); // MAX_CENTS (2^43−1, F-W2B-2 b) + 1
     expect(CreateConvencaoParametroSchema.safeParse({ ...p, valorInt: '8796093022207' }).success).toBe(true); // = MAX_CENTS
     expect(CreateConvencaoParametroSchema.safeParse({ ...p, clausula: '' }).success).toBe(false);
+    // DP-CONVENCAO PR-1: regime, fim e função sem valor pressuposto; faixa de admissão em ordem.
+    for (const campo of ['regime', 'vigenteAte', 'funcao']) expect(CreateConvencaoParametroSchema.safeParse({ ...p, [campo]: undefined }).success).toBe(false);
+    expect(CreateConvencaoParametroSchema.safeParse({ ...p, vigenteAte: null }).success).toBe(false);
+    expect(CreateConvencaoParametroSchema.safeParse({ ...p, admitidoDesde: '2026-07-01', admitidoAte: '2026-06-30' }).success).toBe(false);
     expect(CreateConvencaoParametroSchema.safeParse({ ...p, discriminador: undefined }).success).toBe(false);
   });
 

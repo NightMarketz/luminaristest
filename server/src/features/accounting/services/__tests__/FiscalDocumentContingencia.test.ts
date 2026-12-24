@@ -14,7 +14,7 @@ jest.mock('../../../../lib/factory', () => ({
 jest.mock('../../adapters/dfe/selectDfeEmissor', () => ({ __esModule: true, selectDfeEmissor: jest.fn() }));
 jest.mock('../../adapters/dfe/resolveEmissor', () => ({ __esModule: true, resolveEmissorFor: jest.fn() }));
 
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import logger from '../../../../lib/logger';
 import { FakeSefaz, makeTlsPki } from '../../../../../test/helpers/fakeSefaz';
 import { makeTestCert } from '../../../../../test/helpers/nfeSignature';
@@ -68,7 +68,7 @@ const perfilProduto = {
 };
 
 type Row = Record<string, unknown> & { id: string; status: string; currentAttemptNo: number; createdAt: Date };
-type Attempt = { attemptNo: number; ref: string; payloadJson: string; resultStatus: string | null; resultJson: string | null; sentAt: Date };
+type Attempt = { attemptNo: number; ref: string; payloadJson: string; certFingerprintSha256: string | null; resultStatus: string | null; resultJson: string | null; sentAt: Date };
 
 /** Repositório em memória: só o que emissão + ciclo usam, com a guarda `whenStatusIn` do `FiscalDocumentRepository`. */
 class MemRepo {
@@ -100,7 +100,7 @@ class MemRepo {
       .map(this.full);
   createPendingAttachment = jest.fn();
   createSent = async (_s: unknown, data: Record<string, unknown>) => {
-    const { payloadJson, initialStatus, ...doc } = data;
+    const { payloadJson, initialStatus, certFingerprintSha256 = null, ...doc } = data;
     const id = `doc-${++this.n}`;
     this.docs.set(id, {
       id, userId: 'u1', unitId: 'unit-1', ...doc, saleKey: (doc.saleKey as string) ?? doc.saleId, status: (initialStatus as string) ?? 'SENT',
@@ -109,11 +109,11 @@ class MemRepo {
       vIssCents: null, vIbsCents: null, vCbsCents: null, xmlAttachmentId: null, pdfAttachmentId: null, createdAt: new Date(Date.now() + this.n),
       pollAttempts: 0, nextPollAt: null, pollGaveUpAt: null, pollLastError: null, pollDeferredSince: null, pollAlertedAt: null, pollCommFailingSince: null,
     });
-    this.attempts.set(id, [{ attemptNo: 1, ref: `${id}:1`, payloadJson: payloadJson as string, resultStatus: null, resultJson: null, sentAt: new Date() }]);
+    this.attempts.set(id, [{ attemptNo: 1, ref: `${id}:1`, payloadJson: payloadJson as string, certFingerprintSha256: certFingerprintSha256 as string | null, resultStatus: null, resultJson: null, sentAt: new Date() }]);
     return this.full(this.docs.get(id)!);
   };
-  appendAttempt = async (_s: unknown, a: { documentId: string; attemptNo: number; payloadJson: string }) => {
-    const row = { attemptNo: a.attemptNo, ref: `${a.documentId}:${a.attemptNo}`, payloadJson: a.payloadJson, resultStatus: null, resultJson: null, sentAt: new Date() };
+  appendAttempt = async (_s: unknown, a: { documentId: string; attemptNo: number; payloadJson: string; certFingerprintSha256?: string | null }) => {
+    const row = { attemptNo: a.attemptNo, ref: `${a.documentId}:${a.attemptNo}`, payloadJson: a.payloadJson, certFingerprintSha256: a.certFingerprintSha256 ?? null, resultStatus: null, resultJson: null, sentAt: new Date() };
     this.attempts.get(a.documentId)!.push(row);
     return row;
   };
@@ -283,6 +283,8 @@ describe('X10a PR-9 — contingência off-line da NFC-e', () => {
     expect(view).toMatchObject({ status: 'CONTINGENCY', numero: '2', currentAttemptNo: 2, errors: [] });
     const normal = payloadDe(view.id, 1);
     const offline = payloadDe(view.id, 2);
+    // EN-3 (F-NE-7 a): a tentativa off-line também diz qual certificado a assina
+    expect(repo.attempts.get(view.id)!.map((a) => a.certFingerprintSha256)).toEqual(Array(2).fill(createHash('sha256').update(new X509Certificate(certPem).raw).digest('hex')));
     expect(normal.infNFe.ide).toMatchObject({ tpEmis: 1, nNF: 1 });
     expect(offline.infNFe.ide).toMatchObject({ tpEmis: 9, nNF: 2, xJust: XJUST_ENTRADA_AUTOMATICA, dhCont: expect.any(String) });
     expect(offline.infNFe.Id.slice(3)[34]).toBe('9'); // a chave carrega o tpEmis (posição 35)

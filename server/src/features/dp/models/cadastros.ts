@@ -56,6 +56,77 @@ export function parametroCctVigente<T extends ParametroCct>(
   return melhor;
 }
 
+/**
+ * BE-INCR-DP-CONVENCAO §2.1 item 4 — regime do parâmetro. `GERAL` é o de todos; `REPIS` só vale com certificado vigente.
+ */
+export const CCT_REGIMES = ['GERAL', 'REPIS'] as const;
+/** §2.1 item 3 — `PLENO`: piso e demais regras reduzidas; `SO_PISO`: só o piso. */
+export const REPIS_TIPOS = ['PLENO', 'SO_PISO'] as const;
+export const REPIS_MOTIVOS_SO_PISO = ['EQUIVALENCIA_SALARIAL', 'EMPRESA_ACIMA_DO_LIMITE'] as const;
+/** §2.1 item 8 — resposta do contador: o piso estadual alcança ou não o cargo. */
+export const PISO_ESTADUAL_RESPOSTAS = ['ALCANCA', 'NAO_ALCANCA'] as const;
+
+/** A que admissões a linha se aplica; nulo = sem limite daquele lado. */
+export interface FaixaAdmissao {
+  admitidoDesde: string | null;
+  admitidoAte: string | null;
+}
+
+/** §2.1 item 4 — duas faixas têm admissão em comum. Linha sem data cobre todas, então cruza com qualquer outra. */
+export function admissaoCruza(a: FaixaAdmissao, b: FaixaAdmissao): boolean {
+  const antes = (fim: string | null, inicio: string | null) => fim !== null && inicio !== null && fim < inicio;
+  return !antes(a.admitidoAte, b.admitidoDesde) && !antes(b.admitidoAte, a.admitidoDesde);
+}
+
+/** O que o certificado precisa ter, pelo tipo (§2.1 item 3). */
+export interface CamposRepis {
+  tipo: string;
+  adotaHoraExtraReduzida?: boolean | null;
+  adotaAdicionalTempoReduzido?: boolean | null;
+  motivoSoPiso?: string | null;
+  beneficioConcedido?: string | null;
+  certidaoBeneficio?: string | null;
+  termoRtDesde?: string | null;
+  termoRtAte?: string | null;
+  desenquadradoDesde?: string | null;
+  vigenteDesde: string;
+  vigenteAte: string;
+}
+
+/** O que está errado no certificado, por campo; vazio = válido. A mensagem nunca repete o texto digitado. */
+export function problemasDoCertificado(c: CamposRepis): { campo: keyof CamposRepis; mensagem: string }[] {
+  const p: { campo: keyof CamposRepis; mensagem: string }[] = [];
+  const exige = (campo: keyof CamposRepis, porque: string) => {
+    if (c[campo] === null || c[campo] === undefined) p.push({ campo, mensagem: `${campo} é obrigatório ${porque}` });
+  };
+  const recusa = (campo: keyof CamposRepis, porque: string) => {
+    if (c[campo] !== null && c[campo] !== undefined) p.push({ campo, mensagem: `${campo} não se aplica ${porque}` });
+  };
+  if (c.vigenteAte < c.vigenteDesde) p.push({ campo: 'vigenteAte', mensagem: 'vigenteAte < vigenteDesde' });
+  if (c.tipo === 'PLENO') {
+    exige('adotaHoraExtraReduzida', 'no certificado PLENO');
+    exige('adotaAdicionalTempoReduzido', 'no certificado PLENO');
+    for (const f of ['motivoSoPiso', 'beneficioConcedido', 'certidaoBeneficio'] as const) recusa(f, 'ao certificado PLENO');
+  } else {
+    recusa('adotaHoraExtraReduzida', 'ao certificado SO_PISO');
+    recusa('adotaAdicionalTempoReduzido', 'ao certificado SO_PISO');
+    exige('motivoSoPiso', 'no certificado SO_PISO');
+    if (c.motivoSoPiso === 'EMPRESA_ACIMA_DO_LIMITE') {
+      exige('beneficioConcedido', 'para empresa acima do limite');
+      exige('certidaoBeneficio', 'para empresa acima do limite');
+    }
+  }
+  if ((c.termoRtDesde ?? null) !== null || (c.termoRtAte ?? null) !== null) {
+    exige('termoRtDesde', 'junto com o fim do termo');
+    exige('termoRtAte', 'junto com o início do termo');
+    if (c.termoRtDesde && c.termoRtAte && c.termoRtAte < c.termoRtDesde) p.push({ campo: 'termoRtAte', mensagem: 'termoRtAte < termoRtDesde' });
+  }
+  if (c.desenquadradoDesde && (c.desenquadradoDesde < c.vigenteDesde || c.desenquadradoDesde > c.vigenteAte)) {
+    p.push({ campo: 'desenquadradoDesde', mensagem: 'o desenquadramento precisa cair dentro da vigência do certificado' });
+  }
+  return p;
+}
+
 /** Item 33 — `dentro` cabe inteira em `fora` (fim nulo = sem fim). */
 export function vigenciaContida(dentro: Vigencia, fora: Vigencia): boolean {
   if (dentro.vigenteDesde < fora.vigenteDesde) return false;

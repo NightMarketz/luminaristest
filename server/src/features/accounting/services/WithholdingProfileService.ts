@@ -9,6 +9,7 @@ import type { AuditService } from './AuditService';
 import type { CreateWithholdingProfileInput, UpdateWithholdingProfileInput } from '../dtos/WithholdingProfileDto';
 import { AVISO_PERFIL_RETENCAO, erroDoPerfilRetencao, vigenciasDoPerfilSeSobrepoem, type PerfilRetencaoDados } from '../models/withholdingProfile';
 import { naturezaRendimentoVigente } from '../models/retencaoParams';
+import { describeVigencia, NATUREZA_SERVICO_PT } from '../models/rotulosMensagem';
 
 export const WITHHOLDING_PROFILE_CREATED = 'withholding_profile.created';
 export const WITHHOLDING_PROFILE_UPDATED = 'withholding_profile.updated';
@@ -123,7 +124,7 @@ export class WithholdingProfileService {
     );
     if (conflito) {
       throw new ConflictError(
-        `VIGENCIA_SOBREPOSTA: a contraparte já tem perfil ${data.naturezaServico} de ${conflito.vigenteDesde} a ${conflito.vigenteAte ?? 'em aberto'} (id ${conflito.id}), que se cruza com ${data.vigenteDesde} a ${data.vigenteAte ?? 'em aberto'}.`,
+        `VIGENCIA_SOBREPOSTA: a contraparte já tem perfil de retenção para ${NATUREZA_SERVICO_PT[data.naturezaServico]}, ${describeVigencia(conflito.vigenteDesde, conflito.vigenteAte)}, que se cruza com o novo, ${describeVigencia(data.vigenteDesde, data.vigenteAte)}.`,
         'VIGENCIA_SOBREPOSTA',
       );
     }

@@ -16,6 +16,8 @@ import { ChunkRepository } from '../repositories/ChunkRepository';
 import { ChunkVectorRepository } from '../repositories/ChunkVectorRepository';
 import { DocumentRepository } from '../repositories/DocumentRepository';
 import { DocumentPolicy } from '../policies/DocumentPolicy';
+import { DocumentFileStore } from '@/lib/documentFileStore';
+import { InMemoryDocumentQueue } from '../adapters/InMemoryDocumentQueue';
 import { DocumentService } from '../services/DocumentService';
 import { DocumentProcessingPipeline } from '../services/DocumentProcessingPipeline';
 import { ChunkReindexService } from '../services/ChunkReindexService';
@@ -38,6 +40,9 @@ class FakeEmbedder implements IUserEmbedder {
   stamp = 'fake:det@768';
   badDimsFor: string | null = null;
   async currentStamp(): Promise<string> {
+    return this.stamp;
+  }
+  async currentKey(): Promise<string> {
     return this.stamp;
   }
   async embed(_userId: string, texts: string[]) {
@@ -139,7 +144,7 @@ describe('item 9 — exclusão (caminho 2: vetor antes do SQL)', () => {
     await pipeline().processDocument(await asDoc(reciboAna.id), 'x');
     const reciboChunks = (await prisma.chunk.findMany({ where: { documentId: reciboAna.id } })).map((c) => c.id);
 
-    const docs = new DocumentService(documentRepo, chunkRepo, vectors, processing, new DocumentPolicy(), userRepo, embedder);
+    const docs = new DocumentService(documentRepo, vectors, new DocumentPolicy(), new DocumentFileStore(), () => new InMemoryDocumentQueue());
     await docs.deleteDocument(contratoAna.id, ctxFor({ id: ana.id, username: 'ana' }));
 
     expect((await vecRows()).sort()).toEqual(reciboChunks.sort());
@@ -158,7 +163,7 @@ describe('item 10 — reindexação', () => {
 
     const summary = await new ChunkReindexService(chunkRepo, vectors, embedder).reindex();
 
-    expect(summary).toEqual({ users: 1, reindexed: 3 });
+    expect(summary).toEqual({ users: 1, reindexed: 3, awaitingBudget: 0, failed: 0 });
     const hits = await vectors.search({ userId: ana.id, stamp: embedder.stamp, vector: query, limit: 1 });
     const top = await prisma.chunk.findUnique({ where: { id: hits[0].chunkId } });
     expect(top?.text).toBe(TRECHOS[2]);
@@ -174,10 +179,10 @@ describe('item 10 — reindexação', () => {
 
     const summary = await new ChunkReindexService(chunkRepo, vectors, embedder).reindex();
 
-    expect(summary).toEqual({ users: 1, reindexed: 3 });
+    expect(summary).toEqual({ users: 1, reindexed: 3, awaitingBudget: 0, failed: 0 });
     expect((await vecRows()).length).toBe(3);
     const again = await new ChunkReindexService(chunkRepo, vectors, embedder).reindex();
-    expect(again).toEqual({ users: 1, reindexed: 0 });
+    expect(again).toEqual({ users: 1, reindexed: 0, awaitingBudget: 0, failed: 0 });
   });
 
   it('vec0 restaurada com o carimbo antigo e a Chunk com o atual ⇒ reindexar refaz (ressalva da r2 do #1121)', async () => {
@@ -190,10 +195,10 @@ describe('item 10 — reindexação', () => {
 
     const summary = await new ChunkReindexService(chunkRepo, vectors, embedder).reindex();
 
-    expect(summary).toEqual({ users: 1, reindexed: 3 });
+    expect(summary).toEqual({ users: 1, reindexed: 3, awaitingBudget: 0, failed: 0 });
     expect((await vecRows()).length).toBe(3);
     expect((await vectors.search({ userId: ana.id, stamp: embedder.stamp, vector: query, limit: 10 })).length).toBe(3);
-    expect(await new ChunkReindexService(chunkRepo, vectors, embedder).reindex()).toEqual({ users: 1, reindexed: 0 });
+    expect(await new ChunkReindexService(chunkRepo, vectors, embedder).reindex()).toEqual({ users: 1, reindexed: 0, awaitingBudget: 0, failed: 0 });
   });
 
   it('trechos sem carimbo (vindos do índice antigo) ganham vetor; --user restringe ao dono', async () => {
@@ -203,7 +208,7 @@ describe('item 10 — reindexação', () => {
 
     const summary = await new ChunkReindexService(chunkRepo, vectors, embedder).reindex({ userId: ana.id });
 
-    expect(summary).toEqual({ users: 1, reindexed: 1 });
+    expect(summary).toEqual({ users: 1, reindexed: 1, awaitingBudget: 0, failed: 0 });
     expect(await vectors.search({ userId: ana.id, stamp: embedder.stamp, vector: vectorOf('trecho antigo da ana'), limit: 10 })).toHaveLength(1);
     expect(await vectors.search({ userId: bia.id, stamp: embedder.stamp, vector: vectorOf('trecho antigo da bia'), limit: 10 })).toEqual([]);
   });

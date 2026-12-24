@@ -131,6 +131,14 @@ describe('item 11 — createSubstitute (mesmo caminho da emissão)', () => {
     expect(repo.nextNumber).not.toHaveBeenCalled(); // modo manual: o portal numera
   });
 
+  it('CENTAVOS-EXATOS PR-5: vDescIncondCents sai do texto do payload sem passar por float (2^53 + 1 centavos)', async () => {
+    const { svc, repo } = make([row()]);
+    const valores = { ...payload.infDPS.valores, vServPrest: { vServ: '90071992547409.94' }, vDescCondIncond: { vDescIncond: '90071992547409.93' } };
+    const comDesconto = { ...payload, infDPS: { ...payload.infDPS, valores } };
+    await svc.createSubstitute(SCOPE as never, row() as never, { payload: comDesconto, vServCents: 10000, cnpjEmitente: '11222333000181', partnerAccountRef: null, subst: { cMotivo: '03', xMotivo: null } });
+    expect((repo.createSent.mock.calls[0][1] as Record<string, unknown>).vDescIncondCents).toBe(9_007_199_254_740_993n);
+  });
+
   it('review M1: original cancelada entre a guarda e o insert (relida DENTRO da tx) → 409, nenhuma substituta criada', async () => {
     const { svc, repo } = make([row()]);
     const fora = repo.findById;

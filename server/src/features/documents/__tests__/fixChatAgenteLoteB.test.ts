@@ -17,7 +17,7 @@ jest.mock('@/controllers/documentsController', () => {
   const pass = (_req: Request, _res: Response, next: NextFunction) => next();
   return {
   listDocuments: ok, listDocumentNames: ok, getDocumentById: ok, deleteDocument: ok, searchDocuments: ok,
-  uploadDocument: ok, updateDocument: ok, uploadMiddleware: pass, 
+  uploadDocument: ok, updateDocument: ok, uploadMiddleware: pass, getEmbeddingProvider: ok, setEmbeddingProvider: ok,
   tokenCostUpload: pass, computeTokenCost: ok,
   };
 });

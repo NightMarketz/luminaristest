@@ -22,6 +22,9 @@ export const DP_LEGAL_TABLES = [
   // BE-INCR-DP-F2 PR-1 (item 13): Tabela 07 do eSocial (tipos de dependente), no padrão do D-8 do F0+F1. Consumidor =
   // features/dp/services/DpDependenteService.ts.
   'ESOCIAL_TIPO_DEPENDENTE',
+  // BE-INCR-DP-CONVENCAO PR-1 (§2.1 item 8): piso estadual por UF. Só o formato: a linha entra pelo fluxo do
+  // LegalParameter, depois de conferida na publicação oficial. Consumidor = a escolha do piso (PR-2 do mesmo BRIEF).
+  'PISO_ESTADUAL',
 ] as const;
 
 /**

@@ -80,16 +80,16 @@ describe('/api/dp cadastros de estrutura (item 35)', () => {
     expect(s.status).toBe(201);
     const cargo = await request(app).post('/api/dp/cargos').set(auth).send({ unitId: UNIT, nome: 'Cabeleireiro', cbo: '516110' });
     const conv = await request(app).post('/api/dp/convencoes').set(auth).send({
-      unitId: UNIT, sindicatoId: s.body.data.id, identificacao: 'MR000001/2026', vigenteDesde: '2026-03-01', fonte: 'registro no Mediador',
+      unitId: UNIT, sindicatoId: s.body.data.id, identificacao: 'MR000001/2026', vigenteDesde: '2026-03-01', fonte: 'registro no Mediador', temTabelaDeJornada: true, exigeTermoRt: false,
     });
     expect(conv.status).toBe(201);
     const base = `/api/dp/convencoes/${conv.body.data.id}/parametros`;
     const p = await request(app).post(base).set(auth).send({
-      unitId: UNIT, chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.body.data.id, valorInt: '180000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-03-01',
+      unitId: UNIT, chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.body.data.id, valorInt: '180000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-03-01', vigenteAte: '2026-12-31', regime: 'GERAL', funcao: 'Cabeleireiro',
     });
     expect([p.status, p.body.data.valorInt]).toEqual([201, '180000']);
     const sobre = await request(app).post(base).set(auth).send({
-      unitId: UNIT, chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.body.data.id, valorInt: '190000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-06-01',
+      unitId: UNIT, chave: 'PISO_SALARIAL_CENTS', discriminador: cargo.body.data.id, valorInt: '190000', clausula: 'Cláusula 3ª', vigenteDesde: '2026-06-01', vigenteAte: '2026-12-31', regime: 'GERAL', funcao: 'Cabeleireiro',
     });
     expect([sobre.status, sobre.body.code]).toEqual([409, 'DP_VERSAO_SOBREPOSTA']);
     const pid = p.body.data.id;

@@ -1,6 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { IDocument, DocumentContextUpdateInput, DocumentCreateInput, DocumentUpdateInput, DocumentStatus, DocumentPurpose } from '../models/Document.model';
 import { IDocumentRepository } from './IDocumentRepository';
+import { ERROS_DE_CHAVE_OU_PROVEDOR } from '../../../lib/embedding/EmbeddingProvider';
 import type { Document as PrismaDocument } from 'generated/prisma';
 import { ProcessingStatus as PrismaProcessingStatus, DocumentPurpose as PrismaDocumentPurpose, Prisma } from 'generated/prisma';
 
@@ -131,11 +132,50 @@ export class DocumentRepository implements IDocumentRepository {
     };
   }
 
-  async failStuckProcessing(cutoff: Date): Promise<number> {
+  async findStuckProcessingIds(cutoff: Date): Promise<string[]> {
+    const rows = await prisma.document.findMany({
+      where: { status: PrismaProcessingStatus.PROCESSING, updatedAt: { lt: cutoff } },
+      select: { id: true },
+    });
+    return rows.map((d) => d.id);
+  }
+
+  async findIdsAwaitingBudget(): Promise<string[]> {
+    const rows = await prisma.document.findMany({ where: { status: PrismaProcessingStatus.AWAITING_BUDGET }, select: { id: true } });
+    return rows.map((d) => d.id);
+  }
+
+  async failStuckProcessing(cutoff: Date, ids: string[]): Promise<number> {
     const { count } = await prisma.document.updateMany({
-      where: { status: DocumentStatus.PROCESSING as unknown as PrismaProcessingStatus, updatedAt: { lt: cutoff } },
+      where: { id: { in: ids }, status: PrismaProcessingStatus.PROCESSING, updatedAt: { lt: cutoff } },
       data: { status: DocumentStatus.FAILED as unknown as PrismaProcessingStatus, processingError: 'Processing timeout', processingDate: new Date() },
     });
     return count;
+  }
+
+  async markAwaitingBudget(userId: string, stamp: string, documentIds: string[], reason: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: {
+        userId,
+        status: PrismaProcessingStatus.COMPLETED,
+        OR: [{ id: { in: documentIds } }, { chunks: { some: { OR: [{ embeddingModel: null }, { embeddingModel: { not: stamp } }] } } }],
+      },
+      data: { status: PrismaProcessingStatus.AWAITING_BUDGET, processingError: reason },
+    });
+  }
+
+  async completeReindexed(userId: string, stamp: string, documentId?: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: {
+        userId,
+        ...(documentId && { id: documentId }),
+        OR: [
+          { status: PrismaProcessingStatus.AWAITING_BUDGET },
+          { status: { in: [PrismaProcessingStatus.ERROR, PrismaProcessingStatus.FAILED] }, processingError: { in: ERROS_DE_CHAVE_OU_PROVEDOR() } },
+        ],
+        chunks: { some: {}, every: { embeddingModel: stamp } },
+      },
+      data: { status: PrismaProcessingStatus.COMPLETED, processingError: null, processingDate: new Date() },
+    });
   }
 }

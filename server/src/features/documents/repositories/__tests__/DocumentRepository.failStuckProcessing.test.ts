@@ -7,15 +7,15 @@ import { DocumentRepository } from '../DocumentRepository';
 const updateMany = prisma.document.updateMany as unknown as jest.Mock;
 
 describe('DocumentRepository.failStuckProcessing', () => {
-  it('grava FAILED só em quem está em PROCESSING sem atualização desde o corte, e devolve quantos foram', async () => {
+  it('grava FAILED só em quem, entre os ids pedidos, está em PROCESSING sem atualização desde o corte, e devolve quantos foram', async () => {
     const cutoff = new Date('2026-12-22T10:00:00.000Z');
     updateMany.mockResolvedValue({ count: 3 });
 
-    await expect(new DocumentRepository().failStuckProcessing(cutoff)).resolves.toBe(3);
+    await expect(new DocumentRepository().failStuckProcessing(cutoff, ['a', 'b'])).resolves.toBe(3);
 
     expect(updateMany).toHaveBeenCalledTimes(1);
     expect(updateMany).toHaveBeenCalledWith({
-      where: { status: 'PROCESSING', updatedAt: { lt: cutoff } },
+      where: { id: { in: ['a', 'b'] }, status: 'PROCESSING', updatedAt: { lt: cutoff } },
       data: { status: 'FAILED', processingError: 'Processing timeout', processingDate: expect.any(Date) },
     });
   });

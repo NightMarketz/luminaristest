@@ -5,10 +5,11 @@ import { ConflictError, NotFoundError, ForbiddenError, ValidationError } from '.
 import { IActionProposalRepository } from '../repositories/IActionProposalRepository';
 import { IDynamicTablePolicy } from '../../dynamicTables/policies/IDynamicTablePolicy';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
-import { agentToolError, QueryTableDataResult } from '../models/AgentTool.model';
+import { agentToolError, type AgentToolError, QueryTableDataResult } from '../models/AgentTool.model';
 import { ActionProposal, Prisma } from 'generated/prisma';
 import OpenAI from 'openai';
 import type { DocumentSearchService } from '../../documents/services/DocumentSearchService';
+import { AppError } from '../../../lib/errors';
 import { SearchDocumentsToolArgsSchema } from '../../documents/dtos/DocumentDto';
 import { wrapUntrustedData } from '../../../lib/untrustedData';
 import type { RagTurn } from './ragTurn';
@@ -264,7 +265,15 @@ export class LuminarisAgentService {
                 const parsed = SearchDocumentsToolArgsSchema.safeParse(args);
                 // BRD F-57.2: a model argument error goes back to the model, like query_table_data's FILTRO_INVALIDO.
                 if (!parsed.success) return agentToolError('ARGUMENTOS_INVALIDOS', 'Argumentos inválidos para search_documents.');
-                const { hits, stamp } = await this.documentSearch.search(user, parsed.data.query, { limit: parsed.data.limit });
+                let found: Awaited<ReturnType<DocumentSearchService['search']>>;
+                try {
+                    found = await this.documentSearch.search(user, parsed.data.query, { limit: parsed.data.limit });
+                } catch (error) {
+                    // RAG-PR-C: sem orçamento, chave recusada ou sem chave voltam ao modelo com o nome e o texto nosso.
+                    if (error instanceof AppError && /^(RAG_|EMBEDDING_)/.test(error.errorCode)) return agentToolError(error.errorCode as AgentToolError['error'], error.message);
+                    throw error;
+                }
+                const { hits, stamp } = found;
                 // Item 17: o trecho é de arquivo de terceiro — volta ao modelo delimitado como dado, nunca como instrução.
                 // Item 15f (emenda 07/11, F-RAG-M6 = b): no DESCRITIVO cada trecho leva o marcador [n], contínuo no turno;
                 // no RÁPIDO, os trechos voltam como no item 16. O chunkId fica no servidor (o modelo cita o número).

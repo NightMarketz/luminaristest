@@ -1,0 +1,48 @@
+import { AppError } from '../../../../../../lib/errors';
+import { PARTE_B_ABERTA } from '../../../../models/taxAssessmentCalc';
+import type { OccurrencePreview, Prerequisite } from '../../../../models/complianceCycle';
+import { brl } from '../../../../models/presumidoTeto';
+
+/**
+ * CICLO-FISCAL PR-1 (BRIEF item 7) — os erros nomeados dos serviços donos que são "falta algo do usuário ou da plataforma",
+ * e não defeito. Um código que não está aqui sobe e conta como falha da PJ.
+ */
+const PRE_REQUISITO_DO_ERRO: Readonly<Record<string, string>> = {
+  PARAMETRO_LEGAL_AUSENTE: 'LEGAL_PARAMETER_MISSING',
+  TAX_ASSESSMENT_ORDER: 'PREVIOUS_PERIOD_PENDING',
+  IBS_CBS_ASSESSMENT_ORDER: 'PREVIOUS_PERIOD_PENDING',
+  PRESUMIDO_TETO_EXCEDIDO: 'TETO_PRESUMIDO_EXCEDIDO',
+  [PARTE_B_ABERTA]: 'LALUR_PARTE_B',
+};
+
+export function preRequisitoDoErro(error: unknown): Prerequisite | null {
+  if (!(error instanceof AppError)) return null;
+  const code = PRE_REQUISITO_DO_ERRO[error.errorCode];
+  return code ? { code, detail: error.message } : null;
+}
+
+type Aviso = OccurrencePreview['notices'][number];
+
+/** Os serviços donos avisam em texto; quando ele abre com `CODIGO_ASSIM: `, esse é o código. */
+export function avisosDe(textos: readonly string[]): Aviso[] {
+  return textos.map((texto) => {
+    const [prefixo, codigo] = /^([A-Z0-9]+(?:_[A-Z0-9]+)+): /.exec(texto) ?? [];
+    return { code: codigo ?? 'AVISO_DA_APURACAO', detail: prefixo ? texto.slice(prefixo.length) : texto, blocking: false };
+  });
+}
+
+/** Retenção gravada nos recebimentos e fora da conta: o a pagar está maior que o devido até alguém informá-la. */
+export const avisoDeRetencao = (tributo: string, valorCents: string): Aviso => ({
+  code: 'RETENCAO_NAO_INFORMADA',
+  detail: `Há ${brl(BigInt(valorCents))} de ${tributo} retidos nos recebimentos do período que não foram informados na apuração.`,
+  blocking: true,
+});
+
+/** Pré-requisito de quem calculou a prévia mas não tem onde lançar a provisão. */
+export const contasDaProvisao = (configuradas: boolean): Prerequisite[] =>
+  configuradas ? [] : [{ code: 'PROVISION_ACCOUNTS_MISSING', detail: 'Configure as contas da provisão no perfil fiscal da unidade.' }];
+
+/** A unidade da linha confirmada por último (F-CF-10 a). */
+export function unidadeDaUltima(linhas: ReadonlyArray<{ unitId: string; confirmedAt: Date }>): string | null {
+  return [...linhas].sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime())[0]?.unitId ?? null;
+}

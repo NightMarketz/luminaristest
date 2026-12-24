@@ -688,6 +688,8 @@ export interface EntradaReal {
 }
 
 const F_M300 = 'ECF Leiaute 12, Tabela Dinâmica M300A/M350A (TIPO LANÇ A/E/P)';
+/** Código do 400 de quem apura o Lucro Real com a Parte B aberta (trimestre e ajuste anual). */
+export const PARTE_B_ABERTA = 'LALUR_PARTE_B_ABERTA';
 
 /**
  * Item 10 (A5) — Real trimestral. L = resultado (já antes da CSLL: a linha 9 `CA` da M300A não se soma) + Σ linhas
@@ -696,7 +698,7 @@ const F_M300 = 'ECF Leiaute 12, Tabela Dinâmica M300A/M350A (TIPO LANÇ A/E/P)'
  */
 export function apurarRealTrimestral(e: EntradaReal): ResultadoApuracao {
   if (!e.parteBFechada) {
-    throw new ValidationError(`Feche a Parte B do e-Lalur/e-Lacs de ${e.periodo}/${e.ano} antes de apurar o Real (mesma pré-condição da ECF).`);
+    throw new ValidationError(`Feche a Parte B do e-Lalur/e-Lacs de ${e.periodo}/${e.ano} antes de apurar o Real (mesma pré-condição da ECF).`, null, PARTE_B_ABERTA);
   }
   let codigoReceita: CodigoReceitaVigente;
   if (e.tributo === 'IRPJ') {

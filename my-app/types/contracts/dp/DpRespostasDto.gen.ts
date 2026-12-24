@@ -23,6 +23,8 @@ nome: string
 cbo: string
 createdAt: string
 updatedAt: string
+pisoEstadualResposta: (string | null)
+pisoEstadualFonte: (string | null)
 }
 export interface DpCargosPaginaInput {
 items: {
@@ -31,6 +33,8 @@ nome: string
 cbo: string
 createdAt: string
 updatedAt: string
+pisoEstadualResposta: (string | null)
+pisoEstadualFonte: (string | null)
 }[]
 total: number
 page: number
@@ -47,6 +51,11 @@ vigenteDesde: string
 vigenteAte: (string | null)
 createdAt: string
 updatedAt: string
+regime: string
+admitidoDesde: (string | null)
+admitidoAte: (string | null)
+funcao: (string | null)
+instrumento: (string | null)
 }
 export interface DpConvencaoViewInput {
 id: string
@@ -57,6 +66,10 @@ vigenteAte: (string | null)
 fonte: string
 createdAt: string
 updatedAt: string
+sindicatoPatronalId: (string | null)
+dataBaseMes: (number | null)
+temTabelaDeJornada: (boolean | null)
+exigeTermoRt: (boolean | null)
 }
 export interface DpConvencoesPaginaInput {
 items: {
@@ -68,6 +81,10 @@ vigenteAte: (string | null)
 fonte: string
 createdAt: string
 updatedAt: string
+sindicatoPatronalId: (string | null)
+dataBaseMes: (number | null)
+temTabelaDeJornada: (boolean | null)
+exigeTermoRt: (boolean | null)
 }[]
 total: number
 page: number
@@ -380,6 +397,80 @@ origem: string
 createdAt: string
 updatedAt: string
 trabalhadorNome: string
+}[]
+total: number
+page: number
+limit: number
+}
+export interface DpEstabelecimentoConvencaoViewInput {
+id: string
+unitId: string
+convencaoId: (string | null)
+motivoNenhuma: (string | null)
+vigenteDesde: string
+vigenteAte: (string | null)
+fonte: string
+createdAt: string
+updatedAt: string
+}
+export interface DpEstabelecimentoConvencoesPaginaInput {
+items: {
+id: string
+unitId: string
+convencaoId: (string | null)
+motivoNenhuma: (string | null)
+vigenteDesde: string
+vigenteAte: (string | null)
+fonte: string
+createdAt: string
+updatedAt: string
+}[]
+total: number
+page: number
+limit: number
+}
+export interface DpRepisCertificadoViewInput {
+id: string
+unitId: string
+convencaoId: string
+identificacao: string
+tipo: string
+adotaHoraExtraReduzida: (boolean | null)
+adotaAdicionalTempoReduzido: (boolean | null)
+motivoSoPiso: (string | null)
+beneficioConcedido: (string | null)
+certidaoBeneficio: (string | null)
+termoRtDesde: (string | null)
+termoRtAte: (string | null)
+desenquadradoDesde: (string | null)
+desenquadramentoMotivo: (string | null)
+vigenteDesde: string
+vigenteAte: string
+fonte: string
+createdAt: string
+updatedAt: string
+}
+export interface DpRepisCertificadosPaginaInput {
+items: {
+id: string
+unitId: string
+convencaoId: string
+identificacao: string
+tipo: string
+adotaHoraExtraReduzida: (boolean | null)
+adotaAdicionalTempoReduzido: (boolean | null)
+motivoSoPiso: (string | null)
+beneficioConcedido: (string | null)
+certidaoBeneficio: (string | null)
+termoRtDesde: (string | null)
+termoRtAte: (string | null)
+desenquadradoDesde: (string | null)
+desenquadramentoMotivo: (string | null)
+vigenteDesde: string
+vigenteAte: string
+fonte: string
+createdAt: string
+updatedAt: string
 }[]
 total: number
 page: number

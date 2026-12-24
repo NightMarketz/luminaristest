@@ -6,6 +6,9 @@ fileType: ("PDF" | "DOCX" | "XLSX")
 fileSize: number
 documentPurpose?: ("DATA_ANALYSIS" | "KNOWLEDGE_BASE")
 }
+export interface EmbeddingProviderChoiceInput {
+provider: (("openai" | "gemini") | null)
+}
 export interface GeneratedContextInput {
 version: 1
 documentType: (string | null)

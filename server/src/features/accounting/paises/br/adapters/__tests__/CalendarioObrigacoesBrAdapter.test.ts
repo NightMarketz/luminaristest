@@ -1,0 +1,62 @@
+/** BE-INCR-CICLO-FISCAL PR-1 (BRIEF itens 4 e 6) — o calendário brasileiro atrás da porta, com a semente legal de produção. */
+import { FERIADOS_SEMENTE, legalParamsSeedRows, LEGAL_PARAMS_SEED_FILES, SIMPLES_SEED_FILES } from '@test/helpers/legalParams';
+import { CalendarioObrigacoesBrAdapter } from '../CalendarioObrigacoesBrAdapter';
+
+const MUNICIPIO = '9999999';
+const LINHAS = [
+  ...legalParamsSeedRows([...LEGAL_PARAMS_SEED_FILES, ...SIMPLES_SEED_FILES]),
+  ...FERIADOS_SEMENTE,
+  { ...FERIADOS_SEMENTE[0], id: 'local-teste', tabela: 'FERIADO_LOCAL', chave: '03-02', discriminador: MUNICIPIO, valorTexto: null, vigenteDesde: '2020-01-01', vigenteAte: null },
+];
+const perfil = (anoCalendario: number, regime: string) => ({
+  anoCalendario, regime, inativa: false, formaApuracaoIrpjCsll: null, inicioAtividadeEm: null, encerramentoAtividadeEm: null, simplesExclusaoEfeitosEm: null,
+  aporteInvestidorAnjo: false, livroCaixaSemEscrituracao: false, distribuicaoAcimaBase: false,
+});
+function montar(perfis: Array<ReturnType<typeof perfil>>, municipios: Array<string | null> = ['3550308']) {
+  const findByYear = jest.fn(async (_scope: { ownerUserId: string }, ano: number) => perfis.find((p) => p.anoCalendario === ano) ?? null);
+  const fotografia = jest.fn(async (tabelas: readonly string[]) => LINHAS.filter((l) => tabelas.includes(l.tabela)));
+  const adapter = new CalendarioObrigacoesBrAdapter({ findByYear } as never, { findManyByOwner: async () => municipios.map((codMun) => ({ codMun })) } as never, { fotografia } as never);
+  return { adapter, findByYear };
+}
+
+it('sem perfil no ano ⇒ null, e não uma lista vazia', async () => {
+  await expect(montar([]).adapter.expectedOccurrences('pj', 2026)).resolves.toBeNull();
+});
+
+it('Presumido 2026: o calendário da lei, lido pela PJ', async () => {
+  const { adapter, findByYear } = montar([perfil(2026, 'PRESUMIDO')]);
+  const os = await adapter.expectedOccurrences('pj', 2026);
+  expect(os).toEqual(expect.arrayContaining([expect.objectContaining({ obligation: 'PIS', period: '2026-11', dueDate: '2026-12-24' })]));
+  expect(findByYear).toHaveBeenCalledWith({ ownerUserId: 'pj' }, 2026);
+});
+
+it('Simples 2027 vindo do Presumido lê o perfil do ano anterior (Res. CGSN 140 art. 144-D)', async () => {
+  const anterior = montar([perfil(2026, 'PRESUMIDO'), perfil(2027, 'SIMPLES')]);
+  await anterior.adapter.expectedOccurrences('pj', 2027);
+  expect(anterior.findByYear).toHaveBeenCalledWith({ ownerUserId: 'pj' }, 2026);
+});
+
+it.each([
+  ['2026-02', '2026-02-01', '2026-02-28'],
+  ['2026-T03', '2026-07-01', '2026-09-30'],
+  ['2026-A05', '2026-05-01', '2026-05-31'],
+  ['2026-A12', '2026-12-01', '2026-12-31'],
+  ['2026-A00', '2026-01-01', '2026-12-31'],
+  ['2026', '2026-01-01', '2026-12-31'],
+])('período %s: de %s a %s', (period, start, end) => {
+  expect(montar([]).adapter.periodBounds(period)).toEqual({ start, end });
+});
+
+describe('dias úteis até o vencimento', () => {
+  it('conta depois de hoje até o vencimento, sem fim de semana nem feriado; hoje ou vencido = 0', async () => {
+    const ate = await montar([]).adapter.businessDayCounter('pj', '2026-12-23'); // quarta; 25/12 é feriado, 26 e 27 fim de semana
+    expect([ate('2026-12-28'), ate('2026-12-24'), ate('2026-12-27'), ate('2026-12-23'), ate('2026-12-01')]).toEqual([2, 1, 1, 0, 0]);
+  });
+
+  it('feriado municipal só vale com todas as unidades no mesmo município', async () => {
+    const ate = async (municipios: Array<string | null>) => (await montar([], municipios).adapter.businessDayCounter('pj', '2027-03-01'))('2027-03-03');
+    expect(await ate([MUNICIPIO, MUNICIPIO])).toBe(1); // o dia 2 é feriado lá
+    expect(await ate([MUNICIPIO, '3304557'])).toBe(2);
+    expect(await ate([])).toBe(2);
+  });
+});

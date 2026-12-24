@@ -149,6 +149,8 @@ export interface IUserRepository {
    * @param id - User ID
    */
   getAttachmentStorageKeys(id: string): Promise<string[]>;
+  /** Documentos do usuário: os arquivos de upload em disco saem junto com a conta. */
+  getDocumentIds(id: string): Promise<string[]>;
 
   /**
    * Counts users with the given role.

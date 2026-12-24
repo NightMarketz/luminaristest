@@ -80,6 +80,7 @@ function buildService(overrides: {
     hasRestrictedDependents: jest.fn().mockResolvedValue(false),
     getTenantMembershipLinks: jest.fn().mockResolvedValue({ asMember: false, asTenant: false }),
     getAttachmentStorageKeys: jest.fn().mockResolvedValue([]),
+    getDocumentIds: jest.fn().mockResolvedValue([]),
     deleteUser,
     createUser: jest.fn(),
     getAllUsers: jest.fn(),

@@ -17,6 +17,14 @@ ibsCents: number
 cbsCents: number
 competencia?: string
 }
+/**
+ * @maxItems 5
+ */
+withholdings?: {
+tributo: ("IRRF" | "CSLL" | "COFINS" | "PIS" | "INSS")
+amountCents: number
+documento: string
+}[]
 }
 export interface RejectBankSettlementInput {
 unitId: string

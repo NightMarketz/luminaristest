@@ -28,7 +28,7 @@ RUN npm run build -w luminaris-server \
 FROM node:24-slim AS runner
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /data /app/storage/attachments /app/logs/access /app/logs/errors \
+    && mkdir -p /data /app/storage/attachments /app/storage/documents /app/logs/access /app/logs/errors \
     && chown -R node:node /data /app
 
 WORKDIR /app

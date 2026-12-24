@@ -1,49 +1,33 @@
 import { IDocument } from '../models/Document.model';
 import { IDocumentRepository } from '../repositories/IDocumentRepository';
-import { IChunkRepository } from '../repositories/IChunkRepository';
 import type { IChunkVectorRepository } from '../repositories/IChunkVectorRepository';
-import type { IUserEmbedder } from '@/lib/embedding/UserEmbedder';
-import { DocumentProcessingService } from './DocumentProcessingService';
-import { DocumentProcessingPipeline } from './DocumentProcessingPipeline';
+import type { DocumentFileStore } from '@/lib/documentFileStore';
+import type { DocumentQueue } from '../ports/DocumentQueue';
 import { UserContext } from '../../../lib/authUtils';
-import { NotFoundError, ForbiddenError, ValidationError, UnauthorizedError } from '../../../lib/errors';
+import { NotFoundError, ForbiddenError, ValidationError, UnauthorizedError, AppError } from '../../../lib/errors';
 import {
   GeneratedContextSchema,
   type GeneratedContext,
   type UpdateDocumentContextDto,
   type UserEditableContextField,
 } from '../dtos/DocumentDto';
-import { DocumentContextUpdateInput, DocumentUpdateInput } from '../models/Document.model';
+import { DocumentContextUpdateInput } from '../models/Document.model';
 import type { IDocumentPolicy } from '../policies/IDocumentPolicy';
 import { DocumentStatus, DocumentPurpose } from '../models/Document.model';
 import { logger } from '@/lib/logger';
-import type { IUserRepository } from '../../users/repositories/IUserRepository';
 
 /**
  * Service implementation for Document business logic.
  * Handles all business operations for Document entities.
  */
 export class DocumentService {
-  private processingPipeline: DocumentProcessingPipeline;
-
-    constructor(
+  constructor(
     private readonly repository: IDocumentRepository,
-    private readonly chunkRepository: IChunkRepository,
     private readonly vectorRepository: IChunkVectorRepository,
-    private readonly processingService: DocumentProcessingService,
     private readonly policy: IDocumentPolicy,
-    private readonly userRepository: IUserRepository,
-    private readonly embedder: IUserEmbedder
-  ) {
-    this.processingPipeline = new DocumentProcessingPipeline(
-      chunkRepository,
-      vectorRepository,
-      processingService,
-      repository,
-      userRepository,
-      embedder
-    );
-  }
+    private readonly files: Pick<DocumentFileStore, 'write' | 'delete'>,
+    private readonly queue: () => DocumentQueue,
+  ) {}
 
   /**
    * Retrieves all documents for a user with pagination
@@ -121,61 +105,35 @@ export class DocumentService {
       documentPurpose: documentPurpose,
     });
 
-    setImmediate(() => {
-      this.processDocumentAsync(doc.id, fileBuffer, mimeType).catch(error => {
-        logger.error(`Error in async document processing for document ${doc.id}`, { error });
-      });
-    });
+    // RAG-PR-D item 23: a requisição só grava os bytes e enfileira; a extração é do job.
+    try {
+      await this.files.write(doc.id, new Uint8Array(fileBuffer));
+      await this.queue().enqueue(doc.id);
+    } catch (error) {
+      logger.error('Document upload could not be queued', { documentId: doc.id, errorName: error instanceof Error ? error.name : typeof error });
+      await this.discardUpload(doc.id);
+      throw new AppError('Não foi possível receber o arquivo agora. Tente de novo em instantes.', 503, 'DOCUMENTO_FILA_INDISPONIVEL');
+    }
 
     return doc;
   }
 
-  /**
-   * Processes document asynchronously (parse text, generate embeddings, store in the vector index, update status).
-   * On error: updates status to FAILED with errorMessage.
-   */
-  private async processDocumentAsync(
-    docId: string,
-    fileBuffer: ArrayBuffer,
-    mimeType: string
-  ): Promise<void> {
+  /** Upload que não entrou na fila não deixa arquivo nem registro para trás (§8.1). */
+  private async discardUpload(documentId: string): Promise<void> {
+    await this.removeFile(documentId);
     try {
-      // Re-fetch document to get latest state
-      const document = await this.repository.findById(docId);
-      if (!document) {
-        logger.error(`processDocumentAsync: document ${docId} not found`);
-        return;
-      }
-
-      // Parse text from file
-      const text = await this.processingService.extractText(fileBuffer, mimeType);
-
-      // Persist extracted text and keep status=PROCESSING
-      await this.repository.update(docId, {
-        status: DocumentStatus.PROCESSING,
-        textContent: text,
-        summary: document.summary,
-        contextJson: document.contextJson,
-        processingDate: null,
-        processingError: null,
-      });
-
-      // Run chunking + embedding + vector storage; pipeline sets status=COMPLETED on success
-      const docWithText: IDocument = { ...document, textContent: text };
-      await this.processingPipeline.processDocument(docWithText, text);
+      await this.repository.delete(documentId);
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown processing error';
-      logger.error(`Async processing failed for document ${docId}`, { error });
-      try {
-        await this.repository.update(docId, {
-          status: DocumentStatus.FAILED,
-          summary: null,
-          processingDate: new Date(),
-          processingError: errorMessage,
-        });
-      } catch (updateError) {
-        logger.error(`Failed to update document ${docId} status to FAILED`, { updateError });
-      }
+      logger.error('Document upload: could not remove the record', { documentId, errorName: error instanceof Error ? error.name : typeof error });
+    }
+  }
+
+  /** O que não sair aqui sai na varredura (`DocumentMaintenanceScheduler`). */
+  private async removeFile(documentId: string): Promise<void> {
+    try {
+      await this.files.delete(documentId);
+    } catch (error) {
+      logger.error('Could not remove the uploaded file', { documentId, errorName: error instanceof Error ? error.name : typeof error });
     }
   }
 
@@ -203,6 +161,8 @@ export class DocumentService {
       logger.error('deleteDocument: SQL delete failed after the vectors were removed', { documentId: id, error: err });
       throw err;
     }
+    // Job pendente encontra o documento ausente e não faz nada.
+    await this.removeFile(id);
   }
 
   /**

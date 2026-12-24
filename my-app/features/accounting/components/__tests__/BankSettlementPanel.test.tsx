@@ -31,7 +31,7 @@ const item = (status: BankSettlementStatus, o: Partial<BankSettlementItemView> =
   id: `b-${status}`, origin: 'STATEMENT_LINE', status, titleType: 'PAYABLE', titleId: 't1', proposedCents: 10000, chargeCents: 0, feeCents: 0,
   line: { id: 'l1', date: '2025-03-10', amountCents: -10000, description: 'PIX FORNECEDOR', externalRef: null },
   title: { openCents: 10000, dueDate: '2025-03-10', counterpartyName: 'Fornecedor A', status: 'OPEN' },
-  settlementId: null, chargeEntryId: null, feeEntryId: null, reason: null, failedStep: null, confirmedAt: null, ...o,
+  settlementId: null, chargeEntryId: null, feeEntryId: null, reason: null, failedStep: null, confirmedAt: null, withholdings: [], ...o,
 });
 /** Item do extrato `mp_release`: líquido 9700, retido 300, título aberto 10000 (BRIEF #616 item 2). */
 const feeItem = (status: BankSettlementStatus = 'PENDING', o: Partial<BankSettlementItemView> = {}) => item(status, {
@@ -79,6 +79,38 @@ describe('BankSettlementPanel', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Confirmar' }).at(-1) as HTMLElement);
     await waitFor(() => expect(bankSettlementService.confirm).toHaveBeenCalledWith('b-PENDING', { unitId: 'u1', method: 'TED' }));
     await waitFor(() => expect(onLedgerChange).toHaveBeenCalled());
+  });
+
+  it('depósito menor que o saldo: informa o imposto retido; só confirma quando a soma é a falta (RETENCOES-FONTE item 26)', async () => {
+    const recebivel = item('PENDING', {
+      titleType: 'RECEIVABLE', proposedCents: 98500, line: { id: 'l9', date: '2026-12-15', amountCents: 98500, description: 'PIX CLIENTE', externalRef: null },
+      title: { openCents: 100000, dueDate: '2026-12-15', counterpartyName: 'Cliente SA', status: 'OPEN' },
+    });
+    vi.mocked(bankSettlementService.list).mockResolvedValue({ items: [recebivel], total: 1, page: 1, limit: 20 });
+    vi.mocked(bankSettlementService.confirm).mockResolvedValue(item('CONFIRMED'));
+    render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
+    const dialog = await confirmIn('b-PENDING');
+    const ok = () => within(dialog).getByRole('button', { name: 'Confirmar' });
+    expect(ok()).toBeEnabled(); // sem retenção segue a baixa parcial de sempre
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /O cliente reteve imposto/ }));
+    fireEvent.change(within(dialog).getByLabelText('Nº do comprovante'), { target: { value: 'COMP-1' } });
+    fireEvent.change(within(dialog).getByLabelText('Valor retido (R$)'), { target: { value: '14,99' } });
+    expect(ok()).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText('Valor retido (R$)'), { target: { value: '15,00' } });
+    expect(ok()).toBeEnabled();
+    fireEvent.click(ok());
+    await waitFor(() =>
+      expect(bankSettlementService.confirm).toHaveBeenCalledWith('b-PENDING', {
+        unitId: 'u1', method: 'Pix', withholdings: [{ tributo: 'IRRF', amountCents: 1500, documento: 'COMP-1' }],
+      }),
+    );
+  });
+
+  it('título a pagar ou depósito cheio: o modal não oferece retenção', async () => {
+    render(<BankSettlementPanel unitId="u1" glAccountId="g1" />);
+    const dialog = await confirmIn('b-PENDING');
+    expect(within(dialog).queryByRole('button', { name: /O cliente reteve imposto/ })).toBeNull();
   });
 
   it('400 do encargo sem conta: mensagem íntegra + o path de configuração', async () => {

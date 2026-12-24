@@ -47,6 +47,7 @@ import type {
   CreateReceivableInput,
   ListReceivablesQueryInput,
   RegisterReceiptInput,
+  SufferedWithholdingInput,
 } from '../dtos/ReceivableDto';
 import type { CreateReceiptData, IReceivableRepository, ReceivableWithReceipts } from '../repositories/IReceivableRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -806,6 +807,21 @@ export class ReceivableService {
   // ---------------------------------------------------------------------------
   // Private helpers
   // ---------------------------------------------------------------------------
+
+  /**
+   * RETENCOES-FONTE item 26: a conferência do `registerReceipt` com retenção, sem efeito, para o F7 recusar o pedido antes de
+   * mexer no item. O gate autoritativo continua no `registerReceipt`.
+   */
+  async conferirRetencoes(
+    scope: AccountingScope,
+    receivableId: string,
+    dto: Pick<RegisterReceiptInput, 'amountCents' | 'receivedAt'>,
+    retencoes: readonly SufferedWithholdingInput[],
+  ): Promise<void> {
+    const receivable = await this.receivableRepo.findById(scope, receivableId);
+    if (!receivable) throw new NotFoundError(`Conta a receber '${receivableId}' não foi encontrada.`);
+    await this.exigirSuffered().planejar(scope, receivable, dto, retencoes);
+  }
 
   private exigirSuffered(): SufferedWithholdingService {
     if (!this.suffered) throw new ValidationError('Retenção no recebimento indisponível.');

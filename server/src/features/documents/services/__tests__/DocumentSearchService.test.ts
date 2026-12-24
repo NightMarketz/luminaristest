@@ -26,6 +26,7 @@ function make(found: { chunkId: string; distance: number }[] = []) {
   const vectors = { search: jest.fn(async () => found) };
   const embedder = {
     currentStamp: jest.fn(),
+    currentKey: jest.fn(),
     embed: jest.fn(async () => ({ vectors: [new Float32Array(768)], stamp: 'fake:det@768', dims: 768 })),
   };
   /* eslint-disable @typescript-eslint/no-explicit-any -- fakes de colaborador */

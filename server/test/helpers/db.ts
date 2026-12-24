@@ -45,6 +45,7 @@ export function pushTestSchema(): void {
  */
 export async function resetDb(): Promise<void> {
   await prisma.llmCredential.deleteMany(); // BE-INCR-TEAMMATES PR-1 — folha, sem FK
+  await prisma.documentAiUsage.deleteMany(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-C
   await prisma.teammate.deleteMany(); // BE-INCR-TEAMMATES PR-2 — folha, sem FK
   await prisma.mcpServer.deleteMany(); // BE-INCR-TEAMMATES PR-2 (item 12 lê) — folha, sem FK
   // USUARIOS-DO-TENANT UT-1.1 — FK Restrict para users e entre si: filhos (papel do membro) antes dos pais.
@@ -86,6 +87,7 @@ export async function resetDb(): Promise<void> {
   // BE-INCR-BANK-SETTLEMENT (nó F7): item cascade da linha do extrato; settings tem FK RESTRICT para
   // `accounts` — os dois caem ANTES de accounts/statements ou o deleteMany deles falha por violação.
   await prisma.bankSettlementChargePart.deleteMany(); // emenda 3.3 (E5): FK RESTRICT para o item — cai antes dele
+  await prisma.bankSettlementWithholdingPart.deleteMany(); // RETENCOES-FONTE item 26: idem
   await prisma.bankSettlementItem.deleteMany();
   await prisma.accountingScopeSettings.deleteMany();
   // BE-INCR-NFE-COST-REGIME (nó X6): perfil fiscal tem FK RESTRICT para as duas contas 'a recuperar' — antes de accounts.
@@ -177,6 +179,8 @@ export async function resetDb(): Promise<void> {
   await prisma.partner.deleteMany(); // IRRF-DISTRIBUICAO PR-1
   await prisma.dpModuloAtivacao.deleteMany(); // BE-INCR-DP-F0-F1 PR-1 — folha (só FK para User)
   // BE-INCR-DP-F0-F1 PR-3 — filhos antes dos pais (FK Restrict: parâmetro → convenção → sindicato).
+  await prisma.dpRepisCertificado.deleteMany(); // BE-INCR-DP-CONVENCAO PR-1 (→ convenção, Restrict)
+  await prisma.dpEstabelecimentoConvencao.deleteMany();
   await prisma.dpConvencaoParametro.deleteMany();
   await prisma.dpConvencaoColetiva.deleteMany();
   await prisma.dpSindicato.deleteMany();

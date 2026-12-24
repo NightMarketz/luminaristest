@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decimalTextToScaled } from '../../../lib/decimalMoney';
 import { CNPJ_REGEX, CPF_REGEX, classifyTaxId, isValidCnpj, nfeChaveCheckDigit } from '../../../lib/cnpj';
 import { NFCE_CFOP } from '../models/nfePrecondicoes';
 import { CAtivSn, NfeIbsCbsSchema, NfeIbsCbsTotSchema, NfeIsSchema, NfeIsTotSchema, TpRegimeIbsCbs } from './NfeIbsCbsDto';
@@ -219,7 +220,8 @@ const InfNFeShape = {
   pag: z.object({ detPag: z.array(DetPag).min(1).max(100), vTroco: Money.optional() }).strict(), // YA01
 } as const;
 
-const cents = (s: string | undefined): number => (s ? Math.round(Number(s) * 100) : 0);
+/** Centavos por texto. O refine roda mesmo com campo fora do formato (já recusado pelo `Money`): aí vale NaN, nunca exceção. */
+const cents = (s: string | undefined): number => (!s ? 0 : Money.safeParse(s).success ? Number(decimalTextToScaled(s, 2)) : NaN);
 
 type InfNFeComum = z.infer<z.ZodObject<typeof InfNFeShape>>;
 
