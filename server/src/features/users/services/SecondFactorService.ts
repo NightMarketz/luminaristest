@@ -5,6 +5,7 @@ import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../
 import { drawPositions, generatePhrase, hashPhrase } from '../../../lib/recoveryPhrase';
 import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
+import type { SecondFactorChallenge } from '../../../lib/jwt';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import { ACCOUNT_SECURITY_UNIT_ID } from '../models/RecoveryContact.model';
@@ -24,11 +25,13 @@ import {
   type IUserSecondFactor,
   type PendingRecovery,
   type PhraseOnce,
+  type SecondFactorLogin,
   type SecondFactorSetup,
   type SecondFactorStatus,
 } from '../models/SecondFactor.model';
 import type { IUserPolicy } from '../policies/IUserPolicy';
 import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
+import type { Role } from '../public/user.types';
 import type { IUserRepository } from '../repositories/IUserRepository';
 import type { IRecoveryAuditPort, RecoveryContactService } from './RecoveryContactService';
 
@@ -37,6 +40,8 @@ type Tx = Prisma.TransactionClient;
 const phraseAad = (factorId: string) => `${factorId}:frase`;
 const fail = (code: string, message: string) => new AppError(message, 400, code);
 const invalidCode = () => fail('SECOND_FACTOR_INVALID', 'Código inválido.');
+const challengeExpired = () =>
+  new AppError('O login expirou: entre de novo com a senha.', 401, 'SECOND_FACTOR_CHALLENGE_EXPIRED');
 const notEnabled = () => new ConflictError('O segundo fator não está ligado.', 'SECOND_FACTOR_NOT_ENABLED');
 const alreadyEnabled = () => new ConflictError('O segundo fator já está ligado.', 'SECOND_FACTOR_ALREADY_ENABLED');
 const setupExpired = () => new ConflictError('O cadastro expirou: comece de novo.', 'SECOND_FACTOR_SETUP_EXPIRED');
@@ -60,6 +65,16 @@ export class SecondFactorService {
   /** A conta pede o segundo passo no login? Lido depois da senha certa. */
   public async isEnabled(userId: string): Promise<boolean> {
     return Boolean((await this.repo.findActive(userId))?.enabledAt);
+  }
+
+  /** Passo 2 com o código do aplicativo (item 22). */
+  public async loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
+    const { login, row } = await this.challenged(challenge);
+    const keyring = this.keyring(); // sem chave: 503 antes de contar a tentativa
+    await this.countAttempt(row.id);
+    const counter = this.matchCode(row, code, keyring);
+    await this.repo.runTransaction((tx) => this.consume(row.id, counter, tx));
+    return login;
   }
 
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
@@ -251,6 +266,31 @@ export class SecondFactorService {
     const since = await this.repo.findFailedSince(factorId);
     const left = since ? since.getTime() + ATTEMPT_WINDOW_MS - now.getTime() : ATTEMPT_WINDOW_MS;
     return Math.max(1, Math.ceil(left / 1000));
+  }
+
+  /**
+   * O desafio só vale enquanto a conta é a mesma do passo da senha: existe, com a mesma versão do token (senha, papel,
+   * logout e liberação sobem a versão), não é funcionário desligado e ainda tem o fator ligado.
+   */
+  private async challenged(
+    challenge: SecondFactorChallenge | null,
+  ): Promise<{ login: SecondFactorLogin; row: IUserSecondFactor; tenantUserId: string }> {
+    if (!challenge) throw challengeExpired();
+    const state = await this.users.getAuthState(challenge.userId);
+    const revoked = state?.membership && state.membership.status !== 'ACTIVE';
+    if (!state || state.tokenVersion !== challenge.tokenVersion || revoked) throw challengeExpired();
+    const row = await this.repo.findActive(challenge.userId);
+    const user = await this.users.getUserById(challenge.userId);
+    if (!row?.enabledAt || !user) throw challengeExpired();
+    return {
+      login: {
+        user: { ...user, name: user.name ?? '', role: user.role as Role },
+        tokenVersion: challenge.tokenVersion,
+        rememberMe: challenge.rememberMe,
+      },
+      row,
+      tenantUserId: state.membership?.tenantUserId ?? challenge.userId,
+    };
   }
 
   private authorize(actor: UserContext): void {
