@@ -39,6 +39,10 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     openings: [
       { method: 'GET', path: '/api/auth/me', match: 'exact' },
       { method: 'POST', path: '/api/auth/logout', match: 'exact' },
+      // Segundo fator do próprio funcionário (BRIEF item 19). Nada sob este prefixo aceita id de outra conta.
+      // `POST /api/auth/recovery-phone` fica fora de propósito.
+      { method: 'GET', path: '/api/auth/second-factor', match: 'prefix' },
+      { method: 'POST', path: '/api/auth/second-factor', match: 'prefix' },
     ],
   },
   {

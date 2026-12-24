@@ -32,7 +32,8 @@ interface StandardApiErrorResponse {
  */
 export function handleApiError(error: unknown, res: Response): void {
   let statusCode: number;
-  let responseBody: StandardApiErrorResponse & Partial<Pick<LinhaLegalComDependenteError, 'dependentes' | 'total'>>;
+  let responseBody: StandardApiErrorResponse &
+    Partial<Pick<LinhaLegalComDependenteError, 'dependentes' | 'total'>> & { retryAfterSeconds?: number };
 
   // Duck-typed Prisma error code, mapped here so it is not coupled to the ORM type.
   const prismaCode = (error as { code?: string })?.code;
@@ -61,6 +62,8 @@ export function handleApiError(error: unknown, res: Response): void {
     if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError) && error.details) {
       responseBody.details = error.details;
     }
+    // Bloqueio do segundo fator (BRIEF item 17): o tempo de espera vai no primeiro nível.
+    if ('retryAfterSeconds' in error) responseBody = { ...responseBody, retryAfterSeconds: error.retryAfterSeconds as number };
     // PAIS-NA-BORDA-F3 §R3: o corpo deste 409 tem a lista no primeiro nível, não em `details`.
     if (error instanceof LinhaLegalComDependenteError) responseBody = { ...responseBody, dependentes: error.dependentes, total: error.total };
   } else if (error instanceof LlmProviderError) {

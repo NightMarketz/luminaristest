@@ -11,6 +11,9 @@ services:
       NODE_ENV: production
       APP_RELEASE: ${APP_RELEASE:?defina APP_RELEASE (release-AAAAMMDD-HHMM)}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env da instancia}
+      # Segundo fator (opcionais: sem elas, ligar e conferir código respondem 503). Formato em server/.env.example.
+      AUTH_TOTP_KEYS: ${AUTH_TOTP_KEYS:-}
+      AUTH_TOTP_KEY_ACTIVE: ${AUTH_TOTP_KEY_ACTIVE:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:?defina OPENAI_API_KEY no .env da instancia}
       DATABASE_URL: file:/data/dev.db
       VECTOR_DB_PATH: /data/vectors.db

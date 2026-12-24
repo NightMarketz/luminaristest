@@ -1,0 +1,41 @@
+/**
+ * Contratos das rotas do segundo fator (BRIEF BE-INCR-SEGUNDO-FATOR-LOGIN, item 14).
+ *
+ * Nenhum body aceita id de conta: quem age é a sessão, e o `.strict()` recusa a chave a mais. O telefone entra como
+ * texto; quem normaliza e recusa é o `RecoveryContactService` (400 `PHONE_INVALID`, em vez de `VALIDATION_ERROR`).
+ */
+import { z } from 'zod';
+import { ConfirmWordsSchema, TotpCodeSchema } from '../models/SecondFactor.model';
+
+const currentPassword = z.string().min(1).max(200);
+const phone = z.string().min(1).max(32);
+const phraseOnce = {
+  recoveryPhrase: z.array(z.string()).length(12),
+  confirmPositions: z.array(z.number().int()).length(3),
+};
+
+export const SecondFactorSetupSchema = z.object({ currentPassword, phone: phone.optional() }).strict();
+export const SecondFactorConfirmSchema = z.object({ code: TotpCodeSchema, words: ConfirmWordsSchema }).strict();
+export const SecondFactorDisableSchema = z.object({ currentPassword }).strict();
+export const RecoveryPhraseChangeSchema = z.object({ currentPassword, code: TotpCodeSchema }).strict();
+export const RecoveryPhraseConfirmSchema = z.object({ words: ConfirmWordsSchema }).strict();
+export const RecoveryPhoneSchema = z
+  .object({ phone, code: TotpCodeSchema.optional(), currentPassword: currentPassword.optional() })
+  .strict()
+  .refine((d) => Boolean(d.code) !== Boolean(d.currentPassword), { message: 'code ou currentPassword, um só' });
+
+// Respostas: o segredo e a frase só existem nas duas que os criam.
+export const SecondFactorSetupResponseSchema = z
+  .object({ secret: z.string(), otpauthUri: z.string(), ...phraseOnce })
+  .strict();
+export const SecondFactorConfirmResponseSchema = z.object({ enabledAt: z.string() }).strict();
+export const RecoveryPhraseChangeResponseSchema = z.object(phraseOnce).strict();
+export const SecondFactorStatusSchema = z
+  .object({
+    enabled: z.boolean(),
+    enabledAt: z.string().nullable(),
+    recoveryPhraseCreatedAt: z.string().nullable(),
+    setupPending: z.boolean(),
+    phoneLast4: z.string().length(4).nullable(),
+  })
+  .strict();
