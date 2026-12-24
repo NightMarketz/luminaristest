@@ -24,9 +24,15 @@
  * `SubledgerFilters.integration.test.ts`, que é o precedente da casa para exercitar repo real.
  */
 import prisma from '@/lib/prisma';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers/db';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { AuditService } from '@/features/accounting/services/AuditService';
+import {
+  AccountingAuditReadGuard,
+  CounterpartyNamesReader,
+  PostingAuditUnitOfWork,
+} from '@/features/accounting/adapters/AuditAdapters';
 import { AccountRepository } from '@/features/accounting/repositories/AccountRepository';
 import { JournalEntryRepository } from '@/features/accounting/repositories/JournalEntryRepository';
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
@@ -36,7 +42,7 @@ import { DimensionRepository } from '@/features/accounting/repositories/Dimensio
 import { LalurRepository } from '@/features/accounting/paises/br/repositories/LalurRepository';
 import { ecdChartStructureRule } from '@/features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { LalurAccountDeletionGuard } from '@/features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
-import { AuditRepository } from '@/features/accounting/repositories/AuditRepository';
+import { AuditRepository } from '@/features/platform/repositories/AuditRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
@@ -59,7 +65,13 @@ function buildRealService(): PostingService {
     postingRepo,
     new AccountingPolicy(),
     new AccountingPeriodRepository(),
-    new AuditService(new AuditRepository(), postingRepo, new AccountingPolicy(), new CounterpartyRepository()),
+    new AuditService(
+      new AuditRepository(),
+      new PostingAuditUnitOfWork(postingRepo),
+      new AccountingAuditReadGuard(new AccountingPolicy()),
+      new CounterpartyNamesReader(new CounterpartyRepository()),
+      AUDIT_EVENT_CATALOG,
+    ),
     new SourceProvenanceRepository(),
     new DimensionRepository(),
     new LalurAccountDeletionGuard(new LalurRepository()),

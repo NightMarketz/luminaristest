@@ -4,7 +4,7 @@ import type { FiscalDocumentView } from '../../../../lib/services/dfe.service';
  * Resultado de um comando sobre o documento (retorno, rejeição, reenvio, cancelamento). `ok: false` só quando, depois
  * do erro, a releitura do documento (item 17) mostrou que NADA mudou — aí a mensagem do BE vai íntegra para o modal.
  */
-export type CommandResult = { ok: true; doc: FiscalDocumentView } | { ok: false; message: string };
+export type CommandResult = { ok: true; doc: FiscalDocumentView } | { ok: false; message: string; code?: string };
 
 // Montado dentro do SaleDetailPanel, que tem tema claro e escuro: as classes levam as duas variantes.
 export const btn =

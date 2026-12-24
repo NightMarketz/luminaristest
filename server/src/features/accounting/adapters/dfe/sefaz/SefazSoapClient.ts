@@ -1,4 +1,5 @@
 import { request } from 'node:https';
+import { getCACertificates } from 'node:tls';
 import { logger } from '../../../../../lib/logger';
 import { SEFAZ_CALL_TOTAL_MS } from '../../../../../lib/outboundHttp';
 import { DfeTransporteError } from '../../../ports/DfeEmissorPort';
@@ -15,7 +16,8 @@ import type { SefazTransporte } from './SefazTransporte';
  *
  * X10a EMENDA-4 (AL-1, AL-2; F-AL-7 a; `ADR-INCR-DFE-EMISSAO-PARCEIRO` §14): é uma das implementações de
  * `SefazTransporte`. O transmissor com o e-CNPJ do Luminaris (`DFE_TRANSMISSOR_CERT`) saiu: em produção o mTLS sai do
- * caixa do cliente (`AssinadorLocalTransporte`); este cliente fica para o falso da SEFAZ nos testes. `envelopeSoap` e
+ * caixa do cliente (`AssinadorLocalTransporte`) ou, com `DFE_ASSINADOR=a1`, daqui, com o certificado da unidade do
+ * documento (EMISSAO-NATIVA-A1 EN-7). `envelopeSoap` e
  * `extrairResultado` são compartilhados com o transporte do assinador local.
  *
  * Falha de transporte (handshake, timeout, 5xx, corpo sem `nfeResultMsg`) ⇒ `SefazTransporteError` — quem chama decide
@@ -25,12 +27,18 @@ import type { SefazTransporte } from './SefazTransporte';
 export const SOAP12_NS = 'http://www.w3.org/2003/05/soap-envelope';
 export const wsdlNs = (servico: SefazServico): string => `http://www.portalfiscal.inf.br/nfe/wsdl/${servico}`;
 
-/** Certificado cliente do TLS mútuo (PKCS#12 — o `node:tls` aceita `pfx` direto) e a cadeia da SEFAZ. */
-export interface TransporteTls {
-  pfx: Buffer;
-  passphrase: string;
-  /** Cadeia ICP-Brasil (PEM) acrescentada às CAs do Node — a SEFAZ usa certificado ICP-Brasil no servidor. */
+/** Certificado cliente do TLS mútuo: PKCS#12 (o `node:tls` aceita `pfx` direto) ou, no A1 da unidade, os PEM já abertos (EN-8). */
+export type TransporteTls = {
+  /** Cadeia ICP-Brasil (PEM) ACRESCENTADA às CAs do Node — a SEFAZ usa certificado ICP-Brasil no servidor. */
   ca?: string | Buffer;
+} & ({ pfx: Buffer; passphrase: string } | { chavePrivadaPem: string; certificadoPem: string; cadeiaPem?: string[] });
+
+/** A cadeia vai junto do certificado final: a SEFAZ pode não ter a intermediária do cliente. A lista `ca` do Node substitui a padrão, por isso a soma. */
+function opcoesTls(t: TransporteTls) {
+  return {
+    ...('pfx' in t ? { pfx: t.pfx, passphrase: t.passphrase } : { key: t.chavePrivadaPem, cert: [t.certificadoPem, ...(t.cadeiaPem ?? [])].join('\n') }),
+    ...(t.ca ? { ca: [...getCACertificates('default'), t.ca] } : {}),
+  };
 }
 
 /** X10a PR-9: subclasse do marcador da porta — a falha de transporte é a que liga a contingência automática (decisão 4). */
@@ -83,13 +91,18 @@ function codigoDaQueda(texto: string, escrita: boolean): SefazTransporteError['c
 }
 
 export class SefazSoapClient implements SefazTransporte {
-  constructor(private readonly opts: SefazSoapOptions) {}
+  /** Campo `#`: a chave privada não aparece em `JSON.stringify` nem em `inspect` de quem carrega este transporte (EN-4). */
+  readonly #opts: SefazSoapOptions;
+
+  constructor(opts: SefazSoapOptions) {
+    this.#opts = opts;
+  }
 
   /** POST do envelope para `url`; devolve o XML de `nfeResultMsg`. Um agente por chamada (sem pool entre instâncias). */
   async call(url: string, servico: SefazServico, xml: string): Promise<string> {
     const body = envelopeSoap(servico, xml);
     const startedAt = Date.now();
-    const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.opts;
+    const { transporte, connectTimeoutMs = SEFAZ_CONNECT_TIMEOUT_MS, responseTimeoutMs = SEFAZ_RESPONSE_INACTIVITY_MS, totalTimeoutMs = SEFAZ_CALL_TOTAL_MS } = this.#opts;
     let relogio: NodeJS.Timeout | undefined;
     let requisicaoEscrita = false; // `finish` do ClientRequest: o corpo foi entregue ao socket — a SEFAZ pode tê-lo recebido
     let respondida = false; // a chamada já saiu no log como `integration.call`
@@ -102,9 +115,7 @@ export class SefazSoapClient implements SefazTransporte {
           url,
           {
             method: 'POST',
-            pfx: transporte.pfx,
-            passphrase: transporte.passphrase,
-            ...(transporte.ca ? { ca: transporte.ca } : {}),
+            ...opcoesTls(transporte),
             minVersion: 'TLSv1.2',
             rejectUnauthorized: true,
             agent: false,

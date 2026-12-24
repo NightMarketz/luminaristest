@@ -112,4 +112,11 @@ export class AccountingPeriodRepository implements IAccountingPeriodRepository {
       orderBy: [{ year: 'asc' }, { month: 'asc' }],
     });
   }
+
+  public async findFirstOpenFrom(scope: AccountingScope, year: number, month: number): Promise<AccountingPeriod | null> {
+    return prisma.accountingPeriod.findFirst({
+      where: { ...accountingScopeWhere(scope), status: 'OPEN', OR: [{ year: { gt: year } }, { year, month: { gte: month } }] },
+      orderBy: [{ year: 'asc' }, { month: 'asc' }],
+    });
+  }
 }

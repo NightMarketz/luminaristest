@@ -37,6 +37,7 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   pisCofinsCreditExcludesIcms: true, pisCofinsCreditIncludesIpi: false, pisCofinsCreditFromSimplesSupplier: false, pisCofinsCreditMonofasicoInsumo: true,
   icmsRecuperavelAccountId: null, pisCofinsRecuperavelAccountId: null, insumoExpenseAccountId: null, pisCofinsRetencaoConciliarAccountId: null, retencaoConciliarAccountId: null,
   pisCofinsRetidoCompensarAccountId: null, retencaoIrrfCompensarAccountId: null, retencaoCsllCompensarAccountId: null,
+  issDeducaoAccountId: null, issRetidoTomadorAccountId: null,
   irpjDespesaAccountId: null, csllDespesaAccountId: null, irpjRecolherAccountId: null, csllRecolherAccountId: null,
   partnerAccountRef: null, codMun: '3550308', inscricaoMunicipal: null, cnae: null,
   dpsSerie: 7, nfeSerie: 1, nfceSerie: 1, regEspTrib: 0, regApTribSN: 1, issAliquotaBp: 200, issRetidoTomadorPj: false,
@@ -211,11 +212,29 @@ describe('FiscalProfilePanel', () => {
     });
   });
 
-  it('ISS retido pelo tomador PJ marcado → aviso de que a emissão recusa hoje', async () => {
+  it('RETENCOES-FONTE item 25: a dedução do ISS só oferece conta de receita, o a receber só ativo, e as duas vão no PUT', async () => {
+    vi.mocked(accountingService.getAccounts).mockResolvedValue({
+      accounts: [...accounts, { id: 'a-iss', code: '3.6.99', name: 'ISS sobre serviços', nature: 'Revenue', acceptsEntries: true }],
+    });
+    vi.mocked(fiscalProfileService.putUnitProfile).mockResolvedValue(view());
     await ready();
-    expect(screen.queryByText(/a emissão recusa hoje/)).not.toBeInTheDocument();
+    const deducao = screen.getByLabelText('ISS sobre serviços (dedução da receita)');
+    const receber = screen.getByLabelText('ISS retido a receber do tomador');
+    const opcoes = (el: HTMLElement) => Array.from((el as HTMLSelectElement).options).map((o) => o.value).filter(Boolean);
+    expect(opcoes(deducao)).toEqual(['a-iss']);
+    expect(opcoes(receber)).toEqual(['a-icms']);
+    fireEvent.change(deducao, { target: { value: 'a-iss' } });
+    fireEvent.change(receber, { target: { value: 'a-icms' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar perfil' }));
+    await waitFor(() => expect(fiscalProfileService.putUnitProfile).toHaveBeenCalled());
+    expect(wire(fiscalProfileService.putUnitProfile)).toMatchObject({ issDeducaoAccountId: 'a-iss', issRetidoTomadorAccountId: 'a-icms' });
+  });
+
+  it('ISS retido pelo tomador PJ marcado → aviso do que muda na nota e das contas a informar', async () => {
+    await ready();
+    expect(screen.queryByText(/a nota para cliente com CNPJ sai com ISS retido/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('ISS retido pelo tomador pessoa jurídica'));
-    expect(screen.getByText(/a emissão recusa hoje/)).toBeInTheDocument();
+    expect(screen.getByText(/a nota para cliente com CNPJ sai com ISS retido/)).toBeInTheDocument();
   });
 
   it('troca de unidade com resposta atrasada: a unidade antiga NÃO preenche o formulário nem vai no PUT da nova (review A1)', async () => {

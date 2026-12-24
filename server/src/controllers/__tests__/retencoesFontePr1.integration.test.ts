@@ -201,6 +201,7 @@ describe('RETENCOES-FONTE PR-1 — papéis das retenções no perfil fiscal (ite
   it('cada papel com a natureza certa grava; natureza errada → 400 com o rótulo; evento com os ids', async () => {
     const passivo = await conta('2.1.99.01', 'Liability');
     const ativo = await conta('1.1.99.01', 'Asset');
+    const receita = await conta('3.6.99', 'Revenue');
     const papeis = [
       ['retencaoIrrfRecolherAccountId', passivo, ativo, 'IRRF retido a recolher'],
       ['retencaoCsrfRecolherAccountId', passivo, ativo, 'CSRF retida a recolher'],
@@ -210,11 +211,13 @@ describe('RETENCOES-FONTE PR-1 — papéis das retenções no perfil fiscal (ite
       ['retencaoCsllCompensarAccountId', ativo, passivo, 'CSLL retida a compensar'],
       ['retencaoInssCompensarAccountId', ativo, passivo, 'INSS retido a compensar'],
       ['retencaoConciliarAccountId', ativo, passivo, 'retenções de IRRF, CSLL e INSS a conciliar'], // PR-3 (F-RET-14 a)
+      ['issDeducaoAccountId', receita, ativo, 'ISS sobre serviços'], // item 25 (F-RET-15 a)
+      ['issRetidoTomadorAccountId', ativo, receita, 'ISS retido a receber do tomador'], // item 25
     ] as const;
     const ok = await putUnidade(Object.fromEntries(papeis.map(([campo, certa]) => [campo, certa.id])));
     expect(ok.status).toBe(200);
     expect(ok.body.data).toMatchObject(Object.fromEntries(papeis.map(([campo, certa]) => [campo, certa.id])));
-    expect(await ultimoEvento('fiscal_profile.updated')).toMatchObject({ retencaoCsrfRecolherAccountId: passivo.id, retencaoInssCompensarAccountId: ativo.id, retencaoConciliarAccountId: ativo.id });
+    expect(await ultimoEvento('fiscal_profile.updated')).toMatchObject({ retencaoCsrfRecolherAccountId: passivo.id, retencaoInssCompensarAccountId: ativo.id, retencaoConciliarAccountId: ativo.id, issDeducaoAccountId: receita.id, issRetidoTomadorAccountId: ativo.id });
     for (const [campo, , errada, rotulo] of papeis) {
       const r = await putUnidade({ [campo]: errada.id });
       expect([campo, r.status]).toEqual([campo, 400]);

@@ -117,6 +117,12 @@ alvaraSanitarioValidoAte?: (string | null)
 alvaraSourceDocumentId?: (string | null)
 declaraLocacaoImovelProprio?: (boolean | null)
 declaraCessaoMaoDeObraMedica?: (boolean | null)
+/**
+ * @maxItems 20
+ */
+complianceAutoConfirmFamilies?: string[]
+complianceCutoffBusinessDay?: number
+assessmentUnitId?: (string | null)
 }
 export interface OnboardingFiscalInput {
 regime: ("MEI" | "SIMPLES" | "PRESUMIDO" | "REAL" | "NAO_SEI")

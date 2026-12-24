@@ -73,3 +73,55 @@ describe('useAiInterview — escolha criar × customizar (W3 FE)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
+
+describe('useAiInterview — confirmação do resumo por botão (W3)', () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('NEXT_PUBLIC_API_BASE_URL', 'http://api.test/api');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  async function naPerguntaDoResumo() {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ response: 'Olá', nextStage: 'DISCOVERING_BUSINESS' }))
+      .mockResolvedValueOnce(
+        jsonResponse({ response: 'É um salão. Isso está correto?', nextStage: 'CONFIRMING_BUSINESS', choicePrompt: { kind: 'business_summary', reason: 'initial' } }),
+      );
+    const hook = renderHook(() => useAiInterview());
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
+    act(() => hook.result.current.setUserInput('salão'));
+    await act(async () => { await hook.result.current.handleSendMessage(); });
+    return hook;
+  }
+
+  it.each(['confirm', 'correct'] as const)('%s vai em summaryChoice, sem choice', async (choice) => {
+    const { result } = await naPerguntaDoResumo();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ response: 'ok', nextStage: 'DISCOVERING_BUSINESS' }));
+    await act(async () => { await result.current.sendSummaryChoice(choice); });
+
+    const body = bodyOf(fetchMock, 2);
+    expect(body).toMatchObject({ summaryChoice: choice, stage: 'CONFIRMING_BUSINESS' });
+    expect(body).not.toHaveProperty('choice');
+    expect(body.messages).toHaveLength(3);
+    expect(result.current.choicePrompt).toBeNull();
+  });
+
+  it('dois cliques no mesmo tick → 1 fetch', async () => {
+    const { result } = await naPerguntaDoResumo();
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => { resolve = r; }));
+    await act(async () => {
+      const a = result.current.sendSummaryChoice('confirm');
+      const b = result.current.sendSummaryChoice('confirm');
+      resolve(jsonResponse({ response: 'ok', nextStage: 'DISCOVERING_BUSINESS' }));
+      await Promise.all([a, b]);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});

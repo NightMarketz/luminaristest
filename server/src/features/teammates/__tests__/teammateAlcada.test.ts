@@ -8,8 +8,7 @@ import { TeammatePolicy } from '../policies/TeammatePolicy';
 import type { ITeammateRepository } from '../repositories/ITeammateRepository';
 import type { IMcpServerRepository } from '../repositories/IMcpServerRepository';
 import type { ITeammate } from '../models/Teammate.model';
-import { PAYLOAD_ALLOWLIST } from '../../accounting/domain/audit/auditCanonical';
-import { MASKABLE_FREE_TEXT_KEYS } from '../../accounting/domain/audit/auditFreeTextMask';
+import { TEAMMATES_AUDIT_EVENTS } from '../domain/audit/teammatesAuditEvents';
 import type { AuditService } from '../../accounting/services/AuditService';
 import type { IUser } from '../../users/models/User.model';
 
@@ -199,16 +198,16 @@ describe('item 13 — trilha', () => {
     ]);
   });
 
-  it('allowlist: os eventos existem e não carregam segredo, playbook, URL nem token', () => {
+  it('catálogo: os eventos existem e não carregam segredo, playbook, URL nem token', () => {
     for (const ev of ['llm_credential.created', 'llm_credential.deleted', 'teammate.alcada_changed']) {
-      expect(PAYLOAD_ALLOWLIST[ev]).toBeDefined();
-      for (const k of PAYLOAD_ALLOWLIST[ev]) expect(k).not.toMatch(/^(apiKey|key|secret|token|last4|playbook|url)$/i);
+      expect(TEAMMATES_AUDIT_EVENTS[ev]).toBeDefined();
+      for (const k of TEAMMATES_AUDIT_EVENTS[ev].keys) expect(k).not.toMatch(/^(apiKey|key|secret|token|last4|playbook|url)$/i);
     }
   });
 
-  it('MASKABLE_FREE_TEXT_KEYS: nenhum evento novo tem texto livre a mascarar', () => {
+  it('freeText: nenhum evento novo tem texto livre a mascarar', () => {
     for (const ev of ['llm_credential.created', 'llm_credential.deleted', 'teammate.alcada_changed']) {
-      expect((MASKABLE_FREE_TEXT_KEYS as Record<string, unknown>)[ev]).toBeUndefined();
+      expect(TEAMMATES_AUDIT_EVENTS[ev].freeText).toBeUndefined();
     }
   });
 });

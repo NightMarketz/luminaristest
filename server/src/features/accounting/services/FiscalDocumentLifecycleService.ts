@@ -40,6 +40,7 @@ import type { AuditService } from './AuditService';
 import type { DocumentAttachmentService } from './DocumentAttachmentService';
 import type { PostingService } from './PostingService';
 import type { FiscalDocumentEmissionService, FiscalDocumentView } from './FiscalDocumentEmissionService';
+import { eventoAliquotaLiberada, type AliquotaIssLiberada, type LiberacaoAliquotaIss } from './IssRetidoAliquotaService';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
 import { chaveDoMotivo, DUPLICIDADE_OUTRA_CHAVE, mensagemOutraChave, motivoOutraChave, tentativaDaChave, xmlConfereComChave } from '../models/dfeDuplicidade';
@@ -47,7 +48,7 @@ import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
 import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, isFalhaDeComunicacao, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
-import { bloqueioSessaoPsc, impressaoDigitalDaAssinatura } from './DfeAssinaturaResolver';
+import { bloqueioDaAssinatura, bloqueioSessaoPsc, impressaoDigitalDaAssinatura } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler } from './dfeEnvio';
 import { DpsManualPayloadSchema, DpsPayloadSchema, toManualDps } from '../dtos/DpsPayloadDto';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
@@ -477,6 +478,26 @@ export class FiscalDocumentLifecycleService {
     this.contingencia = fn;
   }
 
+  private issRetido: ((scope: AccountingScope, documentId: string) => Promise<unknown>) | null = null;
+
+  /** RETENCOES-FONTE item 25 — liga o lançamento do ISS retido à autorização e ao cancelamento (late-bound na factory). */
+  setIssRetidoHandler(fn: ((scope: AccountingScope, documentId: string) => Promise<unknown>) | null): void {
+    this.issRetido = fn;
+  }
+
+  /** Depois do commit da nota. Falha não propaga: o fato do fisco vale e a reconciliação contábil refaz o lançamento. */
+  private async contabilizarIssRetido(scope: AccountingScope, documentId: string): Promise<void> {
+    if (!this.issRetido) return;
+    try {
+      await this.issRetido(scope, documentId);
+    } catch (error) {
+      logger.warn('dfe_iss_retido: lançamento falhou depois da nota — fica para a reconciliação', {
+        documentId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /**
    * F-ADN-5 a (D-2026-10-29-X10A-PR7-9-FORKS decisão 1): o resultado síncrono do envio passa pelo MESMO `applyResult` —
    * a factory liga isto em `FiscalDocumentEmissionService.setResultApplier`.
@@ -495,7 +516,7 @@ export class FiscalDocumentLifecycleService {
   private async ctxDe(scope: AccountingScope, doc: FiscalDocumentWithAttempts, port: DfeEmissorPort, exigir: boolean, chave?: string | null): Promise<DfeCallContext | undefined> {
     if (!port.capabilities.assinaturaRemota) return undefined;
     const a = await this.emissionService.assinaturaDaUnidade(scope, port);
-    if (!a.ok && exigir) throw bloqueioSessaoPsc(a.motivo);
+    if (!a.ok && exigir) throw bloqueioDaAssinatura(a);
     // X10a PR-8: o CSC da NFC-e acompanha o contexto (o reenvio pode cair no QR Code v2).
     const csc = await this.emissionService.cscDaUnidade(scope, port, doc.kind as FiscalDocumentKind, doc.ambiente as DfeAmbiente);
     return {
@@ -1247,7 +1268,7 @@ export class FiscalDocumentLifecycleService {
    * `ref` novo, payload REMONTADO (perfil/venda corrigidos); a tentativa n permanece intacta —
    * `appendAttempt` cria uma linha NOVA, nunca sobrescreve a anterior (garantia do repositório).
    */
-  async reenviar(scope: AccountingScope, documentId: string): Promise<FiscalDocumentView> {
+  async reenviar(scope: AccountingScope, documentId: string, liberacaoAliquotaIss?: LiberacaoAliquotaIss): Promise<FiscalDocumentView> {
     if (!this.policy.canEmitFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para reenviar documento fiscal.');
     }
@@ -1258,7 +1279,7 @@ export class FiscalDocumentLifecycleService {
         faltantes: [`status atual é ${doc.status}, esperado REJECTED ou PENDING_SIGNATURE`],
       });
     }
-    await this.enviarDeNovo(scope, doc);
+    await this.enviarDeNovo(scope, doc, liberacaoAliquotaIss);
     return this.emissionService.getById(scope, documentId);
   }
 
@@ -1293,7 +1314,7 @@ export class FiscalDocumentLifecycleService {
    * própria unidade. A nota que esperava a assinatura SEM número consome o número AQUI, na tx do envio (E-13: nada é
    * consumido antes de a nota poder sair).
    */
-  private async enviarDeNovo(scope: AccountingScope, doc: FiscalDocumentWithAttempts): Promise<void> {
+  private async enviarDeNovo(scope: AccountingScope, doc: FiscalDocumentWithAttempts, liberacaoAliquotaIss?: LiberacaoAliquotaIss): Promise<void> {
     const port = this.portFor(doc);
     // BE-INCR-DFE-TPAMB (F-AMB-2 a): a porta do env aponta para o ambiente do env; documento de outro ambiente
     // não sai por ela (uma nota de teste sairia como produção). O operador cancela e emite de novo.
@@ -1307,8 +1328,9 @@ export class FiscalDocumentLifecycleService {
     // E-6 (F-PSC-5 a): sem assinatura viva (inclusive token ainda vencido) o reenvio é 400 e o documento não muda.
     const assinatura = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, doc, port, true) : undefined;
 
-    const remontado = doc.kind === 'NFSE' ? await this.reenvioDps(scope, doc, port) : await this.reenvioNfe(scope, doc, port);
+    const remontado = doc.kind === 'NFSE' ? await this.reenvioDps(scope, doc, port, liberacaoAliquotaIss) : await this.reenvioNfe(scope, doc, port);
     const { cnpjEmitente, partnerAccountRef } = remontado;
+    const aliquotaIssLiberada = 'aliquotaIssLiberada' in remontado ? remontado.aliquotaIssLiberada : undefined;
     let payload: DpsPayload | DpsManualPayload | NfePayload | NfePayloadSemNumeracao = remontado.payload;
     const numerarAgora = doc.kind !== 'NFSE' && doc.numero == null && !port.capabilities.numbersDps;
 
@@ -1339,11 +1361,14 @@ export class FiscalDocumentLifecycleService {
             currentAttemptNo: nextAttemptNo,
             errorsJson: null,
             ...(numero !== undefined ? { numero } : {}),
+            // F-DFE-14 (a): perfil ou cliente podem ter mudado; o relatório de ISS lê a retenção do documento.
+            ...('infDPS' in payload ? { tpRetISSQN: payload.infDPS.valores.trib.tribMun.tpRetISSQN } : {}),
             ...(doc.contingenciaSuplJson ? { contingenciaSuplJson: null } : {}), // X10a PR-9: a chave nova invalida o QR off-line
             whenStatusIn: [doc.status as FiscalDocumentStatus], // o callback e a rota podem disputar a mesma pendente
           },
           tx,
         );
+        if (aliquotaIssLiberada) await this.auditService.append(tx, scope, eventoAliquotaLiberada(scope, doc.id, nextAttemptNo, aliquotaIssLiberada));
         await this.auditService.append(tx, scope, {
           actorUserId: scope.actorUserId,
           eventType: 'dfe.emitted',
@@ -1381,7 +1406,8 @@ export class FiscalDocumentLifecycleService {
     scope: AccountingScope,
     doc: FiscalDocumentWithAttempts,
     port: DfeEmissorPort,
-  ): Promise<{ payload: DpsPayload | DpsManualPayload; cnpjEmitente: string; partnerAccountRef: string | null }> {
+    liberacaoAliquotaIss?: LiberacaoAliquotaIss,
+  ): Promise<{ payload: DpsPayload | DpsManualPayload; cnpjEmitente: string; partnerAccountRef: string | null; aliquotaIssLiberada?: AliquotaIssLiberada }> {
       const reassembled = await this.emissionService.reassembleGroupForReenvio(
         scope,
         doc.saleId,
@@ -1389,6 +1415,7 @@ export class FiscalDocumentLifecycleService {
         doc.cTribNac,
         doc.ambiente as DfeAmbiente,
         doc.saleKey, // BE-INCR-PACOTE-VALIDADE (L2, dono 03/10): nota de saldo vencido remonta pelo vencimento
+        liberacaoAliquotaIss,
       );
       // BE-INCR-DFE-EVENTOS (review B1): a remontagem não conhece o `subst` — a substituta reenviada tem de continuar
       // substituindo a original (chave da original + substMotivo/substReason; E0078 validado pelo DpsSubstSchema abaixo).
@@ -1416,7 +1443,7 @@ export class FiscalDocumentLifecycleService {
           );
 
       assertTpAmb(payload, doc.ambiente as DfeAmbiente);
-    return { payload, cnpjEmitente: reassembled.cnpjEmitente, partnerAccountRef: reassembled.partnerAccountRef };
+    return { payload, cnpjEmitente: reassembled.cnpjEmitente, partnerAccountRef: reassembled.partnerAccountRef, aliquotaIssLiberada: reassembled.aliquotaIssLiberada };
   }
 
   /**
@@ -1630,6 +1657,7 @@ export class FiscalDocumentLifecycleService {
         },
       });
     });
+    await this.contabilizarIssRetido(scope, doc.id);
 
     if (doc.sourceDocumentId) {
       await this.postingService.retireSourceDocument(scope, doc.sourceDocumentId, `dfe_cancelled:${cMotivo ?? evento ?? '110111'}`);
@@ -1984,7 +2012,7 @@ export class FiscalDocumentLifecycleService {
   async substituir(
     scope: AccountingScope,
     documentId: string,
-    input: { cMotivo: SubstMotivo; xMotivo?: string },
+    input: { cMotivo: SubstMotivo; xMotivo?: string; liberacaoAliquotaIss?: LiberacaoAliquotaIss },
   ): Promise<FiscalDocumentView & { avisos: string[] }> {
     if (!this.policy.canEmitFiscalDocument(scope) || !this.policy.canCancelFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para substituir documento fiscal (emitir e cancelar).');
@@ -2048,6 +2076,7 @@ export class FiscalDocumentLifecycleService {
       doc.cTribNac,
       doc.ambiente as DfeAmbiente,
       doc.saleKey,
+      input.liberacaoAliquotaIss,
     );
     const faltantes = invariantesSubstituicao(JSON.parse(this.currentAttempt(doc).payloadJson), reassembled.payload);
     if (faltantes.length) throw new SubstituicaoBloqueadaError(faltantes);
@@ -2067,6 +2096,7 @@ export class FiscalDocumentLifecycleService {
         cnpjEmitente: reassembled.cnpjEmitente,
         partnerAccountRef: reassembled.partnerAccountRef,
         subst: { cMotivo: input.cMotivo, xMotivo: input.xMotivo ?? null },
+        aliquotaIssLiberada: reassembled.aliquotaIssLiberada,
       });
     } catch (e) {
       // Corrida de dois pedidos: o @@unique da saleKey temporária `subst:<id>:<saleId>` fecha (F-EVT-3 a).
@@ -2372,6 +2402,10 @@ export class FiscalDocumentLifecycleService {
         });
       }
     }
+
+    // RETENCOES-FONTE item 25: a substituição estorna o ISS da original e lança o da nota nova.
+    if (doc.substitutesDocumentId) await this.contabilizarIssRetido(scope, doc.substitutesDocumentId);
+    await this.contabilizarIssRetido(scope, doc.id);
 
     // BE-INCR-DFE-ANEXO-PENDENTE item 4 (F-PA-4 a): caminho rápido inline. Falha NÃO propaga — a autorização está
     // commitada e a pendência (gravada na tx acima) fica para a varredura do DfePollScheduler.

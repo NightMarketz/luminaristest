@@ -32,7 +32,8 @@ const ME = { data: { id: 'u1', username: 'ana', email: 'a@x.com', name: 'Ana', r
  * `apiClient` volta 401 e só vira toast genérico; a sessão só cai quando o usuário navega (o `/auth/me` do
  * `routeChangeComplete` é o único ponto que trata 401). Não há rota de refresh no servidor.
  * Esperado: um 401 numa chamada autenticada do `apiClient` encerra a sessão na hora, como o 401 do `/auth/me`
- * (cookie apagado, usuário nulo → o `withAuth` manda para o login).
+ * (usuário nulo → o `withAuth` manda para o login). Desde o FIX-AUTH-CONTA-19 a tela confirma uma vez no `/auth/me` e
+ * não apaga cookie: quem limpa é o servidor.
  */
 describe('AuthContext × apiClient — 401 encerra a sessão sem esperar navegação', () => {
   afterEach(() => {
@@ -41,12 +42,13 @@ describe('AuthContext × apiClient — 401 encerra a sessão sem esperar navega�
     deleteCookie.mockReset();
   });
 
-  it('401 numa chamada do apiClient (via SetupService) → isAuthenticated false e auth_token apagado', async () => {
-    const fetchMock = vi.fn(async (url: RequestInfo | URL) =>
-      String(url).endsWith('/auth/me')
-        ? new Response(JSON.stringify(ME), { status: 200 })
-        : new Response(JSON.stringify({ message: 'Token expirado' }), { status: 401, statusText: 'Unauthorized' }),
-    );
+  it('401 numa chamada do apiClient (via SetupService) → isAuthenticated false, depois de o /auth/me confirmar', async () => {
+    let expired = false;
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith('/auth/me') && !expired) return new Response(JSON.stringify(ME), { status: 200 });
+      expired = true;
+      return new Response(JSON.stringify({ message: 'Token expirado' }), { status: 401, statusText: 'Unauthorized' });
+    });
     vi.stubGlobal('fetch', fetchMock);
 
     render(<AuthProvider><Status /></AuthProvider>);
@@ -56,9 +58,6 @@ describe('AuthContext × apiClient — 401 encerra a sessão sem esperar navega�
       await SetupService.getPresets().catch(() => undefined);
     });
 
-    expect({
-      estado: screen.queryByText('deslogado') ? 'deslogado' : 'logado',
-      cookieApagado: deleteCookie.mock.calls.some(([name]) => name === 'auth_token'),
-    }).toEqual({ estado: 'deslogado', cookieApagado: true });
+    await waitFor(() => expect(screen.getByText('deslogado')).toBeTruthy());
   });
 });

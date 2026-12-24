@@ -144,11 +144,11 @@ export interface IUserRepository {
   deleteUser(id: string): Promise<Prisma.UserGetPayload<{}>>;
 
   /**
-   * Storage keys of every CRM attachment of the user (active or soft-deleted) — the rows go by
-   * Cascade with the user, the binaries must be removed by the caller (§3.4 #12).
+   * Storage keys of what `deleteUser` leaves on disk: every CRM attachment (active or soft-deleted) and every
+   * accounting import/export file (ECD, ECF, spreadsheets). The caller removes the binaries (§3.4 #12).
    * @param id - User ID
    */
-  getAttachmentStorageKeys(id: string): Promise<string[]>;
+  getStorageKeys(id: string): Promise<string[]>;
   /** Documentos do usuário: os arquivos de upload em disco saem junto com a conta. */
   getDocumentIds(id: string): Promise<string[]>;
 

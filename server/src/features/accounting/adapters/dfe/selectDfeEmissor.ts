@@ -39,6 +39,10 @@ const KNOWN_AMBIENTES: readonly DfeAmbiente[] = ['producao', 'homologacao'];
  * X10a EMENDA-4 (AL-2; F-AL-7 a; `ADR-INCR-DFE-EMISSAO-PARCEIRO` §14): o `sefaz` exige um assinador
  * (`selectDfeAssinador`) e transmite pelo transporte do assinador local — o transmissor com o e-CNPJ do Luminaris
  * (`DFE_TRANSMISSOR_CERT`) saiu. Sem assinador ou sem o transporte ligado ⇒ desabilitada com o motivo nomeado.
+ *
+ * EMISSAO-NATIVA-A1 (EN-6, EN-10): `a1` não usa o transporte do processo — cada chamada leva o da unidade do documento, e o
+ * que falta na unidade é pré-voo 400. Em `producao`, guardar o A1 do cliente exige o parecer jurídico (F-NE-2 b): sem
+ * `DFE_A1_GUARDA_PARECER_REF` a porta fica desabilitada.
  */
 export function selectDfeEmissor(env: NodeJS.ProcessEnv, kind: DfeKind, deps: DfeSelectionDeps = {}): DfeSelection {
   const partner = env[`DFE_PARTNER_${kind}`] || env.DFE_PARTNER;
@@ -66,13 +70,21 @@ export function selectDfeEmissor(env: NodeJS.ProcessEnv, kind: DfeKind, deps: Df
       const reason = `parceiro 'sefaz' sem assinador: ${sel.reason}`;
       return { port: new DfeDisabledEmissor(reason), ambiente: null, enabled: false, reason };
     }
-    const transporte = deps.transporteLocal !== undefined ? deps.transporteLocal : transporteAssinadorLocal();
-    if (!transporte) {
-      const reason = "parceiro 'sefaz' sem transporte: o assinador local não está ligado nesta instância";
-      return { port: new DfeDisabledEmissor(reason), ambiente: null, enabled: false, reason };
-    }
     assinador = sel.kind;
-    port = new SefazNfeEmissor({ ambiente, soap: transporte });
+    if (assinador === 'a1') {
+      if (ambiente === 'producao' && !env.DFE_A1_GUARDA_PARECER_REF?.trim()) {
+        const reason = 'dfe_a1_guarda_sem_parecer: a produção com o A1 guardado exige a referência do parecer jurídico em DFE_A1_GUARDA_PARECER_REF';
+        return { port: new DfeDisabledEmissor(reason), ambiente: null, enabled: false, reason };
+      }
+      port = new SefazNfeEmissor({ ambiente });
+    } else {
+      const transporte = deps.transporteLocal !== undefined ? deps.transporteLocal : transporteAssinadorLocal();
+      if (!transporte) {
+        const reason = "parceiro 'sefaz' sem transporte: o assinador local não está ligado nesta instância";
+        return { port: new DfeDisabledEmissor(reason), ambiente: null, enabled: false, reason };
+      }
+      port = new SefazNfeEmissor({ ambiente, soap: transporte });
+    }
   } else {
     port = partner === 'null' ? new NullEmissor() : new ManualEmissor();
   }

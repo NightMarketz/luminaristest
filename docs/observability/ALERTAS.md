@@ -56,6 +56,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-019` | `teammate_turns` | `job_failed` | `job.failed` (`error`) | `warning` | Turno de teammate que falhou no worker depois da última tentativa; o turno fica `FAILED`. | Inspecionar `job.failed` de `teammate_turns` pelo `turnId`, o Redis (`REDIS_URL`) e o provedor de IA do cliente. | `false` |
 | `ALT-020` | `document_processing` | `job_failed` | `job.failed` (`error`) | `warning` | Documento que falhou no worker depois da última tentativa; o documento em processamento fica `FAILED`. | Inspecionar `job.failed` de `document_processing` pelo `documentId`, o Redis (`REDIS_URL`), o diretório `DOCUMENTS_DIR` e o provedor de IA do cliente. | `false` |
 | `ALT-021` | `document_maintenance` | `job_failed` | `job.failed` (`error`) | `warning` | Varredura de documentos falhou: arquivo sem job e documento esperando orçamento não voltaram à fila. | Inspecionar `job.failed` de `document_maintenance`, o Redis (`REDIS_URL`), o banco e `DOCUMENTS_DIR`. | `false` |
+| `ALT-022` | `compliance_cycle` | `job_failed` | `job.failed` (`error`) | `high` | A passada inteira do calendário de obrigações falhou: nenhuma empresa foi atualizada. Falha de uma empresa só aparece em `job.completed`, no campo `failures`. | Inspecionar `job.failed` de `compliance_cycle` e a saúde do SQLite. A passada seguinte recomeça do estado gravado; até lá, prévias e avisos ficam como na última rodada. | `false` |
 
 ---
 

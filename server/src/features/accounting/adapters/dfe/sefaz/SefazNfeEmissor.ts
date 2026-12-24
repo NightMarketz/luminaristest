@@ -6,7 +6,7 @@ import { NFE_NS, escapeXml, partesDaChave, serializeNfe, CUF_POR_SIGLA } from '.
 import { assinarEnveloped, digestValueDe } from '../../../../../lib/dfeXmlSign';
 import { assertChaveAcesso, locateInfNFe, readNfeTree, str } from '../../../../../lib/nfe';
 import { NfePayloadSchema, type NfePayload } from '../../../dtos/NfePayloadDto';
-import { DENEGADA_ANTIGA_CODES, tpAmbFor } from '../../../ports/DfeEmissorPort';
+import { DENEGADA_ANTIGA_CODES, DfeTransporteIndisponivelError, tpAmbFor } from '../../../ports/DfeEmissorPort';
 import type {
   CancelInput,
   CancelResult,
@@ -16,6 +16,7 @@ import type {
   DfeCapabilities,
   DfeEmissorPort,
   DfeKind,
+  DfeTransporte,
   EmissaoResult,
   EmitirInput,
   InutilizarInput,
@@ -68,8 +69,8 @@ export type EndpointResolver = (uf: string, modelo: 55 | 65, ambiente: DfeAmbien
 
 export interface SefazNfeEmissorOptions {
   ambiente: DfeAmbiente;
-  /** AL-1 (EMENDA-4): o transporte — `SefazSoapClient` ou o `AssinadorLocalTransporte`. */
-  soap: SefazTransporte;
+  /** AL-1 (EMENDA-4): o transporte do processo (`AssinadorLocalTransporte`). Ausente ⇒ cada chamada usa `ctx.assinatura.transporte` (EN-7). */
+  soap?: SefazTransporte;
   endpoint?: EndpointResolver;
   /** `verAplic` do evento / `verProc`: versão do Luminaris. */
   versaoAplicativo?: string;
@@ -100,7 +101,8 @@ function dataHoraBrasilia(d: Date): string {
 
 export class SefazNfeEmissor implements DfeEmissorPort {
   public readonly name = 'sefaz';
-  public readonly capabilities: DfeCapabilities = {
+  public readonly capabilities: DfeCapabilities;
+  private static readonly CAPACIDADES: DfeCapabilities = {
     kinds: ['NFE', 'NFCE'],
     numbersDps: false, // EMENDA-1 item 21: o emissor próprio sempre monta a chave localmente
     consultar: true,
@@ -120,6 +122,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
   constructor(private readonly opts: SefazNfeEmissorOptions) {
     this.endpoint = opts.endpoint ?? endpointSefaz;
     this.now = opts.now ?? (() => new Date());
+    this.capabilities = opts.soap ? SefazNfeEmissor.CAPACIDADES : { ...SefazNfeEmissor.CAPACIDADES, certificadoDaUnidade: true };
   }
 
   async emitir(input: EmitirInput): Promise<EmissaoResult> {
@@ -135,7 +138,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     if (modelo === 65) {
       assinado = comInfNFeSupl(assinado, offline ? await this.suplOffline(uf, chave, payload, assinado, versao, ctx) : this.supl(uf, chave, versao, ctx?.csc));
     }
-    let envio = await this.enviarLote(uf, modelo, assinado);
+    let envio = await this.enviarLote(uf, modelo, assinado, ctx);
     if (modelo === 65 && envio.cStat === QR_V3_RECUSADO && !ctx?.csc?.qrV3Recusado) {
       if (!input.ctx?.csc) {
         return {
@@ -149,7 +152,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       ctx = { ...input.ctx, csc: { ...input.ctx.csc, qrV3Recusado: true } };
       // A mesma nota assinada: só o infNFeSupl muda (D02 p. 8), então não há nova assinatura.
       assinado = comInfNFeSupl(assinado, offline ? await this.suplOffline(uf, chave, payload, assinado, 2, ctx) : this.supl(uf, chave, 2, ctx.csc));
-      envio = await this.enviarLote(uf, modelo, assinado);
+      envio = await this.enviarLote(uf, modelo, assinado, ctx);
     }
     const { ret, prot, cStat, xMotivo } = envio;
     if (AUTORIZADO.has(cStat)) return this.autorizado(chave, payload, assinado, extrairProtNFe(ret), prot);
@@ -201,7 +204,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
   async consultar(partnerRef: string, ctx?: DfeCallContext): Promise<EmissaoResult> {
     const { uf, modelo } = partesDaChave(partnerRef);
     const pedido = `<consSitNFe xmlns="${NFE_NS}" versao="4.00"><tpAmb>${tpAmbFor(this.opts.ambiente)}</tpAmb><xServ>CONSULTAR</xServ><chNFe>${partnerRef}</chNFe></consSitNFe>`;
-    const ret = await this.opts.soap.call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeConsultaProtocolo4'), 'NFeConsultaProtocolo4', pedido);
+    const ret = await this.transporte(ctx).call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeConsultaProtocolo4'), 'NFeConsultaProtocolo4', pedido);
     const r = no(no(parser.parse(ret)).retConsSitNFe);
     const cStat = str(r.cStat);
     const prot = no(no(r.protNFe).infProt);
@@ -240,7 +243,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     if (input.kind === 'NFSE') throw new Error('dfe_cancel_tipo: o adaptador sefaz não cancela NFS-e');
     const assinatura = this.exigirAssinatura(ctx);
     const { uf, modelo, cnpj, cUF } = partesDaChave(partnerRef);
-    const nProt = await this.nProtDe(partnerRef, uf, modelo);
+    const nProt = await this.nProtDe(partnerRef, uf, modelo, ctx);
     if (!nProt) return { status: 'REJECTED', errors: [{ code: 'sefaz_sem_protocolo', message: 'a consulta não devolveu o protocolo de autorização' }] };
     const id = `ID110111${partnerRef}01`; // [VG-EVT-ID]: "ID" + tpEvento + chave + nSeqEvento (2)
     const evento =
@@ -250,7 +253,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       `<nProt>${nProt}</nProt><xJust>${escapeXml(input.xJust)}</xJust></detEvento></infEvento></evento>`;
     const assinado = await this.assinar(evento, 'infEvento', modelo === 65 ? 'NFCE' : 'NFE', assinatura);
     const lote = `<envEvento xmlns="${NFE_NS}" versao="1.00"><idLote>${this.idLote()}</idLote>${assinado}</envEvento>`;
-    const ret = await this.opts.soap.call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeRecepcaoEvento4'), 'NFeRecepcaoEvento4', lote);
+    const ret = await this.transporte(ctx).call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeRecepcaoEvento4'), 'NFeRecepcaoEvento4', lote);
     const r = no(no(parser.parse(ret)).retEnvEvento);
     const inf = no(no(r.retEvento).infEvento);
     const cStat = str(inf.cStat) || str(r.cStat);
@@ -283,7 +286,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     const assinatura = this.exigirAssinatura(ctx);
     const { uf, modelo, cnpj, cUF } = partesDaChave(partnerRef);
     if (modelo !== 65) throw new Error('dfe_cancel_subst_modelo: o 110112 é da NFC-e');
-    const nProt = await this.nProtDe(partnerRef, uf, modelo);
+    const nProt = await this.nProtDe(partnerRef, uf, modelo, ctx);
     if (!nProt) return { status: 'REJECTED', errors: [{ code: 'sefaz_sem_protocolo', message: 'a consulta não devolveu o protocolo de autorização' }] };
     const id = `ID110112${partnerRef}01`; // [VG-EVT-ID]; P15 nSeqEvento "Informar o valor 1 para este evento"
     const verAplic = escapeXml((this.opts.versaoAplicativo ?? 'Luminaris').slice(0, 20));
@@ -295,7 +298,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       `<nProt>${nProt}</nProt><xJust>${escapeXml(input.xJust)}</xJust><chNFeRef>${input.chNFeRef}</chNFeRef></detEvento></infEvento></evento>`;
     const assinado = await this.assinar(evento, 'infEvento', 'NFCE', assinatura);
     const lote = `<envEvento xmlns="${NFE_NS}" versao="1.00"><idLote>${this.idLote()}</idLote>${assinado}</envEvento>`;
-    const ret = await this.opts.soap.call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeRecepcaoEvento4'), 'NFeRecepcaoEvento4', lote);
+    const ret = await this.transporte(ctx).call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeRecepcaoEvento4'), 'NFeRecepcaoEvento4', lote);
     const r = no(no(parser.parse(ret)).retEnvEvento);
     const inf = no(no(r.retEvento).infEvento);
     const cStat = str(inf.cStat) || str(r.cStat);
@@ -318,7 +321,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       `<cUF>${cUF}</cUF><ano>${ano}</ano><CNPJ>${input.cnpjEmitente}</CNPJ><mod>${mod}</mod><serie>${input.serie}</serie>` +
       `<nNFIni>${input.nIni}</nNFIni><nNFFin>${input.nFin}</nNFFin><xJust>${escapeXml(input.xJust)}</xJust></infInut></inutNFe>`;
     const assinado = await this.assinar(pedido, 'infInut', input.kind, assinatura);
-    const ret = await this.opts.soap.call(this.endpoint(input.uf, mod, input.ambiente, 'NFeInutilizacao4'), 'NFeInutilizacao4', assinado);
+    const ret = await this.transporte(input.ctx).call(this.endpoint(input.uf, mod, input.ambiente, 'NFeInutilizacao4'), 'NFeInutilizacao4', assinado);
     const inf = no(no(no(parser.parse(ret)).retInutNFe).infInut);
     const cStat = str(inf.cStat);
     if (cStat === '102') return { status: 'HOMOLOGATED', nProt: str(inf.nProt), errors: [] }; // [WS-INUT] 102 inutilização homologada
@@ -331,9 +334,9 @@ export class SefazNfeEmissor implements DfeEmissorPort {
 
   // ---- internos ----
 
-  private async enviarLote(uf: string, modelo: 55 | 65, nfeAssinada: string): Promise<{ ret: string; prot: No; cStat: string; xMotivo: string }> {
+  private async enviarLote(uf: string, modelo: 55 | 65, nfeAssinada: string, ctx?: DfeCallContext): Promise<{ ret: string; prot: No; cStat: string; xMotivo: string }> {
     const lote = `<enviNFe xmlns="${NFE_NS}" versao="4.00"><idLote>${this.idLote()}</idLote><indSinc>1</indSinc>${nfeAssinada}</enviNFe>`;
-    const ret = await this.opts.soap.call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeAutorizacao4'), 'NFeAutorizacao4', lote);
+    const ret = await this.transporte(ctx).call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeAutorizacao4'), 'NFeAutorizacao4', lote);
     const r = no(no(parser.parse(ret)).retEnviNFe);
     const prot = no(no(r.protNFe).infProt);
     return { ret, prot, cStat: str(prot.cStat) || str(r.cStat), xMotivo: str(prot.xMotivo) || str(r.xMotivo) };
@@ -377,6 +380,13 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     return `${this.now().getTime()}${String(this.idLoteSeq).padStart(3, '0')}`.slice(-15);
   }
 
+  /** EN-7 — o do documento vale sobre o do processo. Sem nenhum, a chamada não saiu daqui: o polling adia, sem ligar contingência. */
+  private transporte(ctx?: DfeCallContext): DfeTransporte {
+    const t = ctx?.assinatura?.transporte ?? this.opts.soap;
+    if (!t) throw new DfeTransporteIndisponivelError('dfe_certificado_indisponivel', 'dfe_certificado_indisponivel: o certificado da unidade do documento não está disponível para falar com a SEFAZ');
+    return t;
+  }
+
   private exigirAssinatura(ctx?: DfeCallContext): NonNullable<DfeCallContext['assinatura']> {
     if (!ctx?.assinatura) throw new Error('dfe_sem_credencial_psc: o serviço não resolveu a credencial do PSC da unidade');
     return ctx.assinatura;
@@ -394,9 +404,9 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     });
   }
 
-  private async nProtDe(chave: string, uf: string, modelo: 55 | 65): Promise<string | null> {
+  private async nProtDe(chave: string, uf: string, modelo: 55 | 65, ctx?: DfeCallContext): Promise<string | null> {
     const pedido = `<consSitNFe xmlns="${NFE_NS}" versao="4.00"><tpAmb>${tpAmbFor(this.opts.ambiente)}</tpAmb><xServ>CONSULTAR</xServ><chNFe>${chave}</chNFe></consSitNFe>`;
-    const ret = await this.opts.soap.call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeConsultaProtocolo4'), 'NFeConsultaProtocolo4', pedido);
+    const ret = await this.transporte(ctx).call(this.endpoint(uf, modelo, this.opts.ambiente, 'NFeConsultaProtocolo4'), 'NFeConsultaProtocolo4', pedido);
     const nProt = str(no(no(no(no(parser.parse(ret)).retConsSitNFe).protNFe).infProt).nProt);
     return nProt || null;
   }

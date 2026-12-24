@@ -15,6 +15,9 @@ describe('selectDfeAssinador — AL-2 (DFE_ASSINADOR_<KIND> com fallback)', () =
     [{ ...SEFAZ, DFE_ASSINADOR: 'psc' }, 'NFE', { enabled: true, kind: 'psc' }],
     [{ ...SEFAZ, DFE_ASSINADOR: 'psc', DFE_ASSINADOR_NFCE: 'local' }, 'NFCE', { enabled: true, kind: 'local' }],
     [{ ...SEFAZ, DFE_ASSINADOR: 'psc', DFE_ASSINADOR_NFCE: 'local' }, 'NFE', { enabled: true, kind: 'psc' }],
+    [{ ...SEFAZ, DFE_ASSINADOR: 'a1' }, 'NFCE', { enabled: true, kind: 'a1' }],
+    [{ ...SEFAZ, DFE_ASSINADOR: 'psc', DFE_ASSINADOR_NFCE: 'a1' }, 'NFCE', { enabled: true, kind: 'a1' }],
+    [{ ...SEFAZ, DFE_ASSINADOR: 'psc', DFE_ASSINADOR_NFCE: 'a1' }, 'NFE', { enabled: true, kind: 'psc' }],
   ] as const)('%j / %s ⇒ %j', (env, kind, esperado) => {
     expect(selectDfeAssinador(env, kind)).toEqual(esperado);
   });
@@ -54,6 +57,29 @@ describe("selectDfeEmissor 'sefaz' — AL-2 (sem DFE_TRANSMISSOR_CERT)", () => {
     expect(s.enabled).toBe(true);
     expect(s.port).toBeInstanceOf(SefazNfeEmissor);
     expect(s.assinador).toBe(kind);
+  });
+
+  it("EN-6: 'a1' dispensa o transporte do processo — cada chamada leva o da unidade", () => {
+    const s = selectDfeEmissor({ ...SEFAZ, DFE_ASSINADOR: 'a1' }, 'NFCE');
+    expect(s).toMatchObject({ enabled: true, assinador: 'a1', ambiente: 'homologacao' });
+    expect(s.port.capabilities.certificadoDaUnidade).toBe(true);
+  });
+
+  it.each([
+    ['homologacao', undefined, true],
+    ['producao', undefined, false],
+    ['producao', '   ', false],
+    ['producao', 'PARECER-TESTE', true],
+  ])('EN-10: a1 em %s com a referência do parecer %j ⇒ habilitada %s', (ambiente, parecer, habilitada) => {
+    const s = selectDfeEmissor({ ...SEFAZ, DFE_PARTNER_ENV: ambiente, DFE_ASSINADOR: 'a1', DFE_A1_GUARDA_PARECER_REF: parecer }, 'NFCE');
+    expect(s.enabled).toBe(habilitada);
+    if (!habilitada) expect(s.reason).toMatch(/^dfe_a1_guarda_sem_parecer:/);
+  });
+
+  it('EN-10: o parecer é exigência do A1 guardado; psc e local em produção não mudam', () => {
+    for (const kind of ['psc', 'local']) {
+      expect(selectDfeEmissor({ ...SEFAZ, DFE_PARTNER_ENV: 'producao', DFE_ASSINADOR: kind }, 'NFCE', { transporteLocal: transporteFalso }).enabled).toBe(true);
+    }
   });
 
   it('parceiro que não é sefaz não leva assinador na seleção', () => {

@@ -16,9 +16,8 @@ import { readFile } from 'node:fs/promises';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { ApplicationFactory } from '@/lib/factory';
+import { AUDIT_EVENT_CATALOG, ApplicationFactory } from '@/lib/factory';
 import { resolveReadPath } from '@/lib/attachmentStorage';
-import { PAYLOAD_ALLOWLIST } from '@/features/accounting/domain/audit/auditCanonical';
 import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
 import type { SpedEcfRequestDto } from '@/features/accounting/dtos/SpedEcfDto';
 
@@ -124,7 +123,7 @@ describe('X8 PR-2 — apuração mensal de PIS/Cofins: prévia, confirmação, l
 
     const ev = await eventos(dono, 'tax.assessment.confirmed');
     expect(ev).toHaveLength(2);
-    expect(Object.keys(ev[0]).sort()).toEqual([...PAYLOAD_ALLOWLIST['tax.assessment.confirmed']].sort());
+    expect(Object.keys(ev[0]).sort()).toEqual([...AUDIT_EVENT_CATALOG['tax.assessment.confirmed'].keys].sort());
     expect(ev.find((e) => e.tributo === 'PIS')).toMatchObject({ periodo: 'M03', anoCalendario: '2026', aPagarCents: '65000', modo: 'PIS_COFINS_CUMULATIVO', diferencaPostergadaCents: '0' });
 
     expect((await confirm(dono, 'M03', '65000', '300000')).status).toBe(409);

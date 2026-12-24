@@ -64,6 +64,35 @@
 > | `cicloFiscalAutoConfirmar`, `cicloFiscalDiaCorteUtil`, `unidadeApuracaoId` no `CompanyFiscalProfile` | `complianceAutoConfirmFamilies`, `complianceCutoffBusinessDay`, `assessmentUnitId` (colunas novas em inglês, F-PBA-1 a) | centro |
 > | `CICLO_TRANSICAO_INVALIDA` | `TAX_OBLIGATION_INVALID_TRANSITION` / `TAX_OBLIGATION_TRANSITION_CONFLICT` | centro |
 
+> **Emenda de 23/12/2026** (dono, quatro questionários na sessão de execução). Onde diferir do texto abaixo, vale esta:
+>
+> 1. **Ligar a confirmação automática no meio do ano** (item 16): *"Só dali em diante"*. O período cujo dia de corte caiu antes
+>    de a família ser ligada, ou que uma pessoa já tinha confirmado, é da pessoa.
+> 2. **Ordem dos meses** (item 17): *"Esperar os antigos"*. Período da pessoa, com movimento e em aberto, segura os seguintes da
+>    mesma cadeia até ela confirmar, marcar como pago ou dispensar; a obrigação diz qual período espera. Sem movimento, não segura.
+> 3. **Avisos que travam** (item 17): retenção não informada, modo mensal do Real presumido pelo sistema, documento de IBS/CBS sem
+>    os valores, o alerta que impede registrar o DAS e, no PIS/Cofins, o saldo credor do 1º mês não informado.
+> 4. **Marcar à mão** (item 14): entregue ou pago só *"após o período, com desfazer"*. Desfeita, a obrigação volta a `EXPECTED`.
+> 5. **O valor muda depois da marcação** (item 18): *"Só avisar"*. Obrigação marcada como paga, ou DCTFWeb do período marcada como
+>    entregue, conta como entrega. Desfeita a marcação, a rotina volta a refazer.
+> 6. **Resetar sistema**: o calendário só bloqueia *"se alguém já mexeu"* (marcou, informou entrada ou confirmou).
+> 7. **Saiu do Simples com a estimada lançada** (item 17b): *"A rotina estorna"*, no mês dela ou, fechado, no 1º período aberto. Com
+>    DAS registrado, nada se mexe.
+> 8. **MIT gerado pela rotina** (itens 18 e 20): *"Refaz os dois"*. Ele só conta como entrega quando a DCTFWeb é marcada. O que uma
+>    pessoa gerou continua contando.
+> 9. **Fato novo na EFD-Reinf** (item 19): *"Reabre e gera"*. A dispensa que a rotina fez se desfaz, e o lote ainda não transmitido é
+>    trocado por outro completo. A dispensa feita por uma pessoa fica.
+> 10. **Contabilidade em mais de uma unidade** (item 21): *"Não gera e explica"*, na ECD e na ECF; a pessoa gera pela tela.
+> 11. **EFD-Reinf entregue fora do sistema** (itens 14 e 19): *"Sim, marca à mão"*, com recibo, só depois do período e com desfazer,
+>     na mensal e na trimestral. O envio é pelo portal ou pelo contador ([[D-2026-10-30-X10A-EMENDA-4-FORA-DE-ESCOPO]]), então
+>     nada grava o lote `TRANSMITIDO` que o item 14 esperava. Fato novo depois de entregue: a rotina só avisa.
+> 12. **DAS registrado com o mês fechado e sem estimada** (item 17b): *"Deixar como está"*. A provisão espera a reabertura do mês.
+> 13. **Primeira ECF de cada ano** (item 21): *"Fica assim"*. É da pessoa, porque o Y600 (sócios e valores pagos) é do ano e não se
+>     copia; a rotina refaz as seguintes do mesmo ano.
+>
+> Pela execução, sem mudar decisão: o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai
+> sem o resultado encerrado.
+
 ## Divergências registradas (passo 1 da `sessao-planejamento`)
 
 1. **A nota do nó nasce antes do PRE-ADR ratificado.** O `docs/plano/README.md` §Fold diz que proposta nova só vira nota
@@ -362,9 +391,11 @@ Cada item é testável sozinho. **[F-CF-n]** = o fork que decidiu o item. Todos 
     centro não importa a borda. O job usa essa entrada; sem ela, usa a vazia.
 16. **Política no perfil fiscal do ano** (F-CF-3 → b; F-CF-5a → a), em **colunas novas em inglês** no
     `CompanyFiscalProfile` (F-PBA-1 a; o model fica bilíngue até a fatia F6): `complianceAutoConfirmFamilies` (lista de
-    famílias; os valores são os códigos ratificados `X7`, `X8`, `IBS_CBS`, `SIMPLES`, declarados pelo país em
+    famílias; os valores são `IRPJ_CSLL`, `PIS_COFINS`, `IBS_CBS`, `SIMPLES`, declarados pelo país em
     `FAMILIAS_POLITICA_BR` de `paises/br/models/cicloFiscal.ts`; o DTO aceita `z.array(z.string())` e o serviço reprova com
-    400 a família que nenhum tratador registrado declara, para o DTO do centro não importar a borda; vazia por padrão) e `complianceCutoffBusinessDay` (o n-ésimo dia útil do mês
+    400 a família que nenhum tratador registrado declara, para o DTO do centro não importar a borda; vazia por padrão.
+    **Nomes:** o F-CF-3 ratificou `X7` e `X8`, códigos internos do plano; o dono os trocou em 24/12/2026, por questionário:
+    *"IRPJ_CSLL e PIS_COFINS"*, `L-20261124-035712-bff6`) e `complianceCutoffBusinessDay` (o n-ésimo dia útil do mês
     seguinte à competência, padrão 5, F-CF-6 → a), com migração aditiva. Os campos novos entram no evento de auditoria do
     perfil (guarda de allowlist: campo novo exige guarda, memória "Allowlist de auditoria").
 17. **Confirmação automática** (F-CF-3 → b, F-CF-6 → a): a família está na política, a prévia não tem aviso bloqueante,
@@ -547,9 +578,9 @@ export interface OccurrencePreview {
   calculatedAt: string;
 }
 export interface ObligationHandlerPort {
-  readonly family: string;                  // BR: 'X7' | 'X8' | 'IBS_CBS' | 'SIMPLES' | 'REINF' | 'MIT' | 'SPED'
+  readonly family: string;                  // BR: 'IRPJ_CSLL' | 'PIS_COFINS' | 'IBS_CBS' | 'SIMPLES' | 'REINF' | 'MIT' | 'SPED'
   readonly obligations: readonly string[];  // as obrigações que trata (BR: OBRIGACOES_CICLO)
-  readonly autoConfirmable: boolean;        // entra na política do item 16 (BR: X7, X8, IBS_CBS, SIMPLES)
+  readonly autoConfirmable: boolean;        // entra na política do item 16 (BR: IRPJ_CSLL, PIS_COFINS, IBS_CBS, SIMPLES)
   parseInput(raw: unknown): unknown;        // item 15: schema do preview da família; ValidationError ⇒ 400
   preview(scope: AccountingScope, occ: OccurrenceRef, input: unknown): Promise<OccurrencePreview>;
   confirm?(scope: AccountingScope, occ: OccurrenceRef, input: unknown, expectedPayableCents: string): Promise<{ sourceType: string; sourceId: string }>;
@@ -599,8 +630,8 @@ export const TaxObligationMarkSchema = z.object({
   reason: z.string().max(500).optional(), // obrigatório se WAIVED (refine)
 }).strict();
 // PUT /:id/input (F-CF-3 b): corpo `unknown` no DTO do centro; o tratador do país valida com o schema de preview da
-// família SEM unitId/ano/periodo (vêm da ocorrência): BR X7 → TaxAssessmentPreviewFields.pick({ deducoes, modoMensal,
-// estimativasPagas }); X8 → o do PisCofins; IBS_CBS → o do IbsCbs.
+// família SEM unitId/ano/periodo (vêm da ocorrência): BR IRPJ_CSLL → TaxAssessmentPreviewFields.pick({ deducoes, modoMensal,
+// estimativasPagas }); PIS_COFINS → o do PisCofins; IBS_CBS → o do IbsCbs.
 ```
 
 ```ts
@@ -644,7 +675,7 @@ export const PRE_REQUISITOS_BR = [
   'TETO_PRESUMIDO_EXCEDIDO', 'LALUR_PARTE_B', 'CBS_REFERENCIA_PROVISORIA',
   'REINF_SEM_CNPJ_DECLARANTE', 'REINF_SEM_CONTATO', 'SPED_SEM_GERACAO_ANTERIOR', 'SPED_ENTRADA_INVALIDA',
 ] as const;
-export const FAMILIAS_POLITICA_BR = ['X7', 'X8', 'IBS_CBS', 'SIMPLES'] as const; // item 16
+export const FAMILIAS_POLITICA_BR = ['IRPJ_CSLL', 'PIS_COFINS', 'IBS_CBS', 'SIMPLES'] as const; // item 16
 export function ocorrenciasEsperadas(perfil: PerfilDoAno, matriz: readonly LinhaMatriz[], prazos: readonly LinhaLegal[],
   feriados: Feriados, ano: number): ExpectedOccurrence[];
 
@@ -687,7 +718,7 @@ Em cada fork, a opção (a) é a recomendada, salvo onde se diz outra coisa.
 - **RATIFICADO 21/11: (b)** — na recomendação. A janela "≤ N dias úteis antes do vencimento" foi trocada pelo dia de corte do F-CF-6 (perguntado de novo).
 - (a) **Nunca confirma.** Calcula a prévia, checa, avisa, e o humano confirma (padrão Odoo/ERPNext, §2). Não tem risco
   de valor errado, mas automatiza só o cálculo.
-- (b) **Confirma por política do tenant, opt-in por família** (`X7`, `X8`, `IBS_CBS`; `SIMPLES` pela estimada do
+- (b) **Confirma por política do tenant, opt-in por família** (`X7`, `X8`, `IBS_CBS`, com os dois primeiros renomeados em 24/12/2026, item 16; `SIMPLES` pela estimada do
   F-CF-5), com três travas: dia de corte com o período aberto (F-CF-6, que substituiu a 1ª versão "período fechado" e
   "≤ N dias úteis do vencimento"), prévia sem aviso bloqueante e nenhuma venda pendente. Até lá, o usuário pode preencher a
   **entrada da ocorrência** (deduções, retenções sofridas, estimativas pagas), e o job confirma com ela, ou com a vazia
@@ -855,7 +886,7 @@ Risco: nenhum número do destino §14 foi medido ainda; a medição entra colada
 4. **Dado** uma ocorrência com vencimento em 5 dias úteis ou menos, **quando** o `GET /api/accounting/tax-obligations` é
    lido, **então** ela vem `DUE_SOON`; depois do vencimento vem `OVERDUE`, sem nenhuma escrita no banco (PR-1, item 11) —
    *Verificação:* `integration`
-5. **Dado** a família `X7` na política, a prévia sem aviso bloqueante, nenhuma `PENDING_SALES`, o período `OPEN` e hoje
+5. **Dado** a família `IRPJ_CSLL` na política, a prévia sem aviso bloqueante, nenhuma `PENDING_SALES`, o período `OPEN` e hoje
    no dia de corte ou depois, **quando** o job roda, **então** a apuração fica `CONFIRMED` e a provisão é lançada, sem
    chamada HTTP (PR-2, item 17) — *Verificação:* `integration`
 6. **Dado** `SIMPLES` na política e uma provisão estimada `v1` viva, **quando** o `registrarDas` roda com o período

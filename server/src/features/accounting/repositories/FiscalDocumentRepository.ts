@@ -108,6 +108,37 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
     return rows.map((r) => r.saleId);
   }
 
+  public async listIssRetidoForaDoRazao(sourceType: string): Promise<Array<{ id: string; userId: string; unitId: string }>> {
+    const docs = await prisma.fiscalDocument.findMany({
+      where: { kind: 'NFSE', ambiente: 'producao', tpRetISSQN: 2, status: { in: [...NOTA_VALIDA_STATUSES, 'CANCELLED'] }, deletedAt: null },
+      select: { id: true, userId: true, unitId: true, status: true },
+      orderBy: { id: 'asc' },
+    });
+    const out: Array<{ id: string; userId: string; unitId: string }> = [];
+    for (let i = 0; i < docs.length; i += 500) {
+      const lote = docs.slice(i, i + 500);
+      const lancamentos = await prisma.journalEntry.findMany({
+        where: { sourceType, sourceId: { in: lote.map((d) => d.id) } },
+        select: { userId: true, unitId: true, sourceId: true, reversedById: true },
+      });
+      const porNota = new Map(lancamentos.map((e) => [`${e.userId}|${e.unitId}|${e.sourceId}`, e]));
+      for (const { status, ...d } of lote) {
+        const e = porNota.get(`${d.userId}|${d.unitId}|${d.id}`);
+        if (status === 'CANCELLED' ? e && !e.reversedById : !e) out.push(d);
+      }
+    }
+    return out;
+  }
+
+  public async listNfseIssRetido(scope: AccountingScope, saleIds: readonly string[], competencia: string | null, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]> {
+    const retidas = await this.db(tx).fiscalDocument.findMany({
+      where: { ...accountingScopeWhere(scope), kind: 'NFSE', ambiente: 'producao', tpRetISSQN: 2, status: { in: [...NOTA_VALIDA_STATUSES] }, deletedAt: null },
+      orderBy: [{ dCompet: 'asc' }, { id: 'asc' }],
+    });
+    const vendas = new Set(saleIds);
+    return retidas.filter((d) => vendas.has(d.saleId) || (competencia !== null && d.dCompet.startsWith(`${competencia}-`)));
+  }
+
   public async somaNfseAutorizadaNaCompetencia(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<bigint> {
     const r = await this.db(tx).fiscalDocument.aggregate({
       where: {

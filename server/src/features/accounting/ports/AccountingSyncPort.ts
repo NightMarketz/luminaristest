@@ -69,6 +69,11 @@ export type AccountingEvent = {
    */
   paymentMethod?: string;
   /**
+   * Settlement only (RETENCOES-FONTE item 25): o INSTANTE do pagamento. Decide se a nota com ISS retido já valia quando o
+   * cliente pagou (recebimento pelo líquido). Ausente ⇒ recebimento pelo bruto; `occurredAt` é só o dia e não serve.
+   */
+  paidAt?: string;
+  /**
    * Revenue-recognition events only (ADR-INCR-REVENUE-SPLIT): raw per-nature line subtotals
    * (reais), so the mapper can split the credit across `3.1 Receita de Serviços` and
    * `3.3 Receita de Revenda`. Carried by 'sale.finalized'. When absent (or both zero),
@@ -261,6 +266,7 @@ export function buildSaleSettledEvent(fields: {
   currency: string;
   occurredAt: string;
   paymentMethod: string;
+  paidAt?: string;
   label: string;
 }): AccountingEvent {
   return {
@@ -271,6 +277,7 @@ export function buildSaleSettledEvent(fields: {
     currency: fields.currency,
     occurredAt: fields.occurredAt,
     paymentMethod: fields.paymentMethod,
+    ...(fields.paidAt ? { paidAt: fields.paidAt } : {}),
     label: fields.label,
   };
 }

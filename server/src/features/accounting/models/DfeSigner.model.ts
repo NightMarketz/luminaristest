@@ -29,7 +29,7 @@ export const DFE_SIGNER_CERTIFICADO_DIVERGENTE = 'dfe_signer_certificado_diverge
 /** Ambiente da instância (`DFE_PARTNER_ENV_<KIND>` / `DFE_PARTNER_ENV`) ausente: o pareamento não sabe o `tpAmb`. */
 export const DFE_SIGNER_AMBIENTE_NAO_CONFIGURADO = 'dfe_signer_ambiente_nao_configurado';
 
-// ── Auditoria (allowlist em auditCanonical.ts na mesma mudança; AL-16: nunca certificado, subject nem token) ──
+// ── Auditoria (catálogo em accountingBrAuditEvents.ts na mesma mudança; AL-16: nunca certificado, subject nem token) ──
 export const DFE_SIGNER_PAIRED = 'dfe_signer.paired';
 export const DFE_SIGNER_REVOKED = 'dfe_signer.revoked';
 

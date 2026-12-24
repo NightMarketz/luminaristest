@@ -318,6 +318,7 @@
   "wizardCloseModal": "Fechar modal",
   "apiTimeoutMessage": "O servidor demorou demais para responder. Tente de novo.",
   "apiNetworkErrorMessage": "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+  "logoutFailedMessage": "Não foi possível sair: o servidor não confirmou e sua sessão continua aberta neste aparelho. Tente de novo.",
   "onboardingCategory": {
     "services": "Serviços",
     "sales": "Vendas",
@@ -585,6 +586,8 @@
   "interviewModulesIncluded": "(incluído)",
   "choiceCreateShort": "Criar agora",
   "choiceCustomizeAnyway": "Customizar mesmo assim",
+  "summaryConfirmYes": "Sim, está certo",
+  "summaryConfirmCorrect": "Não, corrigir",
 
   "record_details": "Detalhes do Registro",
   "generic_table": "Tabela Genérica",

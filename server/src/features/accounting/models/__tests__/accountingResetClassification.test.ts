@@ -41,19 +41,22 @@ const NAO_CONTABEIS = [
   'DocumentAiUsage',
 ];
 
-type ModelInfo = { name: string; fields: Set<string> };
+type ModelInfo = { name: string; fields: Set<string>; opcionais: Set<string> };
 
 function lerModelos(): ModelInfo[] {
   const schema = readFileSync(path.resolve(__dirname, '../../../../../prisma/schema.prisma'), 'utf8').replace(/\r\n/g, '\n');
   const out: ModelInfo[] = [];
   for (const m of schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
     const fields = new Set<string>();
+    const opcionais = new Set<string>();
     for (const line of m[2].split('\n')) {
       const t = line.trim();
       if (!t || t.startsWith('//') || t.startsWith('@@')) continue;
-      fields.add(t.split(/\s+/)[0]);
+      const [campo, tipo] = t.split(/\s+/);
+      fields.add(campo);
+      if (tipo?.endsWith('?')) opcionais.add(campo);
     }
-    out.push({ name: m[1], fields });
+    out.push({ name: m[1], fields, opcionais });
   }
   return out;
 }
@@ -93,8 +96,8 @@ describe('accountingResetClassification — classificação fechada (I7 item 9)'
     }
   });
 
-  it('SETUP sem unitId é exatamente a lista USER_LEVEL (as demais quebram por unidade)', () => {
-    const semUnit = ACCOUNTING_RESET_SETUP.filter((n) => !porNome.get(n)?.fields.has('unitId'));
+  it('SETUP sem unitId, ou com ele opcional, é exatamente a lista USER_LEVEL (as demais quebram por unidade)', () => {
+    const semUnit = ACCOUNTING_RESET_SETUP.filter((n) => !porNome.get(n)?.fields.has('unitId') || porNome.get(n)?.opcionais.has('unitId'));
     expect([...semUnit].sort()).toEqual([...ACCOUNTING_RESET_SETUP_USER_LEVEL].sort());
   });
 

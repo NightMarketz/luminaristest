@@ -92,6 +92,9 @@ const FiscalProfileFields = z
     retencaoCsllCompensarAccountId: z.string().min(1).nullable().optional(),
     retencaoInssCompensarAccountId: z.string().min(1).nullable().optional(),
     retencaoConciliarAccountId: z.string().min(1).nullable().optional(),
+    // RETENCOES-FONTE item 25: ISS que o tomador retém na NFS-e — dedução da receita × a receber do tomador
+    issDeducaoAccountId: z.string().min(1).nullable().optional(),
+    issRetidoTomadorAccountId: z.string().min(1).nullable().optional(),
     partnerAccountRef: z.string().min(1).max(120).nullable().optional(),
     // BE-INCR-DFE — emitente (ADR-DFE D5)
     codMun: ibge7.nullable().optional(),

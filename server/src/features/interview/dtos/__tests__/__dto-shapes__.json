@@ -53,6 +53,13 @@
             "customize"
           ]
         },
+        "summaryChoice": {
+          "type": "string",
+          "enum": [
+            "confirm",
+            "correct"
+          ]
+        },
         "modules": {
           "type": "array",
           "items": {

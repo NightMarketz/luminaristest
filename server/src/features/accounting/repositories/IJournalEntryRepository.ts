@@ -94,6 +94,15 @@ export interface IJournalEntryRepository {
   ): Promise<JournalEntryWithPostings | null>;
 
   /**
+   * CICLO-FISCAL item 17b — os lançamentos de uma origem, estornados ou não, com as partidas: os de um dia, ou os destes
+   * `sourceId`.
+   */
+  findManyBySource(scope: AccountingScope, sourceType: string, filter: { date: Date } | { sourceIds: readonly string[] }): Promise<JournalEntryWithPostings[]>;
+
+  /** CICLO-FISCAL item 17b — os lançamentos não estornados de uma origem no ano, em todas as unidades da PJ. */
+  findLiveBySourceOfYear(ownerUserId: string, sourceType: string, year: number): Promise<Array<{ id: string; unitId: string; date: Date }>>;
+
+  /**
    * IBS-CBS-2027 PR-2 (BRIEF item 7) — `sourceId`s distintos das entries NÃO estornadas com `sourceType` cujo `date` cai
    * na janela e cujo status está em `statuses` (ex.: as vendas `sale.settled` do mês). Read-only.
    */

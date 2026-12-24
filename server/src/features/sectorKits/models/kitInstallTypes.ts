@@ -28,7 +28,7 @@ export type KitInstallWarning = (typeof KIT_INSTALL_WARNINGS)[number];
 /** Bloqueante de pré-check do kit (emenda E-5): kit com `roleDefaults.fiscalProfile` e unidade sem perfil fiscal. */
 export const KIT_FISCAL_PROFILE_REQUIRED = 'KIT_FISCAL_PROFILE_REQUIRED';
 
-/** Eventos de auditoria (item 15) — na allowlist do `auditCanonical.ts`. */
+/** Eventos de auditoria (item 15) — no catálogo `sectorKitsAuditEvents.ts`. */
 export const KIT_INSTALLED = 'kit.installed';
 export const KIT_INSTALL_FAILED = 'kit.install_failed';
 

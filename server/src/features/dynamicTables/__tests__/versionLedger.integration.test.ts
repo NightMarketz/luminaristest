@@ -76,7 +76,7 @@ async function owner(username = 'owner') {
 describe('escrita — itens 2–4 (os dois repositórios)', () => {
   // Varredura de classe (memória idempotency-class-fix-discipline): método de escrita novo sem caso aqui reprova.
   const WRITE_METHODS_EXPECTED = [
-    'createData', 'createTable', 'deleteAllDataByUserId', 'deleteData', 'deleteTable', 'deleteTablesByUserId',
+    'createData', 'createManyData', 'createTable', 'deleteAllDataByUserId', 'deleteData', 'deleteTable', 'deleteTablesByUserId',
     'updateData', 'updateTable', 'updateTableSchema',
   ];
   // Um só repositório (2026-10-19): o tx-bound é o MESMO código, ligado ao tx por `withTransaction`.
@@ -115,6 +115,27 @@ describe('escrita — itens 2–4 (os dois repositórios)', () => {
     expect(schemas.map(s => [s.version, s.op])).toEqual([[1, 'CREATE'], [2, 'UPDATE']]);
     const table = await prisma.dynamicTable.findUniqueOrThrow({ where: { id: tableId } });
     expect(table.schemaVersion).toBe(2);
+  });
+
+  it.each(repos)('%s: createManyData grava a mesma versão que createData, linha por linha', async (_label, run) => {
+    const { user } = await owner();
+    const t = await seedDynamicTable({ userId: user.id, schema: NOTES_SCHEMA });
+    const byRule = { actorUserId: user.id, origin: 'RULE' as const };
+    await run(async repo => {
+      await repo.updateTableSchema(t.id, { schema: NOTES_SCHEMA as never }); // schema na v2
+      const signed = repo.withVersionContext(byRule);
+      await signed.createData(t.id, { title: 'uma' });
+      await signed.createManyData(t.id, []);
+      await signed.createManyData(t.id, [{ title: 'a' }, { title: 'b' }]);
+    });
+
+    const rows = await prisma.dynamicTableData.findMany({ where: { dynamicTableId: t.id } });
+    expect(rows.map(r => (r.data as Record<string, unknown>).title).sort()).toEqual(['a', 'b', 'uma']);
+    for (const row of rows) {
+      expect(await versionsOf(row.id)).toMatchObject([
+        { version: 1, op: 'CREATE', data: row.data, schemaVersion: 2, restoredFromVersion: null, ...byRule },
+      ]);
+    }
   });
 
   it('item 4: duas escritas na mesma tx → v2 e v3', async () => {

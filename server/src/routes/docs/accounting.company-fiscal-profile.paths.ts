@@ -69,6 +69,9 @@
  *                     indRecReceita: { type: string, enum: ['1', '2'] }
  *                 contadorContactId: { type: string, nullable: true }
  *                 representanteLegalSignerId: { type: string, nullable: true }
+ *                 complianceAutoConfirmFamilies: { type: array, items: { type: string }, description: 'Families allowed to auto-confirm (CICLO-FISCAL item 16); unknown family 400. Absent keeps the stored value. The server records the day each family was turned on (complianceAutoConfirmSince in the view); only periods whose cutoff day falls after it are confirmed' }
+ *                 complianceCutoffBusinessDay: { type: integer, minimum: 1, maximum: 23, default: 5, description: 'Absent keeps the stored value' }
+ *                 assessmentUnitId: { type: string, nullable: true, description: 'Unit the compliance routine uses; must belong to the company (404). Absent keeps the stored value' }
  *       responses:
  *         '200': { description: 'CompanyFiscalProfileView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

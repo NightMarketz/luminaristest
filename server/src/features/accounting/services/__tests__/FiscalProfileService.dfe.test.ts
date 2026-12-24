@@ -8,7 +8,8 @@ import type { ICompanyFiscalProfileRepository } from '../../repositories/ICompan
 import { ServiceFiscalProfileService } from '../ServiceFiscalProfileService';
 import { UpsertFiscalProfileSchema } from '../../dtos/FiscalProfileDto';
 import { UpsertServiceFiscalProfileSchema } from '../../dtos/ServiceFiscalProfileDto';
-import { canonicalizeAuditPayload } from '../../domain/audit/auditCanonical';
+import { canonicalizeAuditPayload } from '../../../platform/domain/audit/auditCanonical';
+import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';
 import type { AccountingScope } from '../../models/AccountingScope';
 import type { IFiscalProfileRepository, FiscalProfileData } from '../../repositories/IFiscalProfileRepository';
@@ -199,7 +200,7 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     expect(call.payload).toMatchObject({ codMun: '3550308', issAliquotaBp: '500', pTotTribFedCent: '1300', ibsCbsInformar: 'true', pacoteFatoGerador: 'CONSUMO', emissaoForaDoMes: 'AVISAR' });
     expect(call.payload).not.toHaveProperty('inscricaoMunicipal');
     expect(call.payload).not.toHaveProperty('cnae');
-    const kept = JSON.parse(canonicalizeAuditPayload('fiscal_profile.updated', call.payload));
+    const kept = JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'fiscal_profile.updated', call.payload));
     expect(kept).toMatchObject({ codMun: '3550308', issAliquotaBp: '500', emissaoForaDoMes: 'AVISAR' });
   });
 
@@ -292,7 +293,7 @@ describe('ServiceFiscalProfileService (BRIEF item 8/9)', () => {
     const call = (append as jest.Mock).mock.calls[0][2];
     expect(call.eventType).toBe('service_fiscal_profile.updated');
     expect(call.payload).toEqual({ serviceRef: 'svc-corte', cTribNac: '060101', cTribMun: '', cNBS: '126021000', cIndOp: '030101', cLocPrestacao: '', cClassTrib: '', finalidade: '', elegivelHospitalar: 'false' });
-    expect(JSON.parse(canonicalizeAuditPayload('service_fiscal_profile.updated', call.payload))).toMatchObject({ cTribNac: '060101' });
+    expect(JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'service_fiscal_profile.updated', call.payload))).toMatchObject({ cTribNac: '060101' });
   });
 
   // IBS-CBS-2027 PR-1 — L1 (dono, questionário, 21/10: E0959 ao salvar) e L2 (cClassTrib na trilha).
@@ -308,7 +309,7 @@ describe('ServiceFiscalProfileService (BRIEF item 8/9)', () => {
     expect(v.cClassTrib).toBe('000001');
     const payload = (append as jest.Mock).mock.calls[0][2].payload;
     expect(payload.cClassTrib).toBe('000001');
-    expect(JSON.parse(canonicalizeAuditPayload('service_fiscal_profile.updated', payload))).toMatchObject({ cClassTrib: '000001' });
+    expect(JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'service_fiscal_profile.updated', payload))).toMatchObject({ cClassTrib: '000001' });
   });
 
   it('perfil sem CST (ou sem perfil): cClassTrib não tem com o que conferir e grava', async () => {
@@ -330,7 +331,7 @@ describe('ServiceFiscalProfileService (BRIEF item 8/9)', () => {
     const { svc, append } = buildSvc();
     const v = await svc.upsert(scope, 'svc-proc', UpsertServiceFiscalProfileSchema.parse({ unitId: 'unit-1', cTribNac: '040101', finalidade: 'TERAPEUTICA', elegivelHospitalar: true, fundamentoHospitalar: 'Atribuição 4 — sala de procedimentos' }));
     expect(v).toMatchObject({ finalidade: 'TERAPEUTICA', elegivelHospitalar: true, fundamentoHospitalar: 'Atribuição 4 — sala de procedimentos' });
-    const kept = JSON.parse(canonicalizeAuditPayload('service_fiscal_profile.updated', (append as jest.Mock).mock.calls[0][2].payload));
+    const kept = JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'service_fiscal_profile.updated', (append as jest.Mock).mock.calls[0][2].payload));
     expect(kept).toMatchObject({ finalidade: 'TERAPEUTICA', elegivelHospitalar: 'true' });
     expect(kept).not.toHaveProperty('fundamentoHospitalar');
   });
@@ -425,7 +426,7 @@ describe('FiscalProfileService.upsert — insumoExpenseAccountId (ITEM-DESTINATI
     expect((repo.upsert as jest.Mock).mock.calls[0][1]).toMatchObject({ insumoExpenseAccountId: 'acc-1' });
     expect(view.insumoExpenseAccountId).toBe('acc-1');
     const evt = (append.mock.calls[0] as unknown[])[2] as { eventType: string; payload: Record<string, unknown> };
-    expect(JSON.parse(canonicalizeAuditPayload(evt.eventType, evt.payload))).toMatchObject({ insumoExpenseAccountId: 'acc-1' });
+    expect(JSON.parse(canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, evt.eventType, evt.payload))).toMatchObject({ insumoExpenseAccountId: 'acc-1' });
   });
 
   // Lacuna 038d (dono 21/11, D-2026-11-21-DRE-INSUMO-PELO-PAPEL item 3 + 7c3b "Remover"): a DRE classifica o insumo pelo papel,
