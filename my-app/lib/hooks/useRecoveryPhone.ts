@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import { AuthService } from '../services/auth.service';
 import { resolveErrorMessage } from '../utils/error-handler';
+import { useLatestRef } from './useLatestRef';
 
 /**
  * Telefone de recuperação de quem já tem conta (BE-INCR-RECUPERAR-SENHA, item 36): o portão que o `withAuth` usa e o
@@ -19,8 +20,7 @@ const phoneNotRequired = new Set<string>();
  */
 export function useRecoveryPhoneGate(userId: string | undefined): void {
   const router = useRouter();
-  const routerRef = useRef(router);
-  routerRef.current = router;
+  const routerRef = useLatestRef(router);
 
   useEffect(() => {
     if (!userId || phoneNotRequired.has(userId) || routerRef.current.pathname === RECOVERY_PHONE_PATH) return;
@@ -45,7 +45,7 @@ export function useRecoveryPhoneGate(userId: string | undefined): void {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [userId, router.pathname]);
+  }, [userId, router.pathname, routerRef]);
 }
 
 /** Só caminho desta aplicação. Barra invertida e caractere de controle o navegador transforma em outro endereço. */
@@ -66,9 +66,8 @@ export function useRecoveryPhoneForm() {
   const [error, setError] = useState<{ field: RecoveryPhoneField; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
-  const routerRef = useRef(router);
-  routerRef.current = router;
-  const leave = useCallback(() => void routerRef.current.replace(next), [next]);
+  const routerRef = useLatestRef(router);
+  const leave = useCallback(() => void routerRef.current.replace(next), [next, routerRef]);
 
   const load = useCallback(() => {
     AuthService.getRecoveryState()
