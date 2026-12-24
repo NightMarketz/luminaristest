@@ -66,6 +66,8 @@
  *    Fora disso, a fixture é idêntica.
  *  - BE-INCR-CADASTRO-PRODUTO CP-1: `products.schema.fields` ganha `isActive` no fim, em cada cenário (mesmo campo de
  *    `services`). Aplicado por script; fora disso, a fixture é idêntica.
+ *  - BE-INCR-IMPORTACAO-PLANILHA PR-2b (IP-21, F-IP-5 (a)): em cada cenário, só o `required` de `customers.email` passa de
+ *    `true` para `false`. Aplicado por script sobre a fixture anterior.
  *
  * Regenerar (somente num PR que mude comportamento de propósito): `UPDATE_BASELINE=1 npx jest --selectProjects
  * integration --runInBand src/features/dynamicTables/domain/presets/__tests__/suitePayloadBaseline.integration.test.ts`.
