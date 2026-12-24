@@ -38,4 +38,7 @@ export interface IStockAdjustmentRepository {
   findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
 
   findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
+
+  /** Long enough for the subledger movements of a 500-line document. */
+  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
