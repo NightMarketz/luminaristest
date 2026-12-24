@@ -5,7 +5,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { ImportAssistant } from '../ImportAssistant';
 import type { CadastroImportJob, CadastroImportRow } from '../../../../../lib/services/cadastroImport.types';
-import type { IDynamicTable } from '../../shared/dynamic-tables.client';
 import pt from '../../../../../public/locales/pt/cadastro_import.json';
 import en from '../../../../../public/locales/en/cadastro_import.json';
 
@@ -15,7 +14,7 @@ const api = vi.hoisted(() => ({
 }));
 const unitsSource = vi.hoisted(() => ({
   records: [{ id: 'u1', data: { name: 'Centro' } }, { id: 'u2', data: { name: 'Praia' } }],
-  isLoading: false, forbidden: false, error: null as string | null, refetch: () => Promise.resolve(),
+  hasLoaded: true, forbidden: false, error: null as string | null, refetch: () => Promise.resolve(),
 }));
 
 vi.mock('next-i18next', () => {
@@ -25,8 +24,9 @@ vi.mock('next-i18next', () => {
 });
 vi.mock('../../../../../lib/services/cadastroImport.service', () => ({ cadastroImportService: api }));
 vi.mock('../../shared/dynamic-tables.client', () => ({ useTableData: () => unitsSource }));
-
-const tables = [{ id: 'units-table', internalName: 'units', name: 'Units' }] as unknown as IDynamicTable[];
+vi.mock('../../../../../lib/services/dynamic-table.service', () => ({
+  DynamicTableService: { getTables: () => Promise.resolve({ data: [{ id: 'units-table', internalName: 'units', name: 'Units' }] }) },
+}));
 
 const job = (over: Partial<CadastroImportJob> = {}): CadastroImportJob => ({
   id: 'j1', kind: 'IMPORT_CUSTOMERS', status: 'VALIDATED', totalRows: 1200, validRows: 1200, invalidRows: 0,
@@ -41,13 +41,13 @@ const emptyPage = { items: [], total: 0, page: 1, limit: 20 };
 
 function open(onDataChanged = vi.fn(), onClose = vi.fn()) {
   const view = render(
-    <ImportAssistant kind="IMPORT_CUSTOMERS" tables={tables} onClose={onClose} onDataChanged={onDataChanged} />,
+    <ImportAssistant kind="IMPORT_CUSTOMERS" onClose={onClose} onDataChanged={onDataChanged} />,
   );
   return { ...view, onDataChanged, onClose };
 }
 
 async function sendFile() {
-  const input = screen.getByLabelText('upload.file_label');
+  const input = await screen.findByLabelText('upload.file_label');
   fireEvent.change(input, { target: { files: [new File(['nome\nAna'], 'clientes.csv', { type: 'text/csv' })] } });
   fireEvent.click(screen.getByRole('button', { name: 'upload.send' }));
 }
@@ -65,7 +65,7 @@ describe('assistente de importação', () => {
   it('avisa do dado pessoal, mostra a unidade e envia para ela', async () => {
     api.upload.mockResolvedValue({ job: job(), warnings: [{ code: 'UNKNOWN_COLUMN', message: 'Coluna "x" ignorada' }] });
     open();
-    expect(screen.getByText('upload.personal_data')).toBeTruthy();
+    expect(await screen.findByText('upload.personal_data')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('upload.unit_label'), { target: { value: 'u2' } });
     await sendFile();
     await screen.findByText('Coluna "x" ignorada');

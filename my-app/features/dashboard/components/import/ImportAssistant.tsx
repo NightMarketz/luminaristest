@@ -3,7 +3,6 @@ import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../../components/ui/Modal';
 import { useConfirmModal } from '../../../../components/ui/feedback/useConfirmModal';
 import type { CadastroImportKind } from '../../../../lib/services/cadastroImport.types';
-import type { IDynamicTable } from '../shared/dynamic-tables.client';
 import { PreviewStep } from './PreviewStep';
 import { ResultStep } from './ResultStep';
 import { Problem } from './shared';
@@ -12,16 +11,15 @@ import { useCadastroImport } from './useCadastroImport';
 
 export interface ImportAssistantProps {
   kind: CadastroImportKind;
-  tables: IDynamicTable[];
   onClose: () => void;
   /** A lista da tela precisa recarregar: houve gravação ou desfazer. */
   onDataChanged: () => void;
 }
 
 /** Assistente de importação por planilha em 3 passos. Monte só quando aberto: desmontar descarta o que estiver em voo. */
-export function ImportAssistant({ kind, tables, onClose, onDataChanged }: ImportAssistantProps) {
+export function ImportAssistant({ kind, onClose, onDataChanged }: ImportAssistantProps) {
   const { t } = useTranslation(['cadastro_import', 'common']);
-  const state = useCadastroImport(kind, tables, onDataChanged);
+  const state = useCadastroImport(kind, onDataChanged);
   const { confirm, confirmNode } = useConfirmModal();
   const asking = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
