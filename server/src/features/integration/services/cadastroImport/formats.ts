@@ -11,8 +11,11 @@ import { foldText } from './columns';
 /** Forma de comparação de CPF/CNPJ: sem máscara e em maiúsculas. NUNCA `\D`: apagaria as letras do CNPJ. */
 export const taxIdKey = stripCnpjMask;
 
-/** Forma de comparação de telefone (não tem letra; a tela faz o mesmo). */
-export const phoneKey = (value: string): string => value.replace(/\D/g, '');
+/** Forma de comparação de telefone (não tem letra; a tela faz o mesmo), sem o 55 do Brasil na frente. */
+export function phoneKey(value: string): string {
+  const digits = value.replace(/\D/g, '');
+  return (digits.length === 12 || digits.length === 13) && digits.startsWith('55') ? digits.slice(2) : digits;
+}
 
 export function parseTaxId(cell: TypedCell): { value: string; padded: 'CPF' | 'CNPJ' | null } | null {
   if (cell.kind === 'date') return null;

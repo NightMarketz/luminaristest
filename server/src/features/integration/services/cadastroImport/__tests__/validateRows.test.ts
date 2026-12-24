@@ -206,4 +206,13 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     ]);
     expect(codes(rows[4])).toEqual(['cpf_cnpj:INVALID_VALUE']);
   });
+
+  it('telefone com 55 na frente perde o 55, e comparar ignora o 55 dos dois lados', async () => {
+    const lines = ['A;5511987654321;', 'B;+55 (11) 3333-4444;', 'Maria;5511987654321;maria@x.com'];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;telefone;email', ...lines], { records: [maria] });
+    expect(rows.map((r) => r.data.phone)).toEqual(['(11) 98765-4321', '(11) 3333-4444', undefined]);
+    const stored = { id: 'c3', data: { name: 'Z', email: 'z@x.com', phone: '+55 11 98765-4321' } };
+    const again = await run('IMPORT_CUSTOMERS', ['nome;telefone;email', 'Z;11987654321;z@x.com'], { records: [stored] });
+    expect(again.rows[0].data).not.toHaveProperty('phone');
+  });
 });
