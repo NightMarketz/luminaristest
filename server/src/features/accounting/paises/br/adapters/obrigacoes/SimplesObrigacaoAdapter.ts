@@ -1,7 +1,7 @@
 import type { AccountingScope } from '../../../../models/AccountingScope';
 import type { ISimplesApuracaoRepository } from '../../../../repositories/ISimplesApuracaoRepository';
 import { BLOQUEANTES, type SimplesApuracaoService } from '../../../../services/SimplesApuracaoService';
-import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
+import type { ObligationHandlerPort, OccurrenceRef, OwnRecord, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import { preRequisitoDoErro } from './comum';
 
 /**
@@ -20,6 +20,12 @@ export class SimplesObrigacaoAdapter implements ObligationHandlerPort {
 
   async lastConfirmedUnit(ownerUserId: string): Promise<string | null> {
     return (await this.repo.findUltimaConfirmadaDaPj(ownerUserId))?.unitId ?? null;
+  }
+
+  /** O DAS registrado da competência (em qualquer unidade da PJ) é o registro próprio da ocorrência. */
+  async ownRecordState(ownerUserId: string, { period }: OccurrenceRef): Promise<OwnRecord | null> {
+    const registrado = await this.repo.findUltimaConfirmadaDaPj(ownerUserId, period);
+    return registrado ? { sourceType: 'simples_apuracao', sourceId: registrado.id } : null;
   }
 
   async preview(scope: AccountingScope, { period, dueDate }: OccurrenceRef): Promise<PreviewOutcome> {

@@ -182,6 +182,7 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
     'ibsRecolherAccountId', 'cbsRecolherAccountId', // IBS-CBS-2027 PR-2 item 12
     'ibsRecuperarAccountId', 'cbsRecuperarAccountId', // IBS-CBS-2027 PR-3 item 14
     'retencaoIrrfRecolherAccountId', 'retencaoCsrfRecolherAccountId', 'retencaoInssRecolherAccountId', 'retencaoIssRecolherAccountId', 'retencaoIrrfCompensarAccountId', 'retencaoCsllCompensarAccountId', 'retencaoInssCompensarAccountId', 'retencaoConciliarAccountId', // RETENCOES-FONTE PR-1 item 8
+    'issDeducaoAccountId', 'issRetidoTomadorAccountId', // RETENCOES-FONTE item 25
     // BE-INCR-DFE (item 9): enum/boolean/int como string — IM/CNAE (texto livre) ficam FORA do evento
     'codMun', 'dpsSerie', 'inscricaoEstadual', 'nfeSerie', 'nfceSerie', 'regEspTrib', 'regApTribSN', 'issAliquotaBp', 'issRetidoTomadorPj', 'pacoteFatoGerador', 'pacoteCTribNac', 'pacoteCNBS', 'ibsCbsInformar', 'ibsCbsCst', 'ibsCbsClassTrib', 'pTotTribFedCent', 'pTotTribEstCent', 'pTotTribMunCent', 'pTotTribSNCent', 'emissaoForaDoMes',
     'policyVersionId'], // GOV-CONTADOR política versionada (item 14): a versão que aplicou esta escrita
@@ -231,8 +232,13 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
     // BE-INCR-EFD-REINF PR-1 (item 4): enum 01–03 da Tabela 08 da Reinf (sem PII).
     'reinfClassTrib',
     // EFICIENCIA-FISCAL PR-5 (itens 25 e 30): checklist hospitalar (boolean, date-only, id) e naturezas declaradas (boolean).
-    'sociedadeEmpresaria', 'alvaraSanitarioValidoAte', 'alvaraSourceDocumentId', 'declaraLocacaoImovelProprio', 'declaraCessaoMaoDeObraMedica'],
+    'sociedadeEmpresaria', 'alvaraSanitarioValidoAte', 'alvaraSourceDocumentId', 'declaraLocacaoImovelProprio', 'declaraCessaoMaoDeObraMedica',
+    // CICLO-FISCAL PR-2 (item 16): política do ciclo — códigos de família, número e id da unidade.
+    'complianceAutoConfirmFamilies', 'complianceCutoffBusinessDay', 'assessmentUnitId'],
   'company_fiscal_profile.deleted': ['anoCalendario'],
+  // CICLO-FISCAL PR-2 (item 14) — a marcação humana de uma obrigação; `receipt` é texto livre (mascarado).
+  'fiscal.tax_obligation.marked': ['occurrenceId', 'obligation', 'period', 'from', 'to', 'receipt'],
+  'fiscal.tax_obligation.unmarked': ['occurrenceId', 'obligation', 'period', 'from', 'to'],
   // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7, item 22) — só ids, enum e centavos como string; sem PII. O documento
   // da dedução (texto livre) e a memória ficam FORA do evento.
   'tax.assessment.confirmed': ['assessmentId', 'tributo', 'periodo', 'anoCalendario', 'aPagarCents', 'devidoCents', 'tabelaVersao',

@@ -750,6 +750,8 @@ model Account {
   retencaoCsllCompensarOf            FiscalProfile[]           @relation("FiscalProfileRetencaoCsllCompensar") // RETENCOES-FONTE PR-1 item 8
   retencaoInssCompensarOf            FiscalProfile[]           @relation("FiscalProfileRetencaoInssCompensar") // RETENCOES-FONTE PR-1 item 8
   retencaoConciliarOf                FiscalProfile[]           @relation("FiscalProfileRetencaoConciliar") // RETENCOES-FONTE PR-3 (F-RET-14 a)
+  issDeducaoOf                       FiscalProfile[]           @relation("FiscalProfileIssDeducao") // RETENCOES-FONTE item 25
+  issRetidoTomadorOf                 FiscalProfile[]           @relation("FiscalProfileIssRetidoTomador") // RETENCOES-FONTE item 25
   pisCofinsRecuperavelOf             FiscalProfile[]           @relation("FiscalProfilePisCofinsRecuperavel") // X6 F-X6-8 a: crédito de PIS/COFINS a recuperar
   pisCofinsCreditoOutrosOf           FiscalProfile[]           @relation("FiscalProfilePisCofinsCreditoOutros") // X8 PR-3 (L-5)
   pisCofinsRetidoCompensarOf         FiscalProfile[]           @relation("FiscalProfilePisCofinsRetidoCompensar") // X8 PR-3 (retenções)
@@ -1925,6 +1927,10 @@ model FiscalProfile {
   retencaoInssCompensarAccount        Account?  @relation("FiscalProfileRetencaoInssCompensar", fields: [retencaoInssCompensarAccountId], references: [id], onDelete: Restrict)
   retencaoConciliarAccountId          String? // Asset — transitória de IRRF/CSLL/INSS sofridos no recebimento (F-RET-14 a)
   retencaoConciliarAccount            Account?  @relation("FiscalProfileRetencaoConciliar", fields: [retencaoConciliarAccountId], references: [id], onDelete: Restrict)
+  issDeducaoAccountId                 String? // Revenue (dedução da receita, saldo devedor) — ISS sobre serviços retido na nota (F-RET-15 a)
+  issDeducaoAccount                   Account?  @relation("FiscalProfileIssDeducao", fields: [issDeducaoAccountId], references: [id], onDelete: Restrict)
+  issRetidoTomadorAccountId           String? // Asset — ISS retido a receber do tomador, transitória entre a nota e o pagamento (item 25)
+  issRetidoTomadorAccount             Account?  @relation("FiscalProfileIssRetidoTomador", fields: [issRetidoTomadorAccountId], references: [id], onDelete: Restrict)
   partnerAccountRef                   String? // R8 item 2: conta de emissão no parceiro POR UNIDADE — reservado; BE-INCR-DFE preenche
   // BE-INCR-DFE (nó X10b, BRIEF item 1) — emitente (ADR-DFE D5) + itens 5a–5f do contador como CONFIG
   // (D-X10b-2: default = recomendação do ADR, ambos os ramos implementados). Nullable/default => a linha X6
@@ -2063,6 +2069,10 @@ model CompanyFiscalProfile {
   // sustentam LOCACAO_IMOVEL_PROPRIO_NO_SIMPLES e CESSAO_MAO_DE_OBRA_MEDICA. null = não declarado.
   declaraLocacaoImovelProprio      Boolean?
   declaraCessaoMaoDeObraMedica     Boolean?
+  // CICLO-FISCAL PR-2 (item 16; F-CF-3 b, F-CF-6 a, F-CF-10 a): política do ciclo de obrigações do ano.
+  complianceAutoConfirmFamilies    Json? // string[]; vazio/null = desligado
+  complianceCutoffBusinessDay      Int     @default(5) // n-ésimo dia útil do mês seguinte à competência
+  assessmentUnitId                 String? // unidade que a rotina usa; null = a da última apuração confirmada
   createdById                      String?
   updatedById                      String?
   createdAt                        DateTime           @default(now())

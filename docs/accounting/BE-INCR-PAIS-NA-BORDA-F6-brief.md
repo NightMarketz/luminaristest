@@ -56,6 +56,10 @@ O molde já está na `main`: `BrProductFiscalProfile`, com `GET`/`PUT …/:produ
 2. **Trocar (T):** a leitura passa para o satélite. Um comando `npm run br:diff -- <Model>` conta as linhas em que as duas cópias diferem.
 3. **Contrair (C):** apaga as colunas antigas, com smoke próprio da onda. Só abre com o comando do item 2 dando **0** em
    todo banco que existir: hoje, o `dev.db` e o banco do smoke; o de produção também, se o [[M2]] acontecer antes.
+   **Se a migration recriar a tabela do centro, `PRAGMA foreign_keys=OFF` vem antes do `BEGIN`** (ensaio de 24/12): dentro da transação ele é
+   ignorado, e a cascata apaga os satélites sem erro. Forma pronta: [BRIEF da W2](BE-INCR-PAIS-NA-BORDA-F6-W2-brief.md) §4.
+   **Se nenhuma coluna tiver chave estrangeira nem índice, use `DROP COLUMN` dentro de um `BEGIN … COMMIT`**: solto e interrompido no meio, não dá
+   para refazer. O mesmo vale para `ADD COLUMN` no PR E. Forma pronta: [BRIEF da W3](BE-INCR-PAIS-NA-BORDA-F6-W3-brief.md) §4.
 4. Model com CPF ou CNPJ como identificador de pessoa: no centro vira `taxId` + `taxIdType` (F-PB-5), e não satélite.
 5. Rota do país em `/accounting/…/br`, com a mesma policy do recurso do centro (F-PBA-4 a).
 
@@ -127,8 +131,8 @@ não: a lista de valores válidos vem da borda, pelo molde do F-F3-1 (a).
 | Onda | E · T · C (dezembro) | BRIEF até | Models | Observação |
 |---|---|---|---|---|
 | W1 | 26 · 29 · 30 | pronto | `CompanyFiscalProfile` | este BRIEF |
-| W2 | 27 · 29 · 30 | 24/12 | `FiscalProfile` | contas por papel (F-PBF6-3); endereço e razão social ficam no centro |
-| W3 | 28 · 29 · 30 | 25/12 | `WithholdingProfile`, `ProductFiscalProfile`, `ServiceFiscalProfile` | o satélite do produto já existe e recebe as colunas |
+| W2 | 27 · 29 · 30 | [pronto](BE-INCR-PAIS-NA-BORDA-F6-W2-brief.md) | `FiscalProfile` | contas por papel (F-PBF6-3); endereço e razão social ficam no centro; 6 PRs |
+| W3 | 28 · 29 · 30 | [pronto](BE-INCR-PAIS-NA-BORDA-F6-W3-brief.md) | `WithholdingProfile`, `ProductFiscalProfile`, `ServiceFiscalProfile` | o satélite do produto já existe e recebe as colunas; 5 PRs, com a mudança de pasta em 25/12 |
 | W4 | 29 · 30 · 31 | 26/12 | `FiscalDocument`, `ReceitaFiscalLinha`, `BankSettlementItem` | maior volume de linhas |
 | W5 | 29 · 30 · 31 | 26/12 | `CompanySigner`, `AccountingContact`, `AccountantAssignment`, `AccountingReview`, `AccountingDeliveryLog`, `AccountingDataExchangeJob`, `FiscalCertificate`, `ProfitDistributionEvent`, `DepreciationRate`, `FixedAsset` | 10 models, 1 a 4 colunas cada |
 | W6 | 30 · 30 · 31 | 29/12 | `DpTrabalhador`, `DpDependente`, `DpSindicato`, `DpCargo`, `DpOutraRemuneracao` | depois da F7 |

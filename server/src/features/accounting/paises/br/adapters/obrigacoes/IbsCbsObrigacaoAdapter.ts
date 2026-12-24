@@ -3,7 +3,7 @@ import type { IConsumptionTaxAssessmentRepository } from '../../../../repositori
 import type { IbsCbsAssessmentService } from '../../../../services/IbsCbsAssessmentService';
 import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import { IbsCbsAssessmentPreviewSchema } from '../../../../dtos/IbsCbsAssessmentDto';
-import { preRequisitoDoErro, unidadeDaUltima } from './comum';
+import { entradaDaOcorrencia, preRequisitoDoErro, unidadeDaUltima } from './comum';
 
 /** CICLO-FISCAL PR-1 (itens 8 e 9) — IBS e CBS do regime regular: a prévia do IBS-CBS-2027, um tributo por ocorrência. */
 export class IbsCbsObrigacaoAdapter implements ObligationHandlerPort {
@@ -18,6 +18,12 @@ export class IbsCbsObrigacaoAdapter implements ObligationHandlerPort {
 
   async lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null> {
     return unidadeDaUltima((await this.repo.findMany(ownerUserId, fiscalYear)).filter((r) => r.status === 'CONFIRMED'));
+  }
+
+  /** A prévia do IBS/CBS não tem entrada da pessoa: só o objeto vazio passa. */
+  parseInput(raw: unknown, { obligation, period }: OccurrenceRef): Record<string, unknown> {
+    const [ano, mes] = period.split('-').map(Number);
+    return entradaDaOcorrencia(IbsCbsAssessmentPreviewSchema, { unitId: '-', anoCalendario: ano, mes, tributo: obligation }, raw);
   }
 
   async preview(scope: AccountingScope, { obligation, period }: OccurrenceRef): Promise<PreviewOutcome> {

@@ -801,6 +801,7 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     neighborhood: 'Centro', zipCode: '01001-000', city: 'São Paulo', state: 'SP',
   };
   const END = { endNac: { cMun: '3550308', CEP: '01001000' }, xLgr: 'Rua das Flores', nro: '100', xBairro: 'Centro' };
+  const CONTAS_ISS = { issDeducaoAccountId: 'acc-iss', issRetidoTomadorAccountId: 'acc-iss-tomador' };
   let cliente: Record<string, unknown>;
 
   beforeEach(() => {
@@ -828,13 +829,13 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
 
   const daVenda = (perfil: Record<string, unknown> = {}) =>
     makeService({
-      fiscalProfile: baseFiscalProfileView({ issRetidoTomadorPj: true, ...perfil }),
+      fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj: true, ...perfil }),
       serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
       ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
     });
   const doSaldo = () =>
     makeService({
-      fiscalProfile: baseFiscalProfileView({ issRetidoTomadorPj: true, pacoteFatoGerador: 'CONSUMO', pacoteCTribNac: '060101', pacoteCNBS: null }),
+      fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj: true, pacoteFatoGerador: 'CONSUMO', pacoteCTribNac: '060101', pacoteCNBS: null }),
       ledgerPostings: [{ accountId: 'acc-3.4', debitCents: 0n, creditCents: 7000n }],
       anchorSourceType: 'sale.package.expired',
     });
@@ -874,6 +875,26 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     expect(inf.toma).not.toHaveProperty('end');
   });
 
+  it.each([
+    ['issDeducaoAccountId', /conta 'ISS sobre serviços'/],
+    ['issRetidoTomadorAccountId', /conta 'ISS retido a receber do tomador'/],
+  ])('item 25: papel %s vazio → pendência nomeada; nem número nem documento', async (papel, motivo) => {
+    const { service, repo } = daVenda({ [papel]: null });
+    const previa = await service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(previa.ok).toBe(false);
+    expect(previa.faltantes).toEqual([expect.stringMatching(motivo)]);
+    await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toThrow(/emissao_bloqueada/);
+    expect(repo.nextNumber).not.toHaveBeenCalled();
+    expect(repo.createSent).not.toHaveBeenCalled();
+  });
+
+  it('item 25: sem retenção (tomador CPF ou perfil desligado) as contas vazias não travam a nota', async () => {
+    const semContas = { issDeducaoAccountId: null, issRetidoTomadorAccountId: null };
+    expect((await infDaPrevia({ ...semContas, issRetidoTomadorPj: false })).valores.trib.tribMun.tpRetISSQN).toBe(1);
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    expect((await infDaPrevia(semContas)).valores.trib.tribMun.tpRetISSQN).toBe(1);
+  });
+
   it('CNPJ sem bairro e com cidade desconhecida: as duas pendências, e nada é gravado', async () => {
     cliente = { ...PJ, neighborhood: '', city: 'Cidade Inexistente' };
     const { service, repo } = daVenda();
@@ -900,19 +921,33 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     expect(r.payload.infDPS.toma?.end).toEqual(issRetidoTomadorPj ? END : undefined);
   });
 
-  it('saldo de pacote vencido: a segunda montagem segue a mesma regra', async () => {
-    const { service, repo } = doSaldo();
-    expect(await service.emitPackageExpiry(SCOPE, KEY)).toBe('emitted');
-    const gravado = repo.createSent.mock.calls[0][1] as { tpRetISSQN: number; payloadJson: string };
-    expect(gravado.tpRetISSQN).toBe(2);
-    expect((JSON.parse(gravado.payloadJson) as DpsPayload).infDPS.toma.end).toEqual(END);
+  it('item 25: saldo de pacote vencido com ISS retido fica bloqueado; sem retenção (CPF) segue emitindo', async () => {
+    const retida = doSaldo();
+    await expect(retida.service.emitPackageExpiry(SCOPE, KEY)).rejects.toThrow(/nota de pacote com ISS retido/);
+    expect(retida.repo.nextNumber).not.toHaveBeenCalled();
+    expect(retida.repo.createSent).not.toHaveBeenCalled();
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    const comum = doSaldo();
+    expect(await comum.service.emitPackageExpiry(SCOPE, KEY)).toBe('emitted');
+    expect((comum.repo.createSent.mock.calls[0][1] as { tpRetISSQN: number }).tpRetISSQN).toBe(1);
   });
 
-  it('saldo de pacote vencido sem CEP: não emite', async () => {
-    cliente = { ...PJ, zipCode: '' };
-    const { service, repo } = doSaldo();
-    await expect(service.emitPackageExpiry(SCOPE, KEY)).rejects.toThrow();
+  it('item 25: pacote com nota na venda e ISS retido fica bloqueado; perfil desligado ou CPF não trava', async () => {
+    findRowsByFieldValue.mockResolvedValue([{ data: { packageId: 'pkg-1', type: 'Package', quantity: 1, unitPrice: 200 } }]);
+    const doPacote = (issRetidoTomadorPj: boolean) =>
+      makeService({
+        fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj, pacoteFatoGerador: 'VENDA', pacoteCTribNac: '060101', pacoteCNBS: null }),
+        ledgerPostings: [{ accountId: 'acc-1.1.2.01', debitCents: 20000n, creditCents: 0n }],
+        anchorSourceType: 'sale.package.sold',
+      });
+    const { service, repo } = doPacote(true);
+    expect((await service.preview(SCOPE, SALE_ID, 'NFSE')).faltantes).toEqual([expect.stringMatching(/nota de pacote com ISS retido/)]);
+    await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toThrow(/emissao_bloqueada/);
+    expect(repo.nextNumber).not.toHaveBeenCalled();
     expect(repo.createSent).not.toHaveBeenCalled();
+    expect((await doPacote(false).service.preview(SCOPE, SALE_ID, 'NFSE')).ok).toBe(true);
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    expect((await doPacote(true).service.preview(SCOPE, SALE_ID, 'NFSE')).ok).toBe(true);
   });
 });
 

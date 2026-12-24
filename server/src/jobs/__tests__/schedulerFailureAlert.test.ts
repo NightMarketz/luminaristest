@@ -10,6 +10,7 @@ import fs from 'fs';
 import path from 'path';
 import { AccountingSyncScheduler } from '../AccountingSyncScheduler';
 import { CollectionChargePollScheduler } from '../CollectionChargePollScheduler';
+import type { ComplianceCycleSummary } from '../../features/accounting/services/ComplianceCycleService';
 import { ComplianceCycleScheduler } from '../ComplianceCycleScheduler';
 import { DataExchangeStaleSweepScheduler } from '../DataExchangeStaleSweepScheduler';
 import { DfePollScheduler } from '../DfePollScheduler';
@@ -122,7 +123,7 @@ describe('collection_charge_poll — cobrança abandonada pelo job por 4xx defin
 });
 
 describe('compliance_cycle — chave, trava, parada e resumo (CICLO-FISCAL, critério de aceite 10; L-20261224-113823-1525)', () => {
-  const RESUMO = { companies: 1, failures: 0, materialized: 3, previews: 1, awaiting: 0, unchanged: 2 };
+  const RESUMO = { companies: 1, failures: 0, materialized: 3, previews: 1, awaiting: 0, unchanged: 2 } as ComplianceCycleSummary;
   const eventos = (log: { event: jest.Mock }) => log.event.mock.calls.map(([nivel, evento, , dados]) => [nivel, evento, dados.reason].filter(Boolean).join(' '));
   const chaveAntes = process.env.COMPLIANCE_CYCLE_ENABLED;
   beforeEach(() => jest.useFakeTimers());

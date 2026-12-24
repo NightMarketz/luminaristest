@@ -96,4 +96,283 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     expect(filtrada.every((o) => o.state === 'EXPECTED' && o.dueDate <= '2027-01-31')).toBe(true);
     expect((await ler(await novoDono())).body.data).toEqual([]); // outra PJ não vê nada
   }, 60_000);
+
+  it('reprocessar roda só a ocorrência pedida, pelo caminho da rotina; a 2ª vez sem dado novo não grava; 400, 403 e 404', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const achar = async (obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
+    const pis = await achar('PIS', '2026-11');
+    const cofins = await achar('COFINS', '2026-11');
+    await receita(dono, '2026-11-10', 100_000_00);
+    const reprocessar = (quem: Dono, id: string, body: object = { unitId: quem.unitId }) => request(app).post(`${URL}/${id}/reprocess`).set(authHeader(quem)).send(body);
+
+    const primeira = await reprocessar(dono, pis.id);
+    expect(primeira.status).toBe(200);
+    expect(primeira.body.data).toMatchObject({ id: pis.id, preview: { taxes: { PIS: { dueCents: '65000' } } } });
+    const gravada = await achar('PIS', '2026-11');
+    expect(gravada.version).toBe(pis.version + 1);
+    expect(await achar('COFINS', '2026-11')).toEqual(cofins); // a vizinha não foi tocada
+
+    expect((await reprocessar(dono, pis.id)).status).toBe(200);
+    expect(await achar('PIS', '2026-11')).toEqual(gravada);
+
+    // Período em curso: a rotina não olha, o reprocessamento também não.
+    const dezembro = await achar('PIS', '2026-12');
+    expect((await reprocessar(dono, dezembro.id)).body.data).toMatchObject({ state: 'EXPECTED', preview: null });
+    expect(await achar('PIS', '2026-12')).toEqual(dezembro);
+
+    expect((await reprocessar(dono, pis.id, { unitId: dono.unitId, forcar: true })).status).toBe(400);
+    expect((await reprocessar(await novoDono(), pis.id)).status).toBe(404);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValue(false);
+    expect((await reprocessar(dono, pis.id)).status).toBe(403);
+    expect(await achar('PIS', '2026-11')).toEqual(gravada);
+  }, 60_000);
+
+  const marcar = (quem: Dono, id: string, body: object) => request(app).patch(`${URL}/${id}`).set(authHeader(quem)).send({ unitId: quem.unitId, ...body });
+  const ocorrencia = (dono: Dono, obligation: string, period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: dono.id, obligation, period } });
+  const marcadas = (dono: Dono) => prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'fiscal.tax_obligation.marked' }, orderBy: { seq: 'asc' } });
+
+  it('marcar: entrega e dispensa gravam estado, quem marcou e auditoria juntos; final não muda; corpo ruim 400; outra PJ 404; sem permissão 403', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await getFactory().getComplianceCycleService().process('2027-02-10');
+    const ecd = await ocorrencia(dono, 'ECD', '2026');
+    expect(ecd.state).toBe('EXPECTED');
+
+    // Entregue ou pago só depois do fim do período (dono, 23/12/2026): no último dia ainda não.
+    naData('2026-12-31T15:00:00.000Z');
+    for (const kind of ['FILED', 'PAID']) {
+      const cedo = await marcar(dono, ecd.id, { state: 'COMPLETED', kind });
+      expect([cedo.status, cedo.body.code]).toEqual([400, 'TAX_OBLIGATION_PERIOD_OPEN']);
+    }
+    naData('2027-01-01T15:00:00.000Z');
+    for (const body of [
+      { state: 'WAIVED', kind: 'WAIVED' },
+      { state: 'WAIVED', kind: 'WAIVED', reason: '   ' },
+      { state: 'COMPLETED', kind: 'WAIVED' },
+      { state: 'COMPLETED', kind: 'PAID', receipt: 'x' },
+      { state: 'COMPLETED', kind: 'FILED', reason: 'x' },
+      { state: 'COMPLETED', kind: 'FILED', extra: 1 },
+      { state: 'CONFIRMED', kind: 'FILED' },
+    ]) expect([body, (await marcar(dono, ecd.id, body)).status]).toEqual([body, 400]);
+    expect((await marcar(await novoDono(), ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(404);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValueOnce(false);
+    expect((await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(403);
+    expect(await ocorrencia(dono, 'ECD', '2026')).toEqual(ecd);
+
+    // A auditoria falhando, a marcação não fica.
+    const falha = jest.spyOn(getFactory().getAuditService(), 'append').mockRejectedValueOnce(new Error('sem auditoria'));
+    expect((await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED' })).status).toBe(500);
+    falha.mockRestore();
+    expect(await ocorrencia(dono, 'ECD', '2026')).toEqual(ecd);
+
+    const res = await marcar(dono, ecd.id, { state: 'COMPLETED', kind: 'FILED', receipt: 'REC-123' });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ state: 'COMPLETED', dueStatus: null, notice: 'Entregue — recibo REC-123.', marked: true });
+    expect((await ocorrencia(dono, 'ECD', '2026')).markedById).toBe(dono.id);
+    const [evento, ...resto] = await marcadas(dono);
+    expect(resto).toEqual([]);
+    expect(JSON.parse(evento.payload)).toEqual({ occurrenceId: ecd.id, obligation: 'ECD', period: '2026', from: 'EXPECTED', to: 'COMPLETED', receipt: 'REC-123' });
+
+    for (const body of [{ state: 'COMPLETED', kind: 'PAID' }, { state: 'WAIVED', kind: 'WAIVED', reason: 'x' }]) {
+      const final = await marcar(dono, ecd.id, body);
+      expect([final.status, final.body.code]).toEqual([409, 'TAX_OBLIGATION_INVALID_TRANSITION']);
+    }
+
+    const pis = await ocorrencia(dono, 'PIS', '2026-01');
+    expect((await marcar(dono, pis.id, { state: 'WAIVED', kind: 'WAIVED', reason: 'sem movimento' })).body.data).toMatchObject({ state: 'WAIVED', notice: 'sem movimento' });
+    const depois = await ocorrencia(dono, 'PIS', '2026-01');
+    await getFactory().getComplianceCycleService().process('2027-02-10');
+    expect(await ocorrencia(dono, 'PIS', '2026-01')).toEqual(depois); // a rotina não mexe no que é final
+    expect(await marcadas(dono)).toHaveLength(2);
+  }, 60_000);
+
+  it('desfazer a marcação: volta ao calendário e a rotina refaz; audita junto; sem marcação, ou concluída pelo registro, 409; 400, 403 e 404', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await receita(dono, '2026-11-10', 100_000_00);
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const desfazer = (id: string, quem = dono, body: object = {}) => request(app).post(`${URL}/${id}/unmark`).set(authHeader(quem)).send({ unitId: quem.unitId, ...body });
+    const antes = await ocorrencia(dono, 'PIS', '2026-11');
+    expect(antes.previewSha256).not.toBeNull();
+    const semMarca = await desfazer(antes.id);
+    expect([semMarca.status, semMarca.body.code]).toEqual([409, 'TAX_OBLIGATION_NOT_MARKED']);
+
+    await marcar(dono, antes.id, { state: 'COMPLETED', kind: 'PAID' });
+    const marcada = await ocorrencia(dono, 'PIS', '2026-11');
+    expect((await desfazer(antes.id, dono, { extra: 1 })).status).toBe(400);
+    expect((await desfazer(antes.id, await novoDono())).status).toBe(404);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValueOnce(false);
+    expect((await desfazer(antes.id)).status).toBe(403);
+    const falha = jest.spyOn(getFactory().getAuditService(), 'append').mockRejectedValueOnce(new Error('sem auditoria'));
+    expect((await desfazer(antes.id)).status).toBe(500);
+    falha.mockRestore();
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toEqual(marcada);
+
+    // Dois cliques ao mesmo tempo: só um desfaz, e a auditoria conta um.
+    const cliques = await Promise.all([desfazer(antes.id), desfazer(antes.id)]);
+    expect(cliques.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(cliques.find((r) => r.status === 200)!.body.data).toMatchObject({ state: 'EXPECTED', notice: null, marked: false, dueStatus: expect.any(String) });
+    const eventos = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'fiscal.tax_obligation.unmarked' } });
+    expect(eventos.map((e) => JSON.parse(e.payload))).toEqual([{ occurrenceId: antes.id, obligation: 'PIS', period: '2026-11', from: 'COMPLETED', to: 'EXPECTED' }]);
+
+    await ciclo.process('2026-12-10');
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toMatchObject({ state: antes.state, prerequisites: antes.prerequisites, markedById: null, previewSha256: antes.previewSha256 });
+
+    // A dispensa vale antes do fim do período, e também se desfaz.
+    const dezembro = await ocorrencia(dono, 'PIS', '2026-12');
+    expect((await marcar(dono, dezembro.id, { state: 'WAIVED', kind: 'WAIVED', reason: 'encerrou as atividades' })).status).toBe(200);
+    expect((await desfazer(dezembro.id)).body.data).toMatchObject({ state: 'EXPECTED', notice: null });
+
+    // O que o registro próprio concluiu não tem marcação.
+    await prisma.taxObligationOccurrence.update({ where: { id: dezembro.id }, data: { state: 'COMPLETED', sourceType: 'simples_apuracao', sourceId: 'x' } });
+    expect((await desfazer(dezembro.id)).body.code).toBe('TAX_OBLIGATION_NOT_MARKED');
+  }, 60_000);
+
+  it('entrada da ocorrência: a prévia seguinte usa; chave da ocorrência, chave estranha, valor ruim e família sem entrada 400; final 409', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await receita(dono, '2026-11-10', 100_000_00);
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const pis = await ocorrencia(dono, 'PIS', '2026-11');
+    const informar = (id: string, input: unknown, quem = dono) => request(app).put(`${URL}/${id}/input`).set(authHeader(quem)).send({ unitId: quem.unitId, input });
+    const retencao = { retencoes: [{ tributo: 'PIS', valorCents: '1000' }] };
+
+    for (const input of [{ unitId: 'outra' }, { periodo: 'M01' }, { foo: 1 }, { retencoes: [{ tributo: 'PIS', valorCents: '-1' }] }, 'texto', null]) {
+      expect([input, (await informar(pis.id, input)).status]).toEqual([input, 400]);
+    }
+    expect((await informar(pis.id, retencao, await novoDono())).status).toBe(404);
+    const ecd = await ocorrencia(dono, 'ECD', '2026');
+    expect((await informar(ecd.id, {})).body.code).toBe('TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toEqual(pis);
+
+    expect((await informar(pis.id, retencao)).status).toBe(200);
+    const guardada = await ocorrencia(dono, 'PIS', '2026-11');
+    expect(guardada.informedInput).toMatchObject(retencao);
+    expect(guardada.informedInput).not.toHaveProperty('unitId');
+    // a apuração de PIS e Cofins é uma só: a irmã do mesmo mês recebe a mesma entrada, e nenhum outro mês
+    expect((await ocorrencia(dono, 'COFINS', '2026-11')).informedInput).toEqual(guardada.informedInput);
+    expect(await prisma.taxObligationOccurrence.findMany({ where: { userId: dono.id, period: { not: '2026-11' } }, select: { informedInput: true }, distinct: ['informedInput'] })).toEqual([{ informedInput: null }]);
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000', payableCents: '64000' } } });
+
+    await marcar(dono, pis.id, { state: 'COMPLETED', kind: 'PAID' });
+    const final = await informar(pis.id, retencao);
+    expect([final.status, final.body.code]).toEqual([409, 'TAX_OBLIGATION_INPUT_CLOSED']);
+    jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValue(false);
+    expect((await informar(pis.id, retencao)).status).toBe(403);
+  }, 60_000);
+
+  it('entrada com uma irmã já marcada: ela guarda a mesma entrada, continua marcada e, desfeita, é calculada com ela', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const ciclo = getFactory().getComplianceCycleService();
+    await receita(dono, '2026-11-10', 100_000_00);
+    await ciclo.process('2026-12-10');
+    naData('2026-12-10T15:00:00.000Z');
+    const [pis, cofins] = [await ocorrencia(dono, 'PIS', '2026-11'), await ocorrencia(dono, 'COFINS', '2026-11')];
+    const informar = (id: string, input: unknown) => request(app).put(`${URL}/${id}/input`).set(authHeader(dono)).send({ unitId: dono.unitId, input });
+    const desfazer = (id: string) => request(app).post(`${URL}/${id}/unmark`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    const entradas = async (period: string, ...obrigacoes: string[]) => Promise.all(obrigacoes.map(async (o) => (await ocorrencia(dono, o, period)).informedInput));
+
+    await marcar(dono, pis.id, { state: 'COMPLETED', kind: 'PAID' });
+    const paga = await ocorrencia(dono, 'PIS', '2026-11');
+    const retencoes = [{ tributo: 'PIS', valorCents: '1000' }, { tributo: 'COFINS', valorCents: '2000' }];
+    expect((await informar(cofins.id, { retencoes })).status).toBe(200);
+    const [doPis, daCofins] = await entradas('2026-11', 'PIS', 'COFINS');
+    expect(daCofins).toMatchObject({ retencoes });
+    expect(doPis).toEqual(daCofins);
+    // Só a entrada muda na que está marcada: nem o estado, nem o aviso, nem a prévia com que foi paga.
+    const { version, updatedAt, informedInput, ...intacta } = paga;
+    expect([informedInput, version, updatedAt]).toEqual([null, expect.any(Number), expect.any(Date)]);
+    expect(await ocorrencia(dono, 'PIS', '2026-11')).toMatchObject(intacta);
+
+    // Marcadas as duas e desfeitas em qualquer ordem, nenhuma perde a entrada.
+    await marcar(dono, cofins.id, { state: 'COMPLETED', kind: 'PAID' });
+    for (const { id } of [pis, cofins]) expect((await desfazer(id)).status).toBe(200);
+    expect(await entradas('2026-11', 'PIS', 'COFINS')).toEqual([daCofins, daCofins]);
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000', payableCents: '64000' } } });
+    expect((await ocorrencia(dono, 'COFINS', '2026-11')).preview).toMatchObject({ taxes: { COFINS: { dueCents: '300000', payableCents: '298000' } } });
+
+    // IRPJ e CSLL: a mesma regra.
+    const [irpj, csll] = [await ocorrencia(dono, 'DARF_IRPJ', '2026-T03'), await ocorrencia(dono, 'DARF_CSLL', '2026-T03')];
+    expect((await marcar(dono, irpj.id, { state: 'WAIVED', kind: 'WAIVED', reason: 'sem movimento' })).status).toBe(200);
+    expect((await informar(csll.id, { deducoes: [{ tributo: 'IRPJ', tipo: 'IRRF', valorCents: '1000' }] })).status).toBe(200);
+    expect((await desfazer(irpj.id)).status).toBe(200);
+    const [doIrpj, daCsll] = await entradas('2026-T03', 'DARF_IRPJ', 'DARF_CSLL');
+    expect(daCsll).not.toBeNull();
+    expect(doIrpj).toEqual(daCsll);
+  }, 60_000);
+
+  it('política no perfil: grava e audita; ausente mantém; família ou unidade estranha recusa; a unidade escolhida vale na rotina', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    const outraUnidade = `${dono.unitId}-b`;
+    await seedUnit({ userId: dono.id, id: outraUnidade });
+    await prisma.fiscalProfile.create({ data: { userId: dono.id, unitId: outraUnidade, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' } });
+    const perfil = (corpo: object, ano = 2026) => request(app).put(`/api/accounting/company-fiscal-profile/${ano}`).set(authHeader(dono)).send({ unitId: dono.unitId, regime: 'PRESUMIDO', ...corpo });
+    const politica = { complianceAutoConfirmFamilies: ['PIS_COFINS', 'IRPJ_CSLL'], complianceCutoffBusinessDay: 7, assessmentUnitId: outraUnidade };
+
+    for (const [corpo, status] of [
+      [{ complianceAutoConfirmFamilies: ['REINF'] }, 400],
+      [{ complianceAutoConfirmFamilies: ['X9'] }, 400],
+      [{ complianceCutoffBusinessDay: 0 }, 400],
+      [{ assessmentUnitId: (await novoDono()).unitId }, 404],
+    ] as const) expect([corpo, (await perfil(corpo)).status]).toEqual([corpo, status]);
+
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-01')).prerequisites).toMatchObject([{ code: 'UNIT_NOT_DEFINED' }]);
+    // Uma apuração confirmada antes de mexer na política continua confirmada depois.
+    const confirmada = await request(app).post('/api/accounting/tax-assessments/pis-cofins').set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2026, periodo: 'M01', expectedAPagarCents: { PIS: '0', COFINS: '0' } });
+    expect(confirmada.status).toBeLessThan(300);
+
+    expect((await perfil(politica)).body.data).toMatchObject(politica);
+    expect((await perfil({})).body.data).toMatchObject(politica); // a tela que não conhece os campos não os apaga
+    expect((await prisma.taxAssessment.findMany({ where: { userId: dono.id } })).map((a) => a.status)).toEqual(['CONFIRMED', 'CONFIRMED']);
+    const eventos = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'company_fiscal_profile.updated' }, orderBy: { seq: 'asc' } });
+    expect(JSON.parse(eventos.at(-1)!.payload)).toMatchObject({ complianceAutoConfirmFamilies: 'PIS_COFINS,IRPJ_CSLL', complianceCutoffBusinessDay: '7', assessmentUnitId: outraUnidade });
+
+    await ciclo.process('2026-12-10');
+    expect((await ocorrencia(dono, 'PIS', '2026-02')).unitId).toBe(outraUnidade); // vence a da apuração confirmada
+
+    const copia = await request(app).post('/api/accounting/company-fiscal-profile/2027/copiar-de/2026').set(authHeader(dono)).query({ unitId: dono.unitId }).send({ unitId: dono.unitId });
+    expect(copia.body.data).toMatchObject(politica);
+    await request(app).delete('/api/accounting/company-fiscal-profile/2027').query({ unitId: dono.unitId }).set(authHeader(dono));
+    expect((await perfil({}, 2027)).body.data).toMatchObject({ complianceAutoConfirmFamilies: [], complianceCutoffBusinessDay: 5, assessmentUnitId: null });
+  }, 60_000);
+
+  it('registro próprio (DAS e EFD-Reinf): PATCH 400 sem gravar nada; o registro conclui a ocorrência na rotina e no reprocessamento', async () => {
+    const dono = await novoDono('SIMPLES');
+    const ciclo = getFactory().getComplianceCycleService();
+    await ciclo.process('2026-12-10');
+    const das = await ocorrencia(dono, 'DAS', '2026-10');
+    const recusa = async (id: string) => {
+      const r = await marcar(dono, id, { state: 'COMPLETED', kind: 'PAID' });
+      expect([r.status, r.body.code]).toEqual([400, 'TAX_OBLIGATION_HAS_OWN_RECORD']);
+    };
+    await recusa(das.id);
+    const apuracao = await prisma.simplesApuracao.create({
+      data: { userId: dono.id, unitId: dono.unitId, competencia: '2026-10', regime: 'SIMPLES', valorOficialCents: 100n, numeroDocumento: 'D1', vencimento: '2026-11-20', totalCalculadoCents: 100n, divergenciaCents: 0n, memoria: {}, tabelaVersao: [], status: 'CONFIRMED', createdById: dono.id },
+    });
+    await recusa(das.id);
+    expect(await ocorrencia(dono, 'DAS', '2026-10')).toEqual(das);
+
+    naData('2026-12-10T15:00:00.000Z');
+    const res = await request(app).post(`${URL}/${das.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    expect(res.body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'simples_apuracao', sourceId: apuracao.id, prerequisites: [] });
+    jest.useRealTimers();
+
+    const reinf = await ocorrencia(dono, 'REINF', '2026-10');
+    await recusa(reinf.id);
+    const lote = (status: string) => prisma.reinfBatch.create({ data: { userId: dono.id, competencia: '2026-10', tpAmb: 2, eventos: [], sha256: status, status, geradoPorId: dono.id } });
+    await lote('GERADO');
+    naData('2026-12-10T15:00:00.000Z');
+    const reprocessar = () => request(app).post(`${URL}/${reinf.id}/reprocess`).set(authHeader(dono)).send({ unitId: dono.unitId });
+    expect((await reprocessar()).body.data.state).toBe('EXPECTED');
+    const transmitido = await lote('TRANSMITIDO');
+    expect((await reprocessar()).body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: transmitido.id });
+  }, 60_000);
 });

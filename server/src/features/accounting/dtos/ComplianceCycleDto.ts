@@ -47,6 +47,32 @@ export const TaxObligationViewSchema = z
     sourceType: z.string().nullable(),
     sourceId: z.string().nullable(),
     notice: z.string().nullable(),
+    marked: z.boolean(), // uma pessoa a marcou, e pode desfazer
   })
   .strict();
 export type TaxObligationView = z.infer<typeof TaxObligationViewSchema>;
+
+/** Item 13 — o corpo de reprocessar e de desfazer a marcação: `unitId` resolve escopo e policy. */
+export const TaxObligationScopeSchema = z.object({ unitId: z.string().min(1) }).strict();
+
+/** Item 14 — a pessoa marca o que cumpriu fora do sistema (entregue ou pago) ou dispensa a obrigação com motivo. */
+export const TaxObligationMarkSchema = z
+  .object({
+    unitId: z.string().min(1),
+    state: z.enum(['COMPLETED', 'WAIVED']),
+    kind: z.enum(['FILED', 'PAID', 'WAIVED']),
+    receipt: z.string().trim().min(1).max(120).optional(),
+    reason: z.string().trim().min(1).max(500).optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if ((v.state === 'WAIVED') !== (v.kind === 'WAIVED')) issue('kind', 'kind WAIVED vai com state WAIVED; FILED e PAID vão com COMPLETED.');
+    if (v.state === 'WAIVED' && !v.reason) issue('reason', 'Informe o motivo da dispensa da obrigação.');
+    if (v.state !== 'WAIVED' && v.reason !== undefined) issue('reason', 'O motivo só cabe na dispensa.');
+    if (v.kind !== 'FILED' && v.receipt !== undefined) issue('receipt', 'O recibo só cabe na entrega (FILED).');
+  });
+export type TaxObligationMark = z.infer<typeof TaxObligationMarkSchema>;
+
+/** Item 15 — `input` é conferido pelo tratador do país, com o schema da prévia da família; o centro só exige um objeto. */
+export const TaxObligationInputSchema = z.object({ unitId: z.string().min(1), input: z.record(z.string(), z.unknown()) }).strict();

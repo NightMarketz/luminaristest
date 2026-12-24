@@ -2598,6 +2598,8 @@
       "pisCofinsRetidoCompensarAccountId": "PIS/COFINS retido a compensar",
       "retencaoIrrfCompensarAccountId": "IRRF retido a compensar",
       "retencaoCsllCompensarAccountId": "CSLL retida a compensar",
+      "issDeducaoAccountId": "ISS sobre serviços (dedução da receita)",
+      "issRetidoTomadorAccountId": "ISS retido a receber do tomador",
       "retencaoConciliarAccountId": "Retenções de IRRF, CSLL e INSS a conciliar"
     },
     "select": "— selecione —",
@@ -2618,6 +2620,7 @@
       "3": "3 — tudo pela NFS-e"
     },
     "dpsSerieNote": "No modo manual o portal numera a DPS (Guia do Emissor Web, G3) — a série só vale para outro parceiro.",
+    "issWithheldHint": "Contas do ISS que o cliente retém na nota de serviço. Sem as duas, a nota com ISS retido não é emitida.",
     "issRetidoWarn": "Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.",
     "foraDoMes": {
       "AVISAR": "Avisar",

@@ -14,7 +14,7 @@ import { X7ObrigacaoAdapter } from '../obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../obrigacoes/X8ObrigacaoAdapter';
 
 const scope = resolveAccountingScopeInternal({ userId: 'pj' }, 'un-1');
-const ocorrencia = (obligation: string, period: string): OccurrenceRef => ({ id: 'o', obligation, period, fiscalYear: Number(period.slice(0, 4)), dueDate: '2026-12-21' });
+const ocorrencia = (obligation: string, period: string): OccurrenceRef => ({ id: 'o', obligation, period, fiscalYear: Number(period.slice(0, 4)), dueDate: '2026-12-21', informedInput: null });
 const linha = (base: string, devido: string, aPagar: string) => ({ baseCents: base, devidoCents: devido, aPagarCents: aPagar });
 const SHA = 'a'.repeat(64);
 

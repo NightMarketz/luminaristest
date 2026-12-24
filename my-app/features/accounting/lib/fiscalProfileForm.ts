@@ -60,6 +60,9 @@ export interface FiscalProfileForm {
   pisCofinsRetidoCompensarAccountId: string;
   retencaoIrrfCompensarAccountId: string;
   retencaoCsllCompensarAccountId: string;
+  /** RETENCOES-FONTE item 25: ISS retido pelo tomador na NFS-e (dedução da receita × a receber do tomador). */
+  issDeducaoAccountId: string;
+  issRetidoTomadorAccountId: string;
   codMun: string;
   inscricaoMunicipal: string;
   cnae: string;
@@ -106,6 +109,7 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
       icmsRecuperavelAccountId: '', pisCofinsRecuperavelAccountId: '',
       pisCofinsRetencaoConciliarAccountId: '', retencaoConciliarAccountId: '',
       pisCofinsRetidoCompensarAccountId: '', retencaoIrrfCompensarAccountId: '', retencaoCsllCompensarAccountId: '',
+      issDeducaoAccountId: '', issRetidoTomadorAccountId: '',
       codMun: '', inscricaoMunicipal: '', cnae: '', regEspTrib: '0', regApTribSN: '', dpsSerie: '1',
       issAliquota: '', issRetidoTomadorPj: false,
       pTotTribSN: '', pTotTribFed: '', pTotTribEst: '', pTotTribMun: '',
@@ -132,6 +136,8 @@ export function toFiscalProfileForm(v: FiscalProfileView | null): FiscalProfileF
     pisCofinsRetidoCompensarAccountId: text(v.pisCofinsRetidoCompensarAccountId),
     retencaoIrrfCompensarAccountId: text(v.retencaoIrrfCompensarAccountId),
     retencaoCsllCompensarAccountId: text(v.retencaoCsllCompensarAccountId),
+    issDeducaoAccountId: text(v.issDeducaoAccountId),
+    issRetidoTomadorAccountId: text(v.issRetidoTomadorAccountId),
     codMun: text(v.codMun),
     inscricaoMunicipal: text(v.inscricaoMunicipal),
     cnae: text(v.cnae),
@@ -210,6 +216,8 @@ export function toUpsertFiscalProfile(unitId: string, f: FiscalProfileForm): Fis
     pisCofinsRetidoCompensarAccountId: nullable(f.pisCofinsRetidoCompensarAccountId),
     retencaoIrrfCompensarAccountId: nullable(f.retencaoIrrfCompensarAccountId),
     retencaoCsllCompensarAccountId: nullable(f.retencaoCsllCompensarAccountId),
+    issDeducaoAccountId: nullable(f.issDeducaoAccountId),
+    issRetidoTomadorAccountId: nullable(f.issRetidoTomadorAccountId),
     insumoExpenseAccountId: f.carried.insumoExpenseAccountId,
     irpjDespesaAccountId: f.carried.irpjDespesaAccountId,
     csllDespesaAccountId: f.carried.csllDespesaAccountId,

@@ -1,8 +1,8 @@
 import { createHash } from 'crypto';
-import type { TaxObligationOccurrence } from 'generated/prisma';
-import { ForbiddenError } from '../../../lib/errors';
+import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
-import type { TaxObligationListQuery, TaxObligationView } from '../dtos/ComplianceCycleDto';
+import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import type { AccountingScope } from '../models/AccountingScope';
 import { dueStatusOf, isFinal, OCCURRENCE_TRANSITIONS, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
@@ -10,11 +10,12 @@ import { scopeToday } from '../models/dates';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
-import type { ObligationHandlerPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
+import type { ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ITaxObligationOccurrenceRepository, OccurrenceTransitionData } from '../repositories/ITaxObligationOccurrenceRepository';
+import type { AuditService } from './AuditService';
 import { ATOR_PLATAFORMA } from './TaxAssessmentRecalcService';
 
 export interface ComplianceCycleSummary {
@@ -29,16 +30,21 @@ export interface ComplianceCycleSummary {
   awaiting: number;
   /** Ocorrências reavaliadas sem nada para gravar. */
   unchanged: number;
+  /** Ocorrências concluídas porque o registro próprio apareceu. */
+  completed: number;
 }
 
 interface Deps {
   repo: ITaxObligationOccurrenceRepository;
-  companyProfiles: Pick<ICompanyFiscalProfileRepository, 'findOwnerIdsByYear'>;
+  companyProfiles: Pick<ICompanyFiscalProfileRepository, 'findOwnerIdsByYear' | 'findByYear'>;
   units: Pick<IFiscalProfileRepository, 'findManyByOwner'>;
   pendings: Pick<IReconcilePendingRepository, 'countOpenSince'>;
   calendar: ObligationCalendarPort;
   handlers: readonly ObligationHandlerPort[];
-  policy: Pick<IAccountingPolicy, 'canReadTaxAssessment'>;
+  /** Quem só sabe do registro próprio, sem prévia. */
+  records: readonly ObligationRecordPort[];
+  audit: Pick<AuditService, 'append'>;
+  policy: Pick<IAccountingPolicy, 'canReadTaxAssessment' | 'canManageTaxAssessment'>;
 }
 
 type Outcome = Omit<PreviewOutcome, 'preview'> & { preview: PreviewOutcome['preview'] | null };
@@ -61,7 +67,7 @@ export class ComplianceCycleService {
   constructor(private readonly deps: Deps) {}
 
   async process(today = scopeToday(PLATFORM_CLOCK)): Promise<ComplianceCycleSummary> {
-    const summary: ComplianceCycleSummary = { companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0 };
+    const summary = emptySummary();
     const year = Number(today.slice(0, 4));
     for (const ownerUserId of await this.companies([year - 1, year])) {
       summary.companies += 1;
@@ -75,12 +81,153 @@ export class ComplianceCycleService {
   /** Item 11 — o calendário da PJ no ano; a situação do prazo é derivada aqui e nunca gravada. */
   async list(scope: AccountingScope, { year, state, until }: TaxObligationListQuery): Promise<TaxObligationView[]> {
     if (!this.deps.policy.canReadTaxAssessment(scope)) throw new ForbiddenError('Sem permissão para ler as obrigações da empresa.');
+    return this.views(scope, await this.deps.repo.findByYear(scope.ownerUserId, year, { state, until }));
+  }
+
+  /** Item 13 — só esta ocorrência, agora, pelo mesmo caminho da rotina (com os mesmos filtros: o que ela não faz, aqui também não). */
+  async processOne(scope: AccountingScope, id: string): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const row = await this.find(scope, id);
     const today = scopeToday(scope);
-    const [rows, businessDaysTo] = await Promise.all([
-      this.deps.repo.findByYear(scope.ownerUserId, year, { state, until }),
-      this.deps.calendar.businessDayCounter(scope.ownerUserId, today),
-    ]);
+    const handler = this.deps.handlers.find((h) => h.obligations.includes(row.obligation));
+    const records = this.deps.records.find((r) => r.obligations.includes(row.obligation));
+    const { ownerUserId } = scope;
+    if (records && this.isDue(row, today)) await this.deriveFromRecord(records, ownerUserId, row, emptySummary());
+    if (handler && this.isDue(row, today)) {
+      const hasProfile = (await this.deps.calendar.expectedOccurrences(ownerUserId, row.fiscalYear)) !== null;
+      const unitId = hasProfile ? await this.unitFor(handler, ownerUserId, row.fiscalYear) : null;
+      await this.run(handler, ownerUserId, unitId, row, hasProfile, emptySummary());
+    }
+    return (await this.views(scope, [await this.find(scope, id)]))[0];
+  }
+
+  /**
+   * Item 14 — a pessoa diz o que cumpriu fora do sistema. Vale de qualquer estado não final; a obrigação com registro
+   * próprio recusa. A marcação e a auditoria dela vão na mesma transação.
+   */
+  async mark(scope: AccountingScope, id: string, { state: to, kind, receipt, reason }: TaxObligationMark): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const marked = await this.deps.repo.runTransaction(async (tx) => {
+      const row = await this.find(scope, id, tx);
+      if ([...this.deps.handlers, ...this.deps.records].some((p) => p.ownRecordState && p.obligations.includes(row.obligation))) {
+        throw new ValidationError('Esta obrigação é concluída pelo registro dela no sistema (DAS registrado, lote da EFD-Reinf transmitido), não à mão.', null, 'TAX_OBLIGATION_HAS_OWN_RECORD');
+      }
+      if (to === 'COMPLETED' && this.deps.calendar.periodBounds(row.period).end >= scopeToday(scope)) {
+        throw new ValidationError('O período desta obrigação ainda não acabou: ela só pode ser marcada como entregue ou paga depois dele. Se não é devida, dispense com o motivo.', null, 'TAX_OBLIGATION_PERIOD_OPEN');
+      }
+      const notice = kind === 'WAIVED' ? null : `${kind === 'FILED' ? 'Entregue' : 'Pago'}${receipt ? ` — recibo ${receipt}` : ''}.`;
+      const updated = await this.close(scope.ownerUserId, row, to, { prerequisites: [], notice, markedById: scope.actorUserId }, tx, reason);
+      await this.deps.audit.append(tx, scope, {
+        actorUserId: scope.actorUserId,
+        eventType: 'fiscal.tax_obligation.marked',
+        targetType: 'tax_obligation_occurrence',
+        targetId: row.id,
+        payload: { occurrenceId: row.id, obligation: row.obligation, period: row.period, from: row.state, to, receipt: receipt ?? '' },
+      });
+      return updated;
+    });
+    return (await this.views(scope, [marked]))[0];
+  }
+
+  /**
+   * Desfaz a marcação de uma pessoa (dono, 23/12/2026). A obrigação volta a `EXPECTED`, sem o que a marcação trouxe, e a
+   * rotina refaz o resto na passada seguinte. O que o registro próprio concluiu só muda pelo registro.
+   */
+  async unmark(scope: AccountingScope, id: string): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const reopened = await this.deps.repo.runTransaction(async (tx) => {
+      const row = await this.find(scope, id, tx);
+      const from = row.state as OccurrenceState;
+      if (!row.markedById || !isFinal(from)) throw new ConflictError('Não há marcação para desfazer nesta obrigação.', 'TAX_OBLIGATION_NOT_MARKED');
+      const updated = await this.deps.repo.transition(
+        scope.ownerUserId,
+        row.id,
+        { from, to: 'EXPECTED', version: row.version },
+        { markedById: null, notice: null, sourceType: null, sourceId: null },
+        tx,
+      );
+      await this.deps.audit.append(tx, scope, {
+        actorUserId: scope.actorUserId,
+        eventType: 'fiscal.tax_obligation.unmarked',
+        targetType: 'tax_obligation_occurrence',
+        targetId: row.id,
+        payload: { occurrenceId: row.id, obligation: row.obligation, period: row.period, from, to: updated.state },
+      });
+      return updated;
+    });
+    return (await this.views(scope, [reopened]))[0];
+  }
+
+  /**
+   * Item 15 — guarda o que a pessoa informa para a ocorrência (deduções, retenções, estimativas pagas, modo mensal); quem
+   * confere é o tratador do país. Vale para a família inteira no período, porque a apuração dela é uma só (o IRPJ e a CSLL se
+   * confirmam juntos). A que uma pessoa marcou também a guarda, sem mudar em mais nada: desfeita a marcação, ela volta ao
+   * cálculo com a mesma entrada da irmã. A prévia é refeita com ela na passada seguinte, ou no reprocessamento.
+   */
+  async setInput(scope: AccountingScope, id: string, raw: unknown): Promise<TaxObligationView> {
+    this.assertManage(scope);
+    const row = await this.find(scope, id);
+    if (!reevaluated(row)) throw new ConflictError('Esta obrigação já não é recalculada: a entrada não mudaria nada.', 'TAX_OBLIGATION_INPUT_CLOSED');
+    const handler = this.deps.handlers.find((h) => h.obligations.includes(row.obligation));
+    if (!handler?.parseInput) throw new ValidationError('Esta obrigação não aceita entrada.', null, 'TAX_OBLIGATION_INPUT_NOT_ACCEPTED');
+    const informedInput = handler.parseInput(raw, row);
+    const family = (await this.deps.repo.findByYear(scope.ownerUserId, row.fiscalYear)).filter((r) => handler.obligations.includes(r.obligation) && r.period === row.period && (reevaluated(r) || r.markedById !== null));
+    await this.deps.repo.runTransaction(async (tx) => {
+      for (const sibling of family) await this.deps.repo.refresh(scope.ownerUserId, sibling, { informedInput }, tx);
+    });
+    return (await this.views(scope, [await this.find(scope, id)]))[0];
+  }
+
+  /** `true` = o registro próprio existe e a ocorrência foi concluída. */
+  private async deriveFromRecord(port: ObligationRecordPort, ownerUserId: string, row: TaxObligationOccurrence, summary: ComplianceCycleSummary): Promise<boolean> {
+    const record = await port.ownRecordState?.(ownerUserId, row);
+    if (!record) return false;
+    await this.deps.repo.runTransaction((tx) => this.close(ownerUserId, row, 'COMPLETED', { ...record, prerequisites: [], notice: null, lastRunAt: new Date() }, tx));
+    summary.completed += 1;
+    return true;
+  }
+
+  /** Leva ao estado final; de onde a tabela não o permite direto, passa por `AWAITING_HUMAN` na mesma transação. */
+  private async close(ownerUserId: string, row: TaxObligationOccurrence, to: 'COMPLETED' | 'WAIVED', data: OccurrenceTransitionData, tx: Prisma.TransactionClient, reason?: string): Promise<TaxObligationOccurrence> {
+    const from = row.state as OccurrenceState;
+    const step = !isFinal(from) && !OCCURRENCE_TRANSITIONS[from].includes(to) ? await this.deps.repo.transition(ownerUserId, row.id, { from, to: 'AWAITING_HUMAN', version: row.version }, {}, tx) : row;
+    return this.deps.repo.transition(ownerUserId, row.id, { from: step.state as OccurrenceState, to, version: step.version, reason }, data, tx);
+  }
+
+  private assertManage(scope: AccountingScope): void {
+    if (!this.deps.policy.canManageTaxAssessment(scope)) throw new ForbiddenError('Sem permissão para alterar as obrigações da empresa.');
+  }
+
+  /** Linha de outra PJ, apagada ou inexistente dá o mesmo 404. */
+  private async find(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence> {
+    const row = await this.deps.repo.findById(scope.ownerUserId, id, tx);
+    if (!row) throw new NotFoundError('Obrigação não encontrada.');
+    return row;
+  }
+
+  private async views(scope: AccountingScope, rows: readonly TaxObligationOccurrence[]): Promise<TaxObligationView[]> {
+    const today = scopeToday(scope);
+    const businessDaysTo = await this.deps.calendar.businessDayCounter(scope.ownerUserId, today);
     return rows.map((row) => toView(row, today, businessDaysTo(row.dueDate)));
+  }
+
+  /** A rotina só olha a ocorrência que ainda é dela e cujo período já acabou. */
+  private isDue(row: TaxObligationOccurrence, today: string): boolean {
+    return reevaluated(row) && this.deps.calendar.periodBounds(row.period).end < today;
+  }
+
+  /** O que a rotina faz com uma ocorrência — o mesmo que o reprocessamento pedido por uma pessoa. */
+  private async run(handler: ObligationHandlerPort, ownerUserId: string, unitId: string | null, row: TaxObligationOccurrence, hasProfile: boolean, summary: ComplianceCycleSummary): Promise<void> {
+    if (await this.deriveFromRecord(handler, ownerUserId, row, summary)) return;
+    const outcome = hasProfile
+      ? await this.evaluate(handler, ownerUserId, unitId, row)
+      : waitingFor({ code: 'NO_PROFILE_FOR_YEAR', detail: `Cadastre o perfil fiscal da empresa de ${row.fiscalYear}.` });
+    await this.settle(ownerUserId, row, unitId, outcome, summary);
+  }
+
+  /** As famílias que a política de confirmação automática pode listar: as que a rotina calcula. */
+  families(): readonly string[] {
+    return this.deps.handlers.map((h) => h.family);
   }
 
   private async companies(years: number[]): Promise<string[]> {
@@ -106,7 +253,7 @@ export class ComplianceCycleService {
 
     let ok = true;
     for (const handler of this.deps.handlers) {
-      const due = rows.filter((r) => handler.obligations.includes(r.obligation) && reevaluated(r) && this.deps.calendar.periodBounds(r.period).end < today);
+      const due = rows.filter((r) => handler.obligations.includes(r.obligation) && this.isDue(r, today));
       if (due.length === 0) continue;
       const context = { ownerUserId, fiscalYear, family: handler.family };
       let unitId: string | null = null;
@@ -116,12 +263,14 @@ export class ComplianceCycleService {
       }
       for (const row of due) {
         ok =
-          (await this.attempt({ ...context, obligation: row.obligation, period: row.period }, async () => {
-            const outcome = hasProfile
-              ? await this.evaluate(handler, ownerUserId, unitId, row)
-              : waitingFor({ code: 'NO_PROFILE_FOR_YEAR', detail: `Cadastre o perfil fiscal da empresa de ${fiscalYear}.` });
-            await this.settle(ownerUserId, row, unitId, outcome, summary);
-          })) && ok;
+          (await this.attempt({ ...context, obligation: row.obligation, period: row.period }, () =>
+            this.run(handler, ownerUserId, unitId, row, hasProfile, summary),
+          )) && ok;
+      }
+    }
+    for (const port of this.deps.records) {
+      for (const row of rows.filter((r) => port.obligations.includes(r.obligation) && this.isDue(r, today))) {
+        ok = (await this.attempt({ ownerUserId, fiscalYear, obligation: row.obligation, period: row.period }, async () => void (await this.deriveFromRecord(port, ownerUserId, row, summary)))) && ok;
       }
     }
     return ok;
@@ -157,8 +306,10 @@ export class ComplianceCycleService {
     return changes;
   }
 
-  /** F-CF-10 a — a unidade da última apuração confirmada da família; sem ela, a única unidade da PJ. */
+  /** F-CF-10 a — a unidade escolhida no perfil do ano; sem ela, a da última apuração confirmada da família; sem ela, a única. */
   private async unitFor(handler: ObligationHandlerPort, ownerUserId: string, fiscalYear: number): Promise<string | null> {
+    const chosen = (await this.deps.companyProfiles.findByYear({ ownerUserId }, fiscalYear))?.assessmentUnitId;
+    if (chosen) return chosen;
     const last = (await handler.lastConfirmedUnit(ownerUserId, fiscalYear)) ?? (await handler.lastConfirmedUnit(ownerUserId, fiscalYear - 1));
     if (last) return last;
     const units = await this.deps.units.findManyByOwner(ownerUserId);
@@ -210,6 +361,7 @@ export class ComplianceCycleService {
   }
 }
 
+const emptySummary = (): ComplianceCycleSummary => ({ companies: 0, failures: 0, materialized: 0, previews: 0, awaiting: 0, unchanged: 0, completed: 0 });
 const keyOf = ({ obligation, period }: { obligation: string; period: string }): string => `${obligation}|${period}`;
 const waitingFor = (prerequisite: Prerequisite): Outcome => ({ preview: null, prerequisites: [prerequisite] });
 /** A hora do cálculo fica de fora: sozinha, ela não é mudança. */
@@ -237,5 +389,6 @@ function toView(row: TaxObligationOccurrence, today: string, businessDaysToDue: 
     sourceType,
     sourceId,
     notice,
+    marked: row.markedById !== null,
   });
 }
