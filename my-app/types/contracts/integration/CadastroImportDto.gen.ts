@@ -29,6 +29,9 @@ rows: number
 max: number
 }
 })
+export interface CadastroImportFileQueryInput {
+format?: ("csv" | "xlsx")
+}
 export interface CadastroImportJobListResponseInput {
 items: {
 id: string

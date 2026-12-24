@@ -151,6 +151,21 @@
         }
       ]
     },
+    "CadastroImportFileQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "format": {
+          "default": "xlsx",
+          "type": "string",
+          "enum": [
+            "csv",
+            "xlsx"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
     "CadastroImportJobListResponseSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
