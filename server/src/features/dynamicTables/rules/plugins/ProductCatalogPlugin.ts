@@ -5,9 +5,11 @@
  * serviço ativo usa o produto. Com saldo ou em venda aberta, inativa. Reativar não tem guarda.
  * CP-7: em `productUnits`, o estoque mínimo é inteiro. Mora aqui, e não no motor, para não travar linha antiga com decimal
  * em outras tabelas; e só confere valor que muda, porque a conta pode já ter um campo com esse nome.
+ * CP-14: o dígito verificador do código de barras, também só quando o valor muda.
  */
 import type { RulePlugin, RuleContext } from '../RuleTypes';
 import { ValidationError } from '../../../../lib/errors';
+import { isValidGtin } from '../../../../lib/gtin';
 import { resolveTable, tableMatches } from '../shared/tableFinder';
 import { isActiveRecord } from '../shared/activeRecord';
 
@@ -33,6 +35,12 @@ function assertWholeReorderPoint(ctx: RuleContext) {
   throw new ValidationError('O estoque mínimo precisa ser um número inteiro.', { code: 'REORDER_POINT_INVALID' }, 'REORDER_POINT_INVALID');
 }
 
+function assertBarcode(ctx: RuleContext) {
+  const value = ctx.after?.barcode;
+  if (value == null || value === '' || value === ctx.before?.barcode || isValidGtin(String(value))) return;
+  throw new ValidationError('Código de barras inválido: confira os números digitados.', { code: 'BARCODE_INVALID' }, 'BARCODE_INVALID');
+}
+
 export const ProductCatalogPlugin: RulePlugin = {
   name: 'ProductCatalogPlugin',
   supports(ctx) {
@@ -40,9 +48,11 @@ export const ProductCatalogPlugin: RulePlugin = {
   },
   async beforeCreate(ctx) {
     if (isProductUnitsTable(ctx)) assertWholeReorderPoint(ctx);
+    else assertBarcode(ctx);
   },
   async beforeUpdate(ctx) {
     if (isProductUnitsTable(ctx)) return assertWholeReorderPoint(ctx);
+    assertBarcode(ctx);
     if (!isActiveRecord(ctx.before) || isActiveRecord(ctx.after)) return;
     const names = await activeServicesUsing(ctx, String(ctx.before?.id ?? ctx.after?.id ?? ''));
     if (names.length === 0) return;

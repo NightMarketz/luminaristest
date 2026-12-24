@@ -96,3 +96,50 @@ describe('CP-4 — inativar e reativar', () => {
     expect((await put('products', productId, { brand: 'Marca' })).status).toBe(200);
   });
 });
+
+describe('CP-13 a CP-15 — código de barras e unidade de medida', () => {
+  it('código repetido é 400 e cita o campo; dígito errado é 400 BARCODE_INVALID, ao criar e ao editar (critério 18)', async () => {
+    await created('products', { name: `Produto ${++seq}`, usageType: 'Sale', barcode: '7891000315507' });
+    const outro = await newProduct();
+
+    const repetido = await put('products', outro, { barcode: '7891000315507' });
+    expect(repetido.status).toBe(400);
+    expect(repetido.body.message ?? repetido.body.error?.message).toContain('Barcode');
+
+    for (const res of [
+      await put('products', outro, { barcode: '7891000315508' }),
+      await post('products', { name: `Produto ${++seq}`, usageType: 'Sale', barcode: '7891000315508' }),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(res.body.code ?? res.body.error?.code).toBe('BARCODE_INVALID');
+    }
+    expect(await dataOf(outro)).not.toHaveProperty('barcode');
+  });
+
+  it('código com letra ou tamanho errado é 400', async () => {
+    const productId = await newProduct();
+    for (const barcode of ['789100031550A', '12345']) {
+      expect((await put('products', productId, { barcode })).status).toBe(400);
+    }
+  });
+
+  it('produto novo nasce em UN; com saldo 10, virar CX mantém o saldo e os movimentos; 7 caracteres é 400 (critério 22)', async () => {
+    const productId = await newProduct();
+    expect(await dataOf(productId)).toMatchObject({ unitOfMeasure: 'UN' });
+    await created('stockMovements', { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' });
+    const rows = () =>
+      prisma.dynamicTableData.findMany({
+        where: { dynamicTableId: { in: [tables.productUnits, tables.stockMovements] } },
+        select: { id: true, data: true },
+        orderBy: { id: 'asc' },
+      });
+    const antes = await rows();
+
+    expect((await put('products', productId, { unitOfMeasure: 'CX' })).status).toBe(200);
+    expect(await dataOf(productId)).toMatchObject({ unitOfMeasure: 'CX' });
+    expect(await rows()).toEqual(antes);
+    expect(antes.map((r) => r.data as Record<string, unknown>).find((d) => d.productId === productId && 'stock' in d)).toMatchObject({ stock: 10 });
+
+    expect((await put('products', productId, { unitOfMeasure: 'CAIXOTE' })).status).toBe(400);
+  });
+});
