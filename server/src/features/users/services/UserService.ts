@@ -304,13 +304,11 @@ export class UserService {
     }
 
     // Senha nova também esquece os aparelhos lembrados (SEGUNDO-FATOR item 37), na mesma transação.
-    const updatedUser = data.password
-      ? await this.userRepository.runTransaction(async (tx) => {
-          const written = await this.userRepository.updateUser(id, updateData, tx);
-          await this.trustedDevices.revokeTrustedDevices(id, new Date(), tx);
-          return written;
-        })
-      : await this.userRepository.updateUser(id, updateData);
+    const updatedUser = await this.userRepository.updateUser(
+      id,
+      updateData,
+      data.password ? (tx) => this.trustedDevices.revokeTrustedDevices(id, new Date(), tx) : undefined,
+    );
     return {
       user: {
         id: updatedUser.id,

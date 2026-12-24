@@ -165,8 +165,12 @@ export class UserRepository implements IUserRepository {
    * @param data - Update data
    * @returns Updated user without sensitive data
    */
-  public async updateUser(id: string, data: Prisma.UserUpdateInput, tx?: Prisma.TransactionClient) {
-    const user = await (tx ?? prisma).user.update({
+  public async updateUser(
+    id: string,
+    data: Prisma.UserUpdateInput,
+    inSameTransaction?: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  ) {
+    const args = {
       where: { id },
       data,
       select: { // Return updated user without password
@@ -181,7 +185,14 @@ export class UserRepository implements IUserRepository {
         updatedAt: true,
         tokenVersion: true, // the version this very write produced (see UserService.updateUserForSession)
       },
-    });
+    } satisfies Prisma.UserUpdateArgs;
+    const user = inSameTransaction
+      ? await prisma.$transaction(async (tx) => {
+          const written = await tx.user.update(args);
+          await inSameTransaction(tx);
+          return written;
+        })
+      : await prisma.user.update(args);
 
     return {
       ...user,

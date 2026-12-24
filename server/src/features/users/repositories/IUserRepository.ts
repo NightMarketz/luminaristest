@@ -129,9 +129,10 @@ export interface IUserRepository {
    * Updates a user's information.
    * @param id - User ID
    * @param data - Update data
+   * @param inSameTransaction - Writes that must commit or fail together with this one
    * @returns Updated user without sensitive data
    */
-  updateUser(id: string, data: Prisma.UserUpdateInput, tx?: Prisma.TransactionClient): Promise<{
+  updateUser(id: string, data: Prisma.UserUpdateInput, inSameTransaction?: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<{
     id: string;
     name: string | null;
     username: string;
