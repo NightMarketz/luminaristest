@@ -26,10 +26,10 @@ export const SECOND_FACTOR_DISABLED = 'second_factor.disabled';
 export const SECOND_FACTOR_PHRASE_CHANGED = 'second_factor.recovery_phrase_changed';
 export const SECOND_FACTOR_PHRASE_USED = 'second_factor.recovery_phrase_used';
 
-/** Bloqueio por excesso de conferências: 400 com sessão (escolha 14); a rota leva `retryAfterSeconds` ao corpo. */
+/** Bloqueio por excesso de conferências: 400 com sessão (escolha 14), 429 no login; `retryAfterSeconds` vai ao corpo. */
 export class SecondFactorLockedError extends AppError {
-  constructor(public readonly retryAfterSeconds: number) {
-    super('Muitas tentativas. Tente mais tarde.', 400, 'SECOND_FACTOR_LOCKED');
+  constructor(public readonly retryAfterSeconds: number, statusCode = 400) {
+    super('Muitas tentativas. Tente mais tarde.', statusCode, 'SECOND_FACTOR_LOCKED');
     Object.setPrototypeOf(this, SecondFactorLockedError.prototype);
   }
 }

@@ -69,7 +69,11 @@ export class SecondFactorService {
   }
 
   /** Passo 2 com o código do aplicativo (item 22). */
-  public async loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
+  public loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
+    return this.atLogin(() => this.checkLoginCode(challenge, code));
+  }
+
+  private async checkLoginCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
     const { login, row } = await this.challenged(challenge);
     const keyring = this.keyring(); // sem chave: 503 antes de contar a tentativa
     await this.countAttempt(row.id);
@@ -82,7 +86,11 @@ export class SecondFactorService {
    * Passo 2 com a frase (item 23): desliga o fator e sobe a versão do token. Não depende da chave. A versão gravada tem
    * de ser a seguinte à do desafio: outro valor é senha trocada ou logout no meio, e nada é gravado.
    */
-  public async loginWithPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
+  public loginWithPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
+    return this.atLogin(() => this.checkLoginPhrase(challenge, phrase));
+  }
+
+  private async checkLoginPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
     const { login, row, tenantUserId } = await this.challenged(challenge);
     await this.countAttempt(row.id);
     const words = normalizePhrase(phrase);
@@ -313,6 +321,19 @@ export class SecondFactorService {
       row,
       tenantUserId: state.membership?.tenantUserId ?? challenge.userId,
     };
+  }
+
+  /** No passo do login não há sessão (escolha 14): código ou frase errados são 401 e o bloqueio é 429 (item 24). */
+  private async atLogin<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof SecondFactorLockedError) throw new SecondFactorLockedError(error.retryAfterSeconds, 429);
+      if (error instanceof AppError && error.errorCode === 'SECOND_FACTOR_INVALID') {
+        throw new AppError(error.message, 401, error.errorCode);
+      }
+      throw error;
+    }
   }
 
   private authorize(actor: UserContext): void {
