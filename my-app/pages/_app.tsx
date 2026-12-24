@@ -12,6 +12,7 @@ import { useRouter } from 'next/router';
 import { FloatingChatContainer } from '../components/floating-chat';
 import { SkipLink } from '../components/layout/SkipLink';
 import { ToastProvider } from '../lib/context/ToastContext';
+import { ReleaseRequestBanners } from '../features/users/security/ReleaseRequestBanner';
 
 declare global {
   interface Window {
@@ -53,6 +54,7 @@ function MyApp({ Component, pageProps }: MyAppProps) {
                 {!isAuthPage && <SkipLink />}
                 {!isAuthPage && <Navbar />}
                 <main id="main-content" className={!isAuthPage ? 'pt-[64px]' : ''}>
+                  {!isAuthPage && <ReleaseRequestBanners />}
                   <Component {...pageProps} />
                 </main>
               </div>

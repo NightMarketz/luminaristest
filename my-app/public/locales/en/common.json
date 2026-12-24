@@ -874,6 +874,11 @@
     "locked": "Too many attempts. Try again in {{time}}.",
     "tooMany": "Too many attempts. Wait a moment and try again.",
     "unavailable": "Feature unavailable, contact support.",
-    "recoveryNotice": "You signed in with the recovery phrase and the second factor was turned off. Set up your new device."
+    "recoveryNotice": "You signed in with the recovery phrase and the second factor was turned off. Set up your new device.",
+    "releaseLabel": "Request to turn off the second factor",
+    "releaseMessage": "Our team received a request to turn off the second factor of this account. It takes effect from {{date}}. Wasn’t it you? Cancel it.",
+    "releaseCancel": "Cancel the request",
+    "releaseCancelled": "Request cancelled. The second factor is still on.",
+    "releaseGone": "There was no open request to cancel."
   }
 }

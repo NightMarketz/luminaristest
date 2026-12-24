@@ -873,6 +873,11 @@
     "locked": "Muitas tentativas. Tente de novo em {{time}}.",
     "tooMany": "Muitas tentativas. Espere um pouco e tente de novo.",
     "unavailable": "Recurso indisponível, fale com o suporte.",
-    "recoveryNotice": "Você entrou com a frase de recuperação e o segundo fator foi desligado. Cadastre o aparelho novo."
+    "recoveryNotice": "Você entrou com a frase de recuperação e o segundo fator foi desligado. Cadastre o aparelho novo.",
+    "releaseLabel": "Pedido para desligar o segundo fator",
+    "releaseMessage": "A equipe recebeu um pedido para desligar o segundo fator desta conta. Vale a partir de {{date}}. Não foi você? Cancele.",
+    "releaseCancel": "Cancelar o pedido",
+    "releaseCancelled": "Pedido cancelado. O segundo fator continua ligado.",
+    "releaseGone": "Já não havia pedido aberto para cancelar."
   }
 }
