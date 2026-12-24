@@ -2,13 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
 import type { RecoveryPhraseChangeResponseInput } from '../../../types/contracts/users/SecondFactorDto.gen';
-import { FieldsForm, SECONDARY, type Field } from './FieldsForm';
+import { EnableFlow } from './EnableFlow';
+import { FieldsForm, PRIMARY, SECONDARY, type Field } from './FieldsForm';
 import { PhraseSteps } from './PhraseSteps';
 import { errorCodeOf, secondFactorErrorMessage } from './secondFactorErrors';
 import { useSecondFactorSection } from './useSecondFactorSection';
 
-type Flow = 'disable' | 'phrase' | 'phone';
-type Notice = 'disabledNotice' | 'phraseChangedNotice' | 'phoneChangedNotice';
+type Flow = 'enable' | 'disable' | 'phrase' | 'phone';
+type Notice = 'enabledNotice' | 'disabledNotice' | 'phraseChangedNotice' | 'phoneChangedNotice';
 
 /** Perfil → Segurança: o segundo fator da própria conta (BRIEF, itens 30 e 32). */
 export function SecondFactorSection() {
@@ -66,6 +67,16 @@ export function SecondFactorSection() {
     const password: Field = { name: 'currentPassword', label: t('secondFactor.passwordLabel'), type: 'password' };
     const code: Field = { name: 'code', label: t('secondFactor.codeLabel'), type: 'code' };
 
+    if (flow === 'enable') {
+      return (
+        <EnableFlow
+          actions={actions}
+          askPhone={!isMember && !status.phoneLast4}
+          onCancel={close}
+          onDone={() => void done('enabledNotice')}
+        />
+      );
+    }
     if (flow === 'disable') {
       return (
         <FieldsForm
@@ -147,7 +158,7 @@ export function SecondFactorSection() {
           </div>
         )}
         <div className="flex flex-wrap gap-3">
-          {status.enabled && (
+          {status.enabled ? (
             <>
               <button type="button" className={SECONDARY} onClick={() => open('phrase')}>
                 {t('secondFactor.changePhrase')}
@@ -156,6 +167,10 @@ export function SecondFactorSection() {
                 {t('secondFactor.disable')}
               </button>
             </>
+          ) : (
+            <button type="button" className={PRIMARY} onClick={() => open('enable')}>
+              {t('secondFactor.enable')}
+            </button>
           )}
         </div>
       </div>
