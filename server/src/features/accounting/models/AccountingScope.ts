@@ -1,7 +1,7 @@
 /**
  * Escopo contábil do lado da contabilidade: as duas perguntas de permissão que só a `AccountingPolicy` faz (policy não
  * importa porta executável, regra `L5`). O tipo e o where-builder moram em `platform/models/AccountingScope`
- * (ADR-PAIS-NA-BORDA §5, fatia F2, item 7); as reexportações são ponte até a troca dos importadores.
+ * (ADR-PAIS-NA-BORDA §5, fatia F2, item 7) e se importam pelas portas de lá.
  */
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { Capability } from '../../platform/public/tenantAccess.types';
