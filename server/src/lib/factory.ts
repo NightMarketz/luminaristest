@@ -95,6 +95,7 @@ import { AccountantAssignmentRepository } from '../features/accounting/repositor
 import { AccountingPolicyVersionRepository } from '../features/accounting/repositories/AccountingPolicyVersionRepository';
 import { InventoryRepository } from '../features/accounting/repositories/InventoryRepository';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
+import { StockAdjustmentRepository } from '../features/accounting/repositories/StockAdjustmentRepository';
 import { BankSettlementRepository } from '../features/accounting/repositories/BankSettlementRepository';
 import { FiscalProfileRepository } from '../features/accounting/repositories/FiscalProfileRepository';
 import { ServiceFiscalProfileRepository } from '../features/accounting/repositories/ServiceFiscalProfileRepository';
@@ -261,6 +262,9 @@ import { IbsCbsPacoteRepository } from '../features/accounting/repositories/IbsC
 import { AccountingDeliveryService } from '../features/accounting/services/AccountingDeliveryService';
 import { AccountingReviewService } from '../features/accounting/services/AccountingReviewService';
 import { InventoryService } from '../features/accounting/services/InventoryService';
+import { StockAdjustmentService } from '../features/accounting/services/StockAdjustmentService';
+import { OpeningOverlapService } from '../features/accounting/services/OpeningOverlapService';
+import { StockOriginReader } from '../features/accounting/services/StockOriginReader';
 import { NfeImportService } from '../features/accounting/services/NfeImportService';
 import { NfeSaleReconciliationService } from '../features/accounting/services/NfeSaleReconciliationService';
 import { NfePreviewService } from '../features/accounting/services/NfePreviewService';
@@ -505,6 +509,7 @@ import type { IDimensionRepository } from '../features/accounting/repositories/I
 import type { ICounterpartyRepository } from '../features/accounting/repositories/ICounterpartyRepository';
 import type { IInventoryRepository } from '../features/accounting/repositories/IInventoryRepository';
 import type { IReconcilePendingRepository } from '../features/accounting/repositories/IReconcilePendingRepository';
+import type { IStockAdjustmentRepository } from '../features/accounting/repositories/IStockAdjustmentRepository';
 import type { IBankSettlementRepository } from '../features/accounting/repositories/IBankSettlementRepository';
 import type { IFiscalProfileRepository } from '../features/accounting/repositories/IFiscalProfileRepository';
 import type { IServiceFiscalProfileRepository } from '../features/accounting/repositories/IServiceFiscalProfileRepository';
@@ -1061,6 +1066,7 @@ export class ApplicationFactory {
     counterparty: ICounterpartyRepository;
     inventory: IInventoryRepository;
     reconcilePending: IReconcilePendingRepository;
+    stockAdjustment: IStockAdjustmentRepository;
     bankSettlement: IBankSettlementRepository;
     fiscalProfile: IFiscalProfileRepository;
     serviceFiscalProfile: IServiceFiscalProfileRepository;
@@ -1189,6 +1195,8 @@ export class ApplicationFactory {
     tieOutDiagnostic: TieOutDiagnosticService;
     counterparty: CounterpartyService;
     inventory: InventoryService;
+    stockAdjustment: StockAdjustmentService;
+    openingOverlap: OpeningOverlapService;
     nfeImport: NfeImportService;
     nfeSaleReconciliation: NfeSaleReconciliationService;
     reconcilePending: ReconcilePendingService;
@@ -1367,6 +1375,7 @@ export class ApplicationFactory {
       counterparty: new CounterpartyRepository(),
       inventory: new InventoryRepository(),
       reconcilePending: new ReconcilePendingRepository(),
+      stockAdjustment: new StockAdjustmentRepository(),
       bankSettlement: new BankSettlementRepository(),
       fiscalProfile: new FiscalProfileRepository(),
       serviceFiscalProfile: new ServiceFiscalProfileRepository(),
@@ -1742,13 +1751,44 @@ export class ApplicationFactory {
     const stockRowPort: StockRowPort = this.repositories.dynamicTable;
     const stockRowWriterPort: StockRowWriterPort = dynamicTableService;
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
+    const physicalStockSync = new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects);
+    // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
+    // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
+    // NOT through this Service — see that file's comment on why (system actor, no Policy check).
+    const reconcilePendingService = new ReconcilePendingService(
+      this.repositories.reconcilePending,
+      this.policies.accounting,
+      auditService,
+    );
+    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
+    const openingOverlapService = new OpeningOverlapService(
+      this.repositories.stockAdjustment,
+      this.repositories.journalEntry,
+      this.repositories.reconcilePending,
+      pendingRecorder,
+      postingService,
+    );
+    const stockAdjustmentService = new StockAdjustmentService(
+      this.repositories.stockAdjustment,
+      this.repositories.inventory,
+      this.repositories.reconcilePending,
+      reconcilePendingService,
+      this.repositories.posting,
+      this.repositories.journalEntry,
+      inventoryService,
+      new StockOriginReader(this.repositories.dynamicTable),
+      physicalStockSync,
+      postingService,
+      openingOverlapService,
+      auditService,
+      this.policies.accounting,
+    );
     const depreciationRateService = new DepreciationRateService(
       this.repositories.depreciationRate,
       legalParameterService,
       auditService,
       this.policies.accounting,
     );
-    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
     const payableService = new PayableService(
       this.repositories.payable,
       this.repositories.account,
@@ -1762,7 +1802,7 @@ export class ApplicationFactory {
       // LAC-E F-E2: existence gate for inventoryProductRef against the DT `products` catalog.
       new DynamicTableProductRefLookup(productRefPort),
       // F-D2=(b): espelho físico da compra (movimento DT via escrita isSystem, best-effort).
-      new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects),
+      physicalStockSync,
       // BE-INCR-FIXED-ASSETS PR-5 (F-FA12 → a): modo 4 (fixedAssetItems) resolve class.costAccountId
       // via este repo — mesma instância do resto do módulo C8.
       this.repositories.fixedAssetClass,
@@ -2469,6 +2509,7 @@ export class ApplicationFactory {
         postingService,
         postingService,
         this.repositories.accountingPeriod, // ITG 2000 item 36: período fechado e reaberto na prévia
+        openingOverlapService, // ESTOQUE-COM-VALOR EV-16: o estoque do balanço que uma carga já tinha lançado
       ),
       receipt: new ReceiptService(
         this.repositories.journalEntry,
@@ -2564,6 +2605,8 @@ export class ApplicationFactory {
         this.policies.accounting,
       ),
       inventory: inventoryService,
+      stockAdjustment: stockAdjustmentService,
+      openingOverlap: openingOverlapService,
       // BE-INCR-NFE — fiscal ingestion. INTEGRATION services (Contract §2.1 / T10): they live outside
       // the DynamicTable engine, own no table, and never postEntry. Compra reuses the SAME
       // PayableService instance (all money through createPayable); venda reads the ledger and attaches
@@ -2590,14 +2633,7 @@ export class ApplicationFactory {
         this.repositories.productDestinationDefault, // ITEM-DESTINATION PR-2 (item 19): o mesmo resolver do import
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia das tabelas legais da NF-e
       ),
-      // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
-      // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
-      // NOT through this Service — see that file's comment on why (system actor, no Policy check).
-      reconcilePending: new ReconcilePendingService(
-        this.repositories.reconcilePending,
-        this.policies.accounting,
-        auditService,
-      ),
+      reconcilePending: reconcilePendingService,
       // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do
       // plano só para VALIDAR `accountId` (M310.COD_CTA ∈ J050); nunca posta no razão. ECF 3C (Fork
       // F-3C-2 a): LÊ a DRE (`incomeStatement`) para derivar o PF/BC no fechamento do trimestre — leitura,
@@ -3197,6 +3233,8 @@ export class ApplicationFactory {
   public getAccountingScopeResolver = (): IAccountingScopeResolver => this.services.accountingScopeResolver;
   public getAccountingPolicyVersionService = (): AccountingPolicyVersionService => this.services.accountingPolicyVersion;
   public getInventoryService = (): InventoryService => this.services.inventory;
+  public getStockAdjustmentService = (): StockAdjustmentService => this.services.stockAdjustment;
+  public getOpeningOverlapService = (): OpeningOverlapService => this.services.openingOverlap;
   public getNfeImportService = (): NfeImportService => this.services.nfeImport;
   public getNfeSaleReconciliationService = (): NfeSaleReconciliationService =>
     this.services.nfeSaleReconciliation;

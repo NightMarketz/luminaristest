@@ -4,7 +4,7 @@ import React from 'react';
 import { MdInventory2 } from 'react-icons/md';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
-import { InventoryTable } from './InventoryTable';
+import { InventoryTable, type ValuedCells } from './InventoryTable';
 import { StandardPagination } from '../../../shared/components/StandardPagination';
 import { EmptyState } from '../../../shared/components/EmptyState';
 import type { IDynamicTable, IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
@@ -18,6 +18,7 @@ interface StockTabProps {
     activeUnits: IDynamicTableData[];
     inventoryLookup: Record<string, Record<string, IDynamicTableData>>;
     unitFilter: string;
+    valued: ValuedCells;
     editingPriceId: string | null;
     editingPriceValue: string;
     isSavingPrice: boolean;
@@ -46,6 +47,7 @@ export function StockTab({
     activeUnits,
     inventoryLookup,
     unitFilter,
+    valued,
     editingPriceId,
     editingPriceValue,
     isSavingPrice,
@@ -96,6 +98,7 @@ export function StockTab({
                             activeUnits={activeUnits}
                             inventoryLookup={inventoryLookup}
                             unitFilter={unitFilter}
+                            valued={valued}
                             editingPriceId={editingPriceId}
                             editingPriceValue={editingPriceValue}
                             isSavingPrice={isSavingPrice}

@@ -3,6 +3,7 @@ import type { InventoryItem, StockMovement, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
+import { INVENTORY_COGS_SOURCE_TYPE } from '../models/Inventory.model';
 import type {
   CreateInventoryItemData,
   CreateStockMovementData,
@@ -221,6 +222,47 @@ export class InventoryRepository implements IInventoryRepository {
       },
     });
     return result.count;
+  }
+
+  public async findProductRefsWithLiveInbound(
+    scope: AccountingScope,
+    productRefs: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<string[]> {
+    const db = tx ?? prisma;
+    const items = await db.inventoryItem.findMany({
+      where: { ...accountingScopeWhere(scope), productRef: { in: productRefs } },
+      select: { id: true, productRef: true, qtyOnHand: true, totalValueCents: true },
+    });
+    const sums = await db.stockMovement.groupBy({
+      by: ['inventoryItemId', 'sourceType', 'kind'],
+      where: { inventoryItemId: { in: items.map((i) => i.id) }, kind: { in: ['INBOUND', 'REVERSAL'] } },
+      _sum: { qtyDelta: true },
+    });
+    const undone = new Map(sums.filter((s) => s.kind === 'REVERSAL').map((s) => [`${s.inventoryItemId}\n${s.sourceType}`, s._sum.qtyDelta ?? 0]));
+    const live = new Set(
+      sums
+        .filter((s) => s.kind === 'INBOUND' && (s._sum.qtyDelta ?? 0) + (undone.get(`${s.inventoryItemId}\n${s.sourceType}`) ?? 0) !== 0)
+        .map((s) => s.inventoryItemId),
+    );
+    return items.filter((i) => i.qtyOnHand !== 0 || i.totalValueCents !== 0n || live.has(i.id)).map((i) => i.productRef);
+  }
+
+  public async findSaleProductsWithCogs(
+    scope: AccountingScope,
+    saleIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Array<{ saleId: string; productRef: string }>> {
+    const movements = await (tx ?? prisma).stockMovement.findMany({
+      where: {
+        kind: 'COGS',
+        sourceType: INVENTORY_COGS_SOURCE_TYPE,
+        sourceId: { in: saleIds },
+        inventoryItem: { ...accountingScopeWhere(scope), deletedAt: null },
+      },
+      select: { sourceId: true, inventoryItem: { select: { productRef: true } } },
+    });
+    return movements.map((m) => ({ saleId: m.sourceId, productRef: m.inventoryItem.productRef }));
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
