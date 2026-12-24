@@ -5,6 +5,6 @@ module.exports = {
     locales: ['en', 'pt'],
   },
   defaultNS: 'common',
-  ns: ['common', 'database', 'analytics', 'chatMessages', 'finance_view', 'inventory_view', 'products_view', 'accounting', 'crm'],
+  ns: ['common', 'database', 'analytics', 'chatMessages', 'finance_view', 'inventory_view', 'products_view', 'accounting', 'crm', 'cadastro_import'],
   reloadOnPrerender: process.env.NODE_ENV === 'development',
 };

@@ -30,6 +30,7 @@ import CategoryHeader from '../shared/components/CategoryHeader';
 import CategoryTabs from '../shared/components/CategoryTabs';
 import { useFilterPersistence } from '../shared/hooks/useFilterPersistence';
 import ViewModeToggle from '../shared/ViewModeToggle';
+import { ImportButton } from '../../components/import/ImportButton';
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -132,6 +133,8 @@ export default function InternalPeopleView({ tables, isWidgetMode = false }: Peo
 
     // --- Active Schema for FAB ---
     const activeSchema = schemaByTableId[activeTabId];
+    // A planilha de pessoas é só de clientes.
+    const isCustomersTab = peopleTables.find(table => table.id === activeTabId)?.internalName === 'customers';
 
 
     // --- Empty State ---
@@ -173,6 +176,7 @@ export default function InternalPeopleView({ tables, isWidgetMode = false }: Peo
                         ]}
                     />
                 </div>
+                {isCustomersTab && <ImportButton kind="IMPORT_CUSTOMERS" onDataChanged={refetch} />}
                 {activeTabId && activeSchema && (
                     <button
                         onClick={() => setIsWizardOpen(true)}

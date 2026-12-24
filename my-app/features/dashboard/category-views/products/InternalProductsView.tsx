@@ -32,6 +32,7 @@ import { useProductsData, useProductsLogic, useProductFormRules } from './hooks'
 import type { DynamicRecord, ProductData } from './hooks/useProductsData';
 import CategoryHeader from '../shared/components/CategoryHeader';
 import { useFilterPersistence } from '../shared/hooks/useFilterPersistence';
+import { ImportButton } from '../../components/import/ImportButton';
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -160,6 +161,7 @@ export default function InternalProductsView({ tables, isWidgetMode = false }: P
           activeCount: activeFiltersCount
         }}
       >
+        {productTableId && <ImportButton kind="IMPORT_PRODUCTS" onDataChanged={refetchCatalog} />}
         {productTableId && isTableSchema(productSchema?.schema) && (
           <FloatingActionButton
             tableId={productTableId}
