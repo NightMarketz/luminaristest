@@ -2760,6 +2760,7 @@ export class ApplicationFactory {
         throttle: authThrottleService,
         mail: emailDeliveryService,
         audit: auditService,
+        releases: passwordReleaseService,
         renderEmail,
       }),
       crmReport: new CrmReportService(

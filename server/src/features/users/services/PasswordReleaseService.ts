@@ -14,7 +14,7 @@ import type { RecoveryState } from '../dtos/SecondFactorDto';
 import { accountSecurityScope, type AccountAuditPort } from './PasswordResetService';
 
 /** Quem fechou o pedido pela conta: vai a `closedBy`, `closeReason` e à trilha. */
-type AccountVia = 'SESSION';
+type AccountVia = 'SESSION' | 'LOGIN' | 'RESET';
 
 export interface PasswordReleaseDeps {
   releases: IPasswordReleaseRepository;
@@ -54,6 +54,26 @@ export class PasswordReleaseService {
         throw new ConflictError('Não há pedido de liberação aberto.', 'PASSWORD_RELEASE_NOT_FOUND');
       }
     });
+  }
+
+  /** Sessão emitida por senha (item 42): quem sabe a senha e entrou desfaz o pedido, na transação de quem emite. */
+  public async closeByLogin(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<void> {
+    await this.cancel(tx, userId, 'LOGIN', now);
+  }
+
+  /**
+   * Senha trocada por link (item 42), na transação do `confirm`. Link da equipe é o pedido sendo usado; qualquer outro
+   * o cancela. A marca não entra na conta: a senha acabou de mudar.
+   */
+  public async closeByReset(tx: Prisma.TransactionClient, userId: string, origin: string, now: Date): Promise<void> {
+    if (origin !== 'TEAM') {
+      await this.cancel(tx, userId, 'RESET', now);
+      return;
+    }
+    const open = await this.deps.releases.findOpen(userId, tx);
+    if (open && (await this.deps.releases.markUsed(open.id, now, tx))) {
+      await this.record(tx, userId, 'password.release_used', { userId, requestId: open.id });
+    }
   }
 
   /**

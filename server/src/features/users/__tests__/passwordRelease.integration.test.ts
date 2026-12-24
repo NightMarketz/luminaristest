@@ -10,6 +10,7 @@ import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/
 import prisma from '@/lib/prisma';
 import { accountMark } from '@/lib/authDigest';
 import { getFactory } from '@/lib/factory';
+import * as totp from '@/lib/totp';
 import { canonicalizeAuditPayload } from '@/features/accounting/domain/audit/auditCanonical';
 import { RecoveryStateSchema } from '@/features/users/dtos/SecondFactorDto';
 import { Role } from '../models/User.model';
@@ -297,5 +298,169 @@ describe('41: cancelar por quem está na conta', () => {
 
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await events('password.release_cancelled')).toHaveLength(1);
+  });
+});
+
+const post = (cookie: string, url: string, body: object) => request(app).post(url).set(as(cookie)).send(body);
+const codeFor = (secret: string, offset = 0) => totp.totpCode(secret, Math.floor(Date.now() / 30000) + offset);
+
+/** Liga o segundo fator pelas rotas e devolve o que o passo 2 do login pede. */
+async function enableFactor(user: { id: string; username: string }) {
+  const cookie = await enter(user);
+  const setup = await post(cookie, '/api/auth/second-factor/setup', { currentPassword: PASSWORD, phone: '11988887777' });
+  const { secret, recoveryPhrase, confirmPositions } = setup.body.data;
+  const words = confirmPositions.map((position: number) => ({ position, word: recoveryPhrase[position - 1] }));
+  expect((await post(cookie, '/api/auth/second-factor/confirm', { code: codeFor(secret), words })).status).toBe(200);
+  await prisma.userSecondFactor.updateMany({ where: { userId: user.id }, data: { lastCounter: null } });
+  return { code: () => codeFor(secret), phrase: (recoveryPhrase as string[]).join(' ') };
+}
+
+async function released(user: { id: string; password: string; email: string }) {
+  const row = await openRelease(user);
+  return prisma.passwordReleaseRequest.update({ where: { id: row.id }, data: { status: 'RELEASED' } });
+}
+
+describe('42: o fecho automático', () => {
+  beforeAll(() => {
+    process.env.AUTH_TOTP_KEYS = `1:${Buffer.alloc(32, 7).toString('base64')}`;
+    process.env.AUTH_TOTP_KEY_ACTIVE = '1';
+  });
+  afterAll(() => {
+    delete process.env.AUTH_TOTP_KEYS;
+    delete process.env.AUTH_TOTP_KEY_ACTIVE;
+  });
+  afterEach(async () => {
+    await dropFailTrail();
+    jest.restoreAllMocks();
+  });
+
+  it('29: entrar com a senha cancela, com um evento, e o link da equipe morre', async () => {
+    const ana = await account();
+    const row = await released(ana);
+    await teamLink(ana, 'link-da-equipe');
+
+    expect((await login(ana.username)).status).toBe(200);
+
+    expect(await rowOf(row.id)).toMatchObject(closed(row.id, 'LOGIN'));
+    expect(await events('password.release_cancelled')).toEqual([{ userId: ana.id, requestId: row.id, via: 'LOGIN' }]);
+    expect((await confirm('link-da-equipe')).status).toBe(400);
+  });
+
+  it('senha errada não cancela; pedido vencido fica para o comando fechar', async () => {
+    const ana = await account();
+    const bia = await account();
+    const row = await openRelease(ana);
+    const old = await openRelease(bia, 24 + 168 + 1);
+
+    expect((await login(ana.username, 'errada')).status).toBe(401);
+    expect((await login(bia.username)).status).toBe(200);
+
+    expect(await rowOf(row.id)).toEqual(row);
+    expect(await rowOf(old.id)).toEqual(old);
+  });
+
+  it.each(['code', 'recoveryPhrase'] as const)(
+    'com o segundo fator, só o passo 2 (%s) cancela o pedido e mata o link',
+    async (factor) => {
+      const ana = await account();
+      const second = await enableFactor(ana);
+      const row = await released(await prisma.user.findUniqueOrThrow({ where: { id: ana.id } }));
+      await teamLink(ana, 'link-da-equipe');
+      const openLinks = () => prisma.passwordResetToken.count({ where: { supersededAt: null, usedAt: null } });
+
+      const step1 = await login(ana.username);
+      expect(step1.body.data).toEqual({ secondFactorRequired: true });
+      expect(await rowOf(row.id)).toEqual(row);
+      expect(await openLinks()).toBe(1);
+
+      const step2 = await request(app)
+        .post('/api/auth/login/second-factor')
+        .set('Cookie', ([] as string[]).concat(step1.headers['set-cookie']).map((c) => c.split(';')[0]))
+        .set('Origin', ORIGEM())
+        .send({ [factor]: factor === 'code' ? second.code() : second.phrase });
+      expect(step2.status).toBe(200);
+
+      expect(await rowOf(row.id)).toMatchObject(closed(row.id, 'LOGIN'));
+      expect(await openLinks()).toBe(0);
+      expect(await events('password.release_cancelled')).toHaveLength(1);
+    },
+  );
+
+  it('cadastro e a sessão reemitida pelo perfil não cancelam', async () => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await openRelease(ana);
+
+    const profile = await request(app)
+      .put(`/api/users/${ana.id}`)
+      .set(as(cookie))
+      .send({ currentPassword: PASSWORD, password: 'DoPerfil1' });
+    expect([profile.status, Boolean(sessionCookie(profile))]).toEqual([200, true]);
+    const signup = { username: 'nova-conta', email: 'nova@test.co', password: PASSWORD };
+    expect((await request(app).post('/api/auth/register').send(signup)).status).toBe(201);
+
+    expect(await rowOf(row.id)).toEqual(row);
+  });
+
+  it('confirm com link do e-mail cancela via RESET', async () => {
+    const ana = await account();
+    const row = await openRelease(ana);
+    await new PasswordResetTokenRepository().create({
+      userId: ana.id,
+      secret: 'do-email',
+      origin: 'EMAIL',
+      accountMark: accountMark(ana.password, ana.email),
+      expiresAt: new Date(Date.now() + HOUR),
+    });
+
+    expect((await confirm('do-email')).status).toBe(200);
+
+    expect(await rowOf(row.id)).toMatchObject(closed(row.id, 'RESET'));
+    expect(await events('password.release_cancelled')).toEqual([{ userId: ana.id, requestId: row.id, via: 'RESET' }]);
+  });
+
+  it('confirm com link da equipe fecha como USED', async () => {
+    const ana = await account();
+    const row = await released(ana);
+    await teamLink(ana, 'link-da-equipe');
+
+    expect((await confirm('link-da-equipe')).status).toBe(200);
+
+    expect(await rowOf(row.id)).toMatchObject({ status: 'USED', slot: `closed:${row.id}`, closedBy: 'RESET' });
+    expect(await events('password.release_used')).toEqual([{ userId: ana.id, requestId: row.id }]);
+    expect(await events('password.release_cancelled')).toEqual([]);
+  });
+
+  it('confirm que falha deixa o pedido aberto e a senha como estava', async () => {
+    const ana = await account();
+    const row = await released(ana);
+    await teamLink(ana, 'link-da-equipe');
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    await failTrail();
+
+    expect((await confirm('link-da-equipe')).status).toBeGreaterThanOrEqual(500);
+
+    expect(await rowOf(row.id)).toEqual(row);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: ana.id } })).password).toBe(ana.password);
+  });
+
+  it.each(['TEAM', 'EMAIL'] as const)('cancelar contra confirm (%s) ao mesmo tempo: um vencedor e um evento', async (origin) => {
+    const ana = await account();
+    const cookie = await enter(ana);
+    const row = await released(ana);
+    await new PasswordResetTokenRepository().create({
+      userId: ana.id,
+      secret: 'corrida',
+      origin,
+      accountMark: accountMark(ana.password, ana.email),
+      expiresAt: new Date(Date.now() + HOUR),
+    });
+
+    const both = await Promise.all([cancel(cookie), confirm('corrida')]);
+
+    expect(both.filter((r) => r.status === 200)).toHaveLength(1);
+    const closings = [...(await events('password.release_cancelled')), ...(await events('password.release_used'))];
+    expect(closings).toHaveLength(1);
+    expect((await rowOf(row.id)).slot).toBe(`closed:${row.id}`);
   });
 });

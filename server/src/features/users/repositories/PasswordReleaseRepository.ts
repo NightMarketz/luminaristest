@@ -21,4 +21,13 @@ export class PasswordReleaseRepository implements IPasswordReleaseRepository {
     });
     return count === 1;
   }
+
+  /** Sem olhar o vencimento: o link, que vale 1 h, já provou que o pedido estava de pé quando foi emitido. */
+  public async markUsed(id: string, now: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.passwordReleaseRequest.updateMany({
+      where: { id, status: 'RELEASED' },
+      data: { status: 'USED', slot: `closed:${id}`, closedAt: now, closedBy: 'RESET', closeReason: 'RESET' },
+    });
+    return count === 1;
+  }
 }
