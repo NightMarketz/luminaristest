@@ -25,6 +25,7 @@ import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { RelationCell } from '../../shared/components/RelationCell';
 import { InactiveBadge } from '../../shared/components/InactiveBadge';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { unitOfMeasureOf } from '../../../shared/utils/unitOfMeasure';
 import { isLowStockRow } from '../lowStock';
 import type { ExpiryStatus } from '../expiry';
 import { ExpiryBadge } from './ExpiryBadge';
@@ -373,7 +374,7 @@ export function InventoryTable({
                                                     <td key={col.id} className="px-2 py-3 text-right">
                                                         {!isExpanded && (
                                                             <span className={`text-sm font-black tracking-tighter ${totalAvailable <= 0 || isLowSomewhere ? 'text-red-500' : 'text-emerald-500'}`}>
-                                                                {totalAvailable} <span className="text-[9px] text-gray-400 ml-0.5">{t('common:unit_shorthand', 'UN')}</span>
+                                                                {totalAvailable} <span className="text-[9px] text-gray-400 ml-0.5">{unitOfMeasureOf(prod)}</span>
                                                             </span>
                                                         )}
                                                     </td>
@@ -455,7 +456,7 @@ export function InventoryTable({
                                                                         <>
                                                                             {isCritical && <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />}
                                                                             <span className={`text-[13px] font-black tracking-tighter ${isCritical ? 'text-red-500' : 'text-emerald-500'}`}>
-                                                                                {available} <span className="text-[9px] text-gray-400 ml-0.5">{t('common:unit_shorthand', 'UN')}</span>
+                                                                                {available} <span className="text-[9px] text-gray-400 ml-0.5">{unitOfMeasureOf(prod)}</span>
                                                                             </span>
                                                                         </>
                                                                     )}

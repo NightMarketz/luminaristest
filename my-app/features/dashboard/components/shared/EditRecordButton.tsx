@@ -5,7 +5,9 @@ import { useTranslation } from 'next-i18next';
 import type { ITableSchema, IDynamicTableData } from '../shared/dynamic-tables.client';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { Modal } from '@/components/ui/Modal';
+import { useConfirmModal } from '@/components/ui/feedback/useConfirmModal';
 import DynamicForm from '../forms/DynamicForm';
+import type { RecordFormRules } from '../forms/recordFormRules';
 
 /**
  * Shape of API error responses surfaced by DynamicTableService.
@@ -19,6 +21,8 @@ interface ApiErrorShape {
   details?: Record<string, string>;
 }
 
+const ignoreClose = () => undefined;
+
 interface EditRecordButtonProps {
   tableId: string;
   tableSchema: ITableSchema;
@@ -27,14 +31,17 @@ interface EditRecordButtonProps {
   className?: string;
   tableName?: string;
   tableInternalName?: string;
+  rules?: RecordFormRules;
 }
 
-function EditRecordButton({ tableId, tableSchema, record, onSuccess, className = '', tableName, tableInternalName }: EditRecordButtonProps) {
+function EditRecordButton({ tableId, tableSchema, record, onSuccess, className = '', tableName, tableInternalName, rules }: EditRecordButtonProps) {
   const { t } = useTranslation(['common', 'database']);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { confirmNode, confirm } = useConfirmModal();
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const getInitialData = useCallback((): Record<string, unknown> => {
     const initialData: Record<string, unknown> = typeof record.data === 'object' && record.data !== null && !Array.isArray(record.data)
@@ -66,13 +73,21 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
     setIsModalOpen(true);
   }, []);
 
-  const handleUpdateRecord = useCallback(async (formData: Record<string, unknown>) => {
+  const saveRecord = useCallback(async (formData: Record<string, unknown>) => {
+    setFormError(null);
+    setFieldErrors({});
     try {
-      await DynamicTableService.updateRecord(tableId, record.id, { data: formData });
+      // Com regras, o erro aparece no formulário; `silent` evita o aviso repetido.
+      await DynamicTableService.updateRecord(tableId, record.id, { data: formData }, { silent: !!rules });
       onSuccess();
       handleCloseModal();
       return true;
     } catch (err: unknown) {
+      const explained = await rules?.explainRefusal?.(err, formData, record.id);
+      if (explained) {
+        setFieldErrors(explained);
+        return false;
+      }
       const errorData = (err ?? {}) as ApiErrorShape;
       if (errorData.details) {
         setFieldErrors(errorData.details);
@@ -92,7 +107,15 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
       setFormError(msg);
       return false;
     }
-  }, [tableId, record.id, onSuccess, t]);
+  }, [tableId, record.id, onSuccess, rules, handleCloseModal, t]);
+
+  const handleUpdateRecord = useCallback(async (formData: Record<string, unknown>) => {
+    const question = rules?.confirmUpdate?.(formData, record);
+    if (!question) return saveRecord(formData);
+    setIsConfirming(true);
+    await confirm({ ...question, variant: 'warning', onConfirm: async () => { await saveRecord(formData); } });
+    setIsConfirming(false);
+  }, [rules, record, saveRecord, confirm]);
 
   const handleDirtyChange = useCallback(() => setIsDirty(true), []);
 
@@ -112,13 +135,14 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
       {isModalOpen && (
         <Modal
           isOpen={isModalOpen}
-          onClose={handleCloseModal}
+          // Com a pergunta aberta, Esc e clique fora são dela, não deste diálogo.
+          onClose={isConfirming ? ignoreClose : handleCloseModal}
           title={t('edit_record_title', {
             defaultValue: `Edit ${String(t(`database:tables.${tableInternalName}`, tableName || 'Record') || tableName || 'Record')}`,
             table: t(`database:tables.${tableInternalName}`, tableName || 'Record') || tableName || 'Record'
           })}
           maxWidth="max-w-2xl"
-          isDirty={isDirty}
+          isDirty={isDirty && !isConfirming}
           themeColor={(() => {
             // Heuristic theme by table name — matches both PT ("produto") and EN ("product") variants.
             const n = String(tableName || '').toLowerCase();
@@ -139,10 +163,12 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
               initialData={getInitialData()}
               formError={formError}
               fieldErrors={fieldErrors}
+              rules={rules}
             />
           </div>
         </Modal>
       )}
+      {isModalOpen && confirmNode}
     </>
   );
 }

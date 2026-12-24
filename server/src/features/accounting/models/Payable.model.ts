@@ -131,6 +131,8 @@ export const TITULO_MUDOU_DURANTE_O_CANCELAMENTO_CODE = 'TITULO_MUDOU_DURANTE_O_
 /** `sourceType` das pendências do cancelamento do AP (bandeja de reconcile). */
 export const PAYABLE_CANCEL_PENDING_SOURCE_TYPE = 'payable.cancel';
 export const PAYMENT_CANCEL_PENDING_SOURCE_TYPE = 'payment.cancel';
+/** CANCELLING PR-2 (§4.4) — o título em trânsito (`PAYING` no AP, `RECEIVING` no AR); `sourceId` = id do título. */
+export const SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE = 'subledger.settlement';
 
 /**
  * Dual fato gerador — two distinct ledger events keyed on DISTINCT source ids (D3):

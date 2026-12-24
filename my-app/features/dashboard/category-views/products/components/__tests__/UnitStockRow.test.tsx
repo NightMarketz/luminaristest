@@ -25,7 +25,7 @@ function row(stockData?: ReturnType<typeof stock>, extra: Partial<React.Componen
   cleanup();
   render(
     <table><tbody>
-      <UnitStockRow unit={unit} stockData={stockData} inventoryTableId="t-pu" inventorySchema={schema}
+      <UnitStockRow unit={unit} stockData={stockData} unitOfMeasure="CX" inventoryTableId="t-pu" inventorySchema={schema}
         onEditSuccess={() => {}} orderedCols={['unit', 'price', 'quantity', 'actions']} {...extra} />
     </tbody></table>,
   );

@@ -5,6 +5,7 @@ import { filterByQuery } from '../../../shared/utils/formatters';
 import { SortOption, sortRecords } from '../../shared/SortSelect';
 import { getSearchableFields } from '../../shared/utils/sortUtils';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { groupVariants } from '../utils/variantGroups';
 import type { DynamicRecord, ProductData } from './useProductsData';
 
 /** Situação do produto na lista. */
@@ -30,7 +31,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
     const itemsPerPage = 25;
 
     // --- Filter & Sort Logic ---
-    const filteredProducts = useMemo(() => {
+    const { rows: filteredProducts, groups: variantGroups } = useMemo(() => {
         const searchableFields = getSearchableFields(productSchema?.schema);
         let result = filterByQuery(products, query, searchableFields);
 
@@ -50,7 +51,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
         // Apply sorting
         result = sortRecords(result, sortConfig, productRelationLookups);
 
-        return result;
+        return groupVariants(result, products);
     }, [products, query, categoryFilter, brandFilter, usageTypeFilter, statusFilter, sortConfig, productRelationLookups, productSchema]);
 
     // --- Pagination Logic ---
@@ -93,6 +94,7 @@ export function useProductsLogic({ products, productRelationLookups, productSche
 
         // Computed
         filteredProducts,
+        variantGroups,
         paginatedProducts,
         totalPages,
         itemsPerPage,

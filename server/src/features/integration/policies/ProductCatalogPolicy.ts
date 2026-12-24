@@ -9,4 +9,8 @@ export class ProductCatalogPolicy implements IProductCatalogPolicy {
   canLookup(user: UserContext): boolean {
     return !!user.userId;
   }
+
+  canCreateVariants(user: UserContext): boolean {
+    return !!user.userId;
+  }
 }

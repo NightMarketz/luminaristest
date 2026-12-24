@@ -7,7 +7,8 @@ import { z } from 'zod';
  *  - `ncm` 8 dígitos (I05) · `cest` 7 dígitos (I05c) · `origem` 0–8 (N11) · `cfopPadrao` 4 dígitos (I08)
  *  - `csosn` (CRT 1): só os dos grupos transcritos — ICMSSN102 (102, 103, 300, 400) e ICMSSN500 (500)
  *  - `cstIcms` (CRT 3): só o do grupo transcrito — ICMS00 (00)
- *  - `uCom` 1–6 (I09) · `cEan` GTIN-8/12/13/14 ou "SEM GTIN" (I03) · `xProd` 1–120 (I04)
+ *  - `uCom` 1–6 (I09) · `cEan` GTIN-8/12/13/14 ou "SEM GTIN" (I03) · `xProd` 1–120 (I04); os três aceitam nulo, que quer
+ *    dizer "vale o cadastro do produto" (CP-18)
  *  - `cstPis`/`cstCofins`: os CST dos grupos Q02/S02 (01, 02), Q04/S04 (04–09) e Q05/S05 (49–99) — o 03 (por
  *    quantidade, Q03/S03) exige alíquota por unidade, que a montagem não carrega
  *  - `ibsCbsCst` 3 dígitos (UB13) · `ibsCbsClassTrib` 6 dígitos (UB14), NT 2025.002 v1.52
@@ -33,8 +34,8 @@ export const UpsertProductFiscalProfileSchema = z
     cfopPadrao: z.string().regex(/^\d{4}$/, 'cfopPadrao: 4 dígitos (I08)'),
     csosn: z.enum(PRODUCT_CSOSN).nullable().optional(),
     cstIcms: z.enum(PRODUCT_CST_ICMS).nullable().optional(),
-    uCom: z.string().min(1).max(6),
-    cEan: z.string().regex(/^(\d{8}|\d{12}|\d{13}|\d{14}|SEM GTIN)$/, 'cEan: GTIN-8/12/13/14 ou "SEM GTIN" (I03)'),
+    uCom: z.string().min(1).max(6).nullable().optional(),
+    cEan: z.string().regex(/^(\d{8}|\d{12}|\d{13}|\d{14}|SEM GTIN)$/, 'cEan: GTIN-8/12/13/14 ou "SEM GTIN" (I03)').nullable().optional(),
     cstPis: z.enum(PRODUCT_CST_PIS_COFINS),
     cstCofins: z.enum(PRODUCT_CST_PIS_COFINS),
     ibsCbsCst: z.string().regex(/^\d{3}$/).nullable().optional(),
