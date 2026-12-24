@@ -1,0 +1,172 @@
+import { parseTypedTable } from '../../../../../lib/spreadsheet';
+import { customerModule } from '../../../../dynamicTables/domain/presets/modules/people/CustomerModule';
+import { productModule, productUnitModule } from '../../../../dynamicTables/domain/presets/modules/product/ProductModule';
+import { serviceModule } from '../../../../dynamicTables/domain/presets/modules/service/ServiceModule';
+import { ValidatedRowSchema, type CadastroImportKind, type CadastroImportMode } from '../contracts';
+import { buildExistingIndex, buildUnitIndex, type ExistingRecord, type ExternalCodeEntry } from '../existingIndex';
+import { validateRows } from '../validateRows';
+
+const FIELDS = {
+  IMPORT_CUSTOMERS: customerModule.schema.fields,
+  IMPORT_PRODUCTS: productModule.schema.fields,
+  IMPORT_SERVICES: serviceModule.schema.fields,
+};
+const units = buildUnitIndex([{ id: 'u1', data: { name: 'Matriz' } }, { id: 'u2', data: { name: 'Filial' } }]);
+
+interface Options {
+  records?: ExistingRecord[];
+  codes?: ExternalCodeEntry[];
+  mode?: CadastroImportMode;
+  emailRequired?: boolean;
+}
+
+/** `lines` em CSV com `;`; a primeira é o cabeçalho. */
+async function run(kind: CadastroImportKind, lines: string[], opts: Options = {}) {
+  const fields = FIELDS[kind].map((f) => (f.name === 'email' ? { ...f, required: opts.emailRequired ?? false } : f));
+  const result = validateRows({
+    kind,
+    mode: opts.mode ?? 'CREATE_AND_UPDATE',
+    table: await parseTypedTable(Buffer.from(lines.join('\n'), 'utf8'), 'csv'),
+    fields,
+    unitFields: productUnitModule.schema.fields,
+    existing: buildExistingIndex(opts.records ?? [], opts.codes ?? []),
+    units,
+    sessionUnitId: 'u1',
+  });
+  for (const row of result.rows) ValidatedRowSchema.parse(row);
+  return result;
+}
+const codes = (row: { errors: Array<{ field: string; code: string }> }) => row.errors.map((e) => `${e.field}:${e.code}`);
+
+const data = { name: 'Maria', taxId: '123.456.789-09', email: 'maria@x.com', phone: '(11) 98765-4321' };
+const maria: ExistingRecord = { id: 'c1', data };
+const joao: ExistingRecord = { id: 'c2', data: { name: 'João', email: 'joao@x.com' } };
+
+describe('validar e prever a ação (IP-9, IP-10)', () => {
+  it('cria com os valores no formato da tela e a unidade da sessão', async () => {
+    const { rows } = await run('IMPORT_CUSTOMERS', [
+      'codigo;nome;cpf_cnpj;email;telefone;cep;uf;unidade',
+      'A1;Ana;12345678909;ANA@x.com;11987654321;01001000;sp;',
+      'A2;Bia;;;;;;Filial',
+    ]);
+    expect(rows[0]).toMatchObject({ rowNumber: 2, status: 'VALID', action: 'CREATE', externalCode: 'A1', unitId: 'u1' });
+    expect(rows[0].data).toEqual({
+      name: 'Ana', taxId: '123.456.789-09', email: 'ana@x.com', phone: '(11) 98765-4321', zipCode: '01001-000',
+      state: 'SP', mainUnitId: 'u1',
+    });
+    expect(rows[1].data).toEqual({ name: 'Bia', mainUnitId: 'u2' });
+  });
+
+  it('critérios 3 e 9: CPF só em dígitos acha o mesmo cliente; vazio e mesmo valor não entram na gravação', async () => {
+    const lines = ['nome;cpf_cnpj;telefone;email', 'Maria S.;12345678909;;MARIA@x.com'];
+    const { rows } = await run('IMPORT_CUSTOMERS', lines, { records: [maria] });
+    expect(rows[0]).toMatchObject({ action: 'UPDATE', targetId: 'c1', data: { name: 'Maria S.' } });
+    expect(Object.keys(rows[0].data)).toEqual(['name']);
+  });
+
+  it('critério 12: CNPJ alfanumérico casa só o mesmo; o outro com os mesmos dígitos cria; DV errado é INVALID', async () => {
+    const records = [{ id: 'c1', data: { name: 'Empresa', taxId: '12.ABC.345/01DE-35' } }];
+    const lines = ['Empresa;12abc34501de35', 'Outra;12.AAA.345/01FA-35', 'Errada;12.ABC.345/01DE-36'];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;cpf_cnpj', ...lines], { records });
+    expect(rows.map((r) => [r.action, r.targetId])).toEqual([['UPDATE', 'c1'], ['CREATE', null], [null, null]]);
+    expect(rows[0].data).not.toHaveProperty('taxId');
+    expect(rows[1].data.taxId).toBe('12.AAA.345/01FA-35');
+    expect(codes(rows[2])).toEqual(['cpf_cnpj:INVALID_VALUE']);
+  });
+
+  it('erro de fórmula não vira nome nem código', async () => {
+    const { rows } = await run('IMPORT_PRODUCTS', ['codigo;nome;sku', '#N/A;#REF!;S1']);
+    expect(codes(rows[0])).toEqual(['codigo:FORMULA_ERROR', 'nome:FORMULA_ERROR']);
+  });
+
+  it('CREATE_ONLY: o existente vira SKIP', async () => {
+    const lines = ['nome;email', 'Maria;maria@x.com', 'Nova;n@x.com'];
+    const { rows } = await run('IMPORT_CUSTOMERS', lines, { records: [maria], mode: 'CREATE_ONLY' });
+    expect(rows.map((r) => r.action)).toEqual(['SKIP', 'CREATE']);
+  });
+
+  it('chaves que apontam para cadastros diferentes: INVALID', async () => {
+    const lines = ['nome;cpf_cnpj;email', 'X;12345678909;joao@x.com'];
+    const { rows } = await run('IMPORT_CUSTOMERS', lines, { records: [maria, joao] });
+    expect(rows[0]).toMatchObject({ status: 'INVALID', action: null, targetId: null });
+    expect(codes(rows[0])).toEqual(['email:KEY_CONFLICT']);
+  });
+
+  it('o mesmo valor em dois cadastros vivos não é escolhido no palpite', async () => {
+    const records = [maria, { id: 'c9', data: { name: 'Outra', taxId: '12345678909' } }];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;cpf_cnpj', 'X;12345678909'], { records });
+    expect(codes(rows[0])).toEqual(['cpf_cnpj:AMBIGUOUS_KEY']);
+  });
+
+  it('código externo vale o mais novo e só se o registro está vivo', async () => {
+    const entries = ['apagado', 'c2', 'c1'].map((targetId) => ({ externalCode: 'A', targetId }));
+    const { rows } = await run('IMPORT_CUSTOMERS', ['codigo;nome', 'A;João', 'B;Novo'], { records: [maria, joao], codes: entries });
+    expect(rows.map((r) => [r.action, r.targetId])).toEqual([['UPDATE', 'c2'], ['CREATE', null]]);
+  });
+
+  it('repetição no arquivo por QUALQUER chave; linha inválida não ocupa a chave', async () => {
+    const { rows } = await run('IMPORT_CUSTOMERS', [
+      'codigo;nome;cpf_cnpj;email',
+      'A;Um;;um@x.com',
+      'B;Dois;;um@x.com',
+      'C;Ruim;123;tres@x.com',
+      'C;Três;;tres@x.com',
+      'A;Quatro;;quatro@x.com',
+    ]);
+    expect(rows.map((r) => r.status)).toEqual(['VALID', 'INVALID', 'INVALID', 'VALID', 'INVALID']);
+    const message = 'A coluna "email" repete o valor da linha 2.';
+    expect(rows[1].errors[0]).toEqual({ field: 'email', code: 'DUPLICATE_IN_FILE', message });
+    expect(codes(rows[4])).toEqual(['codigo:DUPLICATE_IN_FILE']);
+  });
+
+  it('nome nunca é chave: só avisa quando a linha não tem chave nenhuma', async () => {
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;email', 'maria;', 'Maria;outra@x.com'], { records: [maria] });
+    const seen = rows.map((r) => [r.action, r.warnings.map((w) => w.code)]);
+    expect(seen).toEqual([['CREATE', ['NAME_ALREADY_EXISTS']], ['CREATE', []]]);
+  });
+
+  it('critério 11: tabela instalada que ainda exige e-mail recusa o novo sem e-mail, mas não o existente', async () => {
+    const lines = ['nome;cpf_cnpj', 'Sem;', 'Maria;123.456.789-09'];
+    const { rows } = await run('IMPORT_CUSTOMERS', lines, { records: [maria], emailRequired: true });
+    const message = 'O cadastro de clientes desta conta exige e-mail.';
+    expect(rows[0].errors).toEqual([{ field: 'email', code: 'REQUIRED', message }]);
+    expect(rows[1]).toMatchObject({ status: 'VALID', action: 'UPDATE' });
+  });
+
+  it('critério 6: sku repetido e preço "abc"; o preço vai para a unidade', async () => {
+    const lines = ['A;S1;1.234,56;', 'B;S2;10;Filial', 'C;S1;5;', 'D;S4;abc;', 'E;;;Nenhuma', 'F;S6;-1;'];
+    const { rows } = await run('IMPORT_PRODUCTS', ['nome;sku;preco_venda;unidade', ...lines]);
+    expect(rows.map((r) => r.status)).toEqual(['VALID', 'VALID', 'INVALID', 'INVALID', 'INVALID', 'INVALID']);
+    expect(rows[0]).toMatchObject({ unitId: 'u1', unitData: { salePrice: 1234.56 }, data: { sku: 'S1', usageType: 'Sale' } });
+    expect(rows[1].unitId).toBe('u2');
+    expect(codes(rows[2])).toEqual(['sku:DUPLICATE_IN_FILE']);
+    expect(codes(rows[3])).toEqual(['preco_venda:INVALID_VALUE']);
+    expect(rows[4].errors[0].message).toBe('A coluna "unidade" não serve: unidade não encontrada ("Nenhuma").');
+    expect(rows[5].errors[0].message).toBe('A coluna "preco_venda" não pode ser menor que 0.');
+  });
+
+  it('atualização de produto sem a coluna uso não volta o uso para venda', async () => {
+    const records = [{ id: 'p1', data: { name: 'A', sku: 'S1', usageType: 'Internal Use' } }];
+    const { rows } = await run('IMPORT_PRODUCTS', ['nome;sku', 'A;S1'], { records });
+    expect(rows[0]).toMatchObject({ action: 'UPDATE', data: { name: 'A', sku: 'S1' } });
+    expect(rows[0].data).not.toHaveProperty('usageType');
+  });
+
+  it('critério 10: serviço sem categoria ou duração é INVALID; ativo vazio é sim só ao criar', async () => {
+    const lines = ['A;Corte;;80;45;', 'B;Escova;Cabelo;80;;', 'C;Mão;Unha;30;30;', 'D;Pé;Unha;30;0;não', 'E;Velho;Unha;30;30;'];
+    const { rows } = await run('IMPORT_SERVICES', ['codigo;nome;categoria;preco;duracao_min;ativo', ...lines], {
+      records: [{ id: 's1', data: { name: 'Velho' } }], codes: [{ externalCode: 'E', targetId: 's1' }],
+    });
+    expect(codes(rows[0])).toEqual(['categoria:REQUIRED']);
+    expect(codes(rows[1])).toEqual(['duracao_min:REQUIRED']);
+    expect(rows[2].data).toEqual({ name: 'Mão', category: 'Unha', price: 30, duration: 30, isActive: true });
+    expect(rows[3].errors[0].message).toBe('A coluna "duracao_min" não pode ser menor que 1.');
+    expect(rows[4].data).not.toHaveProperty('isActive');
+  });
+
+  it('coluna desconhecida avisa; arquivo só com cabeçalho é 400', async () => {
+    const { warnings } = await run('IMPORT_CUSTOMERS', ['nome;apelido', 'Ana;aninha']);
+    expect(warnings).toEqual([{ code: 'UNKNOWN_COLUMN', message: 'A coluna "apelido" não é reconhecida e foi ignorada.' }]);
+    await expect(run('IMPORT_CUSTOMERS', ['nome;email'])).rejects.toThrow('nenhuma linha além do cabeçalho');
+  });
+});
