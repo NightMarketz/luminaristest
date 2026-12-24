@@ -94,6 +94,11 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // the mapper's `entry.posted`; only inbound receipts and stock reversals are audited here.
   'inventory.received': ['inventoryItemId', 'productRef', 'qty', 'valueCents', 'sourceType', 'sourceId'],
   'inventory.reversed': ['saleId', 'reversalEventId', 'valueCents'],
+  // ESTOQUE-COM-VALOR (EV-15) — stock adjustment document. Kind, dates, line count and cents as strings; never a product name,
+  // the note or the typed reason. `reversed`/`aborted` are the person's decision (the steps after it may be finished by the job).
+  'inventory.adjustment_applied':  ['kind', 'occurredOn', 'lineCount', 'valueCents', 'coveredCents', 'postCents', 'entryId'],
+  'inventory.adjustment_reversed': ['kind', 'reversalDate', 'lineCount', 'valueCents', 'reasonPresent'],
+  'inventory.adjustment_aborted':  ['kind', 'reversalDate', 'lineCount', 'valueCents'],
   // INCR-COUNTERPARTY (A1) — supplier/customer catalog. Id + type + ref only; the counterparty
   // `name` is third-party PII and is dropped exactly like `supplierName`/`customerName` in the
   // AP/AR events (the row keeps the name; the immutable audit trail does not).
