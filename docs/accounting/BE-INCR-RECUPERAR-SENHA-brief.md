@@ -296,7 +296,8 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 38. **Abrir** — `npm run password:reset -- abrir --email <conta> --operador <quem> --conferente <quem> --documento
     <RG|CNH|PASSAPORTE|RNE|OUTRO> --video --cnpj-confere --avisei-telefone`. Só com `--email`: mostra e-mail e
     telefones e sai 0. Passos: fecha pedido vencido da conta; envia o aviso (`PASSWORD_RELEASE_NOTICE`, chave
-    `pwd-release:<id do pedido>:aberto`); com `SENT`, ou com `--avisei-email`, grava o pedido `PENDING`
+    `pwd-release:<id do pedido>:aberto`; tentativa nova depois de envio que falhou, ficou sem resposta ou tem mais de
+    24 h: sufixo `:2`, `:3`); com `SENT`, ou com `--avisei-email`, grava o pedido `PENDING`
     (`availableAt = agora + 24 h`, `expiresAt = availableAt + 168 h`) e `password.release_requested`, numa transação.
     Saídas: 1 conta inexistente; 2 falta flag; 3 aviso não saiu e falta `--avisei-email`; 5 funcionário; 0 com pedido
     já aberto, sem escrever. Havendo número trocado nos últimos 30 dias, exige
@@ -638,7 +639,7 @@ B e PR-6 trazem migration).
 | PR-5b | `dev/telefone-recuperacao-todo-dono` | conferir `authController.ts`, `signup.tsx`, `withAuth.tsx`, `common.json` | PR-5 | 15 arquivos, ~530 linhas | todo dono informa o telefone no cadastro ou no próximo login | `git revert`; os números gravados ficam e ninguém mais é perguntado |
 | PR-6 | `dev/recuperar-senha-pedido-liberacao` | conferir `schema.prisma`, `authController.ts`, `routes/auth.ts`, `auditCanonical.ts`, `factory.ts` | PR-3 e PR-5 | 13 arquivos, ~620 linhas | nada muda para quem usa: ainda não há como abrir pedido | `git revert`; migration aditiva: a tabela fica vazia |
 | PR-7 | `dev/recuperar-senha-aviso-liberacao` | conferir o layout logado, `common.json` | PR-6 | 6 arquivos, ~220 linhas | nada muda até o PR-7b | `git revert`; o cancelamento segue pela rota e pelo login |
-| PR-7b | `dev/recuperar-senha-comando-equipe` | conferir `server/package.json` | PR-7; roteiro humano de vídeo e documento (o mesmo do segundo fator) | 5 arquivos, ~480 linhas | a equipe ganha o comando `password:reset`; quem está logado vê o pedido e pode cancelar | `git revert`; pedidos abertos ficam sem efeito |
+| PR-7b | `dev/recuperar-senha-comando-equipe` | conferir `server/package.json` | PR-7; roteiro humano de vídeo e documento (o mesmo do segundo fator) | 10 arquivos, ~1.080 linhas (450 de teste) | a equipe ganha o comando `password:reset`; quem está logado vê o pedido e pode cancelar | `git revert`; pedidos abertos ficam sem efeito |
 
 **Conta dos arquivos** (refeita em 22/12, com os nomes; `openapi.json` e snapshots gerados não contam):
 
@@ -659,7 +660,9 @@ B e PR-6 trazem migration).
   `auth.endpoints`, `fixAuthContaLote4` e `fixAuthPrazoSessao` (`.integration.test.ts`).
 - **PR-6 (13):** `schema.prisma`, migration, interface, repositório, `PasswordReleaseService`, `PasswordResetService`,
   `authController`, `recoveryController`, `routes/auth.ts`, `auth.paths.ts`, `factory.ts`, `auditCanonical.ts`, 1 teste.
-- **PR-7b (5):** `PasswordReleaseService`, `PasswordResetService`, `resetPasswordCli`, `package.json`, 1 teste.
+- **PR-7b (10):** `PasswordReleaseService`, `PasswordResetService`, `IPasswordReleaseRepository`,
+  `PasswordReleaseRepository`, `EmailDeliveryService` (consulta por chave), `factory.ts`, `resetPasswordCli`,
+  `package.json`, 1 teste e este BRIEF.
 
 ## Forks
 
@@ -769,7 +772,8 @@ Nenhum fork neste BRIEF. O F-RS-1 (a), respondido pelo dono em 22/12/2026
   `server/src/features/accounting/domain/audit/auditCanonical.ts`.
 - **PR-7:** `my-app/features/users/security/**`, `my-app/lib/services/recovery.service.ts`,
   `my-app/public/locales/*/common.json`, `my-app/__tests__/users/avisoLiberacaoSenha.test.tsx`.
-- **PR-7b:** `server/src/features/users/**`, `server/src/jobs/resetPasswordCli.ts`,
+- **PR-7b:** `server/src/features/users/**`, `server/src/features/email/services/EmailDeliveryService.ts`,
+  `server/src/lib/factory.ts`, `server/src/jobs/resetPasswordCli.ts`,
   `server/src/jobs/__tests__/resetPasswordCli.integration.test.ts`, `server/package.json`.
 - **Registros (PAR-001):** `server/prisma/schema.prisma`, `server/src/lib/factory.ts`,
   `server/src/features/accounting/domain/audit/auditCanonical.ts`, `server/src/jobs/PurgeDeletedRecords.ts`,
