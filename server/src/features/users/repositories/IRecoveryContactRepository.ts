@@ -17,6 +17,8 @@ export interface IRecoveryContactRepository {
   addHistory(userId: string, phone: string, replacedAt: Date, tx: Prisma.TransactionClient): Promise<void>;
   /** Números trocados a partir de `since`, sem repetição. */
   findReplacedSince(userId: string, since: Date, tx?: Prisma.TransactionClient): Promise<string[]>;
+  /** Quantas trocas (linhas de histórico, repetidas inclusive) desde `since`. */
+  countReplacedSince(userId: string, since: Date, tx: Prisma.TransactionClient): Promise<number>;
   /** Apaga (de verdade) as linhas trocadas antes de `cutoff`; devolve quantas. */
   deleteReplacedBefore(cutoff: Date): Promise<number>;
 }

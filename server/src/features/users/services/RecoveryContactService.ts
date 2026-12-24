@@ -8,7 +8,9 @@ import logger from '../../../lib/logger';
 import type { RecoveryState } from '../dtos/SecondFactorDto';
 import {
   ACCOUNT_SECURITY_UNIT_ID,
+  MAX_PHONE_CHANGES_PER_DAY,
   MAX_PREVIOUS_PHONES,
+  PHONE_CHANGE_DAY_MS,
   PREVIOUS_PHONE_WINDOW_MS,
   RECOVERY_PHONE_CHANGED,
   RECOVERY_PHONE_SET,
@@ -107,6 +109,11 @@ export class RecoveryContactService {
       if (contact.phone === digits) throw new ConflictError('O telefone é o mesmo', 'PHONE_UNCHANGED');
 
       const now = new Date();
+      // Depois do `touch`: duas trocas ao mesmo tempo não contam o mesmo estado.
+      const since = new Date(now.getTime() - PHONE_CHANGE_DAY_MS);
+      if ((await this.repo.countReplacedSince(userId, since, t)) >= MAX_PHONE_CHANGES_PER_DAY) {
+        throw new AppError('Limite de trocas de telefone em 24 h atingido', 429, 'PHONE_CHANGE_LIMIT_DAY');
+      }
       // Voltar a um número da lista é sempre aceito: ele sai dela e o atual entra no lugar.
       const previous = await this.listPrevious(userId, contact.phone, now, t);
       if (!previous.includes(digits) && previous.length >= MAX_PREVIOUS_PHONES) {

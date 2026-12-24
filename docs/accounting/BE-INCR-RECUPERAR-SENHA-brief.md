@@ -248,7 +248,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 35. **Aviso por e-mail** (`RECOVERY_PHONE_NOTICE`) no primeiro registro e na troca, enfileirado na mesma transação.
     A troca é a rota `POST /api/auth/recovery-phone` do BRIEF do segundo fator (item 11a); se ela ainda não existir,
     nasce aqui só com a senha atual, e o PR-3 de lá acrescenta o código. As rotas novas entram em
-    `routes/docs/auth.paths.ts` (H19).
+    `routes/docs/auth.paths.ts` (H19). No máximo 3 trocas por conta em 24 horas móveis, contadas no histórico (voltar a
+    um número antigo conta; o primeiro registro não): a 4ª é 429 `PHONE_CHANGE_LIMIT_DAY` (decidido pela sessão, por
+    delegação do dono, 22/12/2026).
 
 ### PR-5b — telefone no cadastro e na tela
 
@@ -406,6 +408,11 @@ números não foram reaproveitados: a lista pula do 46 para o fim.
     `…/confirm`, **então** recebe 200 e 400, nunca 401; **quando** faz `GET` nas mesmas rotas ou `POST` em
     `…/password-reset/release/cancel`, **então** 401 — *Verificação:* `passwordReset.acceptance.test.ts` (as duas
     públicas) e `passwordRelease.integration.test.ts` (o cancelamento).
+
+38. **Dado** uma conta com 3 trocas de telefone nas últimas 24 horas, **quando** pede a 4ª, ainda que de volta a um
+    número antigo, **então** 429 `PHONE_CHANGE_LIMIT_DAY` e nada é gravado nem enfileirado; passada a janela, a troca
+    é aceita; duas simultâneas quando só cabe uma: uma passa (decidido pela sessão, por delegação do dono, 22/12/2026)
+    — *Verificação:* `recoveryPhone.integration.test.ts`.
 
 Os critérios 33 e 37 saíram com a fatia do funcionário, para `docs/accounting/BE-INCR-RECUPERAR-SENHA-FUNCIONARIO-brief.md`.
 A numeração não foi refeita.

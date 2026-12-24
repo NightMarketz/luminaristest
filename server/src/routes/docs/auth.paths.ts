@@ -298,7 +298,7 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { description: MEMBER_ROUTE_NOT_ENABLED }
  *         '409': { description: Estado não permite a operação }
- *         '429': { description: 6ª senha errada em 1 h }
+ *         '429': { description: '6ª senha errada em 1 h, ou PHONE_CHANGE_LIMIT_DAY (4ª troca da conta em 24 h)' }
  *         '503': { description: second_factor_key_missing }
  *
  *   /api/auth/recovery-phone/first:

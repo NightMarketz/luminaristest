@@ -271,3 +271,45 @@ describe('aviso e gravação na mesma transação (item 35)', () => {
     }
   });
 });
+
+describe('limite de trocas por conta: 3 em 24 h móveis', () => {
+  const history = (userId: string) => prisma.userRecoveryPhoneHistory.findMany({ where: { userId } });
+  /** Faz as trocas já gravadas parecerem de `ms` atrás. */
+  const age = (userId: string, ms: number) =>
+    prisma.userRecoveryPhoneHistory.updateMany({ where: { userId }, data: { replacedAt: new Date(Date.now() - ms) } });
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('a 4ª troca é 429 sem gravar nada, mesmo voltando a um número antigo; passada a janela, aceita', async () => {
+    const ana = await account();
+    await first(ana.cookie); // o primeiro registro não conta como troca
+    for (const phone of [OTHER, PHONE, OTHER]) expect((await change(ana.cookie, phone)).status).toBe(200);
+    const before = {
+      history: await history(ana.id),
+      trail: await trail(ana.id),
+      notices: await notices(ana.id),
+    };
+
+    const fourth = await change(ana.cookie, PHONE);
+    expect([fourth.status, fourth.body.code]).toEqual([429, 'PHONE_CHANGE_LIMIT_DAY']);
+    expect(await stored(ana.id)).toBe(OTHER);
+    expect(await history(ana.id)).toEqual(before.history);
+    expect(await trail(ana.id)).toEqual(before.trail);
+    expect(await notices(ana.id)).toEqual(before.notices);
+
+    await age(ana.id, DAY - 60_000);
+    expect((await change(ana.cookie, PHONE)).status).toBe(429);
+    await age(ana.id, DAY + 1000);
+    expect((await change(ana.cookie, PHONE)).status).toBe(200);
+  });
+
+  it('duas trocas ao mesmo tempo quando só cabe uma: uma passa, a outra é 429', async () => {
+    const ana = await account();
+    await first(ana.cookie);
+    for (const phone of [OTHER, PHONE]) expect((await change(ana.cookie, phone)).status).toBe(200);
+
+    const results = await Promise.all([change(ana.cookie, OTHER), change(ana.cookie, '31966665555')]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 429]);
+    expect(await history(ana.id)).toHaveLength(3);
+    expect(await notices(ana.id)).toHaveLength(4);
+  });
+});

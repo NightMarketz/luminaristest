@@ -47,6 +47,10 @@ export class RecoveryContactRepository implements IRecoveryContactRepository {
     return rows.map((r) => r.phone);
   }
 
+  public countReplacedSince(userId: string, since: Date, tx: Prisma.TransactionClient): Promise<number> {
+    return tx.userRecoveryPhoneHistory.count({ where: { userId, replacedAt: { gt: since } } });
+  }
+
   public async deleteReplacedBefore(cutoff: Date): Promise<number> {
     const result = await prisma.userRecoveryPhoneHistory.deleteMany({ where: { replacedAt: { lt: cutoff } } });
     return result.count;
