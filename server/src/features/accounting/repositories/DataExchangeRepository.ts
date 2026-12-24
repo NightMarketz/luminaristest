@@ -13,6 +13,7 @@ import type {
   CadastroImportKind,
   CadastroJobTransition,
   CadastroRowCount,
+  CadastroRowStatus,
 } from '../models/DataExchange.model';
 import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
 
@@ -376,10 +377,16 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     return count === 1 ? next : null;
   }
 
-  public async skipPendingCadastroRows(scope: AccountingScope, jobId: string, tx: Prisma.TransactionClient): Promise<void> {
+  public async updateCadastroRows(
+    scope: AccountingScope,
+    jobId: string,
+    from: readonly CadastroRowStatus[],
+    data: UpdateRowInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
     await tx.accountingDataExchangeRow.updateMany({
-      where: { ...accountingScopeWhere(scope), jobId, job: SO_CADASTRO, status: 'VALID' },
-      data: { status: 'SKIPPED' },
+      where: { ...accountingScopeWhere(scope), jobId, job: SO_CADASTRO, status: { in: [...from] } },
+      data,
     });
   }
 

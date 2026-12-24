@@ -48,6 +48,9 @@ export interface IStockAdjustmentRepository {
 
   findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
 
+  /** The documents of these keys, without the lines. A key nobody used stays out. */
+  findManyByClientKeys(scope: AccountingScope, clientKeys: string[]): Promise<StockAdjustment[]>;
+
   /** One page, the newest first, without the lines: only how many each document has. */
   findManyByUnit(scope: AccountingScope, page: { skip: number; limit: number }): Promise<{ items: StockAdjustmentWithLineCount[]; total: number }>;
 

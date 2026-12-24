@@ -117,6 +117,8 @@ export type AbortStockAdjustmentInput = z.infer<typeof AbortStockAdjustmentSchem
 export type RetryStockAdjustmentInput = z.infer<typeof RetryStockAdjustmentSchema>;
 export type ListStockAdjustmentsQueryInput = z.infer<typeof ListStockAdjustmentsQuerySchema>;
 export type StockAdjustmentResponse = z.infer<typeof StockAdjustmentResponseSchema>;
+/** The document without its lines. */
+export type StockAdjustmentHeader = Omit<StockAdjustmentResponse, 'lines'>;
 export type StockAdjustmentListItem = z.infer<typeof StockAdjustmentListItemSchema>;
 export type StockAdjustmentListView = z.infer<typeof StockAdjustmentListViewSchema>;
 export type UnvaluedItem = z.infer<typeof UnvaluedItemSchema>;

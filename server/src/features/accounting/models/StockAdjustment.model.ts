@@ -63,6 +63,14 @@ export type OpeningRefusalReason = keyof typeof OPENING_REFUSAL_REASONS;
 export const OPENING_REFUSAL_ALREADY_VALUED =
   'já tem estoque com valor: estorne a carga ou cancele a compra que o trouxe, faça a carga certa e lance a compra de novo';
 
+/** What stops one product of an opening load, told one product at a time (the spreadsheet preview of EV-25). */
+export interface OpeningProductRefusal {
+  productRef: string;
+  code: 'PRODUCT_UNIT_MISSING' | 'NOT_A_SALE_PRODUCT' | OpeningRefusalReason;
+  /** Completes "O produto ...". */
+  text: string;
+}
+
 /**
  * Why a line stops the reversal (EV-10) or the withdrawal (EV-11), worst first: the first one found names the refusal. The text
  * says the way out, because the adjustment stays as it was.
