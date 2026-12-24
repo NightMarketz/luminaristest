@@ -193,4 +193,17 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     const message = 'A coluna "cpf_cnpj" aponta para o mesmo cadastro da linha 2.';
     expect(rows[1].errors).toEqual([{ field: 'cpf_cnpj', code: 'DUPLICATE_IN_FILE', message }]);
   });
+
+  it('zeros que o Excel comeu: 8 a 10 vira CPF, 12 ou 13 vira CNPJ, com aviso; 7 é erro', async () => {
+    const lines = ['A;12345601', 'B;123456797', 'C;1234567890', 'D;122233000167', 'E;1234567', 'F;12345678909'];
+    const { rows } = await run('IMPORT_CUSTOMERS', ['nome;cpf_cnpj', ...lines]);
+    expect(rows.map((r) => r.data.taxId)).toEqual([
+      '000.123.456-01', '001.234.567-97', '012.345.678-90', '00.122.233/0001-67', undefined, '123.456.789-09',
+    ]);
+    expect(rows.map((r) => r.warnings.map((w) => w.message))).toEqual([
+      ...Array(3).fill(['Completamos com zeros à esquerda: confira o CPF']),
+      ['Completamos com zeros à esquerda: confira o CNPJ'], [], [],
+    ]);
+    expect(codes(rows[4])).toEqual(['cpf_cnpj:INVALID_VALUE']);
+  });
 });

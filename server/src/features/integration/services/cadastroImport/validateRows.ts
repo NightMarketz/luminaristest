@@ -22,15 +22,24 @@ export interface ValidateRowsInput {
 }
 
 /** Valor aceito, ou a frase que completa `A coluna "x" ...`. */
-type Parsed = { value: unknown } | { problem: string };
+type Parsed = { value: unknown; warning?: RowWarning } | { problem: string };
 
 const ok = (value: unknown, problem: string): Parsed => (value === null ? { problem } : { value });
 
 function parseCell(column: CadastroColumn, cell: TypedCell): Parsed {
   switch (column.type) {
     case 'email': return ok(parseEmail(cell.text), 'não tem um e-mail válido.');
-    case 'taxId': return ok(parseTaxId(cell), 'não tem um CPF ou CNPJ válido (confira o dígito verificador).');
-    case 'phone': return { value: formatPhone(cell.text) ?? cell.text };
+    case 'taxId': {
+      const id = parseTaxId(cell);
+      if (!id) return { problem: 'não tem um CPF ou CNPJ válido (confira o dígito verificador).' };
+      const message = `Completamos com zeros à esquerda: confira o ${id.padded}`;
+      return { value: id.value, warning: id.padded ? { code: 'TAX_ID_PADDED', message } : undefined };
+    }
+    case 'phone': {
+      const formatted = formatPhone(cell.text);
+      const message = 'O telefone não tem DDD e número reconhecíveis: será gravado como está na planilha.';
+      return formatted ? { value: formatted } : { value: cell.text, warning: { code: 'PHONE_FORMAT', message } };
+    }
     case 'cep': return ok(parseCep(cell), 'precisa de um CEP com 8 dígitos.');
     case 'uf': return ok(parseUf(cell.text), 'precisa da sigla de um estado, como SP.');
     case 'money': return ok(parseMoney(cell), 'não tem um valor em reais, como 1.234,56.');
@@ -177,10 +186,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
         fail(column.name, 'INVALID_VALUE', `A coluna "${column.name}" ${problem}`);
         continue;
       }
-      if (column.type === 'phone' && !formatPhone(cell.text)) {
-        const message = 'O telefone não tem DDD e número reconhecíveis: será gravado como está na planilha.';
-        rowWarnings.push({ code: 'PHONE_FORMAT', message });
-      }
+      if (parsed.warning) rowWarnings.push(parsed.warning);
       (column.perUnit ? unitData : data)[field.name] = parsed.value;
     }
 

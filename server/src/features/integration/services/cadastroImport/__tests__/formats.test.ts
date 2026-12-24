@@ -6,8 +6,8 @@ const num = (n: number): TypedCell => ({ text: String(n), kind: 'number', number
 
 describe('formatos de cadastro (IP-11)', () => {
   it('CNPJ alfanumérico: mesmos dígitos com letras diferentes nunca comparam iguais (critério 12)', () => {
-    expect(parseTaxId(str('12abc34501de35'))).toBe('12.ABC.345/01DE-35');
-    expect(parseTaxId(str('12.AAA.345/01FA-35'))).toBe('12.AAA.345/01FA-35');
+    expect(parseTaxId(str('12abc34501de35'))?.value).toBe('12.ABC.345/01DE-35');
+    expect(parseTaxId(str('12.AAA.345/01FA-35'))?.value).toBe('12.AAA.345/01FA-35');
     expect(taxIdKey('12.ABC.345/01DE-35')).not.toBe(taxIdKey('12.AAA.345/01FA-35'));
     expect(taxIdKey(' 12.abc.345/01de-35 ')).toBe('12ABC34501DE35');
   });
@@ -19,12 +19,14 @@ describe('formatos de cadastro (IP-11)', () => {
     expect(parseTaxId(str('abc'))).toBeNull();
   });
 
-  it('completa o zero que o Excel comeu, só em valor de 10 ou 13 dígitos (critério 3)', () => {
-    expect(parseTaxId(num(1234567890))).toBe('012.345.678-90');
+  it('completa os zeros que o Excel comeu, só em valor de 8 a 10 ou 12 a 13 dígitos (critério 3)', () => {
+    expect(parseTaxId(num(1234567890))?.value).toBe('012.345.678-90');
     expect(parseTaxId(num(1222333000181))).toBeNull(); // DV não confere com o zero: não vira outro documento
-    expect(parseTaxId(str('123456789'))).toBeNull();
-    expect(parseTaxId(str('11.222.333/0001-81'))).toBe('11.222.333/0001-81');
-    expect(parseTaxId(str('12345678909'))).toBe('123.456.789-09');
+    expect(parseTaxId(str('1234567'))).toBeNull();
+    expect(parseTaxId(str('12345678909'))?.padded).toBeNull();
+    expect(parseTaxId(str('1234567890'))?.padded).toBe('CPF');
+    expect(parseTaxId(str('11.222.333/0001-81'))?.value).toBe('11.222.333/0001-81');
+    expect(parseTaxId(str('12345678909'))?.value).toBe('123.456.789-09');
   });
 
   it('telefone no formato da tela', () => {

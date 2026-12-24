@@ -14,14 +14,22 @@ export const taxIdKey = stripCnpjMask;
 /** Forma de comparação de telefone (não tem letra; a tela faz o mesmo). */
 export const phoneKey = (value: string): string => value.replace(/\D/g, '');
 
-export function parseTaxId(cell: TypedCell): string | null {
+export function parseTaxId(cell: TypedCell): { value: string; padded: 'CPF' | 'CNPJ' | null } | null {
   if (cell.kind === 'date') return null;
   let bare = taxIdKey(cell.text);
-  // O Excel come o zero à esquerda de célula numérica. Só em valor só de dígitos: texto com letra não perde zero.
-  if (/^(\d{10}|\d{13})$/.test(bare)) bare = `0${bare}`;
+  // O Excel come os zeros à esquerda de célula numérica. Só em valor só de dígitos (texto com letra não perde zero),
+  // e quem decide se o completado é um documento é o dígito verificador.
+  const padTo = /^\d{8,10}$/.test(bare) ? 11 : /^\d{12,13}$/.test(bare) ? 14 : 0;
+  if (padTo) bare = bare.padStart(padTo, '0');
   const found = classifyTaxId(bare);
-  if (found?.cpf) return found.cpf.replace(/^(.{3})(.{3})(.{3})(.{2})$/, '$1.$2.$3-$4');
-  if (found?.cnpj) return found.cnpj.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+  if (found?.cpf) {
+    const value = found.cpf.replace(/^(.{3})(.{3})(.{3})(.{2})$/, '$1.$2.$3-$4');
+    return { value, padded: padTo ? 'CPF' : null };
+  }
+  if (found?.cnpj) {
+    const value = found.cnpj.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+    return { value, padded: padTo ? 'CNPJ' : null };
+  }
   return null;
 }
 
