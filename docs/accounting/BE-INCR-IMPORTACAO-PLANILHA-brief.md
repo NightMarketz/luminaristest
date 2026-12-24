@@ -6,7 +6,9 @@
 > Sessão `sessao-planejamento`, 22/12/2026; corrigido nas rodadas 1 e 2 da revisão (§16). Na rodada 2 o PR foi
 > dividido: este BRIEF ficou só com a planilha de clientes, produtos e serviços. Servidor e tela no mesmo BRIEF
 > (regra da rodada [[D-2026-12-22-LIDER-DE-MERCADO]]). Nó: [BE-INCR-IMPORTACAO-PLANILHA](../plano/nos/BE-INCR-IMPORTACAO-PLANILHA.md).
-> Não traz código nem `executa`. Nenhum fork se auto-ratifica.
+> Não traz código. Nenhum fork se auto-ratifica.
+> **`executa`** do dono, chat, 24/12/2026: "Autorizo", em resposta a "Autoriza o código da importação por planilha, com PR e sem merge?"
+> (vale para este BRIEF; não cobre merge, deploy nem apagar dado).
 
 ## Resumo para o dono
 
@@ -22,7 +24,8 @@
 
 - **Item a planejar:** lacuna `L-20261222-114014-1bf5` (função, G3).
 - **Autorização:** dono, chat, 22/12/2026, 2º questionário (#1736), onda 1: "Importação por planilha". E, do 1º:
-  "Plano agora, código depois (Recomendado)". **Cobre exatamente o item?** Sim, para o BRIEF. Código pede `executa`.
+  "Plano agora, código depois (Recomendado)". **Cobre exatamente o item?** Sim, para o BRIEF. Código pede `executa`, que veio em 24/12/2026:
+  "Autorizo", em resposta a "Autoriza o código da importação por planilha, com PR e sem merge?" (chat). Não cobre merge, deploy nem apagar dado.
 - **Insumos lidos:**
   - `server/src/features/accounting/services/DataExchangeImportService.ts:74-195` (envio, validação, job, linhas).
   - `server/src/features/accounting/services/DataExchangeExportService.ts:505-516`.
@@ -273,8 +276,11 @@ obrigatório: a linha falha na gravação com a mensagem da tabela (critério 18
   campo da tabela: fica em `externalCode` na linha do job, com o `targetId`. A importação seguinte procura ali.
 - `cpf_cnpj`, nesta ordem (IP-11):
   1. Tira a máscara: remove `.`, `/`, `-` e espaço e põe em maiúsculas. **Não** apaga letra.
-  2. Se sobrou **só dígito** e são 10 ou 13 (o Excel come o zero à esquerda de célula numérica), completa com um zero.
-     Valor com letra nunca é completado: célula com letra é texto, e o Excel não tira zero de texto.
+  2. Se sobrou **só dígito** (o Excel come os zeros à esquerda de célula numérica), completa com zeros: de 8 a 10
+     dígitos vira CPF de 11; 12 ou 13 vira CNPJ de 14; o dígito verificador do passo 3 decide. A linha completada leva
+     o aviso `TAX_ID_PADDED` ("confira o CPF"). Menos de 8 é erro. Valor com letra nunca é completado: célula com
+     letra é texto, e o Excel não tira zero de texto. (Mudou em 24/12/2026: decidido pela sessão por delegação do
+     dono, 22/12/2026, "Decide os outros por mim"; antes completava só um zero.)
   3. Classifica: 11 dígitos com dígito verificador de CPF é CPF; 14 posições (12 letras ou dígitos e 2 dígitos) com
      dígito verificador de CNPJ é CNPJ. Qualquer outra coisa é erro de linha.
   4. Compara pela forma do passo 1 a 3, contra o gravado sem máscara. Grava no formato da tela.
