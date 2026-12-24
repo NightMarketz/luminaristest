@@ -13,6 +13,7 @@ import { accountMark, digest } from '../../../lib/authDigest';
 import logger from '../../../lib/logger';
 import { allowedOrigin } from '../../../config/env';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';
 import type { AuthThrottleService } from './AuthThrottleService';
@@ -85,14 +86,7 @@ export interface PasswordResetDeps {
 
 /** Cadeia da segurança da conta: a do dono dos dados (o funcionário entra na cadeia do tenant). */
 export function accountSecurityScope(ownerUserId: string, actorUserId: string): AccountingScope {
-  return {
-    ownerUserId,
-    actorUserId,
-    unitId: 'conta-seguranca',
-    ledgerCode: 'DEFAULT',
-    baseCurrencyCode: 'BRL',
-    timeZone: 'America/Sao_Paulo',
-  };
+  return { ...resolveAccountingScopeInternal({ userId: ownerUserId }, 'conta-seguranca'), actorUserId };
 }
 
 export const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
@@ -178,7 +172,7 @@ export class PasswordResetService {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      timeZone: 'America/Sao_Paulo',
+      timeZone: accountSecurityScope(ownerOf(account), account.id).timeZone,
       timeZoneName: 'short',
     });
     return {
