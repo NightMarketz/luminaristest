@@ -1032,7 +1032,7 @@ export class PostingService {
         targetType: 'source_document',
         targetId: doc.id,
         // `motivoCodigo`, não `reason`: é um código de sistema fixo (ex.: "dfe_cancelled:1"),
-        // NUNCA texto livre digitado por humano — não entra na classe que MASKABLE_FREE_TEXT_KEYS
+        // NUNCA texto livre digitado por humano — não entra na classe que o `freeText` do catálogo
         // exige mascarar (memória: nome de chave não é heurística confiável nos dois sentidos).
         payload: { sourceDocumentId: doc.id, sourceType: doc.sourceType, motivoCodigo: reason },
       });

@@ -9,9 +9,9 @@ import request from 'supertest';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/helpers';
 import prisma from '@/lib/prisma';
 import { accountMark } from '@/lib/authDigest';
-import { getFactory } from '@/lib/factory';
+import { AUDIT_EVENT_CATALOG, getFactory } from '@/lib/factory';
 import * as totp from '@/lib/totp';
-import { canonicalizeAuditPayload } from '@/features/accounting/domain/audit/auditCanonical';
+import { canonicalizeAuditPayload } from '@/features/platform/domain/audit/auditCanonical';
 import { RecoveryStateSchema } from '@/features/users/dtos/SecondFactorDto';
 import { Role } from '../models/User.model';
 import { PasswordReleaseRepository } from '../repositories/PasswordReleaseRepository';
@@ -150,7 +150,7 @@ describe('43: a trilha do pedido não leva dado pessoal', () => {
     const keys = (eventType: string) =>
       Object.keys(
         JSON.parse(
-          canonicalizeAuditPayload(eventType, {
+          canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, {
             ...secret,
             userId: 'u',
             requestId: 'r',

@@ -20,6 +20,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ConflictError, SystemResetBlockedByAccountingError } from '@/lib/errors';
 import {
@@ -31,7 +32,12 @@ import { AccountingScopeResetRepository, resetDelegate } from '@/features/accoun
 import { AccountingScopeResetPolicy } from '@/features/accounting/policies/AccountingScopeResetPolicy';
 import { AccountingScopeResetService, ACCOUNTING_SCOPE_RESET } from '@/features/accounting/services/AccountingScopeResetService';
 import { AuditService } from '@/features/accounting/services/AuditService';
-import { AuditRepository } from '@/features/accounting/repositories/AuditRepository';
+import {
+  AccountingAuditReadGuard,
+  CounterpartyNamesReader,
+  PostingAuditUnitOfWork,
+} from '@/features/accounting/adapters/AuditAdapters';
+import { AuditRepository } from '@/features/platform/repositories/AuditRepository';
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
@@ -41,7 +47,13 @@ const app = makeApp();
 type Who = { id: string; username: string };
 let n = 0;
 
-const audit = new AuditService(new AuditRepository(), new PostingRepository(), new AccountingPolicy(), new CounterpartyRepository());
+const audit = new AuditService(
+  new AuditRepository(),
+  new PostingAuditUnitOfWork(new PostingRepository()),
+  new AccountingAuditReadGuard(new AccountingPolicy()),
+  new CounterpartyNamesReader(new CounterpartyRepository()),
+  AUDIT_EVENT_CATALOG,
+);
 const service = new AccountingScopeResetService(new AccountingScopeResetRepository(), new AccountingScopeResetPolicy(), audit);
 
 async function novoUsuario(): Promise<Who> {

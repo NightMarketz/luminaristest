@@ -1,13 +1,13 @@
-import { normalizeCounterpartyName } from '../../models/Counterparty.model';
+import { normalizeName } from '../../models/normalizeName';
 
 /**
  * BE-INCR-AUDIT-FREETEXT-MASK — mascaramento de nome de terceiro em campo de TEXTO LIVRE, aplicado
  * ANTES da canonicalização (e portanto antes do hash — a chain é append-only, ADR-INCR2 Q2: o que
  * entra aqui não pode ser corrigido depois).
  *
- * Distinção que motiva este módulo (BRIEF, achado de 2026-09-09): `PAYLOAD_ALLOWLIST`
- * (`auditCanonical.ts`) decide quais CHAVES sobrevivem; ela nunca olhou o VALOR. Os produtores que
- * CONSTROEM a descrição a partir do cadastro (`PayableService.recognitionDescription`) já resolvem o
+ * Distinção que motiva este módulo (BRIEF, achado de 2026-09-09): as `keys` do catálogo de
+ * eventos (`models/AuditEventCatalog`) decidem quais CHAVES sobrevivem; elas nunca olharam o VALOR. Quais
+ * delas são texto livre, cada evento declara em `freeText`. Os produtores que CONSTROEM a descrição a partir do cadastro (`PayableService.recognitionDescription`) já resolvem o
  * seu caso com `auditDescription` — mas o campo digitado à mão pelo operador (`reason`/`description`
  * vindos do DTO) chega intacto à trilha. Este módulo cobre esse caso, para todo eventType de uma vez,
  * no choke-point (`AuditService.append`) em vez de produtor a produtor.
@@ -33,60 +33,6 @@ import { normalizeCounterpartyName } from '../../models/Counterparty.model';
  * `dimension.value_created.name`, `entry.source_recorded.externalRef`, `counterparty.created.ref`.
  * Residual nomeado, não esquecido: ampliar exige nova ratificação.
  */
-
-/**
- * Quais chaves, por eventType, passam pelo masker. Chave ausente daqui nunca é tocada — os campos
- * id-only (`payableId`, `supplierRef`, `contentHash`…) não são texto livre e não têm o que mascarar.
- *
- * INVARIANTE (provada por teste de contrato em `__tests__/auditFreeTextMask.test.ts`): toda chave
- * listada aqui TEM de existir na entrada correspondente de `PAYLOAD_ALLOWLIST` — mascarar uma chave
- * que a canonicalização descarta em seguida seria código morto, e um typo aqui passaria despercebido.
- *
- * Escopo = Fork A(b), ratificado: todo `description`/`reason` livre que sobrevive à canonicalização,
- * incluindo o post MANUAL (`entry.posted`), que hoje é o único canal sem boundary nenhum.
- */
-export const MASKABLE_FREE_TEXT_KEYS: Record<string, readonly string[]> = {
-  'fiscal.tax_obligation.marked': ['receipt'],
-  'entry.posted':       ['description'], // manual e automático; o auditDescription do AP/AR continua atuando antes
-  'entry.drafted':      ['description'],
-  'entry.draft_updated': ['description'],
-  'entry.reversed':     ['reason'],
-  'entry.rejected':     ['reason'],
-  'period.soft_closed': ['reason'],
-  'period.hard_closed': ['reason'],
-  'period.reopened':    ['reason'],
-  'payable.cancelled':            ['reason'],
-  'payable.settlement_cancelled': ['reason'],
-  'receivable.cancelled':         ['reason'],
-  'receivable.settlement_cancelled': ['reason'],
-  'reconciliation.unmatched':     ['reason'],
-  // BE-INCR-KIT-SETOR PR-4 (item 39): aqui `reason` é o CÓDIGO fechado do conflito (ConflictReason), não texto
-  // digitado — declarado mesmo assim, como o `reconciliation.unmatched`, porque a guarda casa pelo nome da chave e
-  // mascarar um código não muda nada. O `motivo` livre da decisão nunca entra no payload (fica na linha).
-  'kit.upgrade_pending_accepted': ['reason'],
-  'kit.upgrade_pending_rejected': ['reason'],
-  // BE-INCR-CONTADOR-DELIVERY: `failureReason` é texto livre do operador — mesma classe de
-  // `reason` dos demais. Sem esta linha o teste de contrato reprova (toda chave `reason`
-  // allowlistada precisa de mascaramento declarado).
-  //
-  // LIMITE MEDIDO (review de dependência, 2026-09-10) — esta entrada compra MENOS do que parece:
-  // o masker resolve nomes a partir do catálogo `Counterparty` (`AuditService` monta a lista com
-  // `counterpartyRepo.findManyByUnit`), e o PII de terceiro DESTE incremento mora em
-  // `AccountingContact.name/email`, que não está naquele catálogo. Ou seja: o nome do contador
-  // digitado à mão em `failureReason` entra EM CLARO na trilha append-only. Estender o masker ao
-  // cadastro de contadores é mudança no `AuditService` — nó vizinho, fora da spec deste incremento
-  // (regra 3 da sessão de feature), registrada como lacuna de spec no relatório. Atenuante atual:
-  // nenhum comando produz `FAILED` hoje, então este evento é inalcançável em produção.
-  'delivery.failed':              ['reason'],
-  // RETENCOES-FONTE item 25 (P2): motivo digitado de quem libera a alíquota divergente do ISS retido.
-  'dfe.iss_rate_override':        ['reason'],
-  // BE-INCR-REVIEW-LAYER (nó C11, item 12): motivo da rejeição da revisão — mesma classe.
-  'review.rejected':              ['reason'],
-  'accountant_assignment.ended':  ['reason'], // GOV-CONTADOR: motivo do encerramento é texto livre
-  'policy_version.rejected':      ['reason'], // GOV-CONTADOR política versionada: motivo da rejeição do contador
-  // BE-INCR-BANK-SETTLEMENT (nó F7): motivo da rejeição digitado pelo operador — mesma classe.
-  'bank_settlement.rejected':     ['reason'],
-};
 
 /** O que o masker precisa de cada contraparte: a identidade opaca e o nome já normalizado. */
 export interface MaskableCounterparty {
@@ -205,7 +151,7 @@ function applyHits(text: string, hits: readonly Hit[]): string {
 /**
  * Substitui, no texto livre, cada ocorrência do nome de uma contraparte conhecida por uma referência
  * OPACA ao id (`[counterparty:<id>]`, Fork E(b)) — mesmo espírito do id-only que o resto do
- * `PAYLOAD_ALLOWLIST` já usa: a trilha continua correlacionável, sem carregar o nome em claro.
+ * o catálogo de eventos já usa: a trilha continua correlacionável, sem carregar o nome em claro.
  *
  * Decisões do dono (emenda de 2026-09-10 ao BRIEF), ambas visíveis no regex abaixo:
  *
@@ -257,7 +203,7 @@ export function maskThirdPartyNames(
       return key === null || present.has(key);
     })
     .map((counterparty) => {
-      const normalized = normalizeCounterpartyName(counterparty.nameNormalized);
+      const normalized = normalizeName(counterparty.nameNormalized);
       return {
         id: counterparty.id,
         normalized,
@@ -279,7 +225,7 @@ export function maskThirdPartyNames(
     for (const match of text.matchAll(pattern)) {
       if (match.index === undefined) continue;
       // O trecho casado, normalizado, volta a ser exatamente uma das chaves conhecidas.
-      const key = normalizeCounterpartyName(match[0]);
+      const key = normalizeName(match[0]);
       const hit = chunk.find((counterparty) => counterparty.normalized === key);
       if (hit) hits.push({ start: match.index, end: match.index + match[0].length, id: hit.id });
     }

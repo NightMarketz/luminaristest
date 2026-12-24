@@ -19,10 +19,12 @@
  *  (j) bumpHead optimistic lock failure propagates
  *  (k) payload with forbidden field excluded from canonical
  *  (l) BigInt in payload converted to string
+ *  (m) evento fora do catálogo recebido lança e nada é gravado
  */
 import { AuditService } from '../AuditService';
 import { GENESIS_HASH, hashAuditCanonical, buildAuditCanonicalTuple } from '../../domain/audit/auditCanonical';
 import type { AccountingScope } from '../../models/AccountingScope';
+import type { AuditEventCatalog } from '../../models/AuditEventCatalog';
 import type { AuditEvent, AuditChainHead } from 'generated/prisma';
 
 jest.mock('../../../../lib/logger', () => ({
@@ -98,6 +100,11 @@ function makeFakePolicy(canRead = true) {
   return { canRead: jest.fn(() => canRead) } as any;
 }
 
+/** O catálogo chega pronto de quem monta o serviço (`lib/factory`); aqui, só o evento que os testes emitem. */
+const CATALOG: AuditEventCatalog = {
+  'entry.posted': { keys: ['sourceType', 'sourceId', 'description', 'sumDebitCents', 'lineCount'], freeText: ['description'] },
+};
+
 function buildService(headState: AuditChainHead | null, events: AuditEvent[], policy = makeFakePolicy()) {
   let head = headState;
 
@@ -111,7 +118,7 @@ function buildService(headState: AuditChainHead | null, events: AuditEvent[], po
     listByTarget:   jest.fn(async () => events),
   };
 
-  const postingRepo = {
+  const unitOfWork = {
     runTransaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn({})),
   };
 
@@ -119,12 +126,12 @@ function buildService(headState: AuditChainHead | null, events: AuditEvent[], po
   // no-op, então os casos deste arquivo (hash/chain/allowlist) seguem afirmando o mesmo de antes.
   // O comportamento do masker tem suíte própria (audit/__tests__/auditFreeTextMask.test.ts) e a
   // barreira ponta-a-ponta é integração (AuditFreeTextMask.integration.test.ts).
-  const counterpartyRepo = {
-    findManyByUnit: jest.fn(async () => []),
+  const personNames = {
+    listNames: jest.fn(async () => []),
   };
 
-  const svc = new AuditService(auditRepo as any, postingRepo as any, policy, counterpartyRepo as any);
-  return { svc, auditRepo, postingRepo, policy, counterpartyRepo };
+  const svc = new AuditService(auditRepo as any, unitOfWork as any, policy, personNames as any, CATALOG);
+  return { svc, auditRepo, unitOfWork, policy, personNames };
 }
 
 const baseAppendInput = {
@@ -207,6 +214,15 @@ describe('AuditService.append', () => {
     const parsed = JSON.parse(stored);
     expect(typeof parsed.sumDebitCents).toBe('string');
     expect(parsed.sumDebitCents).toBe('10000');
+  });
+
+  it('evento fora do catálogo recebido lança, e nada é gravado', async () => {
+    const { svc, auditRepo } = buildService(null, []);
+    await expect(svc.append({} as any, scope, { ...baseAppendInput, eventType: 'entry.reversed' })).rejects.toThrow(
+      '[audit] unknown eventType for canonicalization: entry.reversed',
+    );
+    expect(auditRepo.append).not.toHaveBeenCalled();
+    expect(auditRepo.bumpHead).not.toHaveBeenCalled();
   });
 
   it('createdAt is set by the app (not undefined) and is a Date', async () => {

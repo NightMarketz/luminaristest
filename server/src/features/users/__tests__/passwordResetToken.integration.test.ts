@@ -6,7 +6,7 @@ import type { Prisma } from 'generated/prisma';
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { accountMark, digest } from '@/lib/authDigest';
-import { PAYLOAD_ALLOWLIST } from '@/features/accounting/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { purgeOldDeletedRecords } from '@/jobs/PurgeDeletedRecords';
 import { PasswordResetTokenRepository } from '../repositories/PasswordResetTokenRepository';
 
@@ -174,8 +174,8 @@ describe('marca da conta', () => {
 
 describe('trilha e purga', () => {
   it('os dois eventos só deixam passar userId e origin', () => {
-    expect(PAYLOAD_ALLOWLIST['password.reset_requested']).toEqual(['userId', 'origin']);
-    expect(PAYLOAD_ALLOWLIST['password.reset_completed']).toEqual(['userId', 'origin']);
+    expect(AUDIT_EVENT_CATALOG['password.reset_requested'].keys).toEqual(['userId', 'origin']);
+    expect(AUDIT_EVENT_CATALOG['password.reset_completed'].keys).toEqual(['userId', 'origin']);
   });
 
   it('a purga apaga o link vencido há mais de 24 h e deixa o mais novo', async () => {

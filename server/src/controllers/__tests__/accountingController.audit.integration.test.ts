@@ -3,7 +3,7 @@
  * supertest + SQLite REAL, sem mock de prisma e sem mock de serviço.
  *
  * BRIEF-W1-A (item A-2): chamador de produção para `AuditService.verifyAuditChain`
- * (`server/src/features/accounting/services/AuditService.ts:113`), hoje sem nenhum caller de
+ * (`verifyAuditChain` em `server/src/features/platform/services/AuditService.ts`), hoje sem nenhum caller de
  * produção. Par vermelho→verde exigido pelo gate de saída do BRIEF:
  *   (1) cadeia íntegra criada via `POST /post` real → `ok: true`.
  *   (2) hash de um `AuditEvent` adulterado DIRETO no banco de teste → `ok: false` com

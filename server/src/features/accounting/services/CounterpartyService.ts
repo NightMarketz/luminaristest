@@ -104,7 +104,7 @@ export class CounterpartyService {
           // name is third-party PII on a hash-chained trail with no deletedAt/cascade/retroactive
           // fix (dono decision 2026-08-31, AskUserQuestion "trocar por referência") — counterpartyId
           // resolves to the row, which stays deletable/maskable. Mirrors the implicit-mint payload in
-          // counterpartyResolution.ts and matches PAYLOAD_ALLOWLIST['counterparty.created'] already.
+          // counterpartyResolution.ts and matches ACCOUNTING_AUDIT_EVENTS['counterparty.created'] already.
           payload: { counterpartyId: created.id, type: created.type, ref: created.ref, regimeTributario: created.regimeTributario ?? '' },
         });
         return created;
@@ -158,7 +158,7 @@ export class CounterpartyService {
         targetType: 'counterparty',
         targetId: id,
         // name dropped for the same reason as counterparty.created above — reference, not PII, on
-        // the immutable trail; matches PAYLOAD_ALLOWLIST['counterparty.archived'] already.
+        // the immutable trail; matches ACCOUNTING_AUDIT_EVENTS['counterparty.archived'] already.
         payload: { counterpartyId: id, type: counterparty.type },
       });
       return archived;

@@ -13,7 +13,7 @@ export const FERRAMENTA_INVALIDA = 'FERRAMENTA_INVALIDA';
 /** Item 12: formato `mcp:<serverId>:<tool>` (§2.1, comentário de `Teammate.allowedTools`). */
 export const MCP_TOOL_RE = /^mcp:([^:]+):(.+)$/;
 
-/** Item 13: eventos da trilha encadeada (`auditCanonical.ts`, allowlist no mesmo PR). */
+/** Item 13: eventos da trilha encadeada (catálogo `teammatesAuditEvents.ts`, no mesmo PR). */
 export const LLM_CREDENTIAL_CREATED = 'llm_credential.created';
 export const LLM_CREDENTIAL_DELETED = 'llm_credential.deleted';
 export const TEAMMATE_ALCADA_CHANGED = 'teammate.alcada_changed';

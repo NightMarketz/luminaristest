@@ -10,7 +10,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { PAYLOAD_ALLOWLIST } from '@/features/accounting/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 
 const app = makeApp();
 const BASE = '/api/accounting/ibs-cbs-assessments';
@@ -129,7 +129,7 @@ describe('IBS-CBS-2027 PR-2 — apuração mensal de IBS/CBS', () => {
     expect(conf).toHaveLength(4);
     expect(supd.map((e) => e.mes)).toEqual(['2', '3']);
     for (const e of [...conf, ...supd]) {
-      const allow = PAYLOAD_ALLOWLIST[conf.includes(e) ? 'tax.ibs_cbs_assessment.confirmed' : 'tax.ibs_cbs_assessment.superseded'];
+      const allow = AUDIT_EVENT_CATALOG[conf.includes(e) ? 'tax.ibs_cbs_assessment.confirmed' : 'tax.ibs_cbs_assessment.superseded'].keys;
       expect(Object.keys(e).every((k) => (allow as readonly string[]).includes(k))).toBe(true);
     }
 

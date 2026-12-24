@@ -59,7 +59,7 @@ import { AccountRepository } from '../features/accounting/repositories/AccountRe
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
 import { PostingRepository } from '../features/accounting/repositories/PostingRepository';
 import { AccountingPeriodRepository } from '../features/accounting/repositories/AccountingPeriodRepository';
-import { AuditRepository } from '../features/accounting/repositories/AuditRepository';
+import { AuditRepository } from '../features/platform/repositories/AuditRepository';
 import { AccountingScopeResetRepository } from '../features/accounting/repositories/AccountingScopeResetRepository';
 import { DocumentAttachmentRepository } from '../features/accounting/repositories/DocumentAttachmentRepository';
 import { ReconciliationRepository } from '../features/accounting/repositories/ReconciliationRepository';
@@ -215,7 +215,23 @@ import type { ICrmReportDefinitionPolicy } from '../features/crm/policies/ICrmRe
 import { PostingService } from '../features/accounting/services/PostingService';
 import { EntryApprovalService } from '../features/accounting/services/EntryApprovalService';
 import { PeriodService } from '../features/accounting/services/PeriodService';
-import { AuditService } from '../features/accounting/services/AuditService';
+import { AuditService, composeAuditCatalog } from '../features/platform/public/audit';
+import { ACCOUNTING_AUDIT_EVENTS } from '../features/accounting/domain/audit/accountingAuditEvents';
+import { ACCOUNTING_BR_AUDIT_EVENTS } from '../features/accounting/paises/br/domain/audit/accountingBrAuditEvents';
+import { ACCOUNTING_BINDING_AUDIT_EVENTS } from '../features/accountingBinding/domain/audit/accountingBindingAuditEvents';
+import { DP_AUDIT_EVENTS } from '../features/dp/domain/audit/dpAuditEvents';
+import { DP_BR_AUDIT_EVENTS } from '../features/dp/paises/br/domain/audit/dpBrAuditEvents';
+import { LEGAL_PARAMETERS_AUDIT_EVENTS } from '../features/legalParameters/domain/audit/legalParametersAuditEvents';
+import { INTEGRATION_AUDIT_EVENTS } from '../features/integration/domain/audit/integrationAuditEvents';
+import { SECTOR_KITS_AUDIT_EVENTS } from '../features/sectorKits/domain/audit/sectorKitsAuditEvents';
+import { TEAMMATES_AUDIT_EVENTS } from '../features/teammates/domain/audit/teammatesAuditEvents';
+import { TENANT_ACCESS_AUDIT_EVENTS } from '../features/tenantAccess/domain/audit/tenantAccessAuditEvents';
+import { USERS_AUDIT_EVENTS } from '../features/users/domain/audit/usersAuditEvents';
+import {
+  AccountingAuditReadGuard,
+  CounterpartyNamesReader,
+  PostingAuditUnitOfWork,
+} from '../features/accounting/adapters/AuditAdapters';
 import { AccountingReportService } from '../features/accounting/services/AccountingReportService';
 import { CashFlowReportService } from '../features/accounting/services/CashFlowReportService';
 import { PeriodComparisonReportService } from '../features/accounting/services/PeriodComparisonReportService';
@@ -515,7 +531,7 @@ import type { IAccountingDeliveryRepository } from '../features/accounting/repos
 import type { IAccountingReviewRepository } from '../features/accounting/repositories/IAccountingReviewRepository';
 import type { IAccountantAssignmentRepository } from '../features/accounting/repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../features/accounting/repositories/IAccountingPolicyVersionRepository';
-import type { IAuditRepository } from '../features/accounting/repositories/IAuditRepository';
+import type { IAuditRepository } from '../features/platform/repositories/IAuditRepository';
 import type { IAccountingScopeResetRepository } from '../features/accounting/repositories/IAccountingScopeResetRepository';
 import type { IDocumentAttachmentRepository } from '../features/accounting/repositories/IDocumentAttachmentRepository';
 import type { IReconciliationRepository } from '../features/accounting/repositories/IReconciliationRepository';
@@ -925,13 +941,48 @@ function buildKitOverrideAccountPort(accountRepo: IAccountRepository, scope: Acc
   };
 }
 
+/**
+ * PAIS-NA-BORDA F2, item 14: a ÚNICA soma dos catálogos de eventos da trilha. Evento novo entra no catálogo do domínio dele;
+ * esta lista só muda quando nasce um domínio ou um país. Evento em dois catálogos lança já no import, ou seja, na subida, com o
+ * nome dos dois donos. Os testes transversais (golden, cobertura, máscara) importam esta mesma constante.
+ */
+export const AUDIT_EVENT_CATALOG = composeAuditCatalog([
+  { owner: 'accounting', events: ACCOUNTING_AUDIT_EVENTS },
+  { owner: 'accounting/paises/br', events: ACCOUNTING_BR_AUDIT_EVENTS },
+  { owner: 'accountingBinding', events: ACCOUNTING_BINDING_AUDIT_EVENTS },
+  { owner: 'dp', events: DP_AUDIT_EVENTS },
+  { owner: 'dp/paises/br', events: DP_BR_AUDIT_EVENTS },
+  { owner: 'integration', events: INTEGRATION_AUDIT_EVENTS },
+  { owner: 'legalParameters', events: LEGAL_PARAMETERS_AUDIT_EVENTS },
+  { owner: 'sectorKits', events: SECTOR_KITS_AUDIT_EVENTS },
+  { owner: 'teammates', events: TEAMMATES_AUDIT_EVENTS },
+  { owner: 'tenantAccess', events: TENANT_ACCESS_AUDIT_EVENTS },
+  { owner: 'users', events: USERS_AUDIT_EVENTS },
+]);
+
+/** A trilha mora em `features/platform`; a contabilidade entra pelos adaptadores (PAIS-NA-BORDA F2, item 11). */
+function buildAuditService(
+  auditRepo: IAuditRepository,
+  postingRepo: IPostingRepository,
+  policy: IAccountingPolicy,
+  counterpartyRepo: ICounterpartyRepository,
+): AuditService {
+  return new AuditService(
+    auditRepo,
+    new PostingAuditUnitOfWork(postingRepo),
+    new AccountingAuditReadGuard(policy),
+    new CounterpartyNamesReader(counterpartyRepo),
+    AUDIT_EVENT_CATALOG,
+  );
+}
+
 function buildKitAuditPort(
   auditRepo: IAuditRepository,
   postingRepo: IPostingRepository,
   policy: IAccountingPolicy,
   counterpartyRepo: ICounterpartyRepository,
 ): IKitAuditPort {
-  const auditService = new AuditService(auditRepo, postingRepo, policy, counterpartyRepo);
+  const auditService = buildAuditService(auditRepo, postingRepo, policy, counterpartyRepo);
   return {
     async append(tx, scope, event) {
       await auditService.append(tx, bindingScopeToAccountingScope(scope), {
@@ -979,7 +1030,7 @@ function buildAccountingBindingAuditPort(
   policy: IAccountingPolicy,
   counterpartyRepo: ICounterpartyRepository,
 ): IBindingAuditPort {
-  const auditService = new AuditService(auditRepo, postingRepo, policy, counterpartyRepo);
+  const auditService = buildAuditService(auditRepo, postingRepo, policy, counterpartyRepo);
   return {
     async append(tx, scope, event) {
       await auditService.append(tx, bindingScopeToAccountingScope(scope), {
@@ -1555,7 +1606,7 @@ export class ApplicationFactory {
 
     // Sale payment transition (Incremento D / D1) — same orchestration shape as
     // salesCancellationService; the post-commit settlement is applied via SaleSettlementBridge.
-    const auditService = new AuditService(
+    const auditService = buildAuditService(
       this.repositories.audit,
       this.repositories.posting,
       this.policies.accounting,
