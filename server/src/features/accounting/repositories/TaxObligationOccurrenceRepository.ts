@@ -2,7 +2,7 @@ import prisma from '../../../lib/prisma';
 import { Prisma, type TaxObligationOccurrence } from 'generated/prisma';
 import { ConflictError } from '../../../lib/errors';
 import { assertTransition, isFinal, OCCURRENCE_STATES, type ExpectedOccurrence, type OccurrenceState } from '../models/complianceCycle';
-import type { ITaxObligationOccurrenceRepository, OccurrenceRead, OccurrenceTransition, OccurrenceTransitionData } from './ITaxObligationOccurrenceRepository';
+import type { ITaxObligationOccurrenceRepository, NewOccurrence, OccurrenceRead, OccurrenceTransition, OccurrenceTransitionData } from './ITaxObligationOccurrenceRepository';
 
 const OPEN_STATES = OCCURRENCE_STATES.filter((state) => !isFinal(state));
 const dueColumns = ({ dueDate, dueRule, dueSource, dueRuleParameterId }: ExpectedOccurrence) => ({ dueDate, dueRule, dueSource, dueRuleParameterId });
@@ -37,14 +37,14 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
     return prisma.taxObligationOccurrence.findMany({ where: { userId: ownerUserId, fiscalYear, deletedAt: { not: null } } });
   }
 
-  public async create(ownerUserId: string, fiscalYear: number, expected: ExpectedOccurrence, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence> {
+  public async create(ownerUserId: string, fiscalYear: number, expected: NewOccurrence, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence> {
     const { pendingQuestion, ...occurrence } = expected;
     return (tx ?? prisma).taxObligationOccurrence.create({
       data: { ...occurrence, userId: ownerUserId, fiscalYear, state: 'EXPECTED', notice: pendingQuestion ?? null },
     });
   }
 
-  public async revive(ownerUserId: string, { id, state, version }: OccurrenceRead, expected: ExpectedOccurrence): Promise<void> {
+  public async revive(ownerUserId: string, { id, state, version }: OccurrenceRead, expected: NewOccurrence): Promise<void> {
     await this.compareAndSet(
       { id, userId: ownerUserId, state, version, deletedAt: { not: null } },
       {
@@ -56,7 +56,7 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
         prerequisites: Prisma.DbNull,
         preview: Prisma.DbNull,
         previewSha256: null,
-        informedInput: Prisma.DbNull,
+        informedInput: expected.informedInput ?? Prisma.DbNull,
       },
     );
   }

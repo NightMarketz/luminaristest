@@ -238,6 +238,31 @@ describe('ComplianceCycleService.process', () => {
     expect(await linhas()).toEqual(antes);
   });
 
+  it('sai e volta com uma irmã marcada pela pessoa: a que volta, ou a que nasce, recebe a entrada dela; sem irmã com entrada, recomeça sem nenhuma', async () => {
+    const entradas = async () => (await linhas()).map((l) => [l.obligation, l.period, l.deletedAt !== null, l.informedInput]);
+    const entrada = { retencoes: [{ valorCents: '1000' }] };
+    const calendario = [espera('TA', '2026-10'), espera('TA2', '2026-10'), espera('TA', '2026-11'), espera('TA2', '2026-11'), espera('TB', '2026-11')];
+    expected = calendario;
+    await servico.process(HOJE);
+    await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj, obligation: { in: ['TA', 'TA2'] } }, data: { informedInput: entrada } });
+    await prisma.taxObligationOccurrence.updateMany({ where: { userId: pj, obligation: 'TA', period: '2026-11' }, data: { state: 'COMPLETED', markedById: pj } });
+
+    // A troca de regime tira tudo do calendário, menos a que a pessoa marcou.
+    expected = [];
+    expect((await servico.process(HOJE)).materialized).toBe(4);
+    expect((await linhas()).filter((l) => l.deletedAt === null).map((l) => [l.obligation, l.period])).toEqual([['TA', '2026-11']]);
+
+    expected = calendario;
+    expect((await servico.process(HOJE)).materialized).toBe(4);
+    const depois = [['TA', '2026-10', false, null], ['TA', '2026-11', false, entrada], ['TA2', '2026-10', false, null], ['TA2', '2026-11', false, entrada], ['TB', '2026-11', false, null]];
+    expect(await entradas()).toEqual(depois);
+
+    // A que nunca existiu segue a mesma regra.
+    await prisma.taxObligationOccurrence.deleteMany({ where: { userId: pj, obligation: 'TA2' } });
+    expect((await servico.process(HOJE)).materialized).toBe(2);
+    expect(await entradas()).toEqual(depois);
+  });
+
   it('o ano anterior deixa de ser visto depois do último prazo dele', async () => {
     expected = [espera('TA', '2026-12', '2027-01-20')];
     expect(await servico.process('2027-01-10')).toMatchObject({ companies: 1, materialized: 1, previews: 1 });

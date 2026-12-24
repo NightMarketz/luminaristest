@@ -702,8 +702,11 @@ export class ComplianceCycleService {
     let changes = 0;
     for (const e of missing) {
       const row = deleted.get(keyOf(e));
-      if (row) await repo.revive(ownerUserId, row, e);
-      else await repo.create(ownerUserId, fiscalYear, e);
+      // A família confirma junta: quem entra ao lado de uma irmã com entrada (a que uma pessoa marcou não sai do calendário) entra com a dela.
+      const family = this.deps.handlers.find((h) => h.obligations.includes(e.obligation))?.obligations ?? [];
+      const informedInput = current.find((r) => r.period === e.period && family.includes(r.obligation) && r.informedInput !== null)?.informedInput as Prisma.InputJsonValue | undefined;
+      if (row) await repo.revive(ownerUserId, row, { ...e, informedInput });
+      else await repo.create(ownerUserId, fiscalYear, { ...e, informedInput });
       changes += 1;
     }
     for (const e of expected) {

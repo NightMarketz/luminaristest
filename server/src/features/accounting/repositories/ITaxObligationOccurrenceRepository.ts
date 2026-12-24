@@ -24,6 +24,9 @@ export interface OccurrenceTransition {
   reason?: string;
 }
 
+/** A obrigação que entra no calendário: o que ele diz dela e, se uma irmã do período já tem entrada, essa entrada. */
+export type NewOccurrence = ExpectedOccurrence & { informedInput?: Prisma.InputJsonValue };
+
 /** A linha como foi lida: as escritas fora da transição perdem se ela já mudou. */
 export type OccurrenceRead = Pick<TaxObligationOccurrence, 'id' | 'state' | 'version'>;
 
@@ -41,9 +44,9 @@ export interface ITaxObligationOccurrenceRepository {
   /** As apagadas do ano: a chave única as inclui, então a obrigação que volta a ser esperada revive a linha dela. */
   findDeletedByYear(ownerUserId: string, fiscalYear: number): Promise<TaxObligationOccurrence[]>;
   /** Cria em `EXPECTED`; o par obrigação × período já existente ⇒ P2002. */
-  create(ownerUserId: string, fiscalYear: number, expected: ExpectedOccurrence, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence>;
-  /** A obrigação voltou a ser esperada: a linha apagada recomeça em `EXPECTED`, sem nada do que tinha. */
-  revive(ownerUserId: string, row: OccurrenceRead, expected: ExpectedOccurrence): Promise<void>;
+  create(ownerUserId: string, fiscalYear: number, expected: NewOccurrence, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence>;
+  /** A obrigação voltou a ser esperada: a linha apagada recomeça em `EXPECTED`, sem nada do que tinha, com a entrada que vier em `expected`. */
+  revive(ownerUserId: string, row: OccurrenceRead, expected: NewOccurrence): Promise<void>;
   /** O prazo mudou (linha de lei nova): regrava vencimento, regra, fonte e aviso, sem tocar no estado. */
   reschedule(ownerUserId: string, row: OccurrenceRead, expected: ExpectedOccurrence, notice: string | null): Promise<void>;
   /** A obrigação deixou de ser esperada (o perfil mudou): soft-delete. */
