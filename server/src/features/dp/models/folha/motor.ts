@@ -21,14 +21,14 @@
  * - vínculo do mesmo trabalhador com pendência bloqueante bloqueia os seguintes (`OUTRO_VINCULO_PENDENTE`): o teto do
  *   INSS e a soma do IRRF dependem do anterior.
  */
-import { SemLinhaVigenteError, type LinhaLegal } from '../../../legalParameters/models/legalParameter';
+import type { LinhaLegal } from '../../../legalParameters/public/legalParameter.types';
 import type { Competencia } from '../competencia';
 import type { JornadaApurada } from '../../ports/JornadaApuradaPort';
 import { diasDoMes, minutosSemanaisDaEscala, repousoSemanal, type EscalaJornada } from '../escala';
 import { conflitosComPonto } from '../lancamento';
 import { parametroCctVigente } from '../cadastros';
 import type { ParametrosFolha } from '../parametrosFolha';
-import type { RegrasFolha, TrechoJornada } from '../regrasFolha';
+import { linhaLegalAusente, type RegrasFolha, type TrechoJornada } from '../regrasFolha';
 import { DP_RUBRICAS, type RubricaCodigo } from '../rubricas/catalogo';
 import { versaoVigente } from '../vigencia';
 import type { CategoriaNucleo } from '../vinculo';
@@ -580,8 +580,9 @@ function encargos(v: VinculoSnapshot, ctx: ContextoFolha, acc: AcumuladoDoTrabal
       h.add('IRRF', c);
       if (c.valor === 0n) extras.push(c.prova); // A3 (revisor do #1326): a dispensa MINIMO_R10 fica na prova
     } catch (e) {
-      if (!(e instanceof SemLinhaVigenteError)) throw e;
-      pend.push(ausente(v, e));
+      const falta = linhaLegalAusente(e);
+      if (falta === null) throw e;
+      pend.push(ausente(v, falta));
     }
   }
   const f = fgtsDaCategoria(bases.fgts, encargo, pc, r.arredondamento);

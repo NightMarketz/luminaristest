@@ -15,7 +15,7 @@
  */
 import { createHash } from 'crypto';
 import { z } from 'zod';
-import { linhasEmVigor, type LinhaLegal } from '../../../legalParameters/models/legalParameter';
+import { linhasEmVigor, type LinhaLegal } from '../../../legalParameters/public/legalParameter.types';
 import { CompetenciaSchema } from '../competencia';
 import { DIAS_SEMANA } from '../escala';
 import { dpModuleKeySchema } from '../moduleRegistry';

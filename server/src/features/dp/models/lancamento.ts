@@ -3,7 +3,7 @@
  * (G4); a precedência MANUAL × MODULO (item 19) vira pendência, nunca soma silenciosa.
  */
 import type { JornadaApurada } from '../ports/JornadaApuradaPort';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { DateOnlySchema } from './vigencia';
 import { primeiroDia, ultimoDia, type Competencia } from './competencia';
 import { dpValidationError } from './erros';
 import type { DpPendenciaFolha } from './folha/pendencias';
@@ -85,7 +85,7 @@ function assertDataDoLancamento(l: DadosLancamento, v: VinculoDoLancamento): voi
     if (exige) throw invalido('data', `A rubrica ${l.rubrica} exige a data do dia (um lançamento por dia), para o DSR da semana.`);
     return;
   }
-  if (!isValidDateOnly(l.data) || l.data.slice(0, 7) !== l.competencia) {
+  if (!DateOnlySchema.safeParse(l.data).success || l.data.slice(0, 7) !== l.competencia) {
     throw invalido('data', `A data ${l.data} não é um dia da competência ${l.competencia}.`);
   }
   if (l.data < v.dataInicio || (v.dataTermino !== null && l.data > v.dataTermino)) {

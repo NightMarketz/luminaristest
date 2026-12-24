@@ -2097,6 +2097,9 @@
             }
           ]
         },
+        "tempoParcial": {
+          "type": "boolean"
+        },
         "descricao": {
           "type": [
             "string",
@@ -2140,6 +2143,7 @@
         "tipoJornada",
         "diasTrabalho",
         "minutosPorDia",
+        "tempoParcial",
         "descricao",
         "createdAt",
         "updatedAt",
@@ -2192,6 +2196,9 @@
             }
           ]
         },
+        "tempoParcial": {
+          "type": "boolean"
+        },
         "descricao": {
           "type": [
             "string",
@@ -2212,6 +2219,7 @@
         "tipoJornada",
         "diasTrabalho",
         "minutosPorDia",
+        "tempoParcial",
         "descricao",
         "createdAt",
         "updatedAt"
@@ -2268,6 +2276,9 @@
                   }
                 ]
               },
+              "tempoParcial": {
+                "type": "boolean"
+              },
               "descricao": {
                 "type": [
                   "string",
@@ -2288,6 +2299,7 @@
               "tipoJornada",
               "diasTrabalho",
               "minutosPorDia",
+              "tempoParcial",
               "descricao",
               "createdAt",
               "updatedAt"
@@ -2334,6 +2346,12 @@
         },
         "rubrica": {
           "type": "string"
+        },
+        "data": {
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "quantidadeMin": {
           "anyOf": [
@@ -2388,6 +2406,7 @@
         "vinculoId",
         "competencia",
         "rubrica",
+        "data",
         "quantidadeMin",
         "valorCents",
         "origem",
