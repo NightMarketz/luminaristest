@@ -80,3 +80,36 @@ describe('MovementModal — bloqueio da compra (LAC-D F-D1a)', () => {
     expect(screen.getByRole('button', { name: 'Confirmar Fluxo' })).toHaveProperty('disabled', false);
   });
 });
+
+describe('MovementModal — produto de venda não tem entrada manual (EV-24)', () => {
+  function renderSale(onOpenOpeningStock?: () => void) {
+    render(
+      <MovementModal
+        isOpen
+        row={row}
+        suppliersTableId="tbl-sup"
+        onClose={() => {}}
+        onCreateMovement={async () => {}}
+        onSuccess={() => {}}
+        saleProduct
+        onOpenOpeningStock={onOpenOpeningStock}
+      />,
+    );
+  }
+
+  it('só oferece saída, sem o motivo Compra, e aponta o Estoque inicial e o Contas a Pagar', () => {
+    const open = vi.fn();
+    renderSale(open);
+    const [type, reason] = screen.getAllByRole('combobox') as HTMLSelectElement[];
+    expect([...type.options].map((o) => o.value)).toEqual(['Out']);
+    expect([...reason.options].map((o) => o.value)).not.toContain('Purchase');
+    fireEvent.click(screen.getByRole('button', { name: 'Estoque inicial' }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Abrir Contas a Pagar' })).toBeInTheDocument();
+  });
+
+  it('sem permissão de gravar o estoque valorado, não mostra o botão', () => {
+    renderSale();
+    expect(screen.queryByRole('button', { name: 'Estoque inicial' })).toBeNull();
+  });
+});

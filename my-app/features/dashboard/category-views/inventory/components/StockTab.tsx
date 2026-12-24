@@ -9,6 +9,7 @@ import { StandardPagination } from '../../../shared/components/StandardPaginatio
 import { EmptyState } from '../../../shared/components/EmptyState';
 import type { IDynamicTable, IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
 import type { SortOption } from '../../shared/SortSelect';
+import type { ExpiryStatus } from '../expiry';
 
 interface StockTabProps {
     isLoading: boolean;
@@ -19,6 +20,9 @@ interface StockTabProps {
     inventoryLookup: Record<string, Record<string, IDynamicTableData>>;
     unitFilter: string;
     valued: ValuedCells;
+    hasRowFilter: boolean;
+    matchesRowFilter: (product: IDynamicTableData, unitId: string, inventory: IDynamicTableData | undefined) => boolean;
+    getExpiryStatus: (unitId: string, inventory: IDynamicTableData | undefined) => ExpiryStatus | null;
     editingPriceId: string | null;
     editingPriceValue: string;
     isSavingPrice: boolean;
@@ -48,6 +52,9 @@ export function StockTab({
     inventoryLookup,
     unitFilter,
     valued,
+    hasRowFilter,
+    matchesRowFilter,
+    getExpiryStatus,
     editingPriceId,
     editingPriceValue,
     isSavingPrice,
@@ -99,6 +106,9 @@ export function StockTab({
                             inventoryLookup={inventoryLookup}
                             unitFilter={unitFilter}
                             valued={valued}
+                            hasRowFilter={hasRowFilter}
+                            matchesRowFilter={matchesRowFilter}
+                            getExpiryStatus={getExpiryStatus}
                             editingPriceId={editingPriceId}
                             editingPriceValue={editingPriceValue}
                             isSavingPrice={isSavingPrice}

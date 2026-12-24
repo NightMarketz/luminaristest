@@ -26,7 +26,9 @@
     "available": "Items free for immediate sale. Calculation: Physical Balance - Reserved."
   },
   "status": {
-    "out_of_stock": "Out of Stock"
+    "out_of_stock": "Out of Stock",
+    "expiring": "Expiring",
+    "expired": "Expired"
   },
   "filters": {
     "title": "Filters",
@@ -37,10 +39,16 @@
     "all_units_wide": "All Units",
     "low_stock": "Low stock",
     "low_stock_status": "Alert Status",
+    "expiry": "Expiry",
+    "all_expiry": "All",
+    "expiring": "Expiring in 30 days",
+    "expired": "Expired",
     "stats": {
       "skus": "SKUs",
       "items": "Items",
-      "critical": "Critical"
+      "critical": "Critical",
+      "expiring": "Expiring",
+      "expired": "Expired"
     }
   },
   "movements": {
@@ -92,7 +100,8 @@
     "error_generic": "Error registering movement.",
     "purchase_blocked_title": "Purchases go through Accounts Payable",
     "purchase_blocked_message": "Register the purchase in Accounting → Accounts Payable (\"Inventory purchase\" type): it books the supplier bill, values the product at moving average and records the physical inbound automatically.",
-    "purchase_blocked_link": "Open Accounts Payable"
+    "purchase_blocked_link": "Open Accounts Payable",
+    "sale_entry_hint": "Entries for sale products are not recorded here: the first load is the Opening stock, and purchases go through Accounts Payable."
   },
   "reasons": {
     "Purchase": "Purchase",

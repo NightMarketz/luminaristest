@@ -25,6 +25,9 @@ import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { RelationCell } from '../../shared/components/RelationCell';
 import { InactiveBadge } from '../../shared/components/InactiveBadge';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { isLowStockRow } from '../lowStock';
+import type { ExpiryStatus } from '../expiry';
+import { ExpiryBadge } from './ExpiryBadge';
 
 import { sortableThProps } from '../../shared/hooks/a11yProps';
 import { formatBRL } from '../../../shared/utils/formatters';
@@ -48,6 +51,10 @@ interface InventoryTableProps {
     activeUnits: IDynamicTableData[];
     inventoryLookup: Record<string, Record<string, IDynamicTableData>>;
     unitFilter: string;
+    /** Há filtro de alerta ligado: só aparece a linha de unidade que casa em `matchesRowFilter`. */
+    hasRowFilter: boolean;
+    matchesRowFilter: (product: IDynamicTableData, unitId: string, inventory: IDynamicTableData | undefined) => boolean;
+    getExpiryStatus: (unitId: string, inventory: IDynamicTableData | undefined) => ExpiryStatus | null;
 
     /** Estoque valorado da unidade `unitId` (EV-17). Outra unidade, ou ainda carregando: "—". */
     valued?: ValuedCells;
@@ -81,6 +88,9 @@ export function InventoryTable({
     inventoryLookup,
     unitFilter,
     valued,
+    hasRowFilter,
+    matchesRowFilter,
+    getExpiryStatus,
     editingPriceId,
     editingPriceValue,
     isSavingPrice,
@@ -97,7 +107,7 @@ export function InventoryTable({
     inventoryRelationLookups,
 }: InventoryTableProps) {
 
-    const { t } = useTranslation(['common', 'inventory_view']);
+    const { t } = useTranslation(['common', 'inventory_view', 'database']);
     const { currency } = useCurrency();
     const currencyInfo = SUPPORTED_CURRENCIES.find(c => c.code === currency) ?? SUPPORTED_CURRENCIES[0];
     const activeLocale = currencyInfo.locale;
@@ -112,13 +122,13 @@ export function InventoryTable({
             .filter((f: ISchemaField) => !STRUCTURAL.has(f.name) && !f.hidden)
             .map((f: ISchemaField) => ({
                 id: f.name,
-                label: f.label || f.name,
+                label: String(t(`database:fields.${f.name}`, f.label || f.name)),
                 type: f.type,
                 defaultVisible: true,
                 defaultWidth: 140,
                 minWidth: 60
             })),
-        [inventorySchema]
+        [inventorySchema, t]
     );
 
     // --- Helpers for Formatting ---
@@ -297,6 +307,15 @@ export function InventoryTable({
                             const hasUnitMatch = activeUnits.some(u => productUnits[String(u.id)]);
                             if (unitFilter && !hasUnitMatch) return null;
 
+                            const visibleUnits = hasRowFilter
+                                ? activeUnits.filter(u => matchesRowFilter(prod, String(u.id), productUnits[String(u.id)]))
+                                : activeUnits;
+                            const isLowSomewhere = activeUnits.some(u => {
+                                const inv = productUnits[String(u.id)];
+                                return !!inv && isLowStockRow(inv.data);
+                            });
+                            const unitStatuses = activeUnits.map(u => getExpiryStatus(String(u.id), productUnits[String(u.id)]));
+                            const worstExpiry = unitStatuses.find(s => s === 'expired') ?? unitStatuses.find(s => s === 'expiring') ?? null;
                             const totals = activeUnits.reduce((acc, unit) => {
                                 const inv = productUnits[String(unit.id)];
                                 if (inv) {
@@ -326,6 +345,7 @@ export function InventoryTable({
                                                                 <div className="flex items-center gap-2">
                                                                     <span className="text-sm font-black text-gray-900 dark:text-white uppercase tracking-tight truncate max-w-[200px]">{name}</span>
                                                                     {!isActive && <InactiveBadge />}
+                                                                    {!isExpanded && <ExpiryBadge status={worstExpiry} />}
                                                                     {sku && <span className="text-[10px] font-mono font-bold text-gray-400 bg-gray-100 dark:bg-neutral-800 px-1.5 py-0.5 rounded tracking-tighter">{sku}</span>}
                                                                 </div>
                                                                 {category && <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest mt-0.5">{category}</span>}
@@ -339,7 +359,7 @@ export function InventoryTable({
                                                     <td key={col.id} className="px-2 py-3">
                                                         {!isExpanded && (
                                                             <span className="text-[10px] font-bold text-gray-400">
-                                                                {activeUnits.length} {t('common:unit_other', { count: activeUnits.length, defaultValue: 'unidades' })}
+                                                                {visibleUnits.length} {t('common:unit_other', { count: visibleUnits.length, defaultValue: 'unidades' })}
                                                             </span>
                                                         )}
                                                     </td>
@@ -352,7 +372,7 @@ export function InventoryTable({
                                                 return (
                                                     <td key={col.id} className="px-2 py-3 text-right">
                                                         {!isExpanded && (
-                                                            <span className={`text-sm font-black tracking-tighter ${totalAvailable <= 5 ? 'text-red-500' : 'text-emerald-500'}`}>
+                                                            <span className={`text-sm font-black tracking-tighter ${totalAvailable <= 0 || isLowSomewhere ? 'text-red-500' : 'text-emerald-500'}`}>
                                                                 {totalAvailable} <span className="text-[9px] text-gray-400 ml-0.5">{t('common:unit_shorthand', 'UN')}</span>
                                                             </span>
                                                         )}
@@ -369,7 +389,7 @@ export function InventoryTable({
                                         <td className="px-2 py-3"></td>
                                     </tr>
 
-                                    {isExpanded && activeUnits.map(unit => {
+                                    {isExpanded && visibleUnits.map(unit => {
                                         const uid = String(unit.id);
                                         const inv = productUnits[uid];
                                         if (!inv && unitFilter) return null;
@@ -378,7 +398,7 @@ export function InventoryTable({
                                         const reserved = inv ? Number(inv.data?.reserved || 0) : 0;
                                         const salePrice = inv ? Number(inv.data?.salePrice || 0) : 0;
                                         const available = stock - reserved;
-                                        const isCritical = available <= 5;
+                                        const isCritical = isLowStockRow(inv?.data);
 
                                         return (
                                             <tr key={`${prod.id}-${unit.id}`} className="group hover:bg-blue-50/30 dark:hover:bg-blue-500/5 transition-colors">
@@ -390,6 +410,7 @@ export function InventoryTable({
                                                                 <div role="button" tabIndex={0} className="flex items-center gap-2 pl-6 cursor-pointer hover:underline decoration-blue-500/30 underline-offset-4" onClick={() => onSelectInventory?.(inv)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectInventory?.(inv); } }}>
                                                                     <MdLocationOn size={14} className="text-gray-300 dark:text-gray-600 group-hover:text-blue-500 transition-colors" />
                                                                     <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-tight">{String(unit.data.name || 'Unidade')}</span>
+                                                                    <ExpiryBadge status={getExpiryStatus(uid, inv)} />
                                                                 </div>
                                                             </td>
                                                         );

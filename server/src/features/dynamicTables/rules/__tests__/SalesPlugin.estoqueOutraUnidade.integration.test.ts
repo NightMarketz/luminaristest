@@ -5,6 +5,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -36,7 +37,7 @@ async function saleAtBranch() {
   const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  expect((await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
   const sale = await post(tables.sales, { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });
   const saleId = sale.body.data.id as string;
   expect((await post(tables.saleItems, { saleId, type: 'Product', productId, description: 'Item', quantity: 3, unitPrice: 50 })).status).toBe(201);

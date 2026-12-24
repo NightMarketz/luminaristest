@@ -12,6 +12,7 @@ import { SALE_TRANSACTION_TIMEOUT_MS } from '@/features/sales/services/SaleCreat
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/public/resolveAccountingScopeInternal';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -60,7 +61,7 @@ async function makeProduct(name: string, stock: number) {
   const p = await post(tables.products, { name, usageType: 'Sale' });
   expect(p.status).toBe(201);
   const id: string = p.body.data.id;
-  expect((await post(tables.stockMovements, { productId: id, unitId, type: 'In', quantity: stock, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId: id, unitId, type: 'In', quantity: stock });
   return id;
 }
 
@@ -313,7 +314,7 @@ describe('POST /api/sales — venda atômica (L-20261222-123136-84e1)', () => {
         request(app).post(`/api/dynamic-tables/${tableId}/data`).set(authHeader(other)).send({ data });
       const unit = (await rows(await byName('units')))[0].id;
       const product = (await as(await byName('products'), { name: 'Outro', usageType: 'Sale' })).body.data.id;
-      expect((await as(await byName('stockMovements'), { productId: product, unitId: unit, type: 'In', quantity: 5, reason: 'Adjustment' })).status).toBe(201);
+      await systemStockEntry(other.id, await byName('stockMovements'), { productId: product, unitId: unit, type: 'In', quantity: 5 });
       const theirs = await create({
         ...body, salesTableId: await byName('sales'), saleItemsTableId: await byName('saleItems'), sale: header({ unitId: unit }), items: [line(product)],
       }, other);

@@ -4,14 +4,15 @@
   Safe to delete after tests.
 */
 import type { IDynamicTable } from '../dashboard/components/shared/dynamic-tables.client';
+import type { SeedOpeningDeps } from './seed/modules/SeedInventory';
 import { SeedService } from './seed/SeedService';
 
-export async function runDevSeed(tables: IDynamicTable[], setMsg: (m: string) => void): Promise<void> {
+export async function runDevSeed(tables: IDynamicTable[], setMsg: (m: string) => void, deps: SeedOpeningDeps): Promise<void> {
   console.log('[SEED] Starting Refactored Seed Scan...');
 
   try {
     // Instantiate the orchestrator
-    const service = new SeedService(tables, setMsg);
+    const service = new SeedService(tables, setMsg, deps);
 
     // EXECUTE THE GOLDEN PATH
     await service.run();

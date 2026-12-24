@@ -10,6 +10,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -32,8 +33,7 @@ async function newProduct(): Promise<string> {
   const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  const entrada = await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' });
-  expect(entrada.status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
   return productId;
 }
 

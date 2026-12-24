@@ -194,7 +194,8 @@
       "none_found": "No items.",
       "package": "Package",
       "add_package": "Add package",
-      "type_package": "Package"
+      "type_package": "Package",
+      "expired_error": "Product expired on {{date}} at this unit: {{product}}. Take the expired items off the shelf and fix the expiry date in stock to sell it."
     },
     "table": {
       "load_failed": "The list could not be refreshed. A sale you just saved may not appear here. Refresh before creating another one.",

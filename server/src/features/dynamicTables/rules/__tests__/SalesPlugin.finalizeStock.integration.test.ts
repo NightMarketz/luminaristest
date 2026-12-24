@@ -16,6 +16,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -66,8 +67,7 @@ describe('SalesPlugin × estoque — Finalized baixa, Returned devolve (via API)
     productId = product.body.data.id;
 
     // Entrada manual: stock 0 → 10 (StockMovementsApplyPlugin.beforeCreate).
-    const entrada = await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' });
-    expect(entrada.status).toBe(201);
+    await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
     expect(await productUnit(productId)).toEqual({ stock: 10, reserved: 0 });
 
     const sale = await post(tables.sales, { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });

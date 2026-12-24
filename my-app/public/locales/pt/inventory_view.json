@@ -26,7 +26,9 @@
     "available": "Itens livres para venda imediata. Cálculo: Saldo Físico - Reserva."
   },
   "status": {
-    "out_of_stock": "Esgotado"
+    "out_of_stock": "Esgotado",
+    "expiring": "Vencendo",
+    "expired": "Vencido"
   },
   "filters": {
     "title": "Filtros",
@@ -37,10 +39,16 @@
     "all_units_wide": "Todas as Unidades",
     "low_stock": "Estoque baixo",
     "low_stock_status": "Status de Alerta",
+    "expiry": "Validade",
+    "all_expiry": "Todas",
+    "expiring": "Vencendo em 30 dias",
+    "expired": "Vencidos",
     "stats": {
       "skus": "SKUs",
       "items": "Itens",
-      "critical": "Críticos"
+      "critical": "Críticos",
+      "expiring": "Vencendo",
+      "expired": "Vencidos"
     }
   },
   "movements": {
@@ -92,7 +100,8 @@
     "error_generic": "Erro ao registrar movimentação.",
     "purchase_blocked_title": "Compra entra por Contas a Pagar",
     "purchase_blocked_message": "Registre a compra em Contabilidade → Contas a Pagar (tipo \"Compra de estoque\"): ela lança o título do fornecedor, valora o produto pelo custo médio e dá a entrada física automaticamente.",
-    "purchase_blocked_link": "Abrir Contas a Pagar"
+    "purchase_blocked_link": "Abrir Contas a Pagar",
+    "sale_entry_hint": "Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar."
   },
   "reasons": {
     "Purchase": "Compra",
