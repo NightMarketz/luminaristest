@@ -47,6 +47,10 @@ const publicApiRoutes: PublicRule[] = [
   { path: '/api/auth/login', method: 'POST', match: 'exact' },
   { path: '/api/auth/login/second-factor', method: 'POST', match: 'exact' }, // prova: o cookie de desafio
   { path: '/api/auth/register', method: 'POST', match: 'exact' },
+  // BE-INCR-RECUPERAR-SENHA item 22 — quem esqueceu a senha não tem sessão; a prova é o segredo do link. Nunca `prefix`:
+  // debaixo do mesmo caminho nasce rota que exige sessão.
+  { path: '/api/auth/password-reset/request', method: 'POST', match: 'exact' },
+  { path: '/api/auth/password-reset/confirm', method: 'POST', match: 'exact' },
   { path: '/api/users', method: 'POST', match: 'exact' }, // public user registration
   { path: '/api/docs', method: 'GET', match: 'prefix' }, // swagger UI + openapi.json + static
   // BE-INCR-DFE (nó X10b, item 28, F-DFE-12) — o parceiro não tem credencial de sessão; a
@@ -85,10 +89,17 @@ function isPublic(pathname: string, method: string): boolean {
   );
 }
 
-/** As rotas que abrem sessão sem ter uma. */
+/** As rotas que abrem sessão sem ter uma, e as que trocam a senha sem ela. */
+const SESSIONLESS_ACCOUNT_ROUTES = new Set([
+  '/api/auth/login',
+  '/api/auth/login/second-factor',
+  '/api/auth/register',
+  '/api/auth/password-reset/request',
+  '/api/auth/password-reset/confirm',
+]);
+
 function isSessionEntry(pathname: string, method: string): boolean {
-  if (routedMethod(method) !== 'POST') return false;
-  return ['/api/auth/login', '/api/auth/login/second-factor', '/api/auth/register'].includes(pathname);
+  return routedMethod(method) === 'POST' && SESSIONLESS_ACCOUNT_ROUTES.has(pathname);
 }
 
 function isAdminOnly(pathname: string, method: string): boolean {
@@ -116,7 +127,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   const rawPath = req.path.replace(/\/+$/, '') || '/';
   const pathname = normalizeForMatch(req.path);
 
-  // Entrar e cadastrar gravam o cookie de sessão: de outro endereço, não passam. Sem `Origin` é cliente que não é
+  // Entrar e cadastrar gravam o cookie de sessão; pedir e confirmar a troca mexem na senha: de outro endereço, não passam. Sem `Origin` é cliente que não é
   // navegador. Aqui, antes da rota, a recusa não consome o limite de tentativas do login.
   if (isSessionEntry(pathname, method) && rejectForeignOrigin(req, res, pathname, { originRequired: false })) return;
 

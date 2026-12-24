@@ -520,6 +520,10 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'second_factor.recovery_phrase_changed': ['userId'],
   'second_factor.recovery_phrase_used': ['userId'],
   'second_factor.reset': ['userId', 'via'],
+  // BE-INCR-RECUPERAR-SENHA item 24 (quem emite é o PR-3). `userId` é a conta afetada; `origin` é EMAIL | TEAM | OWNER.
+  // Nunca o segredo do link, o resumo, o e-mail ou o endereço de rede.
+  'password.reset_requested': ['userId', 'origin'],
+  'password.reset_completed': ['userId', 'origin'],
 };
 
 /**

@@ -17,3 +17,6 @@ process.env.VECTOR_DB_PATH = join(tmpdir(), `luminaris-vec-${process.pid}-${Date
 // O construtor de OpenAIService aborta sem chave, e worktree não tem server/.env. Chave fictícia como a do CI
 // (ci.yml: OPENAI_API_KEY: ci-dummy-openai-key); nunca sobrescreve uma chave já definida.
 process.env.OPENAI_API_KEY ??= 'ci-dummy-openai-key';
+// L-20261223-161220-208c: o jest nunca fala com o Google. Vazio faz a Factory montar o transporte nulo e impede o dotenv
+// de preencher as quatro com o `.env` da máquina. Vale para os três projetos.
+for (const name of ['CLIENT_ID', 'CLIENT_SECRET', 'REFRESH_TOKEN', 'FROM']) process.env[`PLATFORM_MAIL_${name}`] = '';

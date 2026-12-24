@@ -39,6 +39,10 @@ const NAO_CONTABEIS = [
   'UserRecoveryPhoneHistory',
   // RAG-PR-C: consumo de IA dos documentos (conta para o teto da chave), como 'AgentTurn'; não é contabilidade.
   'DocumentAiUsage',
+  // BE-INCR-RECUPERAR-SENHA: registro de envio da porta de e-mail; como a trilha, o reset não apaga.
+  'EmailMessage',
+  // BE-INCR-RECUPERAR-SENHA: link de troca de senha é dado de login, não contábil; apagar a conta o leva (Cascade).
+  'PasswordResetToken',
 ];
 
 type ModelInfo = { name: string; fields: Set<string> };

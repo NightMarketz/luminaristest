@@ -37,6 +37,20 @@ import { McpServerRepository } from '../features/teammates/repositories/McpServe
 import { TenantAccessRepository } from '../features/tenantAccess/repositories/TenantAccessRepository';
 import type { ITenantAccessRepository } from '../features/tenantAccess/repositories/ITenantAccessRepository';
 import { NullScreenGrantSource, type ScreenGrantSource } from '../features/tenantAccess/public';
+import { EmailMessageRepository } from '../features/email/repositories/EmailMessageRepository';
+import type { IEmailMessageRepository } from '../features/email/repositories/IEmailMessageRepository';
+import { PasswordResetTokenRepository } from '../features/users/repositories/PasswordResetTokenRepository';
+import type { IPasswordResetTokenRepository } from '../features/users/repositories/IPasswordResetTokenRepository';
+import { AuthThrottleRepository } from '../features/users/repositories/AuthThrottleRepository';
+import type { IAuthThrottleRepository } from '../features/users/repositories/IAuthThrottleRepository';
+import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
+import { AuthThrottleService } from '../features/users/services/AuthThrottleService';
+import { PasswordResetService } from '../features/users/services/PasswordResetService';
+import { renderEmail } from '../features/email/domain/templates';
+import { createPlatformMailAlert } from '../features/email/services/platformMailAlert';
+import { createPlatformMailTransport } from '../features/email/services/GmailApiTransport';
+import { env, platformMailConfig } from '../config/env';
+import { logger } from './logger';
 import { InterviewSessionRepository } from '../features/interview/repositories/InterviewSessionRepository';
 import { AccountRepository } from '../features/accounting/repositories/AccountRepository';
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
@@ -973,6 +987,9 @@ export class ApplicationFactory {
     teammate: ITeammateRepository; // BE-INCR-TEAMMATES PR-2 (item 10)
     mcpServer: IMcpServerRepository; // BE-INCR-TEAMMATES PR-2 (item 12, só leitura)
     tenantAccess: ITenantAccessRepository; // USUARIOS-DO-TENANT UT-1.1b (leitura do acesso por papel)
+    emailMessage: IEmailMessageRepository; // porta de e-mail (RECUPERAR-SENHA PR-1)
+    passwordResetToken: IPasswordResetTokenRepository; // RECUPERAR-SENHA PR-2b
+    authThrottle: IAuthThrottleRepository; // RECUPERAR-SENHA PR-2b
     interviewSession: IInterviewSessionRepository; // W4 (BE-INCR-INTERVIEW-SESSION)
     account: IAccountRepository;
     journalEntry: IJournalEntryRepository;
@@ -1215,6 +1232,9 @@ export class ApplicationFactory {
     fieldCustomization: FieldCustomizationService; // W6: painel de campos por IA sobre a mesma sessão
     systemProvisioning: SystemProvisioningService;
     ptaxSync: PtaxSyncService; // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 23)
+    emailDelivery: EmailDeliveryService; // porta de e-mail (RECUPERAR-SENHA PR-1)
+    authThrottle: AuthThrottleService; // RECUPERAR-SENHA PR-2b
+    passwordReset: PasswordResetService; // RECUPERAR-SENHA PR-3
     crmReport: CrmReportService; // BE-INCR-CRM-REPORT-BUILDER PR-2 (item 11)
     depreciationRate: DepreciationRateService;
     fixedAssetClass: FixedAssetClassService;
@@ -1278,6 +1298,9 @@ export class ApplicationFactory {
       teammate: new TeammateRepository(),
       mcpServer: new McpServerRepository(),
       tenantAccess: new TenantAccessRepository(),
+      emailMessage: new EmailMessageRepository(),
+      passwordResetToken: new PasswordResetTokenRepository(),
+      authThrottle: new AuthThrottleRepository(),
       interviewSession: new InterviewSessionRepository(),
       account: new AccountRepository(),
       journalEntry: new JournalEntryRepository(),
@@ -2062,6 +2085,12 @@ export class ApplicationFactory {
     );
     const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService);
 
+    const authThrottleService = new AuthThrottleService(this.repositories.authThrottle);
+    // Sem as variáveis PLATFORM_MAIL_* o transporte é o nulo: recusa, e nada sai da máquina.
+    const emailDeliveryService = new EmailDeliveryService(this.repositories.emailMessage, createPlatformMailTransport(platformMailConfig()), {
+      platformDailyCap: env.PLATFORM_MAIL_DAILY_CAP,
+      alert: createPlatformMailAlert(),
+    });
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2706,6 +2735,16 @@ export class ApplicationFactory {
         BR_DEFAULT_TIME_ZONE, // BE-INCR-ESCALA-BASE F-ESC-18: a 1ª unidade nasce com o fuso da borda BR
       ),
       ptaxSync: new PtaxSyncService(this.repositories.ptaxRate, this.ptaxClient),
+      authThrottle: authThrottleService,
+      emailDelivery: emailDeliveryService,
+      passwordReset: new PasswordResetService({
+        users: this.repositories.user,
+        tokens: this.repositories.passwordResetToken,
+        throttle: authThrottleService,
+        mail: emailDeliveryService,
+        audit: auditService,
+        renderEmail,
+      }),
       crmReport: new CrmReportService(
         dynamicTableService,
         dynamicTableReader,
@@ -3147,6 +3186,10 @@ export class ApplicationFactory {
   public getTenantAccessRepository = (): ITenantAccessRepository => this.repositories.tenantAccess; // USUARIOS-DO-TENANT UT-1.1b
   public getScreenGrantSource = (): ScreenGrantSource => this.screenGrantSource;
   public getPtaxSyncService = (): PtaxSyncService => this.services.ptaxSync;
+  public getEmailDeliveryService = (): EmailDeliveryService => this.services.emailDelivery;
+  public getAuthThrottleService = (): AuthThrottleService => this.services.authThrottle;
+  public getPasswordResetService = (): PasswordResetService => this.services.passwordReset;
+  public getPasswordResetTokenRepository = (): IPasswordResetTokenRepository => this.repositories.passwordResetToken;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;
   public getModuleInstallService = (): ModuleInstallService => this.services.moduleInstall;
