@@ -1,9 +1,11 @@
 {
   "button": "Import",
+  "button_stock": "Import opening stock",
   "title": {
     "IMPORT_CUSTOMERS": "Import customers",
     "IMPORT_PRODUCTS": "Import products",
-    "IMPORT_SERVICES": "Import services"
+    "IMPORT_SERVICES": "Import services",
+    "IMPORT_STOCK": "Import opening stock"
   },
   "step": "Step {{number}} of 3: {{name}}",
   "steps": { "upload": "send the spreadsheet", "preview": "review", "result": "result" },
@@ -14,7 +16,8 @@
     "undo": "Undo",
     "close": "Close",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "go_adjustments": "Go to adjustments"
   },
   "upload": {
     "unit_label": "Records will go to unit",
@@ -28,7 +31,9 @@
     "file_label": "File (CSV or XLSX)",
     "create_only": "Create only: do not change what already exists",
     "send": "Send and review",
-    "sending": "Sending..."
+    "sending": "Sending...",
+    "date_label": "Stock date",
+    "date_required": "Enter the date."
   },
   "duplicate": {
     "message": "This file was already imported on {{date}}.",
@@ -47,7 +52,8 @@
       "COMMITTED": "done",
       "PARTIAL": "done with rows left out",
       "FAILED": "failed",
-      "UNDONE": "undone"
+      "UNDONE": "undone",
+      "STOPPED": "stopped halfway"
     }
   },
   "preview": {
@@ -65,7 +71,14 @@
     "errors_csv": "Download errors (CSV)",
     "errors_xlsx": "Download errors (XLSX)",
     "import": "Import {{count}} rows",
-    "import_one": "Import {{count}} row"
+    "import_one": "Import {{count}} row",
+    "stock_products": "Products going in",
+    "stock_total": "Total",
+    "stock_day": "Stock date",
+    "left_out": "{{count}} rows are left out.",
+    "left_out_one": "{{count}} row is left out.",
+    "stock_confirm": "Add {{count}} products to stock",
+    "stock_confirm_one": "Add {{count}} product to stock"
   },
   "rows": {
     "line": "Row {{number}}",
@@ -91,7 +104,16 @@
     "kept_title": "Rows that stayed",
     "undo_this": "Undo this import",
     "undoing": "Undoing: {{count}} reverted, {{kept}} stayed.",
-    "undone": "Undo: {{count}} reverted, {{kept}} stayed."
+    "undone": "Undo: {{count}} reverted, {{kept}} stayed.",
+    "stock_running": "Adding to stock...",
+    "stock_done": "{{count}} products went into stock: {{total}}, dated {{date}}.",
+    "stock_done_one": "{{count}} product went into stock: {{total}}, dated {{date}}.",
+    "stock_left_out": "{{count}} rows were left out.",
+    "stock_left_out_one": "{{count}} row was left out.",
+    "stock_none": "Nothing went into stock.",
+    "stock_stopped": "The stock adjustment stopped halfway and did not finish. Resume or give up on the Adjustments tab.",
+    "stock_undone": "Import undone: {{count}} products left stock and the entry was reversed.",
+    "stock_undone_one": "Import undone: {{count}} product left stock and the entry was reversed."
   },
   "close": {
     "title": "Close the import?",
@@ -100,7 +122,8 @@
   "undo": {
     "title": "Undo this import?",
     "message": "What the import created is deactivated and what it changed goes back. What was used or edited later stays.",
-    "confirm": "Undo"
+    "confirm": "Undo",
+    "nothing_changed": "Nothing changed: the import and the stock are as they were."
   },
   "errors": {
     "network": "No answer from the server. Check your connection.",

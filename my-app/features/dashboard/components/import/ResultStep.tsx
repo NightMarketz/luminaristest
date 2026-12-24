@@ -3,15 +3,17 @@ import { useTranslation } from 'next-i18next';
 import { Button } from '../../../../components/ui/Button';
 import { RowList } from './RowList';
 import { Problem } from './shared';
+import { isStopped, StockOutcome } from './stock';
 import type { CadastroImportState } from './useCadastroImport';
 
 interface ResultStepProps {
   state: CadastroImportState;
   onUndo: () => void;
   onClose: () => void;
+  onGoToAdjustments?: () => void;
 }
 
-export function ResultStep({ state, onUndo, onClose }: ResultStepProps) {
+export function ResultStep({ state, onUndo, onClose, onGoToAdjustments }: ResultStepProps) {
   const { t } = useTranslation('cadastro_import');
   const { job, rows, error, work, action } = state;
   if (!job) return null;
@@ -25,7 +27,9 @@ export function ResultStep({ state, onUndo, onClose }: ResultStepProps) {
 
   return (
     <div className="space-y-4">
-      {undone ? (
+      {job.stock ? (
+        <StockOutcome job={job} work={work} undone={undone} onGoToAdjustments={onGoToAdjustments} />
+      ) : undone ? (
         <p role="status" className="text-sm font-semibold">
           {t(work === 'undo' ? 'result.undoing' : 'result.undone', { count: job.undoneRows, kept: job.keptRows })}
         </p>
@@ -71,7 +75,7 @@ export function ResultStep({ state, onUndo, onClose }: ResultStepProps) {
               <Button variant="secondary" onClick={() => void state.download('xlsx', job.id)}>{t('preview.errors_xlsx')}</Button>
             </>
           )}
-          {!undone && job.committedRows > 0 && (
+          {!undone && job.committedRows > 0 && job.status !== 'UNDONE' && !isStopped(job) && (
             <Button variant="secondary" onClick={onUndo}>{t('result.undo_this')}</Button>
           )}
           <Button onClick={onClose}>{t('actions.close')}</Button>
