@@ -112,6 +112,14 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
   const [prefSuccess, setPrefSuccess] = useState<string | null>(null);
   const [prefError, setPrefError] = useState<string | null>(null);
 
+  // Quem entrou com a frase de recuperação chega aqui sem o segundo fator ligado (BRIEF, item 29).
+  const enteredByRecovery = router.query?.secondFactor === 'recovery';
+  const securityRef = useRef<HTMLDivElement>(null);
+  const actorLoaded = Boolean(actor);
+  useEffect(() => {
+    if (enteredByRecovery && actorLoaded) securityRef.current?.scrollIntoView?.();
+  }, [enteredByRecovery, actorLoaded]);
+
   // Sync form data only when the actor first loads (or a different user appears). Saving preferences swaps the
   // actor object in AuthContext; re-copying here would wipe unsaved name/e-mail/password edits.
   const syncedActorId = useRef<string | null>(null);
@@ -455,7 +463,7 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
               </div>
 
               {/* ─── Section 2: Security ─── */}
-              <div className="bg-white dark:bg-neutral-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm overflow-hidden">
+              <div id="seguranca" ref={securityRef} className="scroll-mt-24 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-neutral-800/10">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded shrink-0 bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">
@@ -469,6 +477,11 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
                 </div>
 
                 <div className="p-6 space-y-5">
+                  {enteredByRecovery && (
+                    <p role="status" className="rounded border border-amber-200 dark:border-amber-500/20 bg-amber-50 dark:bg-amber-500/10 p-3 text-sm font-medium text-amber-800 dark:text-amber-300">
+                      {t('secondFactor.recoveryNotice')}
+                    </p>
+                  )}
                   <div>
                     <label htmlFor="currentPassword" className="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">
                       {t('currentPasswordLabel', 'Senha atual')}
