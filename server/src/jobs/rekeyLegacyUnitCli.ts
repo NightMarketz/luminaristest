@@ -98,6 +98,7 @@ export const REKEY_MODELS = [
   'DpVinculo', // BE-INCR-DP-F0-F1 PR-4: vínculo do DP no estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
   'DpEstabelecimentoConvencao', 'DpRepisCertificado', // DP-CONVENCAO PR-1: convenção e certificado do estabelecimento (unitId), sem hash → REKEY pelo F-RK-5
   'TaxObligationOccurrence', // CICLO-FISCAL PR-0: `unitId` = unidade lida na prévia (proveniência), sem hash → REKEY pelo F-RK-5, como o TaxAssessment
+  'StockAdjustment', // ESTOQUE-COM-VALOR PR-2: ajuste da unidade; `bodyHash` não leva o unitId → REKEY pelo F-RK-5
 ] as const;
 
 /**
