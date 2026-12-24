@@ -1036,6 +1036,19 @@
       "asOfRequired": "Enter the date (asOf) for BS/IS.",
       "accountRequired": "Enter the account code for the General Ledger.",
       "rowsFailed": "Couldn't load the result of each row."
+    },
+    "openingGuard": {
+      "compensated": "The balance sheet brought stock that the opening stock had already recorded. Offset by the system:",
+      "uncovered": "Stock the balance sheet no longer covers, recorded by the system:",
+      "entry": "Entry of",
+      "compensation": "offset of stock already counted",
+      "uncoveredKind": "stock not covered by the balance sheet",
+      "stopped": "Stopped (resolve it in Inventory, Adjustments tab):",
+      "reason": {
+        "ACCOUNTING_PERIOD_NOT_OPEN": "the posting month is closed",
+        "LEDGER_BLOCKED": "the entry was refused by the chart of accounts",
+        "UNKNOWN": "the entry has not finished"
+      }
     }
   },
   "reconciliation": {
@@ -3311,7 +3324,9 @@
       "IMPOSTO_JA_RECOLHIDO": "Withheld tax already paid — reverse the tax payment before cancelling",
       "JCP_JA_PAGO": "JCP has a payment booked — reverse the payment and repeat the cancellation",
       "CANCEL_REDRIVE_FAILED": "Cancellation in progress has not completed yet — it will be retried; check the period and stock",
-      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan"
+      "STOCK_NOT_VALUED": "Sale with a product that has no value in the accounting stock — the cost waits until the product is valued; then Rescan",
+      "PHYSICAL_BLOCKED": "Stock adjustment stopped at the physical stock — check the product's balance and reservations; then Rescan",
+      "LEDGER_BLOCKED": "Stock adjustment stopped at the journal entry — check the unit's chart of accounts; then Rescan"
     }
   },
   "simples": {

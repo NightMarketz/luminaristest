@@ -102,10 +102,10 @@ export class ReconcilePendingService {
           resolved++;
         } else {
           // Still pending (item 7 — e.g. MAX_CENTS_EXCEEDED still exceeding): bump attempts so
-          // the retry is visible, WITHOUT re-describing the failure (reasonCode/reasonDetail stay
-          // as the bulk job last captured them) and WITHOUT an audit event (nothing changed for a
-          // human to trail — Fork 4 only fires on a resolve).
-          await this.repo.bumpAttempts(scope, item.sourceType, item.sourceId);
+          // the retry is visible. The reason stays as the bulk job last captured it, unless the
+          // retry says what stopped it this time (`sale.cogs`: the bulk job may never see an old
+          // sale again). WITHOUT an audit event (Fork 4 only fires on a resolve).
+          await this.repo.bumpAttempts(scope, item.sourceType, item.sourceId, outcome.reason);
         }
       } catch (error) {
         // Isolated failure must NOT stop the rescan (mirrors every bulk pass' own invariant) —

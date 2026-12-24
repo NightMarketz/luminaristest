@@ -10359,6 +10359,80 @@
               "type": "null"
             }
           ]
+        },
+        "openingGuard": {
+          "type": "object",
+          "properties": {
+            "compensatedCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "uncoveredCents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "entryId": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "compensation",
+                      "uncovered"
+                    ]
+                  },
+                  "date": {
+                    "type": "string"
+                  },
+                  "cents": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "entryId",
+                  "kind",
+                  "date",
+                  "cents"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "stopped": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "adjustmentId": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "adjustmentId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "compensatedCents",
+            "uncoveredCents",
+            "entries",
+            "stopped"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -10366,6 +10440,81 @@
         "total",
         "ledgerDifferenceCents",
         "openingToClassifyCents"
+      ],
+      "additionalProperties": false
+    },
+    "OpeningGuardSummarySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "compensatedCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "uncoveredCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "entryId": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compensation",
+                  "uncovered"
+                ]
+              },
+              "date": {
+                "type": "string"
+              },
+              "cents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "entryId",
+              "kind",
+              "date",
+              "cents"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "stopped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "adjustmentId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "adjustmentId",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "compensatedCents",
+        "uncoveredCents",
+        "entries",
+        "stopped"
       ],
       "additionalProperties": false
     }
@@ -10473,6 +10622,24 @@
     }
   },
   "StockAdjustmentDto.ts": {
+    "AbortStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reversalDate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId",
+        "reversalDate"
+      ],
+      "additionalProperties": false
+    },
     "CreateStockAdjustmentSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10540,6 +10707,71 @@
       ],
       "additionalProperties": false
     },
+    "ListStockAdjustmentsQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "RetryStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "ReverseStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reversalDate": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "unitId",
+        "reversalDate"
+      ],
+      "additionalProperties": false
+    },
     "StockAdjustmentLineSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10563,6 +10795,186 @@
         "productRef",
         "qty",
         "unitCostCents"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentListItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "APPLYING",
+            "APPLIED",
+            "REVERSING",
+            "REVERSED"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "valueCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "coveredCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "postCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "entryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reversalEntryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lineCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "occurredOn",
+        "valueCents",
+        "coveredCents",
+        "postCents",
+        "entryId",
+        "reversalEntryId",
+        "blockedReason",
+        "lineCount"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentListViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "OPENING",
+                  "VALUATION"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "APPLYING",
+                  "APPLIED",
+                  "REVERSING",
+                  "REVERSED"
+                ]
+              },
+              "occurredOn": {
+                "type": "string"
+              },
+              "valueCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "coveredCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "postCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "entryId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversalEntryId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blockedReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lineCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "status",
+              "occurredOn",
+              "valueCents",
+              "coveredCents",
+              "postCents",
+              "entryId",
+              "reversalEntryId",
+              "blockedReason",
+              "lineCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total"
       ],
       "additionalProperties": false
     },
@@ -10666,6 +11078,20 @@
         "reversalEntryId",
         "blockedReason",
         "lines"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentUnitQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     },
@@ -15802,7 +16228,9 @@
         "IMPOSTO_JA_RECOLHIDO",
         "JCP_JA_PAGO",
         "CANCEL_REDRIVE_FAILED",
-        "STOCK_NOT_VALUED"
+        "STOCK_NOT_VALUED",
+        "PHYSICAL_BLOCKED",
+        "LEDGER_BLOCKED"
       ]
     },
     "ListReconcilePendingQueryDto": {
@@ -15831,7 +16259,9 @@
             "IMPOSTO_JA_RECOLHIDO",
             "JCP_JA_PAGO",
             "CANCEL_REDRIVE_FAILED",
-            "STOCK_NOT_VALUED"
+            "STOCK_NOT_VALUED",
+            "PHYSICAL_BLOCKED",
+            "LEDGER_BLOCKED"
           ]
         },
         "includeResolved": {
@@ -15917,7 +16347,9 @@
             "IMPOSTO_JA_RECOLHIDO",
             "JCP_JA_PAGO",
             "CANCEL_REDRIVE_FAILED",
-            "STOCK_NOT_VALUED"
+            "STOCK_NOT_VALUED",
+            "PHYSICAL_BLOCKED",
+            "LEDGER_BLOCKED"
           ]
         },
         "reasonDetail": {
@@ -15990,7 +16422,9 @@
                   "IMPOSTO_JA_RECOLHIDO",
                   "JCP_JA_PAGO",
                   "CANCEL_REDRIVE_FAILED",
-                  "STOCK_NOT_VALUED"
+                  "STOCK_NOT_VALUED",
+                  "PHYSICAL_BLOCKED",
+                  "LEDGER_BLOCKED"
                 ]
               },
               "reasonDetail": {

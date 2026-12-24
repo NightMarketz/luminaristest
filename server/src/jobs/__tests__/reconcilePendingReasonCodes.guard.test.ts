@@ -19,6 +19,7 @@
  * distinção, não a grafia.
  */
 import { ReconcilePendingReasonCode } from '../../features/accounting/dtos/ReconcilePendingDto';
+import { ADJUSTMENT_BLOCKED_REASONS } from '../../features/accounting/models/StockAdjustment.model';
 import { SYNC_SKIP_ERROR_CODES } from '../../features/accounting/ports/AccountingSyncPort';
 import { StockNotValuedError } from '../../lib/errors';
 import {
@@ -100,8 +101,9 @@ describe('C7r — os 2 "blocked" sem reasonCode passam a ser capturados na tabel
     // + §5.2 item 9.5, mais 4; D-2026-10-14-I4-I5-LACUNAS-EXECUCAO L-2, mais 1 — os 2 desta guarda continuam lá).
     expect(ReconcilePendingReasonCode.options).toEqual(expect.arrayContaining(['OPENING_ENTRY_MISSING', 'MISSING_PAID_WITH_PACKAGE_ID']));
     // CANCELLING PR-0 (0.10): +5 do BLOCKED persistido do cancelamento (4 poison + CANCEL_REDRIVE_FAILED transitório).
-    // BE-INCR-ESTOQUE-COM-VALOR EV-3: +1 (STOCK_NOT_VALUED).
-    expect(ReconcilePendingReasonCode.options).toHaveLength(16);
+    // BE-INCR-ESTOQUE-COM-VALOR EV-3: +1 (STOCK_NOT_VALUED); EV-13: +2 (o ajuste de estoque parado grava o próprio motivo).
+    expect(ReconcilePendingReasonCode.options).toHaveLength(18);
+    expect(ReconcilePendingReasonCode.options).toEqual(expect.arrayContaining([...ADJUSTMENT_BLOCKED_REASONS]));
     expect(ReconcilePendingReasonCode.options).toEqual(
       expect.arrayContaining(['PAYMENT_REVERSAL_INVARIANT_VIOLATED', 'RECEIPT_REVERSAL_INVARIANT_VIOLATED', 'IMPOSTO_JA_RECOLHIDO', 'JCP_JA_PAGO', 'CANCEL_REDRIVE_FAILED']),
     );

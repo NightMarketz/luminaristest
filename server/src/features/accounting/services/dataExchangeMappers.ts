@@ -1,4 +1,5 @@
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow } from 'generated/prisma';
+import type { OpeningGuardSummary } from '../dtos/InventoryDto';
 
 /** Client-facing job summary (omits storageKey — leaks on-disk layout). */
 export interface DataExchangeJobResponse {
@@ -19,6 +20,8 @@ export interface DataExchangeJobResponse {
    * quais jobs são entregáveis ao contador (review 2026-09-10 achado 10). */
   periodStart: string | null;
   periodEnd: string | null;
+  /** Só na resposta do commit dos saldos iniciais: o que a guarda do estoque fez (EV-16). Ausente quando não há nada. */
+  openingGuard?: OpeningGuardSummary;
 }
 
 /** Shared job → response mapper used by the export and import services. */
