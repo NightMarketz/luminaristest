@@ -50,10 +50,12 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
   useEffect(() => {
     if (!aberto || !previa || ehMei(previa)) return;
     let vivo = true;
-    simplesService.obterIssRetido(competencia, { unitId }).then(
-      (iss) => vivo && setConsulta({ previa, iss }),
-      () => vivo && setConsulta({ previa, iss: null }),
-    );
+    const receber = (iss: SimplesIssRetido | null) => {
+      if (!vivo) return;
+      setConsulta({ previa, iss });
+      setConfirmado(null);
+    };
+    simplesService.obterIssRetido(competencia, { unitId }).then(receber, () => receber(null));
     return () => {
       vivo = false;
     };
