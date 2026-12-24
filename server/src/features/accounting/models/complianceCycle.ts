@@ -19,7 +19,8 @@ export type OccurrenceState = (typeof OCCURRENCE_STATES)[number];
 /**
  * As transições permitidas. Acréscimo ao esboço do BRIEF §7: a obrigação sem prévia de valor (declaração) sai de `EXPECTED`
  * ou `AWAITING_PREREQUISITE` direto para `FILE_GENERATED` (itens 19 a 21) ou `AWAITING_HUMAN` (itens 14 e 22); sem isso ela
- * teria de passar por uma `PREVIEW_CALCULATED` que nunca existiu.
+ * teria de passar por uma `PREVIEW_CALCULATED` que nunca existiu. As finais só saem quando a pessoa desfaz a própria marcação
+ * (dono, 23/12/2026), e voltam ao começo: a rotina refaz o resto.
  */
 export const OCCURRENCE_TRANSITIONS: Readonly<Record<OccurrenceState, readonly OccurrenceState[]>> = {
   EXPECTED: ['AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'FILE_GENERATED', 'AWAITING_HUMAN', 'WAIVED'],
@@ -28,8 +29,8 @@ export const OCCURRENCE_TRANSITIONS: Readonly<Record<OccurrenceState, readonly O
   CONFIRMED: ['FILE_GENERATED', 'AWAITING_HUMAN', 'PREVIEW_CALCULATED' /* apuração substituída */, 'WAIVED'],
   FILE_GENERATED: ['AWAITING_HUMAN', 'COMPLETED', 'WAIVED'],
   AWAITING_HUMAN: ['COMPLETED', 'WAIVED'],
-  COMPLETED: [],
-  WAIVED: [],
+  COMPLETED: ['EXPECTED'],
+  WAIVED: ['EXPECTED'],
 };
 
 /** Pré-requisitos que valem em qualquer país; os do país vêm da borda (BR: `PRE_REQUISITOS_BR`). */
@@ -81,7 +82,7 @@ export type DueStatus = (typeof DUE_STATUSES)[number];
 /** F-CF-7 a: avisa a partir de 5 dias úteis antes do vencimento. */
 export const NOTICE_BUSINESS_DAYS = 5;
 
-export const isFinal = (state: OccurrenceState): boolean => OCCURRENCE_TRANSITIONS[state].length === 0;
+export const isFinal = (state: OccurrenceState): boolean => state === 'COMPLETED' || state === 'WAIVED';
 
 /** Situação do prazo, derivada na leitura e nunca gravada; `null` em estado final. */
 export function dueStatusOf(state: OccurrenceState, dueDate: string, today: string, businessDaysToDue: number): DueStatus | null {

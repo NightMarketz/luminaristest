@@ -6,6 +6,10 @@ import type { AccountingScope } from '../models/AccountingScope';
  * `formaApuracaoTravadaEm` (X7: só a confirmação da apuração grava, na própria tx — F-X7-5 a).
  */
 export interface CompanyFiscalProfileData {
+  /** CICLO-FISCAL PR-2 (item 16): ausentes = a escrita não os toca. */
+  complianceAutoConfirmFamilies?: Prisma.InputJsonValue;
+  complianceCutoffBusinessDay?: number;
+  assessmentUnitId?: string | null;
   regime: string;
   grandePorte: boolean | null;
   inativa: boolean;

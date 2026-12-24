@@ -3691,6 +3691,31 @@
             "boolean",
             "null"
           ]
+        },
+        "complianceAutoConfirmFamilies": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "complianceCutoffBusinessDay": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 23
+        },
+        "assessmentUnitId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -4301,6 +4326,9 @@
             "string",
             "null"
           ]
+        },
+        "marked": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4317,7 +4345,85 @@
         "preview",
         "sourceType",
         "sourceId",
-        "notice"
+        "notice",
+        "marked"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationScopeSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationMarkSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "WAIVED"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FILED",
+            "PAID",
+            "WAIVED"
+          ]
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "state",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationInputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "unitId",
+        "input"
       ],
       "additionalProperties": false
     }

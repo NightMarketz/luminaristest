@@ -2010,6 +2010,10 @@ model CompanyFiscalProfile {
   // sustentam LOCACAO_IMOVEL_PROPRIO_NO_SIMPLES e CESSAO_MAO_DE_OBRA_MEDICA. null = não declarado.
   declaraLocacaoImovelProprio      Boolean?
   declaraCessaoMaoDeObraMedica     Boolean?
+  // CICLO-FISCAL PR-2 (item 16; F-CF-3 b, F-CF-6 a, F-CF-10 a): política do ciclo de obrigações do ano.
+  complianceAutoConfirmFamilies    Json? // string[]; vazio/null = desligado
+  complianceCutoffBusinessDay      Int     @default(5) // n-ésimo dia útil do mês seguinte à competência
+  assessmentUnitId                 String? // unidade que a rotina usa; null = a da última apuração confirmada
   createdById                      String?
   updatedById                      String?
   createdAt                        DateTime           @default(now())

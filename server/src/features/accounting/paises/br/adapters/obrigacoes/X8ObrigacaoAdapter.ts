@@ -3,7 +3,7 @@ import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAsse
 import type { PisCofinsAssessmentService } from '../../../../services/PisCofinsAssessmentService';
 import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import { PisCofinsPreviewSchema } from '../../../../dtos/PisCofinsDto';
-import { avisoDeRetencao, avisosDe, contasDaProvisao, preRequisitoDoErro, unidadeDaUltima } from './comum';
+import { avisoDeRetencao, avisosDe, contasDaProvisao, entradaDaOcorrencia, preRequisitoDoErro, unidadeDaUltima } from './comum';
 
 /** CICLO-FISCAL PR-1 (itens 8 e 9) — PIS e Cofins: a prévia do X8, com o tributo da ocorrência. */
 export class X8ObrigacaoAdapter implements ObligationHandlerPort {
@@ -20,9 +20,14 @@ export class X8ObrigacaoAdapter implements ObligationHandlerPort {
     return unidadeDaUltima((await this.repo.findConfirmedByYear(ownerUserId, fiscalYear)).filter((r) => this.obligations.includes(r.tributo)));
   }
 
-  async preview(scope: AccountingScope, { obligation, period }: OccurrenceRef): Promise<PreviewOutcome> {
+  parseInput(raw: unknown, { period }: OccurrenceRef): Record<string, unknown> {
     const [ano, mes] = period.split('-');
-    const p = await this.service.previewPeloSistema(scope, PisCofinsPreviewSchema.parse({ unitId: scope.unitId, anoCalendario: Number(ano), periodo: `M${mes}` }));
+    return entradaDaOcorrencia(PisCofinsPreviewSchema, { unitId: '-', anoCalendario: Number(ano), periodo: `M${mes}` }, raw);
+  }
+
+  async preview(scope: AccountingScope, { obligation, period, informedInput }: OccurrenceRef): Promise<PreviewOutcome> {
+    const [ano, mes] = period.split('-');
+    const p = await this.service.previewPeloSistema(scope, PisCofinsPreviewSchema.parse({ ...((informedInput ?? {}) as object), unitId: scope.unitId, anoCalendario: Number(ano), periodo: `M${mes}` }));
     const linha = obligation === 'PIS' ? p.pis : p.cofins;
     return {
       preview: {

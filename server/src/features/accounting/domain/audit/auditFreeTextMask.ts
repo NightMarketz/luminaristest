@@ -46,6 +46,7 @@ import { normalizeCounterpartyName } from '../../models/Counterparty.model';
  * incluindo o post MANUAL (`entry.posted`), que hoje é o único canal sem boundary nenhum.
  */
 export const MASKABLE_FREE_TEXT_KEYS: Record<string, readonly string[]> = {
+  'fiscal.tax_obligation.marked': ['receipt'],
   'entry.posted':       ['description'], // manual e automático; o auditDescription do AP/AR continua atuando antes
   'entry.drafted':      ['description'],
   'entry.draft_updated': ['description'],

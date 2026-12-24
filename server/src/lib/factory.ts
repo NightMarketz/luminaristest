@@ -121,6 +121,7 @@ import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapter
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/adapters/CalendarioObrigacoesBrAdapter';
 import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
+import { ReinfRegistroProprioAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfRegistroProprioAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
@@ -2013,6 +2014,8 @@ export class ApplicationFactory {
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia OBRIGACAO_REGIME
       this.repositories.account, // IRRF-DISTRIBUICAO PR-1 item 8: contas do mapa do PL (escopo + Equity)
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9a / 10: avisos do teto nas obrigações
+      // CICLO-FISCAL PR-2 (item 16): famílias lidas na chamada, quando o ciclo já está montado.
+      { families: () => this.services.complianceCycle.families(), units: this.repositories.dynamicTable },
     );
     // Hoisted no LEGAL-PARAMS PR-4: o TaxAssessmentRecalcService também o injeta.
     const pisCofinsAssessmentService = new PisCofinsAssessmentService(
@@ -2614,6 +2617,8 @@ export class ApplicationFactory {
           new IbsCbsObrigacaoAdapter(ibsCbsAssessmentService, this.repositories.consumptionTaxAssessment),
           new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
         ],
+        records: [new ReinfRegistroProprioAdapter(this.repositories.reinfBatch)],
+        audit: auditService,
         policy: this.policies.accounting,
       }),
       // BE-INCR-LEGAL-PARAMS PR-4 (item 10): recálculo das apurações quando uma linha de lei é publicada/revogada.

@@ -20,6 +20,10 @@ describe('complianceCycle (CICLO-FISCAL PR-0, BRIEF §7)', () => {
     }
   });
 
+  it('de um estado final só se volta ao começo (desfazer a marcação)', () => {
+    for (const from of ['COMPLETED', 'WAIVED'] as const) expect(OCCURRENCE_TRANSITIONS[from]).toEqual(['EXPECTED']);
+  });
+
   it('a declaração sem prévia chega ao arquivo e à pessoa sem passar por PREVIEW_CALCULATED (itens 14 e 19 a 22)', () => {
     for (const from of ['EXPECTED', 'AWAITING_PREREQUISITE'] as const) {
       expect(() => assertTransition(from, 'FILE_GENERATED')).not.toThrow();
