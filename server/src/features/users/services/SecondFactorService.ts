@@ -110,11 +110,14 @@ export class SecondFactorService {
   }
 
   private async checkLoginCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
-    const { login, row } = await this.challenged(challenge);
+    const { login, row, tenantUserId } = await this.challenged(challenge);
     const keyring = this.keyring(); // sem chave: 503 antes de contar a tentativa
     await this.countAttempt(row.id);
     const counter = this.matchCode(row, code, keyring);
-    await this.repo.runTransaction((tx) => this.consume(row.id, counter, tx));
+    await this.repo.runTransaction(async (tx) => {
+      await this.consume(row.id, counter, tx);
+      await this.closeOpenReset(tx, { userId: login.user.id, tenantUserId }, login.user.id, 'LOGIN');
+    });
     return login;
   }
 
@@ -138,6 +141,7 @@ export class SecondFactorService {
       const version = await this.users.incrementTokenVersion(userId, tx);
       if (version !== login.tokenVersion + 1) throw challengeExpired();
       await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_PHRASE_USED);
+      await this.closeOpenReset(tx, { userId, tenantUserId }, userId, 'LOGIN');
       return version;
     });
     return { ...login, tokenVersion };
@@ -172,6 +176,8 @@ export class SecondFactorService {
         userId: targetUserId,
         via: 'ADMIN',
       });
+      const scope = { userId: actor.userId, tenantUserId: membership!.tenantUserId };
+      await this.closeOpenReset(tx, scope, targetUserId, 'DISABLED');
     });
   }
 
@@ -281,13 +287,15 @@ export class SecondFactorService {
   }
 
   /**
-   * Fecha o pedido aberto e não vencido de `accountId`, com a trilha, na transação de quem chama. `scope` é o dono da trilha; `userId` dele é quem age.
+   * Fecha o pedido aberto e não vencido de `accountId`, com a trilha, na transação de quem chama. Vale para quem cancela
+   * pela conta, entra com código ou frase, ou desliga o fator por outro caminho: um pedido antigo nunca desliga um fator
+   * ligado depois (item 50). `scope` é o dono da trilha; `userId` dele é quem age.
    */
   private async closeOpenReset(
     tx: Tx,
     scope: { userId: string; tenantUserId: string },
     accountId: string,
-    via: 'SESSION',
+    via: 'SESSION' | 'LOGIN' | 'DISABLED',
   ): Promise<boolean> {
     const open = await this.repo.findOpenReset(accountId, tx);
     const by = { closedBy: scope.userId, closeReason: via };
@@ -383,6 +391,7 @@ export class SecondFactorService {
       if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
       const version = await this.users.incrementTokenVersion(actor.userId, tx);
       await this.record(tx, actor, SECOND_FACTOR_DISABLED);
+      await this.closeOpenReset(tx, actor, actor.userId, 'DISABLED');
       return version;
     });
     return { tokenVersion };

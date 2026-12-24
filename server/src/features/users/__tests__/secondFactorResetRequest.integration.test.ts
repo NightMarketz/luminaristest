@@ -221,3 +221,106 @@ describe('cancelar pela conta (item 49; critério 22)', () => {
     expect(resets.length).toBe(status === 'EXECUTED' ? 1 : 0);
   });
 });
+
+describe('entrar no meio da espera (item 50; critério 21)', () => {
+  it('código errado não cancela; o certo cancela (via LOGIN) e efetivar não desliga', async () => {
+    const a = await account();
+    const { secret } = await enable(a);
+    const { id } = await openRequest(a);
+
+    await expect(service().loginWithCode(await challenge(a.id), wrongCode(secret))).rejects.toMatchObject({
+      errorCode: 'SECOND_FACTOR_INVALID',
+    });
+    expect((await requestRow(id)).status).toBe('PENDING');
+
+    await service().loginWithCode(await challenge(a.id), codeFor(secret));
+
+    expect(await requestRow(id)).toMatchObject({ status: 'CANCELLED', closeReason: 'LOGIN' });
+    expect(await cancelled()).toEqual([{ actorType: 'USER', payload: { userId: a.id, requestId: id, via: 'LOGIN' } }]);
+    expect(await efetivar(id)).toBe(0);
+    expect(await service().isEnabled(a.id)).toBe(true);
+  });
+
+  it('a frase certa cancela (via LOGIN); a errada não', async () => {
+    const a = await account();
+    const { phrase } = await enable(a);
+    const { id } = await openRequest(a);
+
+    await expect(service().loginWithPhrase(await challenge(a.id), 'abacate '.repeat(12))).rejects.toBeDefined();
+    expect((await requestRow(id)).status).toBe('PENDING');
+
+    await service().loginWithPhrase(await challenge(a.id), phrase);
+
+    expect(await requestRow(id)).toMatchObject({ status: 'CANCELLED', closeReason: 'LOGIN' });
+  });
+
+  it('login de conta sem fator entra e não mexe no pedido', async () => {
+    const a = await account();
+    const { id } = await seedRequest(a.id);
+
+    const res = await request(app).post('/api/auth/login').send({ identifier: a.actor.username, password: PASSWORD });
+
+    expect(res.status).toBe(200);
+    expect((await requestRow(id)).status).toBe('PENDING');
+    expect(await cancelled()).toEqual([]);
+  });
+});
+
+describe('todo caminho que desliga o fator fecha o pedido (lacuna L-20261224-122125-94e3)', () => {
+  it('desligar e ligar de novo: passadas as 24 h, efetivar não desliga o fator novo', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+
+    const off = await post(a.cookie, `${BASE}/disable`, { currentPassword: PASSWORD });
+    a.cookie = sessionCookie(off)!;
+    await enable(a, null); // o telefone ficou guardado
+
+    expect(await efetivar(id)).toBe(0);
+    expect(await service().isEnabled(a.id)).toBe(true);
+    expect(await requestRow(id)).toMatchObject({ status: 'CANCELLED', closeReason: 'DISABLED' });
+    expect(await cancelled()).toEqual([{ actorType: 'USER', payload: { userId: a.id, requestId: id, via: 'DISABLED' } }]);
+  });
+
+  it('a liberação pela Luminaris também fecha o pedido da conta liberada', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+    // O pedido nasceu quando a conta era dona; depois ela virou funcionária.
+    const boss = await account();
+    await prisma.tenantMembership.create({
+      data: { tenantUserId: boss.id, memberUserId: a.id, status: 'ACTIVE', invitedById: boss.id },
+    });
+    const admin = await account();
+
+    await service().resetByAdmin({ ...admin.actor, role: Role.ADMIN, userRole: Role.ADMIN }, a.id, PASSWORD);
+
+    expect(await requestRow(id)).toMatchObject({ status: 'CANCELLED', closedBy: admin.id, closeReason: 'DISABLED' });
+    expect((await cancelled())[0].payload).toEqual({ userId: a.id, requestId: id, via: 'DISABLED' });
+  });
+});
+
+describe('sem a trilha, nada vale (mesma transação)', () => {
+  const breakTrail = () =>
+    prisma.$executeRawUnsafe(
+      `CREATE TRIGGER fail_trail BEFORE INSERT ON audit_events WHEN NEW.eventType = 'second_factor.reset_cancelled'
+       BEGIN SELECT RAISE(ABORT, 'trilha fora'); END`,
+    );
+
+  it('cancelar, entrar e desligar desfazem tudo quando o evento do cancelamento não grava', async () => {
+    const a = await account();
+    const { secret, phrase } = await enable(a);
+    const { id } = await openRequest(a);
+    await breakTrail();
+
+    expect((await cancel(a.cookie)).status).toBeGreaterThanOrEqual(500);
+    await expect(service().loginWithCode(await challenge(a.id), codeFor(secret))).rejects.toBeDefined();
+    await expect(service().loginWithPhrase(await challenge(a.id), phrase)).rejects.toBeDefined();
+    await expect(service().disable(a.actor, PASSWORD)).rejects.toBeDefined();
+
+    expect((await requestRow(id)).status).toBe('PENDING');
+    expect(await service().isEnabled(a.id)).toBe(true);
+    // O contador do código não foi gasto: o rollback levou o `consume` junto.
+    expect((await prisma.userSecondFactor.findFirstOrThrow({ where: { userId: a.id } })).lastCounter).toBeNull();
+  });
+});
