@@ -1,3 +1,4 @@
+import type { NotaConferir } from '../models/simplesIssRetido';
 import { z } from 'zod';
 import { isValidCompetencia, isValidDateOnly } from '../models/dates';
 import { MAX_CENTS } from '../models/money';
@@ -278,6 +279,21 @@ export type SimplesSegregacaoView = {
   parcelas: Array<SimplesSegregacaoParcela & { excluir: TributoSimples[] }>;
   updatedAt: string;
 };
+/** RETENCOES-FONTE item 25 (P1): GET /segregacao/:competencia/iss-retido. */
+export type SimplesIssRetidoView = {
+  competencia: string;
+  regimeApuracao: 'COMPETENCIA' | 'CAIXA';
+  /** Receita das notas com ISS retido no mês, limitada à receita de serviço da apuração. */
+  calculadoCents: number;
+  /** O que a segregação salva já tira do ISS. */
+  declaradoCents: number;
+  notas: number;
+  /** Notas retidas fora do cálculo, com o porquê. */
+  conferir: NotaConferir[];
+  /** O conjunto inteiro do mês, pronto para o PUT: as outras parcelas e a do ISS retido. */
+  parcelasSugeridas: SimplesSegregacaoParcela[];
+  exigeConfirmacao: boolean;
+};
 export type SalaoParceriaContratoView = {
   id: string;
   unitId: string;
@@ -305,6 +321,8 @@ export const SimplesDasRegistroSchema = z
     valorCents: cents.refine((v) => v > 0, 'valor do DAS > 0'),
     vencimento: dateOnly('vencimento'),
     sourceDocumentId: z.string().min(1).nullable().optional(),
+    /** RETENCOES-FONTE item 25: a receita com ISS retido que a pessoa confirmou estar fora do DAS; obrigatório quando houver. */
+    issRetidoConfirmadoCents: cents.optional(),
   })
   .strict();
 export type SimplesDasRegistro = z.infer<typeof SimplesDasRegistroSchema>;

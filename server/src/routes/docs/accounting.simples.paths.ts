@@ -52,6 +52,25 @@
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
  *         '409': { $ref: '#/components/responses/UnitDeleted' }
  *
+ *   /api/accounting/simples/segregacao/{competencia}/iss-retido:
+ *     get:
+ *       summary: Revenue of the month whose ISS was withheld by the customer, ready to confirm (RETENCOES-FONTE item 25)
+ *       description: >-
+ *         Soma a receita das NFS-e com ISS retido no mes certo conforme o regime (no caixa, o mes do recebimento) e devolve as
+ *         parcelas prontas para o PUT da segregacao. Nao grava. O sistema nao sabe se o tomador recolheu o imposto
+ *         (LC 123 art. 21 par. 4 VII). Notas que pedem analise vem em conferir, fora da soma. 400 - MEI ou sem perfil.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: competencia, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'SimplesIssRetidoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *
  *   /api/accounting/simples/segregacao/{competencia}:
  *     get:
  *       summary: Read the manual revenue segregation of a month (BE-INCR-SIMPLES-GET-ENTRADAS item 2)
@@ -293,6 +312,7 @@
  *                 valorCents:       { type: integer, minimum: 1 }
  *                 vencimento:       { type: string, format: date }
  *                 sourceDocumentId: { type: string, nullable: true }
+ *                 issRetidoConfirmadoCents: { type: integer, minimum: 0, description: 'Receita com ISS retido confirmada fora do DAS. Obrigatorio quando o mes tem nota com ISS retido ou parcela ISS_RETIDO; diferente da segregacao salva = 400 iss_retido_das_sem_confirmacao' }
  *       responses:
  *         '200': { description: 'ApuracaoSimples com dasOficial' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

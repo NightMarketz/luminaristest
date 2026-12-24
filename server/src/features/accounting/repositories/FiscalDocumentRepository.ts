@@ -130,6 +130,15 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
     return out;
   }
 
+  public async listNfseIssRetido(scope: AccountingScope, saleIds: readonly string[], competencia: string | null): Promise<FiscalDocument[]> {
+    const retidas = await prisma.fiscalDocument.findMany({
+      where: { ...accountingScopeWhere(scope), kind: 'NFSE', ambiente: 'producao', tpRetISSQN: 2, status: { in: [...NOTA_VALIDA_STATUSES] }, deletedAt: null },
+      orderBy: [{ dCompet: 'asc' }, { id: 'asc' }],
+    });
+    const vendas = new Set(saleIds);
+    return retidas.filter((d) => vendas.has(d.saleId) || (competencia !== null && d.dCompet.startsWith(`${competencia}-`)));
+  }
+
   public async somaNfseAutorizadaNaCompetencia(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<bigint> {
     const r = await this.db(tx).fiscalDocument.aggregate({
       where: {

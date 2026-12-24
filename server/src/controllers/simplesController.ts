@@ -91,6 +91,24 @@ export const getSimplesSegregacao = async (req: Request, res: Response) => {
   }
 };
 
+/** GET /api/accounting/simples/segregacao/:competencia/iss-retido?unitId= (RETENCOES-FONTE item 25, P1). */
+export const getSimplesIssRetido = async (req: Request, res: Response) => {
+  try {
+    const user = getUserContextFromRequest(req);
+    if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const p = CompetenciaParamSchema.safeParse(req.params);
+    if (!p.success) return bad(res, p.error.flatten());
+    const q = SimplesUnitQuerySchema.safeParse(req.query);
+    if (!q.success) return bad(res, q.error.flatten());
+    const scope = await getFactory().getAccountingScopeResolver().resolve(user, q.data.unitId, { access: 'read' });
+    await backfillSeCaixa(scope, p.data.competencia);
+    const data = await getFactory().getSimplesIssRetidoService().obter(scope, p.data.competencia);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
 /** POST /api/accounting/simples/parcerias */
 export const createParceria = async (req: Request, res: Response) => {
   try {
@@ -213,6 +231,7 @@ export const putDasSimples = async (req: Request, res: Response) => {
     if (!b.success) return bad(res, b.error.flatten());
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, b.data.unitId, { access: 'write' });
     await backfillSeCaixa(scope, p.data.competencia);
+    await getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, p.data.competencia, b.data);
     const data = await apuracao().registrarDas(scope, p.data.competencia, b.data);
     return res.json({ success: true, data });
   } catch (error) {

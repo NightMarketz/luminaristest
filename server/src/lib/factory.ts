@@ -233,6 +233,7 @@ import { ReinfService } from '../features/accounting/services/ReinfService';
 import { SimplesEntradasService } from '../features/accounting/services/SimplesEntradasService';
 import { ReceitaFiscalService } from '../features/accounting/services/ReceitaFiscalService';
 import { ReceitaFiscalRecebimentoService } from '../features/accounting/services/ReceitaFiscalRecebimentoService';
+import { SimplesIssRetidoService } from '../features/accounting/services/SimplesIssRetidoService';
 import { SimplesApuracaoService } from '../features/accounting/services/SimplesApuracaoService';
 import { SimplesDeclaracaoService } from '../features/accounting/services/SimplesDeclaracaoService';
 import { SimplesRegistroCaixaService } from '../features/accounting/services/SimplesRegistroCaixaService';
@@ -1203,6 +1204,7 @@ export class ApplicationFactory {
     receitaFiscal: ReceitaFiscalService; // X14 PR-2
     receitaFiscalRecebimento: ReceitaFiscalRecebimentoService; // X14-CAIXA PR-1
     simplesApuracao: SimplesApuracaoService; // X14 PR-3
+    simplesIssRetido: SimplesIssRetidoService;
     simplesDeclaracao: SimplesDeclaracaoService; // X14 PR-4
     simplesRegistroCaixa: SimplesRegistroCaixaService; // X14-CAIXA PR-3
     pisCofinsAssessment: PisCofinsAssessmentService; // X8 PR-2
@@ -2126,6 +2128,16 @@ export class ApplicationFactory {
       this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
       this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
     );
+    const simplesIssRetidoService = new SimplesIssRetidoService(
+      this.repositories.fiscalDocument,
+      this.repositories.receitaFiscal,
+      this.repositories.receitaFiscalRecebimento,
+      this.repositories.simplesEntradas,
+      this.repositories.companyFiscalProfile,
+      simplesApuracaoService,
+      auditService,
+      this.policies.accounting,
+    );
     const ibsCbsAssessmentService = new IbsCbsAssessmentService(
       this.repositories.consumptionTaxAssessment,
       this.repositories.companyFiscalProfile,
@@ -2566,6 +2578,7 @@ export class ApplicationFactory {
       receitaFiscalRecebimento: new ReceitaFiscalRecebimentoService(this.repositories.receitaFiscalRecebimento, this.repositories.companyFiscalProfile),
       // BE-INCR-SIMPLES-NACIONAL PR-3 (nó X14): apuração ME/EPP, registro do DAS oficial e provisão.
       simplesApuracao: simplesApuracaoService,
+      simplesIssRetido: simplesIssRetidoService,
       // BE-INCR-SIMPLES-NACIONAL PR-4 (nó X14, itens 27–28): espelhos DASN-SIMEI e DEFIS.
       simplesDeclaracao: new SimplesDeclaracaoService(
         this.repositories.simplesDeclaracao,
@@ -3114,6 +3127,7 @@ export class ApplicationFactory {
   public getSimplesEntradasService = (): SimplesEntradasService => this.services.simplesEntradas;
   public getReceitaFiscalService = (): ReceitaFiscalService => this.services.receitaFiscal;
   public getReceitaFiscalRecebimentoService = (): ReceitaFiscalRecebimentoService => this.services.receitaFiscalRecebimento;
+  public getSimplesIssRetidoService = (): SimplesIssRetidoService => this.services.simplesIssRetido;
   public getSimplesApuracaoService = (): SimplesApuracaoService => this.services.simplesApuracao;
   public getSimplesDeclaracaoService = (): SimplesDeclaracaoService => this.services.simplesDeclaracao;
   public getSimplesRegistroCaixaService = (): SimplesRegistroCaixaService => this.services.simplesRegistroCaixa;
