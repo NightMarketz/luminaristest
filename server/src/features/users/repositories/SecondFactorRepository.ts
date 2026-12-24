@@ -52,7 +52,7 @@ export class SecondFactorRepository implements ISecondFactorRepository {
   }
 
   public async findFailedSince(id: string): Promise<Date | null> {
-    const row = await prisma.userSecondFactor.findUnique({ where: { id }, select: { failedSince: true } });
+    const row = await prisma.userSecondFactor.findFirst({ where: { id, deletedAt: null }, select: { failedSince: true } });
     return row?.failedSince ?? null;
   }
 
