@@ -324,7 +324,7 @@ export class PasswordReleaseService {
       to: [account.email],
       templateKey: 'password-release-notice',
       locale,
-      vars: { availableAt: mailDateTime(availableAt, locale) },
+      vars: { availableAt: mailDateTime(availableAt, locale, accountSecurityScope(account.id, account.id).timeZone) },
       attachmentJobIds: [],
     };
     const scope = { ownerUserId: account.id, requestedBy: 'CLI' };
