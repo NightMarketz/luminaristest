@@ -41,6 +41,13 @@ export class SimplesApuracaoRepository implements ISimplesApuracaoRepository {
     return prisma.simplesApuracao.findFirst({ where: { userId: ownerUserId, competencia, status: 'CONFIRMED', deletedAt: null }, orderBy: { createdAt: 'desc' } });
   }
 
+  public async findSemProvisaoDaPj(ownerUserId: string, ano: number): Promise<SimplesApuracao[]> {
+    return prisma.simplesApuracao.findMany({
+      where: { userId: ownerUserId, competencia: { startsWith: `${ano}-` }, status: 'CONFIRMED', deletedAt: null, provisaoEntryId: null },
+      orderBy: { competencia: 'asc' },
+    });
+  }
+
   public async supersede(scope: AccountingScope, id: string, tx: Prisma.TransactionClient): Promise<number> {
     const r = await tx.simplesApuracao.updateMany({ where: { id, ...accountingScopeWhere(scope), status: 'CONFIRMED' }, data: { status: 'SUPERSEDED' } });
     return r.count;

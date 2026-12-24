@@ -6,6 +6,7 @@ import { LalurAccountDeletionGuard } from '../LalurAccountDeletionGuard';
 import { statementParserBr } from '../StatementParserBr';
 import { TaxProvisionClosingGuard } from '../TaxProvisionClosingGuard';
 import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
+import type { SimplesApuracaoService } from '../../../../services/SimplesApuracaoService';
 
 /**
  * Onda 1.2: os adaptadores BR das portas do núcleo do razão (`ports/LedgerPorts.ts`). As regras que antes viviam DENTRO de
@@ -81,7 +82,8 @@ describe('TaxProvisionClosingGuard (X7 item 18 / X8 item 19)', () => {
     memoria: [],
     ...over,
   });
-  const guardCom = (rows: unknown[]) => new TaxProvisionClosingGuard({ findConfirmedByYear: jest.fn(async () => rows) } as never);
+  const guardCom = (rows: unknown[], das: Awaited<ReturnType<SimplesApuracaoService['provisoesPendentes']>> = []) =>
+    new TaxProvisionClosingGuard({ findConfirmedByYear: jest.fn(async () => rows) } as never, { provisoesPendentes: jest.fn(async () => das) });
 
   it('bloqueia o encerramento com provisão pendente, listando os ids', async () => {
     const guard = guardCom([linha({ id: 'ta-1' }), linha({ id: 'ta-2', provisaoEntryId: 'je-9' }), linha({ id: 'ta-3' })]);
@@ -94,6 +96,17 @@ describe('TaxProvisionClosingGuard (X7 item 18 / X8 item 19)', () => {
     await expect(
       guardCom([linha({ provisaoEntryId: 'je-1' }), linha({ devidoCents: 0n })]).assertCanClose(scope, 2026),
     ).resolves.toBeUndefined();
+  });
+
+  it('bloqueia com DAS sem provisão, dizendo o mês, o documento e o motivo de cada um', async () => {
+    const guard = guardCom([], [
+      { id: 'sa-1', competencia: '2026-05', numeroDocumento: '111', motivo: 'Falta a conta.' },
+      { id: 'sa-2', competencia: '2026-11', numeroDocumento: '222', motivo: 'Reabra o mês.' },
+    ]);
+    await expect(guard.assertCanClose(scope, 2026)).rejects.toMatchObject({
+      message: 'Há DAS de 2026 registrado(s) sem a provisão na contabilidade, e o ano encerraria sem essa despesa. 05/2026 (documento 111): Falta a conta. 11/2026 (documento 222): Reabra o mês.',
+      details: { simplesApuracaoIds: ['sa-1', 'sa-2'] },
+    });
   });
 });
 

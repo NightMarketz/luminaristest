@@ -621,6 +621,26 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       expect(await foto(pj)).toEqual(antes);
     }, 60_000);
 
+    // L-20261223-221603-63fa (dono, 24/12/2026): trava como nos outros tributos.
+    it('encerrar o exercício com o DAS pendente: recusa em qualquer unidade e diz por quê; com a provisão lançada, encerra', async () => {
+      const pj = await novaPj();
+      await servico(pj);
+      await periodo(pj, NOV, 'SOFT_CLOSED');
+      naData('2026-12-31T15:00:00.000Z');
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(true);
+      const { id } = await prisma.simplesApuracao.findFirstOrThrow({ where: { userId: pj.id } });
+      const outra = `${pj.unitId}-b`;
+      await seedUnit({ userId: pj.id, id: outra });
+      const encerrar = (scope: Pj['scope']) => getFactory().getExerciseClosingService().closeExercise(scope, 2026);
+      for (const scope of [pj.scope, resolveAccountingScopeInternal({ userId: pj.id }, outra)]) {
+        await expect(encerrar(scope)).rejects.toMatchObject({ message: expect.stringContaining(`11/2026 (documento DAS-1): ${REABRA}`), details: { simplesApuracaoIds: [id] } });
+      }
+
+      await periodo(pj, NOV, 'OPEN');
+      expect(await pendente(pj, 'DAS-1', 530_000)).toBe(false);
+      expect(await encerrar(pj.scope)).toMatchObject({ postings: expect.arrayContaining([expect.objectContaining({ creditCents: 530_000n })]) });
+    }, 60_000);
+
     it('retificado para mais e para menos depois do lançamento em mês posterior: uma provisão viva, no valor do último', async () => {
       const pj = await definitiva();
       for (const [numero, valor] of [['DAS-1', 530_000], ['DAS-2', 560_000], ['DAS-3', 490_000]] as const) {

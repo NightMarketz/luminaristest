@@ -101,6 +101,8 @@
 >     o contador decide. O item 12 acima fica para o mês fechado que ainda pode reabrir.
 > 17. **Exclusão de usuário e os arquivos gerados**: *"Apagar junto"*. Quem exclui a conta apaga também os arquivos fiscais dela
 >     no disco (PR próprio, `L-20261223-175218-f4c2`).
+> 18. **Encerrar o exercício com DAS sem a provisão** (item 17b; `L-20261223-221603-63fa`; dono, 24/12/2026): *"Travar, como os
+>     outros"*. O encerramento recusa e lista cada competência com o motivo, em qualquer unidade da empresa.
 >
 > Pela execução, sem mudar decisão:
 > - o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai sem o resultado encerrado;

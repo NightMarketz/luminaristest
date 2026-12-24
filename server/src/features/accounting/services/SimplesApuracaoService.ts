@@ -578,7 +578,7 @@ export class SimplesApuracaoService {
   private async dasOficial(scope: AccountingScope, das: SimplesApuracao | null): Promise<ApuracaoSimples['dasOficial']> {
     if (!das) return null;
     const documento = das.sourceDocumentId ? ((await this.documentos.documentosPorId(scope, [das.sourceDocumentId])).get(das.sourceDocumentId) ?? null) : null;
-    return { id: das.id, numeroDocumento: das.numeroDocumento, valorCents: Number(das.valorOficialCents), vencimento: das.vencimento, provisaoPendente: das.provisaoEntryId === null, provisaoPendenteMotivo: await this.motivoDaPendencia(scope, das), documento };
+    return { id: das.id, numeroDocumento: das.numeroDocumento, valorCents: Number(das.valorOficialCents), vencimento: das.vencimento, provisaoPendente: das.provisaoEntryId === null, provisaoPendenteMotivo: das.provisaoEntryId ? null : await this.motivoDaPendencia(scope, das), documento };
   }
 
   // ---- montagem da entrada (itens 17, 23) ----
@@ -1480,8 +1480,7 @@ export class SimplesApuracaoService {
    * Por que a provisão do DAS registrado não entrou: o mesmo plano que a lança, sem lançar. O motivo é do estado dos livros, não de
    * quem lê; por isso o plano, que só lê, roda sem a capacidade de quem pediu.
    */
-  private async motivoDaPendencia(scope: AccountingScope, das: SimplesApuracao): Promise<string | null> {
-    if (das.provisaoEntryId) return null;
+  private async motivoDaPendencia(scope: AccountingScope, das: SimplesApuracao): Promise<string> {
     try {
       await this.planejarProvisao({ ...scope, access: null }, das);
       return this.policy.canPost(scope)
@@ -1492,6 +1491,14 @@ export class SimplesApuracaoService {
       if (error instanceof AppError && error.statusCode < 500) return error.message;
       throw error;
     }
+  }
+
+  /** Os DAS registrados da PJ no ano, de qualquer unidade, cuja provisão não entrou, com o motivo de cada um. */
+  async provisoesPendentes(scope: AccountingScope, ano: number): Promise<Array<{ id: string; competencia: string; numeroDocumento: string; motivo: string }>> {
+    const pendentes = await this.repo.findSemProvisaoDaPj(scope.ownerUserId, ano);
+    return Promise.all(
+      pendentes.map(async (das) => ({ id: das.id, competencia: das.competencia, numeroDocumento: das.numeroDocumento, motivo: await this.motivoDaPendencia({ ...scope, unitId: das.unitId }, das) })),
+    );
   }
 
   /** Cada um no próprio dia ou, se o período dele fechou, no 1º aberto; sem onde estornar um deles, não estorna nenhum. */

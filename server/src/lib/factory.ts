@@ -2280,7 +2280,7 @@ export class ApplicationFactory {
       this.repositories.posting,
       postingService,
       this.policies.accounting,
-      new TaxProvisionClosingGuard(this.repositories.taxAssessment), // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente (adaptador BR da porta ClosingGuard)
+      new TaxProvisionClosingGuard(this.repositories.taxAssessment, simplesApuracaoService), // X7 PR-3 item 18 (F-TA-8 a): recusa encerrar com provisão pendente (adaptador BR da porta ClosingGuard)
     );
 
     this.services = {
