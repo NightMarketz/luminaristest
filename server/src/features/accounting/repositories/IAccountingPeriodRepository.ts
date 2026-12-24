@@ -60,4 +60,7 @@ export interface IAccountingPeriodRepository {
    * histórico para comparar".
    */
   findEarliestOpenOrSoftClosed(scope: AccountingScope): Promise<AccountingPeriod | null>;
+
+  /** CICLO-FISCAL item 17b — o período `OPEN` mais antigo a partir deste mês, inclusive; `null` = nenhum. */
+  findFirstOpenFrom(scope: AccountingScope, year: number, month: number): Promise<AccountingPeriod | null>;
 }
