@@ -34,6 +34,7 @@ const DOCS: Record<string, { id: string; userId: string }> = {
 function build() {
   const embedder = {
     currentStamp: jest.fn().mockResolvedValue('fake:det@768'),
+    currentKey: jest.fn().mockResolvedValue('fake:det@768'),
     embed: jest.fn().mockResolvedValue({ vectors: [new Float32Array(768)], stamp: 'fake:det@768', dims: 768 }),
   };
   const vectors = { search: jest.fn().mockResolvedValue([]) };

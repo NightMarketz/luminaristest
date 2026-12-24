@@ -3,6 +3,7 @@
  * A `vec0` compara por cosseno, então o vetor reduzido não precisa ser normalizado.
  */
 import { GoogleGenAI } from '@google/genai';
+import { logger } from '@/lib/logger';
 import { EMBEDDING_DIMS, toEmbeddingProviderError, type EmbedInput, type EmbedOutput, type EmbeddingProvider } from './EmbeddingProvider';
 
 export const GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001';
@@ -45,6 +46,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     let promptTokens = 0;
     for (let start = 0; start < input.texts.length; start += BATCH_SIZE) {
       const texts = input.texts.slice(start, start + BATCH_SIZE);
+      await input.beforeBatch?.();
       let res: GeminiEmbedResponse;
       try {
         res = await client.models.embedContent({
@@ -57,9 +59,18 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
       }
       const embeddings = res.embeddings ?? [];
       // Antes de validar os vetores: a chamada já foi cobrada.
+      let estimated = false;
       const batchTokens =
         res.usageMetadata?.promptTokenCount ??
-        texts.reduce((sum, text, i) => sum + (embeddings[i]?.statistics?.tokenCount ?? estimateTokens(text)), 0);
+        texts.reduce((sum, text, i) => {
+          const counted = embeddings[i]?.statistics?.tokenCount;
+          if (counted === undefined) estimated = true;
+          return sum + (counted ?? estimateTokens(text));
+        }, 0);
+      // Não estimar em silêncio (BRIEF §5). Só números: nem chave nem texto.
+      if (estimated) {
+        logger.warn('Gemini embedding token count estimated', { model: GEMINI_EMBEDDING_MODEL, texts: texts.length, tokens: batchTokens });
+      }
       promptTokens += batchTokens;
       await input.onBatch?.(batchTokens);
       if (embeddings.length !== texts.length) {

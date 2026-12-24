@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { logger } from '@/lib/logger';
+import { AppError } from '@/lib/errors';
 
 export interface IEmbeddingService {
   /**
@@ -16,7 +17,11 @@ export interface IEmbeddingService {
    * @returns Promise that resolves to an array of embedding vectors (same order as input)
    * @throws {Error} If embedding generation fails
    */
-  embedTexts(texts: string[], onUsage?: (promptTokens: number) => void | Promise<void>): Promise<number[][]>;
+  embedTexts(
+    texts: string[],
+    onUsage?: (promptTokens: number) => void | Promise<void>,
+    beforeBatch?: () => Promise<void>,
+  ): Promise<number[][]>;
 }
 
 /** Erro vindo do provedor: a mensagem dele pode repetir pedaços da chave, então nem o log nem a mensagem a levam. */
@@ -116,7 +121,11 @@ export class EmbeddingService implements IEmbeddingService {
    * The OpenAI embeddings endpoint accepts an array of inputs, so this issues
    * one request for all texts instead of N sequential requests.
    */
-  public async embedTexts(texts: string[], onUsage?: (promptTokens: number) => void | Promise<void>): Promise<number[][]> {
+  public async embedTexts(
+    texts: string[],
+    onUsage?: (promptTokens: number) => void | Promise<void>,
+    beforeBatch?: () => Promise<void>,
+  ): Promise<number[][]> {
     if (!texts || texts.length === 0) {
       return [];
     }
@@ -130,6 +139,7 @@ export class EmbeddingService implements IEmbeddingService {
       // Lotes de EMBEDDING_BATCH_SIZE: um documento grande num request só estoura o limite de entradas/tokens do endpoint.
       const embeddings: number[][] = [];
       for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
+        await beforeBatch?.();
         const response = await this.client.embeddings.create({
           model: this.model,
           input: texts.slice(start, start + EMBEDDING_BATCH_SIZE),
@@ -161,6 +171,8 @@ export class EmbeddingService implements IEmbeddingService {
 
       return embeddings;
     } catch (error) {
+      // Erro nosso com nome (teto do mês) sai como está: não é falha do provedor.
+      if (error instanceof AppError) throw error;
       const errorMessage = safeReason(error);
       logger.error('Failed to generate batch embeddings', {
         error: errorMessage,

@@ -1,6 +1,7 @@
 /** RAG-PR-C item 19 — adaptador Gemini @768. A resposta do provedor é fixture: nenhuma chamada real. */
 import { GeminiEmbeddingProvider, type GeminiEmbedClient } from '../GeminiEmbeddingProvider';
 import { EmbeddingProvedorError } from '../EmbeddingProvider';
+import { logger } from '@/lib/logger';
 
 const values = (dims: number) => Array.from({ length: dims }, () => 0.5);
 const clientWith = (embedContent: GeminiEmbedClient['models']['embedContent']) => () => ({ models: { embedContent } });
@@ -36,6 +37,18 @@ describe('GeminiEmbeddingProvider', () => {
     });
     expect(out.promptTokens).toBe(303);
     expect(onBatch.mock.calls).toEqual([[300], [3]]);
+  });
+
+  it('contagem estimada → aviso no log só com números; contagem do provedor → sem aviso', async () => {
+    const warn = jest.spyOn(logger, 'warn').mockImplementation((() => logger) as never);
+    const answer = (usageMetadata?: { promptTokenCount: number }) =>
+      clientWith(async () => ({ embeddings: [{ values: values(768) }], usageMetadata }));
+    await new GeminiEmbeddingProvider(answer({ promptTokenCount: 3 })).embed({ apiKey: 'CHAVE-X', texts: ['TEXTO-Y'] });
+    expect(warn).not.toHaveBeenCalled();
+    await new GeminiEmbeddingProvider(answer()).embed({ apiKey: 'CHAVE-X', texts: ['TEXTO-Y'] });
+    expect(warn.mock.calls).toEqual([[expect.stringContaining('estimated'), { model: 'gemini-embedding-001', texts: 1, tokens: 2 }]]);
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/CHAVE-X|TEXTO-Y/);
+    warn.mockRestore();
   });
 
   it('dimensão ou quantidade diferente ⇒ erro', async () => {

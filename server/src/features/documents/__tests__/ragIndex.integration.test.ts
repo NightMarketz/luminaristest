@@ -40,6 +40,9 @@ class FakeEmbedder implements IUserEmbedder {
   async currentStamp(): Promise<string> {
     return this.stamp;
   }
+  async currentKey(): Promise<string> {
+    return this.stamp;
+  }
   async embed(_userId: string, texts: string[]) {
     return { vectors: texts.map((t) => vectorOf(t, t === this.badDimsFor ? DIMS - 1 : DIMS)), stamp: this.stamp, dims: DIMS };
   }

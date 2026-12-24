@@ -60,6 +60,6 @@ export interface IDocumentRepository {
   failStuckProcessing(cutoff: Date): Promise<number>;
   /** RAG-PR-C item 22: os documentos prontos do usuário com trecho fora do carimbo (ou em `documentIds`) passam a esperar orçamento. */
   markAwaitingBudget(userId: string, stamp: string, documentIds: string[], reason: string): Promise<void>;
-  /** Volta a `COMPLETED` quem esperava orçamento e já tem todos os trechos no carimbo atual. */
-  completeAwaitingBudget(userId: string, stamp: string): Promise<void>;
+  /** Volta a `COMPLETED` quem esperava orçamento, ou falhou pela chave/provedor, e já tem todos os trechos no carimbo atual. */
+  completeReindexed(userId: string, stamp: string): Promise<void>;
 }

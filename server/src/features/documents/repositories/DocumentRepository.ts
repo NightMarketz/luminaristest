@@ -1,6 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { IDocument, DocumentContextUpdateInput, DocumentCreateInput, DocumentUpdateInput, DocumentStatus, DocumentPurpose } from '../models/Document.model';
 import { IDocumentRepository } from './IDocumentRepository';
+import { ERROS_DE_CHAVE_OU_PROVEDOR } from '../../../lib/embedding/EmbeddingProvider';
 import type { Document as PrismaDocument } from 'generated/prisma';
 import { ProcessingStatus as PrismaProcessingStatus, DocumentPurpose as PrismaDocumentPurpose, Prisma } from 'generated/prisma';
 
@@ -150,9 +151,16 @@ export class DocumentRepository implements IDocumentRepository {
     });
   }
 
-  async completeAwaitingBudget(userId: string, stamp: string): Promise<void> {
+  async completeReindexed(userId: string, stamp: string): Promise<void> {
     await prisma.document.updateMany({
-      where: { userId, status: PrismaProcessingStatus.AWAITING_BUDGET, chunks: { some: {}, every: { embeddingModel: stamp } } },
+      where: {
+        userId,
+        OR: [
+          { status: PrismaProcessingStatus.AWAITING_BUDGET },
+          { status: PrismaProcessingStatus.ERROR, processingError: { in: ERROS_DE_CHAVE_OU_PROVEDOR() } },
+        ],
+        chunks: { some: {}, every: { embeddingModel: stamp } },
+      },
       data: { status: PrismaProcessingStatus.COMPLETED, processingError: null, processingDate: new Date() },
     });
   }

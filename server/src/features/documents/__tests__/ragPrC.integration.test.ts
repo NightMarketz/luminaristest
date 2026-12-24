@@ -4,6 +4,13 @@
  */
 const mockCalls: { sdk: 'openai' | 'gemini'; apiKey: string; texts: string[] }[] = [];
 const mockRefused = new Set<string>();
+// Roda no meio do próximo request ao provedor (uma vez; quem quiser repetir se arma de novo).
+let mockDuring: (() => unknown) | null = null;
+const mockRunDuring = async () => {
+  const hook = mockDuring;
+  mockDuring = null;
+  await hook?.();
+};
 // Vetor determinístico: texto com "alvo" aponta para o eixo 0; o resto fica mais longe.
 const mockVector = (text: string) => Array.from({ length: 768 }, (_v, i) => (i === 0 ? 1 : i === 1 && !text.includes('alvo') ? 1 : 0));
 
@@ -14,6 +21,7 @@ jest.mock('openai', () => {
       create: async ({ input }: { input: string[] | string }) => {
         const texts = Array.isArray(input) ? input : [input];
         mockCalls.push({ sdk: 'openai', apiKey: this.o.apiKey, texts });
+        await mockRunDuring();
         if (texts.includes('cai aqui')) throw Object.assign(new Error('upstream'), { status: 500 });
         // O provedor real repete um pedaço da chave na mensagem do 401.
         if (mockRefused.has(this.o.apiKey)) {
@@ -35,6 +43,7 @@ jest.mock('@google/genai', () => {
     models = {
       embedContent: async ({ contents }: { contents: string[] }) => {
         mockCalls.push({ sdk: 'gemini', apiKey: this.o.apiKey, texts: contents });
+        await mockRunDuring();
         if (mockRefused.has(this.o.apiKey)) {
           throw Object.assign(new Error(`API key not valid: ${this.o.apiKey}`), { status: 400 });
         }
@@ -110,6 +119,31 @@ const stamps = async (documentId: string) =>
 const statusOf = async (id: string) => (await prisma.document.findUniqueOrThrow({ where: { id } })).status;
 const usageRows = (userId: string) => prisma.documentAiUsage.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
 const embedder = () => getFactory().getUserEmbedder();
+const pipeline = () =>
+  new DocumentProcessingPipeline(
+    getFactory().getChunkRepository(),
+    getFactory().getChunkVectorRepository(),
+    new DocumentProcessingService(),
+    getFactory().getDocumentRepository(),
+    new UserRepository(),
+    embedder(),
+  );
+const docRow = (id: string) => prisma.document.findUniqueOrThrow({ where: { id } });
+/** Documento novo pela pipeline real. */
+async function processed(user: User, text: string) {
+  const doc = await seedDocument({ userId: user.id, status: 'PENDING' });
+  await pipeline().processDocument((await getFactory().getDocumentRepository().findById(doc.id)) as IDocument, text);
+  await reindexDone();
+  return doc.id;
+}
+const removeKey = async (user: User, id: string) => {
+  expect((await request(app).delete(`/api/teammates/credentials/${id}`).set(authHeader(user))).status).toBe(200);
+  await reindexDone();
+};
+const choose = async (user: User, provider: string) => {
+  expect((await request(app).put('/api/documents/embedding-provider').set(authHeader(user)).send({ provider })).status).toBe(200);
+  await reindexDone();
+};
 
 beforeAll(() => {
   pushTestSchema();
@@ -124,6 +158,7 @@ beforeEach(async () => {
   outro = await seedUser({ username: 'rag-c-outro' });
   mockCalls.length = 0;
   mockRefused.clear();
+  mockDuring = null;
   logged.length = 0;
   for (const level of ['error', 'warn', 'info', 'debug'] as const) {
     jest.spyOn(logger, level).mockImplementation(((...args: unknown[]) => {
@@ -254,16 +289,6 @@ describe('chave recusada pelo provedor', () => {
 });
 
 describe('orçamento (item 22)', () => {
-  const pipeline = () =>
-    new DocumentProcessingPipeline(
-      getFactory().getChunkRepository(),
-      getFactory().getChunkVectorRepository(),
-      new DocumentProcessingService(),
-      getFactory().getDocumentRepository(),
-      new UserRepository(),
-      embedder(),
-    );
-
   it('estourado → provedor não chamado, documento AWAITING_BUDGET, busca 409; teto aumentado → volta a indexar', async () => {
     const credentialId = await addKey(dono, 'openai', OPENAI_KEY, 10);
     await embedder().embed(dono.id, ['gasta o teto'], { kind: 'EMBED_QUERY', documentId: null });
@@ -317,5 +342,112 @@ describe('orçamento (item 22)', () => {
     await reindexAll(dono.id);
     expect(await statusOf(docId)).toBe('AWAITING_BUDGET');
     expect(mockCalls).toHaveLength(0);
+  });
+});
+
+describe('teto por lote (item 22)', () => {
+  // ~46 mil palavras: mais de 100 trechos, dois lotes.
+  const grande = 'alvo '.repeat(46_000);
+
+  it.each([
+    ['openai', OPENAI_KEY, 1000],
+    ['gemini', GEMINI_KEY, 700],
+  ])('%s: o teto acaba no 1º lote → o 2º não é chamado, sem índice parcial, AWAITING_BUDGET', async (provider, key, tokens) => {
+    const credentialId = await addKey(dono, provider, key, 500);
+    mockCalls.length = 0;
+    const docId = await processed(dono, grande);
+
+    expect(mockCalls.map((c) => c.texts.length)).toEqual([100]);
+    expect((await docRow(docId)).status).toBe('AWAITING_BUDGET');
+    const ids = (await prisma.chunk.findMany({ where: { documentId: docId }, select: { id: true } })).map((c) => c.id);
+    expect(ids.length).toBeGreaterThan(100);
+    expect(new Set(await stamps(docId))).toEqual(new Set([null]));
+    const stamp = await embedder().currentStamp(dono.id);
+    expect((await getFactory().getChunkVectorRepository().findPresentChunkIds(ids.slice(0, 100), stamp)).size).toBe(0);
+    expect((await usageRows(dono.id)).map((r) => [r.credentialId, r.documentId, r.promptTokens])).toEqual([[credentialId, docId, tokens]]);
+  });
+});
+
+describe('troca de chave durante a indexação (item 21)', () => {
+  const found = async (user: User) => (await search(user)).body.data.hits.map((h: { documentId: string }) => h.documentId);
+
+  it('chave cadastrada no meio → o documento termina com o carimbo novo e aparece na busca', async () => {
+    mockDuring = () => addKey(dono, 'gemini', GEMINI_KEY);
+    const docId = await processed(dono, 'alvo do dono');
+    expect((await docRow(docId)).status).toBe('COMPLETED');
+    expect(await stamps(docId)).toEqual([GEMINI_STAMP]);
+    expect(await found(dono)).toEqual([docId]);
+  });
+
+  it('chave apagada no meio → volta ao carimbo da instância e aparece na busca', async () => {
+    const id = await addKey(dono, 'gemini', GEMINI_KEY);
+    mockDuring = () => removeKey(dono, id);
+    const docId = await processed(dono, 'alvo do dono');
+    expect((await docRow(docId)).status).toBe('COMPLETED');
+    expect(await stamps(docId)).toEqual([INSTANCE_STAMP]);
+    expect(await found(dono)).toEqual([docId]);
+  });
+
+  it('chave recusada trocada no meio → não fica em ERROR: refaz com a chave nova', async () => {
+    mockRefused.add(OPENAI_KEY);
+    const id = await addKey(dono, 'openai', OPENAI_KEY);
+    mockDuring = async () => {
+      await removeKey(dono, id);
+      await addKey(dono, 'gemini', GEMINI_KEY);
+    };
+    const docId = await processed(dono, 'alvo do dono');
+    expect((await docRow(docId)).status).toBe('COMPLETED');
+    expect(await stamps(docId)).toEqual([GEMINI_STAMP]);
+  });
+
+  it('a chave muda em toda tentativa → para na 3ª, com erro nomeado', async () => {
+    await addKey(dono, 'gemini', GEMINI_KEY);
+    await addKey(dono, 'openai', OPENAI_KEY);
+    let next = 'openai';
+    // Direto no banco: sem disparar a reindexação, que também chamaria o provedor.
+    const flip = async () => {
+      await prisma.user.update({ where: { id: dono.id }, data: { embeddingProvider: next } });
+      next = next === 'openai' ? 'gemini' : 'openai';
+      mockDuring = flip;
+    };
+    mockDuring = flip;
+    mockCalls.length = 0;
+    const docId = await processed(dono, 'alvo do dono');
+    expect(mockCalls).toHaveLength(3);
+    expect(await docRow(docId)).toMatchObject({ status: 'ERROR', processingError: expect.stringContaining('mudou durante') });
+  });
+});
+
+describe('documento em ERROR depois da reindexação', () => {
+  it('falhou por chave recusada → volta a COMPLETED quando a chave nova reindexa', async () => {
+    mockRefused.add(OPENAI_KEY);
+    const id = await addKey(dono, 'openai', OPENAI_KEY);
+    const docId = await processed(dono, 'alvo do dono');
+    expect((await docRow(docId)).status).toBe('ERROR');
+
+    await removeKey(dono, id);
+    await addKey(dono, 'gemini', GEMINI_KEY);
+    expect(await docRow(docId)).toMatchObject({ status: 'COMPLETED', processingError: null });
+  });
+
+  it('ERROR por outro motivo continua ERROR', async () => {
+    const docId = await indexedDoc(dono, 'alvo do dono', 'a.pdf');
+    await prisma.document.update({ where: { id: docId }, data: { status: 'ERROR', processingError: 'Document processing failed.' } });
+    await reindexAll(dono.id);
+    expect((await docRow(docId)).status).toBe('ERROR');
+  });
+});
+
+describe('troca da escolha (item 21)', () => {
+  it('mudar o provedor escolhido reindexa os trechos com a chave escolhida', async () => {
+    await addKey(dono, 'gemini', GEMINI_KEY);
+    await addKey(dono, 'openai', OPENAI_KEY);
+    const docId = await indexedDoc(dono, 'alvo do dono', 'a.pdf');
+    expect(await stamps(docId)).toEqual([GEMINI_STAMP]);
+    mockCalls.length = 0;
+
+    await choose(dono, 'openai');
+    expect(await stamps(docId)).toEqual([INSTANCE_STAMP]);
+    expect(mockCalls.map((c) => c.apiKey)).toEqual([OPENAI_KEY]);
   });
 });

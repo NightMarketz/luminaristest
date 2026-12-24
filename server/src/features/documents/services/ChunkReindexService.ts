@@ -23,7 +23,7 @@ export class ChunkReindexService {
     private readonly vectors: Pick<IChunkVectorRepository, 'upsert' | 'findPresentChunkIds'>,
     private readonly embedder: IUserEmbedder,
     private readonly pageSize = 100,
-    private readonly documents?: Pick<IDocumentRepository, 'markAwaitingBudget' | 'completeAwaitingBudget'>,
+    private readonly documents?: Pick<IDocumentRepository, 'markAwaitingBudget' | 'completeReindexed'>,
   ) {}
 
   async reindex(opts: { userId?: string } = {}): Promise<ReindexSummary> {
@@ -75,7 +75,7 @@ export class ChunkReindexService {
       }
       throw error;
     }
-    await this.documents?.completeAwaitingBudget(userId, stamp);
+    await this.documents?.completeReindexed(userId, stamp);
   }
 
   /** Uma chamada ao provedor por documento, para a linha de uso levar o `documentId`. */

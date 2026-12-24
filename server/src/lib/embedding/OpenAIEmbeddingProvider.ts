@@ -22,7 +22,7 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
       raw = await this.build(input.apiKey).embedTexts(input.texts, async (n) => {
         promptTokens += n;
         await input.onBatch?.(n);
-      });
+      }, input.beforeBatch);
     } catch (error) {
       // Só erro do provedor (tem status) vira erro nomeado; defeito nosso (dimensão) segue como está.
       if ((error as { cause?: { status?: unknown } }).cause?.status === undefined) throw error;

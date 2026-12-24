@@ -18,6 +18,11 @@ export interface EmbeddingProvider {
 export type EmbedInput = {
   apiKey: string;
   texts: string[];
+  /**
+   * O adaptador chama antes de CADA request ao provedor e não chama se isto lançar (RAG-PR-C item 22: o teto vale por
+   * lote, não por documento).
+   */
+  beforeBatch?: () => Promise<void>;
   /** Chamado a cada lote que o provedor respondeu, antes do seguinte: o gasto fica gravado mesmo se um lote falhar. */
   onBatch?: (promptTokens: number) => Promise<void>;
 };
@@ -85,6 +90,25 @@ export class EmbeddingProvedorError extends AppError {
     Object.setPrototypeOf(this, EmbeddingProvedorError.prototype);
   }
 }
+
+/** A chave mudou em todas as tentativas de indexar o documento. */
+export class EmbeddingChaveMudouError extends AppError {
+  constructor() {
+    super('A chave de IA mudou durante a indexação. Envie o documento de novo.', 409, 'EMBEDDING_CHAVE_MUDOU');
+    Object.setPrototypeOf(this, EmbeddingChaveMudouError.prototype);
+  }
+}
+
+/**
+ * Mensagens de `processingError` que uma reindexação completa desfaz: a falha foi da chave ou do provedor, não do
+ * documento.
+ */
+export const ERROS_DE_CHAVE_OU_PROVEDOR = (): string[] => [
+  new EmbeddingProvedorError(true, null).message,
+  new EmbeddingProvedorError(false, null).message,
+  new EmbeddingSemCredencialError().message,
+  new EmbeddingChaveMudouError().message,
+];
 
 /** Traduz o erro do SDK (OpenAI: às vezes em `cause`; Gemini: `ApiError.status`). */
 export function toEmbeddingProviderError(error: unknown): AppError {
