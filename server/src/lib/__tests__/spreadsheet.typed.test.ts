@@ -87,6 +87,34 @@ describe('leitor com tipo (IP-3)', () => {
     expect(cellToCents(num(1.005))).toBeNull();
   });
 
+  // A folga não pode crescer com o valor: a partir de R$ 1 milhão a 3ª casa era arredondada calada.
+  it.each([
+    [999999.991], [1234567.891], [5000000.005], [5000000.009], [98765432.001], [-5000000.005], [5000000.0001], [5000000.000001],
+  ])('valor alto com mais de 2 casas é erro: %d', (n) => {
+    expect(cellToCents({ text: String(n), kind: 'number', number: n })).toBeNull();
+  });
+
+  it('valor alto com 2 casas e soma longa do Excel fecham em centavos', () => {
+    const num = (n: number): TypedCell => ({ text: String(n), kind: 'number', number: n });
+    expect(cellToCents(num(5000000.01))).toBe(500000001);
+    expect(cellToCents(num(1234567890.12))).toBe(123456789012);
+    // 5.000 parcelas somadas como o Excel soma: o ruído acumulado passa de vários ulps.
+    let sum = 0;
+    let cents = 0;
+    for (let i = 1; i <= 5000; i += 1) {
+      const part = (i * 7919) % 200000;
+      sum += part / 100;
+      cents += part;
+    }
+    expect(sum).not.toBe(cents / 100);
+    expect(cellToCents(num(sum))).toBe(cents);
+  });
+
+  it('centavos fora do inteiro seguro são recusados, não aproximados', () => {
+    expect(cellToCents(str('90071992547409,91'))).toBe(Number.MAX_SAFE_INTEGER);
+    expect(cellToCents(str('90071992547409,92'))).toBeNull();
+  });
+
   it.each(['31/02/2026', '29/02/2027', '2026-12-31', '31/12/26', ''])('data %j não é aceita', (text) => {
     expect(cellToIsoDate(str(text))).toBeNull();
   });

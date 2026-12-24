@@ -267,8 +267,11 @@ export function cellToCents(cell: TypedCell): number | null {
   if (cell.kind === 'number') {
     const n = cell.number ?? NaN;
     plain = n.toFixed(2);
-    // Sobra de float (0,1+0,2) fecha; 3ª casa de verdade não é arredondada calada.
-    if (!(Math.abs(n - Number(plain)) <= 1e-9 * Math.max(1, Math.abs(n)))) return null;
+    // Sobra de float (0,1+0,2, ou uma soma longa) fecha; 3ª casa de verdade não é arredondada calada. O teto absoluto impede
+    // a folga de crescer com o valor; os ulps só mandam acima dele, onde o próprio double já não separa valores mais finos.
+    const scale = Math.max(1, Math.abs(n));
+    const slack = Math.max(Math.min(1e-9 * scale, 1e-7), 4 * Number.EPSILON * scale);
+    if (!(Math.abs(n - Number(plain)) <= slack)) return null;
   } else {
     let t = cell.text.trim();
     // `R$` na frente (o Excel salva assim a coluna de moeda), com o sinal de um lado OU do outro. `\s` inclui o U+00A0.

@@ -156,7 +156,7 @@ describe('repositório da importação de cadastro (o que as próximas peças us
     expect((await prior())?.id).toBe(feito.id);
   });
 
-  it('externalCode: várias chaves de uma vez, só linha COMMITTED do mesmo dono e tipo, o mais novo primeiro', async () => {
+  it('externalCode: várias chaves de uma vez, só linha COMMITTED ou KEPT do mesmo dono e tipo, o mais novo primeiro', async () => {
     const grava = async (kind: 'IMPORT_CUSTOMERS' | 'IMPORT_PRODUCTS', code: string, targetId: string, status = 'COMMITTED') => {
       const j = await novoJob({ kind, unitId: 'unit-b' });
       await prisma.accountingDataExchangeRow.create({
@@ -167,10 +167,11 @@ describe('repositório da importação de cadastro (o que as próximas peças us
     await grava('IMPORT_CUSTOMERS', 'A', 'velho');
     await grava('IMPORT_CUSTOMERS', 'A', 'novo');
     await grava('IMPORT_CUSTOMERS', 'B', 'desfeito', 'UNDONE');
+    await grava('IMPORT_CUSTOMERS', 'C', 'mantido', 'KEPT');
     await grava('IMPORT_PRODUCTS', 'B', 'produto');
 
-    const codigos = ['A', 'B', ...Array.from({ length: 5000 }, (_, i) => `X${i}`)];
-    expect(await repo.findExternalCodeTargets(DONO2, 'IMPORT_CUSTOMERS', codigos)).toEqual(new Map([['A', ['novo', 'velho']]]));
+    const codigos = ['A', 'B', 'C', ...Array.from({ length: 5000 }, (_, i) => `X${i}`)];
+    expect(await repo.findExternalCodeTargets(DONO2, 'IMPORT_CUSTOMERS', codigos)).toEqual(new Map([['A', ['novo', 'velho']], ['C', ['mantido']]]));
     expect((await repo.findExternalCodeTargets('u-outro', 'IMPORT_CUSTOMERS', ['A'])).size).toBe(0);
   });
 });
