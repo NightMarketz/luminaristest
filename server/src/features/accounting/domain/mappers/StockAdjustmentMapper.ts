@@ -39,7 +39,6 @@ export class StockAdjustmentMapper {
     };
   }
 
-  /** `automaticWriter`: nobody types a reason for it, so a month closed and reopened gets the automatic one (ITG 2000, item 36). */
   public mapGuard(unitId: string, { adjustmentId, sourceType, sourceId, cents, date }: Extract<CoverageStep, { action: 'post' }>): PostEntryInput {
     const overlap = sourceType === INVENTORY_OPENING_OVERLAP_SOURCE_TYPE;
     const [debit, credit] = overlap ? [SALDOS_ABERTURA_A_CLASSIFICAR_CODE, ESTOQUES_CODE] : [ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE];

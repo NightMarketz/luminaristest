@@ -109,9 +109,10 @@ import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE } from '../features/acco
 import type { ProductLine } from '../features/accounting/services/bridges/saleItems';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../features/accounting/dtos/ReconcilePendingDto';
-import { INVENTORY_ADJUSTMENT_SOURCE_TYPE } from '../features/accounting/models/Inventory.model';
+import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../features/accounting/models/Inventory.model';
 import { ADJUSTMENT_BLOCKED_DETAILS, ADJUSTMENT_INTENT_STATUSES, type AdjustmentBlockedReason, type StalledStockAdjustment } from '../features/accounting/models/StockAdjustment.model';
 import type { StockAdjustmentResponse } from '../features/accounting/dtos/StockAdjustmentDto';
+import type { OpeningOverlapService } from '../features/accounting/services/OpeningOverlapService';
 import { PACOTES_PRE_PAGOS_CODE } from '../features/accounting/fixtures/ChartOfAccountsFixture';
 import { roundReaisToCents } from '../lib/decimalMoney';
 
@@ -1752,6 +1753,23 @@ export async function reconcileStockAdjustments(deps: StockAdjustmentReconcileDe
   return summary;
 }
 
+/**
+ * BE-INCR-ESTOQUE-COM-VALOR EV-16 — keeps the stock of the applied adjustments and the imported opening balance from adding up twice,
+ * in every unit that has one, by state: it also finds the balance the accountant reversed. The service records what stopped it.
+ */
+export async function reconcileOpeningOverlaps(service: Pick<OpeningOverlapService, 'listUnits' | 'settleUnit'>): Promise<ReconcileSummary> {
+  const units = await service.listUnits();
+  const summary: ReconcileSummary = { total: units.length, synced: 0, idempotentHits: 0, failed: 0, blocked: 0 };
+  for (const { ownerUserId, unitId } of units) {
+    const { settled, blocked, failed } = await service.settleUnit(resolveAccountingScopeInternal({ userId: ownerUserId }, unitId));
+    summary.synced += settled;
+    summary.blocked = (summary.blocked ?? 0) + blocked;
+    summary.failed += failed;
+  }
+  if (summary.synced + summary.failed + (summary.blocked ?? 0) > 0) logger.info('Opening overlap reconcile complete', { ...summary });
+  return summary;
+}
+
 /** One `expiry` movement (the subledger fact) with its owning tenant. */
 export interface PackageExpiryMovement {
   ownerUserId: string;
@@ -2491,6 +2509,12 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
     } catch (error) {
       logger.error('Stock adjustment pass aborted — continuing', { error: error instanceof Error ? error.message : String(error) });
     }
+    // EV-16: depois dela, com os ajustes já terminados, e pela mesma razão fora do reduce.
+    try {
+      await reconcileOpeningOverlaps(factory.getOpeningOverlapService());
+    } catch (error) {
+      logger.error('Opening overlap pass aborted — continuing', { error: error instanceof Error ? error.message : String(error) });
+    }
 
     return [crm, sale, cancellations, returns, settlements, cogs, receitaFiscal, receitaFiscalEstornos, receitaFiscalRecebimentos, packageOrigin, packageConsumption].reduce(
       mergeSummaries,
@@ -2839,6 +2863,11 @@ export async function retryOneReconcilePendingItem(
       const { status, blockedReason } = await factory.getStockAdjustmentService().resume(scope, pending.sourceId);
       if (!isStockAdjustmentOpen(status)) return { outcome: 'resolved' };
       return { outcome: 'still_pending', reason: blockedReason ? blockedPending(blockedReason) : undefined };
+    }
+    // EV-16: sem data, repete com a da regra; a data nova só entra pelo "tentar de novo" do ajuste.
+    case INVENTORY_OPENING_OVERLAP_SOURCE_TYPE: {
+      const blockedReason = await factory.getOpeningOverlapService().settleOne(scope, pending.sourceId);
+      return blockedReason ? { outcome: 'still_pending', reason: blockedPending(blockedReason) } : { outcome: 'resolved' };
     }
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes

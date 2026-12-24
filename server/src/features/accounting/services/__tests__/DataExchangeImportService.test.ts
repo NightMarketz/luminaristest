@@ -3,6 +3,7 @@ import type { IDataExchangeRepository } from '../../repositories/IDataExchangeRe
 import type { AuditService } from '../AuditService';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
 import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../models/AccountingScope';
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow } from 'generated/prisma';
 import { ValidationError } from '../../../../lib/errors';
 
@@ -85,6 +86,8 @@ function makePoster() {
 const audit = { append: jest.fn(async () => undefined) } as unknown as AuditService;
 // Nenhum período fechado e reaberto: a prévia não exige a razão do extemporâneo nestes casos.
 const periods: IPeriodReader = { findByYearMonth: jest.fn(async () => null) };
+// A guarda do estoque (EV-16) tem a sua suíte; aqui só importa quando a importação a chama.
+const openingOverlap = { settleUnit: jest.fn(async (_scope: AccountingScope) => ({ settled: 0, blocked: 0, failed: 0 })) };
 const csv = (s: string) => ({ originalname: 'f.csv', mimetype: 'text/csv', buffer: Buffer.from(s, 'utf8') });
 
 beforeEach(() => jest.clearAllMocks());
@@ -95,7 +98,7 @@ describe('DataExchangeImportService — chart of accounts', () => {
   it('rejects an extemporaneousReason on a chart-of-accounts upload (nothing to post)', async () => {
     const { repo } = makeRepo();
     const { poster } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     await expect(
       svc.uploadAndValidate(scope, 'IMPORT_CHART_OF_ACCOUNTS', csv('code,name,nature,acceptsEntries,parentCode\n3.1,Fornecedores,Liability,true,\n'), 'razão'),
@@ -106,7 +109,7 @@ describe('DataExchangeImportService — chart of accounts', () => {
   it('creates new accounts and skips existing ones on commit', async () => {
     const { repo } = makeRepo();
     const { poster, createAccount } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_CHART_OF_ACCOUNTS',
       csv('code,name,nature,acceptsEntries,parentCode\n3.1,Fornecedores,Liability,true,\n1.1.01,Banco,Asset,true,\n3.2,Outra,Liability,true,\n'));
@@ -126,7 +129,7 @@ describe('DataExchangeImportService — chart of accounts', () => {
     createAccount
       .mockRejectedValueOnce(new Error('Invalid `prisma.account.create()` invocation: SQLITE_BUSY: database is locked'))
       .mockRejectedValueOnce(new ValidationError('Conta-pai 3 não aceita filhas.'));
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_CHART_OF_ACCOUNTS',
       csv('code,name,nature,acceptsEntries,parentCode\n3.1,Fornecedores,Liability,true,\n3.2,Outra,Liability,true,\n'));
@@ -146,7 +149,7 @@ describe('DataExchangeImportService — opening balances', () => {
   it('commits one balanced entry with a deterministic file-based sourceId', async () => {
     const { repo } = makeRepo();
     const { poster, postEntry } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_OPENING_BALANCES', csv(openingCsv));
     expect(job.validRows).toBe(2);
@@ -159,6 +162,7 @@ describe('DataExchangeImportService — opening balances', () => {
     expect(arg.sourceId).toMatch(/^di:[a-f0-9]{40}$/);
     expect(arg.sourceId).not.toBe(job.id);
     expect(arg.lines).toHaveLength(2);
+    expect(openingOverlap.settleUnit.mock.calls).toEqual([[scope]]);
   });
 
   it('derives a stable sourceId across re-imports of the same file (cross-job idempotency)', async () => {
@@ -168,7 +172,7 @@ describe('DataExchangeImportService — opening balances', () => {
     const commitAndCaptureSourceId = async () => {
       const { repo } = makeRepo();
       const { poster, postEntry } = makePoster();
-      const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+      const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
       const job = await svc.uploadAndValidate(scope, 'IMPORT_OPENING_BALANCES', csv(openingCsv));
       await svc.commit(scope, job.id);
       return postEntry.mock.calls[0][1].sourceId;
@@ -185,7 +189,7 @@ describe('DataExchangeImportService — journal entries', () => {
   it('posts one entry per group with sourceId=externalReference', async () => {
     const { repo } = makeRepo();
     const { poster, postEntry } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_JOURNAL_ENTRIES',
       csv('entryKey,documentDate,postingDate,description,accountCode,debitCents,creditCents,lineDescription,externalReference\n' +
@@ -197,6 +201,7 @@ describe('DataExchangeImportService — journal entries', () => {
 
     const res = await svc.commit(scope, job.id);
     expect(postEntry).toHaveBeenCalledTimes(2);
+    expect(openingOverlap.settleUnit).not.toHaveBeenCalled(); // só o balanço de abertura mexe na guarda do estoque
     expect(res.committedRows).toBe(4);
     // T7 byte-identical: sourceId (the dedup key) is UNCHANGED by BE-INCR-8 — still the
     // externalReference when present (journalSourceId untouched).
@@ -211,7 +216,7 @@ describe('DataExchangeImportService — journal entries', () => {
   it('BE-INCR-8: a blank externalReference unfolds to NO externalRef but keeps the di: dedup key (desconflação)', async () => {
     const { repo } = makeRepo();
     const { poster, postEntry } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_JOURNAL_ENTRIES',
       csv('entryKey,documentDate,postingDate,description,accountCode,debitCents,creditCents,lineDescription,externalReference\n' +
@@ -233,7 +238,7 @@ describe('DataExchangeImportService — journal entries', () => {
   it('is idempotent — a second commit does not re-post', async () => {
     const { repo } = makeRepo();
     const { poster, postEntry } = makePoster();
-    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
 
     const job = await svc.uploadAndValidate(scope, 'IMPORT_JOURNAL_ENTRIES',
       csv('entryKey,documentDate,postingDate,description,accountCode,debitCents,creditCents,lineDescription,externalReference\n' +
@@ -255,7 +260,7 @@ describe('DataExchangeImportService — journal entries', () => {
     const commitFileAndCaptureSourceId = async () => {
       const { repo } = makeRepo();
       const { poster, postEntry } = makePoster();
-      const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+      const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods, openingOverlap);
       const job = await svc.uploadAndValidate(scope, 'IMPORT_JOURNAL_ENTRIES', csv(fileCsv));
       await svc.commit(scope, job.id);
       return postEntry.mock.calls[0][1].sourceId;
