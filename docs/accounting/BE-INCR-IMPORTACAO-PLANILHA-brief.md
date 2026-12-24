@@ -6,7 +6,9 @@
 > Sessão `sessao-planejamento`, 22/12/2026; corrigido nas rodadas 1 e 2 da revisão (§16). Na rodada 2 o PR foi
 > dividido: este BRIEF ficou só com a planilha de clientes, produtos e serviços. Servidor e tela no mesmo BRIEF
 > (regra da rodada [[D-2026-12-22-LIDER-DE-MERCADO]]). Nó: [BE-INCR-IMPORTACAO-PLANILHA](../plano/nos/BE-INCR-IMPORTACAO-PLANILHA.md).
-> Não traz código nem `executa`. Nenhum fork se auto-ratifica.
+> Não traz código. Nenhum fork se auto-ratifica.
+> **`executa`** do dono, chat, 24/12/2026: "Autorizo", em resposta a "Autoriza o código da importação por planilha, com PR e sem merge?"
+> (vale para este BRIEF; não cobre merge, deploy nem apagar dado).
 
 ## Resumo para o dono
 
@@ -22,7 +24,8 @@
 
 - **Item a planejar:** lacuna `L-20261222-114014-1bf5` (função, G3).
 - **Autorização:** dono, chat, 22/12/2026, 2º questionário (#1736), onda 1: "Importação por planilha". E, do 1º:
-  "Plano agora, código depois (Recomendado)". **Cobre exatamente o item?** Sim, para o BRIEF. Código pede `executa`.
+  "Plano agora, código depois (Recomendado)". **Cobre exatamente o item?** Sim, para o BRIEF. Código pede `executa`, que veio em 24/12/2026:
+  "Autorizo", em resposta a "Autoriza o código da importação por planilha, com PR e sem merge?" (chat). Não cobre merge, deploy nem apagar dado.
 - **Insumos lidos:**
   - `server/src/features/accounting/services/DataExchangeImportService.ts:74-195` (envio, validação, job, linhas).
   - `server/src/features/accounting/services/DataExchangeExportService.ts:505-516`.
