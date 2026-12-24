@@ -27,10 +27,10 @@ import type { IAccountingContactRepository } from '../repositories/IAccountingCo
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { IAccountingPeriodRepository } from '../repositories/IAccountingPeriodRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { AccountingReviewService } from './AccountingReviewService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /** O job da ECD tem um kind só; a ECF tem dois (Presumido e Lucro Real, rotas irmãs). */
 const ECD_JOB_KIND = 'EXPORT_SPED_ECD';

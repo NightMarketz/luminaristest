@@ -6,14 +6,14 @@ import { createHash } from 'node:crypto';
 import type { CreateJobInput, UpdateJobInput } from '../../models/DataExchange.model';
 import type { AccountingDataExchangeJob, CompanyFiscalProfile, InterestOnEquityAllocation, InterestOnEquityCalculation, Partner, Prisma, ProfitDistributionEvent, ReinfBatch } from 'generated/prisma';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import { ReinfService, decidirR1000 } from '../ReinfService';
 import type { CreateReinfBatchData, IReinfBatchRepository } from '../../repositories/IReinfBatchRepository';
 import { WithholdingLineForReinfSchema, type WithholdingLineForReinf } from '../../dtos/WithholdingDto';
 import { ReinfBatchCreatedSchema, ReinfBatchViewSchema } from '../../dtos/ReinfDto';
 import { codigoReceitaDerivado } from '../../models/reinfLote';
 import { conteudoSha256R1000, type ContribuinteR1000 } from '../../../../lib/reinf';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { fotografiaSemente } from '../../../../../test/helpers/legalParams';
 
 const scope: AccountingScope = { ownerUserId: 'pj', actorUserId: 'pj', unitId: 'u1', ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };

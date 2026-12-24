@@ -13,7 +13,7 @@
 import { ForbiddenError, NotFoundError } from '../../../../lib/errors';
 import { NfeSaleReconciliationService } from '../NfeSaleReconciliationService';
 import type { ParsedNfe } from '../../../../lib/nfe';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 jest.mock('../../../../lib/nfe', () => ({ __esModule: true, parseNfe: jest.fn() }));
 jest.mock('../../../../lib/logger', () => ({

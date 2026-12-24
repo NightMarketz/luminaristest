@@ -1345,20 +1345,6 @@
   {
     "type": "dependency",
     "from": "src/features/accountingBinding/dtos/ActivateDefaultBindingDto.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/accountingBinding/dtos/ActivateDefaultBindingDto.ts",
     "to": "src/features/sectorKits/dtos/KitInstallationDto.ts",
     "unresolvedTo": "../../sectorKits/dtos/KitInstallationDto",
     "dependencyTypes": [
@@ -1806,91 +1792,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/documents/services/DocumentService.ts",
-    "to": "src/features/users/repositories/IUserRepository.ts",
-    "unresolvedTo": "../../users/repositories/IUserRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/dtos/DpCadastrosDto.ts",
-    "to": "src/features/accounting/models/money.ts",
-    "unresolvedTo": "../../accounting/models/money",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/dtos/DpLancamentoDto.ts",
-    "to": "src/features/accounting/models/money.ts",
-    "unresolvedTo": "../../accounting/models/money",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/dtos/DpVinculoDto.ts",
-    "to": "src/features/accounting/models/money.ts",
-    "unresolvedTo": "../../accounting/models/money",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/models/competencia.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/models/escala.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/dp/models/escala.ts",
     "to": "src/features/legalParameters/models/legalParameter.ts",
     "unresolvedTo": "../../legalParameters/models/legalParameter",
@@ -1909,20 +1810,6 @@
     "from": "src/features/dp/models/escala.ts",
     "to": "src/features/packages/models/validity.ts",
     "unresolvedTo": "../../packages/models/validity",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/models/folha/afastamento.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../../accounting/models/dates",
     "dependencyTypes": [
       "local",
       "import"
@@ -1954,20 +1841,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/models/folha/faltas.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -2033,35 +1906,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/dp/models/vigencia.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpAfastamentoFeriasService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/dp/services/DpAfastamentoFeriasService.ts",
     "to": "src/features/legalParameters/models/legalParameter.ts",
     "unresolvedTo": "../../legalParameters/models/legalParameter",
@@ -2092,52 +1936,8 @@
   {
     "type": "dependency",
     "from": "src/features/dp/services/DpCadastroService.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpCadastroService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpCadastroService.ts",
     "to": "src/features/legalParameters/services/LegalParameterService.ts",
     "unresolvedTo": "../../legalParameters/services/LegalParameterService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpDependenteService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -2167,36 +1967,6 @@
     "from": "src/features/dp/services/DpDependenteService.ts",
     "to": "src/features/legalParameters/services/LegalParameterService.ts",
     "unresolvedTo": "../../legalParameters/services/LegalParameterService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpLancamentoService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpModuleService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -2227,21 +1997,6 @@
     "from": "src/features/dp/services/DpVinculoService.ts",
     "to": "src/features/accounting/repositories/IPartnerRepository.ts",
     "unresolvedTo": "../../accounting/repositories/IPartnerRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/dp/services/DpVinculoService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -2652,48 +2407,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/packages/dtos/PackageAcceptanceDto.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/dtos/PackageBalanceDto.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/models/validity.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/packages/models/validity.ts",
     "to": "src/features/accounting/models/expiryKey.ts",
     "unresolvedTo": "../../accounting/models/expiryKey",
@@ -2711,34 +2424,6 @@
     "from": "src/features/packages/models/validity.ts",
     "to": "src/features/legalParameters/models/legalParameter.ts",
     "unresolvedTo": "../../legalParameters/models/legalParameter",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/models/validityNotice.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageAcceptanceService.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
     "dependencyTypes": [
       "local",
       "import"
@@ -2786,34 +2471,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageBalanceService.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/packages/services/PackageBalanceService.ts",
-    "to": "src/features/accounting/models/money.ts",
-    "unresolvedTo": "../../accounting/models/money",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -2929,20 +2586,6 @@
   {
     "type": "dependency",
     "from": "src/features/sales/services/SaleFiscalGuardService.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SaleFiscalGuardService.ts",
     "to": "src/features/accounting/models/taxOptimization.ts",
     "unresolvedTo": "../../accounting/models/taxOptimization",
     "dependencyTypes": [
@@ -3037,20 +2680,6 @@
     "dependencyTypes": [
       "local",
       "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sectorKits/dtos/KitInstallationDto.ts",
-    "to": "src/features/accounting/models/dates.ts",
-    "unresolvedTo": "../../accounting/models/dates",
-    "dependencyTypes": [
-      "local",
       "import"
     ],
     "rule": {
@@ -3369,21 +2998,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/teammates/services/LlmCredentialService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/teammates/services/TeammateRunner.ts",
     "to": "src/features/chat/models/AgentTool.model.ts",
     "unresolvedTo": "../../chat/models/AgentTool.model",
@@ -3416,21 +3030,6 @@
     "from": "src/features/teammates/services/TeammateRunner.ts",
     "to": "src/features/dynamicTables/models/DynamicTable.model.ts",
     "unresolvedTo": "../../dynamicTables/models/DynamicTable.model",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/teammates/services/TeammateService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -3549,21 +3148,6 @@
   {
     "type": "dependency",
     "from": "src/features/documents/services/DocumentProcessingPipeline.ts",
-    "to": "src/features/users/repositories/IUserRepository.ts",
-    "unresolvedTo": "../../users/repositories/IUserRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1a-no-foreign-repository"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/documents/services/DocumentService.ts",
     "to": "src/features/users/repositories/IUserRepository.ts",
     "unresolvedTo": "../../users/repositories/IUserRepository",
     "dependencyTypes": [

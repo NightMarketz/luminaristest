@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { LinhaLegal } from '../../legalParameters/public/legalParameter.types';
 import { primeiroDia, ultimoDia, type Competencia } from '../models/competencia';
 import { dependentesIrrfNaData } from '../models/dependente';

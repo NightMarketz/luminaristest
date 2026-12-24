@@ -5,7 +5,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { ApplicationFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 

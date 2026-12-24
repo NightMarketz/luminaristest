@@ -9,7 +9,7 @@ import type { ITeammateRepository } from '../repositories/ITeammateRepository';
 import type { IMcpServerRepository } from '../repositories/IMcpServerRepository';
 import type { ITeammate } from '../models/Teammate.model';
 import { TEAMMATES_AUDIT_EVENTS } from '../domain/audit/teammatesAuditEvents';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { IUser } from '../../users/models/User.model';
 
 const dono = { id: 'u1', role: 'USER' } as unknown as IUser;

@@ -3,9 +3,9 @@ import { DataExchangeExportService, type IReportReader, type IReconciliationRead
 import type { IDataExchangeRepository } from '../../repositories/IDataExchangeRepository';
 import type { IJournalEntryRepository } from '../../repositories/IJournalEntryRepository';
 import type { CreateJobInput, UpdateJobInput } from '../../models/DataExchange.model';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { parseTable } from '../../../../lib/spreadsheet';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';
 import { logger } from '../../../../lib/logger';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * SourceDocumentUploadDto — BE-INCR-SOURCE-DOCUMENT-UPLOAD (BRIEF `docs/accounting/BE-INCR-SOURCE-DOCUMENT-UPLOAD-brief.md`

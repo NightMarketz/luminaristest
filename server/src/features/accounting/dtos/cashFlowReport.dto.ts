@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * cashFlowReport.dto — input contract for the DFC (Demonstração do Fluxo de Caixa,

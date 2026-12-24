@@ -5,8 +5,8 @@
  */
 import { AccountingPolicy } from '../AccountingPolicy';
 import type { ActiveAccountant } from '../../models/AccountantAssignment.model';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 
 const policy = new AccountingPolicy();
 const owner = resolveAccountingScopeInternal({ userId: 'dono' }, 'unit-1');

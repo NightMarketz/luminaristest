@@ -17,9 +17,9 @@
  */
 import type { FiscalDocument } from 'generated/prisma';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
-import { scopeDay } from '../models/dates';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { scopeDay } from '../../platform/public/dates';
+import { centsFromDb } from '../../platform/public/money';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import type { AccountingEvent } from '../ports/AccountingSyncPort';
 import type { IAccountRepository } from '../repositories/IAccountRepository';

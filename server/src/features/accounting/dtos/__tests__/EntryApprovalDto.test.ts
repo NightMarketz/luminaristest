@@ -18,7 +18,7 @@ import {
   SubmitEntrySchema,
   UpdateDraftEntrySchema,
 } from '../EntryApprovalDto';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 const lines = [
   { accountCode: '1.1.1', debitCents: 10000, creditCents: 0 },

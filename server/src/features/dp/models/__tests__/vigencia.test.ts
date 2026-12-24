@@ -2,7 +2,7 @@
  * BE-INCR-DP-F0-F1 itens 3 e 4 — vigência por data de efeito e por competência (fast-check).
  */
 import fc from 'fast-check';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../platform/public/dates';
 import { CompetenciaSchema, proxima, type Competencia } from '../competencia';
 import {
   ativaEm,

@@ -5,7 +5,7 @@
  * Funções puras. A semana do DSR começa no dia `FOLHA_REGRA`/`SEMANA_DSR_INICIO` (Dec. 10.854 art. 158 § 4º [D10]); os
  * dias de repouso saem de `diasDoMes` (item 69: os dias fora da escala e os feriados).
  */
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../platform/public/dates';
 import type { Competencia } from '../competencia';
 import { diaDaSemana, DIAS_SEMANA, diasDoMes, type DiaSemana, type EscalaJornada } from '../escala';
 import type { ValorRegra } from '../regrasFolha';

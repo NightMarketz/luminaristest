@@ -2,8 +2,8 @@ import { AccountingPeriodNotOpenError, AppError, ForbiddenError, NotFoundError, 
 import logger from '../../../lib/logger';
 import type { Account, Prisma } from 'generated/prisma';
 import { computeEntryContentHash, type HashablePosting } from '../models/entryContentHash';
-import { centsFromDb } from '../models/money';
-import { fiscalYearOf } from '../models/dates';
+import { centsFromDb } from '../../platform/public/money';
+import { fiscalYearOf } from '../../platform/public/dates';
 import type {
   ApproveEntryInput,
   CreateDraftEntryInput,
@@ -22,10 +22,10 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IAccountingPeriodRepository } from '../repositories/IAccountingPeriodRepository';
 import type { IDimensionRepository } from '../repositories/IDimensionRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { assertLegDimensions, resolveLineDimensions, type ResolvedDimensionTag } from './dimensionTagging';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 interface ResolvedLine {
   accountId: string;

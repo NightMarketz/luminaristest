@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { getFactory } from '../lib/factory';
 import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest } from '../lib/authUtils';
-import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import { backfillRecebimentos } from '../features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
 import {
   CompetenciaParamSchema,

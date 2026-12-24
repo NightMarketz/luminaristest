@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { KIT_INSTALL_STATUSES, KIT_INSTALL_WARNINGS, LAST_KIT_INSTALL_STEP } from '../models/kitInstallTypes';
 
 /**

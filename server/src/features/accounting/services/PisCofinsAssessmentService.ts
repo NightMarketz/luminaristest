@@ -12,7 +12,7 @@
  */
 import type { CompanyFiscalProfile, Prisma, TaxAssessment } from 'generated/prisma';
 import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
@@ -21,7 +21,7 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IPayableRepository } from '../repositories/IPayableRepository';
 import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PisCofinsConfirmInput, PisCofinsPreviewInput } from '../dtos/PisCofinsDto';
 import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
 import { TAX_ASSESSMENT_CONFIRMED, TAX_ASSESSMENT_SUPERSEDED, toView, type TaxAssessmentPreviewLinha, type TaxAssessmentService, type TaxAssessmentView } from './TaxAssessmentService';
@@ -29,7 +29,7 @@ import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
 import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
-import { monthBounds } from '../models/dates';
+import { monthBounds } from '../../platform/public/dates';
 import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
 import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from '../models/pisCofinsParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MAX_CENTS } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
+import { MAX_CENTS } from '../../platform/public/money';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * ReconciliationDto — bank reconciliation inputs (BE-INCR-7 / ADR-INCR7).

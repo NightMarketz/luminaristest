@@ -4,9 +4,9 @@ import { DEPRECIATION_RATE_CREATED, DEPRECIATION_RATE_HIDDEN } from '../models/F
 import type { UpsertDepreciationRateInput } from '../dtos/DepreciationRateDto';
 import type { IDepreciationRateRepository } from '../repositories/IDepreciationRateRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { taxaEscolhidaDe, taxasAnexoIII, type TaxaDepreciacaoView, type TaxaEscolhida } from '../models/FixedAsset.model';
 import type { ITaxaDepreciacaoCatalogo } from './ITaxaDepreciacaoCatalogo';
 import { hojeDateOnly } from '../../legalParameters/models/hoje';

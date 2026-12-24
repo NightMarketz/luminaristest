@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../../../lib/errors';
-import { MAX_CENTS } from '../../../../accounting/public/money.types';
+import { MAX_CENTS } from '../../../../platform/public/money';
 import { assertCentsInRange, centsFromReais } from '../money';
 
 /**

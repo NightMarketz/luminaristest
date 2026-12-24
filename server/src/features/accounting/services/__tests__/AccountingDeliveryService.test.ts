@@ -14,10 +14,10 @@ import type { IAccountingContactRepository } from '@/features/accounting/reposit
 import type { IDataExchangeRepository } from '@/features/accounting/repositories/IDataExchangeRepository';
 import type { IAccountingPeriodRepository } from '@/features/accounting/repositories/IAccountingPeriodRepository';
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
-import type { AuditService } from '@/features/accounting/services/AuditService';
+import type { AuditService } from '@/features/platform/public/audit';
 import type { AccountingReviewService } from '@/features/accounting/services/AccountingReviewService';
 import { ConflictError } from '@/lib/errors';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import {
   DELIVERY_PACKAGE_BUILT,
   DELIVERY_SENT,

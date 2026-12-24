@@ -1,6 +1,6 @@
 import { JanelaEventosSchema, type JanelaEventos } from '../dtos/FiscalDocumentDto';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeDay } from './dates';
-import type { AccountingScope } from './AccountingScope';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeDay } from '../../platform/public/dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { DfeKind } from '../ports/DfeEmissorPort';
 
 /**

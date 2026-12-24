@@ -15,7 +15,7 @@ import { pushTestSchema, resetDb } from '@test/helpers/db';
 import { ApplicationFactory } from '@/lib/factory';
 import { SEED_TENANTS, seedTenant, tieOutPasses, type SeedAccountingArgs } from '../seedAccountingFixtureCli';
 import { runCli as runActivateCli } from '../activateAccountingBindingCli';
-import { scopeToday } from '@/features/accounting/models/dates';
+import { scopeToday } from '@/features/platform/public/dates';
 
 const TODAY = '2026-03-10';
 const ARGS: SeedAccountingArgs = { years: [2025, 2026], tenant: 'salon', seed: 1, unitId: 'seed-unit', iHaveABackup: true };

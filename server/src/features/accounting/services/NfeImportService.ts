@@ -1,7 +1,7 @@
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
 import { parseNfe } from '../../../lib/nfe';
 import type { NfeItem, NfeTotais, ParsedNfe } from '../../../lib/nfe';
-import { MAX_CENTS } from '../models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import type { CreatePayableInput } from '../dtos/PayableDto';
 import type { ImportNfePurchaseInput } from '../dtos/NfeDto';
 import type { PayableService } from './PayableService';
@@ -12,7 +12,7 @@ import { cfopsImobilizadoDe, defaultByProductRefFrom, resolveDestinations, type 
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IProductDestinationDefaultRepository } from '../repositories/IProductDestinationDefaultRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { Payable } from 'generated/prisma';
 import { TABELA_USO_CONSUMO, creditoIbsCbsEntrada, type CreditoIbsCbsEntrada } from '../models/ibsCbsCredito';
 

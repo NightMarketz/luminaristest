@@ -1,9 +1,9 @@
 import { ForbiddenError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { retryOneReconcilePendingItem } from '../../../jobs/accountingSyncReconcile.job';
 import type {
   ListReconcilePendingQueryInput,
