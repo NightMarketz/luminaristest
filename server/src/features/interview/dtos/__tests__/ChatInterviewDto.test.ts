@@ -31,4 +31,11 @@ describe('ChatInterviewSchema', () => {
   it('corpo vazio → defaults (GREETING, sem mensagens)', () => {
     expect(ChatInterviewSchema.parse({})).toEqual({ stage: 'GREETING', messages: [] });
   });
+
+  it('summaryChoice aceita só confirm e correct (botões do resumo)', () => {
+    expect(ChatInterviewSchema.safeParse({ summaryChoice: 'confirm' }).success).toBe(true);
+    expect(ChatInterviewSchema.safeParse({ summaryChoice: 'correct' }).success).toBe(true);
+    expect(ChatInterviewSchema.safeParse({ summaryChoice: 'create' }).success).toBe(false);
+    expect(ChatInterviewSchema.safeParse({ choice: 'confirm' }).success).toBe(false);
+  });
 });

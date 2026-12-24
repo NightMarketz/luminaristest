@@ -275,6 +275,8 @@
  *         The client keeps the stage and sends it back each turn. In AWAITING_CREATION_TYPE_CONFIRMATION a
  *         `choice` (button, W3 b) decides create x customize without reading the text; without it only an
  *         explicit text decides. Every turn that asks the choice again carries `choicePrompt.reason`.
+ *         In CONFIRMING_BUSINESS `summaryChoice` (button) confirms or reopens the business summary; free
+ *         text goes through a closed-output classifier (confirmed, rejected, unclear).
  *         The customization session (W4) is persisted, owned by the caller and expires 24 h after its last write;
  *         the body is strict (unknown keys are rejected).
  *       tags: [Dashboard]
@@ -299,6 +301,10 @@
  *                 presetKey: { type: string }
  *                 sessionId: { type: string, format: uuid }
  *                 choice: { type: string, enum: [create, customize] }
+ *                 summaryChoice:
+ *                   type: string
+ *                   enum: [confirm, correct]
+ *                   description: 'W3 - button of the business summary confirmation; read only in CONFIRMING_BUSINESS. It decides without calling the model'
  *                 modules:
  *                   type: array
  *                   description: 'W1 (F-W1-6 a) - modules checked in the front; read only on the turn that opens the customization session (choice customize)'
@@ -334,9 +340,9 @@
  *                       addedTables: { type: array, items: { type: object } }
  *                   choicePrompt:
  *                     type: object
- *                     description: 'Only with nextStage AWAITING_CREATION_TYPE_CONFIRMATION'
+ *                     description: 'creation_type only with nextStage AWAITING_CREATION_TYPE_CONFIRMATION; business_summary only with nextStage CONFIRMING_BUSINESS (reason initial, unclear or error)'
  *                     properties:
- *                       kind: { type: string, enum: [creation_type] }
+ *                       kind: { type: string, enum: [creation_type, business_summary] }
  *                       reason: { type: string, enum: [initial, unclear, declined_customize, error] }
  *                   moduleOptions:
  *                     type: array
