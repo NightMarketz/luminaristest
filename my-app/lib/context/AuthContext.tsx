@@ -1,12 +1,11 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode, useCallback, useRef } from 'react';
-import { deleteCookie, getCookie } from 'cookies-next';
+import { deleteCookie } from 'cookies-next';
 import { useRouter } from 'next/router';
+import { useTranslation } from 'next-i18next';
 import type { SessionRole } from '../../types/Role';
-import { SESSION_EXPIRED_EVENT } from '../api/sessionExpired';
-
-// API base URL — mirrors apiClient's fallback so auth works even when the
-// NEXT_PUBLIC_API_BASE_URL env var is unset (prevents a stuck "Authenticating…").
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001/api';
+import { SESSION_EXPIRED_EVENT, sessionRenewalSettled } from '../api/sessionExpired';
+import { apiFetch } from '../api/session-fetch';
+import { notify } from '../notifications/notify';
 
 // Type for the user object stored in context
 interface AuthUser {
@@ -31,43 +30,31 @@ interface AuthContextType {
 // Create the context with a default value
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+const LOGOUT_FAILED_MESSAGE =
+  'Não foi possível sair: o servidor não confirmou e sua sessão continua aberta neste aparelho. Tente de novo.';
+
 // Create the provider component
 interface AuthProviderProps {
   children: ReactNode;
 }
 
-/** Quem é a sessão do cookie, segundo o servidor. `expired` = o token foi recusado (401). */
-async function requestAuthState(signal: AbortSignal): Promise<{ user: AuthUser | null; expired: boolean }> {
-  const token = getCookie('auth_token');
-
-  // Sanitize token
-  let sanitizedToken = typeof token === 'string' ? token.trim() : '';
-  if (sanitizedToken.startsWith('"') && sanitizedToken.endsWith('"')) {
-    sanitizedToken = sanitizedToken.substring(1, sanitizedToken.length - 1);
-  }
-
-  if (!sanitizedToken) return { user: null, expired: false };
-
-  const response = await fetch(`${API_BASE_URL}/auth/me`, {
-    headers: {
-      'authorization': `Bearer ${sanitizedToken}`
-    },
-    credentials: 'include',
-    signal,
-  });
-  if (!response.ok) return { user: null, expired: response.status === 401 };
+/**
+ * Quem é a sessão do cookie, segundo o servidor; `null` = ninguém (401). O navegador manda o cookie sozinho; a tela não
+ * sabe o token. Qualquer outra resposta não diz nada sobre a sessão e lança, como a falta de resposta.
+ */
+async function requestAuthState(signal: AbortSignal): Promise<AuthUser | null> {
+  const response = await apiFetch('/auth/me', { signal });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const { data: userData } = await response.json();
   return {
-    expired: false,
-    user: {
-      id: userData.id,
-      username: userData.username,
-      email: userData.email,
-      name: userData.name || '',
-      role: userData.role,
-      locale: userData.locale || 'en',
-      currency: userData.currency || 'BRL',
-    },
+    id: userData.id,
+    username: userData.username,
+    email: userData.email,
+    name: userData.name || '',
+    role: userData.role,
+    locale: userData.locale || 'en',
+    currency: userData.currency || 'BRL',
   };
 }
 
@@ -75,8 +62,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true); // Start loading
   const router = useRouter();
+  const { t } = useTranslation('common');
   const isMountedRef = useRef(true);
   const localeSyncedRef = useRef(false);
+  const legacyCookieClearedRef = useRef(false);
 
   // Check initial auth state (e.g., by calling a /api/me endpoint)
   // This ensures the state is correct even after a page refresh.
@@ -87,19 +76,29 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // loading gate — otherwise every navigation flashes "Authenticating…" and,
     // combined with the locale-sync redirect, can keep the spinner up forever.
     const silent = options?.silent ?? false;
-    // Backstop: a hung/blocked request must never leave the UI stuck on
-    // "Authenticating…". Abort after 8s so `finally` always resolves isLoading.
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    return requestAuthState(controller.signal)
-      .then(({ user: next, expired }) => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    // Com a troca da própria senha em voo, o cookie novo ainda não chegou: perguntar antes daria 401 à toa.
+    return sessionRenewalSettled()
+      .then(() => {
+        // Backstop: a hung/blocked request must never leave the UI stuck on
+        // "Authenticating…". Abort after 8s so `finally` always resolves isLoading.
+        const controller = new AbortController();
+        timeout = setTimeout(() => controller.abort(), 8000);
+        return requestAuthState(controller.signal);
+      })
+      .then((next) => {
         if (!isMountedRef.current) return;
         setUser(next);
-        if (expired) deleteCookie('auth_token', { path: '/' });
+        // Limpeza do cookie antigo, legível por script (sai no PR-5). Só depois do 200: quem chegou só com ele recebeu o
+        // cookie novo no `Set-Cookie` desta resposta, que o navegador já gravou.
+        if (next && !legacyCookieClearedRef.current) {
+          legacyCookieClearedRef.current = true;
+          deleteCookie('auth_token', { path: '/' });
+        }
       })
       .catch((error: unknown) => {
+        // Sem resposta sobre a sessão, nada muda: quem estava dentro continua, e na montagem o usuário já nasce vazio.
         console.error("Failed to fetch auth state:", error);
-        setUser(null);
       })
       .finally(() => {
         clearTimeout(timeout);
@@ -118,11 +117,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [checkAuthState]);
 
-  // 401 numa chamada autenticada do apiClient: mesma saída do 401 do /auth/me, sem esperar a navegação.
+  // 401 numa chamada do apiClient: confirma uma vez no `/auth/me` antes de declarar a sessão expirada, porque o 401 de um
+  // pedido em voo pode ser do cookie de antes da troca de senha. Vários 401 juntos dão uma confirmação só; o 401 do
+  // próprio `/auth/me` não passa pelo apiClient, então não há laço. Sem resposta do servidor, nada muda.
   useEffect(() => {
-    const handleSessionExpired = () => {
-      deleteCookie('auth_token', { path: '/' });
-      if (isMountedRef.current) setUser(null);
+    let confirming = false;
+    const handleSessionExpired = async () => {
+      if (confirming) return;
+      confirming = true;
+      try {
+        await sessionRenewalSettled();
+        const response = await apiFetch('/auth/me', { signal: AbortSignal.timeout(8000) });
+        if (response.status === 401 && isMountedRef.current) setUser(null);
+      } catch (error) {
+        console.error('Failed to confirm the session:', error);
+      } finally {
+        confirming = false;
+      }
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
@@ -161,22 +172,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // Redirect is handled by the login page itself after calling this
   };
 
+  // Só o servidor apaga o cookie de sessão (o script não o alcança). Sem a confirmação dele a sessão pode continuar
+  // aberta, então a tela avisa e não finge que saiu. 401 só vale como sessão encerrada
+  // depois de o `/auth/me` confirmar, como no aviso de sessão expirada.
   const logout = async () => {
-    setUser(null);
     try {
-      // Call API to clear cookie server-side
-      const token = getCookie('auth_token');
-      await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: 'POST',
-        headers: typeof token === 'string' && token ? { Authorization: `Bearer ${token}` } : undefined,
-        // Sem isto, em outra origem o navegador ignora a limpeza do cookie de sessão.
-        credentials: 'include',
-      });
+      const response = await apiFetch('/auth/logout', { method: 'POST', signal: AbortSignal.timeout(8000) });
+      if (!response.ok && response.status !== 401) throw new Error(`HTTP ${response.status}`);
+      if (response.status === 401) {
+        await sessionRenewalSettled();
+        if (await requestAuthState(AbortSignal.timeout(8000))) throw new Error('HTTP 401 com a sessão ainda aberta');
+      }
     } catch (error) {
       console.error('Logout API call failed:', error);
+      notify(t('logoutFailedMessage', { defaultValue: LOGOUT_FAILED_MESSAGE }), 'error');
+      return;
     }
-    // Ensure cookie is cleared client-side as fallback
-    deleteCookie('auth_token', { path: '/' });
+    setUser(null);
     // Redirect to login after state is updated
     router.push('/users/login');
   };

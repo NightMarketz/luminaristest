@@ -54,6 +54,10 @@ services:
 
   frontend:
     image: ${IMAGE_WEB_REF:?defina IMAGE_WEB_REF (ghcr.io/.../luminaris-web@sha256:...)}
+    environment:
+      # Base da API vista pelo servidor do Next (SSR do painel), dentro da rede do compose. A pública é `/api`, relativa,
+      # que não resolve fora do navegador (FIX-AUTH-CONTA #19).
+      API_INTERNAL_BASE_URL: http://server:3001/api
     ports:
       - "127.0.0.1:${HOST_WEB_PORT:?defina HOST_WEB_PORT}:3000"
     depends_on:

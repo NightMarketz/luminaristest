@@ -8,7 +8,6 @@ import { useAuth } from '../../lib/context/AuthContext';
 import { useTranslation, Trans } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
-import { getCookie } from 'cookies-next';
 import { UserService } from '../../lib/services/user.service';
 import { useConfirmModal } from '../../components/ui/feedback/useConfirmModal';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';

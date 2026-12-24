@@ -3,6 +3,8 @@
 
 // Config
 const BASE_URL = 'http://localhost:3001/api';
+// A sessão vai como no navegador: cookie do login + `Origin` da tela.
+const ORIGIN = process.env.ALLOWED_ORIGIN || 'http://localhost:3000';
 const EMAIL = 'teste@teste.com';
 const PASSWORD = 'Teste@123';
 
@@ -17,7 +19,7 @@ async function main() {
 
     // 1. Login
     console.log('🔑 Logging in...');
-    let token = '';
+    let cookie = '';
     try {
         const res = await fetch(`${BASE_URL}/auth/login`, {
             method: 'POST',
@@ -25,9 +27,9 @@ async function main() {
             body: JSON.stringify({ email: EMAIL, password: PASSWORD })
         });
         if (!res.ok) throw new Error(`Login failed: ${res.status}`);
-        const data = await res.json();
-        console.log('🔍 Login Response:', JSON.stringify(data, null, 2));
-        token = data.data?.token; // Correct path from response
+        // `nome=valor` do cookie de sessão; o resto do `Set-Cookie` são atributos para o navegador.
+        cookie = res.headers.getSetCookie().find(c => c.includes('lumi_session='))?.split(';')[0] ?? '';
+        if (!cookie) throw new Error('Login failed: no session cookie');
         console.log('✅ Logged in!');
     } catch (e) {
         console.error('❌ Login Error:', e);
@@ -36,9 +38,9 @@ async function main() {
 
     const headers = {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
+        'Cookie': cookie,
+        'Origin': ORIGIN
     };
-    console.log('🔍 Request Headers:', JSON.stringify(headers, null, 2));
 
     // 2. Get Table IDs
     console.log('📋 Resolving Table IDs...');

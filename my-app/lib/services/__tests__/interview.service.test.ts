@@ -5,7 +5,6 @@ import { notify } from '../../notifications/notify';
 import type { CustomizeFieldsDtoInput } from '@/types/contracts/interview/CustomizeFields.dto.gen';
 
 /** interview.service — R2b: URL, corpo e signal dos fetch da Entrevista; erro com status + corpo para o hook ramificar. */
-vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
 
 function res(status: number, body: unknown): Response {
@@ -22,7 +21,7 @@ describe('InterviewService', () => {
     globalThis.fetch = vi.fn();
   });
 
-  it('chatInterview: POST /dashboard/ai/ChatInterview com corpo, Bearer e signal; devolve o corpo cru', async () => {
+  it('chatInterview: POST /dashboard/ai/ChatInterview com corpo, sessão no cookie e signal; devolve o corpo cru', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(res(200, { response: 'Olá', nextStage: 'X' }));
     const controller = new AbortController();
     await expect(InterviewService.chatInterview({ messages: [], stage: 'GREETING' }, controller.signal))
@@ -34,7 +33,7 @@ describe('InterviewService', () => {
     expect(init.signal?.aborted).toBe(false);
     controller.abort();
     expect(init.signal?.aborted).toBe(true);
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(JSON.parse(String(init.body))).toEqual({ messages: [], stage: 'GREETING' });
   });
 

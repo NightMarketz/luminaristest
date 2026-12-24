@@ -6,7 +6,6 @@ import { useAuth } from '../../lib/context/AuthContext';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSidePropsContext, GetServerSidePropsResult, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
-import { getCookie } from 'cookies-next';
 import { UserService } from '../../lib/services/user.service';
 import type { CreateUserInput } from '@/types/contracts/users/UserDto.gen';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
