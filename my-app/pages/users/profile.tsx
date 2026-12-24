@@ -118,7 +118,9 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
   const securityRef = useRef<HTMLDivElement>(null);
   const actorLoaded = Boolean(actor);
   useEffect(() => {
-    if (enteredByRecovery && actorLoaded) securityRef.current?.scrollIntoView?.();
+    if (!enteredByRecovery || !actorLoaded) return;
+    securityRef.current?.scrollIntoView?.();
+    securityRef.current?.focus();
   }, [enteredByRecovery, actorLoaded]);
 
   // Sync form data only when the actor first loads (or a different user appears). Saving preferences swaps the
@@ -464,7 +466,7 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
               </div>
 
               {/* ─── Section 2: Security ─── */}
-              <div id="seguranca" ref={securityRef} className="scroll-mt-24 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm overflow-hidden">
+              <div id="seguranca" ref={securityRef} tabIndex={-1} className="scroll-mt-24 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-neutral-800/10">
                   <div className="flex items-center gap-3">
                     <div className="w-8 h-8 rounded shrink-0 bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center">

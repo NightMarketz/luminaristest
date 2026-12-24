@@ -141,6 +141,7 @@ describe('login com segundo fator', () => {
     expect(container.querySelector<HTMLInputElement>('#password')!.value).toBe('');
     expect(container.querySelector<HTMLInputElement>('#identifier')!.value).toBe('ana');
     expect(screen.queryByLabelText('Código de 6 dígitos')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('#password'));
   });
 
   it('desafio vencido volta à senha com aviso', async () => {

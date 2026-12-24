@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAuth } from '../../lib/context/AuthContext';
@@ -30,6 +30,13 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const [showCreatedMessage, setShowCreatedMessage] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [secondStep, setSecondStep] = useState(false);
+  // Ao voltar do passo do código o botão que tinha o foco some: a senha o recebe.
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const cameBack = useRef(false);
+  useEffect(() => {
+    if (!secondStep && cameBack.current) passwordRef.current?.focus();
+    cameBack.current = secondStep;
+  }, [secondStep]);
 
   // `?created=true` mostra o aviso uma vez (ajuste no render) e o efeito tira o parâmetro da URL sem mexer em `router.query`.
   const createdParam = router.query.created === 'true';
@@ -172,6 +179,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
                 <FiLock size={20} />
               </div>
               <input
+                ref={passwordRef}
                 id="password"
                 name="password"
                 type="password"
