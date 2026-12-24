@@ -1,5 +1,5 @@
 /**
- * CLASS GATE — every audit eventType a service EMITS must exist in PAYLOAD_ALLOWLIST.
+ * CLASS GATE — every audit eventType a service EMITS must exist in AUDIT_EVENT_CATALOG.
  *
  * Why this test exists: `canonicalizeAuditPayload` THROWS on an unknown eventType, and
  * `AuditService.append` runs INSIDE the write transaction — so an emitted-but-unlisted event
@@ -15,7 +15,7 @@
  */
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
-import { PAYLOAD_ALLOWLIST } from '../auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '../../../../../lib/factory';
 
 const FEATURE_ROOT = join(__dirname, '..', '..', '..', '..', 'accounting'); // server/src/features/accounting
 
@@ -88,8 +88,8 @@ describe('audit allowlist coverage (class gate)', () => {
     expect(emitted.has('counterparty.created')).toBe(true);
   });
 
-  it('every emitted eventType is present in PAYLOAD_ALLOWLIST', () => {
-    const missing = [...emitted].filter((e) => !(e in PAYLOAD_ALLOWLIST)).sort();
+  it('every emitted eventType is present in AUDIT_EVENT_CATALOG', () => {
+    const missing = [...emitted].filter((e) => !(e in AUDIT_EVENT_CATALOG)).sort();
     expect(missing).toEqual([]);
   });
 });

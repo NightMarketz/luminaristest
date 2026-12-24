@@ -545,7 +545,7 @@ describe('PayableService.registerPayment — settlement (D2/D3/D4)', () => {
 });
 
 // TRIAGEM-AUDIT-2026-08-15 A2, fork (b) — the immutable audit chain (`entry.posted` payload,
-// auditCanonical.ts allowlist) must NEVER carry the supplier name; the row description (and the
+// accountingAuditEvents.ts catalog) must NEVER carry the supplier name; the row description (and the
 // ECD I250 hist that reads it) keeps the name for legibility. PostingService picks
 // `auditDescription ?? description` for the audit payload ONLY — this is the producer side.
 describe('PayableService — auditDescription is PII-clean, description keeps the supplier name (A2b)', () => {

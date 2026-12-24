@@ -290,7 +290,7 @@ describe('CounterpartyRepository — contrato em SQLite real (subfila ratificada
 
   /**
    * BARREIRA REAL — achado do review adversarial no PR #255, reproduzido antes deste teste existir:
-   * alargar `PAYLOAD_ALLOWLIST['counterparty.created'/'counterparty.archived']` para admitir `name`
+   * alargar as `keys` de `counterparty.created`/`counterparty.archived` no catálogo para admitir `name`
    * mantinha os 3 testes ORIGINAIS do PR verdes. Motivo: nenhum deles passa por
    * `canonicalizeAuditPayload` com um payload que carregue `name` — os 2 unit mockam
    * `AuditService.append` inteiro (nunca canonicalizam nada), e o teste de integração acima

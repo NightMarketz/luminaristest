@@ -6,8 +6,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PAYLOAD_ALLOWLIST, canonicalizeAuditPayload } from '../auditCanonical';
-import { MASKABLE_FREE_TEXT_KEYS } from '../auditFreeTextMask';
+import { AUDIT_EVENT_CATALOG } from '../../../../../lib/factory';
+import { canonicalizeAuditPayload } from '../auditCanonical';
 
 interface Golden {
   /** evento → texto canônico do payload com todas as chaves permitidas (`valor:<chave>`) e uma proibida. */
@@ -23,17 +23,18 @@ const payloadDe = (chaves: string[]): Record<string, unknown> =>
 
 describe('golden do texto canônico da auditoria', () => {
   it('os eventos são os mesmos, nenhum a mais nem a menos', () => {
-    expect(Object.keys(PAYLOAD_ALLOWLIST).sort()).toEqual(Object.keys(golden.canonico));
+    expect(Object.keys(AUDIT_EVENT_CATALOG).sort()).toEqual(Object.keys(golden.canonico));
   });
 
   it.each(Object.entries(golden.canonico))('%s sai igual, byte a byte, sem a chave proibida', (evento, texto) => {
     const chaves = Object.keys(JSON.parse(texto) as Record<string, string>);
-    expect([...PAYLOAD_ALLOWLIST[evento]].sort()).toEqual(chaves);
-    expect(canonicalizeAuditPayload(evento, payloadDe(chaves))).toBe(texto);
+    expect([...AUDIT_EVENT_CATALOG[evento].keys].sort()).toEqual(chaves);
+    expect(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, evento, payloadDe(chaves))).toBe(texto);
     expect(texto).not.toContain(PROIBIDA);
   });
 
   it('as chaves de texto livre são as mesmas', () => {
-    expect(MASKABLE_FREE_TEXT_KEYS).toEqual(golden.textoLivre);
+    const textoLivre = Object.entries(AUDIT_EVENT_CATALOG).flatMap(([evento, { freeText }]) => (freeText ? [[evento, freeText]] : []));
+    expect(Object.fromEntries(textoLivre)).toEqual(golden.textoLivre);
   });
 });

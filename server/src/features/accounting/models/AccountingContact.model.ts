@@ -173,7 +173,7 @@ export function isValidCrcCertificate(value: string): boolean {
 
 /**
  * Audit event keys do cadastro. Registrar e arquivar são as únicas mutações COM evento nesta fase —
- * a allowlist de `auditCanonical.ts` (item 14 do BRIEF) lista exatamente estas duas.
+ * o catálogo `accountingAuditEvents.ts` (item 14 do BRIEF) lista exatamente estas duas.
  *
  * Ausência deliberada e NOMEADA: `updateContact` (item 3) não emite evento porque o BRIEF não o
  * listou na allowlist, e `canonicalizeAuditPayload` LANÇA para eventType desconhecido — emitir um

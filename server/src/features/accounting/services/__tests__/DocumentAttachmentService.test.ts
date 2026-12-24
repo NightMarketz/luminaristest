@@ -1,6 +1,7 @@
 import { DocumentAttachmentService } from '../DocumentAttachmentService';
 import { ForbiddenError, NotFoundError } from '../../../../lib/errors';
 import { canonicalizeAuditPayload } from '../../../platform/domain/audit/auditCanonical';
+import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 import type { AccountingScope } from '../../models/AccountingScope';
 import type { IDocumentAttachmentRepository } from '../../repositories/IDocumentAttachmentRepository';
 import type { IJournalEntryRepository } from '../../repositories/IJournalEntryRepository';
@@ -329,7 +330,7 @@ describe('DocumentAttachmentService — alvos FISCAL_DOCUMENT / FISCAL_DOCUMENT_
   });
 
   it('allowlist: targetType/targetId sobrevivem à canonicalização de attachment.uploaded (na mesma mudança)', () => {
-    const json = canonicalizeAuditPayload('attachment.uploaded', { journalEntryId: '', targetType: 'FISCAL_DOCUMENT', targetId: 'fd-1', mimeType: 'application/xml', sizeBytes: '4', sha256: 'a'.repeat(64) });
+    const json = canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'attachment.uploaded', { journalEntryId: '', targetType: 'FISCAL_DOCUMENT', targetId: 'fd-1', mimeType: 'application/xml', sizeBytes: '4', sha256: 'a'.repeat(64) });
     expect(JSON.parse(json)).toMatchObject({ targetType: 'FISCAL_DOCUMENT', targetId: 'fd-1' });
   });
 });
@@ -337,7 +338,7 @@ describe('DocumentAttachmentService — alvos FISCAL_DOCUMENT / FISCAL_DOCUMENT_
 // Phase 4 — the attachment eventTypes are allowlisted and drop non-allowlisted keys.
 describe('auditCanonical — attachment events', () => {
   it('keeps only allowlisted keys and stringifies deterministically', () => {
-    const json = canonicalizeAuditPayload('attachment.uploaded', {
+    const json = canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'attachment.uploaded', {
       journalEntryId: 'entry-1',
       mimeType: 'application/pdf',
       sizeBytes: '1234',
@@ -354,7 +355,7 @@ describe('auditCanonical — attachment events', () => {
   });
 
   it('throws on an unknown attachment eventType', () => {
-    expect(() => canonicalizeAuditPayload('attachment.frobnicated', {})).toThrow(/unknown eventType/i);
+    expect(() => canonicalizeAuditPayload(ACCOUNTING_AUDIT_EVENTS, 'attachment.frobnicated', {})).toThrow(/unknown eventType/i);
   });
 });
 

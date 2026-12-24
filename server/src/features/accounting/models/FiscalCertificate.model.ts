@@ -44,6 +44,6 @@ export const CERTIFICADO_CNPJ_DIVERGENTE = 'certificado_cnpj_divergente';
 export const CERTIFICADO_VENCIDO = 'certificado_vencido';
 export const UNIDADE_SEM_CNPJ = 'unidade_sem_cnpj';
 
-// ── Auditoria (item 6; allowlist em auditCanonical.ts na mesma mudança) ─────────────────────────────
+// ── Auditoria (item 6; catálogo em accountingAuditEvents.ts na mesma mudança) ─────────────────────────────
 export const FISCAL_CERTIFICATE_SET = 'fiscal_certificate.set';
 export const FISCAL_CERTIFICATE_REMOVED = 'fiscal_certificate.removed';

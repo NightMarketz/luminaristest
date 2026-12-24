@@ -254,7 +254,7 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
   // do sign-off e `locator` são texto livre digitado (PII potencial, classe
   // accounting-audit-allowlist-guards) e NUNCA entram. `reviewerName`/`reviewerCrc` entram por
   // decisão do BRIEF (identidade do atestado, como `crcNumber` do contato). `reason` da rejeição
-  // entra e é mascarado por MASKABLE_FREE_TEXT_KEYS.
+  // entra e é mascarado (`freeText`).
   'review.opened':          { keys: ['reviewId', 'ecdJobId', 'ecfJobId', 'year'] },
   'review.finding_added':   { keys: ['reviewId', 'findingId', 'register', 'severity'] },
   'review.finding_resolved': { keys: ['reviewId', 'findingId', 'resolution', 'targetType', 'targetId'] },
@@ -267,7 +267,7 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
   'accountant_assignment.accepted': { keys: ['assignmentId', 'supersededAssignmentId'] },
   'accountant_assignment.ended':    { keys: ['assignmentId', 'fromStatus', 'endedBy', 'reason'], freeText: ['reason'] },
   // BE-INCR-ACCOUNTING-POLICY-VERSION (item 14): só ids e números — o `payload` da proposta fica na linha da versão,
-  // NUNCA no evento. `reason` da rejeição é texto livre → MASKABLE_FREE_TEXT_KEYS.
+  // NUNCA no evento. `reason` da rejeição é texto livre → `freeText`.
   'policy_version.proposed': { keys: ['policyVersionId', 'target', 'version', 'supersededId'] },
   'policy_version.applied':  { keys: ['policyVersionId', 'target', 'version', 'assignmentId'] },
   'policy_version.rejected': { keys: ['policyVersionId', 'target', 'version', 'reason'], freeText: ['reason'] },

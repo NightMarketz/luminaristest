@@ -20,6 +20,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ConflictError, SystemResetBlockedByAccountingError } from '@/lib/errors';
 import {
@@ -51,6 +52,7 @@ const audit = new AuditService(
   new PostingAuditUnitOfWork(new PostingRepository()),
   new AccountingAuditReadGuard(new AccountingPolicy()),
   new CounterpartyNamesReader(new CounterpartyRepository()),
+  AUDIT_EVENT_CATALOG,
 );
 const service = new AccountingScopeResetService(new AccountingScopeResetRepository(), new AccountingScopeResetPolicy(), audit);
 

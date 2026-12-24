@@ -2,6 +2,7 @@
  * auditCanonical — pure canonicalization functions, tested in isolation.
  * No Prisma, no tx, no side effects.
  */
+import { AUDIT_EVENT_CATALOG } from '../../../../../lib/factory';
 import {
   canonicalizeAuditPayload,
   buildAuditCanonicalTuple,
@@ -12,7 +13,7 @@ import {
 
 describe('canonicalizeAuditPayload', () => {
   it('keeps only allowlisted keys for entry.posted', () => {
-    const result = canonicalizeAuditPayload('entry.posted', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.posted', {
       sourceType: 'manual',
       description: 'Venda',
       sumDebitCents: '10000',
@@ -32,7 +33,7 @@ describe('canonicalizeAuditPayload', () => {
   });
 
   it('keeps only allowlisted keys for entry.reversed', () => {
-    const result = canonicalizeAuditPayload('entry.reversed', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.reversed', {
       originalId: 'entry-1',
       reversalId: 'rev-1',
       reason: 'erro',
@@ -44,7 +45,7 @@ describe('canonicalizeAuditPayload', () => {
   });
 
   it('converts BigInt to string', () => {
-    const result = canonicalizeAuditPayload('entry.posted', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.posted', {
       sourceType: 'manual',
       description: 'Test',
       sumDebitCents: BigInt(5000),
@@ -56,7 +57,7 @@ describe('canonicalizeAuditPayload', () => {
   });
 
   it('omits undefined and null values', () => {
-    const result = canonicalizeAuditPayload('entry.reversed', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.reversed', {
       originalId: 'entry-1',
       reversalId: 'rev-1',
       reason: undefined,
@@ -67,19 +68,19 @@ describe('canonicalizeAuditPayload', () => {
   });
 
   it('produces stable key order (sorted)', () => {
-    const r1 = canonicalizeAuditPayload('entry.reversed', { reversalId: 'r1', originalId: 'e1' });
-    const r2 = canonicalizeAuditPayload('entry.reversed', { originalId: 'e1', reversalId: 'r1' });
+    const r1 = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.reversed', { reversalId: 'r1', originalId: 'e1' });
+    const r2 = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'entry.reversed', { originalId: 'e1', reversalId: 'r1' });
     expect(r1).toBe(r2);
     // First key must be originalId (alphabetically before reversalId)
     expect(Object.keys(JSON.parse(r1))[0]).toBe('originalId');
   });
 
   it('throws for unknown eventType', () => {
-    expect(() => canonicalizeAuditPayload('unknown.event', {})).toThrow();
+    expect(() => canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'unknown.event', {})).toThrow();
   });
 
   it('handles period.soft_closed with all fields', () => {
-    const result = canonicalizeAuditPayload('period.soft_closed', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'period.soft_closed', {
       year: 2026,
       month: 6,
       fromStatus: 'OPEN',
@@ -97,7 +98,7 @@ describe('canonicalizeAuditPayload', () => {
   // (ACC-019) of set/batch/copy/unset survives canonicalization instead of throwing
   // "unknown eventType" and rolling back the write. Keys mirror the service payloads.
   it('keeps only allowlisted keys for referential.mapping.set (batch/copy reuse this event)', () => {
-    const result = canonicalizeAuditPayload('referential.mapping.set', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'referential.mapping.set', {
       accountId: 'acc-cash',
       referentialCode: '1.01.01',
       mappingVersion: '2025',
@@ -114,7 +115,7 @@ describe('canonicalizeAuditPayload', () => {
   });
 
   it('keeps only allowlisted keys for referential.mapping.unset', () => {
-    const result = canonicalizeAuditPayload('referential.mapping.unset', {
+    const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'referential.mapping.unset', {
       accountId: 'acc-cash',
       referentialCode: '1.01.01',
       mappingVersion: '2025',
@@ -195,7 +196,7 @@ describe('buildAuditCanonicalTuple + hashAuditCanonical', () => {
 // (nome de cliente/fornecedor, reasonDetail livre) sobrevive à canonicalização, mesmo que o
 // chamador passe algo a mais por engano.
 it('keeps only allowlisted keys for reconcile_pending.rescanned — drops reasonDetail/PII-shaped extras', () => {
-  const result = canonicalizeAuditPayload('reconcile_pending.rescanned', {
+  const result = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'reconcile_pending.rescanned', {
     pendingId: 'rpi-1',
     sourceType: 'sale.finalized',
     outcome: 'resolved',
@@ -223,7 +224,7 @@ describe('contact.* / delivery.* — PII do contador nunca sobrevive à canonica
 
   it('contact.registered mantém contactId + registro profissional e derruba nome/e-mail', () => {
     const parsed = JSON.parse(
-      canonicalizeAuditPayload('contact.registered', {
+      canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'contact.registered', {
         contactId: 'c-1', crcNumber: 'SP-1/O-1', crcUf: 'SP', ...PII,
       }),
     );
@@ -242,7 +243,7 @@ describe('contact.* / delivery.* — PII do contador nunca sobrevive à canonica
     ['delivery.sent', { deliveryId: 'd-1', contactId: 'c-1', attemptCount: 1 }],
     ['delivery.failed', { deliveryId: 'd-1', contactId: 'c-1', attemptCount: 2, reason: 'caixa cheia' }],
   ])('%s derruba nome/e-mail passados a mais', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, { ...allowed, ...PII });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, { ...allowed, ...PII });
     expect(out).not.toContain('Contabilidade Silva');
     expect(out).not.toContain('silva@exemplo.com.br');
     // e o que a allowlist autoriza continua lá (String() para os numéricos, como o canonicalizador faz)
@@ -265,7 +266,7 @@ describe('review.* — texto livre do achado/sign-off nunca sobrevive à canonic
     ['review.signed_off', { reviewId: 'r-1', reviewerName: 'Maria Contadora', reviewerCrc: 'SP-123456/O-1' }],
     ['review.rejected', { reviewId: 'r-1', reason: 'saldo não bate' }],
   ])('%s derruba description/locator/statement passados a mais', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, { ...allowed, ...FREE });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, { ...allowed, ...FREE });
     expect(out).not.toContain('João');
     expect(out).not.toContain('529.982.247-25');
     for (const [k, v] of Object.entries(allowed)) expect(JSON.parse(out)[k]).toBe(String(v));
@@ -282,7 +283,7 @@ describe('depreciation_rate.* — texto livre da linha CUSTOM nunca sobrevive à
     ['depreciation_rate.created', { rateId: 'dr-1', source: 'CUSTOM', ncm: null, annualRateBp: 1000, lifeYears: 10 }],
     ['depreciation_rate.hidden', { rateId: 'dr-1', source: 'CUSTOM' }],
   ])('%s derruba description/justification passados a mais', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, { ...allowed, ...FREE });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, { ...allowed, ...FREE });
     expect(out).not.toContain('João');
     for (const [k, v] of Object.entries(allowed)) {
       if (v === null) expect(JSON.parse(out)[k]).toBeUndefined(); // null é OMITIDO, não vira "null"
@@ -302,7 +303,7 @@ describe('fixed_asset.* — texto livre da descrição do ativo nunca sobrevive 
     ['fixed_asset.activated', { assetId: 'fa-1', activatedAt: '2026-01-01', openingAccumulatedCents: '0' }],
     ['fixed_asset.disposed', { assetId: 'fa-1', entryId: 'je-1', gainLossCents: '-500' }],
   ])('%s derruba description passada a mais', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, { ...allowed, ...FREE });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, { ...allowed, ...FREE });
     expect(out).not.toContain('João');
     for (const [k, v] of Object.entries(allowed)) expect(JSON.parse(out)[k]).toBe(String(v));
   });
@@ -314,7 +315,7 @@ describe('fixed_asset.* — texto livre da descrição do ativo nunca sobrevive 
 describe('depreciation.posted — nenhum texto livre sobrevive à canonicalização', () => {
   it('derruba description passada a mais', () => {
     const allowed = { assetId: 'fa-1', yearMonth: '2026-01', quotaCents: '833', entryId: 'je-1' };
-    const out = canonicalizeAuditPayload('depreciation.posted', { ...allowed, description: 'Torno CNC do fornecedor João da Silva' });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'depreciation.posted', { ...allowed, description: 'Torno CNC do fornecedor João da Silva' });
     expect(out).not.toContain('João');
     for (const [k, v] of Object.entries(allowed)) expect(JSON.parse(out)[k]).toBe(String(v));
   });
@@ -334,7 +335,7 @@ describe('sped.ecd_substituted / sped.ecf_rectified / sped.ecf_rectification_wai
       { jobId: 'job-4', supersedesJobId: 'job-3', kind: 'EXPORT_SPED_ECF', year: '2026', sha256: 'def' },
     ],
   ])('%s derruba descRtf passado a mais', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, {
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, {
       ...allowed,
       descRtf: 'Erro de saldo apontado pelo contador João da Silva',
     });
@@ -344,7 +345,7 @@ describe('sped.ecd_substituted / sped.ecf_rectified / sped.ecf_rectification_wai
 
   it('sped.ecf_rectification_waived derruba justification passada a mais', () => {
     const allowed = { jobId: 'job-2', year: '2026' };
-    const out = canonicalizeAuditPayload('sped.ecf_rectification_waived', {
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'sped.ecf_rectification_waived', {
       ...allowed,
       justification: 'Dispensado porque o contador João da Silva confirmou por telefone',
     });
@@ -376,7 +377,7 @@ describe('company_signer.* / company_fiscal_profile.* — PII do signatário e d
     ['company_fiscal_profile.deleted', { anoCalendario: '2026' }],
     ['company_fiscal_profile.ecf_transmitted', { anoCalendario: '2026', ecfRecibo: 'RECIBO-123', regime: 'REAL' }],
   ])('%s derruba nome/CPF/e-mail/fone/declarante e mantém a allowlist', (eventType, allowed) => {
-    const out = canonicalizeAuditPayload(eventType, { ...allowed, ...PII });
+    const out = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, { ...allowed, ...PII });
     for (const v of Object.values(PII)) expect(out).not.toContain(v);
     for (const [k, v] of Object.entries(allowed)) expect(JSON.parse(out)[k]).toBe(v);
   });
@@ -384,10 +385,10 @@ describe('company_signer.* / company_fiscal_profile.* — PII do signatário e d
 
 // ITEM-DESTINATION item 13 / item 20 (gate da allowlist no mesmo PR).
 it('payable.created mantém insumoCents e fiscal_profile.updated mantém insumoExpenseAccountId', () => {
-  expect(JSON.parse(canonicalizeAuditPayload('payable.created', { payableId: 'p1', amountCents: '100', insumoCents: '40', extra: 'x' }))).toEqual({
+  expect(JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'payable.created', { payableId: 'p1', amountCents: '100', insumoCents: '40', extra: 'x' }))).toEqual({
     payableId: 'p1', amountCents: '100', insumoCents: '40',
   });
-  expect(JSON.parse(canonicalizeAuditPayload('fiscal_profile.updated', { regimeTributario: 'REAL', insumoExpenseAccountId: 'acc-1' }))).toEqual({
+  expect(JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'fiscal_profile.updated', { regimeTributario: 'REAL', insumoExpenseAccountId: 'acc-1' }))).toEqual({
     regimeTributario: 'REAL', insumoExpenseAccountId: 'acc-1',
   });
 });
@@ -395,7 +396,7 @@ it('payable.created mantém insumoCents e fiscal_profile.updated mantém insumoE
 // ITEM-DESTINATION PR-2 item 17 (gate da allowlist no mesmo PR): os dois eventos do default por produto.
 it('product_destination.set / .cleared mantêm só productRef e destination', () => {
   for (const ev of ['product_destination.set', 'product_destination.cleared']) {
-    expect(JSON.parse(canonicalizeAuditPayload(ev, { productRef: 'prod-1', destination: 'INSUMO_SERVICO', extra: 'x' }))).toEqual({
+    expect(JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, ev, { productRef: 'prod-1', destination: 'INSUMO_SERVICO', extra: 'x' }))).toEqual({
       productRef: 'prod-1', destination: 'INSUMO_SERVICO',
     });
   }
@@ -404,7 +405,7 @@ it('product_destination.set / .cleared mantêm só productRef e destination', ()
 // I1b (ADR-INCR-UNIT-REKEY item 12) — gate da allowlist no mesmo PR, nas duas direções: as 4 chaves sobrevivem, nada além.
 it('unit.rekeyed mantém fromUnitId/fromHeadHash/fromNextSeq/tables e derruba o resto', () => {
   const allowed = { fromUnitId: 'legacy-1', fromHeadHash: 'a'.repeat(64), fromNextSeq: '53', tables: '{"accounts":{"after":2}}' };
-  expect(JSON.parse(canonicalizeAuditPayload('unit.rekeyed', { ...allowed, name: 'Matriz', ownerEmail: 'x@y.z' }))).toEqual(allowed);
+  expect(JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'unit.rekeyed', { ...allowed, name: 'Matriz', ownerEmail: 'x@y.z' }))).toEqual(allowed);
 });
 
 // X10a EMENDA-4 AL-16 (AL-PR-2) — teste-guarda de PII no MESMO PR que introduz os eventTypes (memória
@@ -418,12 +419,12 @@ describe('dfe_signer.* — certificado, subject, token e código nunca sobrevive
   const BASE = { unitId: 'u-1', dispositivoId: 'd-1', certCnpjRaiz: '11444777', certNotAfter: '2049-12-31', certThumbprint: 'a'.repeat(64) };
 
   it('dfe_signer.paired mantém unidade, dispositivo, raiz, validade, impressão digital e o tipo de vínculo', () => {
-    expect(JSON.parse(canonicalizeAuditPayload('dfe_signer.paired', { ...BASE, vinculo: 'novo', ...VAZA }))).toEqual({ ...BASE, vinculo: 'novo' });
+    expect(JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'dfe_signer.paired', { ...BASE, vinculo: 'novo', ...VAZA }))).toEqual({ ...BASE, vinculo: 'novo' });
   });
 
   it('dfe_signer.revoked mantém o motivo e se o dispositivo caiu junto', () => {
     expect(
-      JSON.parse(canonicalizeAuditPayload('dfe_signer.revoked', { ...BASE, motivo: 'revogado', dispositivoRevogado: 'true', ...VAZA })),
+      JSON.parse(canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, 'dfe_signer.revoked', { ...BASE, motivo: 'revogado', dispositivoRevogado: 'true', ...VAZA })),
     ).toEqual({ ...BASE, motivo: 'revogado', dispositivoRevogado: 'true' });
   });
 });
