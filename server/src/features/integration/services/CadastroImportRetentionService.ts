@@ -22,12 +22,15 @@ const JOB = 'cadastro_import_retention';
 /** Estados em que a confirmação acabou: o arquivo não serve a mais ninguém. */
 const FINISHED = new Set(['COMMITTED', 'PARTIAL', 'FAILED', 'UNDONE']);
 /**
- * Códigos cuja mensagem só cita coluna, número de linha ou limite da tabela (`cadastroImport/validateRows.ts`). Qualquer
+ * Códigos cuja mensagem só cita coluna, número de linha, limite ou nome de tabela (`cadastroImport/validateRows.ts`). Qualquer
  * outro pode repetir o que foi digitado (recusa da tabela, nome de unidade) e perde o texto.
  */
 const VALUE_FREE_CODES = new Set([
   'REQUIRED', 'INVALID_VALUE', 'FORMULA_ERROR', 'DUPLICATE_IN_FILE', 'AMBIGUOUS_KEY', 'KEY_CONFLICT',
-  'PHONE_FORMAT', 'COLUMN_NOT_IN_TABLE', 'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS',
+  'PHONE_FORMAT', 'COLUMN_NOT_IN_TABLE', 'EXAMPLE_ROW',
+  // Recusas da confirmação e do desfazer: texto próprio, nunca a mensagem do motor (`rowRefusal.ts`, `rowUndo.ts`).
+  'DUPLICATE_VALUE', 'ALREADY_EXISTS', 'TARGET_DELETED', 'PRICE_NOT_WRITTEN', 'WRITE_REFUSED', 'EDITED_AFTER', 'IN_USE',
+  'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS',
 ]);
 const ERASED = 'O detalhe desta mensagem foi apagado com os dados pessoais da planilha.';
 
@@ -64,6 +67,7 @@ export interface CadastroRetentionSummary {
 
 export interface ICadastroImportRetentionService {
   run(now?: Date): Promise<CadastroRetentionSummary>;
+  releaseFile(job: CadastroRetentionJob): Promise<void>;
   purgeByOwner(ownerUserId: string): Promise<void>;
 }
 
@@ -131,6 +135,16 @@ export class CadastroImportRetentionService implements ICadastroImportRetentionS
         continue;
       }
       await this.store.deleteCadastroJob(ownerUserId, job.id);
+    }
+  }
+
+  /** Fim da confirmação: o arquivo sai já. Se não sair, a confirmação vale do mesmo jeito e a rotina tenta de novo. */
+  async releaseFile(job: CadastroRetentionJob): Promise<void> {
+    if (!job.storageKey || !FINISHED.has(job.status)) return;
+    try {
+      await this.removeFile(job);
+    } catch (error) {
+      this.report(job.id, error);
     }
   }
 

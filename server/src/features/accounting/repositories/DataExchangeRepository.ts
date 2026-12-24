@@ -66,6 +66,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   ): Promise<AccountingDataExchangeJob> {
     return (tx ?? prisma).accountingDataExchangeJob.create({
       data: {
+        ...(data.id ? { id: data.id } : {}),
         userId: data.userId,
         unitId: data.unitId,
         direction: data.direction,
@@ -356,6 +357,33 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   }
 
   /**
+   * A vez da confirmação é o `updatedAt`: só renova quem leu o valor atual, e `committedRows` sobe junto, na tx da linha
+   * (uma queda no meio não deixa linha gravada fora da conta). `null` = outra chamada tomou a vez.
+   */
+  public async touchCadastroCommit(
+    scope: AccountingScope,
+    id: string,
+    expected: Date,
+    committed: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<Date | null> {
+    // Sempre depois do anterior: dois sinais iguais no mesmo milissegundo deixariam as duas chamadas "donas".
+    const next = new Date(Math.max(Date.now(), expected.getTime() + 1));
+    const { count } = await tx.accountingDataExchangeJob.updateMany({
+      where: { id, ...accountingScopeWhere(scope), ...SO_CADASTRO, status: 'COMMITTING', updatedAt: expected },
+      data: { updatedAt: next, committedRows: { increment: committed } },
+    });
+    return count === 1 ? next : null;
+  }
+
+  public async skipPendingCadastroRows(scope: AccountingScope, jobId: string, tx: Prisma.TransactionClient): Promise<void> {
+    await tx.accountingDataExchangeRow.updateMany({
+      where: { ...accountingScopeWhere(scope), jobId, job: SO_CADASTRO, status: 'VALID' },
+      data: { status: 'SKIPPED' },
+    });
+  }
+
+  /**
    * O job anterior do mesmo arquivo que impede o reenvio sem `force`: concluído, ou parado no meio com linha gravada, e não
    * desfeito. O mais novo primeiro.
    */
@@ -475,7 +503,10 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     return new Set(rows.map((r) => r.jobId));
   }
 
-  public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return prisma.$transaction(fn);
+  public async runTransaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    options?: { timeout: number },
+  ): Promise<T> {
+    return prisma.$transaction(fn, options);
   }
 }

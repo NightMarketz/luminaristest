@@ -37,6 +37,9 @@ export const ListCadastroImportRowsQuerySchema = z
   .object({ status: z.enum(CADASTRO_ROW_STATUSES).optional(), page, limit: z.coerce.number().int().min(1).max(200).default(100) })
   .strict();
 
+/** `GET …/templates/:kind` e `GET …/jobs/:jobId/errors`. */
+export const CadastroImportFileQuerySchema = z.object({ format: z.enum(['csv', 'xlsx']).default('xlsx') }).strict();
+
 const count = z.number().int().min(0);
 
 export const CadastroImportJobResponseSchema = z.object({
@@ -88,6 +91,12 @@ export const CadastroImportRowListResponseSchema = z.object({
   limit: count,
 });
 
+/** `POST /cadastro-imports/:unitId`: o job e os avisos do arquivo inteiro (ex.: coluna desconhecida ignorada). */
+export const CadastroImportUploadResponseSchema = z.object({
+  job: CadastroImportJobResponseSchema,
+  warnings: z.array(CadastroImportRowWarningSchema),
+});
+
 /** Erros de negócio: `code` → `details`. A classe é `CadastroImportError` (`lib/errors.ts`). */
 export const CadastroImportErrorSchema = z.discriminatedUnion('code', [
   z.object({
@@ -103,12 +112,14 @@ export const CadastroImportErrorSchema = z.discriminatedUnion('code', [
 export type CreateCadastroImportDto = z.infer<typeof CreateCadastroImportSchema>;
 export type ListCadastroImportJobsQuery = z.infer<typeof ListCadastroImportJobsQuerySchema>;
 export type ListCadastroImportRowsQuery = z.infer<typeof ListCadastroImportRowsQuerySchema>;
+export type CadastroImportFileQuery = z.infer<typeof CadastroImportFileQuerySchema>;
 export type CadastroImportJobResponse = z.infer<typeof CadastroImportJobResponseSchema>;
 export type CadastroImportJobListResponse = z.infer<typeof CadastroImportJobListResponseSchema>;
 export type CadastroImportRowError = z.infer<typeof CadastroImportRowErrorSchema>;
 export type CadastroImportRowWarning = z.infer<typeof CadastroImportRowWarningSchema>;
 export type CadastroImportRowResponse = z.infer<typeof CadastroImportRowResponseSchema>;
 export type CadastroImportRowListResponse = z.infer<typeof CadastroImportRowListResponseSchema>;
+export type CadastroImportUploadResponse = z.infer<typeof CadastroImportUploadResponseSchema>;
 export type CadastroImportErrorBody = z.infer<typeof CadastroImportErrorSchema>;
 
 /**
