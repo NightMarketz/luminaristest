@@ -18,17 +18,22 @@ interface Options {
   codes?: ExternalCodeEntry[];
   mode?: CadastroImportMode;
   emailRequired?: boolean;
+  /** Tabela instalada sem mínimo declarado nos campos numéricos. */
+  withoutMinimum?: boolean;
 }
+
+const dropMinimum = <T extends { validation?: { minValue?: number } }>(f: T): T => ({ ...f, validation: { ...f.validation, minValue: undefined } });
 
 /** `lines` em CSV com `;`; a primeira é o cabeçalho. */
 async function run(kind: RecordImportKind, lines: string[], opts: Options = {}) {
   const fields = FIELDS[kind].map((f) => (f.name === 'email' ? { ...f, required: opts.emailRequired ?? false } : f));
+  const installed = <T extends (typeof fields)[number]>(list: T[]) => (opts.withoutMinimum ? list.map(dropMinimum) : list);
   const result = validateRows({
     kind,
     mode: opts.mode ?? 'CREATE_AND_UPDATE',
     table: await parseTypedTable(Buffer.from(lines.join('\n'), 'utf8'), 'csv'),
-    fields,
-    unitFields: productUnitModule.schema.fields,
+    fields: installed(fields),
+    unitFields: installed(productUnitModule.schema.fields),
     existing: buildExistingIndex(opts.records ?? [], opts.codes ?? []),
     units,
     sessionUnitId: 'u1',
@@ -280,6 +285,17 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     const stored = { id: 'c3', data: { name: 'Z', email: 'z@x.com', phone: '+55 11 98765-4321' } };
     const again = await run('IMPORT_CUSTOMERS', ['nome;telefone;email', 'Z;11987654321;z@x.com'], { records: [stored] });
     expect(again.rows[0].data).not.toHaveProperty('phone');
+  });
+
+  it('valor negativo é INVALID, declare a tabela um mínimo ou não', async () => {
+    for (const withoutMinimum of [false, true]) {
+      const product = await run('IMPORT_PRODUCTS', ['nome;preco_venda', 'A;-10', 'B;0'], { withoutMinimum });
+      const service = await run('IMPORT_SERVICES', ['nome;categoria;preco;duracao_min', 'Corte;Cabelo;50;-5'], { withoutMinimum });
+      expect(product.rows.map((r) => r.status)).toEqual(['INVALID', 'VALID']);
+      expect(codes(product.rows[0])).toEqual([expect.stringContaining('preco_venda:')]);
+      expect(service.rows[0].status).toBe('INVALID');
+      expect(codes(service.rows[0])).toEqual([expect.stringContaining('duracao_min:')]);
+    }
   });
 
   it('mais de 2 casas decimais tem mensagem própria', async () => {
