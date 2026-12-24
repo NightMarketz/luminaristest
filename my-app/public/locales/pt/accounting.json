@@ -2677,6 +2677,14 @@
     }
   },
   "dfe": {
+    "aliquotaIss": {
+      "calculada": "calculada",
+      "mes": "mês de referência",
+      "motivo": "Motivo para emitir com esta alíquota (de 15 a 255 letras; fica registrado com o seu nome):",
+      "nota": "na nota",
+      "semCalculo": "o sistema não conseguiu calcular:",
+      "titulo": "A alíquota do ISS retido na nota é diferente da calculada para o Simples. Corrija no perfil fiscal ou escreva o motivo para emitir assim."
+    },
     "ambiente": {
       "homologacao": "Homologação",
       "producao": "Produção"

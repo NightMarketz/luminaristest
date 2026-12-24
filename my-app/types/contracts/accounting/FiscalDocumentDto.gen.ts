@@ -4,11 +4,20 @@ export interface EmitFiscalDocumentInput {
 unitId: string
 saleId: string
 kind: ("NFSE" | "NFE" | "NFCE")
+liberacaoAliquotaIss?: {
+motivo: string
+}
 }
 export interface PreviewFiscalDocumentInput {
 unitId: string
 saleId: string
 kind: ("NFSE" | "NFE" | "NFCE")
+}
+export interface ReenviarFiscalDocumentInput {
+unitId: string
+liberacaoAliquotaIss?: {
+motivo: string
+}
 }
 export interface FiscalDocumentListQueryInput {
 unitId: string
@@ -63,6 +72,9 @@ export interface SubstituirFiscalDocumentInput {
 unitId: string
 cMotivo: ("99" | "01" | "02" | "03" | "04" | "05")
 xMotivo?: string
+liberacaoAliquotaIss?: {
+motivo: string
+}
 }
 export interface JanelaEventosInput {
 cancelarAte: (string | null)
@@ -94,6 +106,9 @@ documentId: (string | null)
 status: (("SENT" | "PROCESSING" | "AUTHORIZED" | "AUTHORIZED_DIVERGENT" | "REJECTED" | "CANCELLED" | "PENDING_SIGNATURE" | "CONTINGENCY" | "DENIED") | null)
 avisos: string[]
 presuncao?: string
+}
+export interface LiberacaoAliquotaIssInput {
+motivo: string
 }
 export interface PendingVoidsQueryInput {
 unitId: string

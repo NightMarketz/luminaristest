@@ -282,7 +282,9 @@ import { DepreciationService } from '../features/accounting/services/Depreciatio
 import { FixedAssetParteBReader } from '../features/accounting/paises/br/services/FixedAssetParteBReader';
 import { FiscalDocumentEmissionService } from '../features/accounting/services/FiscalDocumentEmissionService';
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
+import { IssRetidoAliquotaService } from '../features/accounting/services/IssRetidoAliquotaService';
 import { IssRetidoContabilService } from '../features/accounting/services/IssRetidoContabilService';
+import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
@@ -1909,6 +1911,12 @@ export class ApplicationFactory {
     // RETENCOES-FONTE item 25: o ISS retido entra no razão depois da nota, e os avisos saem na leitura dela.
     fiscalDocumentLifecycleService.setIssRetidoHandler((scope, id) => issRetidoContabilService.sync(scope, id));
     fiscalDocumentEmissionService.setIssRetidoPendencias((scope, docs) => issRetidoContabilService.pendenciasDe(scope, docs));
+    // Item 25 (P2): lê a apuração por dentro, porque quem emite a nota pode não ter acesso a ela; só os percentuais saem.
+    fiscalDocumentEmissionService.setIssRetidoAliquota(
+      new IssRetidoAliquotaService((scope, competencia) =>
+        this.services.simplesApuracao.aliquotas(resolveAccountingScopeInternal({ userId: scope.ownerUserId }, scope.unitId), competencia),
+      ),
+    );
     nfceContingenciaService.setResultApplier((scope, doc, result) => fiscalDocumentLifecycleService.aplicarResultadoDoEnvio(scope, doc, result));
     // Decisão 5 de D-2026-10-29-X10A-PR7-9-FORKS: a reautorização no PSC envia as PENDING_SIGNATURE da unidade.
     pscCredentialService.setOnAuthorized(async (scope) => {

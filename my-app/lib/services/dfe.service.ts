@@ -7,6 +7,7 @@ import type {
   FiscalDocumentListQueryInput,
   PreviewFiscalDocumentInput,
   RejeicaoManualInput,
+  ReenviarFiscalDocumentInput,
 } from '@/types/contracts/accounting/FiscalDocumentDto.gen';
 import type { DpsManualPayloadInput } from '@/types/contracts/accounting/DpsPayloadDto.gen';
 
@@ -120,6 +121,15 @@ export interface PreviewResult {
   faltantes: string[];
   competenciaAlerta: boolean;
   payloads: unknown[];
+  /** Alíquota do ISS retido diferente da calculada: `emit` só passa com `liberacaoAliquotaIss.motivo`. `aliquotaEfetiva` nula = não calculável (`detalhe`). */
+  divergenciasAliquotaIss?: Array<{
+    cTribNac: string;
+    competencia: string;
+    aliquotaNota: string;
+    aliquotaEfetiva: string | null;
+    mesReferencia: string | null;
+    detalhe: string | null;
+  }>;
   tieOut: { vServCents: string; ledgerCents: string; matches: boolean };
 }
 
@@ -174,7 +184,7 @@ export const dfeService = {
     return (await apiClient.get<Envelope<FichaView>>(`${BASE}/documents/${enc(id)}/ficha?unitId=${enc(unitId)}`)).data;
   },
 
-  async reenviar(id: string, body: FiscalDocumentActionBodyInput): Promise<FiscalDocumentView> {
+  async reenviar(id: string, body: ReenviarFiscalDocumentInput): Promise<FiscalDocumentView> {
     return (await apiClient.post<Envelope<FiscalDocumentView>>(`${BASE}/documents/${enc(id)}/reenviar`, body)).data;
   },
 

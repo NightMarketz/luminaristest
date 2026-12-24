@@ -40,6 +40,7 @@ import type { AuditService } from './AuditService';
 import type { DocumentAttachmentService } from './DocumentAttachmentService';
 import type { PostingService } from './PostingService';
 import type { FiscalDocumentEmissionService, FiscalDocumentView } from './FiscalDocumentEmissionService';
+import { eventoAliquotaLiberada, type AliquotaIssLiberada, type LiberacaoAliquotaIss } from './IssRetidoAliquotaService';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import { resolveEmissorFor } from '../adapters/dfe/resolveEmissor';
 import { chaveDoMotivo, DUPLICIDADE_OUTRA_CHAVE, mensagemOutraChave, motivoOutraChave, tentativaDaChave, xmlConfereComChave } from '../models/dfeDuplicidade';
@@ -1267,7 +1268,7 @@ export class FiscalDocumentLifecycleService {
    * `ref` novo, payload REMONTADO (perfil/venda corrigidos); a tentativa n permanece intacta —
    * `appendAttempt` cria uma linha NOVA, nunca sobrescreve a anterior (garantia do repositório).
    */
-  async reenviar(scope: AccountingScope, documentId: string): Promise<FiscalDocumentView> {
+  async reenviar(scope: AccountingScope, documentId: string, liberacaoAliquotaIss?: LiberacaoAliquotaIss): Promise<FiscalDocumentView> {
     if (!this.policy.canEmitFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para reenviar documento fiscal.');
     }
@@ -1278,7 +1279,7 @@ export class FiscalDocumentLifecycleService {
         faltantes: [`status atual é ${doc.status}, esperado REJECTED ou PENDING_SIGNATURE`],
       });
     }
-    await this.enviarDeNovo(scope, doc);
+    await this.enviarDeNovo(scope, doc, liberacaoAliquotaIss);
     return this.emissionService.getById(scope, documentId);
   }
 
@@ -1313,7 +1314,7 @@ export class FiscalDocumentLifecycleService {
    * própria unidade. A nota que esperava a assinatura SEM número consome o número AQUI, na tx do envio (E-13: nada é
    * consumido antes de a nota poder sair).
    */
-  private async enviarDeNovo(scope: AccountingScope, doc: FiscalDocumentWithAttempts): Promise<void> {
+  private async enviarDeNovo(scope: AccountingScope, doc: FiscalDocumentWithAttempts, liberacaoAliquotaIss?: LiberacaoAliquotaIss): Promise<void> {
     const port = this.portFor(doc);
     // BE-INCR-DFE-TPAMB (F-AMB-2 a): a porta do env aponta para o ambiente do env; documento de outro ambiente
     // não sai por ela (uma nota de teste sairia como produção). O operador cancela e emite de novo.
@@ -1327,8 +1328,9 @@ export class FiscalDocumentLifecycleService {
     // E-6 (F-PSC-5 a): sem assinatura viva (inclusive token ainda vencido) o reenvio é 400 e o documento não muda.
     const assinatura = port.capabilities.assinaturaRemota ? await this.ctxDe(scope, doc, port, true) : undefined;
 
-    const remontado = doc.kind === 'NFSE' ? await this.reenvioDps(scope, doc, port) : await this.reenvioNfe(scope, doc, port);
+    const remontado = doc.kind === 'NFSE' ? await this.reenvioDps(scope, doc, port, liberacaoAliquotaIss) : await this.reenvioNfe(scope, doc, port);
     const { cnpjEmitente, partnerAccountRef } = remontado;
+    const aliquotaIssLiberada = 'aliquotaIssLiberada' in remontado ? remontado.aliquotaIssLiberada : undefined;
     let payload: DpsPayload | DpsManualPayload | NfePayload | NfePayloadSemNumeracao = remontado.payload;
     const numerarAgora = doc.kind !== 'NFSE' && doc.numero == null && !port.capabilities.numbersDps;
 
@@ -1366,6 +1368,7 @@ export class FiscalDocumentLifecycleService {
           },
           tx,
         );
+        if (aliquotaIssLiberada) await this.auditService.append(tx, scope, eventoAliquotaLiberada(scope, doc.id, nextAttemptNo, aliquotaIssLiberada));
         await this.auditService.append(tx, scope, {
           actorUserId: scope.actorUserId,
           eventType: 'dfe.emitted',
@@ -1403,7 +1406,8 @@ export class FiscalDocumentLifecycleService {
     scope: AccountingScope,
     doc: FiscalDocumentWithAttempts,
     port: DfeEmissorPort,
-  ): Promise<{ payload: DpsPayload | DpsManualPayload; cnpjEmitente: string; partnerAccountRef: string | null }> {
+    liberacaoAliquotaIss?: LiberacaoAliquotaIss,
+  ): Promise<{ payload: DpsPayload | DpsManualPayload; cnpjEmitente: string; partnerAccountRef: string | null; aliquotaIssLiberada?: AliquotaIssLiberada }> {
       const reassembled = await this.emissionService.reassembleGroupForReenvio(
         scope,
         doc.saleId,
@@ -1411,6 +1415,7 @@ export class FiscalDocumentLifecycleService {
         doc.cTribNac,
         doc.ambiente as DfeAmbiente,
         doc.saleKey, // BE-INCR-PACOTE-VALIDADE (L2, dono 03/10): nota de saldo vencido remonta pelo vencimento
+        liberacaoAliquotaIss,
       );
       // BE-INCR-DFE-EVENTOS (review B1): a remontagem não conhece o `subst` — a substituta reenviada tem de continuar
       // substituindo a original (chave da original + substMotivo/substReason; E0078 validado pelo DpsSubstSchema abaixo).
@@ -1438,7 +1443,7 @@ export class FiscalDocumentLifecycleService {
           );
 
       assertTpAmb(payload, doc.ambiente as DfeAmbiente);
-    return { payload, cnpjEmitente: reassembled.cnpjEmitente, partnerAccountRef: reassembled.partnerAccountRef };
+    return { payload, cnpjEmitente: reassembled.cnpjEmitente, partnerAccountRef: reassembled.partnerAccountRef, aliquotaIssLiberada: reassembled.aliquotaIssLiberada };
   }
 
   /**
@@ -2007,7 +2012,7 @@ export class FiscalDocumentLifecycleService {
   async substituir(
     scope: AccountingScope,
     documentId: string,
-    input: { cMotivo: SubstMotivo; xMotivo?: string },
+    input: { cMotivo: SubstMotivo; xMotivo?: string; liberacaoAliquotaIss?: LiberacaoAliquotaIss },
   ): Promise<FiscalDocumentView & { avisos: string[] }> {
     if (!this.policy.canEmitFiscalDocument(scope) || !this.policy.canCancelFiscalDocument(scope)) {
       throw new ForbiddenError('Você não tem permissão para substituir documento fiscal (emitir e cancelar).');
@@ -2071,6 +2076,7 @@ export class FiscalDocumentLifecycleService {
       doc.cTribNac,
       doc.ambiente as DfeAmbiente,
       doc.saleKey,
+      input.liberacaoAliquotaIss,
     );
     const faltantes = invariantesSubstituicao(JSON.parse(this.currentAttempt(doc).payloadJson), reassembled.payload);
     if (faltantes.length) throw new SubstituicaoBloqueadaError(faltantes);
@@ -2090,6 +2096,7 @@ export class FiscalDocumentLifecycleService {
         cnpjEmitente: reassembled.cnpjEmitente,
         partnerAccountRef: reassembled.partnerAccountRef,
         subst: { cMotivo: input.cMotivo, xMotivo: input.xMotivo ?? null },
+        aliquotaIssLiberada: reassembled.aliquotaIssLiberada,
       });
     } catch (e) {
       // Corrida de dois pedidos: o @@unique da saleKey temporária `subst:<id>:<saleId>` fecha (F-EVT-3 a).

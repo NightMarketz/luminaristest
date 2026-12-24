@@ -28,6 +28,7 @@ jest.mock('../../lib/prisma', () => ({
     inventoryItem: { groupBy: jest.fn(async () => []), findMany: jest.fn(async () => []) },
     account: { findFirst: jest.fn(async () => null) },
     posting: { aggregate: jest.fn(async () => ({ _sum: {} })) },
+    reconcilePendingItem: { findMany: jest.fn(async () => []) },
   },
 }));
 jest.mock('../../lib/factory', () => ({
@@ -46,6 +47,7 @@ jest.mock('../../lib/factory', () => ({
     getInventoryService: () => ({ recordSaleCogs: jest.fn(), reconcileInventory: jest.fn(async () => ({})) }),
     getReceitaFiscalService: () => ({ vendaRegistrada: jest.fn(async () => true), registrarVenda: jest.fn(), registrarEstorno: jest.fn() }),
     getReceitaFiscalRecebimentoService: () => ({ registrar: jest.fn(), jaRegistrado: jest.fn(async () => true) }),
+    getFiscalDocumentRepository: () => ({ listIssRetidoForaDoRazao: jest.fn(async () => []) }), // sem nota com ISS retido
     getCrmReceivableBridge: () => ({ bookWonOpportunity: jest.fn() }),
   }),
 }));

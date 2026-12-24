@@ -2677,6 +2677,14 @@
     }
   },
   "dfe": {
+    "aliquotaIss": {
+      "calculada": "calculated",
+      "mes": "reference month",
+      "motivo": "Reason to issue with this rate (15 to 255 characters; recorded under your name):",
+      "nota": "on the invoice",
+      "semCalculo": "the system could not calculate it:",
+      "titulo": "The withheld ISS rate on the invoice differs from the rate calculated for Simples. Fix it in the fiscal profile or write the reason to issue it as is."
+    },
     "ambiente": {
       "homologacao": "Homologation",
       "producao": "Production"
