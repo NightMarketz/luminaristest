@@ -40,9 +40,14 @@ describe('authMiddleware — fail-closed authentication', () => {
     expect(res.status).not.toBe(401);
   });
 
-  it('keeps public signup open: POST /api/users is not auth-blocked (DTO 400, not 401)', async () => {
-    const res = await request(app).post('/api/users').send({});
+  it('keeps public signup open: POST /api/auth/register is not auth-blocked (DTO 400, not 401)', async () => {
+    const res = await request(app).post('/api/auth/register').send({});
     expect(res.status).not.toBe(401);
     expect(res.status).toBe(400);
+  });
+
+  it('signup has a single public door: POST /api/users is 401 without a token', async () => {
+    const res = await request(app).post('/api/users').send({});
+    expect(res.status).toBe(401);
   });
 });
