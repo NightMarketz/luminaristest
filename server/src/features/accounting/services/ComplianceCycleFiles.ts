@@ -107,9 +107,10 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
       await this.deps.repo.runTransaction(async (tx) => void (await this.deps.move(ownerUserId, row, 'WAIVED', data, tx, outcome.reason)));
       return;
     }
-    // Sem nenhum pré-requisito nomeado, a porta não tem o que dizer sobre esta ocorrência: nada se grava.
+    // Sem nenhum pré-requisito nomeado, a porta não tem o que dizer sobre esta ocorrência: só se tira o que já não falta.
     if (outcome.prerequisites.length === 0) {
-      summary.unchanged += 1;
+      if (row.state === 'AWAITING_PREREQUISITE') await this.backToCalendar(ownerUserId, row, unitId);
+      else summary.unchanged += 1;
       return;
     }
     const prerequisites = outcome.prerequisites.map(({ code, detail }) => ({ code, detail: detail.slice(0, 500) }));
@@ -127,6 +128,13 @@ export class ComplianceCycleFiles<S extends FileRunSummary> {
     const notice = [row.notice?.split('\n')[0], warning].filter(Boolean).join('\n') || null;
     if (notice === row.notice) summary.unchanged += 1;
     else await this.deps.repo.refresh(ownerUserId, row, { notice, lastRunAt: new Date() });
+  }
+
+  /** `AWAITING_PREREQUISITE → EXPECTED`, com a pergunta do calendário de volta no lugar do que faltava. */
+  private async backToCalendar(ownerUserId: string, row: TaxObligationOccurrence, unitId: string | null): Promise<void> {
+    const expected = await this.deps.calendar.expectedOccurrences(ownerUserId, row.fiscalYear);
+    const notice = expected?.find((e) => e.obligation === row.obligation && e.period === row.period)?.pendingQuestion ?? null;
+    await this.deps.repo.runTransaction(async (tx) => void (await this.deps.move(ownerUserId, row, 'EXPECTED', { unitId, prerequisites: [], notice, lastRunAt: new Date() }, tx)));
   }
 
   /** `WAIVED → EXPECTED`, sem o que a dispensa escreveu. */

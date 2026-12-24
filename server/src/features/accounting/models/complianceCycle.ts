@@ -20,11 +20,12 @@ export type OccurrenceState = (typeof OCCURRENCE_STATES)[number];
  * As transições permitidas. Acréscimo ao esboço do BRIEF §7: a obrigação sem prévia de valor (declaração) sai de `EXPECTED`
  * ou `AWAITING_PREREQUISITE` direto para `FILE_GENERATED` (itens 19 a 21) ou `AWAITING_HUMAN` (itens 14 e 22); sem isso ela
  * teria de passar por uma `PREVIEW_CALCULATED` que nunca existiu. As finais só saem quando a pessoa desfaz a própria marcação
- * (dono, 23/12/2026), e voltam ao começo: a rotina refaz o resto.
+ * (dono, 23/12/2026), e voltam ao começo: a rotina refaz o resto. A que esperava volta ao começo quando nada mais falta e a
+ * obrigação não é das que a rotina prepara (`EXPECTED` por último: o caminho do meio usa o primeiro que serve).
  */
 export const OCCURRENCE_TRANSITIONS: Readonly<Record<OccurrenceState, readonly OccurrenceState[]>> = {
   EXPECTED: ['AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'FILE_GENERATED', 'AWAITING_HUMAN', 'WAIVED'],
-  AWAITING_PREREQUISITE: ['PREVIEW_CALCULATED', 'FILE_GENERATED', 'AWAITING_HUMAN', 'WAIVED'],
+  AWAITING_PREREQUISITE: ['PREVIEW_CALCULATED', 'FILE_GENERATED', 'AWAITING_HUMAN', 'WAIVED', 'EXPECTED'],
   PREVIEW_CALCULATED: ['AWAITING_PREREQUISITE', 'CONFIRMED', 'AWAITING_HUMAN', 'WAIVED'],
   CONFIRMED: ['FILE_GENERATED', 'AWAITING_HUMAN', 'PREVIEW_CALCULATED' /* apuração substituída */, 'WAIVED'],
   FILE_GENERATED: ['AWAITING_HUMAN', 'COMPLETED', 'WAIVED'],

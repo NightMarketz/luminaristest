@@ -174,6 +174,21 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
       expect([await obrigacoes(pj), await mits(pj)]).toEqual(antes);
     }, 60_000);
 
+    it('a do 13º, que não tem MIT: sem unidade definida ela espera; definida, volta à pergunta da folha, uma vez', async () => {
+      const pj = await presumida();
+      const do13 = () => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: pj.id, obligation: 'DCTFWEB', period: '2026-13' } });
+      await seedUnit({ userId: pj.id, id: `${pj.unitId}-2` });
+      const outra = await prisma.fiscalProfile.create({ data: { userId: pj.id, unitId: `${pj.unitId}-2`, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' } });
+      await passar('2026-12-02');
+      expect(await do13()).toMatchObject({ state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'UNIT_NOT_DEFINED' }], notice: null });
+      await prisma.fiscalProfile.delete({ where: { id: outra.id } });
+      expect(await passar('2026-12-03')).toMatchObject({ failures: 0 });
+      const voltou = await do13();
+      expect(voltou).toMatchObject({ state: 'EXPECTED', prerequisites: [], notice: expect.stringContaining('13º salário') });
+      await passar('2026-12-03');
+      expect(await do13()).toEqual(voltou);
+    }, 60_000);
+
     it('cai entre gerar e gravar a ocorrência: a passada seguinte adota o arquivo, sem um 2º', async () => {
       const pj = await presumida();
       await receita(pj, '2026-11-10');

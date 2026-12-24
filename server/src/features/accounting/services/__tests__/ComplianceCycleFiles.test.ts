@@ -7,12 +7,15 @@ const linha = (id: string, extra: Partial<TaxObligationOccurrence> = {}) =>
   ({ id, obligation: 'X', period: '2026-11', fiscalYear: 2026, state: 'EXPECTED', version: 0, notice: null, prerequisites: null, sourceType: null, sourceId: null, ...extra }) as TaxObligationOccurrence;
 const resumo = () => ({ files: 0, awaiting: 0, unchanged: 0, completed: 0 });
 
-function montar(linhas: TaxObligationOccurrence[], generateFile: ObligationFilePort['generateFile']) {
+function montar(linhas: TaxObligationOccurrence[], generateFile: ObligationFilePort['generateFile'], pergunta?: string) {
   const refresh = jest.fn(async () => undefined);
   const move = jest.fn(async () => undefined as never);
   const files = new ComplianceCycleFiles<ReturnType<typeof resumo>>({
     repo: { findById: async (_o: string, id: string) => linhas.find((l) => l.id === id) ?? null, refresh, runTransaction: async (fn: (tx: never) => unknown) => fn(undefined as never) } as never,
-    calendar: { periodBounds: (p: string) => ({ start: `${p}-01`, end: `${p}-30` }) } as never,
+    calendar: {
+      periodBounds: (p: string) => ({ start: `${p}-01`, end: `${p}-30` }),
+      expectedOccurrences: async () => linhas.map(({ obligation, period }) => ({ obligation, period, pendingQuestion: pergunta })),
+    } as never,
     files: [{ family: 'F', obligations: ['X'], generateFile }],
     declarations: [],
     derive: async () => false,
@@ -37,6 +40,15 @@ describe('ComplianceCycleFiles', () => {
     Object.assign(gerada, { notice: (refresh.mock.calls[0] as unknown[] as [string, unknown, { notice: string }])[2].notice, prerequisites: falta.prerequisites });
     expect((await rodar()).summary).toMatchObject({ unchanged: 1, awaiting: 0 });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('a porta deixou de ter o que pedir: a que esperava volta ao começo, com a pergunta do calendário; a que já está no começo não se grava', async () => {
+    const semUnidade = { state: 'AWAITING_PREREQUISITE', prerequisites: [{ code: 'UNIT_NOT_DEFINED', detail: 'sem unidade' }] };
+    const nada: FileOutcome = { kind: 'AWAITING_PREREQUISITE', prerequisites: [] };
+    const { rodar, move, refresh } = montar([linha('a', semUnidade), linha('b', { period: '2026-10' })], async () => nada, 'Houve folha?');
+    expect((await rodar()).summary).toMatchObject({ unchanged: 1, awaiting: 0 });
+    expect(move.mock.calls).toEqual([['pj', expect.objectContaining({ id: 'a' }), 'EXPECTED', { unitId: 'u1', prerequisites: [], notice: 'Houve folha?', lastRunAt: expect.any(Date) }, undefined]]);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('a falha de uma ocorrência não segura a outra', async () => {
