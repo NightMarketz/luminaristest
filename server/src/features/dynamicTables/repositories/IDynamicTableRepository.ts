@@ -80,6 +80,8 @@ export interface IDynamicTableRepository {
     onlyWhen?: { field: string; in: string[] },
   ): Promise<number>;
   findRowsByFieldValue(tableId: string, fieldName: string, value: string): Promise<IDynamicTableData[]>;
+  /** `findRowsByFieldValue` for many values in one scan of the table (one query, no per-value round trip). */
+  findRowsByFieldValues(tableId: string, fieldName: string, values: string[]): Promise<IDynamicTableData[]>;
   /**
    * Same as `findRowsByFieldValue`, plus a mandatory `updatedAtFrom` floor (`updatedAt >=
    * updatedAtFrom`) — a SIBLING method, not an optional param on the existing one, so the

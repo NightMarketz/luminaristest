@@ -1667,6 +1667,8 @@ export class ApplicationFactory {
     const stockAdjustmentService = new StockAdjustmentService(
       this.repositories.stockAdjustment,
       this.repositories.inventory,
+      this.repositories.reconcilePending,
+      this.repositories.posting,
       inventoryService,
       new StockOriginReader(this.repositories.dynamicTable),
       postingService,

@@ -131,6 +131,9 @@ export interface IInventoryRepository {
    */
   findProductRefsWithLiveInbound(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<string[]>;
 
+  /** Every (sale, product) of these sales whose COGS baixa is already in the subledger, posted to the ledger or not. */
+  findSaleProductsWithCogs(scope: AccountingScope, saleIds: string[], tx?: Prisma.TransactionClient): Promise<Array<{ saleId: string; productRef: string }>>;
+
   /**
    * Atomic CAS baixa (D4): `updateMany where qtyOnHand >= qty` decrements qty and value in ONE
    * write. Returns the row count (1 = won the race and had enough stock, 0 = insufficient / lost).

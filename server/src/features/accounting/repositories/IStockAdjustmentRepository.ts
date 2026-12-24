@@ -39,6 +39,11 @@ export interface IStockAdjustmentRepository {
 
   findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
 
+  /** Σ `coveredCents` of the adjustments that hold the imported opening balance: every one with a live intent or effect. */
+  sumCoveredCents(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<number>;
+
+  setCoverage(scope: AccountingScope, id: string, coverage: { coveredCents: number; postCents: number }, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines>;
+
   /** Long enough for the subledger movements of a 500-line document. */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
