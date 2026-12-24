@@ -307,6 +307,22 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       expect([await vivos(pj), await aRecolher(pj)]).toEqual([['estimada v2 2026-11-30'], { [NOV]: CALCULADO }]);
     }, 60_000);
 
+    it('o regime muda depois do último prazo do ano: a rotina volta ao ano vencido e estorna a estimada', async () => {
+      const pj = await comEstimada();
+      // Setembro: vencido também o último prazo do Presumido (a ECF, em julho), que manteria 2026 aberto por si só.
+      await passar('2027-09-10');
+      const antes = await foto(pj);
+      await passar('2027-09-11'); // nada mudou em 2026: a rotina não o abre
+      expect(await foto(pj)).toEqual(antes);
+      expect(await vivos(pj)).toEqual(['estimada v1 2026-11-30']);
+
+      await regime(pj, 'PRESUMIDO', []);
+      // O banco carimba com o relógio de verdade, que está antes da última olhada simulada.
+      await prisma.companyFiscalProfile.updateMany({ where: { userId: pj.id, anoCalendario: 2026 }, data: { updatedAt: new Date('2027-09-11T18:00:00.000Z') } });
+      await passar('2027-09-12');
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([[], {}]);
+    }, 60_000);
+
     it('virou MEI: o DAS continua no calendário, mas o MEI não tem estimada, e a rotina estorna a do Simples uma vez só', async () => {
       const pj = await comEstimada();
       await prisma.companyFiscalProfile.updateMany({ where: { userId: pj.id }, data: { regime: 'MEI', meiContribuinteIcms: true, meiContribuinteIss: true, meiOcupacoes: ['A-0002'] } });
