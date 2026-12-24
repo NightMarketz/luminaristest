@@ -12,6 +12,8 @@ export interface RuleContext {
   after?: Record<string, unknown> | null;
   repository: IDynamicTableRepository;
   isSystem?: boolean;
+  /** Fuso que vale para unidade sem `timeZone`, declarado pela borda do país e entregue pela factory; o motor não o conhece. */
+  defaultTimeZone?: string;
 }
 
 export interface RulePlugin {

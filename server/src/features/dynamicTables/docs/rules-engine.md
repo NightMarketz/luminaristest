@@ -19,6 +19,7 @@ interface RuleContext {
   after?: Record<string, any> | null;
   repository: IDynamicTableRepository;
   isSystem?: boolean;
+  defaultTimeZone?: string;                     // country border default, composed by the factory; the engine never names a country
 }
 
 interface RulePlugin {
