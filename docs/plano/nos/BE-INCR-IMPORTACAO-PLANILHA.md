@@ -4,7 +4,7 @@ tipo: "plataforma"
 dominio: "plataforma"
 titulo: "Importação de clientes, produtos e serviços por planilha (CSV e XLSX), com prévia, erro por linha e repetição sem duplicar"
 estado: "inflight"
-estado_detalhe: "24/12: executa dado. PR-1 (leitor) e PR-2a (regras por tipo) em branches empurradas, sem PR (teto de PRs abertos). Faltam PR-2b, PR-2, PR-3 e PR-5. Forks F-IP-2, F-IP-3 e F-IP-5 respondidos em (a). Estoque por planilha é fatia seguinte."
+estado_detalhe: "24/12: executa dado. PR-1 (leitor) neste PR; PR-2a, PR-2b, PR-2, PR-3 e PR-5 vêm em seguida, um de cada vez. Forks F-IP-2, F-IP-3 e F-IP-5 respondidos em (a). Estoque por planilha é fatia seguinte."
 depende_de: []
 autorizacao: "dono, chat, 2026-12-22 (2º questionário, #1736), onda 1: \"Importação por planilha\"; e \"Plano agora, código depois (Recomendado)\" (BRIEF). Código: dono, chat, 2026-12-24, \"Autorizo\", em resposta a \"Autoriza o código da importação por planilha, com PR e sem merge?\" — não cobre merge, deploy nem apagar dado"
 perfil_previsto: "sonnet-alto"
@@ -17,7 +17,7 @@ prs: []
 ---
 # BE-INCR-IMPORTACAO-PLANILHA — a base do cliente entra por planilha
 
-**Estado:** `inflight` — 24/12: executa dado. PR-1 (leitor) e PR-2a (regras por tipo) em branches empurradas, sem PR (teto de PRs abertos). Faltam PR-2b, PR-2, PR-3 e PR-5. Forks F-IP-2, F-IP-3 e F-IP-5 respondidos em (a). Estoque por planilha é fatia seguinte.  
+**Estado:** `inflight` — 24/12: executa dado. PR-1 (leitor) neste PR; PR-2a, PR-2b, PR-2, PR-3 e PR-5 vêm em seguida, um de cada vez. Forks F-IP-2, F-IP-3 e F-IP-5 respondidos em (a). Estoque por planilha é fatia seguinte.  
 **Autorização:** dono, chat, 2026-12-22 (2º questionário, #1736), onda 1: "Importação por planilha"; e "Plano agora, código depois (Recomendado)" (BRIEF). Código: dono, chat, 2026-12-24, "Autorizo", em resposta a "Autoriza o código da importação por planilha, com PR e sem merge?" — não cobre merge, deploy nem apagar dado  
 **Depende de:** —  
 **PRs:** —  
