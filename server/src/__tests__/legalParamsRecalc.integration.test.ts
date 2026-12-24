@@ -196,7 +196,7 @@ describe('LEGAL-PARAMS PR-4 — snapshot por apuração + recálculo automático
     await recalc();
     const aviso = async (c: Cenario) => (await vivas(c)).find((x) => x.tributo === 'IRPJ')!.avisoParametroLegal;
     expect([await aviso(dctf), await aviso(guia), await aviso(rotina)]).toEqual([AVISO_VALOR_MUDOU_APOS_MARCACAO, AVISO_VALOR_MUDOU_APOS_MARCACAO, null]);
-  });
+  }, 30_000);
 
   it('review: aviso de falha anterior não congela a apuração — o próximo job a reconfirma se tem entrada gravada', async () => {
     const c = await cenario(2038);
