@@ -63,6 +63,14 @@ export class EmailMessageRepository implements IEmailMessageRepository {
     return count === 1;
   }
 
+  public async postponeIfDue(id: string, now: Date, nextAttemptAt: Date, failureType: string): Promise<boolean> {
+    const { count } = await prisma.emailMessage.updateMany({
+      where: { id, status: 'QUEUED', OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+      data: { nextAttemptAt, failureType },
+    });
+    return count === 1;
+  }
+
   public async finish(id: string, outcome: DeliveryOutcome): Promise<void> {
     await prisma.emailMessage.updateMany({
       where: { id, status: 'SENDING' },

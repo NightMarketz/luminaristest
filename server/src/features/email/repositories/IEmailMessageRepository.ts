@@ -44,6 +44,8 @@ export interface IEmailMessageRepository {
   claim(id: string, now: Date, quota: PlatformQuota): Promise<boolean>;
   /** `QUEUED` vencida → `FAILED`, sem corpo. `false` quando outro já a assumiu, fechou ou reagendou. */
   failIfDue(id: string, now: Date, failureType: string): Promise<boolean>;
+  /** `QUEUED` vencida segue `QUEUED`, com o corpo, até `nextAttemptAt`. `false` nos mesmos casos do `failIfDue`. */
+  postponeIfDue(id: string, now: Date, nextAttemptAt: Date, failureType: string): Promise<boolean>;
   /** Só grava sobre `SENDING`: linha que já virou `UNCERTAIN` não muda, nem volta à fila. */
   finish(id: string, outcome: DeliveryOutcome): Promise<void>;
   /** `SENDING` assumida antes de `claimedBefore` → `UNCERTAIN`, sem corpo. */

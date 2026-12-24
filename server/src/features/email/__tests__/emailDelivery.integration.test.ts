@@ -347,6 +347,69 @@ describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
     expect(transport.sent).toHaveLength(40);
   }, 60_000);
 
+  describe('aviso da fila com o teto cheio espera (critério 40)', () => {
+    const START = new Date('2026-12-23T12:00:00.000Z');
+    const HOUR = 60 * 60_000;
+    const at = (hours: number) => new Date(START.getTime() + hours * HOUR);
+    async function full() {
+      const transport = new FakeTransport();
+      const alerts: string[] = [];
+      const service = new EmailDeliveryService(new EmailMessageRepository(), transport, {
+        alert: (type) => alerts.push(type),
+        platformDailyCap: 11,
+        resetDailyCap: 10,
+        log: { event: jest.fn() },
+      });
+      const phone = async (createdAt: Date) => {
+        const { messageId } = await service.enqueue(SCOPE, notice({ purpose: 'RECOVERY_PHONE_NOTICE' }));
+        await prisma.emailMessage.update({ where: { id: messageId }, data: { createdAt } });
+        return messageId;
+      };
+      const first = await phone(at(-1)); // a única vaga do aviso de telefone: 11 - 10
+      const waiting = await phone(START);
+      await service.dispatchDue(START);
+      expect((await row(first)).status).toBe('SENT');
+      return { service, transport, alerts, waiting };
+    }
+
+    it('fica QUEUED com o corpo e nova tentativa em 1 h, com alerta, sem gastar tentativa', async () => {
+      const { transport, alerts, waiting } = await full();
+      expect(await row(waiting)).toMatchObject({
+        status: 'QUEUED', failureType: 'platform_quota_instance', nextAttemptAt: at(1), attempts: 0, claimedAt: null,
+      });
+      expect((await row(waiting)).body).not.toBeNull();
+      expect(transport.sent).toHaveLength(1);
+      expect(alerts).toEqual(['platform_quota_instance']);
+    });
+
+    it('sai sozinho quando a janela libera a vaga, uma vez só', async () => {
+      const { service, transport, waiting } = await full();
+      await service.dispatchDue(at(2));
+      expect((await row(waiting)).status).toBe('QUEUED');
+      await service.dispatchDue(at(25));
+      await service.dispatchDue(at(26));
+      expect(await row(waiting)).toMatchObject({ status: 'SENT', attempts: 1, body: null });
+      expect(transport.sent).toHaveLength(2);
+    });
+
+    it('48 h depois de criado e ainda sem vaga: FAILED, sem corpo, com alerta', async () => {
+      const { service, alerts, waiting } = await full();
+      await prisma.emailMessage.updateMany({ where: { status: 'SENT' }, data: { claimedAt: at(47) } });
+      await service.dispatchDue(at(47.5));
+      expect((await row(waiting)).status).toBe('QUEUED');
+      await service.dispatchDue(at(49));
+      expect(await row(waiting)).toMatchObject({ status: 'FAILED', failureType: 'platform_quota_instance', body: null });
+      expect(alerts).toHaveLength(3);
+    });
+
+    it('dois ciclos ao mesmo tempo: a mensagem espera, sem envio a mais', async () => {
+      const { service, transport, waiting } = await full();
+      await Promise.all([service.dispatchDue(at(1)), service.dispatchDue(at(1))]);
+      expect(await row(waiting)).toMatchObject({ status: 'QUEUED', nextAttemptAt: at(2) });
+      expect(transport.sent).toHaveLength(1);
+    });
+  });
+
   it('sendNow em mensagem com corpo gravado ou inexistente: erro de programação, nada enviado', async () => {
     const transport = new FakeTransport();
     const service = port(transport);
@@ -565,7 +628,7 @@ describe('registro: mail.sent, mail.failed e mail.uncertain (item 16)', () => {
     ]);
     const quota = (full as unknown as { log: { event: jest.Mock } }).log.event.mock.calls;
     expect(quota).toEqual([
-      ['warn', 'mail.failed', 'email delivery', { ...base(over.messageId), failureType: 'platform_quota_instance', status: 'FAILED' }],
+      ['warn', 'mail.failed', 'email delivery', { ...base(over.messageId), failureType: 'platform_quota_instance', status: 'QUEUED' }],
     ]);
   });
 
