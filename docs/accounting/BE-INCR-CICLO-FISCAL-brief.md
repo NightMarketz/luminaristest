@@ -364,7 +364,9 @@ Cada item é testável sozinho. **[F-CF-n]** = o fork que decidiu o item. Todos 
     `CompanyFiscalProfile` (F-PBA-1 a; o model fica bilíngue até a fatia F6): `complianceAutoConfirmFamilies` (lista de
     famílias; os valores são `IRPJ_CSLL`, `PIS_COFINS`, `IBS_CBS`, `SIMPLES`, declarados pelo país em
     `FAMILIAS_POLITICA_BR` de `paises/br/models/cicloFiscal.ts`; o DTO aceita `z.array(z.string())` e o serviço reprova com
-    400 a família que nenhum tratador registrado declara, para o DTO do centro não importar a borda; vazia por padrão) e `complianceCutoffBusinessDay` (o n-ésimo dia útil do mês
+    400 a família que nenhum tratador registrado declara, para o DTO do centro não importar a borda; vazia por padrão.
+    **Nomes:** o F-CF-3 ratificou `X7` e `X8`, códigos internos do plano; o dono os trocou em 24/12/2026, por questionário:
+    *"IRPJ_CSLL e PIS_COFINS"*, `L-20261124-035712-bff6`) e `complianceCutoffBusinessDay` (o n-ésimo dia útil do mês
     seguinte à competência, padrão 5, F-CF-6 → a), com migração aditiva. Os campos novos entram no evento de auditoria do
     perfil (guarda de allowlist: campo novo exige guarda, memória "Allowlist de auditoria").
 17. **Confirmação automática** (F-CF-3 → b, F-CF-6 → a): a família está na política, a prévia não tem aviso bloqueante,
@@ -549,7 +551,7 @@ export interface OccurrencePreview {
 export interface ObligationHandlerPort {
   readonly family: string;                  // BR: 'IRPJ_CSLL' | 'PIS_COFINS' | 'IBS_CBS' | 'SIMPLES' | 'REINF' | 'MIT' | 'SPED'
   readonly obligations: readonly string[];  // as obrigações que trata (BR: OBRIGACOES_CICLO)
-  readonly autoConfirmable: boolean;        // entra na política do item 16 (BR: X7, X8, IBS_CBS, SIMPLES)
+  readonly autoConfirmable: boolean;        // entra na política do item 16 (BR: IRPJ_CSLL, PIS_COFINS, IBS_CBS, SIMPLES)
   parseInput(raw: unknown): unknown;        // item 15: schema do preview da família; ValidationError ⇒ 400
   preview(scope: AccountingScope, occ: OccurrenceRef, input: unknown): Promise<OccurrencePreview>;
   confirm?(scope: AccountingScope, occ: OccurrenceRef, input: unknown, expectedPayableCents: string): Promise<{ sourceType: string; sourceId: string }>;
@@ -599,8 +601,8 @@ export const TaxObligationMarkSchema = z.object({
   reason: z.string().max(500).optional(), // obrigatório se WAIVED (refine)
 }).strict();
 // PUT /:id/input (F-CF-3 b): corpo `unknown` no DTO do centro; o tratador do país valida com o schema de preview da
-// família SEM unitId/ano/periodo (vêm da ocorrência): BR X7 → TaxAssessmentPreviewFields.pick({ deducoes, modoMensal,
-// estimativasPagas }); X8 → o do PisCofins; IBS_CBS → o do IbsCbs.
+// família SEM unitId/ano/periodo (vêm da ocorrência): BR IRPJ_CSLL → TaxAssessmentPreviewFields.pick({ deducoes, modoMensal,
+// estimativasPagas }); PIS_COFINS → o do PisCofins; IBS_CBS → o do IbsCbs.
 ```
 
 ```ts
@@ -644,7 +646,7 @@ export const PRE_REQUISITOS_BR = [
   'TETO_PRESUMIDO_EXCEDIDO', 'LALUR_PARTE_B', 'CBS_REFERENCIA_PROVISORIA',
   'REINF_SEM_CNPJ_DECLARANTE', 'REINF_SEM_CONTATO', 'SPED_SEM_GERACAO_ANTERIOR', 'SPED_ENTRADA_INVALIDA',
 ] as const;
-export const FAMILIAS_POLITICA_BR = ['X7', 'X8', 'IBS_CBS', 'SIMPLES'] as const; // item 16
+export const FAMILIAS_POLITICA_BR = ['IRPJ_CSLL', 'PIS_COFINS', 'IBS_CBS', 'SIMPLES'] as const; // item 16
 export function ocorrenciasEsperadas(perfil: PerfilDoAno, matriz: readonly LinhaMatriz[], prazos: readonly LinhaLegal[],
   feriados: Feriados, ano: number): ExpectedOccurrence[];
 
@@ -687,7 +689,7 @@ Em cada fork, a opção (a) é a recomendada, salvo onde se diz outra coisa.
 - **RATIFICADO 21/11: (b)** — na recomendação. A janela "≤ N dias úteis antes do vencimento" foi trocada pelo dia de corte do F-CF-6 (perguntado de novo).
 - (a) **Nunca confirma.** Calcula a prévia, checa, avisa, e o humano confirma (padrão Odoo/ERPNext, §2). Não tem risco
   de valor errado, mas automatiza só o cálculo.
-- (b) **Confirma por política do tenant, opt-in por família** (`X7`, `X8`, `IBS_CBS`; `SIMPLES` pela estimada do
+- (b) **Confirma por política do tenant, opt-in por família** (`X7`, `X8`, `IBS_CBS`, com os dois primeiros renomeados em 24/12/2026, item 16; `SIMPLES` pela estimada do
   F-CF-5), com três travas: dia de corte com o período aberto (F-CF-6, que substituiu a 1ª versão "período fechado" e
   "≤ N dias úteis do vencimento"), prévia sem aviso bloqueante e nenhuma venda pendente. Até lá, o usuário pode preencher a
   **entrada da ocorrência** (deduções, retenções sofridas, estimativas pagas), e o job confirma com ela, ou com a vazia
@@ -855,7 +857,7 @@ Risco: nenhum número do destino §14 foi medido ainda; a medição entra colada
 4. **Dado** uma ocorrência com vencimento em 5 dias úteis ou menos, **quando** o `GET /api/accounting/tax-obligations` é
    lido, **então** ela vem `DUE_SOON`; depois do vencimento vem `OVERDUE`, sem nenhuma escrita no banco (PR-1, item 11) —
    *Verificação:* `integration`
-5. **Dado** a família `X7` na política, a prévia sem aviso bloqueante, nenhuma `PENDING_SALES`, o período `OPEN` e hoje
+5. **Dado** a família `IRPJ_CSLL` na política, a prévia sem aviso bloqueante, nenhuma `PENDING_SALES`, o período `OPEN` e hoje
    no dia de corte ou depois, **quando** o job roda, **então** a apuração fica `CONFIRMED` e a provisão é lançada, sem
    chamada HTTP (PR-2, item 17) — *Verificação:* `integration`
 6. **Dado** `SIMPLES` na política e uma provisão estimada `v1` viva, **quando** o `registrarDas` roda com o período

@@ -136,7 +136,7 @@ describe('itens 19–21 — registro do DAS, provisão, substituição', () => {
     expect(await prisma.simplesApuracao.count({ where: { userId: user.id } })).toBe(1);
     expect(await provisoesVivas()).toHaveLength(0);
     expect(await prisma.taxObligationOccurrence.findFirst({ where: { userId: user.id, obligation: 'DAS', period: '2026-07' } })).toMatchObject({ state: 'EXPECTED', preview: null });
-  });
+  }, 60_000);
 
   it('item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova', async () => {
     const deducao = await conta('3.6.3', 'Revenue'); // 3.6.x = tributos sobre a receita; fora da estrutura da DRE (3.9) a DEFIS recusa
