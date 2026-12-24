@@ -1,5 +1,6 @@
 import { JanelaEventosSchema, type JanelaEventos } from '../dtos/FiscalDocumentDto';
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeDay } from './dates';
+import type { AccountingScope } from './AccountingScope';
 import type { DfeKind } from '../ports/DfeEmissorPort';
 
 /**
@@ -7,7 +8,7 @@ import type { DfeKind } from '../ports/DfeEmissorPort';
  *
  * - Base = `nfseDhProc` (infNFSe/dhProc [19]) — F-EVT-2 (b), ratificado 02/10.
  * - Dias de CALENDÁRIO no fuso `America/Sao_Paulo`; o prazo vence às 23:59:59 do último dia (F-EVT-2 b). O fuso é o
- *   do fork, não o do escopo.
+ *   do fork; chega por `scope.timeZone`, que o tipo do escopo fixa nesse mesmo valor (PAIS-NA-BORDA F2 item 20).
  * - `cancelarAte`/`substituirAte` só existem com o prazo do município configurado no perfil (F-EVT-1 a): o número é
  *   nível 3 — Anexo II RN E0822 [28] (cancelamento) e Anexo I RN E0050 [173] (substituição); a fonte primária não o traz.
  * - `substituirTeto` = base + 2 anos (Anexo I [114], obs. de `chSubstda`: "Prazo máximo parametrizável é 2 anos") —
@@ -23,8 +24,6 @@ import type { DfeKind } from '../ports/DfeEmissorPort';
  *   'nacional' (dono, questionário de 26/10).
  * - `substituirAte`/`substituirTeto` = null: o 110112 está fora (item 29, F-NFCE-9 c) e o teto de 2 anos é da NFS-e.
  */
-export const JANELA_TIME_ZONE = 'America/Sao_Paulo';
-
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Offset do fuso no instante, como "-03:00" (Intl `longOffset`: "GMT-03:00"; UTC puro vem como "GMT"). */
@@ -74,11 +73,11 @@ type PrazosDoPerfil = {
   nfceCancelPrazoMinutos?: number | null;
 };
 
-function janelaNfe(kind: 'NFE' | 'NFCE', dhRecbto: Date | null, profile: PrazosDoPerfil | null): JanelaEventos {
+function janelaNfe(timeZone: string, kind: 'NFE' | 'NFCE', dhRecbto: Date | null, profile: PrazosDoPerfil | null): JanelaEventos {
   const doPerfil = kind === 'NFE' ? profile?.nfeCancelPrazoHoras ?? null : profile?.nfceCancelPrazoMinutos ?? null;
   const minutos = kind === 'NFE' ? (doPerfil ?? NFE_CANCEL_PRAZO_HORAS_NACIONAL) * 60 : doPerfil ?? NFCE_CANCEL_PRAZO_MINUTOS_NACIONAL;
   return JanelaEventosSchema.parse({
-    cancelarAte: dhRecbto ? isoAt(new Date(dhRecbto.getTime() + minutos * 60_000), JANELA_TIME_ZONE) : null,
+    cancelarAte: dhRecbto ? isoAt(new Date(dhRecbto.getTime() + minutos * 60_000), timeZone) : null,
     substituirAte: null,
     substituirTeto: null,
     fonte: doPerfil != null ? 'perfil' : 'nacional',
@@ -86,22 +85,23 @@ function janelaNfe(kind: 'NFE' | 'NFCE', dhRecbto: Date | null, profile: PrazosD
 }
 
 export function janelaEventos(
+  scope: Pick<AccountingScope, 'timeZone'>,
   doc: { kind: DfeKind; nfseDhProc: Date | null },
   profile: PrazosDoPerfil | null,
 ): JanelaEventos {
-  if (doc.kind !== 'NFSE') return janelaNfe(doc.kind, doc.nfseDhProc, profile);
+  if (doc.kind !== 'NFSE') return janelaNfe(scope.timeZone, doc.kind, doc.nfseDhProc, profile);
   const cancelPrazo = profile?.cancelPrazoDias ?? null;
   const substPrazo = profile?.substPrazoDias ?? null;
   const fonte = cancelPrazo != null || substPrazo != null ? 'perfil' : 'desconhecida';
   if (!doc.nfseDhProc) {
     return JanelaEventosSchema.parse({ cancelarAte: null, substituirAte: null, substituirTeto: null, fonte });
   }
-  const baseDay = scopeDay({ timeZone: JANELA_TIME_ZONE }, doc.nfseDhProc);
-  const plusDays = (n: number) => endOfDayIso(dateOnlyFromDayNumber(dayNumberFromDateOnly(baseDay) + n), JANELA_TIME_ZONE);
+  const baseDay = scopeDay(scope, doc.nfseDhProc);
+  const plusDays = (n: number) => endOfDayIso(dateOnlyFromDayNumber(dayNumberFromDateOnly(baseDay) + n), scope.timeZone);
   return JanelaEventosSchema.parse({
     cancelarAte: cancelPrazo != null ? plusDays(cancelPrazo) : null,
     substituirAte: substPrazo != null ? plusDays(substPrazo) : null,
-    substituirTeto: endOfDayIso(addYears(baseDay, 2), JANELA_TIME_ZONE),
+    substituirTeto: endOfDayIso(addYears(baseDay, 2), scope.timeZone),
     fonte,
   });
 }
