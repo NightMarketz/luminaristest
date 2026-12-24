@@ -35,6 +35,30 @@
         "fileSize"
       ]
     },
+    "EmbeddingProviderChoiceSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "openai",
+                "gemini"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "additionalProperties": false
+    },
     "GeneratedContextSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
