@@ -96,9 +96,23 @@
 > 15. **Adoção no meio do ano** (item 6; `L-20261223-135005-90bb`): *"Escolher desde quando"*. O perfil ganha
 >     `complianceTrackingSince` (mês do próprio ano). O que acabou antes sai do calendário, sem se dizer pago; as anuais ficam, e o
 >     já confirmado ou marcado não some. É do ano da adoção: copiar o perfil para o ano seguinte o deixa vazio.
+> 16. **DAS registrado com o mês fechado em definitivo e sem estimada** (item 17b): *"1º mês aberto do ano"*. A provisão entra no
+>     primeiro mês aberto do mesmo ano e cita a competência. Se só houver mês aberto no ano seguinte, nada se lança: o aviso diz que
+>     o contador decide. O item 12 acima fica para o mês fechado que ainda pode reabrir.
+> 17. **Exclusão de usuário e os arquivos gerados**: *"Apagar junto"*. Quem exclui a conta apaga também os arquivos fiscais dela
+>     no disco (PR próprio, `L-20261223-175218-f4c2`).
 >
-> Pela execução, sem mudar decisão: o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai
-> sem o resultado encerrado.
+> Pela execução, sem mudar decisão:
+> - o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai sem o resultado encerrado;
+> - **DCTFWeb do 13º** (`AAAA-13`): até 20/12, antecipada (IN RFB 2.237/2024 art. 7º I), sempre com a pergunta, porque a folha ainda
+>   não está no sistema;
+> - **empresa encerrada no ano**: ECD, ECF, DEFIS, bloco anual do PGDAS-D e DASN-SIMEI aparecem no prazo de situação especial, e o
+>   último IRPJ e a última CSLL (o trimestre do evento, ou o ajuste anual) no último dia útil do mês seguinte ao evento (Lei
+>   9.430/1996 art. 5º § 4º; IN RFB 1.700/2017 arts. 239 §§ 5º e 6º e 240 p.ú.). O sistema sabe que a atividade parou, não se houve
+>   extinção: mostra o prazo mais cedo, pergunta e diz o prazo normal;
+> - **anos anteriores** (item 6): a rotina também enxerga os anos com obrigação no calendário até 5 anos atrás (CTN art. 173 I). Ano
+>   sem prazo em aberto só volta por fato novo: lançamento, entrada informada ou marcação desfeita;
+> - uma obrigação que esperava algo e já não é das que a rotina prepara volta a `EXPECTED`, com a pergunta do calendário (§7).
 
 ## Divergências registradas (passo 1 da `sessao-planejamento`)
 
@@ -791,7 +805,8 @@ Em cada fork, a opção (a) é a recomendada, salvo onde se diz outra coisa.
 - (a) **As que o código apura, gera ou já tem na matriz:** DAS, DARF IRPJ/CSLL, PIS/COFINS (até 12/2026), CBS/IBS
   (desde 2027), DCTFWeb, Reinf, ECD, ECF, DEFIS (até a de 2026), bloco anual do PGDAS-D (desde 2027) e DASN-SIMEI. FGTS,
   eSocial e GPS entram com o [[PES-4]]. ISS municipal entra quando houver apuração. EFD-Contribuições e EFD ICMS/IPI
-  seguem fora (F-XP-7 → a; fork `3b81` já na caixa).
+  seguem fora (F-XP-7 → a; fork `3b81` já na caixa). O ICMS do RPA entra quando o [[ICMS-EFD]] tiver a apuração
+  (`L-20261121-220644-18f2`). Em 23/12/2026 entraram o DAS do MEI, a DCTFWeb do 13º e as declarações de situação especial.
 - (b) (a) + "lembretes" sem apuração para FGTS, eSocial e ISS, com prazo da lei e sem prévia.
 - **Recomendação: (a).** Um lembrete sem dado do sistema promete o que o sistema não sabe; quando a folha chegar, o
   prazo chega com ela.
@@ -811,11 +826,12 @@ e a apuração grava a "unidade lida". Não há conceito de matriz no código.
 1. **"Expediente bancário" no DAS** (Res. CGSN 140 art. 40 § 3º): só feriado nacional ou também o local? A leitura
    provisória conta o local (dossiê §4). Pergunta ao contador: "O DAS de uma empresa em SP que vence num feriado municipal
    vence no dia útil seguinte?"
-2. **DAS do MEI**: o prazo e a regra de dia não útil não foram lidos (LC 123 art. 18-A). Até lá, o DAS-MEI não entra no
-   PR-0.
+2. ~~**DAS do MEI**~~: lido em 23/12/2026. Dia 20 do mês seguinte, com a mesma regra de dia não útil do DAS (Res. CGSN
+   140/2018 art. 104 § 2º c/c art. 40 caput e § 3º). Entrou no calendário.
 3. **IBS**: prazo DRAFT até o regulamento do CG-IBS (P-IBS-5). A ocorrência IBS só nasce com a linha publicada.
 4. **Datas fixas sem regra de dia não útil** (DEFIS, DASN-SIMEI, bloco anual): o prazo não muda. O `DUE_SOON`
-   conta até o último dia útil antes da data (dossiê §4).
+   conta até o último dia útil antes da data (dossiê §4). Vale também para a DEFIS e a DASN-SIMEI de situação especial
+   (Res. CGSN 140/2018 arts. 72 § 2º e 109 § 1º).
 5. **Oráculo do número**: a prévia do job **é** a apuração do serviço dono, então o oráculo continua o deles (PVA,
    H1/H1b/X5, contador). Este nó não cria número novo.
 6. **CPC 23 (mudança de estimativa reconhecida no período da mudança)**: é a base do ajuste do item 17b com o período
@@ -858,11 +874,11 @@ cinco BRIEFs) e, no ramo (a) do F-PBA-7, a fatia F3 (registro de formato por dom
 **Registros (choke points PAR-001):** `server/src/lib/factory.ts` (as duas portas e os adaptadores BR ligados ao
 `ComplianceCycleService`), `server/src/routes/accounting.ts`,
 `server/src/routes/docs.paths.ts`, `server/public/openapi.json`, `server/src/server.ts` (start/stop),
-`server/src/lib/alertWebhook.ts` (`AlertPayload.source`), `server/src/features/accounting/audit/auditCanonical.ts`
+`server/src/lib/alertWebhook.ts` (`AlertPayload.source`), `server/src/features/accounting/domain/audit/auditCanonical.ts`
 (PR-2), o snapshot de shape dos DTOs.
 
-**Fatiamento:** 4 PRs com arquivos em comum ⇒ `integration/ciclo-fiscal` como base, em pilha nativa
-(`D-2026-11-10-BRANCH-DE-INTEGRACAO-E-GAP-MAP-POR-FEATURE`). PR-0 é o contrato e entra primeiro. Classe de risco esperada:
+**Fatiamento** (corrigido em 24/12/2026 pela regra do `CLAUDE.md` raiz): cada PR sai da `main` e volta para ela, um depois do
+outro, sem pilha nem `integration/*`. PR-0 é o contrato e entra primeiro. Classe de risco esperada:
 vermelho (migração + job que confirma apuração) ⇒ revisor independente + lote do dono.
 
 **Perfil previsto:** `opus-medio` para o PR-0 e o PR-1 (padrões existentes, sem decisão nova depois dos forks);
