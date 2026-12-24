@@ -118,6 +118,7 @@ function build(opts: {
         if (opts.deleteFileFails && key === 'k1') throw new Error('disco recusou');
       }),
     },
+    cadastroImports: { purgeByOwner: jest.fn(async () => void calls.push('reset:cadastroImports')) },
     kpiCache: { invalidate: jest.fn(() => void calls.push('reset:kpiCache')) },
   };
   const writeEffects = { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() };
@@ -283,6 +284,7 @@ describe('SystemProvisioningService.resetUserSystem (BE-INCR-RESET-CONSISTENTE i
       'purge:tables', 'purge:graph', 'purge:proposals',
       'reset:layouts', 'reset:chats', 'reset:views', 'reset:reports', 'reset:attachments',
       'reset:file:k1', 'reset:file:k2',
+      'reset:cadastroImports',
       'reset:kpiCache',
     ]);
     expect(tables.deleteAllTablesForUser).toHaveBeenCalledWith('u9');
@@ -293,6 +295,7 @@ describe('SystemProvisioningService.resetUserSystem (BE-INCR-RESET-CONSISTENTE i
     expect(resetOwners.savedTableViews.softDeleteByUserId).toHaveBeenCalledWith('u9');
     expect(resetOwners.crmReportDefinitions.softDeleteByUserId).toHaveBeenCalledWith('u9');
     expect(resetOwners.attachments.softDeleteByUserId).toHaveBeenCalledWith('u9');
+    expect(resetOwners.cadastroImports.purgeByOwner).toHaveBeenCalledWith('u9');
     expect(resetOwners.kpiCache.invalidate).toHaveBeenCalledWith('u9');
     expect(resetOwners.accountingReset.purgeSetupIfNoMovement).toHaveBeenCalledWith('u9');
   });
@@ -308,7 +311,7 @@ describe('SystemProvisioningService.resetUserSystem (BE-INCR-RESET-CONSISTENTE i
     try {
       const { service, calls } = build({ deleteFileFails: true });
       await expect(service.resetUserSystem(ctx9)).resolves.toBeUndefined();
-      expect(calls.slice(-3)).toEqual(['reset:file:k1', 'reset:file:k2', 'reset:kpiCache']);
+      expect(calls.slice(-4)).toEqual(['reset:file:k1', 'reset:file:k2', 'reset:cadastroImports', 'reset:kpiCache']);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0][0])).toContain('a1');
     } finally {
