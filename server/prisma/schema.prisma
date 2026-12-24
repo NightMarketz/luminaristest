@@ -4577,3 +4577,36 @@ model DocumentAiUsage {
   @@index([credentialId, createdAt])
   @@index([userId, createdAt])
 }
+
+// ── Porta de e-mail (BE-INCR-RECUPERAR-SENHA, item 4) ───────────────────────
+
+/// Registro e fila de um e-mail. Sem soft-delete (a unicidade da chave não convive com ele) e sem FK ao User:
+/// é registro, como a trilha, e sobrevive à conta.
+model EmailMessage {
+  id                String    @id @default(cuid())
+  userId            String // dono dos dados da conta afetada
+  sender            String // TENANT | PLATFORM
+  purpose           String
+  idempotencyKey    String
+  recipients        String // JSON string[]
+  templateKey       String
+  locale            String
+  status            String // QUEUED | SENDING | SENT | FAILED | UNCERTAIN | CANCELLED
+  transient         Boolean   @default(false) // corpo nunca gravado
+  body              String? // JSON { subject, text, html }; null se transient e depois de terminar
+  attempts          Int       @default(0)
+  nextAttemptAt     DateTime?
+  claimedAt         DateTime?
+  providerMessageId String?
+  failureType       String?
+  contactRefKind    String?
+  contactRefId      String?
+  requestedBy       String? // userId, "SYSTEM" ou "CLI"
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, nextAttemptAt])
+  @@index([sender, claimedAt])
+  @@map("email_messages")
+}
