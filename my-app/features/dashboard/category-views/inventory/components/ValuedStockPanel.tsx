@@ -20,6 +20,8 @@ interface ValuedStockPanelProps {
     canWrite: boolean;
     onOpeningStock: () => void;
     onInformCost: () => void;
+    /** Botão "Importar estoque inicial": aparece onde e quando o "Estoque inicial" aparece. */
+    openingImport?: React.ReactNode;
 }
 
 const box = 'rounded-2xl border px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3';
@@ -46,7 +48,7 @@ export function ValuedStockPanel(props: ValuedStockPanelProps) {
 }
 
 function ValuedStockContent({
-    status, units, onSelectUnit, onRetry, openingToClassifyCents, openingGuard, unvaluedCount, valuedCount, canWrite, onOpeningStock, onInformCost,
+    status, units, onSelectUnit, onRetry, openingToClassifyCents, openingGuard, unvaluedCount, valuedCount, canWrite, onOpeningStock, onInformCost, openingImport,
 }: ValuedStockPanelProps) {
     const { t } = useTranslation(['inventory_view']);
 
@@ -118,6 +120,7 @@ function ValuedStockContent({
                 <div className="flex flex-wrap items-center justify-end gap-3 text-xs text-gray-500 dark:text-neutral-400">
                     {valuedCount === 0 && unvaluedCount === 0 && <span>{t('inventory_view:valued.empty', 'Nenhum produto com valor no estoque ainda.')}</span>}
                     {canWrite && <button type="button" className={button} onClick={onOpeningStock}>{t('inventory_view:valued.opening_stock', 'Estoque inicial')}</button>}
+                    {canWrite && openingImport}
                 </div>
             )}
         </div>

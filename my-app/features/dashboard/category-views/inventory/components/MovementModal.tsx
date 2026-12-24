@@ -45,6 +45,7 @@ interface MovementModalProps {
     saleProduct?: boolean;
     /** Abre o "Estoque inicial" deste produto; ausente = quem está logado não grava. */
     onOpenOpeningStock?: () => void;
+    onImportOpeningStock?: () => void;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ export function MovementModal({
     onSuccess,
     saleProduct = false,
     onOpenOpeningStock,
+    onImportOpeningStock,
 }: MovementModalProps) {
     const { t } = useTranslation(['inventory_view', 'common']);
     const { currency } = useCurrency();
@@ -250,6 +252,11 @@ export function MovementModal({
                             {onOpenOpeningStock && (
                                 <button type="button" onClick={onOpenOpeningStock} className="text-blue-600 dark:text-blue-400 underline">
                                     {t('inventory_view:valued.opening_stock', 'Estoque inicial')}
+                                </button>
+                            )}
+                            {onImportOpeningStock && (
+                                <button type="button" onClick={onImportOpeningStock} className="text-blue-600 dark:text-blue-400 underline">
+                                    {t('cadastro_import:button_stock', 'Importar estoque inicial')}
                                 </button>
                             )}
                             <a href={purchaseHref} className="text-blue-600 dark:text-blue-400 underline">
