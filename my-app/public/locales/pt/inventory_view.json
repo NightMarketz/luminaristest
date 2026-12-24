@@ -2,7 +2,8 @@
   "title": "Estoque",
   "tabs": {
     "stock": "Estoque",
-    "movements": "Movimentações"
+    "movements": "Movimentações",
+    "adjustments": "Ajustes"
   },
   "syncing_levels": "Sincronizando níveis...",
   "no_items_found": "Nenhum item encontrado nos parâmetros atuais.",
@@ -155,7 +156,11 @@
       "PRODUCT_UNIT_MISSING": "Produto sem linha de estoque nesta unidade.",
       "NOT_A_SALE_PRODUCT": "Só produto de venda entra no estoque com valor.",
       "NOTHING_TO_VALUE": "A quantidade passa do que está sem valor.",
-      "OPENING_NOT_ALLOWED": "Estes produtos já têm estoque ou movimento e não entram como estoque inicial."
+      "OPENING_NOT_ALLOWED": "Estes produtos já têm estoque ou movimento e não entram como estoque inicial.",
+      "REVERSAL_NEEDS_STOCK": "Parte das unidades já saiu do estoque ou está reservada. Desfaça antes a venda ou a saída que as levou.",
+      "ABORT_NEEDS_STOCK": "Parte das unidades já saiu do estoque. Desfaça antes a venda ou a saída que as levou.",
+      "REVERSAL_NEEDS_VALUE": "O valor em estoque não cobre o valor lançado. Desfaça antes a venda ou a entrada que mudou o custo médio.",
+      "REVERSAL_LEAVES_VALUE": "Sobraria valor em estoque sem nenhuma unidade. Desfaça antes a venda ou a outra entrada do produto."
     }
   },
   "blocked": {
@@ -163,5 +168,34 @@
     "ACCOUNTING_PERIOD_NOT_OPEN": "O mês do lançamento está fechado: reabra o mês ou use outra data.",
     "LEDGER_BLOCKED": "O lançamento foi recusado: confira o plano de contas da unidade e tente de novo.",
     "UNKNOWN": "Os passos ainda não terminaram. Tente de novo em alguns minutos."
+  },
+  "adjustments": {
+    "loading": "Carregando os ajustes...",
+    "forbidden": "Sem permissão para ver os ajustes de estoque.",
+    "load_error": "Não deu para carregar os ajustes.",
+    "empty": "Nenhum ajuste de estoque nesta unidade.",
+    "reverse": "Estornar",
+    "abort": "Desistir",
+    "redate": "Trocar a data",
+    "reason": "Motivo (opcional)",
+    "redate_help": "O ajuste é tentado de novo com o lançamento nesta data.",
+    "undo_help": "O lançamento e o estoque deste ajuste são desfeitos nesta data.",
+    "done": "Feito.",
+    "still_stopped": "O ajuste continua parado.",
+    "products": "Produtos: {{count}}",
+    "missing_qty": "faltam {{count}} un.",
+    "missing_value": "faltam {{value}}",
+    "kind": {
+      "OPENING": "Estoque inicial",
+      "VALUATION": "Custo informado"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "APPLYING": "Aplicação parada",
+      "APPLIED": "Aplicado",
+      "REVERSING": "Estorno parado",
+      "REVERSED": "Estornado",
+      "UNKNOWN": "Em andamento"
+    }
   }
 }
