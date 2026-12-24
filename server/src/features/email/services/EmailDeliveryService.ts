@@ -98,9 +98,12 @@ export class EmailDeliveryService {
     for (const message of stale) this.record(message, { status: 'UNCERTAIN' });
     const lost = await this.messages.failLostTransient(new Date(now.getTime() - TRANSIENT_LOST_AFTER_MS));
     for (const message of lost) this.record(message, { status: 'FAILED', failureType: 'transient_lost' });
+    const startedAt = this.now().getTime();
     for (const message of await this.messages.listDue(now, DISPATCH_BATCH)) {
+      // Cada mensagem é assumida na hora dela: com a do início, um ciclo demorado faria outro dá-la por perdida em voo.
+      const claimedAt = new Date(now.getTime() + this.now().getTime() - startedAt);
       // Fila: `body` é o `EmailBody` gravado pelo `enqueue`, apagado só ao sair de `QUEUED`.
-      if (message.body) await this.deliver(message, JSON.parse(message.body) as EmailBody, now);
+      if (message.body) await this.deliver(message, JSON.parse(message.body) as EmailBody, claimedAt);
     }
   }
 
