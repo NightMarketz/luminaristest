@@ -105,7 +105,7 @@ describe('liberação do funcionário pela Luminaris (item 25, critério 9)', ()
   it.each([
     ['dono de dados', Role.USER],
     ['outro ADMIN', Role.ADMIN],
-    ['PLATFORM_ADMIN', Role.PLATFORM_ADMIN],
+    ['PLATFORM_ADMIN', 'PLATFORM_ADMIN' as Role],
   ])('alvo %s: 409 SECOND_FACTOR_RESET_NEEDS_REQUEST e o fator segue ligado', async (_name, role) => {
     const target = await account(role);
     await enable(target);
