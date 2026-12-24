@@ -41,7 +41,7 @@ export function templateFile(kind: CadastroImportKind, format: SpreadsheetFormat
 export function errorFile(rows: AccountingDataExchangeRow[], format: SpreadsheetFormat): Promise<CadastroFile> {
   const refused = rows.filter((r) => r.status === 'INVALID' || r.status === 'FAILED');
   const purged = refused.some((r) => r.rawJson === '');
-  const originals = purged ? [] : refused.map((r) => JSON.parse(r.rawJson) as Array<[string, string]>);
+  const originals = purged ? [] : refused.map((r) => JSON.parse(r.rawJson) as Array<[string, string | number]>);
   const headers = ['linha', 'campo', 'mensagem', ...(originals[0]?.map(([header]) => header) ?? [])];
   const lines = refused.map((row, i) => {
     const { errors } = decodeRowIssues(row.errorMessage);
