@@ -131,6 +131,19 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     return tx.secondFactorResetRequest.create({ data: { ...data, status: 'PENDING' } });
   }
 
+  public findResetById(id: string, tx: Tx): Promise<IResetRequest | null> {
+    return tx.secondFactorResetRequest.findUnique({ where: { id } });
+  }
+
+  public executeReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean> {
+    return this.changed(
+      tx.secondFactorResetRequest.updateMany({
+        where: { id, status: 'PENDING', availableAt: { lte: now }, expiresAt: { gt: now } },
+        data: { status: 'EXECUTED', slot: `closed:${id}`, closedAt: now, closedBy },
+      }),
+    );
+  }
+
   public expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean> {
     return this.changed(
       tx.secondFactorResetRequest.updateMany({

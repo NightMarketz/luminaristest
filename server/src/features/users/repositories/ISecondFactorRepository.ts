@@ -43,6 +43,9 @@ export interface ISecondFactorRepository {
   /** O pedido que ocupa a vaga da conta, vencido ou não. */
   findOpenReset(userId: string, tx?: Tx): Promise<IResetRequest | null>;
   createReset(data: NewResetRequest, tx: Tx): Promise<IResetRequest>;
+  findResetById(id: string, tx: Tx): Promise<IResetRequest | null>;
+  /** `PENDING → EXECUTED`, só entre `availableAt` e `expiresAt`: é a única porta para desligar o fator pelo pedido. */
+  executeReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
   /** `PENDING → EXPIRED`, só se venceu até `now`. */
   expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
 }

@@ -18,12 +18,14 @@ import {
   ResetTeamTextSchema,
   type ResetNotices,
 } from '../features/users/models/SecondFactor.model';
+import type { ResetRefusal } from '../features/users/services/SecondFactorService';
 
 const USAGE = `uso: npm run second-factor:reset -- <comando> (--help mostra este texto)
   abrir --email <conta>
       só mostra para quem avisar; não escreve
   abrir --email <conta> --operador <quem roda> --conferente <quem fez o vídeo> --documento ${RESET_DOCUMENT_TYPES.join('|')}
-        --video --cnpj-confere --avisei-email --avisei-telefone [--avisei-telefones-anteriores <quantos>]`;
+        --video --cnpj-confere --avisei-email --avisei-telefone [--avisei-telefones-anteriores <quantos>]
+  efetivar --pedido <id> --operador <quem roda>      desliga o fator, só depois das 24 h`;
 
 const text = { type: 'string' } as const;
 const flag = { type: 'boolean' } as const;
@@ -39,6 +41,7 @@ const OPTIONS: Record<string, NonNullable<ParseArgsConfig['options']>> = {
     'avisei-telefone': flag,
     'avisei-telefones-anteriores': text,
   },
+  efetivar: { pedido: text, operador: text },
 };
 
 const declared = z.literal(true);
@@ -52,6 +55,9 @@ const OpenArgs = z.object({
   'avisei-telefone': declared,
   'avisei-telefones-anteriores': z.string().regex(/^\d{1,2}$/).transform(Number).optional(),
 });
+
+const requestId = z.string().min(1).max(40);
+const ExecuteArgs = z.object({ pedido: requestId, operador: ResetTeamTextSchema });
 
 type Values = Record<string, string | boolean | undefined>;
 
@@ -113,12 +119,38 @@ async function abrir(values: Values, now: Date): Promise<number> {
   }
 }
 
+function refused(result: ResetRefusal): number {
+  switch (result.kind) {
+    case 'not-found':
+      console.error('erro: pedido não encontrado.');
+      return 1;
+    case 'too-early':
+      console.error(`Ainda não passaram as 24 h: vale a partir de ${result.availableAt.toISOString()}. Nada mudou.`);
+      return 4;
+    case 'expired':
+      console.log('O pedido venceu, abra outro. Nada mudou.');
+      return 0;
+    case 'closed':
+      console.log(`O pedido já está ${result.status === 'EXECUTED' ? 'efetivado' : 'cancelado'}. Nada a fazer.`);
+      return 0;
+  }
+}
+
+async function efetivar(values: Values, now: Date): Promise<number> {
+  const args = ExecuteArgs.safeParse(values);
+  if (!args.success) return usageError(`faltou ou está inválido: ${flagsOf(args.error)}`);
+  const result = await service().executeReset(args.data.pedido, args.data.operador, now);
+  if (result.kind !== 'done') return refused(result);
+  console.log('Segundo fator desligado e sessões da conta encerradas.');
+  return 0;
+}
+
 function usageError(reason: string): number {
   console.error(`erro: ${reason}\n${USAGE}`);
   return 2;
 }
 
-const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir };
+const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar };
 
 /** Roda o comando e devolve o código de saída. Nunca chama `process.exit` (testável); `now` é o relógio. */
 export async function resetSecondFactorCli(argv: string[], now: Date = new Date()): Promise<number> {

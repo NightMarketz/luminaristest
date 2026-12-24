@@ -28,6 +28,7 @@ import {
   TOTP_ISSUER,
   TotpCodeSchema,
   type ConfirmWords,
+  type IResetRequest,
   type IUserSecondFactor,
   type PendingRecovery,
   type PhraseOnce,
@@ -75,6 +76,12 @@ const notEnabled = () => new ConflictError('O segundo fator não está ligado.',
 const alreadyEnabled = () => new ConflictError('O segundo fator já está ligado.', 'SECOND_FACTOR_ALREADY_ENABLED');
 const setupExpired = () => new ConflictError('O cadastro expirou: comece de novo.', 'SECOND_FACTOR_SETUP_EXPIRED');
 const phraseExpired = () => new ConflictError('A frase nova expirou: gere outra.', 'RECOVERY_PHRASE_EXPIRED');
+
+/** Por que um pedido não mudou: já saiu de `PENDING`, ainda espera ou venceu. */
+export type ResetRefusal =
+  | { kind: 'not-found' | 'expired' }
+  | { kind: 'closed'; status: string }
+  | { kind: 'too-early'; availableAt: Date };
 
 /**
  * Ciclo de vida do segundo fator (BRIEF itens 7 a 12). Age só sobre a conta de quem chama.
@@ -220,6 +227,25 @@ export class SecondFactorService {
       const payload = { userId, requestId: created.id, operator, verifier, documentType, checks: created.checks };
       await this.record(tx, owner, SECOND_FACTOR_RESET_REQUESTED, payload, 'SYSTEM');
       return { kind: 'opened', id: created.id, availableAt };
+    });
+  }
+
+  /**
+   * Efetiva o pedido (item 47). O `UPDATE` condicional decide: sem a linha, nada é escrito. Com ela, na mesma
+   * transação desliga o fator, sobe a versão do token e grava a trilha.
+   */
+  public executeReset(requestId: string, operator: string, now: Date): Promise<ResetRefusal | { kind: 'done' }> {
+    return this.repo.runTransaction(async (tx) => {
+      const won = await this.repo.executeReset(requestId, operator, now, tx);
+      const request = await this.repo.findResetById(requestId, tx);
+      if (!won || !request) return this.refusal(request, now);
+      const { userId } = request;
+      const factor = await this.repo.findActive(userId, tx);
+      if (factor?.enabledAt) await this.repo.softDeleteEnabled(factor.id, now, tx);
+      await this.users.incrementTokenVersion(userId, tx);
+      const payload = { userId, via: 'CLI', operator, requestId };
+      await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET, payload, 'SYSTEM');
+      return { kind: 'done' as const };
     });
   }
 
@@ -482,6 +508,13 @@ export class SecondFactorService {
     const row = await this.repo.findActive(actor.userId);
     if (!row?.enabledAt) throw notEnabled();
     return row;
+  }
+
+  private refusal(request: IResetRequest | null, now: Date): ResetRefusal {
+    if (!request) return { kind: 'not-found' };
+    if (request.status !== 'PENDING' && request.status !== 'EXPIRED') return { kind: 'closed', status: request.status };
+    if (request.status === 'EXPIRED' || request.expiresAt <= now) return { kind: 'expired' };
+    return { kind: 'too-early', availableAt: request.availableAt };
   }
 
   private async resetNotices(userId: string, now: Date, tx?: Tx): Promise<ResetNotices> {

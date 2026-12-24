@@ -225,3 +225,55 @@ describe('abrir (item 46; critérios 18, 23 e 27)', () => {
     expect(await run([])).toBe(2);
   });
 });
+
+/** Pedido aberto há `ago` milissegundos sobre uma conta protegida. */
+async function requested(ago = 0) {
+  const who = await protectedAccount();
+  const openedAt = new Date(Date.now() - ago);
+  expect(await open(who.actor.email, [], openedAt)).toBe(0);
+  const [request] = await requests(who.actor.userId);
+  return { ...who, openedAt, id: request.id };
+}
+const execute = (id: string, now?: Date) => run(['efetivar', '--pedido', id, '--operador', 'Operador Três'], now);
+const after = (from: Date, ms: number) => new Date(from.getTime() + ms);
+
+describe('efetivar (item 47; critérios 20, 22 e 27)', () => {
+  it('1 ms antes das 24 h sai 4 e nada muda; com 24 h completas desliga, sobe a versão e grava via CLI', async () => {
+    const { actor, id, openedAt } = await requested();
+    const before = await version(actor.userId);
+
+    expect(await execute(id, after(openedAt, 24 * HOUR - 1))).toBe(4);
+    expect(await enabled(actor.userId)).toBe(true);
+    expect(await version(actor.userId)).toBe(before);
+    expect((await requests(actor.userId))[0].status).toBe('PENDING');
+
+    expect(await execute(id, after(openedAt, 24 * HOUR))).toBe(0);
+    expect(await enabled(actor.userId)).toBe(false);
+    expect(await version(actor.userId)).toBe(before + 1);
+    expect((await requests(actor.userId))[0]).toMatchObject({ status: 'EXECUTED', closedBy: 'Operador Três' });
+    const event = (await events(actor.userId)).at(-1)!;
+    expect(event).toMatchObject({ eventType: 'second_factor.reset', actorType: 'SYSTEM', actorUserId: null });
+    expect(JSON.parse(event.payload)).toMatchObject({ via: 'CLI', operator: 'Operador Três', requestId: id });
+
+    expect(await execute(id, after(openedAt, 25 * HOUR))).toBe(0);
+    expect(await version(actor.userId)).toBe(before + 1);
+    expect(await events(actor.userId)).toHaveLength(2);
+  });
+
+  it('dois efetivar ao mesmo tempo: exatamente um grava', async () => {
+    const { actor, id } = await requested(25 * HOUR);
+    const before = await version(actor.userId);
+    expect(await Promise.all([execute(id), execute(id)])).toEqual([0, 0]);
+    expect(await version(actor.userId)).toBe(before + 1);
+    expect((await events(actor.userId)).filter((e) => e.eventType === 'second_factor.reset')).toHaveLength(1);
+  });
+
+  it('vencido não efetiva e diz que venceu; pedido inexistente sai 1; sem --operador sai 2', async () => {
+    const { actor, id } = await requested((24 + 168) * HOUR + 1000);
+    expect(await execute(id)).toBe(0);
+    expect(out.at(-1)).toContain('venceu');
+    expect(await enabled(actor.userId)).toBe(true);
+    expect(await execute('nao-existe')).toBe(1);
+    expect(await run(['efetivar', '--pedido', id])).toBe(2);
+  });
+});
