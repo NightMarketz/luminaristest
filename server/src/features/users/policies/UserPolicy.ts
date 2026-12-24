@@ -81,4 +81,8 @@ export class UserPolicy implements IUserPolicy {
     if (!actor || !targetRole) return false;
     return actor.role === Role.ADMIN && !isPlatformAdmin(targetRole);
   }
-} 
+
+  public canManageOwnSecondFactor(actor: UserContext | null, targetUserId: string): boolean {
+    return Boolean(actor) && actor!.userId === targetUserId;
+  }
+}

@@ -106,6 +106,7 @@ model User {
   tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
   recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
+  secondFactors              UserSecondFactor[] // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 (segundo fator no login)
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -4569,6 +4570,34 @@ model UserRecoveryPhoneHistory {
 
   @@index([userId, replacedAt])
   @@map("user_recovery_phone_history")
+}
+
+/// Segundo fator no login (BE-INCR-SEGUNDO-FATOR-LOGIN PR-2). `secret` e a frase pendente ficam cifrados pelo
+/// secretBox (keyring AUTH_TOTP); depois de confirmada, da frase só existe o resumo. Soft-delete por rename-on-delete.
+model UserSecondFactor {
+  id                        String    @id @default(cuid())
+  userId                    String
+  user                      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slot                      String    @default("active") // "deleted:<id>" depois de desligado
+  secret                    Bytes // iv ‖ tag ‖ ct, AAD = id; vazio depois de desligado
+  keyVersion                Int
+  enabledAt                 DateTime? // null = pendente de confirmação
+  lastCounter               Int?
+  failedCount               Int       @default(0)
+  failedSince               DateTime?
+  recoveryHash              String? // SHA-256 da frase em uso
+  recoveryCreatedAt         DateTime?
+  pendingRecovery           Bytes? // frase nova cifrada, AAD = id + ":frase"
+  pendingRecoveryKeyVersion Int?
+  pendingRecoveryHash       String?
+  pendingPositions          String? // "3,7,11"
+  pendingRecoveryAt         DateTime? // vale 900 s
+  deletedAt                 DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@unique([userId, slot])
+  @@map("user_second_factors")
 }
 
 // BE-INCR-RAG-DOCUMENTOS §2.1 (RAG-PR-C item 22): uma linha por chamada de IA do RAG. Sem FK para Document.
