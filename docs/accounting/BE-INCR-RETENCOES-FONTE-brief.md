@@ -333,6 +333,18 @@ reconstrói a tabela).
     (IRRF/CSRF/INSS) e no **F-RET-15** (ISS). Gate de soma `receivedCents` conta o WITHHOLDING. Teste: título de R$ 1.000,00
     recebido com R$ 938,50 + IRRF R$ 15,00 + CSRF R$ 46,50 fecha.
 25. **ISS retido sofrido** (F-RET-9, triagem 21/10): sem ativo a compensar; a contrapartida é o **F-RET-15**. Teste da perna.
+    **Emenda (dono, 30/10 e 24/12/2026: "Pode mandar seguir como vc recomendou"):** o lançamento nasce na emissão da NFS-e, não no
+    recebimento. Sai em dois PRs. PR 1: os papéis `issDeducaoAccountId` (F-RET-15 a) e `issRetidoTomadorAccountId` no perfil fiscal, e a
+    trava que recusa a nota retida antes de reservar número se um deles estiver vazio. PR 2: o lançamento, o pagamento pelo líquido e o
+    estorno. O aviso para não ligar a retenção fica na tela até o PR 2.
+    **Respostas do dono (cartão, 24/12/2026):**
+    - DAS do Simples: "Preencher e confirmar (Recomendado)". O sistema soma a receita das notas retidas no mês certo conforme o
+      regime (no caixa, o mês do recebimento), mostra o valor e pede confirmação antes de fechar o DAS. PR 2.
+    - Alíquota da nota retida no Simples: "Parar, com liberação (Recomendado)". Divergiu da efetiva: a emissão para, mostra os dois
+      números, e a pessoa libera escrevendo o motivo, que fica registrado. No mês de início de atividade vale 2% e não para. PR 2.
+    - Pacote: "Bloquear até o contador (Recomendado)". Nota de pacote (na venda ou de saldo vencido) não sai com ISS retido até o
+      contador definir o mês da dedução. PR 1, junto da trava.
+    - Aberto com o contador: mês da segregação no caixa e virada de 12/2026; LC 123 x CGSN 140 em 2027; diferimento do pacote.
 26. **F7, lado AR** (**F-RET-13**): `SHORTFALL_TREATMENTS` ganha `WITHHOLDING`, com partes por tributo digitadas no confirm
     (molde `BankSettlementChargePart`, value-object com `@@unique([itemId, tributo])`); Σ partes = `shortfallCents`, ou 400.
     Teste.

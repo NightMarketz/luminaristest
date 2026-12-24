@@ -45,6 +45,8 @@ export interface FiscalProfileData {
   retencaoCsllCompensarAccountId?: string | null;
   retencaoInssCompensarAccountId?: string | null;
   retencaoConciliarAccountId?: string | null;
+  issDeducaoAccountId?: string | null; // RETENCOES-FONTE item 25
+  issRetidoTomadorAccountId?: string | null;
   partnerAccountRef?: string | null;
   // BE-INCR-DFE (BRIEF item 1) — emitente + D1f configurável
   codMun?: string | null;

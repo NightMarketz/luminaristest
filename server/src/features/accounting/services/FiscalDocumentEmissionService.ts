@@ -877,7 +877,7 @@ export class FiscalDocumentEmissionService {
             ...classification,
             xNome: String(customerData.name ?? saleData.simpleCustomerName ?? ''),
           };
-          faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData));
+          faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData, saleInfo?.kind === 'Package'));
         }
       }
     }
@@ -1325,7 +1325,7 @@ export class FiscalDocumentEmissionService {
     const taxId = this.classifyTaxId(String(customerData.taxId ?? ''));
     if (!taxId) faltantes.push(`cliente '${context.customerId}': taxId ausente ou inválido por dígito verificador`);
     const tomador: TomadorDaNota | null = taxId ? { ...taxId, xNome: String(customerData.name ?? '') } : null;
-    if (tomador) faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData));
+    if (tomador) faltantes.push(...this.aplicarRetencaoIss(fiscalProfile, tomador, customerData, true));
 
     const today = scopeToday(scope);
     if (fiscalProfile?.emissaoForaDoMes === 'BLOQUEAR' && dCompet.slice(0, 7) !== today.slice(0, 7)) {
@@ -1395,18 +1395,27 @@ export class FiscalDocumentEmissionService {
   /**
    * F-DFE-14 (a) — nota com ISS retido: põe `toma/end` no tomador e devolve o que falta. Sem retenção (perfil desligado ou
    * tomador CPF) não toca em nada. Simples com ISS pelo SN e retenção exige `pAliq` (E0621/E0628).
+   * RETENCOES-FONTE item 25: sem as duas contas do ISS retido no perfil, a nota sairia sem ter onde contabilizar o imposto.
+   * Nota de pacote (venda ou saldo vencido) com retenção fica bloqueada até o contador definir o mês da dedução (dono, 24/12/2026).
    */
   private aplicarRetencaoIss(
-    fp: { issRetidoTomadorPj: boolean; issAliquotaBp: number | null; regApTribSN: number | null; emissao: { opSimpNac: number | null } } | null,
+    fp: {
+      issRetidoTomadorPj: boolean; issAliquotaBp: number | null; regApTribSN: number | null; emissao: { opSimpNac: number | null };
+      issDeducaoAccountId: string | null; issRetidoTomadorAccountId: string | null;
+    } | null,
     tomador: TomadorDaNota,
     cliente: Record<string, unknown>,
+    notaDePacote: boolean,
   ): string[] {
     if (!fp || tpRetIssqn(fp.issRetidoTomadorPj, tomador) === 1) return [];
+    if (notaDePacote) return ['nota de pacote com ISS retido: bloqueada até o contador definir o mês da dedução do imposto'];
     const { end, faltantes } = enderecoDoTomador(cliente);
     if (end) tomador.end = end;
     if (fp.emissao.opSimpNac === 3 && fp.regApTribSN === 1 && !fp.issAliquotaBp) {
       faltantes.push('perfil fiscal da unidade: ISS retido no Simples exige a alíquota do ISS (E0621/E0628)');
     }
+    if (!fp.issDeducaoAccountId) faltantes.push("perfil fiscal da unidade: nota com ISS retido exige a conta 'ISS sobre serviços'");
+    if (!fp.issRetidoTomadorAccountId) faltantes.push("perfil fiscal da unidade: nota com ISS retido exige a conta 'ISS retido a receber do tomador'");
     return faltantes;
   }
 

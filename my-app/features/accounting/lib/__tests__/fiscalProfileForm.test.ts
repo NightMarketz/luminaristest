@@ -21,6 +21,7 @@ const view = (over: Partial<FiscalProfileView> = {}): FiscalProfileView => ({
   icmsRecuperavelAccountId: 'acc-icms', pisCofinsRecuperavelAccountId: null,
   pisCofinsRetencaoConciliarAccountId: 'acc-ret-pc', retencaoConciliarAccountId: 'acc-ret',
   pisCofinsRetidoCompensarAccountId: 'acc-pc-comp', retencaoIrrfCompensarAccountId: 'acc-irrf-comp', retencaoCsllCompensarAccountId: 'acc-csll-comp',
+  issDeducaoAccountId: 'acc-iss', issRetidoTomadorAccountId: 'acc-iss-tomador',
   insumoExpenseAccountId: 'acc-insumo', irpjDespesaAccountId: 'acc-irpj-d', csllDespesaAccountId: null,
   irpjRecolherAccountId: 'acc-irpj-r', csllRecolherAccountId: null,
   partnerAccountRef: 'conta-123', codMun: '3550308', inscricaoMunicipal: '1234567', cnae: '9602501',
@@ -63,6 +64,7 @@ describe('toUpsertFiscalProfile (item 5)', () => {
       icmsRecuperavelAccountId: 'acc-icms', pisCofinsRecuperavelAccountId: null,
       pisCofinsRetencaoConciliarAccountId: 'acc-ret-pc', retencaoConciliarAccountId: 'acc-ret',
       pisCofinsRetidoCompensarAccountId: 'acc-pc-comp', retencaoIrrfCompensarAccountId: 'acc-irrf-comp', retencaoCsllCompensarAccountId: 'acc-csll-comp',
+      issDeducaoAccountId: 'acc-iss', issRetidoTomadorAccountId: 'acc-iss-tomador',
       // carregados sem controle na tela (lacuna L2): o PUT total os zeraria se não voltassem
       insumoExpenseAccountId: 'acc-insumo', irpjDespesaAccountId: 'acc-irpj-d', irpjRecolherAccountId: 'acc-irpj-r',
       csllDespesaAccountId: null, csllRecolherAccountId: null, pacoteCTribNac: '060101', pacoteCNBS: '123456789',
@@ -77,7 +79,8 @@ describe('toUpsertFiscalProfile (item 5)', () => {
     expect(Object.keys(built.body).sort()).toEqual([
       'cnae', 'codMun', 'csllDespesaAccountId', 'csllRecolherAccountId', 'dpsSerie', 'emissaoForaDoMes', 'ibsCbsClassTrib',
       'ibsCbsCst', 'ibsCbsInformar', 'icmsContribuinte', 'icmsRecuperavelAccountId', 'inscricaoMunicipal',
-      'insumoExpenseAccountId', 'irpjDespesaAccountId', 'irpjRecolherAccountId', 'issAliquotaBp', 'issRetidoTomadorPj',
+      'insumoExpenseAccountId', 'irpjDespesaAccountId', 'irpjRecolherAccountId', 'issAliquotaBp', 'issDeducaoAccountId',
+      'issRetidoTomadorAccountId', 'issRetidoTomadorPj',
       'nfceSerie', 'nfeSerie', 'pTotTribEstCent', 'pTotTribFedCent', 'pTotTribMunCent', 'pTotTribSNCent', 'pacoteCNBS', 'pacoteCTribNac',
       'pacoteFatoGerador', 'partnerAccountRef', 'pisCofinsCreditExcludesIcms', 'pisCofinsCreditFromSimplesSupplier',
       'pisCofinsCreditIncludesIpi', 'pisCofinsCreditMonofasicoInsumo', 'pisCofinsRecuperavelAccountId', 'pisCofinsRegime',
