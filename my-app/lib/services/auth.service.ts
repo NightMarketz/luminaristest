@@ -2,7 +2,7 @@ import { apiClient } from '../api/api-client';
 import { IUser } from '../../types/User';
 import type { LoginInput, RegisterInput } from '@/types/contracts/users/UserDto.gen';
 import type { RecoveryPhoneFirstInput, RecoveryStateInput, SecondFactorChallengeResponseInput } from '@/types/contracts/users/SecondFactorDto.gen';
-import type { PasswordReleaseCancelInput } from '@/types/contracts/users/PasswordResetDto.gen';
+import type { PasswordReleaseCancelInput, PasswordResetConfirmInput, PasswordResetRequestInput } from '@/types/contracts/users/PasswordResetDto.gen';
 
 const RECOVERY_STATE_TIMEOUT_MS = 8000;
 /** Consulta em voo por conta: o portão do telefone, a página dele e a faixa dividem a mesma resposta. */
@@ -54,6 +54,16 @@ export const AuthService = {
       });
     recoveryStateInFlight.set(userId, pending);
     return pending;
+  },
+
+  /** Pedido do link de troca de senha, sem sessão (item 26). O servidor responde igual, exista a conta ou não. */
+  async requestPasswordReset(input: PasswordResetRequestInput): Promise<void> {
+    await apiClient.post('/auth/password-reset/request', input, { silent: true });
+  },
+
+  /** Troca a senha com o segredo do link (item 27). `silent`: a tela mostra o erro no próprio lugar. */
+  async confirmPasswordReset(input: PasswordResetConfirmInput): Promise<void> {
+    await apiClient.post('/auth/password-reset/confirm', input, { silent: true });
   },
 
   /** Quem está na conta cancela o pedido de liberação da senha (item 41). */

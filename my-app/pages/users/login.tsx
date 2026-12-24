@@ -7,7 +7,6 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
-import { notify } from '../../lib/notifications/notify';
 import { AuthService } from '../../lib/services/auth.service';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
 import { LoginSecondFactorStep } from '../../features/users/security/LoginSecondFactorStep';
@@ -166,13 +165,9 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
               <label htmlFor="password" className="block text-sm font-bold text-slate-700 dark:text-slate-300 group-focus-within:text-blue-600 transition-colors">
                 {t('passwordPlaceholder')}
               </label>
-              <button
-                type="button"
-                onClick={() => notify(t('forgotPasswordSoon', 'A recuperação de senha por e-mail ainda não está disponível. Peça a redefinição ao administrador da sua conta.'), 'info')}
-                className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors"
-              >
+              <Link href="/users/forgot-password" className="text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors">
                 {t('forgotPassword', 'Esqueceu a senha?')}
-              </button>
+              </Link>
             </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-6 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">

@@ -26,14 +26,16 @@ declare global {
   }
 }
 
+const SESSIONLESS_PAGES = ['/users/login', '/users/signup', '/users/forgot-password', '/users/reset-password'];
+
 // Usando type ao invés de interface vazia
 type MyAppProps = NextAppProps;
 
 function MyApp({ Component, pageProps }: MyAppProps) {
   const router = useRouter();
 
-  // Verificar se a página atual é de login ou signup
-  const isAuthPage = router.pathname === '/users/login' || router.pathname === '/users/signup';
+  // Páginas sem sessão: sem barra do topo nem faixas.
+  const isAuthPage = SESSIONLESS_PAGES.includes(router.pathname);
 
   useEffect(() => {
     // No global error suppression — errors must be observable in production
