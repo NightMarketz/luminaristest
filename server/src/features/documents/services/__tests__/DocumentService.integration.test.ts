@@ -45,6 +45,7 @@ function makeService() {
   };
   const embedder = {
     currentStamp: jest.fn().mockResolvedValue(STAMP),
+    currentKey: jest.fn().mockResolvedValue(STAMP),
     embed: jest.fn(async (_u: string, texts: string[]) => ({ vectors: texts.map(() => unit(0)), stamp: STAMP, dims: 768 })),
   };
   const service = new DocumentService(

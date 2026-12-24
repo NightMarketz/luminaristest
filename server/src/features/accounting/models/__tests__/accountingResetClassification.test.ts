@@ -36,6 +36,8 @@ const NAO_CONTABEIS = [
   // BE-INCR-SEGUNDO-FATOR-LOGIN: telefone de recuperação é segurança da CONTA; o reset não o apaga.
   'UserRecoveryContact',
   'UserRecoveryPhoneHistory',
+  // RAG-PR-C: consumo de IA dos documentos (conta para o teto da chave), como 'AgentTurn'; não é contabilidade.
+  'DocumentAiUsage',
 ];
 
 type ModelInfo = { name: string; fields: Set<string> };

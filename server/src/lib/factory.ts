@@ -388,6 +388,15 @@ import { getVecIndex } from './vector/sqliteVec';
 import { UserEmbedder } from './embedding/UserEmbedder';
 import { InstanceEmbeddingKeyResolver } from './embedding/InstanceEmbeddingKeyResolver';
 import { OpenAIEmbeddingProvider } from './embedding/OpenAIEmbeddingProvider';
+import { GeminiEmbeddingProvider } from './embedding/GeminiEmbeddingProvider';
+import { UserEmbeddingKeyResolver } from './embedding/UserEmbeddingKeyResolver';
+import { DocumentAiUsageRepository } from '../features/documents/repositories/DocumentAiUsageRepository';
+import { EmbeddingPreferenceRepository } from '../features/documents/repositories/EmbeddingPreferenceRepository';
+import { DocumentAiUsageMeter } from '../features/documents/services/DocumentAiUsageMeter';
+import { ChunkReindexService } from '../features/documents/services/ChunkReindexService';
+import { DocumentReindexService } from '../features/documents/services/DocumentReindexService';
+import { EmbeddingPreferenceService } from '../features/documents/services/EmbeddingPreferenceService';
+import { reindexOnCredentialChange } from '../features/documents/services/reindexOnCredentialChange';
 
 // Interfaces
 import type { IChatInstanceRepository } from '../features/chatInstances/repositories/IChatInstanceRepository';
@@ -1210,12 +1219,26 @@ export class ApplicationFactory {
   private readonly screenGrantSource: ScreenGrantSource;
 
   private readonly embedder: UserEmbedder;
+  private readonly embeddingPreferences = new EmbeddingPreferenceRepository();
+  private documentReindexService?: DocumentReindexService;
 
   private constructor() {
     // External services (singletons)
     const chatOpenAIService = new ChatOpenAIService();
-    // RAG-PR-A itens 5–6: um embedder só (resolvedor da instância + adaptador OpenAI @768) para indexar e buscar.
-    this.embedder = new UserEmbedder(new InstanceEmbeddingKeyResolver(), { openai: new OpenAIEmbeddingProvider() });
+    // RAG-PR-A itens 5–6: um embedder só para indexar e buscar. RAG-PR-C itens 19–22: chave do usuário, com a instância
+    // de reserva, e uso/orçamento em volta de cada chamada. As fontes são lidas depois do construtor (arrows).
+    this.embedder = new UserEmbedder(
+      new UserEmbeddingKeyResolver(
+        {
+          listLive: (userId) => this.repositories.llmCredential.listLive(userId),
+          findApiKey: (userId, provider) => this.services.llmCredential.findApiKey(userId, provider),
+          chosenProvider: (userId) => this.embeddingPreferences.get(userId),
+        },
+        new InstanceEmbeddingKeyResolver(),
+      ),
+      { openai: new OpenAIEmbeddingProvider(), gemini: new GeminiEmbeddingProvider() },
+      new DocumentAiUsageMeter(new DocumentAiUsageRepository(), new LlmBudgetService(new TeammateUsageRepository())),
+    );
 
     this.ptaxClient = new BcbPtaxClient();
     this.screenGrantSource = new NullScreenGrantSource();
@@ -3108,7 +3131,9 @@ export class ApplicationFactory {
   public getModuleInstallService = (): ModuleInstallService => this.services.moduleInstall;
   public getAttachmentService = (): AttachmentService => this.services.attachment;
   public getSavedTableViewService = (): SavedTableViewService => this.services.savedTableView;
-  public getLlmCredentialService = (): LlmCredentialService => this.services.llmCredential;
+  /** RAG-PR-C item 21: cadastrar ou apagar uma chave reindexa os documentos do próprio usuário. */
+  public getLlmCredentialService = (): Pick<LlmCredentialService, 'create' | 'list' | 'remove' | 'findApiKey'> =>
+    reindexOnCredentialChange(this.services.llmCredential, this.getDocumentReindexService());
   public getTeammateService = (): TeammateService => this.services.teammate;
   public getTenantRoleService = (): TenantRoleService => this.services.tenantRole;
   public getTenantInviteService = (): TenantInviteService => this.services.tenantInvite;
@@ -3130,6 +3155,12 @@ export class ApplicationFactory {
   public getChunkVectorRepository = (): ChunkVectorRepository => this.repositories.vector;
   public getChunkRepository = (): ChunkRepository => this.repositories.chunk;
   public getUserEmbedder = (): UserEmbedder => this.embedder;
+  public getDocumentReindexService = (): DocumentReindexService =>
+    (this.documentReindexService ??= new DocumentReindexService(
+      new ChunkReindexService(this.repositories.chunk, this.repositories.vector, this.embedder, undefined, this.repositories.document),
+    ));
+  public getEmbeddingPreferenceService = (): EmbeddingPreferenceService =>
+    new EmbeddingPreferenceService(this.embeddingPreferences, this.policies.document, this.getDocumentReindexService());
   public getDynamicTableRepository = (): IDynamicTableRepository => this.repositories.dynamicTable;
   public getKnowledgeGraphRepository = (): IKnowledgeGraphRepository => this.repositories.knowledgeGraph;
   /** Marca d'água por job (`job_watermarks`). Job não importa `repositories/` (regra J1): pede o repositório aqui. */

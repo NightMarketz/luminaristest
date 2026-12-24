@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { logger } from '@/lib/logger';
+import { AppError } from '@/lib/errors';
 
 export interface IEmbeddingService {
   /**
@@ -16,7 +17,23 @@ export interface IEmbeddingService {
    * @returns Promise that resolves to an array of embedding vectors (same order as input)
    * @throws {Error} If embedding generation fails
    */
-  embedTexts(texts: string[]): Promise<number[][]>;
+  embedTexts(
+    texts: string[],
+    onUsage?: (promptTokens: number) => void | Promise<void>,
+    beforeBatch?: () => Promise<void>,
+  ): Promise<number[][]>;
+}
+
+/** Erro vindo do provedor: a mensagem dele pode repetir pedaços da chave, então nem o log nem a mensagem a levam. */
+function providerStatus(error: unknown): number | undefined {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === 'number' ? status : undefined;
+}
+
+function safeReason(error: unknown): string {
+  const status = providerStatus(error);
+  if (status !== undefined) return `provider status ${status}`;
+  return error instanceof Error ? error.message : 'Unknown error';
 }
 
 export interface EmbeddingOptions {
@@ -92,9 +109,10 @@ export class EmbeddingService implements IEmbeddingService {
 
       return embedding;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorMessage = safeReason(error);
       logger.error('Failed to generate embedding', { error: errorMessage, textLength: text.length, model: this.model });
-      throw new Error(`Failed to generate embedding: ${errorMessage}`, { cause: error });
+      const status = providerStatus(error);
+      throw new Error(`Failed to generate embedding: ${errorMessage}`, { cause: status === undefined ? error : { status } });
     }
   }
 
@@ -103,7 +121,11 @@ export class EmbeddingService implements IEmbeddingService {
    * The OpenAI embeddings endpoint accepts an array of inputs, so this issues
    * one request for all texts instead of N sequential requests.
    */
-  public async embedTexts(texts: string[]): Promise<number[][]> {
+  public async embedTexts(
+    texts: string[],
+    onUsage?: (promptTokens: number) => void | Promise<void>,
+    beforeBatch?: () => Promise<void>,
+  ): Promise<number[][]> {
     if (!texts || texts.length === 0) {
       return [];
     }
@@ -117,11 +139,14 @@ export class EmbeddingService implements IEmbeddingService {
       // Lotes de EMBEDDING_BATCH_SIZE: um documento grande num request só estoura o limite de entradas/tokens do endpoint.
       const embeddings: number[][] = [];
       for (let start = 0; start < texts.length; start += EMBEDDING_BATCH_SIZE) {
+        await beforeBatch?.();
         const response = await this.client.embeddings.create({
           model: this.model,
           input: texts.slice(start, start + EMBEDDING_BATCH_SIZE),
           ...(this.dimensions ? { dimensions: this.dimensions } : {}),
         });
+
+        await onUsage?.(response.usage?.prompt_tokens ?? 0);
 
         // OpenAI returns embeddings in the same order as the input array
         embeddings.push(...response.data
@@ -146,13 +171,17 @@ export class EmbeddingService implements IEmbeddingService {
 
       return embeddings;
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      // Erro nosso com nome (teto do mês) sai como está: não é falha do provedor.
+      if (error instanceof AppError) throw error;
+      const errorMessage = safeReason(error);
       logger.error('Failed to generate batch embeddings', {
         error: errorMessage,
         count: texts.length,
         model: this.model
       });
-      throw new Error(`Failed to generate batch embeddings: ${errorMessage}`);
+      // `cause` só quando há status HTTP: é o que o adaptador lê para separar chave recusada de indisponibilidade.
+      const status = providerStatus(error);
+      throw new Error(`Failed to generate batch embeddings: ${errorMessage}`, status === undefined ? {} : { cause: { status } });
     }
   }
 }

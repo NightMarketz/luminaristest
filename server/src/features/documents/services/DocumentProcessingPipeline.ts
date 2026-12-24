@@ -1,6 +1,7 @@
 import { IChunkRepository } from '../repositories/IChunkRepository';
 import type { IChunkVectorRepository } from '../repositories/IChunkVectorRepository';
 import type { IUserEmbedder } from '@/lib/embedding/UserEmbedder';
+import { EmbeddingChaveMudouError, RagOrcamentoEsgotadoError } from '@/lib/embedding/EmbeddingProvider';
 import { DocumentProcessingService } from './DocumentProcessingService';
 import { IDocumentRepository } from '../repositories/IDocumentRepository';
 import { IDocument, DocumentStatus } from '../models/Document.model';
@@ -8,6 +9,8 @@ import { DocumentContext } from '../models/DocumentContext';
 import { logger } from '@/lib/logger';
 import type { IUserRepository } from '../../users/repositories/IUserRepository';
 import { AppError, NotFoundError } from '@/lib/errors';
+
+const MAX_KEY_ATTEMPTS = 3;
 
 export class DocumentProcessingPipeline {
   private chunkRepository: IChunkRepository;
@@ -76,6 +79,17 @@ export class DocumentProcessingPipeline {
       });
       logger.info(`Document ${document.id} processed successfully`);
     } catch (error) {
+      if (error instanceof RagOrcamentoEsgotadoError) {
+        // F-RAG-B6 a: não é falha do documento. Os trechos ficam sem carimbo; a reindexação os completa depois.
+        await this.documentRepository.update(document.id, {
+          status: DocumentStatus.AWAITING_BUDGET,
+          processingDate: null,
+          contextJson: context,
+          summary: null,
+          processingError: error.message,
+        });
+        return;
+      }
       await this.handleProcessingError(document, error, context, startTime);
     }
   }
@@ -115,23 +129,21 @@ export class DocumentProcessingPipeline {
       return;
     }
 
-    // Um resolvedor só (item 6): o carimbo gravado é o mesmo que a busca vai pedir.
-    let embedded: { vectors: Float32Array[]; stamp: string; dims: number };
     try {
-      embedded = await this.embedder.embed(document.userId, chunkRecords.map(c => c.text));
+      await this.embedWithCurrentKey(document, chunkRecords);
     } catch (error) {
+      if (error instanceof RagOrcamentoEsgotadoError) throw error;
       const errorMessage = 'Failed to generate the document embeddings.';
       logger.error(`Batch embedding failed for document ${document.id}`, { error });
+      // Com trecho que nem foi gravado, o erro fica genérico: a reindexação não pode dar o documento por completo (M1).
+      const partial = context.processing.failedChunks > 0;
       context.processing.failedChunks += chunkRecords.length;
       context.errors = context.errors || [];
       context.errors.push({ code: 'CHUNK_PROCESSING_ERROR', message: errorMessage, timestamp: new Date().toISOString() });
-      throw new Error(errorMessage);
+      // Erro nomeado (chave recusada, sem chave) chega ao `processingError`; o resto fica genérico.
+      throw error instanceof AppError && !partial ? error : new Error(errorMessage);
     }
 
-    await this.vectorRepository.upsert(
-      chunkRecords.map((c, j) => ({ chunkId: c.id, userId: document.userId, stamp: embedded.stamp, vector: embedded.vectors[j] })),
-    );
-    await this.chunkRepository.setEmbeddingStamp(chunkRecords.map(c => c.id), embedded.stamp, embedded.dims);
     context.processing.processedChunks += chunkRecords.length;
     await this.documentRepository.update(document.id, {
       contextJson: context,
@@ -144,6 +156,30 @@ export class DocumentProcessingPipeline {
     if (context.processing.failedChunks > 0) {
       throw new Error(`${context.processing.failedChunks} chunks failed to process.`);
     }
+  }
+
+  /**
+   * Gera e grava o índice. A chave pode ser cadastrada, trocada ou apagada no meio, e a reindexação disparada pela troca
+   * pode já ter terminado: ao concluir (ou falhar) confere a resolução e, se mudou, refaz. No máximo `MAX_KEY_ATTEMPTS`.
+   * A conferência vem depois de gravar o carimbo, então uma troca posterior a ela é pega pela reindexação.
+   */
+  private async embedWithCurrentKey(document: IDocument, chunks: Array<{ id: string; text: string }>): Promise<void> {
+    for (let attempt = 1; attempt <= MAX_KEY_ATTEMPTS; attempt++) {
+      const key = await this.embedder.currentKey(document.userId);
+      try {
+        // Um resolvedor só (item 6): o carimbo gravado é o mesmo que a busca vai pedir.
+        const embedded = await this.embedder.embed(document.userId, chunks.map(c => c.text), { kind: 'EMBED_INDEX', documentId: document.id });
+        await this.vectorRepository.upsert(
+          chunks.map((c, j) => ({ chunkId: c.id, userId: document.userId, stamp: embedded.stamp, vector: embedded.vectors[j] })),
+        );
+        await this.chunkRepository.setEmbeddingStamp(chunks.map(c => c.id), embedded.stamp, embedded.dims);
+        if ((await this.embedder.currentStamp(document.userId)) === embedded.stamp) return;
+      } catch (error) {
+        if (attempt === MAX_KEY_ATTEMPTS || (await this.embedder.currentKey(document.userId)) === key) throw error;
+      }
+      logger.info(`Embedding key changed while indexing document ${document.id}`, { attempt });
+    }
+    throw new EmbeddingChaveMudouError();
   }
 
   private async handleProcessingError(

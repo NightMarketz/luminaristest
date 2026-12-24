@@ -1,6 +1,7 @@
 import prisma from '../../../lib/prisma';
 import { IDocument, DocumentContextUpdateInput, DocumentCreateInput, DocumentUpdateInput, DocumentStatus, DocumentPurpose } from '../models/Document.model';
 import { IDocumentRepository } from './IDocumentRepository';
+import { ERROS_DE_CHAVE_OU_PROVEDOR } from '../../../lib/embedding/EmbeddingProvider';
 import type { Document as PrismaDocument } from 'generated/prisma';
 import { ProcessingStatus as PrismaProcessingStatus, DocumentPurpose as PrismaDocumentPurpose, Prisma } from 'generated/prisma';
 
@@ -137,5 +138,30 @@ export class DocumentRepository implements IDocumentRepository {
       data: { status: DocumentStatus.FAILED as unknown as PrismaProcessingStatus, processingError: 'Processing timeout', processingDate: new Date() },
     });
     return count;
+  }
+
+  async markAwaitingBudget(userId: string, stamp: string, documentIds: string[], reason: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: {
+        userId,
+        status: PrismaProcessingStatus.COMPLETED,
+        OR: [{ id: { in: documentIds } }, { chunks: { some: { OR: [{ embeddingModel: null }, { embeddingModel: { not: stamp } }] } } }],
+      },
+      data: { status: PrismaProcessingStatus.AWAITING_BUDGET, processingError: reason },
+    });
+  }
+
+  async completeReindexed(userId: string, stamp: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: {
+        userId,
+        OR: [
+          { status: PrismaProcessingStatus.AWAITING_BUDGET },
+          { status: PrismaProcessingStatus.ERROR, processingError: { in: ERROS_DE_CHAVE_OU_PROVEDOR() } },
+        ],
+        chunks: { some: {}, every: { embeddingModel: stamp } },
+      },
+      data: { status: PrismaProcessingStatus.COMPLETED, processingError: null, processingDate: new Date() },
+    });
   }
 }

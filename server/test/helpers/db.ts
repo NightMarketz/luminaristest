@@ -45,6 +45,7 @@ export function pushTestSchema(): void {
  */
 export async function resetDb(): Promise<void> {
   await prisma.llmCredential.deleteMany(); // BE-INCR-TEAMMATES PR-1 — folha, sem FK
+  await prisma.documentAiUsage.deleteMany(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-C
   await prisma.teammate.deleteMany(); // BE-INCR-TEAMMATES PR-2 — folha, sem FK
   await prisma.mcpServer.deleteMany(); // BE-INCR-TEAMMATES PR-2 (item 12 lê) — folha, sem FK
   // USUARIOS-DO-TENANT UT-1.1 — FK Restrict para users e entre si: filhos (papel do membro) antes dos pais.
