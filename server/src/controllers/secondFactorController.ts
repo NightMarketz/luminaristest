@@ -17,6 +17,7 @@ import {
   RecoveryPhraseConfirmSchema,
   SecondFactorConfirmSchema,
   SecondFactorDisableSchema,
+  SecondFactorResetCancelSchema,
   SecondFactorResetSchema,
   SecondFactorSetupSchema,
 } from '@/features/users/dtos/SecondFactorDto';
@@ -70,6 +71,11 @@ export const disableSecondFactor = handler(async (actor, req, res) => {
   const { currentPassword } = SecondFactorDisableSchema.parse(req.body);
   const { tokenVersion } = await service().disable(actor, currentPassword);
   reissueSession(req, res, tokenVersion);
+});
+
+export const cancelSecondFactorReset = handler(async (actor, req) => {
+  const { currentPassword } = SecondFactorResetCancelSchema.parse(req.body);
+  await service().cancelResetByOwner(actor, currentPassword);
 });
 
 /** Liberação de um funcionário pela Luminaris (item 25). */

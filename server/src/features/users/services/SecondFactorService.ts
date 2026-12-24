@@ -268,6 +268,35 @@ export class SecondFactorService {
     });
   }
 
+  /** Cancelamento por quem está na conta (item 49): só o pedido da própria conta, com a senha atual. */
+  public async cancelResetByOwner(actor: UserContext, currentPassword: string): Promise<void> {
+    this.authorize(actor);
+    await this.checkPassword(actor, currentPassword);
+    await this.repo.runTransaction(async (tx) => {
+      await this.repo.touchActive(actor.userId, tx); // toma o lock antes de ler o pedido (corrida com `efetivar`)
+      if (!(await this.closeOpenReset(tx, actor, actor.userId, 'SESSION'))) {
+        throw new ConflictError('Não há pedido de liberação aberto.', 'SECOND_FACTOR_RESET_REQUEST_NOT_FOUND');
+      }
+    });
+  }
+
+  /**
+   * Fecha o pedido aberto e não vencido de `accountId`, com a trilha, na transação de quem chama. `scope` é o dono da trilha; `userId` dele é quem age.
+   */
+  private async closeOpenReset(
+    tx: Tx,
+    scope: { userId: string; tenantUserId: string },
+    accountId: string,
+    via: 'SESSION',
+  ): Promise<boolean> {
+    const open = await this.repo.findOpenReset(accountId, tx);
+    const by = { closedBy: scope.userId, closeReason: via };
+    if (!open || !(await this.repo.cancelReset(open.id, by, new Date(), tx))) return false;
+    const payload = { userId: accountId, requestId: open.id, via };
+    await this.record(tx, scope, SECOND_FACTOR_RESET_CANCELLED, payload);
+    return true;
+  }
+
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
     this.authorize(actor);
     const keyring = this.keyring(); // antes de qualquer escrita: sem chave, nada é gravado

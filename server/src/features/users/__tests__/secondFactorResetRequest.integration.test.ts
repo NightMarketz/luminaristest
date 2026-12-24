@@ -144,3 +144,80 @@ describe('estado (item 51; critério 27)', () => {
     expect((await state(a.cookie)).resetRequest).toBeNull();
   });
 });
+
+describe('cancelar pela conta (item 49; critério 22)', () => {
+  it('com a senha certa cancela (via SESSION), o estado volta a null e efetivar não desliga', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+
+    const res = await cancel(a.cookie);
+
+    expect([res.status, res.body]).toEqual([200, { success: true }]);
+    expect(await requestRow(id)).toMatchObject({ status: 'CANCELLED', closedBy: a.id, closeReason: 'SESSION' });
+    expect(await cancelled()).toEqual([{ actorType: 'USER', payload: { userId: a.id, requestId: id, via: 'SESSION' } }]);
+    expect((await state(a.cookie)).resetRequest).toBeNull();
+    expect(await efetivar(id)).toBe(0);
+    expect(await service().isEnabled(a.id)).toBe(true);
+  });
+
+  it('sem sessão é 401; sem pedido ou vencido é 409; id no corpo é 400; nada muda', async () => {
+    const a = await account();
+    await enable(a);
+    const notFound = [409, 'SECOND_FACTOR_RESET_REQUEST_NOT_FOUND'];
+    const none = await cancel(a.cookie);
+    expect([none.status, none.body.code]).toEqual(notFound);
+
+    const { id } = await openRequest(a);
+    const anonymous = await request(app).post(CANCEL).set({ Origin: ORIGEM() }).send({ currentPassword: PASSWORD });
+    expect(anonymous.status).toBe(401);
+    expect((await post(a.cookie, CANCEL, { currentPassword: PASSWORD, requestId: id })).status).toBe(400);
+    expect((await requestRow(id)).status).toBe('PENDING');
+
+    await prisma.secondFactorResetRequest.update({ where: { id }, data: { expiresAt: new Date() } });
+    const expired = await cancel(a.cookie);
+    expect([expired.status, expired.body.code]).toEqual(notFound);
+    expect((await requestRow(id)).status).toBe('PENDING');
+    expect(await cancelled()).toEqual([]);
+  });
+
+  it('outra conta não cancela o pedido desta', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+    const other = await account();
+
+    expect((await cancel(other.cookie)).status).toBe(409);
+    expect((await requestRow(id)).status).toBe('PENDING');
+  });
+
+  it('senha errada é 400, não cancela e gasta o mesmo limite do desligar', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+
+    const wrong = await cancel(a.cookie, 'errada');
+    expect([wrong.status, wrong.body.code]).toEqual([400, 'CURRENT_PASSWORD_INVALID']);
+    for (let i = 0; i < 4; i += 1) {
+      expect((await post(a.cookie, `${BASE}/disable`, { currentPassword: 'errada' })).status).toBe(400);
+    }
+    expect((await cancel(a.cookie)).status).toBe(429);
+    expect((await requestRow(id)).status).toBe('PENDING');
+  });
+
+  it('contra efetivar ao mesmo tempo: um vencedor, um evento e o fator coerente', async () => {
+    const a = await account();
+    await enable(a);
+    const { id } = await openRequest(a);
+    jest.spyOn(service() as unknown as { checkPassword(): Promise<void> }, 'checkPassword').mockResolvedValue();
+
+    const [mine] = await Promise.allSettled([service().cancelResetByOwner(a.actor, PASSWORD), efetivar(id)]);
+
+    const { status } = await requestRow(id);
+    const resets = await events('second_factor.reset');
+    expect(resets.length + (await cancelled()).length).toBe(1);
+    expect(mine.status).toBe(status === 'CANCELLED' ? 'fulfilled' : 'rejected');
+    expect(await service().isEnabled(a.id)).toBe(status === 'CANCELLED');
+    expect(resets.length).toBe(status === 'EXECUTED' ? 1 : 0);
+  });
+});

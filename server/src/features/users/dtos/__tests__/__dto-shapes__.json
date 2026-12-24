@@ -316,6 +316,21 @@
       ],
       "additionalProperties": false
     },
+    "SecondFactorResetCancelSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "currentPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "currentPassword"
+      ],
+      "additionalProperties": false
+    },
     "SecondFactorResetSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

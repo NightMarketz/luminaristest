@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { register, login, loginSecondFactor } from '../controllers/authController';
 import { me, logout } from '@/controllers/authUtilityController';
 import {
+  cancelSecondFactorReset,
   changeRecoveryPhone,
   changeRecoveryPhrase,
   confirmRecoveryPhrase,
@@ -58,6 +59,7 @@ router.get('/second-factor', getSecondFactor);
 router.post('/second-factor/setup', wrongPasswordLimiter, setupSecondFactor);
 router.post('/second-factor/confirm', confirmSecondFactor);
 router.post('/second-factor/disable', wrongPasswordLimiter, disableSecondFactor);
+router.post('/second-factor/reset-request/cancel', wrongPasswordLimiter, cancelSecondFactorReset);
 router.post('/second-factor/recovery-phrase', wrongPasswordLimiter, changeRecoveryPhrase);
 router.post('/second-factor/recovery-phrase/confirm', confirmRecoveryPhrase);
 // Fora do prefixo do fator: vale sem ele, e o funcionário não alcança (o gate abre só `second-factor`).
