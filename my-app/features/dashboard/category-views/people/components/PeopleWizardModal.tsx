@@ -171,7 +171,8 @@ export function PeopleWizardModal({
         setIsSubmitting(true);
         setSubmitError('');
         try {
-            await onSubmit(formData);
+            // Campo em branco (digitado e apagado) não vai no envio: a API recusa `email: ""`.
+            await onSubmit(Object.fromEntries(Object.entries(formData).filter(([, v]) => v !== '' && v !== null && v !== undefined)));
             onSuccess();
         } catch (err: unknown) {
             console.error('Submit error:', err);
