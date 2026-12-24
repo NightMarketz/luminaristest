@@ -11,6 +11,7 @@ import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
 import { SimplesApuracaoRepository } from '@/features/accounting/repositories/SimplesApuracaoRepository';
+import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { ATOR_PLATAFORMA } from '@/features/accounting/services/TaxAssessmentRecalcService';
 import { pushTestSchema, seedUnit } from '@test/helpers';
@@ -66,8 +67,11 @@ async function servico({ id, unitId, scope }: Pj, cents = 5_000_000, dia = '2026
   });
   return saleId;
 }
-const das = ({ scope, unitId }: Pj, numeroDocumento: string, valorCents: number) =>
-  getFactory().getSimplesApuracaoService().registrarDas(scope, NOV, { unitId, numeroDocumento, valorCents, vencimento: '2026-12-21' });
+/** O registro como a rota o faz, com a confirmação do ISS retido antes do DAS. */
+const das = ({ scope, unitId }: Pj, numeroDocumento: string, valorCents: number) => {
+  const input = { unitId, numeroDocumento, valorCents, vencimento: '2026-12-21' };
+  return getFactory().getSimplesApuracaoService().registrarDas(scope, NOV, input, () => getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, NOV, input));
+};
 const pendente = async (pj: Pj, numero: string, valor: number) => (await das(pj, numero, valor)).dasOficial!.provisaoPendente;
 const periodo = ({ id }: Pj, mes: string, status: 'OPEN' | 'SOFT_CLOSED') =>
   prisma.accountingPeriod.updateMany({ where: { userId: id, year: Number(mes.slice(0, 4)), month: Number(mes.slice(5, 7)) }, data: { status, ...(status === 'SOFT_CLOSED' ? { closedAt: new Date() } : {}) } });
@@ -552,6 +556,22 @@ describe('CICLO-FISCAL item 17b — a provisão estimada do Simples', () => {
       expect(reverseEntry).toHaveBeenCalledTimes(1);
       expect(await oc(pj)).toMatchObject({ state: 'COMPLETED', notice: 'Provisão pendente: a rotina tenta de novo na próxima passada.' });
       expect(await passar('2026-12-09')).toMatchObject({ failures: 0 });
+      expect([await vivos(pj), await aRecolher(pj)]).toEqual([['oficial 2026-11-30'], { [NOV]: 530_000 }]);
+      expect(await oc(pj)).toMatchObject({ state: 'COMPLETED', notice: null });
+    }, 60_000);
+
+    it('a rotina cai sem gravar nem o aviso, com um DAS no meio: a obrigação ainda aberta passa pelo acerto antes de concluir', async () => {
+      const pj = await novaPj();
+      await servico(pj);
+      noMeio(doTipo(ESTIMADA), () => das(pj, 'DAS-1', 530_000), () => Promise.reject(new Error('queda simulada')));
+      // Cai também a gravação que levaria o aviso: é o processo morrendo, não um erro que a rotina ainda anota.
+      cai(TaxObligationOccurrenceRepository.prototype, 'transition', (_dono, _id, _passo, dados: { notice?: string | null }) => !!dados?.notice?.includes('Provisão pendente'));
+      expect(await passar(CORTE)).toMatchObject({ failures: 1 });
+      // O DAS já tem a provisão dele e nada na obrigação diz que sobrou uma estimada.
+      expect(await oc(pj)).toMatchObject({ state: 'EXPECTED', notice: null });
+      expect(await prisma.simplesApuracao.findFirstOrThrow({ where: { userId: pj.id } })).toMatchObject({ provisaoEntryId: expect.any(String) });
+      expect(await vivos(pj)).toEqual(['estimada v1 2026-11-30', 'oficial 2026-11-30']);
+      expect(await passar('2026-12-08')).toMatchObject({ failures: 0, completed: 1 });
       expect([await vivos(pj), await aRecolher(pj)]).toEqual([['oficial 2026-11-30'], { [NOV]: 530_000 }]);
       expect(await oc(pj)).toMatchObject({ state: 'COMPLETED', notice: null });
     }, 60_000);
