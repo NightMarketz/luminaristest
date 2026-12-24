@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs';
+import { z } from 'zod';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
+import logger from '../../../lib/logger';
 import type { RecoveryState } from '../dtos/SecondFactorDto';
 import {
   ACCOUNT_SECURITY_UNIT_ID,
@@ -27,16 +29,38 @@ export interface IRecoveryAuditPort {
   ): Promise<void>;
 }
 
+/** O que o serviço usa da porta de e-mail; quem atende é a `EmailDeliveryService`. */
+export interface IRecoveryMailPort {
+  enqueue(
+    scope: { ownerUserId: string; requestedBy: string },
+    request: {
+      sender: 'PLATFORM';
+      purpose: 'RECOVERY_PHONE_NOTICE';
+      idempotencyKey: string;
+      to: string[];
+      templateKey: string;
+      locale: 'pt' | 'en';
+      vars: Record<string, string>;
+      attachmentJobIds: string[];
+    },
+    tx: Tx,
+  ): Promise<unknown>;
+}
+
 /**
  * Telefone de recuperação da conta (BRIEF BE-INCR-SEGUNDO-FATOR-LOGIN, item 3b). Age só sobre a própria conta: quem
  * confere senha ou código é o chamador, antes, na mesma transação — por isso `set` e `change` aceitam a `tx` dele e, com
  * ela, não abrem outra. Nenhuma mensagem de erro leva o número.
+ *
+ * Todo número gravado ou trocado enfileira o aviso ao titular na mesma transação (BE-INCR-RECUPERAR-SENHA, item 35), por
+ * qualquer caminho de escrita: falhou um dos dois, nada fica.
  */
 export class RecoveryContactService {
   constructor(
     private readonly repo: IRecoveryContactRepository,
     private readonly audit: IRecoveryAuditPort,
-    private readonly users: Pick<IUserRepository, 'getPasswordHash'>,
+    private readonly mail: IRecoveryMailPort,
+    private readonly users: Pick<IUserRepository, 'findAccountSecurity' | 'getPasswordHash'>,
   ) {}
 
   /** Estado da própria conta (item 33). Do número saem só os 4 últimos dígitos; o funcionário não informa telefone. */
@@ -67,6 +91,7 @@ export class RecoveryContactService {
       await this.assertOwner(userId, t);
       if (exists) throw new ConflictError('Telefone de recuperação já cadastrado', 'PHONE_ALREADY_SET');
       await this.repo.create(userId, digits, t);
+      await this.notify(t, userId, digits);
       await this.record(t, userId, RECOVERY_PHONE_SET);
     });
   }
@@ -90,6 +115,7 @@ export class RecoveryContactService {
 
       await this.repo.addHistory(userId, contact.phone, now, t);
       await this.repo.updatePhone(userId, digits, t);
+      await this.notify(t, userId, digits);
       await this.record(t, userId, RECOVERY_PHONE_CHANGED);
     });
   }
@@ -108,6 +134,29 @@ export class RecoveryContactService {
   /** Purga diária: apaga as linhas de histórico com mais de 30 dias. */
   public clearStalePreviousPhones(now: Date): Promise<number> {
     return this.repo.deleteReplacedBefore(new Date(now.getTime() - PREVIOUS_PHONE_WINDOW_MS));
+  }
+
+  /** Aviso ao titular, só com o final do número. Endereço que a porta recusaria não impede o registro. */
+  private async notify(tx: Tx, userId: string, digits: string): Promise<void> {
+    const account = await this.users.findAccountSecurity(userId, tx);
+    if (!account || !z.string().email().safeParse(account.email).success) {
+      logger.warn('[recovery-phone] conta sem e-mail válido: aviso não enfileirado', { userId });
+      return;
+    }
+    await this.mail.enqueue(
+      { ownerUserId: userId, requestedBy: userId },
+      {
+        sender: 'PLATFORM',
+        purpose: 'RECOVERY_PHONE_NOTICE',
+        idempotencyKey: `phone:${userId}:${new Date().toISOString()}`,
+        to: [account.email],
+        templateKey: 'recovery-phone-notice',
+        locale: account.locale === 'pt' ? 'pt' : 'en',
+        vars: { phoneLast4: digits.slice(-4) },
+        attachmentJobIds: [],
+      },
+      tx,
+    );
   }
 
   /** Trilha só com o id da conta (nunca o número). Só a conta dona chega aqui, então ela é o dono do escopo. */

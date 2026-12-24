@@ -2083,14 +2083,18 @@ export class ApplicationFactory {
       ),
       teammateTurnLimits,
     );
-    const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService, this.repositories.user);
-
     const authThrottleService = new AuthThrottleService(this.repositories.authThrottle);
     // Sem as variáveis PLATFORM_MAIL_* o transporte é o nulo: recusa, e nada sai da máquina.
     const emailDeliveryService = new EmailDeliveryService(this.repositories.emailMessage, createPlatformMailTransport(platformMailConfig()), {
       platformDailyCap: env.PLATFORM_MAIL_DAILY_CAP,
       alert: createPlatformMailAlert(),
     });
+    const recoveryContactService = new RecoveryContactService(
+      this.repositories.recoveryContact,
+      auditService,
+      emailDeliveryService,
+      this.repositories.user,
+    );
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
