@@ -38,9 +38,11 @@ function notice(overrides: Partial<SendEmailRequest> = {}): SendEmailRequest {
   };
 }
 
-function port(transport: MailTransport = new FakeTransport()) {
-  return new EmailDeliveryService(new EmailMessageRepository(), transport);
+function port(transport: MailTransport = new FakeTransport(), now?: () => Date) {
+  return new EmailDeliveryService(new EmailMessageRepository(), transport, { now });
 }
+/** Relógio parado: o ciclo não gasta tempo, e a hora esperada é exata. */
+const stopped = (instant = new Date()) => () => instant;
 const row = (id: string) => prisma.emailMessage.findUniqueOrThrow({ where: { id } });
 
 beforeAll(() => pushTestSchema());
@@ -130,6 +132,17 @@ describe('enqueue (item 5)', () => {
       expect(error?.message).not.toContain('segredo');
       expect(error?.message).not.toContain(ADDRESS);
     }
+    expect(await prisma.emailMessage.count()).toBe(0);
+  });
+});
+
+describe('link de senha nunca entra na fila gravada (escolha 2)', () => {
+  it('enqueue com PASSWORD_RESET: erro de programação sem o link, e nenhuma linha', async () => {
+    const link = 'https://app.example/trocar-senha#segredo';
+    const request = notice({ purpose: 'PASSWORD_RESET', templateKey: 'password-reset', vars: { link } });
+    const error = await port().enqueue(SCOPE, request).then(() => null, (e: Error) => e);
+
+    expect(error?.message).toBe('Link de senha não pode ser gravado: use reserveTransient e sendNow.');
     expect(await prisma.emailMessage.count()).toBe(0);
   });
 });
@@ -359,6 +372,7 @@ describe('mensagem transitória: reserveTransient e sendNow (item 6)', () => {
         platformDailyCap: 11,
         resetDailyCap: 10,
         log: { event: jest.fn() },
+        now: stopped(),
       });
       const phone = async (createdAt: Date) => {
         const { messageId } = await service.enqueue(SCOPE, notice({ purpose: 'RECOVERY_PHONE_NOTICE' }));
@@ -452,7 +466,7 @@ describe('dispatchDue (item 9)', () => {
   it('recusa clara: volta a QUEUED com espera de 1, 5 e 30 minutos; a 4ª recusa fecha em FAILED sem corpo', async () => {
     const transport = new FakeTransport();
     transport.reply = refused;
-    const service = port(transport);
+    const service = port(transport, stopped());
     const { messageId } = await service.enqueue(SCOPE, notice());
     let now = at(0);
     for (const [attempt, wait] of [[1, 1], [2, 5], [3, 30]]) {
@@ -539,6 +553,27 @@ describe('dispatchDue (item 9)', () => {
   }, 60_000);
 });
 
+describe('dispatchDue em ciclo demorado', () => {
+  it('a 2ª mensagem conta a hora em que foi assumida: outro ciclo não a dá por perdida com o envio em voo', async () => {
+    const transport = new FakeTransport();
+    const start = at(0).getTime();
+    let clock = start;
+    const service = new EmailDeliveryService(new EmailMessageRepository(), transport, { now: () => new Date(clock) });
+    await service.enqueue(SCOPE, notice());
+    const { messageId } = await service.enqueue(SCOPE, notice());
+    transport.reply = async () => {
+      if (transport.sent.length === 1) clock += 11 * 60_000; // a 1ª demora 11 min
+      else await port(new FakeTransport()).dispatchDue(new Date(clock)); // outro ciclo, com a 2ª em voo
+      return { ok: true, providerMessageId: `p-${transport.sent.length}` };
+    };
+
+    await service.dispatchDue(new Date(start));
+
+    expect(transport.sent).toHaveLength(2);
+    expect(await row(messageId)).toMatchObject({ status: 'SENT', claimedAt: new Date(start + 11 * 60_000) });
+  });
+});
+
 describe('dispatchDue com lista velha', () => {
   it('a linha recusada e reagendada por outro despacho não sai antes da espera', async () => {
     const transport = new FakeTransport();
@@ -566,7 +601,7 @@ describe('dispatchDue com lista velha', () => {
     const late = new EmailMessageRepository();
     late.listDue = async () => [stale];
     const later = at(2);
-    await new EmailDeliveryService(late, transport).dispatchDue(later);
+    await new EmailDeliveryService(late, transport, { now: stopped() }).dispatchDue(later);
 
     expect(await row(messageId)).toMatchObject({
       status: 'QUEUED', attempts: 2, nextAttemptAt: new Date(later.getTime() + 5 * MINUTE),
