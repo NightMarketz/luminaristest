@@ -2594,7 +2594,7 @@
       "3": "3 — tudo pela NFS-e"
     },
     "dpsSerieNote": "No modo manual o portal numera a DPS (Guia do Emissor Web, G3) — a série só vale para outro parceiro.",
-    "issRetidoWarn": "Atenção: a emissão recusa hoje — falta o endereço do tomador (F-DFE-14).",
+    "issRetidoWarn": "Ainda não ligue: a nota para cliente com CNPJ sairia com ISS retido, mas a contabilização do imposto retido ainda não está pronta.",
     "foraDoMes": {
       "AVISAR": "Avisar",
       "BLOQUEAR": "Bloquear"

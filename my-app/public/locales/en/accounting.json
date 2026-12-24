@@ -2588,7 +2588,7 @@
       "regime": "Regime",
       "totTrib": "Approximate taxes (%)"
     },
-    "issRetidoWarn": "Heads-up: issuing is refused today — the customer address is missing (F-DFE-14).",
+    "issRetidoWarn": "Do not turn this on yet: invoices to business customers (CNPJ) would go out with ISS withheld, but the accounting for the withheld tax is not ready.",
     "loading": "Loading…",
     "missing": "No tax profile: no sale issues an NFS-e until you save this form.",
     "noAccount": "— none —",
