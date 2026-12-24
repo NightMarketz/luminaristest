@@ -38,6 +38,7 @@ const ACCOUNT_KEYS: Record<PolicyTarget, readonly string[]> = {
     'ibsRecolherAccountId', 'cbsRecolherAccountId', // IBS-CBS-2027 PR-2 item 12
     'ibsRecuperarAccountId', 'cbsRecuperarAccountId', // IBS-CBS-2027 PR-3 item 14
     'retencaoIrrfRecolherAccountId', 'retencaoCsrfRecolherAccountId', 'retencaoInssRecolherAccountId', 'retencaoIssRecolherAccountId', 'retencaoIrrfCompensarAccountId', 'retencaoCsllCompensarAccountId', 'retencaoInssCompensarAccountId', 'retencaoConciliarAccountId', // RETENCOES-FONTE PR-1 item 8
+    'issDeducaoAccountId', 'issRetidoTomadorAccountId', // RETENCOES-FONTE item 25
   ],
   SCOPE_SETTINGS: [
     'bankChargeExpenseAccountId', 'bankChargeIncomeAccountId', 'depreciationExpenseAccountId',

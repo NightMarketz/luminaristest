@@ -74,7 +74,7 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
         if (req !== reqRef.current) return;
         setView(profile);
         setForm(toFiscalProfileForm(profile));
-        setAccounts(accs.filter((a) => a.nature === 'Asset' && a.acceptsEntries));
+        setAccounts(accs.filter((a) => (a.nature === 'Asset' || a.nature === 'Revenue') && a.acceptsEntries));
       })
       .catch((e: unknown) => {
         if (req !== reqRef.current) return;
@@ -149,12 +149,14 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
   const ibsCbsInformar = form.ibsCbsInformar ?? (regime !== '' && !simples);
   const accountSelect = (
     key: 'icmsRecuperavelAccountId' | 'pisCofinsRecuperavelAccountId' | 'pisCofinsRetencaoConciliarAccountId' | 'retencaoConciliarAccountId'
-      | 'pisCofinsRetidoCompensarAccountId' | 'retencaoIrrfCompensarAccountId' | 'retencaoCsllCompensarAccountId',
+      | 'pisCofinsRetidoCompensarAccountId' | 'retencaoIrrfCompensarAccountId' | 'retencaoCsllCompensarAccountId'
+      | 'issDeducaoAccountId' | 'issRetidoTomadorAccountId',
     label: string,
+    nature: 'Asset' | 'Revenue' = 'Asset',
   ) => (
     <Block label={label}>
       <FixedAssetAccountSelect
-        accounts={withStale(accounts, form[key])}
+        accounts={withStale(accounts.filter((a) => a.nature === nature), form[key])}
         value={form[key]}
         onChange={(id) => set(key, id)}
         ariaLabel={label}
@@ -419,6 +421,13 @@ export function FiscalProfilePanel({ unitId }: FiscalProfilePanelProps) {
                 {accountSelect('pisCofinsRetidoCompensarAccountId', t('fiscalProfile.field.pisCofinsRetidoCompensarAccountId', 'PIS/COFINS retido a compensar'))}
                 {accountSelect('retencaoIrrfCompensarAccountId', t('fiscalProfile.field.retencaoIrrfCompensarAccountId', 'IRRF retido a compensar'))}
                 {accountSelect('retencaoCsllCompensarAccountId', t('fiscalProfile.field.retencaoCsllCompensarAccountId', 'CSLL retida a compensar'))}
+              </div>
+              <p className="text-xs text-neutral-500">
+                {t('fiscalProfile.issWithheldHint', 'Contas do ISS que o cliente retém na nota de serviço. Sem as duas, a nota com ISS retido não é emitida.')}
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {accountSelect('issDeducaoAccountId', t('fiscalProfile.field.issDeducaoAccountId', 'ISS sobre serviços (dedução da receita)'), 'Revenue')}
+                {accountSelect('issRetidoTomadorAccountId', t('fiscalProfile.field.issRetidoTomadorAccountId', 'ISS retido a receber do tomador'))}
               </div>
             </fieldset>
           </div>
