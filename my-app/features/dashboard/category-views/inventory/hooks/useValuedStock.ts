@@ -23,17 +23,14 @@ export function useValuedStock(unitId: string | null) {
   const [loaded, setLoaded] = useState<Loaded>(() => blank(unitId, unitId ? 'loading' : 'no-unit'));
   const begin = useLatestRequest();
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const isCurrent = begin();
-    if (!unitId) { setLoaded(blank(null, 'no-unit')); return; }
-    // Releitura da mesma unidade mantém a tela (e o botão que abriu o modal, para o foco voltar a ele).
-    setLoaded((prev) => (prev.unitId === unitId && prev.status === 'ready' ? prev : blank(unitId, 'loading')));
-    try {
-      const [view, unvalued, capabilities] = await Promise.all([
-        inventoryValuedService.listAll(unitId),
-        inventoryValuedService.listUnvalued(unitId),
-        inventoryValuedService.capabilities(),
-      ]);
+    if (!unitId) return Promise.resolve();
+    return Promise.all([
+      inventoryValuedService.listAll(unitId),
+      inventoryValuedService.listUnvalued(unitId),
+      inventoryValuedService.capabilities(),
+    ]).then(([view, unvalued, capabilities]) => {
       if (!isCurrent()) return;
       setLoaded({
         unitId,
@@ -43,16 +40,20 @@ export function useValuedStock(unitId: string | null) {
         openingToClassifyCents: view.openingToClassifyCents ?? 0,
         canWrite: capabilities.includes('accounting.post'),
       });
-    } catch (err) {
+    }, (err: unknown) => {
       if (!isCurrent()) return;
       setLoaded(blank(unitId, (err as { status?: number }).status === 403 ? 'forbidden' : 'error'));
-    }
+    });
   }, [unitId, begin]);
 
   useEffect(() => { void load(); }, [load]);
-  const reload = useLatestCallback(load);
+  const reload = useLatestCallback(() => {
+    // Releitura da mesma unidade mantém a tela (e o botão que abriu o modal, para o foco voltar a ele).
+    if (unitId) setLoaded((prev) => (prev.unitId === unitId && prev.status === 'ready' ? prev : blank(unitId, 'loading')));
+    return load();
+  });
 
-  // Entre a troca e o efeito, o estado guardado ainda é o da unidade anterior.
+  // Até a resposta da unidade nova chegar, o estado guardado ainda é o da anterior.
   const current = loaded.unitId === unitId ? loaded : blank(unitId, unitId ? 'loading' : 'no-unit');
   return { ...current, reload };
 }
