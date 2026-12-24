@@ -316,6 +316,16 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     return groups.map((g) => ({ jobId: g.jobId, status: g.status, action: g.action, count: g._count._all }));
   }
 
+  /** Dos jobs dados, os que já perderam os dados pessoais (a limpeza esvazia `rawJson` das linhas, IP-18). */
+  public async findPurgedCadastroJobIds(scope: AccountingScope, jobIds: string[]): Promise<string[]> {
+    const rows = await prisma.accountingDataExchangeRow.findMany({
+      where: { ...accountingScopeWhere(scope), jobId: { in: jobIds }, job: SO_CADASTRO, rawJson: '' },
+      select: { jobId: true },
+      distinct: ['jobId'],
+    });
+    return rows.map((r) => r.jobId);
+  }
+
   /** As próximas `limit` linhas ainda não gravadas, na ordem do arquivo. */
   public async findNextValidRows(
     scope: AccountingScope,
