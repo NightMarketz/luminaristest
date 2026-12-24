@@ -170,6 +170,10 @@ Consumidores que não são navegador (grau: verificado por `grep`):
    instância; a saída vai colada no PR-5.
 6. **401 limpa o cookie:** token do cookie inválido, vencido ou de versão antiga responde 401 com `clearSessionCookie`.
    O logout limpa o novo e continua limpando o antigo (`authUtilityController.ts:23-24`).
+   - **Emenda de 23/12/2026** (lacuna `L-20261223-041001-dc4f`, opção (a); decidido pela sessão, por delegação do dono,
+     22/12/2026: "Decide os outros por mim"): token de **versão antiga** continua respondendo 401, mas **sem**
+     `clearSessionCookie`. Motivo: o 401 de um pedido em voo, respondido depois da troca da própria senha, apagaria o
+     cookie novo, que tem o mesmo nome. Token inválido ou vencido (e conta apagada ou vínculo revogado) continua limpando.
 7. **Ajudante de teste:** `authHeader(actor)` passa a devolver `{ Cookie, Origin }`. Entram `sessionHeader(token)`, que
    monta `{ Cookie, Origin }` a partir de um **token pronto** (o emitido pelo login ou pela troca de senha, com o prazo
    e a versão dele), `sessionFrom(res)`, que tira o token do `Set-Cookie` de uma resposta, e `bearerHeader(token)`,
@@ -236,6 +240,9 @@ Consumidores que não são navegador (grau: verificado por `grep`):
    `*.integration.test.ts`
 4. **Dado** uma sessão no cookie novo, **quando** a mesma conta faz logout em outro aparelho, **então** o próximo pedido
    deste aparelho responde 401 e traz `Set-Cookie` que apaga `lumi_session` — *Verificação:* `*.integration.test.ts`
+   - **Emenda de 23/12/2026** (mesma decisão do item 6, por delegação do dono, 22/12/2026: "Decide os outros por mim"):
+     responde 401 **sem** `Set-Cookie`; o aparelho vai ao login na primeira chamada e o login seguinte funciona com o
+     cookie velho ainda gravado.
 5. **Dado** `POST /api/auth/login` com `Origin` de outro endereço, **quando** a senha está certa, **então** a resposta é
    403 e nenhum cookie é gravado; 11 pedidos assim seguidos não fazem o login legítimo seguinte responder 429 —
    *Verificação:* `*.integration.test.ts`

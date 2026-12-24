@@ -4,15 +4,11 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 // Teste-guarda (sessão de instrumentação 2026-09-07, autorização do dono: "Corrige o 401 mandando o
 // Bearer no hook"). Lacuna: o hook chama POST /dashboard/ai/ChatInterview sem `Authorization`, e a
 // rota vive sob o prefixo protegido `/api/dashboard` (deny-by-default) → 401 em toda chamada, chat
-// mudo. Comportamento esperado: toda chamada do hook à entrevista carrega `Bearer <auth_token>`,
-// como o `apiClient` faz.
+// mudo. Comportamento esperado: toda chamada do hook à entrevista carrega a sessão, como o `apiClient`
+// faz — desde o FIX-AUTH-CONTA-19 pelo cookie `httpOnly` (`credentials: 'include'`), sem `Authorization`.
 
 vi.mock('next/router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-}));
-
-vi.mock('cookies-next', () => ({
-  getCookie: (name: string) => (name === 'auth_token' ? 'tok-teste-guarda' : undefined),
 }));
 
 import { useAiInterview, nomeDaUnidadeDaEntrevista } from '../useAiInterview';
@@ -22,13 +18,13 @@ type FetchMock = ReturnType<typeof vi.fn>;
 const jsonResponse = (body: unknown) =>
   ({ ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) }) as unknown as Response;
 
-const authHeaderOf = (call: unknown[]): string | undefined => {
+const sessionOf = (call: unknown[]) => {
   const init = call[1] as RequestInit | undefined;
-  const headers = (init?.headers ?? {}) as Record<string, string>;
-  return headers.Authorization ?? headers.authorization;
+  return { credentials: init?.credentials, authorization: new Headers(init?.headers).get('authorization') };
 };
+const COOKIE_SESSION = { credentials: 'include', authorization: null };
 
-describe('useAiInterview — Bearer na rota protegida /dashboard/ai/ChatInterview', () => {
+describe('useAiInterview — sessão na rota protegida /dashboard/ai/ChatInterview', () => {
   let fetchMock: FetchMock;
 
   beforeEach(() => {
@@ -42,7 +38,7 @@ describe('useAiInterview — Bearer na rota protegida /dashboard/ai/ChatIntervie
     vi.unstubAllEnvs();
   });
 
-  it('manda Authorization: Bearer <auth_token> na saudação e no envio de mensagem', async () => {
+  it('manda a sessão (cookie) na saudação e no envio de mensagem', async () => {
     fetchMock
       .mockResolvedValueOnce(jsonResponse({ response: 'Olá!', nextStage: 'DISCOVERING_BUSINESS' }))
       .mockResolvedValueOnce(jsonResponse({ response: 'Qual o porte?', nextStage: 'DISCOVERING_BUSINESS' }));
@@ -53,7 +49,7 @@ describe('useAiInterview — Bearer na rota protegida /dashboard/ai/ChatIntervie
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [greetingUrl] = fetchMock.mock.calls[0] as [string];
     expect(greetingUrl).toBe('http://api.test/api/dashboard/ai/ChatInterview');
-    expect(authHeaderOf(fetchMock.mock.calls[0])).toBe('Bearer tok-teste-guarda');
+    expect(sessionOf(fetchMock.mock.calls[0])).toEqual(COOKIE_SESSION);
 
     // 2) envio de mensagem do usuário
     await waitFor(() => expect(result.current.isLoading).toBe(false));
@@ -63,7 +59,7 @@ describe('useAiInterview — Bearer na rota protegida /dashboard/ai/ChatIntervie
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    expect(authHeaderOf(fetchMock.mock.calls[1])).toBe('Bearer tok-teste-guarda');
+    expect(sessionOf(fetchMock.mock.calls[1])).toEqual(COOKIE_SESSION);
   });
 });
 

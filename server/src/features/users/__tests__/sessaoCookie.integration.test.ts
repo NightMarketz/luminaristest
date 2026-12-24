@@ -12,6 +12,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { randomBytes } from 'crypto';
 import prisma from '@/lib/prisma';
+import { UserRepository } from '../repositories/UserRepository';
 import { AccessLogRecordSchema, type AccessLogRecord } from '@/lib/accessLog';
 import { pushTestSchema, resetDb, disconnectDb, seedUser, makeApp } from '@test/helpers';
 
@@ -146,8 +147,8 @@ describe('adoção do cookie antigo (critério 3)', () => {
   });
 });
 
-describe('401 limpa o cookie (critério 4 e item 6)', () => {
-  it('logout em outro aparelho: o próximo pedido daqui responde 401 e apaga lumi_session', async () => {
+describe('401 e o cookie (critério 4 e item 6, emendados em 23/12/2026)', () => {
+  it.each(['lumi_session', 'auth_token'])('logout em outro aparelho (%s): 401 sem apagar o cookie, e o login seguinte funciona com o velho gravado', async (nome) => {
     const ana = await contaComSenha('ana');
     const aqui = await entrar('ana', ana.senha);
     const outro = await entrar('ana', ana.senha);
@@ -157,9 +158,28 @@ describe('401 limpa o cookie (critério 4 e item 6)', () => {
     expect(saiu.status).toBe(200);
     expect(apagado(cookiesDe(saiu, 'lumi_session')[0])).toBe(true);
 
-    const res = await eu({ Cookie: aqui.cookie });
+    const velho = `${nome}=${aqui.token}`;
+    const res = await eu({ Cookie: velho });
     expect(res.status).toBe(401);
-    expect(apagado(cookiesDe(res, 'lumi_session')[0])).toBe(true);
+    expect(res.headers['set-cookie']).toBeUndefined(); // o cookie guardado pode já ser o novo
+
+    const denovo = await login('ana', ana.senha).set(comCookie(velho));
+    expect(denovo.status).toBe(200);
+    expect((await eu({ Cookie: `lumi_session=${valorDe(cookiesDe(denovo, 'lumi_session')[0])}` })).status).toBe(200);
+  });
+
+  it('token vencido e conta apagada continuam apagando', async () => {
+    const ana = await contaComSenha('ana');
+    const vencido = jwt.sign({ id: ana.id, username: 'ana', role: 'USER', exp: Math.floor(Date.now() / 1000) - 60 }, process.env.JWT_SECRET as string);
+    const { cookie } = await entrar('ana', ana.senha);
+    const expirado = await eu({ Cookie: `lumi_session=${vencido}` });
+    expect(expirado.status).toBe(401);
+    expect(apagado(cookiesDe(expirado, 'lumi_session')[0])).toBe(true);
+
+    await prisma.user.delete({ where: { id: ana.id } });
+    const orfa = await eu({ Cookie: cookie });
+    expect(orfa.status).toBe(401);
+    expect(apagado(cookiesDe(orfa, 'lumi_session')[0])).toBe(true);
   });
 
   it.each([
@@ -170,6 +190,29 @@ describe('401 limpa o cookie (critério 4 e item 6)', () => {
     const res = await eu({ Cookie: cookie });
     expect(res.status).toBe(401);
     expect(apagado(cookiesDe(res, 'lumi_session')[0])).toBe(true);
+  });
+
+  it('banco falhando no logout: 503 sem apagar o cookie, e a sessão continua a mesma quando ele volta', async () => {
+    const ana = await contaComSenha('ana');
+    const { cookie } = await entrar('ana', ana.senha);
+    const antes = await versaoNoBanco(ana.id);
+
+    const leitura = jest.spyOn(UserRepository.prototype, 'getAuthState').mockRejectedValue(new Error('banco fora'));
+    try {
+      const sair = await request(app).post('/api/auth/logout').set(comCookie(cookie));
+      expect(sair.status).toBe(503);
+      expect(sair.body.code).toBe('SESSION_CHECK_UNAVAILABLE');
+      expect(sair.headers['set-cookie']).toBeUndefined();
+      expect((await eu({ Cookie: cookie })).status).toBe(503);
+      expect(leitura).toHaveBeenCalledTimes(2);
+    } finally {
+      leitura.mockRestore();
+    }
+
+    expect(await versaoNoBanco(ana.id)).toBe(antes);
+    expect((await eu({ Cookie: cookie })).status).toBe(200);
+    expect((await request(app).post('/api/auth/logout').set(comCookie(cookie))).status).toBe(200);
+    expect((await request(app).post('/api/auth/logout').set(comCookie(cookie))).status).toBe(401);
   });
 
   it('Authorization inválido responde 401 sem mexer em cookie', async () => {

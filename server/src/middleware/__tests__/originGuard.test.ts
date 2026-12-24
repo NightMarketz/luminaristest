@@ -43,10 +43,11 @@ describe('guarda de origem × leituras de banco', () => {
     }
   });
 
-  it('a leitura que falha no banco responde 401 sem apagar o cookie; token recusado apaga', async () => {
+  it('a leitura que falha no banco responde 503 sem apagar o cookie; token recusado apaga', async () => {
     mockGetAuthState.mockRejectedValueOnce(new Error('db fora'));
     const falha = await run({ cookie: `lumi_session=${token()}` }, 'GET');
-    expect(falha.res.status).toHaveBeenCalledWith(401);
+    expect(falha.res.status).toHaveBeenCalledWith(503);
+    expect(falha.next).not.toHaveBeenCalled();
     expect(falha.res.clearCookie).not.toHaveBeenCalled();
 
     const ruim = await run({ cookie: 'lumi_session=lixo' }, 'GET');

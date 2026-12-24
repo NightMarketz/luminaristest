@@ -4,12 +4,10 @@ import { render, screen, cleanup, act, fireEvent, waitFor } from '@testing-libra
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
-const TOKEN = 'header.payload.signature';
-
 vi.mock('next/router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), events: { on: vi.fn(), off: vi.fn() }, locale: 'pt', asPath: '/' }),
 }));
-vi.mock('cookies-next', () => ({ getCookie: () => TOKEN, deleteCookie: vi.fn() }));
+vi.mock('cookies-next', () => ({ deleteCookie: vi.fn() }));
 vi.mock('@/lib/notifications/notify', () => ({ notify: vi.fn() }));
 
 import { AuthProvider, useAuth } from '../AuthContext';
@@ -50,7 +48,7 @@ describe('o núcleo da sessão manda e aceita o cookie em outra origem', () => {
     expect(initOf('/auth/login')?.credentials).toBe('include');
   });
 
-  it('/auth/me e logout: credentials include, com o Authorization de hoje', async () => {
+  it('/auth/me e logout: credentials include, sem Authorization', async () => {
     const initOf = stubFetch();
     render(<AuthProvider><LogoutButton /></AuthProvider>);
     await screen.findByText('sair');
@@ -61,7 +59,7 @@ describe('o núcleo da sessão manda e aceita o cookie em outra origem', () => {
 
     for (const path of ['/auth/me', '/auth/logout']) {
       expect(initOf(path)?.credentials).toBe('include');
-      expect(new Headers(initOf(path)?.headers).get('authorization')).toBe(`Bearer ${TOKEN}`);
+      expect(new Headers(initOf(path)?.headers).get('authorization')).toBeNull();
     }
   });
 

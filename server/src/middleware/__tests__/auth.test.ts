@@ -125,10 +125,22 @@ describe('authMiddleware', () => {
       expect(ghost.ctx.body).toEqual(invalid.ctx.body);
     });
 
-    it('fails closed (401, no next) when reading the user state throws', async () => {
+    it('fails closed (503, no next, no identity) when reading the user state throws', async () => {
       mockAuthStateError = new Error('db down');
       const token = signToken({ id: 'user-1', username: 'alice', role: 'ADMIN' });
-      const { ctx, next } = await run(makeReq('/api/chat', 'GET', `Bearer ${token}`));
+      const req = makeReq('/api/chat', 'GET', `Bearer ${token}`);
+      const { ctx, next } = await run(req);
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(503);
+      expect(ctx.body).toMatchObject({ code: 'SESSION_CHECK_UNAVAILABLE' });
+      expect(JSON.stringify(ctx.body)).not.toContain('db down');
+      expect(req.headers!['x-user-id']).toBeUndefined();
+    });
+
+    it('an invalid token is still 401 while the database is down (it is never read)', async () => {
+      mockAuthStateError = new Error('db down');
+      const { ctx, next } = await run(makeReq('/api/chat', 'GET', 'Bearer lixo'));
 
       expect(next).not.toHaveBeenCalled();
       expect(ctx.statusCode).toBe(401);

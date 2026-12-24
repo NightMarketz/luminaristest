@@ -5,7 +5,6 @@ import { DocumentService } from '../document.service';
 import { notify } from '../../notifications/notify';
 
 /** chat.service + DocumentService.listForSelection — R2b: mesmas URLs/corpos dos fetch dos hooks; erros normalizados. */
-vi.mock('cookies-next', () => ({ getCookie: () => 'tok-1' }));
 vi.mock('../../notifications/notify', () => ({ notify: vi.fn() }));
 
 function res(status: number, body: unknown): Response {
@@ -25,11 +24,11 @@ describe('ChatService', () => {
     globalThis.fetch = vi.fn();
   });
 
-  it('listInstances: GET /chat-instances (com ?type= quando dado), Bearer do cookie; devolve o data', async () => {
+  it('listInstances: GET /chat-instances (com ?type= quando dado), sessão no cookie; devolve o data', async () => {
     reply(200, { success: true, data: [{ id: 'c1' }] });
     await expect(ChatService.listInstances()).resolves.toEqual([{ id: 'c1' }]);
     expect(lastCall().url).toMatch(/\/chat-instances$/);
-    expect((lastCall().init.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
+    expect((lastCall().init.headers as Record<string, string>).Authorization).toBeUndefined();
     await ChatService.listInstances('GENERIC');
     expect(lastCall().url).toMatch(/\/chat-instances\?type=GENERIC$/);
   });
