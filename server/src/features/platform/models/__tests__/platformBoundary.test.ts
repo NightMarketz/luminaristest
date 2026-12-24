@@ -86,6 +86,15 @@ describe('M1 aceita paises/<cc>/public/ como porta, com as cercas de porta (item
   });
 });
 
+describe('I6 — controller não alcança o resolvedor de escopo sem validação (PR-F2-2, item 7)', () => {
+  const i6 = forbidden.find((r) => r.name === 'I6-controller-not-internal-scope')!;
+
+  it.each(['accounting/models', 'accounting/public', 'platform/models', 'platform/public'])('reprova por %s', (pasta) => {
+    expect(casa(i6.from, 'src/controllers/payableController.ts')).toBe(true);
+    expect(casa(i6.to, `src/features/${pasta}/resolveAccountingScopeInternal.ts`)).toBe(true);
+  });
+});
+
 describe('L6 libera por nome as portas puras (dono, 23/12/2026: "Libera por critério")', () => {
   const regra = (name: string): Regra => forbidden.find((r) => r.name === name)!;
   const RAIZ = resolve(__dirname, '../../../../..');

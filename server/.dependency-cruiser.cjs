@@ -17,7 +17,10 @@ const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
 // ADR-ARCH-BOUNDARIES §1.5 (dono, 23/12/2026: "Sim, libera" e "Libera por critério"): portas que model e dto podem importar
 // por valor (L6). Critério: a porta só reexporta `models/` da própria feature, que a L6 já mantém longe de serviço e banco.
 // Porta nova entra pelo nome, no PR que a cria, nunca por curinga; `platformBoundary.test.ts` confere todas as da lista.
-const PORTA_PURA = '^src/features/platform/public/(dates|money)\\.ts$';
+// As duas do escopo entram no PR-F2-2 pelo mesmo critério: as pontes `accounting/models/{AccountingScope,
+// resolveAccountingScopeInternal}.ts` as reexportam por valor. Sem as pontes, nenhum model ou dto as usa, e elas saem daqui.
+const PORTA_PURA =
+  '^src/features/platform/public/(accountingScope|dates|money|resolveAccountingScopeInternal)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
@@ -168,7 +171,8 @@ module.exports = {
       from: { path: '^src/controllers/', pathNot: `(${TEST}|^src/controllers/crmController\.ts$)` },
       // Renome da accounting (27/11/2026): a função foi de `scope/` para `models/` e sai para outras features pela porta
       // `public/resolveAccountingScopeInternal.ts`. A regra cita os dois caminhos: controller não a alcança nem pela porta.
-      to: { path: '^src/features/accounting/(models|public)/resolveAccountingScopeInternal\.ts$' },
+      // PAIS-NA-BORDA F2 (item 7): a função mora em `platform/`; os caminhos da contabilidade são ponte. Os quatro reprovam.
+      to: { path: '^src/features/(accounting|platform)/(models|public)/resolveAccountingScopeInternal\\.ts$' },
     },
     // ---- PES-4, Departamento Pessoal (BE-INCR-DP-F0-F1 item 6) ----
     {
