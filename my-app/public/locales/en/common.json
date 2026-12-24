@@ -809,5 +809,23 @@
   "fileName": "File Name",
   "fileSize": "File Size",
   "uploading": "Uploading...",
-  "submitDocument": "Submit Document"
+  "submitDocument": "Submit Document",
+  "secondFactor": {
+    "stepTitle": "Confirm it is you",
+    "stepSubtitle": "Your account is protected by a second factor.",
+    "codeLabel": "6-digit code",
+    "codeHint": "Open your authenticator app and type the Luminaris code.",
+    "phraseLabel": "Recovery phrase",
+    "phraseHint": "Type the 12 words separated by spaces. The phrase works once and turns the second factor off.",
+    "usePhrase": "Use the recovery phrase",
+    "useCode": "Use the app code",
+    "back": "Back",
+    "verify": "Verify",
+    "challengeExpired": "Your sign-in expired: enter your password again.",
+    "invalidCode": "Invalid code or phrase.",
+    "locked": "Too many attempts. Try again in {{time}}.",
+    "tooMany": "Too many attempts. Wait a moment and try again.",
+    "unavailable": "Feature unavailable, contact support.",
+    "recoveryNotice": "You signed in with the recovery phrase and the second factor was turned off. Set up your new device."
+  }
 }
