@@ -64,7 +64,8 @@
     "other_file": "Send another file",
     "errors_csv": "Download errors (CSV)",
     "errors_xlsx": "Download errors (XLSX)",
-    "import": "Import {{count}} rows"
+    "import": "Import {{count}} rows",
+    "import_one": "Import {{count}} row"
   },
   "rows": {
     "line": "Row {{number}}",
