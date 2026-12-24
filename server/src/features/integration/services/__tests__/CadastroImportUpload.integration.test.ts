@@ -135,6 +135,12 @@ describe('como o navegador manda o arquivo', () => {
     expect(JSON.stringify(res.body)).toContain('Envie um arquivo CSV ou XLSX.');
     expect(await jobs()).toHaveLength(0);
   });
+
+  it('nome do arquivo com acento volta com acento', async () => {
+    const { auth } = await setupOwner();
+    const res = await upload(auth, CUSTOMERS, THREE, { filename: 'preços março.csv' });
+    expect(res.body.data.job.originalName).toBe('preços março.csv');
+  });
 });
 
 describe('o mesmo arquivo de novo (IP-13)', () => {
