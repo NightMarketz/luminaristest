@@ -8,6 +8,8 @@ export interface StockIndexEntry {
     stock: number;
     reserved: number;
     salePrice: number;
+    /** Validade vencida na unidade: o servidor recusa a venda (CP-11). */
+    expired?: boolean;
 }
 
 export interface SalesCreateModalProps {
