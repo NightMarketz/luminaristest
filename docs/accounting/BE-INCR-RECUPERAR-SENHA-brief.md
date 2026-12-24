@@ -179,8 +179,10 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
     a caixa no teto responde **429** "User-rate limit exceeded (Mail sending)".
 12. **Classificação da resposta:** 2xx → `SENT`; `invalid_grant` ou 401 → `platform_mail_credential`; 429 →
     `platform_quota_provider`; 403 `dailyLimitExceeded` é cota do **projeto** no Google, não da caixa → mesmo código, com
-    o motivo próprio no alerta; falha antes de o pedido sair → recusa clara; prazo esgotado ou
-    conexão caída depois de enviar → sem resposta; outro 4xx → `provider_rejected`.
+    o motivo próprio no alerta; 403 `rateLimitExceeded` ou `userRateLimitExceeded` (limite de ritmo) → mesmo código, sem
+    motivo; 403 `domainPolicy` (o administrador do domínio bloqueou o app) → `platform_mail_credential`; falha antes de o
+    pedido sair → recusa clara; prazo esgotado, conexão caída depois de enviar, 5xx ou redirecionamento → sem resposta;
+    outro 4xx → `provider_rejected`. Motivos relidos na página "Resolve errors" em 24/12.
 13. **Ambiente:** `PLATFORM_MAIL_CLIENT_ID`, `PLATFORM_MAIL_CLIENT_SECRET`, `PLATFORM_MAIL_REFRESH_TOKEN`,
     `PLATFORM_MAIL_FROM`, `PLATFORM_MAIL_DAILY_CAP` (padrão 40) em `config/env.ts`, `.env.example` e no serviço
     `server` do compose. Faltou uma das quatro primeiras: o servidor sobe e usa o `NullMailTransport`.

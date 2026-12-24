@@ -72,9 +72,16 @@ export class GmailApiTransport implements MailTransport {
     if (response.status === 401) this.access = null;
     if (response.status === 403) {
       const body = (await response.json().catch(() => ({}))) as GoogleErrorBody;
-      if (body.error?.errors?.some((e) => e.reason === 'dailyLimitExceeded')) {
+      const reasons = body.error?.errors?.map((e) => e.reason) ?? [];
+      if (reasons.includes('dailyLimitExceeded')) {
         return { ok: false, kind: 'REFUSED', failureType: 'platform_quota_provider', reason: 'project_daily_limit' };
       }
+      // Limite de ritmo, do projeto ou da caixa: mesma espera do 429.
+      if (reasons.includes('rateLimitExceeded') || reasons.includes('userRateLimitExceeded')) {
+        return refused('platform_quota_provider');
+      }
+      // O administrador do domínio bloqueou o app: tentar de novo não resolve, a equipe precisa saber.
+      if (reasons.includes('domainPolicy')) return refused('platform_mail_credential');
     }
     return refusedByStatus(response.status);
   }
