@@ -9,6 +9,10 @@ const dueColumns = ({ dueDate, dueRule, dueSource, dueRuleParameterId }: Expecte
 
 /** Repositório Prisma de `tax_obligation_occurrences` (ver o contrato). */
 export class TaxObligationOccurrenceRepository implements ITaxObligationOccurrenceRepository {
+  public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return prisma.$transaction(fn);
+  }
+
   public async findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence | null> {
     return (tx ?? prisma).taxObligationOccurrence.findFirst({ where: { id, userId: ownerUserId, deletedAt: null } });
   }
@@ -65,8 +69,8 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
     await this.compareAndSet(asRead(ownerUserId, row), { deletedAt: new Date() });
   }
 
-  public async refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData): Promise<void> {
-    await this.compareAndSet(asRead(ownerUserId, row), toColumns(data));
+  public async refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData, tx?: Prisma.TransactionClient): Promise<void> {
+    await this.compareAndSet(asRead(ownerUserId, row), toColumns(data), tx);
   }
 
   public async transition(
@@ -98,9 +102,10 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
 const asRead = (userId: string, { id, state, version }: OccurrenceRead): Prisma.TaxObligationOccurrenceWhereInput => ({ id, userId, state, version, deletedAt: null });
 
 /** Prévia ausente é coluna nula, não o JSON `null`. */
-function toColumns({ preview, prerequisites, ...rest }: OccurrenceTransitionData): Prisma.TaxObligationOccurrenceUncheckedUpdateManyInput {
+function toColumns({ preview, prerequisites, informedInput, ...rest }: OccurrenceTransitionData): Prisma.TaxObligationOccurrenceUncheckedUpdateManyInput {
   return {
     ...rest,
+    ...(informedInput ? { informedInput: informedInput as Prisma.InputJsonValue } : {}),
     ...(prerequisites ? { prerequisites: prerequisites as unknown as Prisma.InputJsonValue } : {}),
     ...(preview !== undefined ? { preview: preview === null ? Prisma.DbNull : (preview as unknown as Prisma.InputJsonValue) } : {}),
   };

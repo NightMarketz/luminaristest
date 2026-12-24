@@ -62,7 +62,7 @@ describe('MASKABLE_FREE_TEXT_KEYS — contrato contra PAYLOAD_ALLOWLIST', () => 
   // + 1 de BE-INCR-ACCOUNTING-POLICY-VERSION (`policy_version.rejected.reason`, motivo da rejeição do contador — item 14).
   // + 2 de BE-INCR-KIT-SETOR PR-4 (`kit.upgrade_pending_accepted|rejected.reason`, o código fechado do conflito — declarado pela chave).
   // + 1 de RETENCOES-FONTE item 25 (`dfe.iss_rate_override.reason`, motivo de quem libera a alíquota divergente).
-  it('cobre os 21 eventTypes de campo livre (13 do BRIEF + delivery.failed + bank_settlement.rejected + review.rejected + accountant_assignment.ended + policy_version.rejected + 2 do kit + dfe.iss_rate_override)', () => {
+  it('cobre os 22 eventTypes de campo livre (13 do BRIEF + delivery.failed + bank_settlement.rejected + review.rejected + accountant_assignment.ended + policy_version.rejected + 2 do kit + fiscal.tax_obligation.marked + dfe.iss_rate_override)', () => {
     expect(Object.keys(MASKABLE_FREE_TEXT_KEYS).sort()).toEqual(
       [
         'entry.draft_updated',
@@ -86,6 +86,7 @@ describe('MASKABLE_FREE_TEXT_KEYS — contrato contra PAYLOAD_ALLOWLIST', () => 
         'policy_version.rejected',
         'kit.upgrade_pending_accepted',
         'kit.upgrade_pending_rejected',
+        'fiscal.tax_obligation.marked',
       ].sort(),
     );
   });

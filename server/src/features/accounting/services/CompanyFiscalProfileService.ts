@@ -1,7 +1,8 @@
 import { Prisma } from 'generated/prisma';
 import type { CompanyFiscalProfile } from 'generated/prisma';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError, UnitDeletedError, UnitNotFoundError, ValidationError } from '../../../lib/errors';
 import type { AccountingScope } from '../models/AccountingScope';
+import type { UnitRowPort } from '../ports/OriginPorts';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanyFiscalProfileRepository, CompanyFiscalProfileData } from '../repositories/ICompanyFiscalProfileRepository';
 import type { ICompanySignerRepository } from '../repositories/ICompanySignerRepository';
@@ -86,6 +87,9 @@ export interface CompanyFiscalProfileView {
   declaraCessaoMaoDeObraMedica: boolean | null;
   ibsCbsOpcaoS1: IbsCbsOpcao | null; // X14 PR-2 item 14
   ibsCbsOpcaoS2: IbsCbsOpcao | null;
+  complianceAutoConfirmFamilies: string[]; // CICLO-FISCAL item 16
+  complianceCutoffBusinessDay: number;
+  assessmentUnitId: string | null;
   updatedAt: string;
 }
 
@@ -123,6 +127,12 @@ export interface CompanyObligationsView {
 const DECLARANTE_ECD: (keyof CompanyDeclarante)[] = ['nome', 'cnpj', 'uf', 'codMun'];
 const DECLARANTE_ECF: (keyof CompanyDeclarante)[] = ['cnpj', 'nome', 'codNat', 'cnaeFiscal', 'endereco', 'bairro', 'uf', 'codMun', 'cep', 'email'];
 
+export interface CicloDeObrigacoes {
+  /** As famílias que algum tratador do ciclo declara. */
+  families(): readonly string[];
+  units: UnitRowPort;
+}
+
 /**
  * BE-INCR-FISCAL-OBLIGATION-PROFILE (nó X13, BRIEF itens 6, 7, 9, 10; F-XP-2/3 → a) — perfil fiscal da EMPRESA por
  * ano. Chave (dono, ano) — instância = CNPJ raiz (R8). Policy = a do perfil fiscal (item 6).
@@ -152,6 +162,8 @@ export class CompanyFiscalProfileService {
     private readonly accountRepo: Pick<IAccountRepository, 'findById'>,
     /** PRESUMIDO-TETO-78MI item 9a (F-PT-1 c) e item 10 (F-PT-5 a): o teto do Presumido nos avisos das obrigações. */
     private readonly presumidoTeto: Pick<PresumidoTetoService, 'avaliar'>,
+    /** CICLO-FISCAL PR-2 (item 16): o que a política do ciclo aceita. Sem ele, nenhuma família nem unidade passa. */
+    private readonly ciclo: CicloDeObrigacoes = { families: () => [], units: { findUnitRowState: async () => null } },
   ) {}
 
   /**
@@ -216,7 +228,13 @@ export class CompanyFiscalProfileService {
       if (atual) assertFormaNaoTravada(atual, data, ano);
       await this.assertTrocaDeFormaSemLalur(scope, ano, atual, data, tx);
       await this.assertRefs(scope, data, tx);
-      const row = await this.repo.upsert(scope, ano, data, tx);
+      // Sem perfil vivo, a linha apagada é reaproveitada: a política antiga não volta junto.
+      const politicaPadrao = {
+        complianceAutoConfirmFamilies: data.complianceAutoConfirmFamilies ?? [],
+        complianceCutoffBusinessDay: data.complianceCutoffBusinessDay ?? 5,
+        assessmentUnitId: data.assessmentUnitId ?? null,
+      };
+      const row = await this.repo.upsert(scope, ano, atual ? data : { ...data, ...politicaPadrao }, tx);
       await this.auditUpdated(tx, scope, row);
       const esperado = regimeUnidadeEsperado(data.regime as RegimeEmpresa);
       const unidadesDivergentes =
@@ -449,6 +467,17 @@ export class CompanyFiscalProfileService {
     if (data.representanteLegalSignerId && !(await this.signerRepo.findById(scope, data.representanteLegalSignerId, tx))) {
       throw new NotFoundError(`Signatário '${data.representanteLegalSignerId}' não encontrado.`);
     }
+    // CICLO-FISCAL item 16: família sem tratador ⇒ 400; a unidade escolhida tem de ser da própria PJ.
+    const familias = this.ciclo.families();
+    const estranhas = ((data.complianceAutoConfirmFamilies ?? []) as string[]).filter((f) => !familias.includes(f));
+    if (estranhas.length > 0) {
+      throw new ValidationError(`Família fora da confirmação automática: ${estranhas.join(', ')}.`, { complianceAutoConfirmFamilies: estranhas });
+    }
+    if (data.assessmentUnitId) {
+      const unidade = await this.ciclo.units.findUnitRowState(scope.ownerUserId, data.assessmentUnitId);
+      if (unidade === null) throw new UnitNotFoundError();
+      if (unidade === 'deleted') throw new UnitDeletedError();
+    }
     // IRRF-DISTRIBUICAO item 8 (F-IRD-15): toda conta do mapa é do escopo (senão 404) e de natureza Equity (senão 400).
     if (data.jcpBaseContas !== Prisma.DbNull) {
       const mapa = data.jcpBaseContas as JcpBaseContas;
@@ -507,6 +536,10 @@ export class CompanyFiscalProfileService {
         alvaraSourceDocumentId: row.alvaraSourceDocumentId ?? '',
         declaraLocacaoImovelProprio: b(row.declaraLocacaoImovelProprio), // item 30
         declaraCessaoMaoDeObraMedica: b(row.declaraCessaoMaoDeObraMedica),
+        // CICLO-FISCAL item 16: códigos de família, número e id
+        complianceAutoConfirmFamilies: ((row.complianceAutoConfirmFamilies as string[] | null) ?? []).join(','),
+        complianceCutoffBusinessDay: String(row.complianceCutoffBusinessDay),
+        assessmentUnitId: row.assessmentUnitId ?? '',
         ...(copiadoDe === undefined ? {} : { copiadoDe: String(copiadoDe) }),
       },
     });
@@ -617,6 +650,9 @@ function toData(input: UpsertCompanyFiscalProfileInput): CompanyFiscalProfileDat
     alvaraSourceDocumentId: input.alvaraSourceDocumentId,
     declaraLocacaoImovelProprio: input.declaraLocacaoImovelProprio,
     declaraCessaoMaoDeObraMedica: input.declaraCessaoMaoDeObraMedica,
+    complianceAutoConfirmFamilies: input.complianceAutoConfirmFamilies && [...new Set(input.complianceAutoConfirmFamilies)],
+    complianceCutoffBusinessDay: input.complianceCutoffBusinessDay,
+    assessmentUnitId: input.assessmentUnitId,
   };
 }
 
@@ -663,6 +699,9 @@ function rowToData(row: CompanyFiscalProfile): CompanyFiscalProfileData {
     alvaraSourceDocumentId: row.alvaraSourceDocumentId,
     declaraLocacaoImovelProprio: row.declaraLocacaoImovelProprio,
     declaraCessaoMaoDeObraMedica: row.declaraCessaoMaoDeObraMedica,
+    complianceAutoConfirmFamilies: (row.complianceAutoConfirmFamilies as Prisma.InputJsonValue | null) ?? [],
+    complianceCutoffBusinessDay: row.complianceCutoffBusinessDay,
+    assessmentUnitId: row.assessmentUnitId,
   };
 }
 
@@ -711,6 +750,9 @@ function toView(row: CompanyFiscalProfile): CompanyFiscalProfileView {
     alvaraSourceDocumentId: row.alvaraSourceDocumentId,
     declaraLocacaoImovelProprio: row.declaraLocacaoImovelProprio,
     declaraCessaoMaoDeObraMedica: row.declaraCessaoMaoDeObraMedica,
+    complianceAutoConfirmFamilies: (row.complianceAutoConfirmFamilies as string[] | null) ?? [],
+    complianceCutoffBusinessDay: row.complianceCutoffBusinessDay,
+    assessmentUnitId: row.assessmentUnitId,
     updatedAt: row.updatedAt.toISOString(),
   };
 }

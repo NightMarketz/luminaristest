@@ -167,6 +167,11 @@ export const UpsertCompanyFiscalProfileSchema = z
     // EFICIENCIA-FISCAL PR-5 (item 30; lacuna 4 do dono, 28/10): naturezas declaradas — null = não declarado.
     declaraLocacaoImovelProprio: z.boolean().nullable().default(null),
     declaraCessaoMaoDeObraMedica: z.boolean().nullable().default(null),
+    // CICLO-FISCAL PR-2 (item 16): política do ciclo de obrigações. Sem valor padrão aqui: campo ausente no PUT mantém o
+    // gravado. Quais famílias existem é do país — o serviço reprova a que nenhum tratador declara.
+    complianceAutoConfirmFamilies: z.array(z.string().min(1).max(32)).max(20).optional(),
+    complianceCutoffBusinessDay: z.number().int().min(1).max(23).optional(),
+    assessmentUnitId: z.string().min(1).nullable().optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
