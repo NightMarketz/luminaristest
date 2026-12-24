@@ -3,22 +3,38 @@ import { useTranslation } from 'next-i18next';
 import { Button } from '../../../../components/ui/Button';
 import type { CadastroImportKind, CadastroImportMode } from '../../../../lib/services/cadastroImport.types';
 import { BusyButton, CARD, Problem } from './shared';
+import { isStopped, StoppedNotice } from './stock';
+import { formatBRL } from '../../shared/utils/formatters';
+import { todayLocal } from '../../category-views/inventory/lib/valuedStock';
 import { duplicateOf, type CadastroImportState } from './useCadastroImport';
 
 interface UploadStepProps {
   kind: CadastroImportKind;
   state: CadastroImportState;
   onUndo: (jobId: string) => void;
+  onGoToAdjustments?: () => void;
 }
 
-export function UploadStep({ kind, state, onUndo }: UploadStepProps) {
+export function UploadStep({ kind, state, onUndo, onGoToAdjustments }: UploadStepProps) {
   const { t, i18n } = useTranslation('cadastro_import');
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<CadastroImportMode>('CREATE_AND_UPDATE');
+  const isStock = kind === 'IMPORT_STOCK';
+  // Mesmo padrão e regra do estoque inicial à mão: hoje no calendário de quem usa, obrigatória.
+  const [date, setDate] = useState(() => todayLocal());
+  const [dateMissing, setDateMissing] = useState(false);
   const { error, history, work, unitId, units } = state;
   const duplicate = duplicateOf(error);
   const busy = work !== null;
   const day = (iso: string) => new Date(iso).toLocaleDateString(i18n?.language ?? 'pt');
+  const send = (force: boolean) => {
+    if (!file) return;
+    if (isStock && !date) {
+      setDateMissing(true);
+      return;
+    }
+    void state.upload(file, mode, force, isStock ? date : undefined);
+  };
 
   return (
     <div className="space-y-4">
@@ -61,16 +77,33 @@ export function UploadStep({ kind, state, onUndo }: UploadStepProps) {
             className="mt-1 block w-full max-w-full text-sm"
           />
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={mode === 'CREATE_ONLY'}
-            onChange={(e) => setMode(e.target.checked ? 'CREATE_ONLY' : 'CREATE_AND_UPDATE')}
-          />
-          {t('upload.create_only')}
-        </label>
+        {isStock ? (
+          <label className="block text-sm font-semibold">
+            {t('upload.date_label')}
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => {
+                setDate(e.target.value);
+                setDateMissing(false);
+                if (error) state.reset();
+              }}
+              className="mt-1 block w-full sm:w-48 rounded-xl border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 p-2"
+            />
+          </label>
+        ) : (
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={mode === 'CREATE_ONLY'}
+              onChange={(e) => setMode(e.target.checked ? 'CREATE_ONLY' : 'CREATE_AND_UPDATE')}
+            />
+            {t('upload.create_only')}
+          </label>
+        )}
+        {dateMissing && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{t('upload.date_required')}</p>}
         {file && (
-          <BusyButton busy={busy} onClick={() => void state.upload(file, mode, false)}>
+          <BusyButton busy={busy} onClick={() => send(false)}>
             {work === 'upload' ? t('upload.sending') : t('upload.send')}
           </BusyButton>
         )}
@@ -85,12 +118,12 @@ export function UploadStep({ kind, state, onUndo }: UploadStepProps) {
                 {t('duplicate.resume', { count: duplicate.remaining })}
               </BusyButton>
             )}
-            <Button variant="secondary" onClick={() => void state.upload(file, mode, true)}>{t('duplicate.force')}</Button>
+            <Button variant="secondary" onClick={() => send(true)}>{t('duplicate.force')}</Button>
             <Button variant="secondary" onClick={state.reset}>{t('actions.back')}</Button>
           </div>
         </div>
       ) : error && (
-        <Problem error={error} onRetry={file ? () => void state.upload(file, mode, false) : undefined} />
+        <Problem error={error} onRetry={file ? () => send(false) : undefined} />
       )}
 
       <section aria-label={t('history.title')} className="space-y-2">
@@ -103,14 +136,18 @@ export function UploadStep({ kind, state, onUndo }: UploadStepProps) {
           {history.items.map((job) => {
             const resumable = (job.status === 'VALIDATED' || job.status === 'COMMITTING')
               && job.remaining > 0 && !job.personalDataPurged;
-            const undoable = job.committedRows > 0 && job.status !== 'UNDONE';
+            const stopped = isStopped(job);
+            const undoable = !stopped && job.committedRows > 0 && job.status !== 'UNDONE';
             return (
               <li key={job.id} className={CARD}>
                 <p className="text-sm font-semibold break-all">{job.originalName}</p>
                 <p className="text-sm text-neutral-500">
-                  {day(job.createdAt)} · {t(`history.status.${job.status}`)} ·{' '}
-                  {t('history.counts', { committed: job.committedRows, total: job.totalRows })}
+                  {day(job.createdAt)} · {t(`history.status.${stopped ? 'STOPPED' : job.status}`)}
+                  {/* parado: o job conta como gravada uma linha que o ajuste ainda não terminou */}
+                  {!stopped && ` · ${t('history.counts', { committed: job.committedRows, total: job.totalRows })}`}
+                  {!stopped && job.stock?.totalCents != null && ` · ${formatBRL(job.stock.totalCents / 100)}`}
                 </p>
+                {stopped && <StoppedNotice job={job} onGoToAdjustments={onGoToAdjustments} />}
                 {(resumable || undoable) && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     {resumable && (

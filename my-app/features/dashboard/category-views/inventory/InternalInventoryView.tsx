@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { MdInventory2, MdHistory, MdPlaylistAddCheck } from 'react-icons/md';
 import type { IDynamicTable, IDynamicTableData } from '../../components/shared/dynamic-tables.client';
 import { InventoryFilterBar } from './components/InventoryFilterBar';
@@ -16,6 +16,8 @@ import { ValuedStockPanel } from './components/ValuedStockPanel';
 import { StockEntryModal, type StockEntryKind } from './components/StockEntryModal';
 import { AdjustmentsTab } from './components/AdjustmentsTab';
 import { useValuedStock } from './hooks/useValuedStock';
+import { ImportButton } from '../../components/import/ImportButton';
+import { ImportAssistant } from '../../components/import/ImportAssistant';
 
 // Tab Components
 import { StockTab } from './components/StockTab';
@@ -119,6 +121,26 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         () => { void valuedStock.reload(); void refetchInventory(); },
         [valuedStock.reload, refetchInventory]
     );
+    // Quem leva aos ajustes (o assistente e o botão que o abriu) sai da tela: o foco vai para o conteúdo da aba.
+    const tabContentRef = useRef<HTMLDivElement>(null);
+    const focusTabContent = useRef(false);
+    useEffect(() => {
+        if (!focusTabContent.current || activeTab !== 'adjustments') return;
+        focusTabContent.current = false;
+        tabContentRef.current?.focus();
+    }, [activeTab]);
+    const goToAdjustments = useCallback((unitId: string) => {
+        focusTabContent.current = true;
+        setUnitFilter(unitId);
+        setActiveTab('adjustments');
+    }, [setUnitFilter]);
+    // Atalho do modal de movimentação para a planilha: o modal fecha, e o assistente não pode sair junto.
+    const [importUnitId, setImportUnitId] = useState<string | null>(null);
+    const importOpeningFor = useCallback((unitId: string) => {
+        setMovementModal({ open: false, row: null });
+        setUnitFilter(unitId);
+        setImportUnitId(unitId);
+    }, [setMovementModal, setUnitFilter]);
     const unvaluedList = useMemo(() => Array.from(valuedStock.unvalued.values()), [valuedStock.unvalued]);
 
     // --- Filter Persistence ---
@@ -202,7 +224,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     />
                 )}
 
-                <div className="flex-1 min-h-0 relative">
+                <div ref={tabContentRef} tabIndex={-1} className="flex-1 min-h-0 relative">
                     {activeTab === 'stock' ? (
                         <div className="flex h-full min-h-0 flex-col">
                         <div className="shrink-0 px-3 pt-3">
@@ -218,6 +240,9 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                                 canWrite={valuedStock.canWrite}
                                 onOpeningStock={() => openEntry('OPENING')}
                                 onInformCost={() => openEntry('VALUATION')}
+                                openingImport={valuedUnitId && (
+                                    <ImportButton kind="IMPORT_STOCK" unitId={valuedUnitId} onDataChanged={handleStockChanged} onGoToAdjustments={goToAdjustments} />
+                                )}
                             />
                         </div>
                         <div className="flex-1 min-h-0">
@@ -307,6 +332,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     onSuccess={handleMovementSuccess}
                     saleProduct={saleProducts.some((p) => p.id === String(movementModal.row?.data.productId))}
                     onOpenOpeningStock={valuedStock.canWrite || !valuedUnitId ? () => openOpeningFor(String(movementModal.row?.data.unitId)) : undefined}
+                    onImportOpeningStock={valuedStock.canWrite || !valuedUnitId ? () => importOpeningFor(String(movementModal.row?.data.unitId)) : undefined}
                 />
             )}
 
@@ -321,6 +347,16 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     onClose={() => setEntry(null)}
                     onSaved={handleStockChanged}
                     onSwitchToValuation={(only) => setEntry({ kind: 'VALUATION', unitId: entry.unitId, only })}
+                />
+            )}
+
+            {importUnitId && (
+                <ImportAssistant
+                    kind="IMPORT_STOCK"
+                    unitId={importUnitId}
+                    onClose={() => setImportUnitId(null)}
+                    onDataChanged={handleStockChanged}
+                    onGoToAdjustments={goToAdjustments}
                 />
             )}
 

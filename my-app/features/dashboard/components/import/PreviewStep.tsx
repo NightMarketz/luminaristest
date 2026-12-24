@@ -3,6 +3,7 @@ import { useTranslation } from 'next-i18next';
 import { Button } from '../../../../components/ui/Button';
 import { RowList } from './RowList';
 import { BusyButton, CARD, Problem } from './shared';
+import { StockTotals } from './stock';
 import type { CadastroImportState } from './useCadastroImport';
 
 type Filter = 'all' | 'errors' | 'warnings';
@@ -26,14 +27,16 @@ export function PreviewStep({ state }: { state: CadastroImportState }) {
 
   return (
     <div className="space-y-4">
-      <dl aria-live="polite" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        {totals.map(([key, value]) => (
-          <div key={key} className={CARD}>
-            <dt className="text-xs font-semibold text-neutral-500">{t(`preview.${key}`)}</dt>
-            <dd className="text-2xl font-black">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {job.stock ? <StockTotals job={job} /> : (
+        <dl aria-live="polite" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {totals.map(([key, value]) => (
+            <div key={key} className={CARD}>
+              <dt className="text-xs font-semibold text-neutral-500">{t(`preview.${key}`)}</dt>
+              <dd className="text-2xl font-black">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {fileWarnings.map((w, i) => (
         <p key={i} className="text-sm text-amber-700 dark:text-amber-300 break-words">{w.message}</p>
@@ -58,11 +61,15 @@ export function PreviewStep({ state }: { state: CadastroImportState }) {
       </div>
       {shown.length === 0
         ? <p className="text-sm text-neutral-500">{t('rows.empty')}</p>
-        : <RowList key={filter} rows={shown} />}
+        : <RowList key={filter} rows={shown} showAction={!job.stock} />}
 
       {error && <Problem error={error} />}
       {job.personalDataPurged && <p role="alert" className="text-sm font-semibold">{t('errors.preview_expired')}</p>}
       {!canImport && !job.personalDataPurged && <p className="text-sm font-semibold">{t('preview.nothing')}</p>}
+
+      {job.stock && canImport && job.invalidRows > 0 && (
+        <p className="text-sm font-bold text-amber-700 dark:text-amber-300">{t('preview.left_out', { count: job.invalidRows })}</p>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" onClick={state.reset}>{t('preview.other_file')}</Button>
@@ -74,7 +81,7 @@ export function PreviewStep({ state }: { state: CadastroImportState }) {
         )}
         {canImport && (
           <BusyButton busy={work !== null} onClick={() => void state.commit(job)}>
-            {t('preview.import', { count: job.remaining })}
+            {t(job.stock ? 'preview.stock_confirm' : 'preview.import', { count: job.remaining })}
           </BusyButton>
         )}
       </div>
