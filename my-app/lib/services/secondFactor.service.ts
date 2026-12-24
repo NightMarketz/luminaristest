@@ -12,6 +12,7 @@ import type {
   SecondFactorSetupInput,
   SecondFactorSetupResponseInput,
   SecondFactorStatusInput,
+  TrustedDeviceListResponseInput,
 } from '@/types/contracts/users/SecondFactorDto.gen';
 import type { TenantMeResponseInput } from '@/types/contracts/tenantAccess/TenantAccessDto.gen';
 
@@ -42,4 +43,7 @@ export const SecondFactorService = {
   /** Só ADMIN, sobre funcionário ativo (item 25). */
   resetByAdmin: (userId: string, body: SecondFactorResetInput) => send(`/users/${userId}/second-factor/reset`, body),
   changePhone: (body: RecoveryPhoneInput) => send('/auth/recovery-phone', body),
+  devices: () => read<TrustedDeviceListResponseInput>(`${BASE}/devices`),
+  revokeDevice: (id: string) => send(`${BASE}/devices/${encodeURIComponent(id)}/revoke`, {}),
+  revokeAllDevices: () => send(`${BASE}/devices/revoke-all`, {}),
 };
