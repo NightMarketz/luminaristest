@@ -13,6 +13,7 @@ import { accountMark, digest } from '../../../lib/authDigest';
 import logger from '../../../lib/logger';
 import { allowedOrigin } from '../../../config/env';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';
 import type { AuthThrottleService } from './AuthThrottleService';
@@ -106,14 +107,7 @@ export async function createResetLink(
 
 /** Cadeia da segurança da conta: a do dono dos dados (o funcionário entra na cadeia do tenant). */
 export function accountSecurityScope(ownerUserId: string, actorUserId: string): AccountingScope {
-  return {
-    ownerUserId,
-    actorUserId,
-    unitId: 'conta-seguranca',
-    ledgerCode: 'DEFAULT',
-    baseCurrencyCode: 'BRL',
-    timeZone: 'America/Sao_Paulo',
-  };
+  return { ...resolveAccountingScopeInternal({ userId: ownerUserId }, 'conta-seguranca'), actorUserId };
 }
 
 export const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
@@ -123,14 +117,14 @@ export const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.loca
 export const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse(account.email).success;
 
 /** Data e hora como vão escritas num e-mail da conta. */
-export function mailDateTime(date: Date, locale: 'pt' | 'en'): string {
+export function mailDateTime(date: Date, locale: 'pt' | 'en', timeZone: string): string {
   return new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
+    timeZone,
     timeZoneName: 'short',
   }).format(date);
 }
@@ -216,7 +210,7 @@ export class PasswordResetService {
       to: [account.email],
       templateKey: 'password-changed-notice',
       locale,
-      vars: { changedAt: mailDateTime(changedAt, locale) },
+      vars: { changedAt: mailDateTime(changedAt, locale, accountSecurityScope(ownerOf(account), account.id).timeZone) },
       attachmentJobIds: [],
     };
   }

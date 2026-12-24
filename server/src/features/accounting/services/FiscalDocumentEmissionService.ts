@@ -1618,7 +1618,7 @@ export class FiscalDocumentEmissionService {
     scope: AccountingScope,
     doc: FiscalDocumentWithAttempts,
     pendencias: string[] = [],
-    prazos: Parameters<typeof janelaEventos>[1] = null,
+    prazos: Parameters<typeof janelaEventos>[2] = null,
     feriados: Parameters<typeof prazoTransmissao>[1] = [],
   ): FiscalDocumentView {
     return {
@@ -1657,7 +1657,7 @@ export class FiscalDocumentEmissionService {
       podeBaixarXml: this.policy.canRead(scope),
       pdfAttachmentId: doc.pdfAttachmentId ?? null,
       releitura: readReleitura(doc.attempts.find((a) => a.attemptNo === doc.currentAttemptNo)?.resultJson),
-      janela: janelaEventos({ kind: doc.kind as DfeKind, nfseDhProc: doc.nfseDhProc ?? null }, prazos),
+      janela: janelaEventos(scope, { kind: doc.kind as DfeKind, nfseDhProc: doc.nfseDhProc ?? null }, prazos),
       substitutesDocumentId: doc.substitutesDocumentId ?? null,
       substitutedByDocumentId: doc.substitutedByDocumentId ?? null,
       substMotivo: doc.substMotivo ?? null,

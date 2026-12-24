@@ -9,6 +9,7 @@ import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
 import type { SecondFactorChallenge } from '../../../lib/jwt';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { ACCOUNT_SECURITY_UNIT_ID } from '../models/RecoveryContact.model';
 import {
   ATTEMPT_WINDOW_MS,
@@ -727,12 +728,8 @@ export class SecondFactorService {
     actorType: 'USER' | 'SYSTEM' = 'USER',
   ): Promise<void> {
     const scope: AccountingScope = {
-      ownerUserId: actor.tenantUserId,
+      ...resolveAccountingScopeInternal({ userId: actor.tenantUserId }, ACCOUNT_SECURITY_UNIT_ID),
       actorUserId: actor.userId,
-      unitId: ACCOUNT_SECURITY_UNIT_ID,
-      ledgerCode: 'DEFAULT',
-      baseCurrencyCode: 'BRL',
-      timeZone: 'America/Sao_Paulo',
     };
     return this.audit.append(tx, scope, {
       actorUserId: actorType === 'SYSTEM' ? null : actor.userId,

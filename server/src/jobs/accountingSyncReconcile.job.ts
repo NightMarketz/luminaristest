@@ -1657,6 +1657,7 @@ async function applyPackageExpiryEffects(
         releasedCents: movement.amountCents,
         occurredAt: expiryCompetence(movement.expiresOn),
         label: `Pacote vencido sem uso — ${movement.movementKey}`,
+        currency: scope.baseCurrencyCode,
       }),
     );
   }
@@ -2029,6 +2030,11 @@ export async function reconcilePhysicalInventory(
   return { checked, divergences };
 }
 
+/** Moeda da venda sem `currency` gravada: a do razão do dono da linha (nas listas em lote não há um escopo só). */
+function moedaDoRazao(ownerUserId: string, unitId: unknown): string {
+  return resolveAccountingScopeInternal({ userId: ownerUserId }, typeof unitId === 'string' ? unitId : '').baseCurrencyCode;
+}
+
 /** Sum two summaries into one (the job runs CRM + sale passes and reports the total). */
 function mergeSummaries(a: ReconcileSummary, b: ReconcileSummary): ReconcileSummary {
   return {
@@ -2201,7 +2207,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
           saleId: row.id,
           unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
           amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-          currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+          currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
           occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
           isAllPackage,
           revenueByNature,
@@ -2241,7 +2247,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt:
               typeof row.data.returnedAt === 'string'
                 ? row.data.returnedAt
@@ -2280,7 +2286,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt:
               typeof row.data.paidAt === 'string'
                 ? row.data.paidAt
@@ -2307,7 +2313,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             ownerUserId,
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
             productLines,
           })),
@@ -2400,7 +2406,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
             customerId: typeof row.data.customerId === 'string' ? row.data.customerId : '',
             packageId,
@@ -2691,7 +2697,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             isAllPackage: info.kind === 'Package',
             revenueByNature: info.revenueByNature,
@@ -2734,7 +2740,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt:
               typeof data.returnedAt === 'string'
                 ? data.returnedAt
@@ -2767,7 +2773,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt:
               typeof data.paidAt === 'string'
                 ? data.paidAt
@@ -2796,7 +2802,7 @@ export async function retryOneReconcilePendingItem(
             ownerUserId: scope.ownerUserId,
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             productLines: info.productLines,
           },
@@ -2825,7 +2831,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             customerId: typeof data.customerId === 'string' ? data.customerId : '',
             packageId: info.packageIds.length === 1 ? info.packageIds[0] : '',

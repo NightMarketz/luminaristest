@@ -155,7 +155,7 @@ export class CollectionChargeService {
     }
     const keyring = loadKeyring(); // sem chave ⇒ 503 antes de qualquer escrita (P1-2)
     const now = this.now();
-    const expiry = computeExpiry(dto, now);
+    const expiry = computeExpiry(scope, dto, now);
 
     const { charge, account } = await this.repo.runTransaction(async (tx) => {
       const receivable = await this.receivableRepo.findById(scope, receivableId, tx);
@@ -699,9 +699,9 @@ function isDefinitive(status: number | null): boolean {
 }
 
 /** F4 (a): prazo sempre explícito. Boleto = dias corridos até o 3º dia útil (seg–sex, fuso de Brasília); Pix = 24 h. */
-export function computeExpiry(dto: Pick<CreateChargeInputDto, 'kind' | 'expiresInDays' | 'expiresInMinutes'>, now: Date): { expiresIn: string; expiresAt: Date } {
+export function computeExpiry(scope: Pick<AccountingScope, 'timeZone'>, dto: Pick<CreateChargeInputDto, 'kind' | 'expiresInDays' | 'expiresInMinutes'>, now: Date): { expiresIn: string; expiresAt: Date } {
   if (dto.kind === 'BOLETO') {
-    const days = dto.expiresInDays ?? calendarDaysToBusinessDay(now, DEFAULT_BOLETO_BUSINESS_DAYS);
+    const days = dto.expiresInDays ?? calendarDaysToBusinessDay(scope, now, DEFAULT_BOLETO_BUSINESS_DAYS);
     return { expiresIn: `P${days}D`, expiresAt: new Date(now.getTime() + days * 86_400_000) };
   }
   const minutes = dto.expiresInMinutes ?? DEFAULT_PIX_MINUTES;
@@ -716,8 +716,8 @@ function expiresInFor(charge: CollectionCharge, now: Date): string {
 }
 
 /** Quantos dias corridos de `now` até o n-ésimo dia útil (seg–sex) seguinte, contado no dia-calendário de Brasília. */
-export function calendarDaysToBusinessDay(now: Date, businessDays: number): number {
-  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', weekday: 'short' }).format(now);
+export function calendarDaysToBusinessDay(scope: Pick<AccountingScope, 'timeZone'>, now: Date, businessDays: number): number {
+  const weekday = new Intl.DateTimeFormat('en-US', { timeZone: scope.timeZone, weekday: 'short' }).format(now);
   const order = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   let dow = order.indexOf(weekday);
   let days = 0;

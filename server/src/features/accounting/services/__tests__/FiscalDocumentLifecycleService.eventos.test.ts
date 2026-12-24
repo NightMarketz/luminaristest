@@ -408,7 +408,7 @@ describe('BE-INCR-NFCE item 27 — cancelamento 110111 da NF-e/NFC-e', () => {
   const XJUST = 'venda digitada em duplicidade no caixa';
   const nfe = (kind: 'NFE' | 'NFCE', autorizadaHaMs: number) => {
     const dhRecbto = new Date(Date.now() - autorizadaHaMs);
-    return { doc: doc({ kind, partner: 'null', cTribNac: null, nfseDhProc: dhRecbto }), janela: janelaEventos({ kind, nfseDhProc: dhRecbto }, null) };
+    return { doc: doc({ kind, partner: 'null', cTribNac: null, nfseDhProc: dhRecbto }), janela: janelaEventos({ timeZone: 'America/Sao_Paulo' }, { kind, nfseDhProc: dhRecbto }, null) };
   };
   /** Fixture de adaptador: traduz o `retEvento/cStat` pela regra do JSDoc de `CancelResult` (501 ⇒ OUT_OF_WINDOW). */
   const traduz110111 = (cStat: string): CancelResult =>

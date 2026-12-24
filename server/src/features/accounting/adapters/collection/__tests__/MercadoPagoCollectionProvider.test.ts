@@ -37,6 +37,7 @@ const payer = {
   address: { streetName: 'Av. das Nações Unidas', streetNumber: '3003', zipCode: '06233903', neighborhood: 'Bonfim', state: 'SP', city: 'Osasco' },
 };
 
+const SCOPE = { timeZone: 'America/Sao_Paulo' } as const;
 describe('MercadoPagoCollectionProvider (P2-1)', () => {
   afterEach(() => jest.restoreAllMocks());
   const mp = new MercadoPagoCollectionProvider();
@@ -186,18 +187,18 @@ describe('mapMercadoPagoStatus (P2-7, M6)', () => {
 describe('prazo explícito (F4 a)', () => {
   // 2026-10-09 é sexta-feira; 2026-10-12 é segunda.
   it('boleto: 3 dias úteis contados em Brasília (sexta ⇒ quarta = 5 dias; segunda ⇒ 3 dias)', () => {
-    expect(calendarDaysToBusinessDay(new Date('2026-10-09T15:00:00Z'), 3)).toBe(5);
-    expect(calendarDaysToBusinessDay(new Date('2026-10-12T15:00:00Z'), 3)).toBe(3);
+    expect(calendarDaysToBusinessDay(SCOPE, new Date('2026-10-09T15:00:00Z'), 3)).toBe(5);
+    expect(calendarDaysToBusinessDay(SCOPE, new Date('2026-10-12T15:00:00Z'), 3)).toBe(3);
     // 02:00Z de sábado ainda é sexta em Brasília (23:00 −03:00).
-    expect(calendarDaysToBusinessDay(new Date('2026-10-10T02:00:00Z'), 3)).toBe(5);
+    expect(calendarDaysToBusinessDay(SCOPE, new Date('2026-10-10T02:00:00Z'), 3)).toBe(5);
   });
 
   it('boleto omitido ⇒ P{n}D; Pix omitido ⇒ PT1440M (24 h); informado ⇒ usa o informado', () => {
     const now = new Date('2026-10-12T15:00:00Z');
-    expect(computeExpiry({ kind: 'BOLETO' }, now)).toEqual({ expiresIn: 'P3D', expiresAt: new Date('2026-10-15T15:00:00Z') });
-    expect(computeExpiry({ kind: 'PIX' }, now)).toEqual({ expiresIn: 'PT1440M', expiresAt: new Date('2026-10-13T15:00:00Z') });
-    expect(computeExpiry({ kind: 'BOLETO', expiresInDays: 10 }, now).expiresIn).toBe('P10D');
-    expect(computeExpiry({ kind: 'PIX', expiresInMinutes: 30 }, now).expiresIn).toBe('PT30M');
+    expect(computeExpiry(SCOPE, { kind: 'BOLETO' }, now)).toEqual({ expiresIn: 'P3D', expiresAt: new Date('2026-10-15T15:00:00Z') });
+    expect(computeExpiry(SCOPE, { kind: 'PIX' }, now)).toEqual({ expiresIn: 'PT1440M', expiresAt: new Date('2026-10-13T15:00:00Z') });
+    expect(computeExpiry(SCOPE, { kind: 'BOLETO', expiresInDays: 10 }, now).expiresIn).toBe('P10D');
+    expect(computeExpiry(SCOPE, { kind: 'PIX', expiresInMinutes: 30 }, now).expiresIn).toBe('PT30M');
   });
 });
 

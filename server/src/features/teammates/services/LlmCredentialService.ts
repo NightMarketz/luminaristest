@@ -8,7 +8,8 @@ import { LLM_CREDENTIAL_KEYRING, type ILlmCredential } from '../models/LlmCreden
 import type { ILlmCredentialRepository } from '../repositories/ILlmCredentialRepository';
 import type { ILlmCredentialPolicy } from '../policies/ILlmCredentialPolicy';
 import type { AuditService } from '../../accounting/services/AuditService';
-import { LLM_CREDENTIAL_CREATED, LLM_CREDENTIAL_DELETED, teammatesAuditScope } from '../models/Teammate.model';
+import { LLM_CREDENTIAL_CREATED, LLM_CREDENTIAL_DELETED } from '../models/Teammate.model';
+import { teammatesAuditScope } from './teammatesAuditScope';
 
 export type LlmCredentialCreateInput = z.infer<typeof LlmCredentialCreateSchema>;
 export type LlmCredentialView = z.infer<typeof LlmCredentialReadSchema>;

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { RecoveryState } from '../dtos/SecondFactorDto';
@@ -168,14 +169,7 @@ export class RecoveryContactService {
 
   /** Trilha só com o id da conta (nunca o número). Só a conta dona chega aqui, então ela é o dono do escopo. */
   private record(tx: Tx, userId: string, eventType: string): Promise<void> {
-    const scope: AccountingScope = {
-      ownerUserId: userId,
-      actorUserId: userId,
-      unitId: ACCOUNT_SECURITY_UNIT_ID,
-      ledgerCode: 'DEFAULT',
-      baseCurrencyCode: 'BRL',
-      timeZone: 'America/Sao_Paulo',
-    };
+    const scope = resolveAccountingScopeInternal({ userId }, ACCOUNT_SECURITY_UNIT_ID);
     return this.audit.append(tx, scope, {
       actorUserId: userId,
       eventType,
