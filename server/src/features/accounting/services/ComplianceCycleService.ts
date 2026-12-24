@@ -151,12 +151,14 @@ export class ComplianceCycleService {
   async process(today = scopeToday(PLATFORM_CLOCK)): Promise<ComplianceCycleSummary> {
     const summary = emptySummary();
     const year = Number(today.slice(0, 4));
-    for (const ownerUserId of await this.companies([year - 1, year])) {
+    // Os anos de antes do anterior só voltam por fato novo (`openYear`), e seguem valendo para a ordem entre períodos.
+    const older = await this.deps.repo.findTrackedYears(year - this.deps.calendar.reviewableYears, year - 2);
+    for (const ownerUserId of await this.companies([year - 1, year], older.keys())) {
       summary.companies += 1;
       const lookedAt = new Date(); // antes de ler: fato gravado durante a passada é visto na seguinte
       const years: FiscalYear[] = [];
       let ok = true;
-      for (const fiscalYear of [year - 1, year]) {
+      for (const fiscalYear of [...(older.get(ownerUserId) ?? []), year - 1, year]) {
         ok = (await this.attempt({ ownerUserId, fiscalYear }, async () => void years.push(await this.openYear(ownerUserId, fiscalYear, today, summary)))) && ok;
       }
       for (const handler of this.deps.handlers) {
@@ -211,7 +213,7 @@ export class ComplianceCycleService {
     if (records && this.isDue(row, today)) await this.deriveFromRecord(records, ownerUserId, row, emptySummary());
     if (handler && this.isDue(row, today, handler)) {
       const years: FiscalYear[] = [];
-      for (const fiscalYear of [row.fiscalYear - 1, row.fiscalYear, row.fiscalYear + 1]) years.push(await this.readYear(ownerUserId, fiscalYear));
+      for (const fiscalYear of await this.yearsAround(row, today)) years.push(await this.readYear(ownerUserId, fiscalYear));
       await this.runFamily(handler, ownerUserId, years, today, emptySummary(), row);
     }
     const hasProfile = (await this.deps.companyProfiles.findByYear({ ownerUserId }, row.fiscalYear)) !== null;
@@ -385,9 +387,16 @@ export class ComplianceCycleService {
     return this.deps.handlers.map((h) => h.family);
   }
 
-  private async companies(years: number[]): Promise<string[]> {
+  private async companies(years: number[], withOlderYears: Iterable<string>): Promise<string[]> {
     const found = await Promise.all(years.flatMap((y) => [this.deps.companyProfiles.findOwnerIdsByYear(y), this.deps.repo.findOwnerIdsWithOpen(y)]));
-    return [...new Set(found.flat())].sort();
+    return [...new Set([...found.flat(), ...withOlderYears])].sort();
+  }
+
+  /** Os anos que a rotina enxerga e os vizinhos da ocorrência: o que veio antes segura a ordem, o de depois cai se ela for refeita. */
+  private async yearsAround({ userId, fiscalYear }: TaxObligationOccurrence, today: string): Promise<number[]> {
+    const year = Number(today.slice(0, 4));
+    const tracked = (await this.deps.repo.findTrackedYears(year - this.deps.calendar.reviewableYears, year, userId)).get(userId) ?? [];
+    return [...new Set([...tracked, fiscalYear - 1, fiscalYear, fiscalYear + 1])].sort((a, b) => a - b);
   }
 
   /** Item 6 — materializa o ano e o lê. */
@@ -396,7 +405,7 @@ export class ComplianceCycleService {
     // Dono, 23/12/2026: o que acabou antes do mês de adoção foi cumprido fora do sistema; sai do calendário sem se dizer pago.
     const since = year.trackingSince;
     const expected = since ? (year.expected?.filter((o) => this.deps.calendar.periodBounds(o.period).end >= since) ?? null) : year.expected;
-    // Vencido o último prazo, o ano anterior só volta se uma pessoa gravou um fato dele depois da última olhada.
+    // Vencido o último prazo, um ano que já passou só volta se uma pessoa gravou um fato dele depois da última olhada.
     const over = fiscalYear < Number(today.slice(0, 4)) && (expected ?? year.rows).every((o) => o.dueDate < today);
     if (over && !(await this.hasNewFacts(ownerUserId, fiscalYear, year.rows))) return { ...year, idle: true };
     const changes = expected ? await this.materialize(ownerUserId, fiscalYear, expected, year.rows) : 0;

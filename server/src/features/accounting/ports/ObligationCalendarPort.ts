@@ -7,6 +7,8 @@ import type { ExpectedOccurrence } from '../models/complianceCycle';
 export interface ObligationCalendarPort {
   /** Os códigos de pré-requisito que o país soma aos `CENTER_PREREQUISITES`. */
   readonly countryPrerequisites: readonly string[];
+  /** Quantos anos depois do ano-calendário o que se deve dele ainda pode mudar. A rotina não olha para antes disso. */
+  readonly reviewableYears: number;
   /**
    * O que a lei espera da PJ no ano, por vencimento. Sem perfil fiscal do ano, o que o do ano anterior faz esperar, cada
    * ocorrência com a pergunta que pede o cadastro; `null` = nem isso.

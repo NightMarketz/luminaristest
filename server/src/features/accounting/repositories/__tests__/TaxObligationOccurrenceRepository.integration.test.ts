@@ -109,7 +109,11 @@ describe('TaxObligationOccurrenceRepository', () => {
     expect((await repo.findByYear(pj, 2026, { state: 'PREVIEW_CALCULATED' })).map((o) => o.obligation)).toEqual(['DAS']);
     expect((await repo.findByYear(pj, 2026, { until: '2026-12-15' })).map((o) => o.obligation)).toEqual(['REINF']);
     expect((await repo.findOwnerIdsWithOpen(2026)).sort()).toEqual([pj, outra].sort());
+    await repo.create(pj, 2024, { ...DAS, period: '2024-11' });
+    expect([...(await repo.findTrackedYears(2023, 2026))].sort()).toEqual([[outra, [2026]], [pj, [2024, 2026]]].sort());
+    expect([...(await repo.findTrackedYears(2025, 2026, pj))]).toEqual([[pj, [2026]]]);
     await repo.retire(outra, daOutra);
+    expect([...(await repo.findTrackedYears(2023, 2026)).keys()]).toEqual([pj]);
     expect([await repo.findOwnerIdsWithOpen(2026), await repo.findOwnerIdsWithOpen(2025)]).toEqual([[pj], []]);
   });
 });

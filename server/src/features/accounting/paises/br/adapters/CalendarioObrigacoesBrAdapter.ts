@@ -31,6 +31,8 @@ const continuaNoAnoSeguinte = (p: CompanyFiscalProfile): boolean => p.encerramen
 /** CICLO-FISCAL PR-1 (BRIEF itens 4 e 6) — o calendário brasileiro da PJ: perfil do ano, matriz, prazos e feriados. */
 export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
   readonly countryPrerequisites = PRE_REQUISITOS_BR;
+  /** CTN art. 173 I: o Fisco cobra até 5 anos contados do 1º dia do exercício seguinte. */
+  readonly reviewableYears = 5;
 
   constructor(
     private readonly companyProfileRepo: Pick<ICompanyFiscalProfileRepository, 'findByYear'>,

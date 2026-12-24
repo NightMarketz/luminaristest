@@ -44,6 +44,7 @@ describe('ComplianceCycleService.process', () => {
     facts: new ComplianceFactRepository(),
     calendar: {
       countryPrerequisites: [],
+      reviewableYears: 2,
       expectedOccurrences: async (_owner, ano) => (ano === 2026 ? expected : null),
       periodBounds: (p) => ({ start: `${p}-01`, end: `${p}-30` }),
       businessDayCounter: async () => () => 9,
@@ -201,6 +202,22 @@ describe('ComplianceCycleService.process', () => {
     preview.mockClear();
     await servico.process('2027-02-01');
     expect(preview).not.toHaveBeenCalled();
+  });
+
+  it('fato com data de dois anos atrás: o ano volta uma vez, dentro do prazo que o país dá; passado o prazo, não', async () => {
+    await servico.process(HOJE);
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { updatedAt: new Date(Date.now() - 3_600_000) } });
+    const lancar = () => prisma.journalEntry.create({ data: { userId: pj, unitId: 'un-1', date: new Date('2026-11-15T00:00:00.000Z'), description: 'fato', createdById: pj } });
+    const calculos = async (dia: string) => {
+      preview.mockClear();
+      expect(await servico.process(dia)).toMatchObject({ failures: 0 });
+      return preview.mock.calls.length;
+    };
+    expect(await calculos('2028-03-01')).toBe(0);
+    await lancar();
+    expect([await calculos('2028-03-01'), await calculos('2028-03-01')]).toEqual([1, 0]);
+    await lancar();
+    expect(await calculos('2029-03-01')).toBe(0);
   });
 
   it('unidade: duas sem apuração confirmada ⇒ UNIT_NOT_DEFINED; com uma confirmada, é ela, procurada no ano e no anterior', async () => {

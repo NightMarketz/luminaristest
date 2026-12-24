@@ -26,6 +26,17 @@ export class TaxObligationOccurrenceRepository implements ITaxObligationOccurren
     return rows.map((r) => r.userId);
   }
 
+  public async findTrackedYears(from: number, to: number, ownerUserId?: string): Promise<Map<string, number[]>> {
+    const rows = await prisma.taxObligationOccurrence.groupBy({
+      by: ['userId', 'fiscalYear'],
+      where: { fiscalYear: { gte: from, lte: to }, deletedAt: null, ...(ownerUserId ? { userId: ownerUserId } : {}) },
+      orderBy: { fiscalYear: 'asc' },
+    });
+    const years = new Map<string, number[]>();
+    for (const { userId, fiscalYear } of rows) years.set(userId, [...(years.get(userId) ?? []), fiscalYear]);
+    return years;
+  }
+
   public async findByYear(ownerUserId: string, fiscalYear: number, { state, until }: { state?: OccurrenceState; until?: string } = {}): Promise<TaxObligationOccurrence[]> {
     return prisma.taxObligationOccurrence.findMany({
       where: { userId: ownerUserId, fiscalYear, deletedAt: null, ...(state ? { state } : {}), ...(until ? { dueDate: { lte: until } } : {}) },

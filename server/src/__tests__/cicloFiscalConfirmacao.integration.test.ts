@@ -253,6 +253,18 @@ describe('CICLO-FISCAL PR-2 — a rotina confirma (item 17) e confere depois (it
       await razaoConfere(pj);
     }, 240_000);
 
+    it('o crédito passa de um ano para o outro: o mês em aberto dois anos antes também segura o novo, na rotina e no reprocessamento', async () => {
+      const pj = await novaPj({}, { ano: 2027 });
+      await documento(pj, 10_00n); // fevereiro/2027
+      await passar('2027-04-07');
+      await ligar(pj, '2029-01-04', ['IBS_CBS'], 2029);
+      await passar('2029-03-10');
+      const { id, notice } = await oc(pj, 'IBS', '2029-01');
+      expect(notice).toMatch(/^Espera você resolver o período 2027-02: /);
+      await getFactory().getComplianceCycleService().processOne(pj.scope, id);
+      expect((await oc(pj, 'IBS', '2029-01')).notice).toBe(notice);
+    }, 240_000);
+
     it('dois trimestres devidos na mesma passada: o 2º sai logo depois do 1º; no trimestre sem movimento, zero e nenhum lançamento', async () => {
       const pj = await novaPj({ IRPJ_CSLL: '2026-03-01' });
       await receita(pj, '2026-02-10');

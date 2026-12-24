@@ -40,6 +40,8 @@ export interface ITaxObligationOccurrenceRepository {
   findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence | null>;
   /** As PJs com ocorrência em aberto no ano — a rotina as alcança mesmo que o perfil fiscal do ano tenha sido apagado. */
   findOwnerIdsWithOpen(fiscalYear: number): Promise<string[]>;
+  /** Por PJ, os anos-calendário de `from` a `to` em que ela tem ocorrência, do mais antigo ao mais novo. */
+  findTrackedYears(from: number, to: number, ownerUserId?: string): Promise<Map<string, number[]>>;
   /** As ocorrências do ano-calendário, por vencimento. */
   findByYear(ownerUserId: string, fiscalYear: number, filter?: { state?: OccurrenceState; until?: string }): Promise<TaxObligationOccurrence[]>;
   /** As apagadas do ano: a chave única as inclui, então a obrigação que volta a ser esperada revive a linha dela. */

@@ -1,7 +1,7 @@
 # Relatório de pesquisa legal — ciclo-fiscal-prazos
 
 **Pergunta:** Prazos legais (vencimento de guia e de entrega) de cada obrigação do calendário fiscal por competência: DAS/PGDAS-D, IRPJ/CSLL, PIS/COFINS, DCTFWeb, EFD-Reinf, ECD, ECF, DEFIS, DASN-SIMEI, CBS/IBS — regra de dia não útil de cada um
-**Aberto em:** 2026-11-21T16:05:42-03:00 · **Atualizado em:** 2026-11-21T16:12:55-03:00
+**Aberto em:** 2026-11-21T16:05:42-03:00 · **Atualizado em:** 2026-12-24T07:09:13-03:00
 **Método:** acervo ctresb/leis como fonte primária (texto convertido de fonte oficial); fonte oficial
 conferida quando há evidência de texto mais novo. Documentos salvos com hash para referência.
 
@@ -160,6 +160,10 @@ Lacunas:
 - **[D10]** Resolução CGSN nº 195, de 21 de outubro de 2026 — Receita Federal - Sistema Normas (API)  
   Link oficial: <https://normasinternet2.receita.fazenda.gov.br/#/consulta/externa/154194/visao/multivigente>  
   Baixado em 2026-11-21T16:10:17-03:00 · arquivo local `docs/D10_rfb-154194-multivigente.json` · SHA-256 `744914843138b566449799d31c8bb6264fa34bd58fc7222babf23c60968b0579`
+- **[D11]** Lei nº 5.172 de 25/10/1966 — Acervo ctresb/leis (espelho de fonte oficial)  
+  Acervo: <https://github.com/ctresb/leis/blob/04685ef7689b7028d0dc835e5cde644ad7a2d328/federal/leis-ordinarias/1966/lei-5172-1966-10-25.md>  
+  Fonte oficial declarada: <https://normas.leg.br/?urn=urn:lex:br:federal:lei:1966-10-25;5172> · versao_texto: compilada (texto vigente) · cópia de 2026-10-13  
+  Lido em 2026-12-24T07:08:41-03:00 · arquivo local `docs/D11_lei-5172-1966-10-25.md` · SHA-256 `fe8ef71d4ebe8c0d04d3422ca95853e15291c5c7ca6168cd34ae7b8ee6e3983b`
 
 ## Registro de buscas
 _Nenhuma busca registrada._
