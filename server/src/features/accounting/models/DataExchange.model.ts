@@ -50,6 +50,13 @@ export const EXPORT_KINDS = [
   'EXPORT_REINF_RELATORIO',
 ] as const;
 
+/**
+ * BE-INCR-IMPORTACAO-PLANILHA IP-5: jobs de cadastro (clientes, produtos, serviços) moram nas mesmas tabelas, mas a
+ * contabilidade não os enxerga (lista, leitura, commit, download, varredura, reset) nem o contrário.
+ */
+export const CADASTRO_IMPORT_KINDS = ['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES'] as const;
+export type CadastroImportKind = (typeof CADASTRO_IMPORT_KINDS)[number];
+
 /** `sourceType` of the entry an opening balance import posts; the stock adjustment reads it to avoid posting twice (EV-9). */
 export const OPENING_BALANCE_IMPORT_SOURCE_TYPE = 'ACCOUNTING_OPENING_BALANCE_IMPORT';
 

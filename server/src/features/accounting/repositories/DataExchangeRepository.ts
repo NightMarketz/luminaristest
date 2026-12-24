@@ -11,6 +11,10 @@ import type {
   UpdateRowInput,
   StaleFailedJob,
 } from '../models/DataExchange.model';
+import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
+
+/** IP-5: todo método contábil que lê ou escreve job passa por aqui; job de cadastro fica fora (404 / não entra). */
+const SEM_CADASTRO = { kind: { notIn: [...CADASTRO_IMPORT_KINDS] } };
 
 /**
  * Prisma-backed repository for the Data Exchange staging tables. The only place touching
@@ -20,7 +24,7 @@ import type {
 export class DataExchangeRepository implements IDataExchangeRepository {
   public async failStaleProcessing(olderThan: Date): Promise<StaleFailedJob[]> {
     const candidatos = await prisma.accountingDataExchangeJob.findMany({
-      where: { status: 'PROCESSING', updatedAt: { lt: olderThan } },
+      where: { status: 'PROCESSING', updatedAt: { lt: olderThan }, ...SEM_CADASTRO },
       select: { id: true, userId: true, unitId: true, kind: true },
     });
     const vencidos: StaleFailedJob[] = [];
@@ -102,6 +106,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       ...(filter.direction ? { direction: filter.direction } : {}),
       ...(filter.kind ? { kind: filter.kind } : {}),
       ...(filter.status ? { status: filter.status } : {}),
+      AND: [SEM_CADASTRO], // `AND`: o filtro `kind` do chamador não pode sobrescrever a exclusão
       ...(filter.year
         ? {
             periodStart: { gte: new Date(Date.UTC(filter.year, 0, 1)) },
@@ -128,7 +133,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<AccountingDataExchangeJob | null> {
     return (tx ?? prisma).accountingDataExchangeJob.findFirst({
-      where: { id, ...accountingScopeWhere(scope) },
+      where: { id, ...accountingScopeWhere(scope), ...SEM_CADASTRO },
     });
   }
 
@@ -139,7 +144,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<AccountingDataExchangeJob> {
     const { count } = await (tx ?? prisma).accountingDataExchangeJob.updateMany({
-      where: { id, ...accountingScopeWhere(scope) },
+      where: { id, ...accountingScopeWhere(scope), ...SEM_CADASTRO },
       data,
     });
     if (count === 0) {
