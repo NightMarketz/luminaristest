@@ -23,9 +23,9 @@ import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepos
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { AccountingScopeSettingsService, AccountingScopeSettingsView } from './AccountingScopeSettingsService';
 import type { PostingService } from './PostingService';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IFixedAssetDraftRedriver } from './IFixedAssetDraftCreator';
 
 export const DEPRECIATION_POSTED = 'depreciation.posted';

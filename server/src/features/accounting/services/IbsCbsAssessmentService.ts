@@ -30,7 +30,7 @@
 import type { CompanyFiscalProfile, ConsumptionTaxAssessment, Prisma } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IConsumptionTaxAssessmentRepository } from '../repositories/IConsumptionTaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
@@ -43,7 +43,7 @@ import type { IIbsCbsPacoteRepository } from '../repositories/IIbsCbsPacoteRepos
 import type { IBankSettlementRepository } from '../repositories/IBankSettlementRepository';
 import { daApuracaoComLancamento, describeApuracao, mesmaUnidade } from '../models/rotulosMensagem';
 import { antecipacaoIbsCbsMes, CBS_RATE_PENDING_MESSAGE, CBS_RATE_PENDING_SENATE_RES } from '../models/ibsCbsAntecipacao';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
 import { REVENDA_ACCOUNT_CODE, SERVICO_ACCOUNT_CODE } from './receitaBrutaPorAtividade';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
@@ -61,7 +61,7 @@ import { apurarIbsCbsMes, type IbsCbsDocumento, type ResultadoIbsCbs } from '../
 import { antesDoInicioDaApuracaoIbsCbs, tabelaIbsCbsDe, tabelaProvisoriaCbsDe, vencimentoIbsCbsDe, type TributoConsumo } from '../models/ibsCbsParams';
 import { resumoIbsCbs } from '../../../lib/ibsCbsApuracao';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
-import { monthBounds } from '../models/dates';
+import { monthBounds } from '../../platform/public/dates';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { MemoriaLinha } from '../models/taxAssessmentCalc';
 

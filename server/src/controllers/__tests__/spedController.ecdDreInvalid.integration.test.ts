@@ -23,7 +23,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const app = makeApp();
 const YEAR = 2025;

@@ -1,6 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma, SimplesDeclaracaoAnual } from 'generated/prisma';
-import { accountingScopeWhere, type AccountingScope } from '../models/AccountingScope';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { ISimplesDeclaracaoRepository, TipoDeclaracaoSimples } from './ISimplesDeclaracaoRepository';
 
 /** Repositório Prisma de `simples_declaracoes_anuais` (X14 PR-4). Zero regra de negócio (ver o contrato). */

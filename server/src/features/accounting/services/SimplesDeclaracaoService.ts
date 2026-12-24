@@ -6,7 +6,7 @@
  */
 import { DreIncompletaError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';

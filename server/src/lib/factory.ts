@@ -308,7 +308,7 @@ import { FiscalDocumentEmissionService } from '../features/accounting/services/F
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
 import { IssRetidoAliquotaService } from '../features/accounting/services/IssRetidoAliquotaService';
 import { IssRetidoContabilService } from '../features/accounting/services/IssRetidoContabilService';
-import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
@@ -465,7 +465,7 @@ import type { ITeammatePolicy } from '../features/teammates/policies/ITeammatePo
 import type { ISystemProvisioningPolicy } from '../features/onboarding/policies/ISystemProvisioningPolicy';
 import type { IAccountingEventMapper } from '../features/accounting/domain/mappers/IAccountingEventMapper';
 import type { PostEntryInput } from '../features/accounting/dtos/PostingDto';
-import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import type { IAccountingBindingRepository } from '../features/accountingBinding/repositories/IAccountingBindingRepository';
 import type { BindingScope } from '../features/accountingBinding/public/bindingScope.types';
 import { AccountingBindingV1Schema } from '../features/accountingBinding/dtos/AccountingBindingDto';

@@ -7,15 +7,15 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/SaleSalesAccountingBridge';
 import { maybeReverseSale } from '@/features/accounting/services/bridges/SaleReversalBridge';
 import { reconcileReceitaFiscalEstornos } from '@/jobs/accountingSyncReconcile.job';
 import { SimplesEntradasRepository } from '@/features/accounting/repositories/SimplesEntradasRepository';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { SIMPLES_DAS_PROVISION_SOURCE_TYPE } from '@/features/accounting/services/SimplesApuracaoService';
-import { scopeToday } from '@/features/accounting/models/dates';
+import { scopeToday } from '@/features/platform/public/dates';
 import { storePublished } from '@/features/legalParameters/services/legalParameterCache';
 
 const app = makeApp();

@@ -4,8 +4,8 @@
  */
 import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { resolveAccountingScopeInternal } from '@/features/accounting/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { PartnerRepository } from '@/features/accounting/repositories/PartnerRepository';
 import { ReceitaFiscalRepository } from '@/features/accounting/repositories/ReceitaFiscalRepository';

@@ -1,6 +1,6 @@
 import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
 import { so } from '../../../../legalParameters/public/formatRegistry.types';
-import { isValidDateOnly } from '../../../models/dates';
+import { isValidDateOnly } from '../../../../platform/public/dates';
 import { MODALIDADES_DA_OBRIGACAO, REGRAS_PRAZO } from '../models/cicloFiscal';
 
 const PARES = new Set(Object.entries(MODALIDADES_DA_OBRIGACAO).flatMap(([obrigacao, ms]) => ms.map((m) => `${obrigacao}/${m}`)));

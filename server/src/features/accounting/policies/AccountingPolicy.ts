@@ -1,4 +1,5 @@
-import { scopeCan, scopeIsNotMember, type AccountingScope } from '../models/AccountingScope';
+import { scopeCan, scopeIsNotMember } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from './IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { PolicyTarget } from '../models/AccountingPolicyVersion.model';

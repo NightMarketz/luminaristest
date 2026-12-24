@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * EFICIENCIA-FISCAL PR-1 itens 5 e 7 (BRIEF BE-INCR-EFICIENCIA-FISCAL §4.2/§4.3; ADR-INCR-EFICIENCIA-FISCAL D3, F-EF-1 a,

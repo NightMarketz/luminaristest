@@ -6,8 +6,8 @@ import { CAPABILITIES, type Capability, type TenantAccess } from '../../../tenan
 import { DpPolicy } from '../../../dp/policies/DpPolicy';
 import { PackageAcceptancePolicy } from '../../../packages/policies/PackageAcceptancePolicy';
 import { PackageBalancePolicy } from '../../../packages/policies/PackageBalancePolicy';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { AccountingPolicy } from '../AccountingPolicy';
 import { AccountingScopeResetPolicy } from '../AccountingScopeResetPolicy';
 

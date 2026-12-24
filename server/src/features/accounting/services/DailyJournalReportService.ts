@@ -3,9 +3,9 @@ import { metrics } from '../../../lib/monitoring';
 import { REPORT_WARN_THRESHOLDS_MS } from '../../../lib/reportThresholds';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 
 // ─── Report shapes (money in INTEGER CENTS) ────────────────────────────────────
 

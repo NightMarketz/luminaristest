@@ -18,7 +18,7 @@ import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { AUDIT_EVENT_CATALOG, ApplicationFactory } from '@/lib/factory';
 import { resolveReadPath } from '@/lib/attachmentStorage';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import type { SpedEcfRequestDto } from '@/features/accounting/dtos/SpedEcfDto';
 
 const app = makeApp();

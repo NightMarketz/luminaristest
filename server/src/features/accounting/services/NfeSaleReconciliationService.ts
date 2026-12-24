@@ -2,11 +2,11 @@ import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import logger from '../../../lib/logger';
 import { parseNfe } from '../../../lib/nfe';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { PostingService } from './PostingService';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * NfeSaleReconciliationService — NF-e de VENDA × venda de salão já lançada (BE-INCR-NFE, A3 / D2b).

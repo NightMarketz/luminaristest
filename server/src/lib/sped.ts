@@ -1,5 +1,5 @@
 import { SemLinhaVigenteError, linhaLegalVigente, type LinhaLegal } from '../features/legalParameters/models/legalParameter';
-import { isValidDateOnly } from '../features/accounting/models/dates';
+import { isValidDateOnly } from '../features/platform/models/dates';
 
 /**
  * Pure serializer for the SPED Contábil (ECD) text file (ADR-INCR-SPED-ECD).

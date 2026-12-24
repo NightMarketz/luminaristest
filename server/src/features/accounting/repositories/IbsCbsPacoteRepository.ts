@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { scopeDay } from '../models/dates';
+import { scopeDay } from '../../platform/public/dates';
 import type { MovimentoPacote, PagamentoPacote, SaldoPacote } from '../models/ibsCbsAntecipacao';
 import { NOTA_VALIDA_STATUSES } from './IFiscalDocumentRepository';
 import type { DadosPacoteIbsCbs, IIbsCbsPacoteRepository } from './IIbsCbsPacoteRepository';

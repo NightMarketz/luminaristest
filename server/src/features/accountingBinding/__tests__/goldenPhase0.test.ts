@@ -1,5 +1,5 @@
 import type { PostEntryInput } from '../../accounting/dtos/PostingDto';
-import { MAX_CENTS } from '../../accounting/models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { SalePackageSoldMapper } from '../../accounting/domain/mappers/SalePackageSoldMapper';
 import { SaleCogsMapper } from '../../accounting/domain/mappers/SaleCogsMapper';
 import { SaleFinalizedMapper } from '../../accounting/domain/mappers/SaleFinalizedMapper';

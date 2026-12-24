@@ -8,7 +8,7 @@
 import { createHash } from 'node:crypto';
 import type { Prisma } from 'generated/prisma';
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { receitaIssRetidoDoMes, type ReceitaIssRetido } from '../models/simplesIssRetido';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { SimplesDasRegistro, SimplesIssRetidoView, SimplesSegregacaoParcela } from '../dtos/SimplesDto';
@@ -17,7 +17,7 @@ import type { IFiscalDocumentRepository } from '../repositories/IFiscalDocumentR
 import type { IReceitaFiscalRecebimentoRepository } from '../repositories/IReceitaFiscalRecebimentoRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { SimplesApuracaoService } from './SimplesApuracaoService';
 
 export const SIMPLES_DAS_ISS_RETIDO_CONFIRMADO = 'tax.simples_das.iss_retido_confirmado';

@@ -6,9 +6,6 @@
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { Capability } from '../../platform/public/tenantAccess.types';
 
-export type { AccountingScope } from '../../platform/public/accountingScope.types'; // F2: ponte, sai com os importadores
-export { accountingScopeWhere } from '../../platform/public/accountingScope'; // F2: ponte, sai com os importadores
-
 /** Há ator e, se for funcionário, o papel dele tem a capacidade. Quem não é funcionário não é restringido aqui. */
 export function scopeCan(scope: AccountingScope, capability: Capability): boolean {
   return !!scope.actorUserId && (scope.access?.capabilities.has(capability) ?? true);

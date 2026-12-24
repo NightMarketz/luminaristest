@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { OutraParticipacao } from '../../../../dtos/PartnerDto';
 import type { ICompanyFiscalProfileRepository } from '../../../../repositories/ICompanyFiscalProfileRepository';
 import type { IPartnerRepository } from '../../../../repositories/IPartnerRepository';

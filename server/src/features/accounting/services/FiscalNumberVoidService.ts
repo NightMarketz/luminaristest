@@ -3,20 +3,20 @@ import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/err
 import { getFactory } from '../../../lib/factory';
 import logger from '../../../lib/logger';
 import { isValidCnpj, stripCnpjMask } from '../../../lib/cnpj';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
 import type { IFiscalNumberVoidRepository } from '../repositories/IFiscalNumberVoidRepository';
 import { OCCUPYING_VOID_STATUSES } from '../repositories/IFiscalNumberVoidRepository';
 import type { FiscalProfileService } from './FiscalProfileService';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { DfeAssinaturaResolver } from './DfeAssinaturaResolver';
 import { bloqueioSessaoPsc } from './DfeAssinaturaResolver';
 import { selectDfeEmissor } from '../adapters/dfe/selectDfeEmissor';
 import type { DfeAmbiente, DfeCallContext, InutilizarResult } from '../ports/DfeEmissorPort';
 import { isSessaoPscVencida, type AssinaturaRemotaError } from '../ports/AssinadorRemotoPort';
-import { scopeToday } from '../models/dates';
+import { scopeToday } from '../../platform/public/dates';
 import { ufDoCodMun } from '../models/nfeMontagem';
 import { STATUS_QUE_OCUPAM_NUMERO, avisoDeInutilizacao, guardaDaFaixa, lacunasDeNumeracao } from '../models/inutilizacao';
 import {

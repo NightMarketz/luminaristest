@@ -11,7 +11,7 @@
  *  - item 17: o job nasce carimbado com o escopo (userId/unitId) — tenancy.
  */
 import { SpedEcfRealGenerationService, SPED_ECF_REAL_JOB_KIND } from '../SpedEcfRealGenerationService';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { ForbiddenError, ValidationError } from '../../../../lib/errors';
 import { logger } from '../../../../lib/logger';
 import { ACCOUNTING_BR_AUDIT_EVENTS } from '../../paises/br/domain/audit/accountingBrAuditEvents';

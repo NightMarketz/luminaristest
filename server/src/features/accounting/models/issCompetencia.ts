@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCompetencia, isValidDateOnly } from './dates';
+import { isValidCompetencia, isValidDateOnly } from '../../platform/public/dates';
 import { findLc116, type ListaLc116 } from './lc116ListaNacional';
 
 /**

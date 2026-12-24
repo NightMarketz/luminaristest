@@ -10,7 +10,7 @@ import { PrismaClient } from 'generated/prisma';
 import prisma from '@/lib/prisma';
 import { pushTestSchema, seedUser } from '@test/helpers';
 import { applyMigrations, MIGRATIONS_DIR } from '@test/helpers/migrations';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { StockAdjustmentRepository } from '../StockAdjustmentRepository';
 import type { CreateStockAdjustmentData } from '../IStockAdjustmentRepository';
 

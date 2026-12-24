@@ -1,6 +1,6 @@
 import { DimensionReportService } from '../DimensionReportService';
 import { ForbiddenError, NotFoundError } from '../../../../lib/errors';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { Account, DimensionDefinition, DimensionValue } from 'generated/prisma';
 import type { AccountDimensionTotals } from '../../repositories/IPostingRepository';
 

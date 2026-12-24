@@ -16,7 +16,7 @@
 
 import { multiplyToCentsHalfUp, roundReaisToCents } from './decimalMoney';
 import { ValidationError } from './errors';
-import { MAX_CENTS } from '../features/accounting/models/money';
+import { MAX_CENTS } from '../features/platform/models/money';
 
 export type SaleLineKind = 'Product' | 'Service' | 'Package' | 'Unknown';
 

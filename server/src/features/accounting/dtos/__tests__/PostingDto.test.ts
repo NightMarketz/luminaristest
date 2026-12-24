@@ -1,5 +1,5 @@
 import { PostEntryLineSchema, PostEntrySchema } from '../PostingDto';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 /**
  * ACC-HARDEN-POST-CENTS-001: the direct /post path must reject an over-Int32 cents value at the
