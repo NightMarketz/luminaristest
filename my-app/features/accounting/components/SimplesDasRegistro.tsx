@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FiAlertTriangle } from 'react-icons/fi';
-import type { AlertaSimples, Apuracao, DasOficial, SimplesDasRegistroInput } from '../../../lib/services/simples.service';
+import { ehMei, simplesService, type AlertaSimples, type Apuracao, type DasOficial, type SimplesDasRegistroInput, type SimplesIssRetido } from '../../../lib/services/simples.service';
 import { formatCents } from '../lib/formatCents';
 import { ehBloqueante } from '../lib/simplesGrid';
 import { avisoReRegistro, sugestaoVencimento, toDasRegistro, type DasForm, type DasFormError } from '../lib/simplesForms';
 import { useAccountingT } from '../lib/useAccountingT';
 import { AlertasSimples } from './SimplesApuracaoDetalhe';
+import { SimplesIssRetidoResumo } from './SimplesIssRetidoResumo';
 import { Field, inputClass } from './SpedGenerationPanel';
 
 const ERRO_LABEL: Record<DasFormError, string> = {
@@ -43,6 +44,25 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
   const [formErro, setFormErro] = useState<DasFormError | null>(null);
   const set = <K extends keyof DasForm>(k: K, v: DasForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
+  // RETENCOES-FONTE item 25 (P1): o valor retirado do DAS por ISS retido, confirmado pela pessoa. Prévia nova busca de novo.
+  const [consulta, setConsulta] = useState<{ previa: Apuracao; iss: SimplesIssRetido | null } | null>(null);
+  const [confirmado, setConfirmado] = useState<number | null>(null);
+  useEffect(() => {
+    if (!aberto || !previa || ehMei(previa)) return;
+    let vivo = true;
+    simplesService.obterIssRetido(competencia, { unitId }).then(
+      (iss) => vivo && setConsulta({ previa, iss }),
+      () => vivo && setConsulta({ previa, iss: null }),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [aberto, previa, competencia, unitId]);
+  const consultado = !!previa && (ehMei(previa) || consulta?.previa === previa);
+  const iss = consultado && consulta?.previa === previa ? consulta?.iss : undefined;
+  const issConfirmado = !!iss && confirmado === iss.declaradoCents;
+  const faltaIss = !consultado || iss === null || (!!iss?.exigeConfirmacao && !issConfirmado);
+
   const bloqueada = !!previa && previa.alertas.some(ehBloqueante);
   const built = toDasRegistro(unitId, form);
   const aviso = built.ok ? avisoReRegistro(vigente, built.body) : null;
@@ -56,7 +76,7 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
       return;
     }
     setFormErro(null);
-    onRegistrar(b.body);
+    onRegistrar(iss?.exigeConfirmacao ? { ...b.body, issRetidoConfirmadoCents: iss.declaradoCents } : b.body);
   }
 
   return (
@@ -121,13 +141,26 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
                 : t('simples.das.avisoSubstitui', 'Já há DAS registrado nesta competência: o novo substitui o anterior e estorna a provisão dele.')}
             </p>
           )}
+          {iss === null && (
+            <p role="alert" className="text-xs text-red-300">
+              {t('simples.issRetido.erroDas', 'Não foi possível conferir as notas com ISS retido deste mês. Cancele e abra o registro de novo.')}
+            </p>
+          )}
+          {iss?.exigeConfirmacao && (
+            <SimplesIssRetidoResumo iss={iss}>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-0.5" checked={issConfirmado} onChange={(e) => setConfirmado(e.target.checked ? iss.declaradoCents : null)} />
+                <span>{t('simples.issRetido.confirmo', 'Conferi as notas e confirmo o valor fora do DAS mostrado acima.')}</span>
+              </label>
+            </SimplesIssRetidoResumo>
+          )}
           {formErro && <p role="alert" className="text-xs text-red-300">{t(`simples.das.erro.${formErro}`, ERRO_LABEL[formErro])}</p>}
 
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setAberto(false)} className="rounded-xl border border-neutral-700 px-3 py-1.5 text-xs text-neutral-300 hover:bg-neutral-800">
               {t('simples.cancelar', 'Cancelar')}
             </button>
-            <button type="button" className={btn} disabled={busy} onClick={enviar}>
+            <button type="button" className={btn} disabled={busy || faltaIss} onClick={enviar}>
               {busy ? t('fiscalProfile.saving', 'Salvando…') : t('simples.das.enviar', 'Confirmar registro')}
             </button>
           </div>

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { simplesService, type SimplesSegregacao } from '../../../lib/services/simples.service';
+import { simplesService, type SimplesIssRetido, type SimplesSegregacao } from '../../../lib/services/simples.service';
 import { resolveError } from '../lib/resolveError';
 import { MAX_PARCELAS, linhaVazia, toSegregacaoLinhas, toSegregacaoUpsert, type SegregacaoLinha } from '../lib/simplesForms';
 import { useAccountingT } from '../lib/useAccountingT';
+import { SimplesIssRetidoResumo } from './SimplesIssRetidoResumo';
 import { inputClass } from './SpedGenerationPanel';
 
 const ERRO_LABEL = {
@@ -29,6 +30,8 @@ export function SimplesSegregacaoSection({ unitId, competencia, onSalvo }: Simpl
   const { t, tRef } = useAccountingT();
   const [atual, setAtual] = useState<SimplesSegregacao | null>(null);
   const [linhas, setLinhas] = useState<SegregacaoLinha[]>([]);
+  const [iss, setIss] = useState<SimplesIssRetido | 'erro' | null>(null);
+  const [preenchida, setPreenchida] = useState(false);
   const [aberta, setAberta] = useState(false);
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -50,11 +53,17 @@ export function SimplesSegregacaoSection({ unitId, competencia, onSalvo }: Simpl
   useEffect(() => {
     if (!aberta) return;
     const r = ++req.current;
-    simplesService.obterSegregacao(competencia, { unitId }).then(
-      (v) => {
+    // Sem a sugestão do ISS retido a segregação continua editável; a tela avisa que ela não veio.
+    const sugestao = simplesService.obterIssRetido(competencia, { unitId }).catch(() => 'erro' as const);
+    Promise.all([simplesService.obterSegregacao(competencia, { unitId }), sugestao]).then(
+      ([v, s]) => {
         if (r !== req.current) return;
         setAtual(v);
-        setLinhas(toSegregacaoLinhas(v));
+        setIss(s);
+        // RETENCOES-FONTE item 25 (P1): sem ISS retido declarado, já abre preenchida; nada vale antes de salvar.
+        const preencher = s !== 'erro' && s.calculadoCents > 0 && s.declaradoCents === 0;
+        setPreenchida(preencher);
+        setLinhas(toSegregacaoLinhas(preencher ? { parcelas: s.parcelasSugeridas } : v));
         setLoading(false);
       },
       (e: unknown) => {
@@ -79,6 +88,9 @@ export function SimplesSegregacaoSection({ unitId, competencia, onSalvo }: Simpl
       const v = await simplesService.salvarSegregacao(competencia, b.body);
       setAtual(v);
       setLinhas(toSegregacaoLinhas(v));
+      setPreenchida(false);
+      const declaradoCents = v.parcelas.reduce((t, p) => (p.motivo === 'ISS_RETIDO' ? t + p.receitaCents : t), 0);
+      setIss((s) => (s && s !== 'erro' ? { ...s, declaradoCents } : s));
       onSalvo();
     } catch (e: unknown) {
       if (e && typeof e === 'object' && (e as { status?: unknown }).status === 403) setPodeGerir(false);
@@ -108,6 +120,32 @@ export function SimplesSegregacaoSection({ unitId, competencia, onSalvo }: Simpl
             <p className="text-sm text-neutral-500">{t('taxAssessment.loading', 'Carregando…')}</p>
           ) : (
             <>
+              {iss === 'erro' && (
+                <p role="status" className="text-xs text-amber-200">
+                  {t('simples.issRetido.erro', 'Não foi possível conferir as notas com ISS retido deste mês. Feche e abra de novo antes de salvar.')}
+                </p>
+              )}
+              {iss && iss !== 'erro' && iss.exigeConfirmacao && (
+                <SimplesIssRetidoResumo iss={iss}>
+                  {preenchida ? (
+                    <p>{t('simples.issRetido.preenchida', 'As parcelas abaixo vieram preenchidas pelas notas. Confira e salve: nada mudou no DAS ainda.')}</p>
+                  ) : (
+                    podeGerir &&
+                    iss.calculadoCents !== iss.declaradoCents && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLinhas(toSegregacaoLinhas({ parcelas: iss.parcelasSugeridas }));
+                          setPreenchida(true);
+                        }}
+                        className="rounded-xl border border-amber-500/40 px-3 py-1.5 text-xs hover:bg-amber-500/10"
+                      >
+                        {t('simples.issRetido.usarCalculado', 'Preencher com o valor das notas')}
+                      </button>
+                    )
+                  )}
+                </SimplesIssRetidoResumo>
+              )}
               {linhas.length === 0 && <p className="text-sm text-neutral-500">{t('simples.segregacao.vazia', 'Sem segregação manual neste mês.')}</p>}
               <ul className="space-y-2">
                 {linhas.map((l, i) => {

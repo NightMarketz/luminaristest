@@ -3461,6 +3461,25 @@
       "title": "Pre-adoption history",
       "vazio": "No history declared for this month."
     },
+    "issRetido": {
+      "aviso": "The system knows the invoice was issued with withholding, but not whether the customer paid the ISS. Check the receipt before taking the amount out of the DAS.",
+      "calculado": "From this month's invoices",
+      "conferir": "Invoices left out of the calculation, to review:",
+      "confirmo": "I reviewed the invoices and confirm the amount kept out of the DAS shown above.",
+      "declarado": "Out of the DAS now",
+      "erro": "Could not check this month's invoices with ISS withheld. Close and open again before saving.",
+      "erroDas": "Could not check this month's invoices with ISS withheld. Cancel and open the form again.",
+      "motivo": {
+        "cancelamento_ou_devolucao": "the sale had a cancellation, return or reversal",
+        "parceria": "the sale has a partner share",
+        "sem_receita_no_mes": "the sale has no service revenue this month",
+        "virada_de_ano": "revenue is from one year and payment from another"
+      },
+      "nota": "Invoice",
+      "preenchida": "The lines below were filled in from the invoices. Review and save: nothing changed in the DAS yet.",
+      "titulo": "Revenue with ISS withheld by the customer",
+      "usarCalculado": "Fill in with the invoice amount"
+    },
     "mei": {
       "ano": "Tax profile year",
       "contribuinteIcms": "ICMS taxpayer",

@@ -1,4 +1,4 @@
-import type { AliquotasSimples, ApuracaoMei, ApuracaoSimples } from '../../../../lib/services/simples.service';
+import type { AliquotasSimples, ApuracaoMei, ApuracaoSimples, SimplesIssRetido } from '../../../../lib/services/simples.service';
 import type { CompanyFiscalProfileView } from '../../../../lib/services/companyFiscalProfile.service';
 
 /** Fixtures do FE-INCR-SIMPLES — shape espelhado do BE (SimplesApuracaoService.ts:63-81). */
@@ -92,4 +92,9 @@ export const aliquotasSimples = (competencia: string, extra: Partial<AliquotasSi
   avisos: [],
   alertas: [],
   ...extra,
+});
+
+/** sugestão de segregação do ISS retido (RETENCOES-FONTE item 25, P1); por padrão, mês sem nota retida. */
+export const issRetido = (competencia: string, over: Partial<SimplesIssRetido> = {}): SimplesIssRetido => ({
+  competencia, regimeApuracao: 'COMPETENCIA', calculadoCents: 0, declaradoCents: 0, notas: 0, conferir: [], parcelasSugeridas: [], exigeConfirmacao: false, ...over,
 });

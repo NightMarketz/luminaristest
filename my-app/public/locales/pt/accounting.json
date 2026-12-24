@@ -3461,6 +3461,25 @@
       "title": "Histórico pré-adoção",
       "vazio": "Sem histórico declarado neste mês."
     },
+    "issRetido": {
+      "aviso": "O sistema sabe que a nota saiu com retenção, mas não sabe se o cliente recolheu o ISS. Confira o comprovante antes de tirar o valor do DAS.",
+      "calculado": "Pelas notas do mês",
+      "conferir": "Notas fora do cálculo, para conferir:",
+      "confirmo": "Conferi as notas e confirmo o valor fora do DAS mostrado acima.",
+      "declarado": "Fora do DAS agora",
+      "erro": "Não foi possível conferir as notas com ISS retido deste mês. Feche e abra de novo antes de salvar.",
+      "erroDas": "Não foi possível conferir as notas com ISS retido deste mês. Cancele e abra o registro de novo.",
+      "motivo": {
+        "cancelamento_ou_devolucao": "a venda teve cancelamento, devolução ou estorno",
+        "parceria": "a venda tem cota de parceiro",
+        "sem_receita_no_mes": "a venda não tem receita de serviço neste mês",
+        "virada_de_ano": "a receita é de um ano e o recebimento de outro"
+      },
+      "nota": "Nota",
+      "preenchida": "As parcelas abaixo vieram preenchidas pelas notas. Confira e salve: nada mudou no DAS ainda.",
+      "titulo": "Receita com ISS retido pelo cliente",
+      "usarCalculado": "Preencher com o valor das notas"
+    },
     "mei": {
       "ano": "Ano do perfil fiscal",
       "contribuinteIcms": "Contribuinte de ICMS",

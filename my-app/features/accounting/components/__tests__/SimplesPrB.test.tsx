@@ -3,13 +3,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { SimplesApuracaoPanel } from '../SimplesApuracaoPanel';
 import type { Apuracao, SalaoParceriaContrato } from '../../../../lib/services/simples.service';
-import { aliquotasSimples, apuracaoMei, apuracaoSimples, perfilAno } from './simplesFixtures';
+import { aliquotasSimples, apuracaoMei, apuracaoSimples, issRetido, perfilAno } from './simplesFixtures';
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
 const obterApuracao = vi.fn();
 const calcularApuracao = vi.fn();
 const registrarDas = vi.fn();
+const obterIssRetido = vi.fn();
 const listParcerias = vi.fn();
 const criarParceria = vi.fn();
 const atualizarParceria = vi.fn();
@@ -19,6 +20,7 @@ vi.mock('../../../../lib/services/simples.service', async (orig) => ({
   simplesService: {
     obterApuracao: (...a: unknown[]) => obterApuracao(...a),
     calcularApuracao: (...a: unknown[]) => calcularApuracao(...a),
+    obterIssRetido: (...a: unknown[]) => obterIssRetido(...a),
     registrarDas: (...a: unknown[]) => registrarDas(...a),
     listParcerias: (...a: unknown[]) => listParcerias(...a),
     obterAliquotas: async (c: string) => aliquotasSimples(c), // PR-D item 15: seção do detalhe em ano SIMPLES
@@ -67,6 +69,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
   beforeEach(() => {
     getTables.mockResolvedValue({ data: [] });
     listParcerias.mockResolvedValue([]);
+    obterIssRetido.mockImplementation(async (c: string) => issRetido(c));
     obterApuracao.mockImplementation(async (c: string): Promise<Apuracao> => apuracaoSimples(c));
     calcularApuracao.mockImplementation(async (c: string): Promise<Apuracao> => apuracaoSimples(c));
   });
@@ -100,9 +103,49 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     expect(lado).toHaveTextContent('R$ 2.572,50');
     expect(lado).toHaveTextContent('R$ 2.600,00');
     expect(lado).toHaveTextContent('R$ 27,50');
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeEnabled());
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
     await waitFor(() => expect(registrarDas).toHaveBeenCalledWith(comp(3), { unitId: 'u1', numeroDocumento: '07202603', valorCents: 260000, vencimento: '2026-04-20' }));
     await waitFor(() => expect(screen.getByTestId(`simples-${comp(3)}`)).toHaveAttribute('data-estado', 'registrado'));
+  });
+
+  // RETENCOES-FONTE item 25 (P1): o valor fora do DAS por ISS retido só segue confirmado.
+  async function abrirDasComIss() {
+    render(<SimplesApuracaoPanel unitId="u1" ano={ANO} perfil={{ ...perfilAno(ANO), regime: 'SIMPLES' }} />);
+    const dlg = await abrir(3);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Calcular' }));
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Registrar DAS oficial' })).toBeEnabled());
+    preencherDas(dlg, '07202603', '2.600,00');
+    return dlg;
+  }
+
+  it('nota com ISS retido: mostra os dois valores e o aviso; sem confirmar não registra; confirmado, manda o valor visto', async () => {
+    obterIssRetido.mockResolvedValue(issRetido(comp(3), {
+      calculadoCents: 100000, declaradoCents: 80000, notas: 2, exigeConfirmacao: true,
+      conferir: [{ documentId: 'n9', numero: '9', valorCents: 5000, motivo: 'parceria' }],
+    }));
+    registrarDas.mockResolvedValue(apuracaoSimples(comp(3), { dasOficial: das, divergenciaCents: 0 }));
+    const dlg = await abrirDasComIss();
+    const caixa = await within(dlg).findByTestId('iss-retido');
+    expect(caixa).toHaveTextContent('R$ 1.000,00');
+    expect(caixa).toHaveTextContent('R$ 800,00');
+    expect(caixa).toHaveTextContent('Nota 9, R$ 50,00: a venda tem cota de parceiro');
+    expect(caixa).toHaveTextContent('não sabe se o cliente recolheu o ISS');
+    const confirmar = within(dlg).getByRole('button', { name: 'Confirmar registro' });
+    expect(confirmar).toBeDisabled();
+    fireEvent.click(within(caixa).getByRole('checkbox'));
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+    await waitFor(() => expect(registrarDas).toHaveBeenCalledWith(comp(3), {
+      unitId: 'u1', numeroDocumento: '07202603', valorCents: 260000, vencimento: '2026-04-20', issRetidoConfirmadoCents: 80000,
+    }));
+  });
+
+  it('consulta do ISS retido falhou: avisa e não deixa registrar às cegas', async () => {
+    obterIssRetido.mockRejectedValue(new Error('fora do ar'));
+    const dlg = await abrirDasComIss();
+    expect(await within(dlg).findByText(/Não foi possível conferir as notas com ISS retido/)).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeDisabled();
   });
 
   it('409: avisa que as entradas mudaram e recalcula sozinho', async () => {
@@ -112,6 +155,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Calcular' }));
     await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Registrar DAS oficial' })).toBeEnabled());
     preencherDas(dlg, '1', '10,00');
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeEnabled());
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
     expect(await within(dlg).findByText(/As entradas mudaram depois do cálculo — calculamos de novo/)).toBeInTheDocument();
     await waitFor(() => expect(calcularApuracao).toHaveBeenCalledTimes(2));
@@ -127,6 +171,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Calcular' }));
     await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Registrar DAS oficial' })).toBeEnabled());
     preencherDas(dlg, '1', '10,00');
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeEnabled());
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
     const erro = await within(within(dlg).getByTestId('das-registro')).findByRole('alert');
     expect(erro).toHaveTextContent('não pode ser registrada');
@@ -140,6 +185,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Calcular' }));
     await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Registrar DAS oficial' })).toBeEnabled());
     preencherDas(dlg, '1', '10,00');
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeEnabled());
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
     expect(await within(dlg).findByText('Você não tem permissão para registrar a apuração do Simples Nacional.')).toBeInTheDocument();
     expect(within(dlg).queryByTestId('das-registro')).toBeNull();
@@ -167,6 +213,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     fireEvent.click(within(dlg).getByRole('button', { name: 'Calcular' }));
     await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Registrar DAS oficial' })).toBeEnabled());
     preencherDas(dlg, '1', '80,90');
+    await waitFor(() => expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeEnabled());
     fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
     await waitFor(() => expect(registrarDas).toHaveBeenCalledWith(comp(2), expect.objectContaining({ valorCents: 8090, vencimento: '2026-03-20' })));
   });

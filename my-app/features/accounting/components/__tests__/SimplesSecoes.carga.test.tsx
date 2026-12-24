@@ -18,6 +18,7 @@ const svc = vi.hoisted(() => ({
   obterDefis: vi.fn(),
   obterHistorico: vi.fn(),
   obterSegregacao: vi.fn(),
+  obterIssRetido: vi.fn(async () => { throw new Error('sem sugestão'); }),
   listParcerias: vi.fn(),
   criarParceria: vi.fn(),
   atualizarParceria: vi.fn(),

@@ -17301,6 +17301,11 @@
               "type": "null"
             }
           ]
+        },
+        "issRetidoConfirmadoCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8796093022207
         }
       },
       "required": [
