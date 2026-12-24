@@ -13,6 +13,7 @@ import type { GetServerSidePropsContext, InferGetServerSidePropsType } from 'nex
 import { UserService } from '../../../lib/services/user.service';
 import type { UpdateUserInput } from '@/types/contracts/users/UserDto.gen';
 import { resolveErrorMessage } from '../../../lib/utils/error-handler';
+import { AdminResetSecondFactor } from '../../../features/users/security/AdminResetSecondFactor';
 
 export const getServerSideProps = async (context: GetServerSidePropsContext) => {
   const { locale } = context;
@@ -59,6 +60,8 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
   const [pageError, setPageError] = useState<string | null>(null);
   const [pageLoading, setPageLoading] = useState(true);
   const [canEdit, setCanEdit] = useState(false);
+  // Fora do `originalUser`: a resposta de salvar não traz o campo.
+  const [resetAllowed, setResetAllowed] = useState<boolean | undefined>(undefined);
 
   // Id inválido (query já pronta e sem id em texto): erro na tela, sem carga. Ajuste no render, uma vez por entrada nesse estado.
   const isInvalidId = !userId && userIdFromQuery !== undefined;
@@ -94,6 +97,7 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
       }
 
       setOriginalUser(userData);
+      setResetAllowed(userData.secondFactorResetAllowed);
 
       setFormData(prev => ({
         ...prev,
@@ -464,6 +468,10 @@ function EditUserPageComponent({ t, i18n }: EditUserPageProps) {
             </button>
           </div>
         </form>
+
+        {resetAllowed !== undefined && originalUser && originalUser.id !== actor?.id && (
+          <AdminResetSecondFactor key={originalUser.id} userId={originalUser.id} allowed={resetAllowed} />
+        )}
       </div>
     </div>
   );

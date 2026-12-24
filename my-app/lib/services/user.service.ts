@@ -6,6 +6,10 @@ import type {
   UpdatePreferencesInput,
   UpdateUserInput,
 } from '@/types/contracts/users/UserDto.gen';
+import type { UserDetailResponseInput } from '@/types/contracts/users/SecondFactorDto.gen';
+
+/** `secondFactorResetAllowed` só vem para o ADMIN (item 31 do segundo fator). */
+type UserDetail = IUser & Pick<UserDetailResponseInput, 'secondFactorResetAllowed'>;
 
 interface PaginationMetadata { page: number; limit: number; total: number; hasMore?: boolean; totalPages?: number; totalCount?: number }
 
@@ -54,9 +58,9 @@ export const UserService = {
   /**
    * Fetches a single user by ID.
    */
-  async getUserById(userId: string): Promise<IUser> {
-    const response = await apiClient.get<{ data: IUser } | IUser>(`/users/${userId}`);
-    return (response as { data?: IUser }).data || (response as IUser);
+  async getUserById(userId: string): Promise<UserDetail> {
+    const response = await apiClient.get<{ data: UserDetail } | UserDetail>(`/users/${userId}`);
+    return (response as { data?: UserDetail }).data || (response as UserDetail);
   },
 
   /**
