@@ -1,7 +1,8 @@
+import bcrypt from 'bcryptjs';
 import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
+import { AppError, ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
 import type { RecoveryState } from '../dtos/SecondFactorDto';
 import {
   ACCOUNT_SECURITY_UNIT_ID,
@@ -13,6 +14,7 @@ import {
   type IRecoveryContact,
 } from '../models/RecoveryContact.model';
 import type { IRecoveryContactRepository } from '../repositories/IRecoveryContactRepository';
+import type { IUserRepository } from '../repositories/IUserRepository';
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,6 +36,7 @@ export class RecoveryContactService {
   constructor(
     private readonly repo: IRecoveryContactRepository,
     private readonly audit: IRecoveryAuditPort,
+    private readonly users: Pick<IUserRepository, 'getPasswordHash'>,
   ) {}
 
   /** Estado da própria conta (item 33). Do número saem só os 4 últimos dígitos; o funcionário não informa telefone. */
@@ -42,6 +45,18 @@ export class RecoveryContactService {
     if (actor.actorKind === 'MEMBER') return nothing;
     const contact = await this.repo.findByUserId(actor.userId);
     return contact ? { ...nothing, phoneLast4: contact.phone.slice(-4) } : { ...nothing, phoneRequired: true };
+  }
+
+  /**
+   * Primeiro número de quem já tem conta (item 34): pede a senha atual. 400, não 401, porque a sessão vale; o limite de
+   * senha errada é da rota.
+   */
+  public async registerFirst(actor: UserContext, phone: string, currentPassword: string): Promise<void> {
+    const hash = await this.users.getPasswordHash(actor.userId);
+    if (!hash || !(await bcrypt.compare(currentPassword, hash))) {
+      throw new AppError('A senha atual está incorreta.', 400, 'CURRENT_PASSWORD_INVALID');
+    }
+    await this.set(actor.userId, phone);
   }
 
   /** Grava o primeiro número. */

@@ -2083,7 +2083,7 @@ export class ApplicationFactory {
       ),
       teammateTurnLimits,
     );
-    const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService);
+    const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService, this.repositories.user);
 
     const authThrottleService = new AuthThrottleService(this.repositories.authThrottle);
     // Sem as variáveis PLATFORM_MAIL_* o transporte é o nulo: recusa, e nada sai da máquina.
