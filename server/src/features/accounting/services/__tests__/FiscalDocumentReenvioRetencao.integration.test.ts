@@ -13,13 +13,14 @@ const DONO = 'u-dfe-reenvio-retencao';
 const scope = resolveAccountingScopeInternal({ userId: DONO }, 'unit-dfe-reenvio-retencao');
 const repo = new FiscalDocumentRepository();
 const reassembleGroupForReenvio = jest.fn();
+const append = jest.fn();
 const service = new FiscalDocumentLifecycleService(
   repo,
   { getById: jest.fn(async (_s: unknown, id: string) => ({ id })), reassembleGroupForReenvio } as never,
   {} as never,
   {} as never,
   { canEmitFiscalDocument: () => true } as never,
-  { append: jest.fn() } as never,
+  { append } as never,
   { findOverlapping: async () => [] } as never,
 );
 
@@ -85,5 +86,26 @@ describe('reenvio da NFS-e rejeitada — a retenção do documento é a da tenta
     await repo.transition(scope, doc.id, { status: 'AUTHORIZED' });
     const noRelatorio = (await repo.findForIssReport(scope, '2026-11-01', '2026-11-30', ['AUTHORIZED'])).find((d) => d.id === doc.id);
     expect(noRelatorio?.tpRetISSQN).toBe(depois);
+  });
+
+  it('item 25 (P2): o motivo da alíquota divergente chega à remontagem e a trilha registra a tentativa nova', async () => {
+    const criado = await repo.createSent(scope, {
+      kind: 'NFSE', saleId: 'sale-aliquota', cTribNac: '060101', anchorEntryId: 'entry-x', ambiente: 'producao', partner: 'null', serie: 1,
+      numero: 900n, dCompet: '2026-11-10', vServCents: 10000n, tpRetISSQN: 2, payloadJson: JSON.stringify(dps(2)),
+    });
+    await repo.transition(scope, criado.id, { status: 'REJECTED' });
+    const motivo = 'orientação do contador por escrito';
+    reassembleGroupForReenvio.mockResolvedValueOnce({
+      vServCents: 10000, payload: dps(2), cnpjEmitente: '11222333000181', partnerAccountRef: null,
+      aliquotaIssLiberada: { cTribNac: '060101', competencia: '2026-11', aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', mesReferencia: '2026-10', detalhe: null, motivo },
+    });
+    append.mockClear();
+
+    await service.reenviar(scope, criado.id, { motivo });
+
+    expect(reassembleGroupForReenvio.mock.lastCall).toContainEqual({ motivo });
+    expect(append.mock.calls.map((c) => c[2]).filter((e) => e.eventType === 'dfe.iss_rate_override')).toEqual([
+      expect.objectContaining({ targetId: criado.id, payload: expect.objectContaining({ attemptNo: 2, aliquotaNota: '5.00', reason: motivo }) }),
+    ]);
   });
 });

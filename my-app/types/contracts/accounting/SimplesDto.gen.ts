@@ -120,6 +120,8 @@ numeroDocumento: string
 valorCents: number
 vencimento: string
 sourceDocumentId?: (string | null)
+issRetidoConfirmadoCents?: number
+issRetidoConferencia?: string
 }
 export interface AnoParamInput {
 ano: number

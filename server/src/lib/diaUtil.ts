@@ -22,6 +22,13 @@ export function diaUtilEmOuAntes(data: string, feriados: Feriados, codMun: strin
   return andar(data, -1, feriados, codMun);
 }
 
+/** O n-ésimo dia útil depois de `data`; se o mês não tiver tantos, segue pelo seguinte. */
+export function enesimoDiaUtilDepois(data: string, n: number, feriados: Feriados, codMun: string | null): string {
+  let dia = data;
+  for (let i = 0; i < n; i += 1) dia = andar(dateOnlyFromDayNumber(dayNumberFromDateOnly(dia) + 1), 1, feriados, codMun);
+  return dia;
+}
+
 /** Conta os dias úteis depois de `hoje` até uma data, inclusive; 0 se ela é hoje ou já passou. Serve a uma lista inteira. */
 export function contadorDeDiasUteis(hoje: string, feriados: Feriados, codMun: string | null): (data: string) => number {
   const inicio = dayNumberFromDateOnly(hoje);

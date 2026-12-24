@@ -13,4 +13,6 @@ export interface ObligationCalendarPort {
   periodBounds(period: string): { start: string; end: string };
   /** Conta os dias úteis depois de `today` até `dueDate`, inclusive; 0 se o prazo é hoje ou já passou. */
   businessDayCounter(ownerUserId: string, today: string): Promise<(dueDate: string) => number>;
+  /** PR-2 item 17: o dia de corte de um período, o n-ésimo dia útil do mês seguinte ao fim dele. */
+  cutoffDays(ownerUserId: string, businessDay: number): Promise<(period: string) => string>;
 }

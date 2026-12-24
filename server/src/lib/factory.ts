@@ -259,6 +259,7 @@ import { ReinfService } from '../features/accounting/services/ReinfService';
 import { SimplesEntradasService } from '../features/accounting/services/SimplesEntradasService';
 import { ReceitaFiscalService } from '../features/accounting/services/ReceitaFiscalService';
 import { ReceitaFiscalRecebimentoService } from '../features/accounting/services/ReceitaFiscalRecebimentoService';
+import { SimplesIssRetidoService } from '../features/accounting/services/SimplesIssRetidoService';
 import { SimplesApuracaoService } from '../features/accounting/services/SimplesApuracaoService';
 import { SimplesDeclaracaoService } from '../features/accounting/services/SimplesDeclaracaoService';
 import { SimplesRegistroCaixaService } from '../features/accounting/services/SimplesRegistroCaixaService';
@@ -318,6 +319,9 @@ import { DepreciationService } from '../features/accounting/services/Depreciatio
 import { FixedAssetParteBReader } from '../features/accounting/paises/br/services/FixedAssetParteBReader';
 import { FiscalDocumentEmissionService } from '../features/accounting/services/FiscalDocumentEmissionService';
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
+import { IssRetidoAliquotaService } from '../features/accounting/services/IssRetidoAliquotaService';
+import { IssRetidoContabilService } from '../features/accounting/services/IssRetidoContabilService';
+import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
@@ -1218,6 +1222,7 @@ export class ApplicationFactory {
     interestOnEquity: InterestOnEquityService; // IRRF-DISTRIBUICAO PR-3
     fiscalDocumentEmission: FiscalDocumentEmissionService;
     fiscalDocumentLifecycle: FiscalDocumentLifecycleService;
+    issRetidoContabil: IssRetidoContabilService;
     fiscalNumberVoid: FiscalNumberVoidService; // BE-INCR-NFCE itens 24–25
     lalur: LalurService;
     accountingContact: AccountingContactService;
@@ -1240,6 +1245,7 @@ export class ApplicationFactory {
     receitaFiscal: ReceitaFiscalService; // X14 PR-2
     receitaFiscalRecebimento: ReceitaFiscalRecebimentoService; // X14-CAIXA PR-1
     simplesApuracao: SimplesApuracaoService; // X14 PR-3
+    simplesIssRetido: SimplesIssRetidoService;
     simplesDeclaracao: SimplesDeclaracaoService; // X14 PR-4
     simplesRegistroCaixa: SimplesRegistroCaixaService; // X14-CAIXA PR-3
     pisCofinsAssessment: PisCofinsAssessmentService; // X8 PR-2
@@ -1627,7 +1633,13 @@ export class ApplicationFactory {
     // ever observes this bootstrap value. Kept here unchanged so every test/tool that constructs
     // `ApplicationFactory` directly (not through `server.ts`) keeps working with zero diff — see
     // `initializeAccountingSyncFromBindings()` below for the full design rationale.
-    const accountingSyncService = new AccountingSyncService(postingService, buildSaleAccountingMappers());
+    const issRetidoContabilService = new IssRetidoContabilService(
+      this.repositories.fiscalDocument,
+      this.repositories.fiscalProfile,
+      this.repositories.account,
+      postingService,
+    );
+    const accountingSyncService = new AccountingSyncService(postingService, buildSaleAccountingMappers(), { issRetido: issRetidoContabilService });
 
     const accountingReportService = new AccountingReportService(
       this.repositories.account,
@@ -2000,6 +2012,15 @@ export class ApplicationFactory {
     );
     fiscalDocumentEmissionService.setContingencia(nfceContingenciaService);
     fiscalDocumentLifecycleService.setContingenciaHandler(fiscalDocumentEmissionService.contingenciaHandler());
+    // RETENCOES-FONTE item 25: o ISS retido entra no razão depois da nota, e os avisos saem na leitura dela.
+    fiscalDocumentLifecycleService.setIssRetidoHandler((scope, id) => issRetidoContabilService.sync(scope, id));
+    fiscalDocumentEmissionService.setIssRetidoPendencias((scope, docs) => issRetidoContabilService.pendenciasDe(scope, docs));
+    // Item 25 (P2): lê a apuração por dentro, porque quem emite a nota pode não ter acesso a ela; só os percentuais saem.
+    fiscalDocumentEmissionService.setIssRetidoAliquota(
+      new IssRetidoAliquotaService((scope, competencia) =>
+        this.services.simplesApuracao.aliquotas(resolveAccountingScopeInternal({ userId: scope.ownerUserId }, scope.unitId), competencia),
+      ),
+    );
     nfceContingenciaService.setResultApplier((scope, doc, result) => fiscalDocumentLifecycleService.aplicarResultadoDoEnvio(scope, doc, result));
     // Decisão 5 de D-2026-10-29-X10A-PR7-9-FORKS: a reautorização no PSC envia as PENDING_SIGNATURE da unidade.
     pscCredentialService.setOnAuthorized(async (scope) => {
@@ -2224,6 +2245,16 @@ export class ApplicationFactory {
       this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
       this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
     );
+    const simplesIssRetidoService = new SimplesIssRetidoService(
+      this.repositories.fiscalDocument,
+      this.repositories.receitaFiscal,
+      this.repositories.receitaFiscalRecebimento,
+      this.repositories.simplesEntradas,
+      this.repositories.companyFiscalProfile,
+      simplesApuracaoService,
+      auditService,
+      this.policies.accounting,
+    );
     const ibsCbsAssessmentService = new IbsCbsAssessmentService(
       this.repositories.consumptionTaxAssessment,
       this.repositories.companyFiscalProfile,
@@ -2390,6 +2421,7 @@ export class ApplicationFactory {
       depreciation: depreciationService,
       fiscalDocumentEmission: fiscalDocumentEmissionService,
       fiscalDocumentLifecycle: fiscalDocumentLifecycleService,
+      issRetidoContabil: issRetidoContabilService,
       fiscalNumberVoid: fiscalNumberVoidService,
       nfceContingencia: nfceContingenciaService,
       chat: new ChatService(
@@ -2673,6 +2705,7 @@ export class ApplicationFactory {
       receitaFiscalRecebimento: new ReceitaFiscalRecebimentoService(this.repositories.receitaFiscalRecebimento, this.repositories.companyFiscalProfile),
       // BE-INCR-SIMPLES-NACIONAL PR-3 (nó X14): apuração ME/EPP, registro do DAS oficial e provisão.
       simplesApuracao: simplesApuracaoService,
+      simplesIssRetido: simplesIssRetidoService,
       // BE-INCR-SIMPLES-NACIONAL PR-4 (nó X14, itens 27–28): espelhos DASN-SIMEI e DEFIS.
       simplesDeclaracao: new SimplesDeclaracaoService(
         this.repositories.simplesDeclaracao,
@@ -2736,8 +2769,8 @@ export class ApplicationFactory {
         pendings: this.repositories.reconcilePending,
         calendar: new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService),
         handlers: [
-          new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment),
-          new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment),
+          new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport, taxAssessmentService),
+          new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport),
           new IbsCbsObrigacaoAdapter(ibsCbsAssessmentService, this.repositories.consumptionTaxAssessment),
           new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
         ],
@@ -3159,7 +3192,10 @@ export class ApplicationFactory {
    */
   public async initializeAccountingSyncFromBindings(): Promise<void> {
     const registrations = await this.getAccountingBindingFeederService().buildActiveMapperRegistrations();
-    this.services.accountingSync = new AccountingSyncService(this.services.posting, registrations, { declaredEventKeys: declaredEventKeys() });
+    this.services.accountingSync = new AccountingSyncService(this.services.posting, registrations, {
+      declaredEventKeys: declaredEventKeys(),
+      issRetido: this.services.issRetidoContabil,
+    });
   }
 
   /** A cadeia serial da recarga: uma por factory (um processo — T11). */
@@ -3252,6 +3288,7 @@ export class ApplicationFactory {
   public getSimplesEntradasService = (): SimplesEntradasService => this.services.simplesEntradas;
   public getReceitaFiscalService = (): ReceitaFiscalService => this.services.receitaFiscal;
   public getReceitaFiscalRecebimentoService = (): ReceitaFiscalRecebimentoService => this.services.receitaFiscalRecebimento;
+  public getSimplesIssRetidoService = (): SimplesIssRetidoService => this.services.simplesIssRetido;
   public getSimplesApuracaoService = (): SimplesApuracaoService => this.services.simplesApuracao;
   public getSimplesDeclaracaoService = (): SimplesDeclaracaoService => this.services.simplesDeclaracao;
   public getSimplesRegistroCaixaService = (): SimplesRegistroCaixaService => this.services.simplesRegistroCaixa;
@@ -3323,6 +3360,7 @@ export class ApplicationFactory {
   public getDepreciationService = (): DepreciationService => this.services.depreciation;
   public getFiscalDocumentEmissionService = (): FiscalDocumentEmissionService => this.services.fiscalDocumentEmission;
   public getFiscalDocumentLifecycleService = (): FiscalDocumentLifecycleService => this.services.fiscalDocumentLifecycle;
+  public getIssRetidoContabilService = (): IssRetidoContabilService => this.services.issRetidoContabil;
   public getFiscalNumberVoidService = (): FiscalNumberVoidService => this.services.fiscalNumberVoid;
   public getFiscalDocumentRepository = (): IFiscalDocumentRepository => this.repositories.fiscalDocument;
   public getLalurService = (): LalurService => this.services.lalur;

@@ -20,6 +20,7 @@ jest.mock('../../../../lib/factory', () => ({
 }));
 
 import { FiscalDocumentEmissionService } from '../FiscalDocumentEmissionService';
+import { IssRetidoAliquotaService } from '../IssRetidoAliquotaService';
 import { NullEmissor } from '../../adapters/dfe/NullEmissor';
 import { SERVICE_REVENUE_ACCOUNT } from '../../domain/mappers/revenueSplit';
 import type { AccountingScope } from '../../models/AccountingScope';
@@ -919,6 +920,45 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     const r = await daVenda({ issRetidoTomadorPj }).service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
     expect(r.payload.infDPS.valores.trib.tribMun.tpRetISSQN).toBe(esperado);
     expect(r.payload.infDPS.toma?.end).toEqual(issRetidoTomadorPj ? END : undefined);
+  });
+
+  describe('item 25 (P2): alíquota do ISS retido diferente da calculada', () => {
+    const SIMPLES = { regimeTributario: 'SIMPLES', regApTribSN: 1, pTotTribSNCent: 400, issAliquotaBp: 500 };
+    const MOTIVO = { motivo: 'orientação do contador por escrito' };
+    const montar = () => {
+      const m = daVenda(SIMPLES);
+      m.service.setIssRetidoAliquota(new IssRetidoAliquotaService(async () =>
+        ({ regra: 'NORMAL', mesReferencia: '2026-10', atividades: [{ natureza: 'SERVICO', cTribNac: '060101', issRetencao: '3.4320' }] }) as never));
+      return m;
+    };
+    const daLiberacao = (audit: { append: jest.Mock }) => audit.append.mock.calls.map((c) => c[2]).filter((e) => e.eventType === 'dfe.iss_rate_override');
+
+    it('prévia mostra as duas alíquotas; sem liberação não sai número nem documento', async () => {
+      const { service, repo } = montar();
+      const previa = await service.preview(SCOPE, SALE_ID, 'NFSE');
+      expect(previa.ok).toBe(true);
+      expect(previa.divergenciasAliquotaIss).toEqual([expect.objectContaining({ aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', mesReferencia: '2026-10' })]);
+      await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toMatchObject({ errorCode: 'ISS_RETIDO_ALIQUOTA_DIVERGENTE' });
+      expect(repo.nextNumber).not.toHaveBeenCalled();
+      expect(repo.createSent).not.toHaveBeenCalled();
+    });
+
+    it('com motivo a nota sai com a alíquota do cadastro e a trilha guarda os dois números e o motivo', async () => {
+      const { service, repo, auditService } = montar();
+      await service.emit(SCOPE, SALE_ID, 'NFSE', MOTIVO);
+      const gravado = repo.createSent.mock.calls[0][1] as { payloadJson: string };
+      expect((JSON.parse(gravado.payloadJson) as DpsPayload).infDPS.valores.trib.tribMun.pAliq).toBe('5.00');
+      expect(daLiberacao(auditService as never)).toEqual([
+        expect.objectContaining({ payload: expect.objectContaining({ attemptNo: 1, aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', reason: MOTIVO.motivo }) }),
+      ]);
+    });
+
+    it('remontagem do reenvio passa pela mesma conferência e devolve a liberação', async () => {
+      const { service } = montar();
+      const remontar = (l?: typeof MOTIVO) => service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID, l);
+      await expect(remontar()).rejects.toMatchObject({ errorCode: 'ISS_RETIDO_ALIQUOTA_DIVERGENTE' });
+      expect((await remontar(MOTIVO)).aliquotaIssLiberada).toMatchObject({ aliquotaNota: '5.00', motivo: MOTIVO.motivo });
+    });
   });
 
   it('item 25: saldo de pacote vencido com ISS retido fica bloqueado; sem retenção (CPF) segue emitindo', async () => {

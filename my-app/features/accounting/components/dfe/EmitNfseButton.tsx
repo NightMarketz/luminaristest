@@ -6,6 +6,7 @@ import { formatCents } from '../../lib/formatCents';
 import { resolveError } from '../../lib/resolveError';
 import { useAccountingT } from '../../lib/useAccountingT';
 import { btn, errorBox, primaryBtn, warnBox } from './dfeUi';
+import { LiberacaoAliquotaIssField, motivoValido } from './LiberacaoAliquotaIssField';
 
 export interface EmitNfseButtonProps {
   unitId: string;
@@ -22,6 +23,7 @@ export interface EmitNfseButtonProps {
  * Botão "Emitir NFS-e" do detalhe da venda (C.2, item 15; F-FE-DFE-3): visível com a venda finalizada e o emissor
  * habilitado (`GET /status`). Clique → `preview` → modal: com pendência, a lista do BE íntegra e nenhum `emit`; sem
  * pendência, quantos documentos saem, o total, o aviso de diferença com o razão e o de competência fora do mês.
+ * Alíquota do ISS retido diferente da calculada: mostra as duas e só confirma com o motivo escrito.
  */
 export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }: EmitNfseButtonProps) {
   const { t, tRef } = useAccountingT();
@@ -30,6 +32,7 @@ export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [emitting, setEmitting] = useState(false);
+  const [motivo, setMotivo] = useState('');
 
   useEffect(() => {
     if (!isFinalized) return;
@@ -43,8 +46,12 @@ export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }
 
   if (!isFinalized || !enabled) return null;
 
+  const divergencias = preview?.divergenciasAliquotaIss ?? [];
+  const pct = (v: string) => `${v.replace('.', ',')}%`;
+
   async function openPreview() {
     setPreviewing(true);
+    setMotivo('');
     setError(null);
     try {
       setPreview(await dfeService.preview({ unitId, saleId, kind: 'NFSE' }));
@@ -60,7 +67,10 @@ export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }
     setEmitting(true);
     setError(null);
     try {
-      const docs = await dfeService.emit({ unitId, saleId, kind: 'NFSE' });
+      const docs = await dfeService.emit({
+        unitId, saleId, kind: 'NFSE',
+        ...(divergencias.length > 0 ? { liberacaoAliquotaIss: { motivo: motivo.trim() } } : {}),
+      });
       setPreview(null);
       onEmitted(docs);
     } catch (e: unknown) {
@@ -95,7 +105,7 @@ export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }
               {preview?.ok ? t('dfe.cancel', 'Cancelar') : t('dfe.close', 'Fechar')}
             </button>
             {preview?.ok && (
-              <button type="button" className={primaryBtn} disabled={emitting} onClick={() => void confirmEmit()}>
+              <button type="button" className={primaryBtn} disabled={emitting || (divergencias.length > 0 && !motivoValido(motivo))} onClick={() => void confirmEmit()}>
                 {emitting ? t('dfe.sending', 'Enviando…') : t('dfe.emit.confirm', 'Confirmar')}
               </button>
             )}
@@ -129,6 +139,22 @@ export function EmitNfseButton({ unitId, saleId, isFinalized, label, onEmitted }
             {preview.competenciaAlerta && (
               <div role="alert" className={warnBox} data-testid="emit-competencia">
                 {t('dfe.emit.competencia', 'A competência da venda é de outro mês — confira se a emissão fora do mês é permitida.')}
+              </div>
+            )}
+            {divergencias.length > 0 && (
+              <div role="alert" className={`${warnBox} space-y-2`} data-testid="emit-aliquota-iss">
+                <p>{t('dfe.aliquotaIss.titulo', 'A alíquota do ISS retido na nota é diferente da calculada para o Simples. Corrija no perfil fiscal ou escreva o motivo para emitir assim.')}</p>
+                <ul className="list-disc space-y-1 pl-5">
+                  {divergencias.map((d) => (
+                    <li key={d.cTribNac}>
+                      {d.cTribNac}: {t('dfe.aliquotaIss.nota', 'na nota')} {pct(d.aliquotaNota)};{' '}
+                      {d.aliquotaEfetiva
+                        ? `${t('dfe.aliquotaIss.calculada', 'calculada')} ${pct(d.aliquotaEfetiva)} (${t('dfe.aliquotaIss.mes', 'mês de referência')} ${d.mesReferencia ?? ''})`
+                        : `${t('dfe.aliquotaIss.semCalculo', 'o sistema não conseguiu calcular:')} ${d.detalhe ?? ''}`}
+                    </li>
+                  ))}
+                </ul>
+                <LiberacaoAliquotaIssField value={motivo} disabled={emitting} onChange={setMotivo} />
               </div>
             )}
           </div>

@@ -88,6 +88,7 @@ export interface CompanyFiscalProfileView {
   ibsCbsOpcaoS1: IbsCbsOpcao | null; // X14 PR-2 item 14
   ibsCbsOpcaoS2: IbsCbsOpcao | null;
   complianceAutoConfirmFamilies: string[]; // CICLO-FISCAL item 16
+  complianceAutoConfirmSince: Record<string, string>; // item 17: família → dia em que foi ligada
   complianceCutoffBusinessDay: number;
   assessmentUnitId: string | null;
   updatedAt: string;
@@ -234,7 +235,8 @@ export class CompanyFiscalProfileService {
         complianceCutoffBusinessDay: data.complianceCutoffBusinessDay ?? 5,
         assessmentUnitId: data.assessmentUnitId ?? null,
       };
-      const row = await this.repo.upsert(scope, ano, atual ? data : { ...data, ...politicaPadrao }, tx);
+      const gravar = atual ? data : { ...data, ...politicaPadrao };
+      const row = await this.repo.upsert(scope, ano, { ...gravar, ...(await this.confirmaDesde(scope, ano, gravar, atual, tx)) }, tx);
       await this.auditUpdated(tx, scope, row);
       const esperado = regimeUnidadeEsperado(data.regime as RegimeEmpresa);
       const unidadesDivergentes =
@@ -382,7 +384,7 @@ export class CompanyFiscalProfileService {
       // X7 Fase B PR-4 (item 2 + achado do review, decisão do dono 05/10): o ano sem perfil é TRIMESTRAL no e-Lalur.
       await this.assertTrocaDeFormaSemLalur(scope, ano, null, data, tx);
       await this.assertRefs(scope, data, tx);
-      const row = await this.repo.upsert(scope, ano, data, tx);
+      const row = await this.repo.upsert(scope, ano, { ...data, ...(await this.confirmaDesde(scope, ano, data, null, tx)) }, tx);
       await this.auditUpdated(tx, scope, row, anoAnterior);
       return toView(row);
     });
@@ -493,6 +495,26 @@ export class CompanyFiscalProfileService {
     }
   }
 
+  /**
+   * CICLO-FISCAL item 17 (dono, 23/12/2026: "só dali em diante"): o dia em que cada família foi ligada. Quem entra conta de
+   * hoje; quem já estava mantém o seu; quem sai o perde. Perfil que nasce herda o do ano anterior: a virada não religa nada.
+   */
+  private async confirmaDesde(
+    scope: AccountingScope,
+    ano: number,
+    data: CompanyFiscalProfileData,
+    atual: CompanyFiscalProfile | null,
+    tx: Prisma.TransactionClient,
+  ): Promise<Pick<CompanyFiscalProfileData, 'complianceAutoConfirmSince'>> {
+    const familias = data.complianceAutoConfirmFamilies as string[] | undefined;
+    if (!familias) return {};
+    const antes = atual ?? (await this.repo.findByYear(scope, ano - 1, tx));
+    const ligadas = (antes?.complianceAutoConfirmFamilies as string[] | null | undefined) ?? [];
+    const desde = (antes?.complianceAutoConfirmSince as Record<string, string> | null | undefined) ?? {};
+    const hoje = scopeToday(scope);
+    return { complianceAutoConfirmSince: Object.fromEntries(familias.map((f) => [f, (ligadas.includes(f) && desde[f]) || hoje])) };
+  }
+
   private async auditUpdated(tx: Prisma.TransactionClient, scope: AccountingScope, row: CompanyFiscalProfile, copiadoDe?: number): Promise<void> {
     const b = (v: boolean | null) => (v === null ? '' : String(v));
     await this.auditService.append(tx, scope, {
@@ -538,6 +560,7 @@ export class CompanyFiscalProfileService {
         declaraCessaoMaoDeObraMedica: b(row.declaraCessaoMaoDeObraMedica),
         // CICLO-FISCAL item 16: códigos de família, número e id
         complianceAutoConfirmFamilies: ((row.complianceAutoConfirmFamilies as string[] | null) ?? []).join(','),
+        complianceAutoConfirmSince: Object.entries((row.complianceAutoConfirmSince as Record<string, string> | null) ?? {}).map(([f, d]) => `${f}:${d}`).join(','),
         complianceCutoffBusinessDay: String(row.complianceCutoffBusinessDay),
         assessmentUnitId: row.assessmentUnitId ?? '',
         ...(copiadoDe === undefined ? {} : { copiadoDe: String(copiadoDe) }),
@@ -751,6 +774,7 @@ function toView(row: CompanyFiscalProfile): CompanyFiscalProfileView {
     declaraLocacaoImovelProprio: row.declaraLocacaoImovelProprio,
     declaraCessaoMaoDeObraMedica: row.declaraCessaoMaoDeObraMedica,
     complianceAutoConfirmFamilies: (row.complianceAutoConfirmFamilies as string[] | null) ?? [],
+    complianceAutoConfirmSince: (row.complianceAutoConfirmSince as Record<string, string> | null) ?? {},
     complianceCutoffBusinessDay: row.complianceCutoffBusinessDay,
     assessmentUnitId: row.assessmentUnitId,
     updatedAt: row.updatedAt.toISOString(),

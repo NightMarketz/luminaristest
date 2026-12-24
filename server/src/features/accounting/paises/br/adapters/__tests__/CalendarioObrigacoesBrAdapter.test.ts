@@ -47,6 +47,16 @@ it.each([
   expect(montar([]).adapter.periodBounds(period)).toEqual({ start, end });
 });
 
+it.each([
+  ['2026-11', 5, '2026-12-07'],
+  ['2026-T04', 5, '2027-01-08'], // 01/01 é feriado
+  ['2026-A00', 1, '2027-01-04'],
+  ['2027-02', 2, '2027-03-03'], // 02/03 é feriado do município
+  ['2026-11', 25, '2027-01-06'], // dezembro tem 22 dias úteis: segue por janeiro
+])('dia de corte de %s, %dº dia útil depois do fim do período: %s', async (period, n, dia) => {
+  expect((await montar([], [MUNICIPIO]).adapter.cutoffDays('pj', n))(period)).toBe(dia);
+});
+
 describe('dias úteis até o vencimento', () => {
   it('conta depois de hoje até o vencimento, sem fim de semana nem feriado; hoje ou vencido = 0', async () => {
     const ate = await montar([]).adapter.businessDayCounter('pj', '2026-12-23'); // quarta; 25/12 é feriado, 26 e 27 fim de semana

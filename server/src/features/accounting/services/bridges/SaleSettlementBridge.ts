@@ -120,6 +120,7 @@ export async function maybeSyncSaleSettled(
           ? scopeDay(scope, data.paidAt)
           : saleDayAsWritten(scope, typeof data.date === 'string' ? data.date : undefined),
       paymentMethod,
+      ...(typeof data.paidAt === 'string' ? { paidAt: data.paidAt } : {}),
       label: `Liquidação ${row.id}`,
     });
     await getFactory().getAccountingSyncService().sync(scope, event);

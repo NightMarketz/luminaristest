@@ -39,6 +39,10 @@ export const avisoDeRetencao = (tributo: string, valorCents: string): Aviso => (
   blocking: true,
 });
 
+/** Dono, 23/12/2026: marcar como paga ou entregue conta como entrega, e daí em diante a rotina só avisa. */
+export const AVISO_VALOR_MUDOU_APOS_MARCACAO =
+  'O valor desta apuração mudou depois que a obrigação, ou a DCTFWeb do período, foi marcada como paga ou entregue. Confira se falta retificar ou pagar a diferença; se a marcação foi engano, desfaça-a.';
+
 /** Pré-requisito de quem calculou a prévia mas não tem onde lançar a provisão. */
 export const contasDaProvisao = (configuradas: boolean): Prerequisite[] =>
   configuradas ? [] : [{ code: 'PROVISION_ACCOUNTS_MISSING', detail: 'Configure as contas da provisão no perfil fiscal da unidade.' }];

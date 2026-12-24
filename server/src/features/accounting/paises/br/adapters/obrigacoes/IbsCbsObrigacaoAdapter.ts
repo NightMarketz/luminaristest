@@ -1,9 +1,10 @@
 import type { AccountingScope } from '../../../../models/AccountingScope';
 import type { IConsumptionTaxAssessmentRepository } from '../../../../repositories/IConsumptionTaxAssessmentRepository';
 import type { IbsCbsAssessmentService } from '../../../../services/IbsCbsAssessmentService';
-import type { ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
+import type { ObligationConfirmationPort, ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';
 import { IbsCbsAssessmentPreviewSchema } from '../../../../dtos/IbsCbsAssessmentDto';
 import { entradaDaOcorrencia, preRequisitoDoErro, unidadeDaUltima } from './comum';
+import { ConfirmacaoDeIbsCbs } from './ConfirmacaoDeIbsCbs';
 
 /** CICLO-FISCAL PR-1 (itens 8 e 9) — IBS e CBS do regime regular: a prévia do IBS-CBS-2027, um tributo por ocorrência. */
 export class IbsCbsObrigacaoAdapter implements ObligationHandlerPort {
@@ -11,10 +12,14 @@ export class IbsCbsObrigacaoAdapter implements ObligationHandlerPort {
   readonly obligations = ['CBS', 'IBS'];
   readonly toPrerequisite = preRequisitoDoErro;
 
+  readonly confirmation: ObligationConfirmationPort;
+
   constructor(
-    private readonly service: Pick<IbsCbsAssessmentService, 'previewPeloSistema'>,
+    private readonly service: Pick<IbsCbsAssessmentService, 'previewPeloSistema' | 'confirmarPeloSistema' | 'reconcileProvisaoPeloSistema'>,
     private readonly repo: Pick<IConsumptionTaxAssessmentRepository, 'findMany'>,
-  ) {}
+  ) {
+    this.confirmation = new ConfirmacaoDeIbsCbs(service, repo, (scope, occurrence) => this.preview(scope, occurrence));
+  }
 
   async lastConfirmedUnit(ownerUserId: string, fiscalYear: number): Promise<string | null> {
     return unidadeDaUltima((await this.repo.findMany(ownerUserId, fiscalYear)).filter((r) => r.status === 'CONFIRMED'));
