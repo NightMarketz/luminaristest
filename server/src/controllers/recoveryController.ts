@@ -8,7 +8,13 @@ import { RecoveryPhoneFirstSchema } from '@/features/users/dtos/SecondFactorDto'
 
 const service = () => getFactory().getRecoveryContactService();
 
-export const getRecoveryState = handler((actor) => service().state(actor));
+const releases = () => getFactory().getPasswordReleaseService();
+
+/** O pedido de liberação da senha é de outro serviço: a resposta é montada aqui (RECUPERAR-SENHA, item 43). */
+export const getRecoveryState = handler(async (actor) => ({
+  ...(await service().state(actor)),
+  passwordRelease: await releases().openFor(actor.userId),
+}));
 
 export const setFirstRecoveryPhone = handler(async (actor, req) => {
   const { phone, currentPassword } = RecoveryPhoneFirstSchema.parse(req.body);

@@ -46,6 +46,9 @@ import type { IAuthThrottleRepository } from '../features/users/repositories/IAu
 import { EmailDeliveryService } from '../features/email/services/EmailDeliveryService';
 import { AuthThrottleService } from '../features/users/services/AuthThrottleService';
 import { PasswordResetService } from '../features/users/services/PasswordResetService';
+import { PasswordReleaseRepository } from '../features/users/repositories/PasswordReleaseRepository';
+import type { IPasswordReleaseRepository } from '../features/users/repositories/IPasswordReleaseRepository';
+import { PasswordReleaseService } from '../features/users/services/PasswordReleaseService';
 import { renderEmail } from '../features/email/domain/templates';
 import { createPlatformMailAlert } from '../features/email/services/platformMailAlert';
 import { createPlatformMailTransport } from '../features/email/services/GmailApiTransport';
@@ -989,6 +992,7 @@ export class ApplicationFactory {
     tenantAccess: ITenantAccessRepository; // USUARIOS-DO-TENANT UT-1.1b (leitura do acesso por papel)
     emailMessage: IEmailMessageRepository; // porta de e-mail (RECUPERAR-SENHA PR-1)
     passwordResetToken: IPasswordResetTokenRepository; // RECUPERAR-SENHA PR-2b
+    passwordRelease: IPasswordReleaseRepository; // RECUPERAR-SENHA PR-6
     authThrottle: IAuthThrottleRepository; // RECUPERAR-SENHA PR-2b
     interviewSession: IInterviewSessionRepository; // W4 (BE-INCR-INTERVIEW-SESSION)
     account: IAccountRepository;
@@ -1235,6 +1239,7 @@ export class ApplicationFactory {
     emailDelivery: EmailDeliveryService; // porta de e-mail (RECUPERAR-SENHA PR-1)
     authThrottle: AuthThrottleService; // RECUPERAR-SENHA PR-2b
     passwordReset: PasswordResetService; // RECUPERAR-SENHA PR-3
+    passwordRelease: PasswordReleaseService; // RECUPERAR-SENHA PR-6
     crmReport: CrmReportService; // BE-INCR-CRM-REPORT-BUILDER PR-2 (item 11)
     depreciationRate: DepreciationRateService;
     fixedAssetClass: FixedAssetClassService;
@@ -1300,6 +1305,7 @@ export class ApplicationFactory {
       tenantAccess: new TenantAccessRepository(),
       emailMessage: new EmailMessageRepository(),
       passwordResetToken: new PasswordResetTokenRepository(),
+      passwordRelease: new PasswordReleaseRepository(),
       authThrottle: new AuthThrottleRepository(),
       interviewSession: new InterviewSessionRepository(),
       account: new AccountRepository(),
@@ -2095,7 +2101,12 @@ export class ApplicationFactory {
       emailDeliveryService,
       this.repositories.user,
     );
+    const passwordReleaseService = new PasswordReleaseService({
+      releases: this.repositories.passwordRelease,
+      users: this.repositories.user,
+    });
     this.services = {
+      passwordRelease: passwordReleaseService,
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
       // BE-INCR-ACCOUNTING-POLICY-VERSION (GOV-CONTADOR, F-GOV-6 b): proposta/aprovação/rejeição de parâmetro governado.
@@ -3193,6 +3204,7 @@ export class ApplicationFactory {
   public getEmailDeliveryService = (): EmailDeliveryService => this.services.emailDelivery;
   public getAuthThrottleService = (): AuthThrottleService => this.services.authThrottle;
   public getPasswordResetService = (): PasswordResetService => this.services.passwordReset;
+  public getPasswordReleaseService = (): PasswordReleaseService => this.services.passwordRelease;
   public getPasswordResetTokenRepository = (): IPasswordResetTokenRepository => this.repositories.passwordResetToken;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;

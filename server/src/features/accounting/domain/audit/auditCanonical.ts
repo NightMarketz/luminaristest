@@ -523,6 +523,13 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   // Nunca o segredo do link, o resumo, o e-mail ou o endereço de rede.
   'password.reset_requested': ['userId', 'origin'],
   'password.reset_completed': ['userId', 'origin'],
+  // BE-INCR-RECUPERAR-SENHA item 43: pedido de liberação da senha. Abrir e emitir link são do PR-7b (ator SYSTEM).
+  // Nunca telefone, e-mail, número de documento ou CNPJ.
+  'password.release_requested': ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'],
+  'password.release_link_issued': ['userId', 'requestId', 'operator'],
+  'password.release_cancelled': ['userId', 'requestId', 'via', 'operator'],
+  'password.release_used': ['userId', 'requestId'],
+  'password.release_expired': ['userId', 'requestId'],
   'second_factor.reset': ['userId', 'via', 'operator', 'requestId'],
   // PR-8 — pedido de liberação com espera. Comandos da equipe: ator SYSTEM. Nunca telefone, e-mail nem documento.
   'second_factor.reset_requested': ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'],
