@@ -1,8 +1,12 @@
 /**
- * USUARIOS-DO-TENANT UT-1.2d (dono, 18/12/2026, ponto M4/L5: opção A, "módulo público") — o catálogo e os tipos do acesso.
- * Moram em `models/` para que `public/tenantAccess.types.ts` os reexporte: é o caminho que policy, model e dto de outra
- * feature podem importar (L5/L6, M4). As regras sobre eles (`can`, `tableAccess`…) seguem em `domain/`.
+ * USUARIOS-DO-TENANT UT-1.2d (dono, 18/12/2026, ponto M4/L5: opção A, "módulo público") — o catálogo do acesso, com os tipos.
+ * Fica em `models/` para que `public/tenantAccess.types.ts` o reexporte: é o caminho que policy, model e dto de outra
+ * feature podem importar (L5/L6, M4). As regras (`can`, `tableAccess`…) seguem em `domain/`. Os tipos são declarados em
+ * `platform/models/TenantAccess.model`, de onde o `AccountingScope` também os lê (PAIS-NA-BORDA F2, item 8).
  */
+import type { Capability, GrantAccess } from '../../platform/public/tenantAccess.types';
+
+export type { Capability, GrantAccess, TableAccess, TenantAccess } from '../../platform/public/tenantAccess.types';
 
 /**
  * Catálogo v1 de capacidades do tenant (BRIEF §4.UT-1). Só áreas Prisma; o DynamicTable é por concessão de tabela
@@ -28,22 +32,11 @@ export const CAPABILITIES = [
   'documents.use',
   'members.manage',
   'screens.manage',
-] as const;
+] as const satisfies readonly Capability[];
 
-export type Capability = (typeof CAPABILITIES)[number];
-
-export type TableAccess = 'NONE' | 'READ' | 'WRITE';
-export type GrantAccess = Exclude<TableAccess, 'NONE'>;
-
-export interface TenantAccess {
-  membershipId: string;
-  roleKeys: readonly string[];
-  capabilities: ReadonlySet<Capability>;
-  /** Maior acesso vence na união dos papéis. */
-  tableGrants: ReadonlyMap<string, GrantAccess>;
-  /** `null` = todas as unidades (F-UT-5 b). */
-  unitIds: readonly string[] | null;
-}
+type Nenhuma<T extends never> = T;
+/** O `satisfies` recusa capacidade fora do tipo; esta linha recusa capacidade do tipo que falte no catálogo. */
+export type CapacidadeForaDoCatalogo = Nenhuma<Exclude<Capability, (typeof CAPABILITIES)[number]>>;
 
 /** Concessão de tabela sugerida por uma tela (F-UT-6). */
 export type ScreenGrant = { tableId: string; access: GrantAccess };
