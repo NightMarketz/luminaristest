@@ -1,0 +1,49 @@
+import type { TypedCell } from '../../../../../lib/spreadsheet';
+import { formatPhone, isFormulaError, parseCep, parseEmail, parseInteger, parseTaxId, parseUf, parseUsage, parseYesNo, taxIdKey } from '../formats';
+
+const str = (text: string): TypedCell => ({ text, kind: 'string' });
+const num = (n: number): TypedCell => ({ text: String(n), kind: 'number', number: n });
+
+describe('formatos de cadastro (IP-11)', () => {
+  it('CNPJ alfanumérico: mesmos dígitos com letras diferentes nunca comparam iguais (critério 12)', () => {
+    expect(parseTaxId(str('12abc34501de35'))).toBe('12.ABC.345/01DE-35');
+    expect(parseTaxId(str('12.AAA.345/01FA-35'))).toBe('12.AAA.345/01FA-35');
+    expect(taxIdKey('12.ABC.345/01DE-35')).not.toBe(taxIdKey('12.AAA.345/01FA-35'));
+    expect(taxIdKey(' 12.abc.345/01de-35 ')).toBe('12ABC34501DE35');
+  });
+
+  it('só aceita com dígito verificador', () => {
+    expect(parseTaxId(str('12.ABC.345/01DE-36'))).toBeNull();
+    expect(parseTaxId(str('123.456.789-00'))).toBeNull();
+    expect(parseTaxId(str('111.111.111-11'))).toBeNull();
+    expect(parseTaxId(str('abc'))).toBeNull();
+  });
+
+  it('completa o zero que o Excel comeu, só em valor de 10 ou 13 dígitos (critério 3)', () => {
+    expect(parseTaxId(num(1234567890))).toBe('012.345.678-90');
+    expect(parseTaxId(num(1222333000181))).toBeNull(); // DV não confere com o zero: não vira outro documento
+    expect(parseTaxId(str('123456789'))).toBeNull();
+    expect(parseTaxId(str('11.222.333/0001-81'))).toBe('11.222.333/0001-81');
+    expect(parseTaxId(str('12345678909'))).toBe('123.456.789-09');
+  });
+
+  it('telefone no formato da tela', () => {
+    expect(formatPhone('11987654321')).toBe('(11) 98765-4321');
+    expect(formatPhone('(11) 3333.4444')).toBe('(11) 3333-4444');
+    expect(formatPhone('98765-4321')).toBeNull();
+    expect(formatPhone('11 98765-4321 ramal 2')).toBeNull();
+  });
+
+  it('CEP, UF, e-mail, uso, ativo e inteiro', () => {
+    expect(parseCep(str('01001000'))).toBe('01001-000');
+    expect(parseCep(num(1001000))).toBe('01001-000');
+    expect(parseCep(str('1001000'))).toBeNull();
+    expect([parseUf(' sp '), parseUf('XX')]).toEqual(['SP', null]);
+    expect([parseEmail(' A@B.com '), parseEmail('a@b')]).toEqual(['a@b.com', null]);
+    expect(['Venda', 'interno', 'AMBOS', 'outro'].map(parseUsage)).toEqual(['Sale', 'Internal Use', 'Both', null]);
+    expect(['Sim', 'não', 'talvez'].map(parseYesNo)).toEqual([true, false, null]);
+    expect([parseUsage('constructor'), parseYesNo('toString')]).toEqual([null, null]);
+    expect(['#N/A', '#REF!', '#12', 'a#N/A'].map(isFormulaError)).toEqual([true, true, false, false]);
+    expect([parseInteger(str('45')), parseInteger(num(45)), parseInteger(num(1.5)), parseInteger(str('1,5'))]).toEqual([45, 45, null, null]);
+  });
+});
