@@ -67,6 +67,14 @@ describe('vencimentoDe (CICLO-FISCAL PR-0, BRIEF item 2)', () => {
     }
   });
 
+  it('o feriado do município adia o DAS: o dia 20 sem expediente bancário na cidade passa para o dia útil seguinte (CGSN 140 art. 40)', () => {
+    const local = FERIADOS_SEMENTE.find((f) => f.tabela === 'FERIADO_LOCAL' && f.discriminador === SP);
+    if (!local) throw new Error('semente sem feriado de São Paulo');
+    // 20/01/2027 é quarta-feira e dia do padroeiro do Rio de Janeiro.
+    const feriados = [...FERIADOS_SEMENTE, { ...local, id: 'rio-20-01', chave: '01-20', discriminador: '3304557' }];
+    expect(['3304557', SP, null].map((codMun) => vencimentoDe('DIA_20_ADIA', '2026-12', feriados, codMun))).toEqual(['2027-01-21', '2027-01-20', '2027-01-20']);
+  });
+
   it('a vigência é consultada no último dia do período; período malformado é recusado', () => {
     expect(['2026-02', '2026-T02', '2026-A05', '2026-A00', '2026', '2026-13', '2026-03-20'].map(ultimoDiaDoPeriodo)).toEqual(['2026-02-28', '2026-06-30', '2026-05-31', '2026-12-31', '2026-12-31', '2026-11-30', '2026-03-20']);
     for (const ruim of ['2026-14', '2026-A14', '2026-00', '2026-T05', '2026-T00', '2026-A13', '26-01', '2026-1', '2026-13-01', '2026-03-1', '']) expect(() => ultimoDiaDoPeriodo(ruim)).toThrow('período inválido');
