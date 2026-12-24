@@ -57,6 +57,11 @@ export class SecondFactorService {
     private readonly audit: IRecoveryAuditPort,
   ) {}
 
+  /** A conta pede o segundo passo no login? Lido depois da senha certa. */
+  public async isEnabled(userId: string): Promise<boolean> {
+    return Boolean((await this.repo.findActive(userId))?.enabledAt);
+  }
+
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
     this.authorize(actor);
     const keyring = this.keyring(); // antes de qualquer escrita: sem chave, nada é gravado

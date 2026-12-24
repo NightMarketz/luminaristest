@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { handleApiError } from '../lib/apiUtils';
-import { generateToken, verifyToken } from '../lib/jwt';
-import { setSessionCookie } from '@/lib/sessionCookie';
+import { CHALLENGE_TTL_SECONDS, generateChallengeToken, generateToken, verifyToken } from '../lib/jwt';
+import { setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
 import { getFactory } from '@/lib/factory';
 import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
 
@@ -32,6 +32,7 @@ export const register = async (req: Request, res: Response) => {
  * POST /api/auth/login.
  * Verifies credentials via UserService.authenticate (no Prisma in the controller) and issues a JWT.
  * Response contract: { success, data: { user, token } }.
+ * Com o segundo fator ligado: { success, data: { secondFactorRequired: true } }, cookie de desafio e nenhuma sessão.
  */
 export const login = async (req: Request, res: Response) => {
   try {
@@ -44,6 +45,11 @@ export const login = async (req: Request, res: Response) => {
     const service = getFactory().getUserService();
     // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
+    if (await getFactory().getSecondFactorService().isEnabled(user.id)) {
+      const challenge = generateChallengeToken({ userId: user.id, tokenVersion, rememberMe: rememberMe === true });
+      setChallengeCookie(res, challenge, CHALLENGE_TTL_SECONDS);
+      return res.json({ success: true, data: { secondFactorRequired: true } });
+    }
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
