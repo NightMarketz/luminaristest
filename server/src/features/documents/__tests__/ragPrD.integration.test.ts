@@ -78,6 +78,7 @@ import { Role } from '@/features/users/models/User.model';
 import { InMemoryDocumentQueue } from '../adapters/InMemoryDocumentQueue';
 import { setDocumentQueue } from '../adapters/documentQueueRegistry';
 import { DocumentJobSchema } from '../ports/DocumentQueue';
+import { ChunkRepository } from '../repositories/ChunkRepository';
 import { DocumentProcessingService } from '../services/DocumentProcessingService';
 import { CONTEXT_FAILED_WARNING, CONTEXT_TRUNCATED_WARNING } from '../services/DocumentJobService';
 import { DOCUMENT_CONTEXT_MODELS } from '../services/documentContextModels';
@@ -431,6 +432,55 @@ describe('orçamento (ponto 1, ponto 2, ponto 3 e item 26)', () => {
     const full = await search(dono);
     expect(full).toContain(first);
     expect(full).toContain(second);
+  });
+});
+
+describe('trecho não gravado com o teto esgotado', () => {
+  const lastMonth = () => prisma.documentAiUsage.updateMany({ data: { createdAt: new Date('2026-11-15T12:00:00Z') } });
+  const longo = Array.from({ length: 1000 }, (_v, i) => `alvo${i}`).join(' '); // 3 trechos
+
+  /** Gasta o teto com um documento e faz a gravação do 2º trecho do próximo falhar `times` vezes. */
+  async function uploadWithFailingChunk(times: number) {
+    await addKey(dono, 'openai', OPENAI_KEY, 5);
+    await upload(dono, 'alvo que gasta o teto', 'gasta.pdf');
+    await done();
+    const create = ChunkRepository.prototype.create;
+    let left = times;
+    jest.spyOn(ChunkRepository.prototype, 'create').mockImplementation(function (this: ChunkRepository, ...args) {
+      if (args[0].index === 1 && left-- > 0) return Promise.reject(new Error('falha de gravação'));
+      return create.apply(this, args);
+    });
+    const id = await upload(dono, longo, 'longo.pdf');
+    await done();
+    return id;
+  }
+
+  it('falha passageira: o job repete, espera o teto com todos os trechos e só então conclui', async () => {
+    const id = await uploadWithFailingChunk(1);
+    expect((await row(id)).status).toBe('AWAITING_BUDGET');
+    expect(await chunksOf(id)).toHaveLength(3);
+
+    await lastMonth();
+    await jobs().sweep();
+    await done();
+    await lastMonth(); // o índice gastou o teto de 5; falta o contexto
+    await jobs().sweep();
+    await done();
+    expect((await row(id)).status).toBe('COMPLETED');
+    const chunks = await chunksOf(id);
+    expect(chunks).toHaveLength(3);
+    expect(chunks.every((c) => c.embeddingModel !== null)).toBe(true);
+  });
+
+  it('falha persistente: termina FAILED, e o mês virado não o conclui', async () => {
+    const id = await uploadWithFailingChunk(Infinity);
+    expect((await row(id)).status).toBe('FAILED');
+
+    await lastMonth();
+    await jobs().sweep();
+    await done();
+    expect((await row(id)).status).toBe('FAILED');
+    expect(onDisk()).toEqual([]);
   });
 });
 

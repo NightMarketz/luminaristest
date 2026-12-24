@@ -167,10 +167,10 @@ function AiInterviewSetup() {
           chatEndRef={chatEndRef}
         />
         {/* W1 (F-W1-6 a + sincronização): a lista segue visível durante a customização e regrava a sessão. */}
-        {(choicePrompt || (sessionId && customizationState)) && !fiscalPendente && moduleOptions.length > 0 && (
+        {(choicePrompt?.kind === 'creation_type' || (sessionId && customizationState)) && !fiscalPendente && moduleOptions.length > 0 && (
           <ModuleChecklist options={moduleOptions} selected={selectedModules} disabled={isLoading || isCreating || isSyncingModules} onToggle={toggleModule} />
         )}
-        {choicePrompt && !fiscalPendente && (
+        {choicePrompt?.kind === 'creation_type' && !fiscalPendente && (
           <CreationChoice prompt={choicePrompt} presetName={presetName} disabled={isLoading || isCreating} onChoose={sendCreationChoice} />
         )}
         {fiscalPendente ? (

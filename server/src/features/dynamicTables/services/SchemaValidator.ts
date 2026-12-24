@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidCpf, isValidCnpj, isValidPhone } from '../domain/ValidationUtils';
 import { ITableSchema } from '../models/DynamicTable.model';
+import { createDocumentFormatRegistry, ENGINE_FORMATS, type DocumentFormatRegistry } from '../ports/DocumentFormatRegistry';
 import { isValidDateOnly } from '../../../lib/dateOnly';
 import { ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
@@ -20,6 +20,8 @@ const startsWithImpossibleDay = (v: unknown): boolean => {
 
 const IMPOSSIBLE_DAY = { message: 'Data inexistente no calendário.' };
 
+const UNKNOWN_FIELD_FORMAT = 'UNKNOWN_FIELD_FORMAT';
+
 /**
  * Pure schema-validation engine for dynamic tables.
  *
@@ -28,6 +30,12 @@ const IMPOSSIBLE_DAY = { message: 'Data inexistente no calendário.' };
  * single implementation — the service keeps no copy).
  */
 export class SchemaValidator {
+  /**
+   * `formats` são os formatos de documento além de `email`, `url` e `custom`, declarados pela borda do país e ligados
+   * na factory. O padrão é o registro VAZIO: quem esquece de passar falha alto, em vez de depender de um país.
+   */
+  constructor(private readonly formats: DocumentFormatRegistry = createDocumentFormatRegistry([])) {}
+
   /**
    * Validates a data payload against the table schema. When `isPartial` is true (updates),
    * every field becomes optional so only the provided fields are checked — and field defaults are
@@ -49,6 +57,8 @@ export class SchemaValidator {
         });
         throw new ValidationError('Invalid data provided.', fieldErrors);
       }
+      // Definição com formato que ninguém declara: o código e o nome do campo têm de chegar a quem gravou.
+      if (error instanceof ValidationError && error.errorCode === UNKNOWN_FIELD_FORMAT) throw error;
       throw new ValidationError('Data validation failed.');
     }
   }
@@ -66,6 +76,11 @@ export class SchemaValidator {
     for (const field of tableSchema.fields) {
       let zodField: z.ZodTypeAny;
       const fieldType = field.type;
+      // Falha fechada: sem isto o formato desconhecido gravaria qualquer valor, calado.
+      if (field.format && !ENGINE_FORMATS.includes(field.format) && !this.formats.get(field.format)) {
+        const message = `Formato desconhecido '${field.format}' no campo '${field.label || field.name}'.`;
+        throw new ValidationError(message, { [field.name]: [message] }, UNKNOWN_FIELD_FORMAT);
+      }
 
       switch (fieldType) {
         case 'textarea':
@@ -90,15 +105,6 @@ export class SchemaValidator {
               case 'url':
                 finalStringValidation = stringField.url({ message: 'Formato de URL inválido.' });
                 break;
-              case 'cpf':
-                finalStringValidation = stringField.refine(isValidCpf, { message: 'CPF/CNPJ inválido. CPF deve ter 11 dígitos ou CNPJ deve ter 14 dígitos.' });
-                break;
-              case 'cnpj':
-                finalStringValidation = stringField.refine(isValidCnpj, { message: 'CNPJ inválido. Deve conter 14 dígitos numéricos.' });
-                break;
-              case 'phone':
-                finalStringValidation = stringField.refine(isValidPhone, { message: 'Telefone inválido. Deve conter 10 ou 11 dígitos numéricos.' });
-                break;
               case 'custom':
                 if (field.regex) {
                   try {
@@ -109,6 +115,12 @@ export class SchemaValidator {
                   }
                 }
                 break;
+              default: {
+                const documentFormat = this.formats.get(field.format);
+                if (documentFormat) {
+                  finalStringValidation = stringField.refine((v) => documentFormat.isValid(v), { message: documentFormat.message });
+                }
+              }
             }
           }
 

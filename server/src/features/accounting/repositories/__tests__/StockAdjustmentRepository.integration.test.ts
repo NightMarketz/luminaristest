@@ -78,6 +78,9 @@ describe('StockAdjustmentRepository', () => {
     expect(await repo.findById(scope(), id)).not.toBeNull();
     expect(await repo.findById(scope(outroId), id)).toBeNull();
     expect(await repo.findById(scope(donoId, 'u2'), id)).toBeNull();
+    expect((await repo.findByClientKey(scope(), 'k-escopo'))?.id).toBe(id);
+    expect(await repo.findByClientKey(scope(outroId), 'k-escopo')).toBeNull();
+    expect(await repo.findByClientKey(scope(donoId, 'u2'), 'k-escopo')).toBeNull();
   });
 });
 

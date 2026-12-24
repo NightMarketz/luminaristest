@@ -1,6 +1,7 @@
 import { X509Certificate, verify as verifyRsa } from 'node:crypto';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
+import type { TLSSocket } from 'node:tls';
 import forge from 'node-forge';
 import { XMLParser } from 'fast-xml-parser';
 import { verifyNfeSignature } from '../../src/lib/nfeSignature';
@@ -122,14 +123,21 @@ export class FakeSefaz {
   public baseUrl = '';
   /** Conexões TCP/TLS ainda abertas neste servidor (sobe no `connection`, desce no `close` do socket). */
   public conexoesAbertas = 0;
+  /** sha256 (hex) do certificado de cliente que cada chamada apresentou no TLS, na ordem de `controle.chamadas`. */
+  public readonly certificados: Array<{ servico: string; fingerprintSha256: string }> = [];
   private nProtSeq = 135_000_000_000_000;
 
-  constructor(private readonly pki: TlsPki = makeTlsPki()) {}
+  /** `acsDeCliente`: ACs que assinam os certificados das unidades, além da AC da própria PKI. */
+  constructor(
+    private readonly pki: TlsPki = makeTlsPki(),
+    private readonly acsDeCliente: string[] = [],
+  ) {}
 
   async start(): Promise<string> {
     this.server = createServer(
-      { key: this.pki.serverKeyPem, cert: this.pki.serverCertPem, ca: this.pki.caPem, requestCert: true, rejectUnauthorized: true },
+      { key: this.pki.serverKeyPem, cert: this.pki.serverCertPem, ca: [this.pki.caPem, ...this.acsDeCliente], requestCert: true, rejectUnauthorized: true },
       (req, res) => {
+        const apresentado = (req.socket as TLSSocket).getPeerCertificate().fingerprint256.replace(/:/g, '').toLowerCase();
         const chunks: Buffer[] = [];
         req.on('data', (c: Buffer) => chunks.push(c));
         req.on('end', () => {
@@ -138,6 +146,7 @@ export class FakeSefaz {
             const corpo = Buffer.concat(chunks).toString('utf8');
             // Registra ANTES do atraso: a chamada lenta de um teste não pode cair na contagem do teste seguinte.
             this.controle.chamadas.push({ servico, corpo });
+            this.certificados.push({ servico, fingerprintSha256: apresentado });
             if (this.controle.foraDoAr) {
               res.writeHead(503, { 'Content-Type': 'text/plain' });
               res.end('Service Unavailable');

@@ -34,7 +34,8 @@ export interface ICustomizationState {
 export type CreationChoice = 'create' | 'customize';
 export type CreationChoiceReason = 'initial' | 'unclear' | 'declined_customize' | 'error';
 export interface ICreationChoicePrompt {
-  kind: 'creation_type';
+  /** `business_summary` chega na pergunta do resumo (W3): não abre os blocos de criação. */
+  kind: 'creation_type' | 'business_summary';
   reason: CreationChoiceReason;
 }
 

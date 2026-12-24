@@ -123,7 +123,7 @@ describe('item 1 — contrato do corpo em POST /api/dashboard/ai/ChatInterview',
     const res = await call({ stage: 'AWAITING_CREATION_TYPE_CONFIRMATION', presetKey: 'beautySalon', choice: 'create' });
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(processTurn).toHaveBeenCalledWith('AWAITING_CREATION_TYPE_CONFIRMATION', [], 'u1', 'beautySalon', undefined, 'create', undefined, undefined);
+    expect(processTurn).toHaveBeenCalledWith('AWAITING_CREATION_TYPE_CONFIRMATION', [], 'u1', 'beautySalon', undefined, 'create', undefined, undefined, undefined);
   });
 
   it('W1 (F-W1-6 a): modules do corpo chega ao processTurn', async () => {
@@ -134,7 +134,7 @@ describe('item 1 — contrato do corpo em POST /api/dashboard/ai/ChatInterview',
     const res = await call({ stage: 'AWAITING_CREATION_TYPE_CONFIRMATION', presetKey: 'beautySalon', choice: 'customize', modules: ['CRM-3'] });
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(processTurn).toHaveBeenCalledWith('AWAITING_CREATION_TYPE_CONFIRMATION', [], 'u1', 'beautySalon', undefined, 'customize', ['CRM-3'], undefined);
+    expect(processTurn).toHaveBeenCalledWith('AWAITING_CREATION_TYPE_CONFIRMATION', [], 'u1', 'beautySalon', undefined, 'customize', ['CRM-3'], undefined, undefined);
   });
 
   it('W1: módulo fora do registro em modules → 400 sem chamar o processTurn', async () => {
@@ -150,7 +150,7 @@ describe('item 1 — contrato do corpo em POST /api/dashboard/ai/ChatInterview',
       .mockResolvedValue({ response: 'ok', nextStage: 'DISCOVERING_BUSINESS' });
     const res = await call({ stage: 'GREETING', locale: 'en' });
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(processTurn).toHaveBeenCalledWith('GREETING', [], 'u1', undefined, undefined, undefined, undefined, 'en');
+    expect(processTurn).toHaveBeenCalledWith('GREETING', [], 'u1', undefined, undefined, undefined, undefined, 'en', undefined);
   });
 
   it('idioma da UI: locale fora de pt/en → 400 sem chamar o processTurn', async () => {

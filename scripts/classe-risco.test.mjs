@@ -62,6 +62,17 @@ test('scripts/lacunas* é vermelho com revisor: despacho e posse da caixa (dono,
   assert.equal(classificar({ arquivos: ['docs/plano/gates/H1.md'] }).revisor, false);
 });
 
+test('features/platform é vermelho com revisor: o que saiu de accounting/ não perde o revisor (PAIS-NA-BORDA F2)', () => {
+  for (const f of ['server/src/features/platform/models/money.ts',
+    'server/src/features/platform/models/__tests__/dates.test.ts',
+    'server/src/features/platform/services/AuditService.ts']) {
+    const r = classificar({ arquivos: [f] });
+    assert.equal(r.classe, 'vermelho', f);
+    assert.equal(r.revisor, true, f);
+    assert.match(r.motivos[0], /primitiva de plataforma/, f);
+  }
+});
+
 test('plugin de regra do DynamicTable é vermelho com revisor: a venda muda o que a ponte posta no razão (L-20261217-223428-6b29)', () => {
   // os cinco arquivos do #1680 e o teste do plugin: o PR saiu verde sem estas linhas
   for (const f of ['server/src/features/dynamicTables/rules/plugins/SalesPlugin.ts',
