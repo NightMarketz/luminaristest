@@ -1,5 +1,6 @@
 /**
- * BE-INCR-IMPORTACAO-PLANILHA IP-20 — contrato da importação de cadastro (clientes, produtos, serviços). BRIEF §5 mais as
+ * BE-INCR-IMPORTACAO-PLANILHA IP-20 — contrato da importação de cadastro (clientes, produtos, serviços) e do estoque inicial
+ * (BE-INCR-ESTOQUE-COM-VALOR EV-25). BRIEF §5 mais as
  * decisões comuns (lista de importações, linhas paginadas, códigos de erro). Nenhuma resposta leva nome, CPF, e-mail ou
  * telefone.
  */
@@ -10,6 +11,8 @@ import {
   CADASTRO_ROW_ACTIONS,
   CADASTRO_ROW_STATUSES,
 } from '../../accounting/public/dataExchange.types';
+import { STOCK_ADJUSTMENT_STATUSES } from '../../accounting/public/stockAdjustment.types';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 export const CADASTRO_IMPORT_MAX_ROWS = 5000;
 export const CADASTRO_IMPORT_COMMIT_BATCH = 500;
@@ -18,14 +21,26 @@ export const CADASTRO_IMPORT_PREVIEW_DAYS = 30;
 
 export const CadastroImportKindSchema = z.enum(CADASTRO_IMPORT_KINDS);
 
+const dateOnly = z.string().refine(isValidDateOnly, 'Use uma data real, no formato AAAA-MM-DD.');
+
 /** `POST /cadastro-imports/:unitId` — multipart: campo `file` mais estes. */
 export const CreateCadastroImportSchema = z
   .object({
     kind: CadastroImportKindSchema,
     mode: z.enum(['CREATE_AND_UPDATE', 'CREATE_ONLY']).default('CREATE_AND_UPDATE'),
     force: z.enum(['true', 'false']).default('false'), // texto: z.coerce.boolean() inverteria "false"
+    /** Dia do estoque: obrigatório no `IMPORT_STOCK`, recusado nos outros. O estoque só cria: `mode` não muda nada nele. */
+    date: dateOnly.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine(({ kind, date }, ctx) => {
+    if ((kind === 'IMPORT_STOCK') === (date !== undefined)) return;
+    const message = date === undefined ? 'Informe a data do estoque.' : 'A data só vale para a planilha de estoque.';
+    ctx.addIssue({ code: 'custom', path: ['date'], message });
+  });
+
+/** `POST …/jobs/:jobId/undo`. A data do estorno contábil: obrigatória para desfazer estoque lançado, recusada nos outros tipos. */
+export const UndoCadastroImportSchema = z.object({ reversalDate: dateOnly.optional() }).strict();
 
 const page = z.coerce.number().int().min(1).default(1);
 
@@ -41,6 +56,17 @@ export const ListCadastroImportRowsQuerySchema = z
 export const CadastroImportFileQuerySchema = z.object({ format: z.enum(['csv', 'xlsx']).default('xlsx') }).strict();
 
 const count = z.number().int().min(0);
+
+/** O estoque inicial da planilha e o ajuste que ele criou. Dinheiro em centavos inteiros. */
+export const CadastroImportStockSchema = z.object({
+  date: z.string(),
+  /** Antes de confirmar, a soma das linhas válidas; depois, o valor do ajuste. `null` na lista, antes de confirmar, e quando os dados já saíram. */
+  totalCents: count.nullable(),
+  adjustmentId: z.string().nullable(),
+  /** `APPLYING` e `REVERSING` com `blockedReason`: parou no meio; retomar ou desistir é na tela de estoque. */
+  adjustmentStatus: z.enum(STOCK_ADJUSTMENT_STATUSES).nullable(),
+  blockedReason: z.string().nullable(),
+});
 
 export const CadastroImportJobResponseSchema = z.object({
   id: z.string(),
@@ -62,6 +88,7 @@ export const CadastroImportJobResponseSchema = z.object({
   keptRows: count,
   previewExpiresAt: z.string(),
   personalDataPurged: z.boolean(),
+  stock: CadastroImportStockSchema.nullable(), // só no `IMPORT_STOCK`
 });
 
 export const CadastroImportJobListResponseSchema = z.object({
@@ -110,9 +137,11 @@ export const CadastroImportErrorSchema = z.discriminatedUnion('code', [
 ]);
 
 export type CreateCadastroImportDto = z.infer<typeof CreateCadastroImportSchema>;
+export type UndoCadastroImportDto = z.infer<typeof UndoCadastroImportSchema>;
 export type ListCadastroImportJobsQuery = z.infer<typeof ListCadastroImportJobsQuerySchema>;
 export type ListCadastroImportRowsQuery = z.infer<typeof ListCadastroImportRowsQuerySchema>;
 export type CadastroImportFileQuery = z.infer<typeof CadastroImportFileQuerySchema>;
+export type CadastroImportStock = z.infer<typeof CadastroImportStockSchema>;
 export type CadastroImportJobResponse = z.infer<typeof CadastroImportJobResponseSchema>;
 export type CadastroImportJobListResponse = z.infer<typeof CadastroImportJobListResponseSchema>;
 export type CadastroImportRowError = z.infer<typeof CadastroImportRowErrorSchema>;

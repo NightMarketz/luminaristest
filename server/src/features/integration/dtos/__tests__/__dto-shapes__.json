@@ -183,7 +183,8 @@
                 "enum": [
                   "IMPORT_CUSTOMERS",
                   "IMPORT_PRODUCTS",
-                  "IMPORT_SERVICES"
+                  "IMPORT_SERVICES",
+                  "IMPORT_STOCK"
                 ]
               },
               "status": {
@@ -272,6 +273,69 @@
               },
               "personalDataPurged": {
                 "type": "boolean"
+              },
+              "stock": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "date": {
+                        "type": "string"
+                      },
+                      "totalCents": {
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "adjustmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "adjustmentStatus": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "APPLYING",
+                              "APPLIED",
+                              "REVERSING",
+                              "REVERSED"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "blockedReason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "totalCents",
+                      "adjustmentId",
+                      "adjustmentStatus",
+                      "blockedReason"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
@@ -293,7 +357,8 @@
               "undoneRows",
               "keptRows",
               "previewExpiresAt",
-              "personalDataPurged"
+              "personalDataPurged",
+              "stock"
             ]
           }
         },
@@ -332,7 +397,8 @@
           "enum": [
             "IMPORT_CUSTOMERS",
             "IMPORT_PRODUCTS",
-            "IMPORT_SERVICES"
+            "IMPORT_SERVICES",
+            "IMPORT_STOCK"
           ]
         },
         "status": {
@@ -421,6 +487,69 @@
         },
         "personalDataPurged": {
           "type": "boolean"
+        },
+        "stock": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "totalCents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "adjustmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "adjustmentStatus": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "APPLYING",
+                        "APPLIED",
+                        "REVERSING",
+                        "REVERSED"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "blockedReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "totalCents",
+                "adjustmentId",
+                "adjustmentStatus",
+                "blockedReason"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -442,7 +571,8 @@
         "undoneRows",
         "keptRows",
         "previewExpiresAt",
-        "personalDataPurged"
+        "personalDataPurged",
+        "stock"
       ]
     },
     "CadastroImportKindSchema": {
@@ -451,7 +581,8 @@
       "enum": [
         "IMPORT_CUSTOMERS",
         "IMPORT_PRODUCTS",
-        "IMPORT_SERVICES"
+        "IMPORT_SERVICES",
+        "IMPORT_STOCK"
       ]
     },
     "CadastroImportRowErrorSchema": {
@@ -703,6 +834,63 @@
         "message"
       ]
     },
+    "CadastroImportStockSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "totalCents": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "adjustmentId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adjustmentStatus": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "APPLYING",
+                "APPLIED",
+                "REVERSING",
+                "REVERSED"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "date",
+        "totalCents",
+        "adjustmentId",
+        "adjustmentStatus",
+        "blockedReason"
+      ]
+    },
     "CadastroImportUploadResponseSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -718,7 +906,8 @@
               "enum": [
                 "IMPORT_CUSTOMERS",
                 "IMPORT_PRODUCTS",
-                "IMPORT_SERVICES"
+                "IMPORT_SERVICES",
+                "IMPORT_STOCK"
               ]
             },
             "status": {
@@ -807,6 +996,69 @@
             },
             "personalDataPurged": {
               "type": "boolean"
+            },
+            "stock": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string"
+                    },
+                    "totalCents": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "adjustmentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "adjustmentStatus": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "DRAFT",
+                            "APPLYING",
+                            "APPLIED",
+                            "REVERSING",
+                            "REVERSED"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "blockedReason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "totalCents",
+                    "adjustmentId",
+                    "adjustmentStatus",
+                    "blockedReason"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "required": [
@@ -828,7 +1080,8 @@
             "undoneRows",
             "keptRows",
             "previewExpiresAt",
-            "personalDataPurged"
+            "personalDataPurged",
+            "stock"
           ]
         },
         "warnings": {
@@ -864,7 +1117,8 @@
           "enum": [
             "IMPORT_CUSTOMERS",
             "IMPORT_PRODUCTS",
-            "IMPORT_SERVICES"
+            "IMPORT_SERVICES",
+            "IMPORT_STOCK"
           ]
         },
         "mode": {
@@ -882,6 +1136,9 @@
             "true",
             "false"
           ]
+        },
+        "date": {
+          "type": "string"
         }
       },
       "required": [
@@ -898,7 +1155,8 @@
           "enum": [
             "IMPORT_CUSTOMERS",
             "IMPORT_PRODUCTS",
-            "IMPORT_SERVICES"
+            "IMPORT_SERVICES",
+            "IMPORT_STOCK"
           ]
         },
         "page": {
@@ -943,6 +1201,16 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        }
+      },
+      "additionalProperties": false
+    },
+    "UndoCadastroImportSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "reversalDate": {
+          "type": "string"
         }
       },
       "additionalProperties": false

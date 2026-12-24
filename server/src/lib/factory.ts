@@ -69,6 +69,7 @@ import { CadastroImportReadService } from '../features/integration/services/Cada
 import { CadastroImportUploadService } from '../features/integration/services/CadastroImportUploadService';
 import { CadastroImportCommitService } from '../features/integration/services/CadastroImportCommitService';
 import { CadastroImportUndoService } from '../features/integration/services/CadastroImportUndoService';
+import { StockImportService } from '../features/integration/services/StockImportService';
 import { CadastroUsageRepository } from '../features/integration/repositories/CadastroUsageRepository';
 import { DynamicRowVersionReaderService } from '../features/dynamicTables/services/DynamicRowVersionReaderService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
@@ -1803,6 +1804,7 @@ export class ApplicationFactory {
       auditService,
       this.policies.accounting,
     );
+    const stockImportService = new StockImportService(new DataExchangeRepository(), stockAdjustmentService, auditService);
     const depreciationRateService = new DepreciationRateService(
       this.repositories.depreciationRate,
       legalParameterService,
@@ -2563,6 +2565,7 @@ export class ApplicationFactory {
         new DataExchangeRepository(),
         dynamicTableReader,
         new CadastroImportPolicy(this.policies.dynamicTable),
+        stockAdjustmentService,
       ),
       cadastroImportUpload: new CadastroImportUploadService(
         new DataExchangeRepository(),
@@ -2570,6 +2573,7 @@ export class ApplicationFactory {
         dynamicTableService,
         new CadastroImportPolicy(this.policies.dynamicTable),
         auditService,
+        stockAdjustmentService,
       ),
       cadastroImportCommit: new CadastroImportCommitService(
         new DataExchangeRepository(),
@@ -2580,6 +2584,8 @@ export class ApplicationFactory {
         auditService,
         dynamicTableWriteEffects,
         cadastroImportRetentionService,
+        stockAdjustmentService,
+        stockImportService,
       ),
       cadastroImportUndo: new CadastroImportUndoService(
         new DataExchangeRepository(),
@@ -2590,6 +2596,8 @@ export class ApplicationFactory {
         auditService,
         dynamicTableWriteEffects,
         new CadastroUsageRepository(),
+        stockAdjustmentService,
+        stockImportService,
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,

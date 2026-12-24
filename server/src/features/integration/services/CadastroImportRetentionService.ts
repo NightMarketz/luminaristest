@@ -31,6 +31,9 @@ const VALUE_FREE_CODES = new Set([
   // Recusas da confirmação e do desfazer: texto próprio, nunca a mensagem do motor (`rowRefusal.ts`, `rowUndo.ts`).
   'DUPLICATE_VALUE', 'ALREADY_EXISTS', 'TARGET_DELETED', 'PRICE_NOT_WRITTEN', 'WRITE_REFUSED', 'EDITED_AFTER', 'IN_USE',
   'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS', 'BARCODE_PADDED', 'PRODUCT_IN_SERVICE',
+  // Estoque inicial: os textos daqui e os do contábil (`StockAdjustment.model.ts`), que falam do produto sem nomeá-lo.
+  'PRODUCT_NOT_FOUND', 'PRODUCT_INACTIVE', 'PRODUCT_UNIT_MISSING', 'NOT_A_SALE_PRODUCT', 'HAS_PHYSICAL_STOCK', 'HAS_STOCK_MOVEMENT',
+  'HAS_SALES_WITHOUT_COST', 'OTHER_ROW_REFUSED', 'ACCOUNTING_PERIOD_NOT_OPEN',
 ]);
 const ERASED = 'O detalhe desta mensagem foi apagado com os dados pessoais da planilha.';
 

@@ -35,7 +35,7 @@ format?: ("csv" | "xlsx")
 export interface CadastroImportJobListResponseInput {
 items: {
 id: string
-kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 status: ("VALIDATED" | "COMMITTING" | "COMMITTED" | "PARTIAL" | "FAILED" | "UNDONE")
 totalRows: number
 validRows: number
@@ -53,6 +53,13 @@ undoneRows: number
 keptRows: number
 previewExpiresAt: string
 personalDataPurged: boolean
+stock: ({
+date: string
+totalCents: (number | null)
+adjustmentId: (string | null)
+adjustmentStatus: (("DRAFT" | "APPLYING" | "APPLIED" | "REVERSING" | "REVERSED") | null)
+blockedReason: (string | null)
+} | null)
 }[]
 total: number
 page: number
@@ -60,7 +67,7 @@ limit: number
 }
 export interface CadastroImportJobResponseInput {
 id: string
-kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 status: ("VALIDATED" | "COMMITTING" | "COMMITTED" | "PARTIAL" | "FAILED" | "UNDONE")
 totalRows: number
 validRows: number
@@ -78,8 +85,15 @@ undoneRows: number
 keptRows: number
 previewExpiresAt: string
 personalDataPurged: boolean
+stock: ({
+date: string
+totalCents: (number | null)
+adjustmentId: (string | null)
+adjustmentStatus: (("DRAFT" | "APPLYING" | "APPLIED" | "REVERSING" | "REVERSED") | null)
+blockedReason: (string | null)
+} | null)
 }
-export type CadastroImportKindInput = ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+export type CadastroImportKindInput = ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 export interface CadastroImportRowErrorInput {
 field: string
 code: string
@@ -124,10 +138,17 @@ export interface CadastroImportRowWarningInput {
 code: string
 message: string
 }
+export interface CadastroImportStockInput {
+date: string
+totalCents: (number | null)
+adjustmentId: (string | null)
+adjustmentStatus: (("DRAFT" | "APPLYING" | "APPLIED" | "REVERSING" | "REVERSED") | null)
+blockedReason: (string | null)
+}
 export interface CadastroImportUploadResponseInput {
 job: {
 id: string
-kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 status: ("VALIDATED" | "COMMITTING" | "COMMITTED" | "PARTIAL" | "FAILED" | "UNDONE")
 totalRows: number
 validRows: number
@@ -145,6 +166,13 @@ undoneRows: number
 keptRows: number
 previewExpiresAt: string
 personalDataPurged: boolean
+stock: ({
+date: string
+totalCents: (number | null)
+adjustmentId: (string | null)
+adjustmentStatus: (("DRAFT" | "APPLYING" | "APPLIED" | "REVERSING" | "REVERSED") | null)
+blockedReason: (string | null)
+} | null)
 }
 warnings: {
 code: string
@@ -152,12 +180,13 @@ message: string
 }[]
 }
 export interface CreateCadastroImportInput {
-kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 mode?: ("CREATE_AND_UPDATE" | "CREATE_ONLY")
 force?: ("true" | "false")
+date?: string
 }
 export interface ListCadastroImportJobsQueryInput {
-kind?: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+kind?: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES" | "IMPORT_STOCK")
 page?: number
 limit?: number
 }
@@ -165,4 +194,7 @@ export interface ListCadastroImportRowsQueryInput {
 status?: ("VALID" | "INVALID" | "COMMITTED" | "FAILED" | "SKIPPED" | "UNDONE" | "KEPT")
 page?: number
 limit?: number
+}
+export interface UndoCadastroImportInput {
+reversalDate?: string
 }

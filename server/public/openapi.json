@@ -22187,7 +22187,8 @@
               "enum": [
                 "IMPORT_CUSTOMERS",
                 "IMPORT_PRODUCTS",
-                "IMPORT_SERVICES"
+                "IMPORT_SERVICES",
+                "IMPORT_STOCK"
               ]
             }
           },
@@ -22362,14 +22363,15 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "CSV ou XLSX até 10 MB e 5000 linhas"
+                    "description": "CSV ou XLSX até 10 MB e 5000 linhas (500 no estoque)"
                   },
                   "kind": {
                     "type": "string",
                     "enum": [
                       "IMPORT_CUSTOMERS",
                       "IMPORT_PRODUCTS",
-                      "IMPORT_SERVICES"
+                      "IMPORT_SERVICES",
+                      "IMPORT_STOCK"
                     ]
                   },
                   "mode": {
@@ -22387,6 +22389,11 @@
                       "false"
                     ],
                     "default": "false"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Data da entrada do estoque. Obrigatória em IMPORT_STOCK, recusada nos outros tipos"
                   }
                 }
               }
@@ -22398,7 +22405,7 @@
             "description": "job em VALIDATED e warnings do arquivo"
           },
           "400": {
-            "description": "Arquivo inválido, coluna obrigatória ausente, IMPORT_TOO_MANY_ROWS ou módulo não instalado"
+            "description": "Arquivo inválido, coluna obrigatória ausente, IMPORT_TOO_MANY_ROWS, mês fechado (estoque) ou módulo não instalado"
           },
           "403": {
             "description": "Sem permissão de gravar na tabela do tipo"
@@ -22433,7 +22440,8 @@
               "enum": [
                 "IMPORT_CUSTOMERS",
                 "IMPORT_PRODUCTS",
-                "IMPORT_SERVICES"
+                "IMPORT_SERVICES",
+                "IMPORT_STOCK"
               ]
             }
           },
@@ -22509,7 +22517,7 @@
     },
     "/api/cadastro-imports/{unitId}/jobs/{jobId}/commit": {
       "post": {
-        "summary": "Grava o próximo lote (até 500 linhas); chamar até remaining zerar",
+        "summary": "Grava o próximo lote (até 500 linhas); chamar até remaining zerar. O estoque entra num ajuste só, ou nada entra",
         "tags": [
           "CadastroImports"
         ],
@@ -22533,7 +22541,7 @@
         ],
         "responses": {
           "200": {
-            "description": "O job, com remaining"
+            "description": "O job, com remaining. No estoque, stock traz o total em centavos e o estado do ajuste; recusado, o job vem FAILED"
           },
           "403": {
             "description": "Sem permissão de gravar na tabela do tipo"
@@ -22550,7 +22558,7 @@
     },
     "/api/cadastro-imports/{unitId}/jobs/{jobId}/undo": {
       "post": {
-        "summary": "Desfaz a importação (até 500 linhas por chamada; sem prazo)",
+        "summary": "Desfaz a importação (até 500 linhas por chamada; sem prazo). O estoque é estornado por inteiro",
         "tags": [
           "CadastroImports"
         ],
@@ -22584,7 +22592,24 @@
             "de outro dono ou de outra unidade": null
           },
           "409": {
-            "description": "JOB_BUSY ou INVALID_STATE"
+            "description": "JOB_BUSY, INVALID_STATE ou, no estoque, REVERSAL_NEEDS_STOCK, REVERSAL_NEEDS_VALUE ou REVERSAL_LEAVES_VALUE com details.products"
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reversalDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Data do estorno. Obrigatória para desfazer estoque que entrou, recusada nos outros tipos"
+                  }
+                }
+              }
+            }
           }
         }
       }

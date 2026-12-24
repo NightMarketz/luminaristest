@@ -20,6 +20,7 @@ const KIND_SLUG: Record<CadastroImportKind, string> = {
   IMPORT_CUSTOMERS: 'clientes',
   IMPORT_PRODUCTS: 'produtos',
   IMPORT_SERVICES: 'servicos',
+  IMPORT_STOCK: 'estoque-inicial',
 };
 
 async function fileOf(name: string, table: OutTable, format: SpreadsheetFormat): Promise<CadastroFile> {
