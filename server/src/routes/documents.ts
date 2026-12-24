@@ -11,6 +11,8 @@ import {
   uploadMiddleware,
   tokenCostUpload,
   computeTokenCost,
+  getEmbeddingProvider,
+  setEmbeddingProvider,
 } from '@/controllers/documentsController';
 
 const router = Router();
@@ -33,6 +35,9 @@ function openAiCostLimiter() {
 // Static paths must come before /:id to avoid being shadowed
 router.get('/', listDocuments);
 router.get('/list', listDocumentNames);
+router.get('/embedding-provider', getEmbeddingProvider);
+// Trocar a escolha dispara reindexação (gasta a chave): mesmo limite das outras rotas que gastam.
+router.put('/embedding-provider', openAiCostLimiter(), setEmbeddingProvider);
 router.post('/search', openAiCostLimiter(), searchDocuments);
 router.post('/upload', openAiCostLimiter(), uploadMiddleware, uploadDocument);
 router.post('/token-cost', openAiCostLimiter(), tokenCostUpload, computeTokenCost);

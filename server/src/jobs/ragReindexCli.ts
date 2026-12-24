@@ -22,10 +22,10 @@ export async function ragReindex(argv: string[], service?: Pick<ChunkReindexServ
     return 2;
   }
   const f = getFactory();
-  const svc = service ?? new ChunkReindexService(f.getChunkRepository(), f.getChunkVectorRepository(), f.getUserEmbedder());
-  const { users, reindexed } = await svc.reindex({ userId });
-  console.log(`rag:reindex — ${reindexed} trecho(s) reindexado(s) em ${users} usuário(s).`);
-  return 0;
+  const svc = service ?? new ChunkReindexService(f.getChunkRepository(), f.getChunkVectorRepository(), f.getUserEmbedder(), undefined, f.getDocumentRepository());
+  const { users, reindexed, awaitingBudget, failed } = await svc.reindex({ userId });
+  console.log(`rag:reindex — ${reindexed} trecho(s) reindexado(s) em ${users} usuário(s); ${awaitingBudget} sem orçamento, ${failed} com falha.`);
+  return failed > 0 ? 1 : 0;
 }
 
 if (require.main === module) {

@@ -92,4 +92,6 @@ export enum DocumentStatus {
   COMPLETED = 'COMPLETED',
   ERROR = 'ERROR',
   FAILED = 'FAILED',
+  /** RAG-PR-C item 22: esperando orçamento da chave do usuário; volta a indexar pela reindexação. */
+  AWAITING_BUDGET = 'AWAITING_BUDGET',
 } 

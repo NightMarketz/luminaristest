@@ -1,6 +1,7 @@
 import { IChunkRepository } from '../repositories/IChunkRepository';
 import type { IChunkVectorRepository } from '../repositories/IChunkVectorRepository';
 import type { IUserEmbedder } from '@/lib/embedding/UserEmbedder';
+import { RagOrcamentoEsgotadoError } from '@/lib/embedding/EmbeddingProvider';
 import { DocumentProcessingService } from './DocumentProcessingService';
 import { IDocumentRepository } from '../repositories/IDocumentRepository';
 import { IDocument, DocumentStatus } from '../models/Document.model';
@@ -76,6 +77,17 @@ export class DocumentProcessingPipeline {
       });
       logger.info(`Document ${document.id} processed successfully`);
     } catch (error) {
+      if (error instanceof RagOrcamentoEsgotadoError) {
+        // F-RAG-B6 a: não é falha do documento. Os trechos ficam sem carimbo; a reindexação os completa depois.
+        await this.documentRepository.update(document.id, {
+          status: DocumentStatus.AWAITING_BUDGET,
+          processingDate: null,
+          contextJson: context,
+          summary: null,
+          processingError: error.message,
+        });
+        return;
+      }
       await this.handleProcessingError(document, error, context, startTime);
     }
   }
@@ -118,14 +130,16 @@ export class DocumentProcessingPipeline {
     // Um resolvedor só (item 6): o carimbo gravado é o mesmo que a busca vai pedir.
     let embedded: { vectors: Float32Array[]; stamp: string; dims: number };
     try {
-      embedded = await this.embedder.embed(document.userId, chunkRecords.map(c => c.text));
+      embedded = await this.embedder.embed(document.userId, chunkRecords.map(c => c.text), { kind: 'EMBED_INDEX', documentId: document.id });
     } catch (error) {
+      if (error instanceof RagOrcamentoEsgotadoError) throw error;
       const errorMessage = 'Failed to generate the document embeddings.';
       logger.error(`Batch embedding failed for document ${document.id}`, { error });
       context.processing.failedChunks += chunkRecords.length;
       context.errors = context.errors || [];
       context.errors.push({ code: 'CHUNK_PROCESSING_ERROR', message: errorMessage, timestamp: new Date().toISOString() });
-      throw new Error(errorMessage);
+      // Erro nomeado (chave recusada, sem chave) chega ao `processingError`; o resto fica genérico.
+      throw error instanceof AppError ? error : new Error(errorMessage);
     }
 
     await this.vectorRepository.upsert(

@@ -138,4 +138,22 @@ export class DocumentRepository implements IDocumentRepository {
     });
     return count;
   }
+
+  async markAwaitingBudget(userId: string, stamp: string, documentIds: string[], reason: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: {
+        userId,
+        status: PrismaProcessingStatus.COMPLETED,
+        OR: [{ id: { in: documentIds } }, { chunks: { some: { OR: [{ embeddingModel: null }, { embeddingModel: { not: stamp } }] } } }],
+      },
+      data: { status: PrismaProcessingStatus.AWAITING_BUDGET, processingError: reason },
+    });
+  }
+
+  async completeAwaitingBudget(userId: string, stamp: string): Promise<void> {
+    await prisma.document.updateMany({
+      where: { userId, status: PrismaProcessingStatus.AWAITING_BUDGET, chunks: { some: {}, every: { embeddingModel: stamp } } },
+      data: { status: PrismaProcessingStatus.COMPLETED, processingError: null, processingDate: new Date() },
+    });
+  }
 }
