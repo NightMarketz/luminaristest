@@ -16,7 +16,7 @@ export interface IEmbeddingService {
    * @returns Promise that resolves to an array of embedding vectors (same order as input)
    * @throws {Error} If embedding generation fails
    */
-  embedTexts(texts: string[], onUsage?: (promptTokens: number) => void): Promise<number[][]>;
+  embedTexts(texts: string[], onUsage?: (promptTokens: number) => void | Promise<void>): Promise<number[][]>;
 }
 
 /** Erro vindo do provedor: a mensagem dele pode repetir pedaços da chave, então nem o log nem a mensagem a levam. */
@@ -116,7 +116,7 @@ export class EmbeddingService implements IEmbeddingService {
    * The OpenAI embeddings endpoint accepts an array of inputs, so this issues
    * one request for all texts instead of N sequential requests.
    */
-  public async embedTexts(texts: string[], onUsage?: (promptTokens: number) => void): Promise<number[][]> {
+  public async embedTexts(texts: string[], onUsage?: (promptTokens: number) => void | Promise<void>): Promise<number[][]> {
     if (!texts || texts.length === 0) {
       return [];
     }
@@ -136,7 +136,7 @@ export class EmbeddingService implements IEmbeddingService {
           ...(this.dimensions ? { dimensions: this.dimensions } : {}),
         });
 
-        onUsage?.(response.usage?.prompt_tokens ?? 0);
+        await onUsage?.(response.usage?.prompt_tokens ?? 0);
 
         // OpenAI returns embeddings in the same order as the input array
         embeddings.push(...response.data

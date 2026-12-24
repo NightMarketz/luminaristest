@@ -14,6 +14,7 @@ jest.mock('openai', () => {
       create: async ({ input }: { input: string[] | string }) => {
         const texts = Array.isArray(input) ? input : [input];
         mockCalls.push({ sdk: 'openai', apiKey: this.o.apiKey, texts });
+        if (texts.includes('cai aqui')) throw Object.assign(new Error('upstream'), { status: 500 });
         // O provedor real repete um pedaço da chave na mensagem do 401.
         if (mockRefused.has(this.o.apiKey)) {
           throw Object.assign(new Error(`Incorrect API key provided: ${this.o.apiKey}`), { status: 401 });
@@ -37,7 +38,11 @@ jest.mock('@google/genai', () => {
         if (mockRefused.has(this.o.apiKey)) {
           throw Object.assign(new Error(`API key not valid: ${this.o.apiKey}`), { status: 400 });
         }
-        return { embeddings: contents.map((t) => ({ values: mockVector(t) })) };
+        if (contents.includes('cai aqui')) throw Object.assign(new Error('upstream'), { status: 500 });
+        return {
+          embeddings: contents.map((t) => ({ values: mockVector(t) })),
+          usageMetadata: { promptTokenCount: 7 * contents.length },
+        };
       },
     };
   }
@@ -53,6 +58,8 @@ import { makeApp, pushTestSchema, authHeader, resetDb, disconnectDb, seedUser, s
 import { InMemoryTurnQueue } from '@/features/teammates/adapters/InMemoryTurnQueue';
 import { setTurnQueue } from '@/features/teammates/adapters/turnQueueRegistry';
 import { ChunkReindexService } from '../services/ChunkReindexService';
+import { LlmBudgetService } from '@/features/teammates/services/LlmBudgetService';
+import { TeammateUsageRepository } from '@/features/teammates/repositories/TeammateUsageRepository';
 import { DocumentProcessingPipeline } from '../services/DocumentProcessingPipeline';
 import { DocumentProcessingService } from '../services/DocumentProcessingService';
 import { UserRepository } from '@/features/users/repositories/UserRepository';
@@ -280,6 +287,20 @@ describe('orçamento (item 22)', () => {
       ['EMBED_QUERY', 'USER', credentialId, null],
       ['EMBED_INDEX', 'USER', credentialId, doc.id],
     ]);
+  });
+
+  it.each([
+    ['openai', OPENAI_KEY, 1000],
+    ['gemini', GEMINI_KEY, 700],
+  ])('%s: o lote 2 falha → a linha do lote 1 fica e entra na soma do mês', async (provider, key, tokens) => {
+    const credentialId = await addKey(dono, provider, key, 100_000);
+    const texts = [...Array.from({ length: 100 }, (_v, i) => `trecho ${i}`), 'cai aqui'];
+    await expect(embedder().embed(dono.id, texts, { kind: 'EMBED_INDEX', documentId: null })).rejects.toMatchObject({
+      errorCode: 'EMBEDDING_PROVEDOR_INDISPONIVEL',
+    });
+    expect(mockCalls.map((c) => c.texts.length)).toEqual([100, 1]);
+    expect((await usageRows(dono.id)).map((r) => [r.source, r.credentialId, r.promptTokens])).toEqual([['USER', credentialId, tokens]]);
+    expect(await new LlmBudgetService(new TeammateUsageRepository()).usedThisMonth(credentialId)).toBe(tokens);
   });
 
   it('documento pronto com índice de outro modelo e sem orçamento fica esperando, sem chamar o provedor', async () => {

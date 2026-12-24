@@ -3,7 +3,7 @@
  * `dimensions: 768` (text-embedding-3 aceita dimensão reduzida). Dimensão devolvida ≠ 768 → erro (do próprio serviço).
  */
 import { EmbeddingService, type IEmbeddingService } from '@/lib/vector/embedding';
-import { EMBEDDING_DIMS, toEmbeddingProviderError, type EmbedOutput, type EmbeddingProvider } from './EmbeddingProvider';
+import { EMBEDDING_DIMS, toEmbeddingProviderError, type EmbedInput, type EmbedOutput, type EmbeddingProvider } from './EmbeddingProvider';
 
 export const OPENAI_EMBEDDING_MODEL = 'text-embedding-3-small';
 
@@ -15,12 +15,13 @@ export class OpenAIEmbeddingProvider implements EmbeddingProvider {
       new EmbeddingService({ apiKey, model: OPENAI_EMBEDDING_MODEL, dimensions: EMBEDDING_DIMS }),
   ) {}
 
-  async embed(input: { apiKey: string; texts: string[] }): Promise<EmbedOutput> {
+  async embed(input: EmbedInput): Promise<EmbedOutput> {
     let promptTokens = 0;
     let raw: number[][];
     try {
-      raw = await this.build(input.apiKey).embedTexts(input.texts, (n) => {
+      raw = await this.build(input.apiKey).embedTexts(input.texts, async (n) => {
         promptTokens += n;
+        await input.onBatch?.(n);
       });
     } catch (error) {
       // Só erro do provedor (tem status) vira erro nomeado; defeito nosso (dimensão) segue como está.

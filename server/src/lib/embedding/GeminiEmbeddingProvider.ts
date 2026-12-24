@@ -3,7 +3,7 @@
  * A `vec0` compara por cosseno, então o vetor reduzido não precisa ser normalizado.
  */
 import { GoogleGenAI } from '@google/genai';
-import { EMBEDDING_DIMS, toEmbeddingProviderError, type EmbedOutput, type EmbeddingProvider } from './EmbeddingProvider';
+import { EMBEDDING_DIMS, toEmbeddingProviderError, type EmbedInput, type EmbedOutput, type EmbeddingProvider } from './EmbeddingProvider';
 
 export const GEMINI_EMBEDDING_MODEL = 'gemini-embedding-001';
 
@@ -12,7 +12,10 @@ const BATCH_SIZE = 100;
 const TIMEOUT_MS = 30_000;
 
 /** Resposta do `embedContent` no que o adaptador lê (a fixture grava esse formato). */
-export type GeminiEmbedResponse = { embeddings?: Array<{ values?: number[]; statistics?: { tokenCount?: number } }> };
+export type GeminiEmbedResponse = {
+  embeddings?: Array<{ values?: number[]; statistics?: { tokenCount?: number } }>;
+  usageMetadata?: { promptTokenCount?: number };
+};
 export type GeminiEmbedClient = {
   models: {
     embedContent(req: {
@@ -25,7 +28,10 @@ export type GeminiEmbedClient = {
 
 const defaultClient = (apiKey: string): GeminiEmbedClient => new GoogleGenAI({ apiKey }) as unknown as GeminiEmbedClient;
 
-/** A API de desenvolvedor do Gemini não devolve a contagem: estimativa de 4 caracteres por token. */
+/**
+ * Reserva quando a resposta vem sem contagem: 4 caracteres por token. A contagem real é `usageMetadata.promptTokenCount`
+ * (https://ai.google.dev/api/embeddings).
+ */
 const estimateTokens = (text: string): number => Math.ceil(text.length / 4);
 
 export class GeminiEmbeddingProvider implements EmbeddingProvider {
@@ -33,7 +39,7 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
   constructor(private readonly clientFor: (apiKey: string) => GeminiEmbedClient = defaultClient) {}
 
-  async embed(input: { apiKey: string; texts: string[] }): Promise<EmbedOutput> {
+  async embed(input: EmbedInput): Promise<EmbedOutput> {
     const client = this.clientFor(input.apiKey);
     const vectors: Float32Array[] = [];
     let promptTokens = 0;
@@ -50,6 +56,12 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
         throw toEmbeddingProviderError(error);
       }
       const embeddings = res.embeddings ?? [];
+      // Antes de validar os vetores: a chamada já foi cobrada.
+      const batchTokens =
+        res.usageMetadata?.promptTokenCount ??
+        texts.reduce((sum, text, i) => sum + (embeddings[i]?.statistics?.tokenCount ?? estimateTokens(text)), 0);
+      promptTokens += batchTokens;
+      await input.onBatch?.(batchTokens);
       if (embeddings.length !== texts.length) {
         throw new Error(`Invalid embedding count: expected ${texts.length}, got ${embeddings.length}`);
       }
@@ -58,7 +70,6 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
           throw new Error(`Invalid embedding dimension: expected ${EMBEDDING_DIMS}, got ${e.values?.length ?? 0}`);
         }
         vectors.push(Float32Array.from(e.values));
-        promptTokens += e.statistics?.tokenCount ?? estimateTokens(texts[i]);
       });
     }
     return { vectors, model: GEMINI_EMBEDDING_MODEL, dims: EMBEDDING_DIMS, promptTokens };

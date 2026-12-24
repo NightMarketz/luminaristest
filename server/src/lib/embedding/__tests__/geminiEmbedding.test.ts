@@ -23,6 +23,21 @@ describe('GeminiEmbeddingProvider', () => {
     expect(out.promptTokens).toBe(202); // sem contagem do provedor: 4 caracteres por token
   });
 
+  it('usa a contagem do provedor quando vem, e avisa a cada lote', async () => {
+    const onBatch = jest.fn(async () => {});
+    const embedContent = async ({ contents }: { contents: string[] }) => ({
+      embeddings: contents.map(() => ({ values: values(768) })),
+      usageMetadata: { promptTokenCount: contents.length * 3 },
+    });
+    const out = await new GeminiEmbeddingProvider(clientWith(embedContent)).embed({
+      apiKey: 'k',
+      texts: Array.from({ length: 101 }, () => 'abcdefgh'),
+      onBatch,
+    });
+    expect(out.promptTokens).toBe(303);
+    expect(onBatch.mock.calls).toEqual([[300], [3]]);
+  });
+
   it('dimensão ou quantidade diferente ⇒ erro', async () => {
     const wrong = new GeminiEmbeddingProvider(clientWith(async () => ({ embeddings: [{ values: values(3072) }] })));
     await expect(wrong.embed({ apiKey: 'k', texts: ['a'] })).rejects.toThrow(/expected 768, got 3072/);

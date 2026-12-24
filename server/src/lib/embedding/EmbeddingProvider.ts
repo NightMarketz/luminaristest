@@ -12,8 +12,15 @@ export type EmbeddingProviderId = 'openai' | 'gemini';
 export interface EmbeddingProvider {
   readonly id: EmbeddingProviderId;
   /** `promptTokens`: o que o provedor informou; sem informação dele, estimativa (RAG-PR-C item 22). */
-  embed(input: { apiKey: string; texts: string[] }): Promise<EmbedOutput>;
+  embed(input: EmbedInput): Promise<EmbedOutput>;
 }
+
+export type EmbedInput = {
+  apiKey: string;
+  texts: string[];
+  /** Chamado a cada lote que o provedor respondeu, antes do seguinte: o gasto fica gravado mesmo se um lote falhar. */
+  onBatch?: (promptTokens: number) => Promise<void>;
+};
 
 export type EmbedOutput = { vectors: Float32Array[]; model: string; dims: 768; promptTokens: number };
 

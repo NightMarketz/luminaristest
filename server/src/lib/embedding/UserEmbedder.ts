@@ -32,8 +32,14 @@ export class UserEmbedder implements IUserEmbedder {
     const provider = this.providers[r.provider];
     if (!provider) throw new Error(`Embedding provider '${r.provider}' is not configured`);
     await this.meter?.assertWithinBudget(r);
-    const { vectors, promptTokens } = await provider.embed({ apiKey: r.apiKey, texts });
-    await this.meter?.record(userId, r, use, promptTokens);
+    // Uma linha de uso por lote respondido (item 22).
+    const { vectors } = await provider.embed({
+      apiKey: r.apiKey,
+      texts,
+      onBatch: async (promptTokens) => {
+        await this.meter?.record(userId, r, use, promptTokens);
+      },
+    });
     return { vectors, stamp: r.stamp, dims: r.dims };
   }
 }
