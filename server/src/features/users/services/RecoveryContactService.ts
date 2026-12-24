@@ -1,6 +1,8 @@
 import type { Prisma } from 'generated/prisma';
+import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
+import type { RecoveryState } from '../dtos/SecondFactorDto';
 import {
   ACCOUNT_SECURITY_UNIT_ID,
   MAX_PREVIOUS_PHONES,
@@ -33,6 +35,14 @@ export class RecoveryContactService {
     private readonly repo: IRecoveryContactRepository,
     private readonly audit: IRecoveryAuditPort,
   ) {}
+
+  /** Estado da própria conta (item 33). Do número saem só os 4 últimos dígitos; o funcionário não informa telefone. */
+  public async state(actor: UserContext): Promise<RecoveryState> {
+    const nothing = { phoneRequired: false, phoneLast4: null, passwordRelease: null };
+    if (actor.actorKind === 'MEMBER') return nothing;
+    const contact = await this.repo.findByUserId(actor.userId);
+    return contact ? { ...nothing, phoneLast4: contact.phone.slice(-4) } : { ...nothing, phoneRequired: true };
+  }
 
   /** Grava o primeiro número. */
   public async set(userId: string, phone: string, tx?: Tx): Promise<void> {

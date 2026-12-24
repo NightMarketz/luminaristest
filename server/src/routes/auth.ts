@@ -12,6 +12,7 @@ import {
   setupSecondFactor,
 } from '@/controllers/secondFactorController';
 import { requestPasswordReset, confirmPasswordReset } from '@/controllers/passwordResetController';
+import { getRecoveryState } from '@/controllers/recoveryController';
 
 const router = Router();
 
@@ -76,6 +77,7 @@ router.post('/second-factor/recovery-phrase', wrongPasswordLimiter, changeRecove
 router.post('/second-factor/recovery-phrase/confirm', confirmRecoveryPhrase);
 // Fora do prefixo do fator: vale sem ele, e o funcionário não alcança (o gate abre só `second-factor`).
 router.post('/recovery-phone', wrongPasswordLimiter, changeRecoveryPhone);
+router.get('/recovery-state', getRecoveryState);
 
 export default router;
 
