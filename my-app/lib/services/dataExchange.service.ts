@@ -2,6 +2,7 @@ import { apiClient } from '../api/api-client';
 import { apiFetch } from '../api/session-fetch';
 import { notify } from '../notifications/notify';
 import type { CommitImportInput, ExportRequestInput } from '@/types/contracts/accounting/DataExchangeDto.gen';
+import type { InventoryListViewInput } from '../../types/contracts/accounting/InventoryDto.gen';
 
 /**
  * Data Exchange service — typed client over the accounting CSV/XLSX import/export
@@ -39,6 +40,8 @@ export interface DataExchangeJob {
   invalidRows: number;
   committedRows: number;
   createdAt: string;
+  /** Só no commit dos saldos iniciais: o que a guarda do estoque em dobro fez (EV-16). */
+  openingGuard?: InventoryListViewInput['openingGuard'];
 }
 
 /** Item de `GET /accounting/data-exchange/jobs` (#368): o job + a cadeia de retificação. */
