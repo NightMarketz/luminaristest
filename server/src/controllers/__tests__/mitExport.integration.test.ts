@@ -8,7 +8,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import logger from '@/lib/logger';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { PAYLOAD_ALLOWLIST } from '@/features/accounting/domain/audit/auditCanonical';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { AVISOS_MIT_FIXOS } from '@/lib/mit';
 
 const app = makeApp();
@@ -87,7 +87,7 @@ describe('X9 PR-2 — arquivo do MIT: geração, registro, auditoria e defasagem
 
     const ev = await prisma.auditEvent.findMany({ where: { scopeUserId: dono.id, eventType: 'tax.mit_export.generated' } });
     expect(ev).toHaveLength(1);
-    expect(Object.keys(JSON.parse(ev[0].payload)).sort()).toEqual([...PAYLOAD_ALLOWLIST['tax.mit_export.generated']].sort());
+    expect(Object.keys(JSON.parse(ev[0].payload)).sort()).toEqual([...AUDIT_EVENT_CATALOG['tax.mit_export.generated'].keys].sort());
     expect(ev[0].targetId).toBe(d.id);
 
     // 17 (c): o CPF (e o contato) não estão na auditoria, na linha MitExport nem no log.

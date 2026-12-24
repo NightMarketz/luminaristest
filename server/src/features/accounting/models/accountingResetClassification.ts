@@ -74,6 +74,7 @@ export const ACCOUNTING_RESET_BLOCKING = [
   'WithholdingProfile', // RETENCOES-FONTE PR-1: o onboarding não escreve perfil de retenção ⇒ bloqueia
   'TaxWithholding', // RETENCOES-FONTE PR-2: retenção com lançamento e título de imposto ⇒ bloqueia
   'InventoryItem',
+  'StockAdjustment', // ESTOQUE-COM-VALOR PR-2: documento com movimento de estoque e lançamento ⇒ bloqueia
   'KitUpgradeRun',
   'KitUpgradePending',
   'CompanySigner',

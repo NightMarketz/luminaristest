@@ -9,10 +9,10 @@ import {
   FERRAMENTA_INVALIDA,
   MCP_TOOL_RE,
   TEAMMATE_ALCADA_CHANGED,
-  teammatesAuditScope,
   type ITeammate,
   type TeammateWrite,
 } from '../models/Teammate.model';
+import { teammatesAuditScope } from './teammatesAuditScope';
 import type { ITeammateRepository } from '../repositories/ITeammateRepository';
 import type { IMcpServerRepository } from '../repositories/IMcpServerRepository';
 import type { ITeammatePolicy } from '../policies/ITeammatePolicy';

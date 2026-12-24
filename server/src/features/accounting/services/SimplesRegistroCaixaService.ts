@@ -10,7 +10,7 @@ import type { ISimplesCreditoIncobravelRepository } from '../repositories/ISimpl
 import type { LinhaAnexoIx, SimplesCreditoIncobravelCreate, SimplesCreditoIncobravelView } from '../dtos/SimplesDto';
 import type { AuditService } from './AuditService';
 
-/** Item 20 — eventos da allowlist (`auditCanonical.ts`), no padrão `tax.simples_*`. */
+/** Item 20 — eventos do catálogo (`accountingBrAuditEvents.ts`), no padrão `tax.simples_*`. */
 export const SIMPLES_INCOBRAVEL_REGISTRADO = 'tax.simples_incobravel.registrado';
 export const SIMPLES_INCOBRAVEL_REMOVIDO = 'tax.simples_incobravel.removido';
 

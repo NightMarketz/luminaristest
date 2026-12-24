@@ -1,5 +1,6 @@
 import type { AuditChainHead, AuditEvent, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
+import type { AuditTrailReader } from '../ports/AuditPorts';
 
 export interface AppendAuditInput {
   id:               string;
@@ -19,7 +20,7 @@ export interface AppendAuditInput {
   createdAt:        Date;
 }
 
-export interface IAuditRepository {
+export interface IAuditRepository extends AuditTrailReader {
   /** Insert one immutable audit event. tx is REQUIRED — append outside a tx is prohibited. */
   append(input: AppendAuditInput, tx: Prisma.TransactionClient): Promise<AuditEvent>;
 
@@ -37,7 +38,4 @@ export interface IAuditRepository {
 
   /** Read all events for scope ordered by seq asc (for verify). */
   listByScope(scope: AccountingScope): Promise<AuditEvent[]>;
-
-  /** Read events for a specific target. */
-  listByTarget(scope: AccountingScope, targetType: string, targetId: string): Promise<AuditEvent[]>;
 }

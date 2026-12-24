@@ -4,8 +4,8 @@
  * a chave, e `canonicalizeAuditPayload` pula ausente). Os hashes abaixo foram calculados no código de
  * `origin/main` d6530790, ANTES da mudança da allowlist, com a mesma tupla.
  */
+import { AUDIT_EVENT_CATALOG } from '../../../../../lib/factory';
 import {
-  PAYLOAD_ALLOWLIST,
   buildAuditCanonicalTuple,
   canonicalizeAuditPayload,
   hashAuditCanonical,
@@ -24,7 +24,7 @@ const PINNED_BEFORE: Array<[string, Record<string, unknown>, string]> = [
 ];
 
 function hashOf(eventType: string, payload: Record<string, unknown>): string {
-  const payloadCanonical = canonicalizeAuditPayload(eventType, payload);
+  const payloadCanonical = canonicalizeAuditPayload(AUDIT_EVENT_CATALOG, eventType, payload);
   return hashAuditCanonical(buildAuditCanonicalTuple({
     eventId: 'evt-1', scopeUserId: 'owner-1', unitId: 'unit-1', seq: 1n, actorUserId: 'owner-1', actorType: 'USER',
     eventType, targetType: 'x', targetId: 'id-1', payloadCanonical, createdAtISO: '2026-10-03T00:00:00.000Z',
@@ -43,18 +43,18 @@ describe('auditCanonical — governança do contador', () => {
   });
 
   it('allowlist dos 3 eventos novos — nunca e-mail, nome ou CPF (D5)', () => {
-    expect(PAYLOAD_ALLOWLIST['accountant_assignment.invited']).toEqual(['assignmentId', 'accountingContactId', 'crcNumber', 'crcUf']);
-    expect(PAYLOAD_ALLOWLIST['accountant_assignment.accepted']).toEqual(['assignmentId', 'supersededAssignmentId']);
-    expect(PAYLOAD_ALLOWLIST['accountant_assignment.ended']).toEqual(['assignmentId', 'fromStatus', 'endedBy', 'reason']);
+    expect(AUDIT_EVENT_CATALOG['accountant_assignment.invited'].keys).toEqual(['assignmentId', 'accountingContactId', 'crcNumber', 'crcUf']);
+    expect(AUDIT_EVENT_CATALOG['accountant_assignment.accepted'].keys).toEqual(['assignmentId', 'supersededAssignmentId']);
+    expect(AUDIT_EVENT_CATALOG['accountant_assignment.ended'].keys).toEqual(['assignmentId', 'fromStatus', 'endedBy', 'reason']);
     for (const t of ['invited', 'accepted', 'ended']) {
-      const keys = PAYLOAD_ALLOWLIST[`accountant_assignment.${t}`];
+      const keys = AUDIT_EVENT_CATALOG[`accountant_assignment.${t}`].keys;
       for (const pii of ['email', 'accountantEmail', 'ownerEmail', 'name', 'cpf']) expect(keys).not.toContain(pii);
     }
   });
 
   it('assignmentId entra em period.opened/reopened e review.signed_off/rejected', () => {
     for (const t of ['period.opened', 'period.reopened', 'review.signed_off', 'review.rejected']) {
-      expect(PAYLOAD_ALLOWLIST[t]).toContain('assignmentId');
+      expect(AUDIT_EVENT_CATALOG[t].keys).toContain('assignmentId');
     }
   });
 });

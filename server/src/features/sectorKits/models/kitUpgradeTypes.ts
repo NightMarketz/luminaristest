@@ -37,7 +37,7 @@ export type KitPendingStatus = (typeof KIT_PENDING_STATUSES)[number];
 /** Ator gravado no `KitUpgradeRun` quando quem roda é o passo do deploy. */
 export const DEPLOY_CLI_ACTOR = 'deploy-cli';
 
-/** Eventos de auditoria (item 39) — na allowlist do `auditCanonical.ts`. O dry-run não audita. */
+/** Eventos de auditoria (item 39) — no catálogo `sectorKitsAuditEvents.ts`. O dry-run não audita. */
 export const KIT_UPGRADE_APPLIED = 'kit.upgrade_applied';
 export const KIT_UPGRADE_PENDING_ACCEPTED = 'kit.upgrade_pending_accepted';
 export const KIT_UPGRADE_PENDING_REJECTED = 'kit.upgrade_pending_rejected';

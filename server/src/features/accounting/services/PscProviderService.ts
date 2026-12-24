@@ -7,19 +7,13 @@ import type { IPscProviderRepository, PscProviderData } from '../repositories/IP
 import type { PscProviderActor, PscProviderPolicy } from '../policies/PscProviderPolicy';
 import type { AuditService } from './AuditService';
 import type { AccountingScope } from '../models/AccountingScope';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 
 /**
  * Corrente de auditoria da PLATAFORMA para o cadastro de PSCs (mesmo desenho do `PLATFORM_AUDIT_SCOPE` dos parâmetros
  * legais): `ownerUserId` não é id de usuário, então nenhuma empresa vê estes eventos na própria trilha.
  */
-export const PSC_PROVIDER_AUDIT_SCOPE: AccountingScope = {
-  ownerUserId: 'PLATFORM',
-  actorUserId: 'PLATFORM',
-  unitId: 'psc-providers',
-  ledgerCode: 'DEFAULT',
-  baseCurrencyCode: 'BRL',
-  timeZone: 'America/Sao_Paulo',
-};
+export const PSC_PROVIDER_AUDIT_SCOPE: AccountingScope = resolveAccountingScopeInternal({ userId: 'PLATFORM' }, 'psc-providers');
 
 /**
  * PscProviderService — cadastro dos PSCs homologados (X10a PR-7; EMENDA-PSC E-2; F-PSC-2 a, F-PSC-3 a). FIRST-CLASS

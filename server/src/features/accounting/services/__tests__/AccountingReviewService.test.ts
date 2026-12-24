@@ -16,7 +16,7 @@ import type { IAccountRepository } from '@/features/accounting/repositories/IAcc
 import type { IReferentialMappingRepository } from '@/features/accounting/repositories/IReferentialMappingRepository';
 import type { ICounterpartyRepository } from '@/features/accounting/repositories/ICounterpartyRepository';
 import type { IJournalEntryRepository } from '@/features/accounting/repositories/IJournalEntryRepository';
-import type { IAuditRepository } from '@/features/accounting/repositories/IAuditRepository';
+import type { IAuditRepository } from '@/features/platform/repositories/IAuditRepository';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
 import type { ActiveAccountant } from '@/features/accounting/models/AccountantAssignment.model';

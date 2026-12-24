@@ -1,7 +1,7 @@
 /**
  * BARREIRA REAL — mesmo padrão do PR #255 (92a8bf36, CounterpartyRepository.integration.test.ts),
  * copiado para os dois eventos de AP/AR que carregam o mesmo comentário de intenção em
- * `auditCanonical.ts`:
+ * `accountingAuditEvents.ts`:
  *
  *   // INCR-AP — Contas a Pagar. Id-only / money-as-string; NEVER the supplier name (PII-safe, D6).
  *   'payable.created': ['payableId', 'supplierRef', 'amountCents', 'dueDate', 'expenseAccountCode'],
@@ -23,7 +23,7 @@
  * `'supplierName'`/`'customerName'` às respectivas entradas, os dois falham em
  * `expect(payload).not.toHaveProperty(...)`.
  *
- * PROIBIDO (decisão já tomada, ver #255): um denylist genérico varrendo toda PAYLOAD_ALLOWLIST por
+ * PROIBIDO (decisão já tomada, ver #255): um denylist genérico varrendo todo o catálogo de eventos por
  * nome de campo de PII — colidiria com `entry.posted`/`entry.drafted`/`entry.draft_updated`, que
  * allowlistam `description` de propósito (o VALOR é sanitizado no call-site via
  * auditDescription; a KEY fica). Este arquivo testa só os dois eventTypes com o campo PII

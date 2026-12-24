@@ -4,7 +4,7 @@ import { AppError } from '../../../lib/errors';
  * Ajuste papel→conta do contador (BE-INCR-KIT-SETOR, PR-3, itens 18–25; emenda §11 do BRIEF).
  */
 
-/** Eventos de auditoria (item 24) — na allowlist do `auditCanonical.ts`. O `motivo` nunca vai ao payload. */
+/** Eventos de auditoria (item 24) — no catálogo `sectorKitsAuditEvents.ts`. O `motivo` nunca vai ao payload. */
 export const KIT_ROLE_OVERRIDE_SET = 'kit.role_override_set';
 export const KIT_ROLE_OVERRIDE_REMOVED = 'kit.role_override_removed';
 

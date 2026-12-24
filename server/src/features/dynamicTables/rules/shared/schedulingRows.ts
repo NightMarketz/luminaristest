@@ -29,11 +29,11 @@ export async function findSchedulingTable(ctx: RuleContext, internalName: string
   return resolveTable(ctx, { internalName });
 }
 
-/** Fuso da unidade (`units.timeZone`), com o fuso do processo quando ausente. */
-export async function unitTimeZone(ctx: RuleContext, unitId: string | null | undefined): Promise<string> {
-  if (!unitId) return resolveTimeZone(undefined);
+/** Fuso da unidade (`units.timeZone`); ausente, o `fallback` do chamador e, sem ele, o fuso do processo (F-ESC-18, a agenda). */
+export async function unitTimeZone(ctx: RuleContext, unitId: string | null | undefined, fallback?: string): Promise<string> {
+  if (!unitId) return resolveTimeZone(undefined, fallback);
   const unit = await ctx.repository.findDataById(unitId);
-  return resolveTimeZone((unit?.data as Record<string, unknown> | undefined)?.timeZone);
+  return resolveTimeZone((unit?.data as Record<string, unknown> | undefined)?.timeZone, fallback);
 }
 
 export function targetField(target: ScheduleTarget): { field: 'employeeId' | 'resourceId'; value: string } {

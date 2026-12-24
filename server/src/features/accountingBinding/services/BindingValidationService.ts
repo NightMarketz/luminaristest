@@ -10,6 +10,7 @@ import type {
 import type { BindingValidationIssue, BindingValidationResult } from '../models/validationResult';
 import type { AccountingBindingV1, EventBinding, FieldSlot } from '../dtos/AccountingBindingDto';
 import { interpret } from '../domain/interpreter/interpret';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { AccountingEventLike } from '../domain/interpreter/interpret';
 
 /**
@@ -384,7 +385,8 @@ function buildSyntheticEvent(
     sourceId: `dry-run-synthetic:${eventBinding.eventKey}`,
     unitId: 'dry-run-synthetic-unit',
     amount: 1,
-    currency: 'BRL',
+    // O dry-run não tem tenant: a moeda é a que o resolvedor dá a qualquer escopo.
+    currency: resolveAccountingScopeInternal({ userId: 'dry-run-synthetic' }, 'dry-run-synthetic-unit').baseCurrencyCode,
     occurredAt: today,
     label: `[SIMULAÇÃO DRY-RUN] ${archetype.name}`,
   };

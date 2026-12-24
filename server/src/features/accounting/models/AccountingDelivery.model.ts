@@ -48,7 +48,7 @@ export const DELIVERABLE_EXPORT_KINDS = [
 ] as const;
 export type DeliverableExportKind = (typeof DELIVERABLE_EXPORT_KINDS)[number];
 
-/** Audit event keys da entrega — os três estão na allowlist de `auditCanonical.ts` (item 14). */
+/** Audit event keys da entrega — os três estão no catálogo `accountingAuditEvents.ts` (item 14). */
 export const DELIVERY_PACKAGE_BUILT = 'delivery.package_built';
 export const DELIVERY_SENT = 'delivery.sent';
 export const DELIVERY_FAILED = 'delivery.failed';
