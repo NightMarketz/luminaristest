@@ -4,7 +4,9 @@
  */
 import prisma from '@/lib/prisma';
 import { logger } from '@/lib/logger';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import type { ExpectedOccurrence, OccurrencePreview } from '@/features/accounting/models/complianceCycle';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import type { PreviewOutcome } from '@/features/accounting/ports/ObligationHandlerPort';
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { FiscalProfileRepository } from '@/features/accounting/repositories/FiscalProfileRepository';
@@ -30,7 +32,7 @@ describe('ComplianceCycleService.process', () => {
   const lastConfirmedUnit = jest.fn<Promise<string | null>, [string, number]>();
   const undoEstimates = jest.fn<Promise<void>, [string, number, readonly string[], unknown]>();
   const tratador = (family: string, obligations: string[]) => ({
-    family, obligations, preview, lastConfirmedUnit, undoEstimates,
+    family, obligations, preview, lastConfirmedUnit, undoEstimates, parseInput: (raw: unknown) => raw as Record<string, unknown>,
     toPrerequisite: (e: unknown) => (e instanceof FaltaAliquota ? { code: 'LEGAL_PARAMETER_MISSING', detail: e.message } : null),
   });
   const servico = new ComplianceCycleService({
@@ -173,6 +175,32 @@ describe('ComplianceCycleService.process', () => {
     await servico.process('2027-02-01');
     expect(preview).not.toHaveBeenCalled();
     expect(await linhas()).toEqual(linhasAntes);
+  });
+
+  it.each<[string, (scope: AccountingScope, id: string) => Promise<unknown>]>([
+    ['entrada informada', (scope, id) => servico.setInput(scope, id, { deducao: '1' })],
+    ['marcação desfeita', async (scope, id) => {
+      await servico.mark(scope, id, { unitId: scope.unitId, state: 'COMPLETED', kind: 'PAID' });
+      return servico.unmark(scope, id);
+    }],
+  ])('ano vencido: %s pela pessoa o reabre uma vez, sem outro fato', async (_caso, mexer) => {
+    expected = [espera('TA', '2026-11'), espera('TB', '2026-11')];
+    // A resposta da rota confere o formato da prévia.
+    preview.mockImplementation(async () => ({ preview: { ...previa('100', '2026-12-10T00:00:00.000Z'), parametersSha256: 'a'.repeat(64) }, prerequisites: [] }));
+    await servico.process(HOJE);
+    await prisma.companyFiscalProfile.updateMany({ where: { userId: pj }, data: { updatedAt: new Date(Date.now() - 3_600_000) } });
+    preview.mockClear();
+    await servico.process('2027-02-01');
+    expect(preview).not.toHaveBeenCalled();
+
+    await mexer(resolveAccountingScopeInternal({ userId: pj }, 'un-1'), (await linhas())[0].id);
+    expect(await servico.process('2027-02-01')).toMatchObject({ failures: 0 });
+    expect(preview).toHaveBeenCalledTimes(2);
+    expect((await linhas()).every((l) => l.lastRunAt !== null && l.state === 'PREVIEW_CALCULATED')).toBe(true);
+
+    preview.mockClear();
+    await servico.process('2027-02-01');
+    expect(preview).not.toHaveBeenCalled();
   });
 
   it('unidade: duas sem apuração confirmada ⇒ UNIT_NOT_DEFINED; com uma confirmada, é ela, procurada no ano e no anterior', async () => {

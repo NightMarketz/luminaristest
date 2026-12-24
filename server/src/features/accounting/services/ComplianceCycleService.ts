@@ -261,7 +261,7 @@ export class ComplianceCycleService {
         scope.ownerUserId,
         row.id,
         { from, to: 'EXPECTED', version: row.version },
-        { markedById: null, notice: null, sourceType: null, sourceId: null },
+        { markedById: null, notice: null, sourceType: null, sourceId: null, lastRunAt: null },
         tx,
       );
       await this.deps.audit.append(tx, scope, {
@@ -291,7 +291,7 @@ export class ComplianceCycleService {
     const informedInput = handler.parseInput(raw, row);
     const family = (await this.deps.repo.findByYear(scope.ownerUserId, row.fiscalYear)).filter((r) => handler.obligations.includes(r.obligation) && r.period === row.period && (reevaluated(r) || r.markedById !== null));
     await this.deps.repo.runTransaction(async (tx) => {
-      for (const sibling of family) await this.deps.repo.refresh(scope.ownerUserId, sibling, { informedInput }, tx);
+      for (const sibling of family) await this.deps.repo.refresh(scope.ownerUserId, sibling, { informedInput, lastRunAt: null }, tx);
       // A trilha diz quais campos vieram e o hash do conteúdo; os valores ficam na ocorrência.
       await this.deps.audit.append(tx, scope, {
         actorUserId: scope.actorUserId,
@@ -404,10 +404,14 @@ export class ComplianceCycleService {
     return { ...year, woken: over, rows: changes > 0 ? await this.deps.repo.findByYear(ownerUserId, fiscalYear) : year.rows };
   }
 
-  /** A olhada mais antiga entre as linhas do ano: o reprocessamento de uma só não esconde o fato das outras. */
+  /**
+   * A linha que a rotina ainda não olhou (nova, com entrada informada ou com a marcação desfeita) já é fato novo. Fora ela, vale
+   * a olhada mais antiga entre as linhas do ano: o reprocessamento de uma só não esconde o fato das outras.
+   */
   private async hasNewFacts(ownerUserId: string, fiscalYear: number, rows: readonly TaxObligationOccurrence[]): Promise<boolean> {
     if (rows.length === 0) return false;
-    const since = Math.min(...rows.map((r) => (r.lastRunAt ?? r.createdAt).getTime()));
+    if (rows.some((r) => r.lastRunAt === null)) return true;
+    const since = Math.min(...rows.map((r) => r.lastRunAt!.getTime()));
     return this.deps.facts.hasFactsSince(ownerUserId, fiscalYear, new Date(since), ATOR_PLATAFORMA);
   }
 

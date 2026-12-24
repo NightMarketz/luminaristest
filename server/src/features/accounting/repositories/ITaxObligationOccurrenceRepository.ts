@@ -12,7 +12,8 @@ export interface OccurrenceTransitionData {
   notice?: string | null;
   markedById?: string | null;
   informedInput?: Record<string, unknown>;
-  lastRunAt?: Date;
+  /** `null` = uma pessoa mexeu nela e a rotina ainda não olhou: num ano vencido, é o que o reabre. */
+  lastRunAt?: Date | null;
 }
 
 export interface OccurrenceTransition {
