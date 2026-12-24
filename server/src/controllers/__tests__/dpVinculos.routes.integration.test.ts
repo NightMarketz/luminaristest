@@ -179,8 +179,8 @@ describe('/api/dp trabalhador, vínculo e versões (item 46)', () => {
     const jor = await cria(R.DpJornadaComAvisosSchema, 'jornadas', { nome: '50h', minutosSemanais: 3000, diasTrabalho: ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'], minutosPorDia: 500, tipoJornada: '9' });
     expect(jor.avisos.length).toBeGreaterThan(0);
     const sin = await cria(R.DpSindicatoViewSchema, 'sindicatos', { cnpj: '11222333000181', nome: 'Sind' });
-    const conv = await cria(R.DpConvencaoViewSchema, 'convencoes', { sindicatoId: sin.id, identificacao: 'MR1/2026', vigenteDesde: '2026-01-01', fonte: 'Mediador' });
-    await cria(R.DpConvencaoParametroViewSchema, `convencoes/${conv.id}/parametros`, { chave: 'PISO_SALARIAL_CENTS', discriminador: car.id, valorInt: '180000', clausula: '3ª', vigenteDesde: '2026-01-01' });
+    const conv = await cria(R.DpConvencaoViewSchema, 'convencoes', { sindicatoId: sin.id, identificacao: 'MR1/2026', vigenteDesde: '2026-01-01', fonte: 'Mediador', temTabelaDeJornada: true, exigeTermoRt: false });
+    await cria(R.DpConvencaoParametroViewSchema, `convencoes/${conv.id}/parametros`, { chave: 'PISO_SALARIAL_CENTS', discriminador: car.id, valorInt: '180000', clausula: '3ª', vigenteDesde: '2026-01-01', vigenteAte: '2026-12-31', regime: 'GERAL', funcao: 'Cabeleireiro' });
 
     const eva = await cria(R.DpTrabalhadorItemSchema, 'trabalhadores', { cpf: '39053344705', nome: 'Eva', nascimento: '1992-02-02' });
     const gil = await cria(R.DpTrabalhadorItemSchema, 'trabalhadores', { cpf: '11144477735', nome: 'Gil', nascimento: '1991-01-01' });

@@ -23,6 +23,8 @@ model User {
   role                       Role                        @default(USER)
   locale                     String                      @default("en") // 'en' | 'pt'
   currency                   String                      @default("BRL") // 'BRL' | 'USD' | 'EUR'
+  embeddingProvider          String? // RAG-PR-C item 20 (F-RAG-B3): 'openai' | 'gemini' | null = automático
+  documentAiUsages           DocumentAiUsage[]
   tokenVersion               Int                         @default(0) // FIX-AUTH-CONTA §3.4 #3 — logout incrementa; JWT de versão antiga → 401
   onboardingCompletedAt      DateTime? // T0 do time-to-first-ECD — gravado na tx de installPresetAsSystem (ADR-P2 emenda R7, F-I2-1 → a)
   createdAt                  DateTime                    @default(now())
@@ -67,6 +69,8 @@ model User {
   dpJornadas                 DpJornada[] // BE-INCR-DP-F0-F1 PR-3 (item 30)
   dpSindicatos               DpSindicato[] // BE-INCR-DP-F0-F1 PR-3 (item 31)
   dpConvencoesColetivas      DpConvencaoColetiva[] // BE-INCR-DP-F0-F1 PR-3 (item 32)
+  dpEstabelecimentoConvencoes  DpEstabelecimentoConvencao[] // BE-INCR-DP-CONVENCAO PR-1
+  dpRepisCertificados          DpRepisCertificado[] // BE-INCR-DP-CONVENCAO PR-1
   dpTrabalhadores            DpTrabalhador[] // BE-INCR-DP-F0-F1 PR-4 (item 37)
   dpVinculos                 DpVinculo[] // BE-INCR-DP-F0-F1 PR-4 (item 39)
   withholdingProfiles        WithholdingProfile[] // RETENCOES-FONTE PR-1 (item 6) — perfil de retenção por contraparte × natureza
@@ -101,6 +105,7 @@ model User {
   productDestinationDefaults ProductDestinationDefault[] // Relation to ProductDestinationDefault (ITEM-DESTINATION PR-2, F-ID-2 a)
   tenantMembershipsOwned     TenantMembership[]          @relation("MembershipTenant") // USUARIOS-DO-TENANT UT-1.1 — funcionários do tenant deste dono
   tenantMembership           TenantMembership?           @relation("MembershipMember") // USUARIOS-DO-TENANT UT-1.1 — login exclusivo (F-UT-2 a): no máximo 1 tenant
+  recoveryContact            UserRecoveryContact? // BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b (telefone de recuperação)
 }
 
 // Per-user saved table views (query/filters/sort) for the canonical table stack.
@@ -261,6 +266,7 @@ enum ProcessingStatus {
   COMPLETED
   ERROR
   FAILED
+  AWAITING_BUDGET // RAG-PR-C item 22: orçamento da chave do usuário estourado
 }
 
 // Purpose of the document - affects processing flow
@@ -2501,6 +2507,9 @@ model FiscalDocumentAttempt {
   resultStatus String? // PROCESSING | AUTHORIZED | REJECTED
   resultJson   String? // retorno bruto SEM PII
 
+  // EN-3 (F-NE-7 a): sha256 do DER do certificado que assina a tentativa; null = sem assinatura nossa ou linha anterior
+  certFingerprintSha256 String?
+
   @@unique([documentId, attemptNo])
   @@map("fiscal_document_attempts")
 }
@@ -2583,6 +2592,7 @@ model BankSettlementItem {
   splitIbsReceiptId    String? // receivable_receipts.id (kind SPLIT_IBS_CBS) — etapa SPLIT, idempotente pelo id gravado
   splitCbsReceiptId    String?
   chargeParts          BankSettlementChargePart[]
+  withholdingParts     BankSettlementWithholdingPart[]
   confirmedById   String?
   confirmedAt     DateTime?
   createdAt       DateTime          @default(now())
@@ -2606,6 +2616,20 @@ model BankSettlementChargePart {
 
   @@unique([itemId, kind])
   @@map("bank_settlement_charge_parts")
+}
+
+// RETENCOES-FONTE item 26 (F-RET-13 a, dono 29/10): o que o cliente reteve, por tributo, digitado no confirm. Value-object do
+// item (molde BankSettlementChargePart), sem deletedAt; o retry relê daqui. shortfallTreatment = 'WITHHOLDING'.
+model BankSettlementWithholdingPart {
+  id        String             @id @default(cuid())
+  itemId    String
+  item      BankSettlementItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  tributo   String // IRRF | CSLL | COFINS | PIS | INSS (SufferedWithholdingInput)
+  cents     BigInt
+  documento String // comprovante ou nota fiscal: vai para TaxWithholding.documentoNumero
+
+  @@unique([itemId, tributo])
+  @@map("bank_settlement_withholding_parts")
 }
 
 // Configuração por escopo (decisão do dono 2026-09-15, questionário na sessão do F7): 1 linha por
@@ -3766,6 +3790,7 @@ model FiscalCertificate {
   unitId            String
   keyCiphertext     Bytes? // PKCS#8 PEM cifrado; null após DELETE
   certCiphertext    Bytes? // DER do certificado do usuário final, cifrado; null após DELETE
+  chainCiphertext   Bytes? // EN-2 (F-NE-6 a): JSON com o DER base64 dos intermediários do .pfx, cifrado; null = sem cadeia ou após DELETE
   keyVersion        Int?
   cnpjCertificado   String // OtherName 2.16.76.1.3.3
   notBefore         String // AAAA-MM-DD
@@ -4090,6 +4115,8 @@ model DpCargo {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   nome      String
   cbo       String // CBOCargo "C 1 6" [D09]
+  pisoEstadualResposta String? // BE-INCR-DP-CONVENCAO §2.1 item 8: ALCANCA | NAO_ALCANCA, resposta do contador; null = sem resposta
+  pisoEstadualFonte    String? // onde a resposta está registrada; anda junto com a resposta
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
@@ -4129,6 +4156,7 @@ model DpSindicato {
   updatedAt DateTime              @updatedAt
   deletedAt DateTime?
   convencoes DpConvencaoColetiva[]
+  convencoesPatronais DpConvencaoColetiva[] @relation("DpConvencaoPatronal") // BE-INCR-DP-CONVENCAO PR-1
   versoes   DpVinculoVersao[] // PR-4 (item 43), Restrict
 
   @@index([userId, cnpj])
@@ -4146,17 +4174,26 @@ model DpConvencaoColetiva {
   vigenteDesde  String // YYYY-MM-DD
   vigenteAte    String? // YYYY-MM-DD inclusive; null = sem fim
   fonte         String
+  // BE-INCR-DP-CONVENCAO §2.1 item 1. `sindicatoId` segue sendo o dos empregados. As duas respostas são obrigatórias na
+  // API; null só na convenção anterior ao PR-1, que não aceita certificado REPIS até alguém responder.
+  sindicatoPatronalId String?
+  sindicatoPatronal   DpSindicato?                 @relation("DpConvencaoPatronal", fields: [sindicatoPatronalId], references: [id], onDelete: Restrict)
+  dataBaseMes         Int? // 1..12
+  temTabelaDeJornada  Boolean?
+  exigeTermoRt        Boolean?
   createdAt     DateTime               @default(now())
   updatedAt     DateTime               @updatedAt
   deletedAt     DateTime?
   parametros    DpConvencaoParametro[]
+  estabelecimentos    DpEstabelecimentoConvencao[]
+  repisCertificados   DpRepisCertificado[]
 
   @@index([userId, sindicatoId])
   @@map("dp_convencoes_coletivas")
 }
 
 /// Parâmetro da convenção (item 33): `chave` ∈ CCT_CHAVES; vigência dentro da convenção, sem sobreposição por
-/// (convencaoId, chave, discriminador), com gate na tx.
+/// (convencaoId, chave, discriminador, regime, faixa de admissão), com gate na tx.
 model DpConvencaoParametro {
   id            String              @id @default(cuid())
   convencaoId   String
@@ -4166,13 +4203,74 @@ model DpConvencaoParametro {
   valorInt      BigInt // centavos ou bp, pela chave
   clausula      String // texto da cláusula
   vigenteDesde  String // YYYY-MM-DD
-  vigenteAte    String? // YYYY-MM-DD inclusive
+  vigenteAte    String? // YYYY-MM-DD inclusive; obrigatório no piso desde o BE-INCR-DP-CONVENCAO PR-1 (null só em linha antiga)
+  // BE-INCR-DP-CONVENCAO §2.1 itens 4 e 7
+  regime        String              @default("GERAL") // GERAL | REPIS; o default só serve às linhas anteriores
+  admitidoDesde String? // YYYY-MM-DD; faixa de admissão a que a linha se aplica, null = sem limite
+  admitidoAte   String? // YYYY-MM-DD inclusive
+  funcao        String? // a função como está escrita na convenção (obrigatória no piso novo)
+  instrumento   String? // registro do aditivo que trouxe a linha
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
   deletedAt     DateTime?
 
   @@index([convencaoId, chave])
   @@map("dp_convencao_parametros")
+}
+
+/// BE-INCR-DP-CONVENCAO §2.1 item 2 (F-CCT-1 a): a convenção que vale para o estabelecimento em cada período. Uma viva por
+/// unidade e data, e unidades de mesmo CNPJ não divergem na mesma data (item 6), com gate na tx. `convencaoId` nulo =
+/// nenhuma convenção se aplica, com o motivo (F-CCT-4 a).
+model DpEstabelecimentoConvencao {
+  id            String               @id @default(cuid())
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId        String // estabelecimento = unidade (linha de units)
+  convencaoId   String?
+  convencao     DpConvencaoColetiva? @relation(fields: [convencaoId], references: [id], onDelete: Restrict)
+  motivoNenhuma String?
+  vigenteDesde  String // YYYY-MM-DD
+  vigenteAte    String? // YYYY-MM-DD inclusive; null = sem fim
+  fonte         String
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  deletedAt     DateTime?
+
+  @@index([userId, unitId])
+  @@index([convencaoId])
+  @@map("dp_estabelecimento_convencoes")
+}
+
+/// BE-INCR-DP-CONVENCAO §2.1 item 3 (F-CCT-2 a): certificado REPIS do estabelecimento, sempre cadastrado por pessoa. Um
+/// vivo por unidade e data, com gate na tx; vigência dentro da convenção.
+model DpRepisCertificado {
+  id                          String              @id @default(cuid())
+  userId                      String
+  user                        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId                      String // estabelecimento = unidade (linha de units)
+  convencaoId                 String
+  convencao                   DpConvencaoColetiva @relation(fields: [convencaoId], references: [id], onDelete: Restrict)
+  identificacao               String
+  tipo                        String // PLENO | SO_PISO, sempre informado
+  adotaHoraExtraReduzida      Boolean? // PLENO: resposta obrigatória
+  adotaAdicionalTempoReduzido Boolean? // PLENO: resposta obrigatória
+  motivoSoPiso                String? // SO_PISO: EQUIVALENCIA_SALARIAL | EMPRESA_ACIMA_DO_LIMITE
+  beneficioConcedido          String? // obrigatório em EMPRESA_ACIMA_DO_LIMITE
+  certidaoBeneficio           String? // idem: a certidão que registra o benefício
+  termoRtDesde                String? // YYYY-MM-DD; termo de responsável técnico, aos pares
+  termoRtAte                  String? // YYYY-MM-DD inclusive
+  desenquadradoDesde          String? // YYYY-MM-DD; desde esta data o regime é GERAL
+  desenquadramentoMotivo      String?
+  vigenteDesde                String // YYYY-MM-DD
+  vigenteAte                  String // YYYY-MM-DD inclusive; obrigatório, o certificado vence
+  fonte                       String
+  createdAt                   DateTime            @default(now())
+  updatedAt                   DateTime            @updatedAt
+  deletedAt                   DateTime?
+
+  @@index([userId, unitId])
+  @@index([convencaoId])
+  @@map("dp_repis_certificados")
 }
 
 // BE-INCR-DP-F0-F1 PR-4 (itens 37–49) — trabalhador, vínculo e versões do vínculo, por instância (R8). Unicidade de
@@ -4435,4 +4533,47 @@ model TenantInvite {
 
   @@index([tenantUserId, status])
   @@map("tenant_invites")
+}
+
+/// Telefone de recuperação da conta (BE-INCR-SEGUNDO-FATOR-LOGIN PR-1b, escolha 18). Dado pessoal: fora de log, trilha
+/// e respostas do usuário. Tabela própria porque vive além do fator e não pode sair junto do `User`.
+model UserRecoveryContact {
+  userId    String                     @id
+  user      User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phone     String // 10-11 dígitos
+  createdAt DateTime                   @default(now())
+  updatedAt DateTime                   @updatedAt
+  history   UserRecoveryPhoneHistory[]
+
+  @@map("user_recovery_contacts")
+}
+
+/// Uma linha por número trocado; some 30 dias depois, pela purga diária.
+model UserRecoveryPhoneHistory {
+  id         String              @id @default(cuid())
+  userId     String
+  contact    UserRecoveryContact @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  phone      String // o número que deixou de valer
+  replacedAt DateTime
+
+  @@index([userId, replacedAt])
+  @@map("user_recovery_phone_history")
+}
+
+// BE-INCR-RAG-DOCUMENTOS §2.1 (RAG-PR-C item 22): uma linha por chamada de IA do RAG. Sem FK para Document.
+model DocumentAiUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId       String? // null na pergunta
+  kind             String // 'EMBED_INDEX' | 'EMBED_QUERY' | 'CONTEXT'
+  source           String // 'USER' | 'INSTANCE'
+  credentialId     String? // só com source = 'USER'
+  model            String
+  promptTokens     Int
+  completionTokens Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  @@index([credentialId, createdAt])
+  @@index([userId, createdAt])
 }

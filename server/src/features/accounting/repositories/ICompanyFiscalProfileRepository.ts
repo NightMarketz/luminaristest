@@ -58,7 +58,9 @@ export interface CompanyFiscalProfileData {
  * Chave = (scope.ownerUserId, ano): instância = CNPJ raiz (R8); o `unitId` do escopo NÃO entra no where.
  */
 export interface ICompanyFiscalProfileRepository {
-  findByYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null>;
+  findByYear(scope: Pick<AccountingScope, 'ownerUserId'>, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null>;
+  /** CICLO-FISCAL PR-1: as PJs com perfil vivo no ano — varredura da plataforma, sem escopo. */
+  findOwnerIdsByYear(ano: number): Promise<string[]>;
   /** Perfil vigente em `ano`: o do próprio ano ou, sem ele, o do ano anterior mais próximo (nada cria a linha na virada). */
   findLatestUpToYear(scope: AccountingScope, ano: number, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile | null>;
   upsert(scope: AccountingScope, ano: number, data: CompanyFiscalProfileData, tx?: Prisma.TransactionClient): Promise<CompanyFiscalProfile>;

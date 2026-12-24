@@ -5,6 +5,7 @@ import { accountingScopeWhere } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
 import { PAYABLE_SETTLEABLE_STATUSES } from '../models/Payable.model';
 import { RECEIVABLE_SETTLEABLE_STATUSES } from '../models/Receivable.model';
+import type { SufferedWithholdingInput } from '../dtos/ReceivableDto';
 import type { BankSettlementStatus, BankSettlementTitleType, CandidateTitle } from '../models/BankSettlement.model';
 import type {
   BankSettlementItemPatch,
@@ -13,6 +14,8 @@ import type {
   IBankSettlementRepository,
   IbsCbsSplitExtinto,
 } from './IBankSettlementRepository';
+
+const ITEM_INCLUDE = { statementLine: true, withholdingParts: { orderBy: { tributo: 'asc' } } } satisfies Prisma.BankSettlementItemInclude;
 
 /**
  * Prisma-backed repository for `bank_settlement_items` + `accounting_scope_settings` (BE-INCR-BANK-SETTLEMENT,
@@ -43,7 +46,7 @@ export class BankSettlementRepository implements IBankSettlementRepository {
   public async findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<BankSettlementItemWithLine | null> {
     return this.db(tx).bankSettlementItem.findFirst({
       where: { id, ...accountingScopeWhere(scope), deletedAt: null },
-      include: { statementLine: true },
+      include: ITEM_INCLUDE,
     });
   }
 
@@ -67,7 +70,7 @@ export class BankSettlementRepository implements IBankSettlementRepository {
     const [items, total] = await Promise.all([
       prisma.bankSettlementItem.findMany({
         where,
-        include: { statementLine: true },
+        include: ITEM_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip: (params.page - 1) * params.limit,
         take: params.limit,
@@ -100,6 +103,18 @@ export class BankSettlementRepository implements IBankSettlementRepository {
     const row = await this.db(tx).bankSettlementItem.findFirst({ where: { id, ...accountingScopeWhere(scope), deletedAt: null } });
     if (!row) throw new Error(`bank_settlement_items ${id} desapareceu durante o update`);
     return row;
+  }
+
+  public async replaceWithholdingParts(
+    scope: AccountingScope,
+    itemId: string,
+    partes: readonly SufferedWithholdingInput[],
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    await tx.bankSettlementWithholdingPart.deleteMany({ where: { itemId, item: accountingScopeWhere(scope) } });
+    await tx.bankSettlementWithholdingPart.createMany({
+      data: partes.map((p) => ({ itemId, tributo: p.tributo, cents: BigInt(p.amountCents), documento: p.documento })),
+    });
   }
 
   public async compareAndSetStatus(

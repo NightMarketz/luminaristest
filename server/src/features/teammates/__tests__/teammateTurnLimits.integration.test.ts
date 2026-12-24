@@ -1,6 +1,6 @@
 /**
  * BE-INCR-TEAMMATES PR-4, item 23 e aceite 9 — um caso por limite, com os repositórios reais. `DocumentAiUsage` é do
- * RAG-DOCUMENTOS e ainda não está no schema: o teste cria a tabela com as colunas do BRIEF dele e a remove no fim.
+ * RAG-DOCUMENTOS (RAG-PR-C).
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
@@ -61,7 +61,7 @@ describe('limites do turno (item 23)', () => {
   });
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "DocumentAiUsage"');
+    await prisma.documentAiUsage.deleteMany({});
     await prisma.agentTurn.deleteMany({});
     await prisma.agentChannelMessage.deleteMany({});
     await prisma.agentChannel.deleteMany({});
@@ -104,20 +104,21 @@ describe('limites do turno (item 23)', () => {
     await turn(t.id, { status: 'DONE', provider: 'anthropic', promptTokens: 9000, completionTokens: 0, startedAt: HOJE });
     expect(await budget.usedThisMonth(cred.id)).toBe(600); // sem a tabela do RAG, a parcela é zero
 
-    await prisma.$executeRawUnsafe(
-      'CREATE TABLE "DocumentAiUsage" ("id" TEXT PRIMARY KEY, "userId" TEXT, "source" TEXT, "credentialId" TEXT, "promptTokens" INTEGER, "completionTokens" INTEGER, "createdAt" DATETIME)',
-    );
-    const doc = (id: string, source: string, credentialId: string | null, tokens: number, createdAt: number | string) =>
-      prisma.$executeRaw`INSERT INTO "DocumentAiUsage" VALUES (${id}, ${dono.id}, ${source}, ${credentialId}, ${tokens}, 0, ${createdAt})`;
+    const doc = (id: string, source: string, credentialId: string | null, tokens: number, createdAt: number) =>
+      prisma.documentAiUsage.create({
+        data: { id, userId: dono.id, kind: 'EMBED_INDEX', model: 'm', source, credentialId, promptTokens: tokens, createdAt: new Date(createdAt) },
+      });
     await doc('d1', 'INSTANCE', null, 9000, HOJE.getTime());
     await doc('d2', 'USER', 'outra-credencial', 9000, HOJE.getTime());
     await doc('d3', 'USER', cred.id, 9000, MES_PASSADO.getTime());
-    await doc('d4', 'USER', cred.id, 300, HOJE.getTime()); // como o Prisma grava
+    await doc('d4', 'USER', cred.id, 300, HOJE.getTime());
     expect(await budget.usedThisMonth(cred.id)).toBe(900);
     expect(await run((await turn(t.id)).id)).toBe('DONE');
 
     await prisma.agentTurn.updateMany({ where: { teammateId: t.id, status: 'PENDING' }, data: { status: 'DONE', startedAt: HOJE } });
-    await doc('d5', 'USER', cred.id, 100, '2026-12-15 12:00:00'); // como o default do SQLite grava
+    // Data em texto, como o `CURRENT_TIMESTAMP` do SQLite grava (o Prisma grava inteiro).
+    await prisma.$executeRaw`INSERT INTO "DocumentAiUsage" ("id", "userId", "kind", "source", "credentialId", "model", "promptTokens", "createdAt")
+      VALUES ('d5', ${dono.id}, 'EMBED_INDEX', 'USER', ${cred.id}, 'm', 100, '2026-12-15 12:00:00')`;
     runTurn.mockClear();
     expect(await run((await turn(t.id)).id)).toBe('PAUSED');
     expect(runTurn).not.toHaveBeenCalled();

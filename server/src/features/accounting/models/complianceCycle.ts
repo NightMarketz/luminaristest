@@ -48,6 +48,22 @@ export interface Prerequisite {
   detail: string;
 }
 
+/** Centavos em string inteira. `baseCents` nulo = o tributo não sai de uma base única (ex.: débito menos crédito). */
+export interface PreviewTax {
+  baseCents: string | null;
+  dueCents: string;
+  payableCents: string;
+}
+
+/** A apuração calculada e não confirmada, guardada na ocorrência (BRIEF item 9). */
+export interface OccurrencePreview {
+  taxes: Record<string, PreviewTax>;
+  parametersSha256: string;
+  /** `blocking` = a rotina não confirma sozinha com este aviso. */
+  notices: Array<{ code: string; detail: string; blocking: boolean }>;
+  calculatedAt: string;
+}
+
 /** Uma obrigação que a lei do país espera da PJ num período, com o vencimento e a proveniência da regra. */
 export interface ExpectedOccurrence {
   obligation: string;
@@ -65,7 +81,7 @@ export type DueStatus = (typeof DUE_STATUSES)[number];
 /** F-CF-7 a: avisa a partir de 5 dias úteis antes do vencimento. */
 export const NOTICE_BUSINESS_DAYS = 5;
 
-const isFinal = (state: OccurrenceState): boolean => OCCURRENCE_TRANSITIONS[state].length === 0;
+export const isFinal = (state: OccurrenceState): boolean => OCCURRENCE_TRANSITIONS[state].length === 0;
 
 /** Situação do prazo, derivada na leitura e nunca gravada; `null` em estado final. */
 export function dueStatusOf(state: OccurrenceState, dueDate: string, today: string, businessDaysToDue: number): DueStatus | null {

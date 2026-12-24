@@ -8,6 +8,7 @@ import type { AuditService } from './AuditService';
 import type { CreatePartnerInput, OutraParticipacao } from '../dtos/PartnerDto';
 import type { Partner, Prisma } from 'generated/prisma';
 import { scopeToday } from '../models/dates';
+import { describeVigencia } from '../models/rotulosMensagem';
 import { PARTICIPACAO_TOTAL_BP, somaParticipacaoBp, tipoPessoaDe, vigenciasSeSobrepoem, vigenteEm } from '../models/partner';
 
 export const PARTNER_CREATED = 'partner.created';
@@ -133,7 +134,7 @@ export class PartnerService {
     const conflito = (await this.repo.listByTaxId(scope, data.taxId, tx)).find((p) => p.id !== selfId && vigenciasSeSobrepoem(p, data));
     if (conflito) {
       throw new ConflictError(
-        `VIGENCIA_SOBREPOSTA: o sócio já tem vigência de ${conflito.entradaEm} a ${conflito.saidaEm ?? 'em aberto'} (id ${conflito.id}), que se cruza com ${data.entradaEm} a ${data.saidaEm ?? 'em aberto'}.`,
+        `VIGENCIA_SOBREPOSTA: o sócio já tem cadastro ${describeVigencia(conflito.entradaEm, conflito.saidaEm)}, que se cruza com o informado, ${describeVigencia(data.entradaEm, data.saidaEm ?? null)}.`,
         'VIGENCIA_SOBREPOSTA',
       );
     }

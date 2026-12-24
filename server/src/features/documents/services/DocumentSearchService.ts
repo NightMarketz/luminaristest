@@ -44,7 +44,7 @@ export class DocumentSearchService {
       }
     }
 
-    const { vectors, stamp } = await this.embedder.embed(user.userId, [query]);
+    const { vectors, stamp } = await this.embedder.embed(user.userId, [query], { kind: 'EMBED_QUERY', documentId: null });
     const found = await this.vectors.search({ userId: user.userId, stamp, vector: vectors[0], documentIds, limit: opts.limit });
     const byId = new Map((await this.chunks.findByIdsWithOwner(found.map((h) => h.chunkId))).map((c) => [c.id, c]));
 

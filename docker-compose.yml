@@ -18,6 +18,8 @@ services:
       # é um SEGUNDO arquivo SQLite, no MESMO volume do banco (sqlite_data) — o backup do /data leva os dois.
       VECTOR_DB_PATH: /data/vectors.db
       ATTACHMENTS_DIR: /app/storage/attachments
+      # RAG-PR-D item 23: upload à espera do processamento; o arquivo sai no fim do job.
+      DOCUMENTS_DIR: /app/storage/documents
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN:?defina ALLOWED_ORIGIN no .env ao lado deste arquivo — sem ela o CORS cai no default http://localhost:3000 e bloqueia silenciosamente o frontend em qualquer host real}
       # Catálogo declarativo de regras e ações: server/src/config/alertRules.json e docs/observability/ALERTAS.md.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:?defina ALERT_WEBHOOK_URL no .env ao lado deste arquivo — sem ela falha de job e do processo não alerta ninguém em produção}
@@ -28,6 +30,7 @@ services:
     volumes:
       - sqlite_data:/data
       - attachments_data:/app/storage/attachments
+      - documents_data:/app/storage/documents
       - access_logs:/app/logs/access
       - error_logs:/app/logs/errors
     read_only: true
@@ -82,5 +85,6 @@ services:
 volumes:
   sqlite_data:
   attachments_data:
+  documents_data:
   access_logs:
   error_logs:

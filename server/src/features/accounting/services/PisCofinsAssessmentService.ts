@@ -35,6 +35,7 @@ import { razaoCreditoPisCofins, tabelaPisCofinsDe, type TributoPisCofins } from 
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { parametrosUsados, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
 import { chaveCronologica, janelaDoPeriodo } from '../models/janelaApuracao';
+import { describeApuracoes, supersedesNaoCasa } from '../models/rotulosMensagem';
 import type { RecalculoView } from './TaxAssessmentService';
 import {
   TRIBUTOS_PIS_COFINS,
@@ -178,7 +179,16 @@ export class PisCofinsAssessmentService {
   /** Item 13 — calcula PIS e Cofins juntos (D1) e não persiste. */
   async preview(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<PisCofinsPreviewView> {
     this.assertRead(scope);
+    return this.montarPrevia(scope, input, await this.calcular(scope, input));
+  }
+
+  /** CICLO-FISCAL PR-1 (item 8) — a mesma prévia, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async previewPeloSistema(scope: AccountingScope, input: PisCofinsPreviewInput): Promise<PisCofinsPreviewView & { parametrosSha256: string }> {
     const c = await this.calcular(scope, input);
+    return { ...(await this.montarPrevia(scope, input, c)), parametrosSha256: c.parametros.sha256 };
+  }
+
+  private async montarPrevia(scope: AccountingScope, input: PisCofinsPreviewInput, c: Calculo): Promise<PisCofinsPreviewView> {
     const retencoes = await this.compararRetencoes(scope, input);
     return {
       pis: toPreviewLinha(c.resultado.PIS, input.periodo),
@@ -257,14 +267,13 @@ export class PisCofinsAssessmentService {
         const p = [...new Set(posteriores.map((r) => `${r.periodo}/${r.anoCalendario}`))].join(', ');
         throw new ConflictError(`${p} já confirmado depois de ${periodo}/${ano}: para refazer ${periodo}, substitua-o (supersedesIds) — os posteriores caem junto (BRIEF X8 item 14; LEGAL-PARAMS PR-4).`, 'TAX_ASSESSMENT_ORDER');
       }
-      const estranhos = supersedes.filter((id) => !vivos.some((r) => r.id === id));
-      if (estranhos.length > 0) {
-        throw new ConflictError(`supersedesIds [${estranhos.join(', ')}] não é a apuração CONFIRMED viva de ${periodo}/${ano}.`, 'TAX_ASSESSMENT_SUPERSEDES');
+      if (supersedes.some((id) => !vivos.some((r) => r.id === id))) {
+        throw new ConflictError(supersedesNaoCasa(scope, `${periodo}/${ano}`, vivos), 'TAX_ASSESSMENT_SUPERSEDES');
       }
       const naoNomeados = vivos.filter((r) => !supersedes.includes(r.id));
       if (naoNomeados.length > 0) {
         throw new ConflictError(
-          `${periodo}/${ano} já tem apuração confirmada (${naoNomeados.map((r) => `${r.tributo} ${r.id}`).join(', ')}) — para substituir, informe supersedesIds.`,
+          `${periodo}/${ano} já tem apuração confirmada (${describeApuracoes(scope, naoNomeados)}) — para substituir, informe supersedesIds.`,
           'TAX_ASSESSMENT_ALREADY_CONFIRMED',
         );
       }

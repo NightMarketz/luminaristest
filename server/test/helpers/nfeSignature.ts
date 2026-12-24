@@ -55,6 +55,8 @@ export interface TestCertOptions {
   notBefore?: string; // AAAA-MM-DD
   notAfter?: string;
   encoding?: OtherNameEncoding;
+  /** Emissor (DN em DER + chave que assina); ausente = autoassinado. */
+  issuer?: { nameDer: Buffer; key: KeyObject };
 }
 
 let sharedKey: KeyObject | null = null;
@@ -65,7 +67,7 @@ function testKey(): KeyObject {
 }
 
 export function makeTestCert(opts: TestCertOptions = {}, key: KeyObject = testKey()): string {
-  const { cnpj, cpf, responsavelCpf, notBefore = '2020-01-01', notAfter = '2049-12-31', encoding = 'octet' } = opts;
+  const { cnpj, cpf, responsavelCpf, notBefore = '2020-01-01', notAfter = '2049-12-31', encoding = 'octet', issuer } = opts;
   const spki = createPublicKey(key).export({ type: 'spki', format: 'der' });
   const otherName = (dotted: string, value: string) =>
     tlv(0xa0, Buffer.concat([oid(dotted), tlv(0xa0, tlv(ENCODING_TAG[encoding], Buffer.from(value, 'ascii')))]));
@@ -79,13 +81,13 @@ export function makeTestCert(opts: TestCertOptions = {}, key: KeyObject = testKe
     tlv(0xa0, tlv(0x02, Buffer.from([0x02]))), // v3
     tlv(0x02, Buffer.from([0x01, ...Array.from({ length: 7 }, (_, i) => i + 1)])),
     SHA256_RSA,
-    cnName('AC TESTE LUMINARIS — NAO E ICP-BRASIL'),
+    issuer?.nameDer ?? cnName('AC TESTE LUMINARIS — NAO E ICP-BRASIL'),
     seq(time(notBefore), time(notAfter)),
     cnName(`TESTE LUMINARIS:${cnpj ?? cpf ?? 'SEM-TITULAR'}`),
     spki,
     ...(extensions.length ? [tlv(0xa3, seq(...extensions))] : []),
   );
-  const signature = sign('sha256', tbs, key);
+  const signature = sign('sha256', tbs, issuer?.key ?? key);
   const der = seq(tbs, SHA256_RSA, tlv(0x03, Buffer.concat([Buffer.from([0x00]), signature])));
   return `-----BEGIN CERTIFICATE-----\n${der.toString('base64').replace(/.{64}/g, '$&\n')}\n-----END CERTIFICATE-----\n`;
 }

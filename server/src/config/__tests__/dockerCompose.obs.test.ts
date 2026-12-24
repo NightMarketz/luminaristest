@@ -49,7 +49,7 @@ describe('docker-compose.yml · nó OBS, Fase B', () => {
   });
 
   // Sem volume, o contêiner `read_only` descarta a escrita em silêncio (logger.ts).
-  it.each(['LOG_ACCESS_DIR', 'LOG_ERROR_DIR'])('itens 11/13: %s aponta para um caminho montado em volume nomeado e declarado', (variavel) => {
+  it.each(['LOG_ACCESS_DIR', 'LOG_ERROR_DIR', 'DOCUMENTS_DIR'])('itens 11/13 e RAG-PR-D 23: %s aponta para um caminho montado em volume nomeado e declarado', (variavel) => {
     const dir = new RegExp(`^\\s+${variavel}: (\\S+)\\s*$`, 'm').exec(server)?.[1];
     expect(dir).toBeDefined();
 

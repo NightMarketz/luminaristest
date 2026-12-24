@@ -62,10 +62,10 @@ describe('InstanceEmbeddingKeyResolver (item 6)', () => {
     const embedder = new UserEmbedder(new InstanceEmbeddingKeyResolver(() => 'k'), {
       openai: {
         id: 'openai',
-        embed: async ({ texts }) => ({ vectors: texts.map(() => new Float32Array(768)), model: 'm', dims: 768 }),
+        embed: async ({ texts }) => ({ vectors: texts.map(() => new Float32Array(768)), model: 'm', dims: 768, promptTokens: 1 }),
       },
     });
-    const out = await embedder.embed('ana', ['x']);
+    const out = await embedder.embed('ana', ['x'], { kind: 'EMBED_INDEX', documentId: null });
     expect(out.stamp).toBe(await embedder.currentStamp('ana'));
   });
 });

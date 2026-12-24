@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { isValidCnpj } from '../../../lib/cnpj';
 import { MAX_CENTS } from '../../accounting/models/money';
-import { CCT_CHAVES, TP_JORNADA_CODIGOS } from '../models/cadastros';
+import { CCT_CHAVES, CCT_REGIMES, PISO_ESTADUAL_RESPOSTAS, TP_JORNADA_CODIGOS } from '../models/cadastros';
 import { DIAS_SEMANA } from '../models/escala';
 import { DateOnlySchema } from '../models/vigencia';
 
@@ -15,6 +15,8 @@ const unitId = z.string().min(1);
 const naoVazio = (o: Record<string, unknown>) => Object.keys(o).some((k) => k !== 'unitId' && o[k] !== undefined);
 const vigenciaOk = (v: { vigenteDesde?: string; vigenteAte?: string | null }) =>
   !v.vigenteDesde || !v.vigenteAte || v.vigenteAte >= v.vigenteDesde;
+const admissaoOk = (v: { admitidoDesde?: string | null; admitidoAte?: string | null }) =>
+  !v.admitidoDesde || !v.admitidoAte || v.admitidoAte >= v.admitidoDesde;
 
 /**
  * Lista paginada do DP (FE-INCR-DP PR-0 item 0.1); `limit` com teto (item 35). `q` = nome, matrícula ou código, nunca CPF.
@@ -50,9 +52,21 @@ export type UpdateLotacaoInput = z.infer<typeof UpdateLotacaoSchema>;
 const cargo = {
   nome: z.string().trim().min(1).max(120),
   cbo: z.string().regex(/^\d{6}$/, 'CBO = 6 dígitos'), // CBOCargo "C 1 6" [D09]
+  // BE-INCR-DP-CONVENCAO §2.1 item 8: resposta do contador sobre o piso estadual, sempre com a fonte.
+  pisoEstadualResposta: z.enum(PISO_ESTADUAL_RESPOSTAS).nullable().optional(),
+  pisoEstadualFonte: z.string().trim().min(3).max(500).nullable().optional(),
 };
-export const CreateCargoSchema = z.object({ unitId, ...cargo }).strict();
-export const UpdateCargoSchema = z.object({ unitId, ...cargo }).partial({ nome: true, cbo: true }).strict().refine(naoVazio, 'nada a alterar');
+/** Resposta e fonte vão juntas: as duas preenchidas, as duas nulas ou as duas ausentes. */
+const pisoEstadualOk = (c: { pisoEstadualResposta?: string | null; pisoEstadualFonte?: string | null }) =>
+  typeof c.pisoEstadualResposta === typeof c.pisoEstadualFonte && (c.pisoEstadualResposta === null) === (c.pisoEstadualFonte === null);
+const PISO_ESTADUAL_MSG = 'pisoEstadualResposta e pisoEstadualFonte vão juntas';
+export const CreateCargoSchema = z.object({ unitId, ...cargo }).strict().refine(pisoEstadualOk, PISO_ESTADUAL_MSG);
+export const UpdateCargoSchema = z
+  .object({ unitId, ...cargo })
+  .partial({ nome: true, cbo: true })
+  .strict()
+  .refine(naoVazio, 'nada a alterar')
+  .refine(pisoEstadualOk, PISO_ESTADUAL_MSG);
 export type CreateCargoInput = z.infer<typeof CreateCargoSchema>;
 export type UpdateCargoInput = z.infer<typeof UpdateCargoSchema>;
 
@@ -98,6 +112,11 @@ const convencao = {
   vigenteDesde: DateOnlySchema,
   vigenteAte: DateOnlySchema.nullable(),
   fonte: z.string().trim().min(3).max(500),
+  // BE-INCR-DP-CONVENCAO §2.1 item 1. As duas respostas são obrigatórias e não têm valor pressuposto.
+  temTabelaDeJornada: z.boolean(),
+  exigeTermoRt: z.boolean(),
+  sindicatoPatronalId: z.string().cuid().nullable().optional(),
+  dataBaseMes: z.number().int().min(1).max(12).nullable().optional(),
 };
 export const CreateConvencaoSchema = z
   .object({ unitId, sindicatoId: z.string().cuid(), ...convencao, vigenteAte: convencao.vigenteAte.optional() })
@@ -105,7 +124,7 @@ export const CreateConvencaoSchema = z
   .refine(vigenciaOk, 'vigenteAte < vigenteDesde');
 export const UpdateConvencaoSchema = z
   .object({ unitId, ...convencao })
-  .partial({ identificacao: true, vigenteDesde: true, vigenteAte: true, fonte: true })
+  .partial({ identificacao: true, vigenteDesde: true, vigenteAte: true, fonte: true, temTabelaDeJornada: true, exigeTermoRt: true })
   .strict()
   .refine(naoVazio, 'nada a alterar')
   .refine(vigenciaOk, 'vigenteAte < vigenteDesde');
@@ -117,23 +136,30 @@ const parametro = {
   valorInt: z.coerce.bigint().positive().max(BigInt(MAX_CENTS)), // PISO_SALARIAL_CENTS: centavos (teto do 400)
   clausula: z.string().trim().min(1).max(4000),
   vigenteDesde: DateOnlySchema,
-  vigenteAte: DateOnlySchema.nullable(),
+  // BE-INCR-DP-CONVENCAO §2.1 itens 4 e 7: fim e função obrigatórios (a única chave é o piso).
+  vigenteAte: DateOnlySchema,
+  funcao: z.string().trim().min(1).max(500),
+  admitidoDesde: DateOnlySchema.nullable().optional(),
+  admitidoAte: DateOnlySchema.nullable().optional(),
+  instrumento: z.string().trim().min(1).max(200).nullable().optional(),
 };
 export const CreateConvencaoParametroSchema = z
   .object({
     unitId,
     chave: z.enum(CCT_CHAVES),
     discriminador: z.string().cuid(), // PISO_SALARIAL_CENTS: cargoId (item 33)
+    regime: z.enum(CCT_REGIMES), // sem valor pressuposto; não muda por PATCH
     ...parametro,
-    vigenteAte: parametro.vigenteAte.optional(),
   })
   .strict()
-  .refine(vigenciaOk, 'vigenteAte < vigenteDesde');
+  .refine(vigenciaOk, 'vigenteAte < vigenteDesde')
+  .refine(admissaoOk, 'admitidoAte < admitidoDesde');
 export const UpdateConvencaoParametroSchema = z
   .object({ unitId, ...parametro })
-  .partial({ valorInt: true, clausula: true, vigenteDesde: true, vigenteAte: true })
+  .partial({ valorInt: true, clausula: true, vigenteDesde: true, vigenteAte: true, funcao: true })
   .strict()
   .refine(naoVazio, 'nada a alterar')
-  .refine(vigenciaOk, 'vigenteAte < vigenteDesde');
+  .refine(vigenciaOk, 'vigenteAte < vigenteDesde')
+  .refine(admissaoOk, 'admitidoAte < admitidoDesde');
 export type CreateConvencaoParametroInput = z.infer<typeof CreateConvencaoParametroSchema>;
 export type UpdateConvencaoParametroInput = z.infer<typeof UpdateConvencaoParametroSchema>;

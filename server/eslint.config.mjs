@@ -50,6 +50,19 @@ const SILENT_CATCH = [
 }));
 
 /**
+ * R7 — reais viram centavos só pelo núcleo (CENTAVOS-EXATOS, F-CE-8 a).
+ * `Math.round(x * 100)` erra o meio centavo (1,005 → 100). Pega o 100 de qualquer lado da multiplicação.
+ */
+const CENTS_BY_FLOAT = ['right', 'left'].map((lado) => ({
+  selector:
+    "CallExpression[callee.object.name='Math'][callee.property.name='round'] > " +
+    `BinaryExpression.arguments[operator='*'][${lado}.value=100]`,
+  message:
+    'R7 (CENTAVOS-EXATOS, F-CE-8): `Math.round(x * 100)` erra o meio centavo. Use lib/decimalMoney: roundReaisToCents ' +
+    '(número em reais), multiplyToCentsHalfUp (quantidade × preço) ou decimalTextToScaled (texto de documento).',
+}));
+
+/**
  * R6 — `public/` de feature é lista explícita (ADR-MODULE-BOUNDARIES §11, F-MBE-3 a).
  * `export *` esconde o que a feature expõe; import por efeito colateral (`import './x'`) executa código de quem só
  * queria um nome.
@@ -132,6 +145,17 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': ['error', ...SILENT_CATCH, ...PUBLIC_EXPLICIT],
     },
+  },
+  // CENTAVOS-EXATOS F-CE-8 a (dono, 24/11): nas três features que convertem dinheiro, nenhum `Math.round(x * 100)`. Mesma regra
+  // do flat config dita acima: estes dois blocos substituem os anteriores, por isso repetem os seletores deles.
+  {
+    files: ['src/features/{accounting,sales,accountingBinding}/**/*.ts'],
+    ignores: ['src/features/*/public/**'],
+    rules: { 'no-restricted-syntax': ['error', ...SILENT_CATCH, ...CENTS_BY_FLOAT] },
+  },
+  {
+    files: ['src/features/{accounting,sales,accountingBinding}/public/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...SILENT_CATCH, ...PUBLIC_EXPLICIT, ...CENTS_BY_FLOAT] },
   },
   // Testes não são camada de produção — fora do gate.
   {

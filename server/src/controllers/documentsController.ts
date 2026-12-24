@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { getFactory } from '@/lib/factory';
-import { CreateDocumentSchema, UpdateDocumentContextSchema, SearchDocumentsSchema } from '@/features/documents/dtos/DocumentDto';
+import { CreateDocumentSchema, UpdateDocumentContextSchema, SearchDocumentsSchema, EmbeddingProviderChoiceSchema } from '@/features/documents/dtos/DocumentDto';
 import { DocumentPurpose } from '@/features/documents/models/Document.model';
 import { handleApiError } from '@/lib/apiUtils';
 import { ValidationError } from '@/lib/errors';
@@ -109,6 +109,29 @@ export async function searchDocuments(req: Request, res: Response) {
     // RAG-PR-B item 14: a rota é religada ao DocumentSearchService (F-RAG-2 c). data = { hits, stamp }.
     const result = await getFactory().getDocumentSearchService().search(ctx, query, { documentIds, limit });
     return res.json({ success: true, data: result });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+}
+
+export async function getEmbeddingProvider(req: Request, res: Response) {
+  try {
+    const ctx = getUserContextFromRequest(req);
+    if (!ctx) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    return res.json({ success: true, data: await getFactory().getEmbeddingPreferenceService().get(ctx) });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+}
+
+export async function setEmbeddingProvider(req: Request, res: Response) {
+  try {
+    const ctx = getUserContextFromRequest(req);
+    if (!ctx) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const parsed = EmbeddingProviderChoiceSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
+    const data = await getFactory().getEmbeddingPreferenceService().set(ctx, parsed.data.provider);
+    return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);
   }

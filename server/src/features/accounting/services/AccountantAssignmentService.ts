@@ -20,6 +20,7 @@ import {
 import type { AuditService } from './AuditService';
 import type { AccountingScope } from '../models/AccountingScope';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import { describeAtribuicao } from '../models/rotulosMensagem';
 
 /** Linha → resposta da API (§4.1): sem slots, ids de autoria nem `deletedAt`. */
 export function toAccountantAssignmentView(a: AccountantAssignment): AccountantAssignmentView {
@@ -182,11 +183,12 @@ export class AccountantAssignmentService {
     if (!found || !this.policy.canEndAssignment(actorUserId, found)) {
       throw new NotFoundError(`Atribuição '${id}' não foi encontrada.`);
     }
+    const scope = scopeFromAssignment(found, actorUserId);
     if (found.status !== 'PENDING' && found.status !== 'ACTIVE') {
-      throw new ConflictError(`A atribuição '${id}' já está encerrada.`, 'ASSIGNMENT_STATUS_CHANGED');
+      const contato = await this.contactRepo.findById(scope, found.accountingContactId);
+      throw new ConflictError(`A atribuição de ${describeAtribuicao(scope, found, contato?.name)}, já está encerrada.`, 'ASSIGNMENT_STATUS_CHANGED');
     }
     const fromStatus = found.status as 'PENDING' | 'ACTIVE';
-    const scope = scopeFromAssignment(found, actorUserId);
     return this.assignmentRepo.runTransaction(async (tx) => {
       const ended = await this.assignmentRepo.transition(
         found.id,

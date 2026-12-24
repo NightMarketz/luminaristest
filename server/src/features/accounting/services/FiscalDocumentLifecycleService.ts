@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import { SubstituicaoBloqueadaError } from '../../../lib/errors';
 import { foraDaJanela, janelaEventos } from '../models/janelaEventos';
 import { cancelamentoEmVoo, desfechoDaAnalise, EVENTOS_POR_TICK, nomeDaNota } from '../models/eventosNfse';
+import { describeDocumentoFiscal } from '../models/rotulosMensagem';
 import { invariantesSubstituicao } from '../models/substituicaoInvariantes';
 import type { DpsManualPayload, DpsPayload, SubstMotivo } from '../dtos/DpsPayloadDto';
 import { NfePayloadSchema, NfePayloadSemNumeracaoSchema } from '../dtos/NfePayloadDto';
@@ -46,7 +47,7 @@ import { deveAlertarAdiamento } from '../models/dfePollAdiamento';
 import { ambienteFromTpAmb, assertTpAmb, DENEGADA_ANTIGA_CODES, DfeTransporteError, DfeTransporteIndisponivelError, isFalhaDeComunicacao, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CancelInput, CancelResult, DfeAmbiente, DfeCallContext, DfeEmissorPort, EmissaoResult, EventoNfse } from '../ports/DfeEmissorPort';
 import { AssinaturaRemotaError, isSessaoPscVencida } from '../ports/AssinadorRemotoPort';
-import { bloqueioSessaoPsc } from './DfeAssinaturaResolver';
+import { bloqueioSessaoPsc, impressaoDigitalDaAssinatura } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler } from './dfeEnvio';
 import { DpsManualPayloadSchema, DpsPayloadSchema, toManualDps } from '../dtos/DpsPayloadDto';
 import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
@@ -1320,7 +1321,16 @@ export class FiscalDocumentLifecycleService {
           numero = await this.repo.nextNumber(scope, doc.kind as FiscalDocumentKind, doc.ambiente as DfeAmbiente, doc.serie, tx);
           payload = NfePayloadSchema.parse(numerarNfe(payload as NfePayloadSemNumeracao, Number(numero), gerarCnf(Number(numero))));
         }
-        await this.repo.appendAttempt(scope, { documentId: doc.id, attemptNo: nextAttemptNo, payloadJson: JSON.stringify(payload) }, tx);
+        await this.repo.appendAttempt(
+          scope,
+          {
+            documentId: doc.id,
+            attemptNo: nextAttemptNo,
+            payloadJson: JSON.stringify(payload),
+            certFingerprintSha256: impressaoDigitalDaAssinatura(assinatura?.assinatura),
+          },
+          tx,
+        );
         await this.repo.transition(
           scope,
           doc.id,
@@ -1801,7 +1811,7 @@ export class FiscalDocumentLifecycleService {
     // efeito-irreversivel-antes-do-gate-autoritativo); a checagem autoritativa é a de dentro da tx (insideTx).
     const jaUsada = await this.repo.findByChaveOuCodigo(scope, nota.chaveAcesso);
     if (jaUsada && jaUsada.id !== doc.id) {
-      throw new AppError(`dfe_identidade_divergente: chave já registrada no documento ${jaUsada.id}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
+      throw new AppError(`dfe_identidade_divergente: chave já registrada em ${describeDocumentoFiscal(scope, jaUsada)}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
     }
 
     const releitura = toReleituraJson(divergencias);
@@ -1830,7 +1840,7 @@ export class FiscalDocumentLifecycleService {
         insideTx: async (tx) => {
           const outro = await this.repo.findByChaveOuCodigo(scope, nota.chaveAcesso, tx);
           if (outro && outro.id !== doc.id) {
-            throw new AppError(`dfe_identidade_divergente: chave já registrada no documento ${outro.id}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
+            throw new AppError(`dfe_identidade_divergente: chave já registrada em ${describeDocumentoFiscal(scope, outro)}`, 422, 'DFE_IDENTIDADE_DIVERGENTE');
           }
         },
       },

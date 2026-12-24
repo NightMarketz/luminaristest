@@ -1,5 +1,63 @@
 {
+  "PasswordResetDto.ts": {
+    "PasswordResetRequestSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "loginId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "loginId"
+      ],
+      "additionalProperties": false
+    },
+    "PasswordResetConfirmSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "newPassword": {
+          "type": "string",
+          "minLength": 6,
+          "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{6,}$"
+        }
+      },
+      "required": [
+        "token",
+        "newPassword"
+      ],
+      "additionalProperties": false
+    },
+    "PasswordResetOkSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "success"
+      ],
+      "additionalProperties": false
+    }
+  },
   "UserDto.ts": {
+    "PasswordSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "string",
+      "minLength": 6,
+      "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{6,}$"
+    },
     "UpdateUserSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

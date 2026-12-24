@@ -112,6 +112,13 @@ describe('NfePayloadSchema — itens da NFC-e (I04-10, I08-150, I17b-10, N12a, N
   });
 });
 
+describe('NfePayloadSchema — totais em centavos lidos do texto (CENTAVOS-EXATOS PR-5)', () => {
+  it.each(['1,50', 'abc', ''])('valor fora do formato (%j) vira issue do schema, não exceção no refine', (vProd) => {
+    const r = NfePayloadSchema.safeParse(mut((i) => (i.det[0].prod.vProd = vProd)));
+    expect(r.error?.issues.map((i) => i.path.join('.'))).toContain('infNFe.det.0.prod.vProd');
+  });
+});
+
 describe('NfePayloadSchema — grupos proibidos ficam fora por .strict() (742–760, 708, 718, 730, 807)', () => {
   it('cobr (rej. 760) e IPI (rej. 742) não existem no schema', () => {
     expect(NfePayloadSchema.safeParse(mut((i) => ((i as unknown as Record<string, unknown>).cobr = {}))).success).toBe(false);

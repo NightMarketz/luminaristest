@@ -72,6 +72,8 @@ export interface CreateSentFiscalDocumentData {
   tpRetISSQN: number;
   /** payload da tentativa 1 (imutável — ADR §9.1). */
   payloadJson: string;
+  /** EN-3 (F-NE-7 a): impressão digital do certificado que assina a tentativa 1; ausente = não assinada por nós. */
+  certFingerprintSha256?: string | null;
   /** X10a PR-7 (E-13, F-PSC-6 a): `PENDING_SIGNATURE` quando o token do PSC venceu antes do envio. Ausente = `SENT`. */
   initialStatus?: 'SENT' | 'PENDING_SIGNATURE' | 'CONTINGENCY';
   /**
@@ -90,6 +92,8 @@ export interface AppendAttemptData {
   documentId: string;
   attemptNo: number;
   payloadJson: string;
+  /** EN-3 (F-NE-7 a): impressão digital do certificado que assina a tentativa; ausente = não assinada por nós. */
+  certFingerprintSha256?: string | null;
 }
 
 /** Campos que uma transição de status pode gravar (BRIEF item 24 — a máquina de estados é do serviço). */

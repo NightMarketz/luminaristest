@@ -24,6 +24,21 @@ execução em [`BE-INCR-DP-F0-F1-brief.md`](../../../../docs/accounting/BE-INCR-
   `DpConvencaoParametro` (`chave` ∈ `CCT_CHAVES` = `PISO_SALARIAL_CENTS`, `discriminador` = `cargoId`, `valorInt`
   `BigInt`, `clausula`, vigência dentro da convenção e sem sobreposição). `models/cadastros.ts` tem os domínios e o
   leitor puro `parametroCctVigente`.
+- Convenção do estabelecimento e REPIS (BE-INCR-DP-CONVENCAO PR-1). Só cadastro: **nenhum cálculo lê isto ainda** (PR-2).
+  - `DpConvencaoColetiva` ganha `sindicatoPatronalId`, `dataBaseMes`, `temTabelaDeJornada` e `exigeTermoRt`. As duas
+    respostas são obrigatórias na criação; convenção antiga fica com `null` e não aceita certificado. `sindicatoId` segue
+    sendo o dos empregados.
+  - `DpEstabelecimentoConvencao` (`dp_estabelecimento_convencoes`): a convenção da unidade no período, ou nenhuma com o
+    motivo. Uma viva por unidade e data. Unidades com o mesmo CNPJ não divergem na mesma data; a comparação usa o CNPJ do
+    cadastro no momento da gravação, e trocar o CNPJ depois não reabre a conferência. Sem fim ⇒ assume o da convenção.
+  - `DpRepisCertificado` (`dp_repis_certificados`): sempre digitado por pessoa, nunca deduzido do porte. `PLENO` exige as
+    duas adoções; `SO_PISO` exige o motivo e, para empresa acima do limite, o benefício e a certidão. Um vivo por unidade e
+    data, contando a vigência inteira mesmo depois do desenquadramento. Não exige que a unidade aponte a mesma convenção.
+  - `DpConvencaoParametro` ganha `regime` (`GERAL | REPIS`, linha antiga = `GERAL`), faixa de admissão, `funcao` e
+    `instrumento`; a sobreposição passa a olhar também regime e admissão, e o piso novo exige fim. O snapshot da folha lê
+    só `GERAL` e ainda não filtra por admissão.
+  - `DpCargo.pisoEstadualResposta` + `pisoEstadualFonte`: resposta do contador, sempre as duas juntas. `PISO_ESTADUAL` tem
+    só o formato no catálogo legal, sem linha semeada.
 
 Registro e portas (`models/moduleRegistry.ts`, `ports/`, PR-1):
 
@@ -86,6 +101,8 @@ Tipos puros (`models/`, PR-0):
 | POST | `/modules/activations/:id/end` | Encerra numa competência (409 com dependente ativo depois do fim) |
 | GET/POST | `/{lotacoes,cargos,jornadas,sindicatos,convencoes}` | Lista (`limit` ≤ 200) / cria (409 `DP_CODIGO_DUPLICADO` em código de lotação e CNPJ) |
 | GET/PATCH/DELETE | `/{lotacoes,cargos,jornadas,sindicatos,convencoes}/:id` | Lê / altera parcial / soft-delete |
+| (as mesmas) | `/{estabelecimento-convencoes,repis-certificados}[/:id]` | Registros da unidade do `unitId` (409 `DP_CNPJ_OUTRA_CONVENCAO`, `DP_VERSAO_SOBREPOSTA`; 400 `DP_UNIDADE_SEM_CNPJ`, `DP_CONVENCAO_INCOMPLETA`, `DP_CERTIFICADO_INVALIDO`). Apagar convenção em uso ⇒ 409 `DP_CONVENCAO_EM_USO` |
+| POST | `/repis-certificados/:id/desenquadramento` | Data e motivo em que o regime volta a ser o geral; repetir corrige |
 | GET/POST | `/convencoes/:id/parametros` | Parâmetros da convenção (409 `DP_VERSAO_SOBREPOSTA`; 400 fora da vigência) |
 | PATCH/DELETE | `/convencoes/:id/parametros/:parametroId` | Altera parcial / soft-delete |
 | GET | `/rubricas?unitId=` | Catálogo de rubricas do núcleo (só leitura), com `conferidoPeloContador` |

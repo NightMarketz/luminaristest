@@ -2,9 +2,10 @@
  * BankSettlementService — baixa bancária (F7). FIRST-CLASS PRISMA.
  *
  * atomicUntil: postEntry
- *   commit 1 — razão: baixa via PayableService.registerPayment / ReceivableService.registerReceipt (2 commits deles) + recibos de split IBS/CBS pelo mesmo ReceivableService.registerReceipt (IBS-CBS-2027 PR-4, item 19c: D IBS|CBS a recolher / C cliente, um por tributo) + postEntry(sourceType='bank.charge', sourceId=itemId) do encargo + postEntry(sourceType='provider.fee', sourceId=itemId) da tarifa do provedor (F5 PR-3, P3-8); gate de período dentro da tx
+ *   commit 1 — razão: baixa via PayableService.registerPayment / ReceivableService.registerReceipt (2 commits deles) + recibos de split IBS/CBS pelo mesmo ReceivableService.registerReceipt (IBS-CBS-2027 PR-4, item 19c: D IBS|CBS a recolher / C cliente, um por tributo) + baixas da retenção sofrida no mesmo ReceivableService.registerReceipt (RETENCOES-FONTE item 26: D retenções a conciliar / C cliente, uma por tributo) + postEntry(sourceType='bank.charge', sourceId=itemId) do encargo + postEntry(sourceType='provider.fee', sourceId=itemId) da tarifa do provedor (F5 PR-3, P3-8); gate de período dentro da tx
  *              teste: controllers/__tests__/bankSettlementController.integration.test.ts — "confirm exato (item 6/7)", "confirm com encargo (L3 …)", "linha em período FECHADO…" (integração, via HTTP; sem teste unitário de serviço — predicado puro em models/__tests__/bankSettlementCandidacy.test.ts)
  *              teste: controllers/__tests__/bankSettlementSplit.integration.test.ts — "item 19c: split quita o título — D IBS a recolher / D CBS a recolher / C cliente, nunca tarifa"
+ *              teste: controllers/__tests__/bankSettlementWithholding.integration.test.ts — "item 26: a falta da linha é o imposto retido e o título fecha"
  *   commit 2 — subrazão: settlementId/chargeEntryId gravados no item a cada etapa + CONFIRMING → CONFIRMED com auditoria, runTransaction próprio
  *              teste: controllers/__tests__/bankSettlementController.integration.test.ts — "confirm exato (item 6/7)" (CONFIRMED + settlementId + evento na trilha)
  *   reconcile — retry(): FAILED (ou CONFIRMING preso além da janela) → CONFIRMING; etapas já feitas são puladas pelos ids gravados
@@ -31,7 +32,7 @@ import type { ReceivableService } from './ReceivableService';
 import type { PostingService } from './PostingService';
 import { centsFromDb } from '../models/money';
 import { dateOnlyFromDayNumber, toUtcDayNumber } from '../models/dates';
-import { resolvePaymentMethodAccount, TITULO_EM_CANCELAMENTO_CODE } from '../models/Payable.model';
+import { resolvePaymentMethodAccount, TITULO_EM_CANCELAMENTO_CODE, WITHHOLDING_KIND } from '../models/Payable.model';
 import { PROVIDER_BALANCE_METHOD } from '../models/Receivable.model';
 import { TERMINAL_CHARGE_STATUSES, type CollectionChargeStatus } from '../models/CollectionCharge.model';
 import { mpReleaseFeeCents } from '../../../lib/mpReleaseReport';
@@ -64,6 +65,10 @@ import {
   SPLIT_IBS_CBS_METHOD,
   SPLIT_MISMATCH,
   SPLIT_NOT_ALLOWED_PAYABLE,
+  diferencaDaRetencao,
+  WITHHOLDING_MISMATCH,
+  WITHHOLDING_NOT_ALLOWED_PAYABLE,
+  WITHHOLDING_WITH_SPLIT,
   type BankSettlementStep,
   type BankSettlementTitleType,
 } from '../models/BankSettlement.model';
@@ -74,6 +79,7 @@ import type {
   RejectBankSettlementInput,
   ScanBankSettlementsInput,
 } from '../dtos/BankSettlementDto';
+import type { SufferedWithholdingInput } from '../dtos/ReceivableDto';
 
 export interface ScanSummary {
   created: number;
@@ -107,6 +113,8 @@ export interface BankSettlementItemView {
   confirmedAt: string | null;
   /** IBS-CBS-2027 PR-4 (item 19d): split informado no confirm; null = item sem split. */
   split: { ibsCents: number; cbsCents: number; competencia: string | null; ibsReceiptId: string | null; cbsReceiptId: string | null } | null;
+  /** RETENCOES-FONTE item 26: o que o cliente reteve, por tributo, informado no confirm; vazio = baixa sem retenção. */
+  withholdings: SufferedWithholdingInput[];
 }
 
 /** Split resolvido no pré-cheque (item 19a): valores, competência e contas a recolher do perfil fiscal. */
@@ -117,6 +125,12 @@ interface SplitCtx {
   ibsAccountId: string | null;
   cbsAccountId: string | null;
 }
+
+/** O que o humano informa no 1º confirm sobre a falta da linha; o retry relê do item. */
+type FaltaInformada = Pick<ConfirmBankSettlementInput, 'split' | 'withholdings'>;
+
+const partesDoItem = (item: BankSettlementItemWithLine): SufferedWithholdingInput[] =>
+  item.withholdingParts.map((p) => ({ tributo: p.tributo as SufferedWithholdingInput['tributo'], amountCents: centsFromDb(p.cents), documento: p.documento }));
 
 const toDateOnly = (d: Date): string => dateOnlyFromDayNumber(toUtcDayNumber(d));
 
@@ -370,6 +384,7 @@ export class BankSettlementService {
               cbsReceiptId: item.splitCbsReceiptId,
             }
           : null,
+      withholdings: partesDoItem(item),
     };
   }
 
@@ -399,10 +414,21 @@ export class BankSettlementService {
   async confirm(scope: AccountingScope, id: string, input: ConfirmBankSettlementInput): Promise<BankSettlementItemView> {
     const item = await this.requireItem(scope, id);
     this.assertCanManage(scope, item.titleType as BankSettlementTitleType);
+    if (input.withholdings?.length) {
+      // RETENCOES-FONTE item 26: tributo repetido, sem parâmetro vigente ou sem conta a conciliar ⇒ 400 com o item intacto.
+      if (item.titleType !== 'RECEIVABLE') {
+        throw new ValidationError(`${WITHHOLDING_NOT_ALLOWED_PAYABLE}: retenção sofrida só na baixa de título a receber.`);
+      }
+      if (input.split) {
+        throw new ValidationError(`${WITHHOLDING_WITH_SPLIT}: informe a retenção do cliente ou o split de IBS/CBS, não os dois na mesma baixa.`);
+      }
+      const recebido = { amountCents: centsFromDb(item.proposedCents), receivedAt: toDateOnly(item.statementLine.date) };
+      await this.receivables.conferirRetencoes(scope, item.titleId, recebido, input.withholdings);
+    }
     // CAS primeiro (item 15: 2 confirms concorrentes → 1 efeito). Perdedor = 400, sem efeito.
     const won = await this.repo.compareAndSetStatus(scope, id, 'PENDING', 'CONFIRMING');
     if (won === 0) throw new ValidationError(`Item não está PENDING (status atual: ${item.status}).`);
-    return this.runConfirm(scope, id, input.method, 'PENDING', input.split);
+    return this.runConfirm(scope, id, input.method, 'PENDING', input);
   }
 
   async retry(scope: AccountingScope, id: string, method: string): Promise<BankSettlementItemView> {
@@ -428,11 +454,11 @@ export class BankSettlementService {
     id: string,
     method: string,
     releaseTo: 'PENDING' | 'FAILED',
-    split?: BankSettlementSplitInput,
+    falta: FaltaInformada = {},
   ): Promise<BankSettlementItemView> {
     let ctx: Awaited<ReturnType<BankSettlementService['precheck']>>;
     try {
-      ctx = await this.repo.runTransaction((tx) => this.precheck(scope, id, method, tx, split));
+      ctx = await this.repo.runTransaction((tx) => this.precheck(scope, id, method, tx, falta));
     } catch (error) {
       // Review-delta #326 nit: no retry, a causa REAL do precheck vai para `reason` (não o texto do claim).
       await this.repo.runTransaction(async (tx) => {
@@ -466,7 +492,14 @@ export class BankSettlementService {
             : await this.receivables.registerReceipt(
                 scope,
                 item.titleId,
-                { unitId: scope.unitId, method, receivedAt: lineDate, amountCents: proposedCents },
+                {
+                  unitId: scope.unitId,
+                  method,
+                  receivedAt: lineDate,
+                  amountCents: proposedCents,
+                  // RETENCOES-FONTE item 26: as baixas sem caixa por tributo nascem com o recibo, na tx do AR.
+                  ...(ctx.withholdings.length > 0 ? { withholdings: ctx.withholdings } : {}),
+                },
                 // P3-9 (F-PPB-3 a): ProviderBalance debita a conta da PaymentAccount, gravada no recibo.
                 ctx.providerDebitAccountId ? { debitAccountId: ctx.providerDebitAccountId } : {},
               );
@@ -570,6 +603,7 @@ export class BankSettlementService {
             splitCompetencia: ctx.split?.competencia ?? '',
             splitIbsReceiptId: splitIbsReceiptId ?? '',
             splitCbsReceiptId: splitCbsReceiptId ?? '',
+            withheldCents: String(ctx.withholdings.reduce((s, p) => s + p.amountCents, 0)),
           },
         });
       });
@@ -592,7 +626,8 @@ export class BankSettlementService {
     return this.toView(scope, fresh!);
   }
 
-  private async precheck(scope: AccountingScope, id: string, method: string, tx: Prisma.TransactionClient, splitInput?: BankSettlementSplitInput) {
+  private async precheck(scope: AccountingScope, id: string, method: string, tx: Prisma.TransactionClient, falta: FaltaInformada) {
+    const splitInput: BankSettlementSplitInput | undefined = falta.split;
     const item = await this.repo.findById(scope, id, tx);
     if (!item) throw new NotFoundError('Item de baixa não encontrado.');
     if (item.status !== 'CONFIRMING') throw new ValidationError(`Item não está em confirmação (status atual: ${item.status}).`);
@@ -606,6 +641,8 @@ export class BankSettlementService {
     if (splitValues && item.titleType !== 'RECEIVABLE') {
       throw new ValidationError(`${SPLIT_NOT_ALLOWED_PAYABLE}: split payment só na baixa de título a receber (o IBS/CBS retido é o desta venda).`);
     }
+    // RETENCOES-FONTE item 26: as partes também vêm do 1º confirm; o retry relê as gravadas.
+    const withholdings = falta.withholdings ?? partesDoItem(item);
 
     const line = await this.reconciliationRepo.findLineById(scope, item.statementLineId, tx);
     if (!line) throw new NotFoundError('Linha de extrato não encontrada.');
@@ -647,6 +684,15 @@ export class BankSettlementService {
         if (sobra !== 0) {
           throw new ValidationError(
             `${SPLIT_MISMATCH}: linha + tarifa (${abs}) + IBS (${splitValues.ibsCents}) + CBS (${splitValues.cbsCents}) não fecha o saldo aberto (${title.openCents}) — diferença ${sobra}.`,
+          );
+        }
+      }
+      // Item 26: a soma das partes é a falta inteira da linha, sobre o saldo relido; resto em aberto não cabe nesta baixa.
+      if (withholdings.length > 0) {
+        const sobra = diferencaDaRetencao(abs, title.openCents, withholdings);
+        if (sobra !== 0) {
+          throw new ValidationError(
+            `${WITHHOLDING_MISMATCH}: as retenções têm de somar a falta da linha (${Math.max(0, title.openCents - abs)} centavos); diferença ${sobra}.`,
           );
         }
       }
@@ -754,7 +800,12 @@ export class BankSettlementService {
       }
     }
 
-    return { item, line, statement, bankAccountId: statement.glAccountId, bankAccountCode, chargeAccountCode, feeAccountCode, providerDebitAccountId, split };
+    if (falta.withholdings?.length) {
+      await this.repo.update(scope, id, { shortfallTreatment: WITHHOLDING_KIND }, tx);
+      await this.repo.replaceWithholdingParts(scope, id, falta.withholdings, tx);
+    }
+
+    return { item, line, statement, bankAccountId: statement.glAccountId, bankAccountCode, chargeAccountCode, feeAccountCode, providerDebitAccountId, split, withholdings };
   }
 
   /** Review #326 F6 — recibo ACTIVE do título igual a (data, valor, método) que NÃO está ligado a nenhum item. */

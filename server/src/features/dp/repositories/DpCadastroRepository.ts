@@ -10,6 +10,7 @@ import type {
   DpLotacaoData,
   DpSindicatoData,
   DpParametroCctComSindicato,
+  DpUsoDaConvencao,
   IDpCadastroRepository,
 } from './IDpCadastroRepository';
 
@@ -147,6 +148,10 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   public async deleteConvencao(id: string, tx: Tx): Promise<DpConvencaoColetiva> {
     return tx.dpConvencaoColetiva.update({ where: { id }, data: morto() });
   }
+  public async listUsosDaConvencao(ownerUserId: string, convencaoId: string, tx: Tx): Promise<DpUsoDaConvencao[]> {
+    const args = { where: { userId: ownerUserId, convencaoId, ...vivo }, select: { id: true, vigenteDesde: true, vigenteAte: true } };
+    return [...(await tx.dpEstabelecimentoConvencao.findMany(args)), ...(await tx.dpRepisCertificado.findMany(args))];
+  }
 
   // ── parâmetro da convenção ──
   public async listParametros(convencaoId: string, tx?: Tx): Promise<DpConvencaoParametro[]> {
@@ -163,7 +168,7 @@ export class DpCadastroRepository implements IDpCadastroRepository {
   }
   public async updateParametro(
     id: string,
-    data: Partial<Omit<DpConvencaoParametroData, 'chave' | 'discriminador'>>,
+    data: Partial<Omit<DpConvencaoParametroData, 'chave' | 'discriminador' | 'regime'>>,
     tx: Tx,
   ): Promise<DpConvencaoParametro> {
     return tx.dpConvencaoParametro.update({ where: { id }, data });
@@ -176,7 +181,7 @@ export class DpCadastroRepository implements IDpCadastroRepository {
     if (sindicatoIds.length === 0) return [];
     const toca = { vigenteDesde: { lte: ate }, OR: [{ vigenteAte: null }, { vigenteAte: { gte: de } }] };
     return this.db(tx).dpConvencaoParametro.findMany({
-      where: { ...vivo, ...toca, convencao: { userId: ownerUserId, sindicatoId: { in: [...sindicatoIds] }, ...vivo, ...toca } },
+      where: { ...vivo, ...toca, regime: 'GERAL', convencao: { userId: ownerUserId, sindicatoId: { in: [...sindicatoIds] }, ...vivo, ...toca } },
       include: { convencao: { select: { sindicatoId: true } } },
       orderBy: { id: 'asc' },
     });

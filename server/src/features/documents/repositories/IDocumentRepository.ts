@@ -56,6 +56,14 @@ export interface IDocumentRepository {
    */
   update(id: string, data: DocumentUpdateInput): Promise<IDocument>;
 
-  /** Marca como FAILED os documentos em PROCESSING sem atualização desde `cutoff`; devolve quantos. */
-  failStuckProcessing(cutoff: Date): Promise<number>;
+  /** Os documentos em PROCESSING sem atualização desde `cutoff` (candidatos do watchdog). */
+  findStuckProcessingIds(cutoff: Date): Promise<string[]>;
+  /** Marca como FAILED, entre `ids`, os que continuam parados; devolve quantos. */
+  failStuckProcessing(cutoff: Date, ids: string[]): Promise<number>;
+  /** RAG-PR-D: quem espera orçamento volta à fila (item 22, virada de mês). */
+  findIdsAwaitingBudget(): Promise<string[]>;
+  /** RAG-PR-C item 22: os documentos prontos do usuário com trecho fora do carimbo (ou em `documentIds`) passam a esperar orçamento. */
+  markAwaitingBudget(userId: string, stamp: string, documentIds: string[], reason: string): Promise<void>;
+  /** Volta a `COMPLETED` quem esperava orçamento, ou falhou pela chave/provedor, e já tem todos os trechos no carimbo atual. */
+  completeReindexed(userId: string, stamp: string, documentId?: string): Promise<void>;
 }

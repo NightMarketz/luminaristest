@@ -7,6 +7,7 @@ import {
   bankSettlementService,
   feeCheck,
   methodsFor,
+  shortfallCents,
   type BankSettlementItemView,
   type BankSettlementMethod,
   type BankSettlementStatus,
@@ -18,6 +19,8 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate } from '../lib/formatDate';
 import { Field, inputClass } from './SpedGenerationPanel';
 import { ProviderFeeAccountSection } from './ProviderFeeAccountSection';
+import { SufferedWithholdingFields } from './SufferedWithholdingFields';
+import { buildWithholdings, type WithholdingRow } from '../lib/sufferedWithholding';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const LIMIT = 20;
@@ -332,18 +335,23 @@ function ActionModal({
   const { t } = useAccountingT();
   const [method, setMethod] = useState<BankSettlementMethod>(methods.includes('Pix') ? 'Pix' : methods[0]);
   const [reason, setReason] = useState('');
+  const [rows, setRows] = useState<WithholdingRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { item, type } = action;
   const isReject = type === 'reject';
   const check = feeCheck(item);
-  const valid = isReject ? reason.trim().length >= 1 && reason.trim().length <= 500 : true;
+  // RETENCOES-FONTE item 26: depósito menor que o saldo do cliente — o que falta pode ser imposto retido.
+  const shortfall = type === 'confirm' ? shortfallCents(item) : 0;
+  const withheld = buildWithholdings(rows, item.title?.openCents ?? 0);
+  const withheldOk = rows.length === 0 || (withheld.error === null && withheld.totalCents === shortfall);
+  const valid = isReject ? reason.trim().length >= 1 && reason.trim().length <= 500 : withheldOk;
 
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      if (type === 'confirm') await bankSettlementService.confirm(item.id, { unitId, method });
+      if (type === 'confirm') await bankSettlementService.confirm(item.id, { unitId, method, ...(rows.length > 0 ? { withholdings: withheld.withholdings } : {}) });
       else if (type === 'retry') await bankSettlementService.retry(item.id, { unitId, method });
       else await bankSettlementService.reject(item.id, { unitId, reason: reason.trim() });
       onDone(!isReject);
@@ -376,6 +384,7 @@ function ActionModal({
           {formatDate(item.line.date)} · {item.line.description} · {formatCents(item.line.amountCents)} → {item.title?.counterpartyName ?? '—'} ·{' '}
           {t('bankSettlement.col.proposed', 'Proposto')} {formatCents(item.proposedCents)}{item.chargeCents > 0 ? ` · ${t('bankSettlement.col.charge', 'Encargo')} ${formatCents(item.chargeCents)}` : ''}
           {item.feeCents > 0 ? ` · ${t('bankSettlement.col.fee', 'Retido pelo provedor')} ${formatCents(item.feeCents)}` : ''}
+          {item.withholdings.length > 0 ? ` · ${t('bankSettlement.withholding.saved', 'Imposto retido pelo cliente')} ${formatCents(item.withholdings.reduce((s, w) => s + w.amountCents, 0))}` : ''}
         </p>
         {check && (
           <p className="text-xs" data-testid="fee-check">
@@ -399,6 +408,19 @@ function ActionModal({
             </select>
             <span className="text-neutral-500">{t('bankSettlement.methodHint', 'O método tem de resolver para a conta deste extrato.')}</span>
           </Field>
+        )}
+        {shortfall > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs text-neutral-400">
+              {t('bankSettlement.withholding.shortfall', 'Faltam {{amount}} para quitar o título. Se foi imposto retido pelo cliente, informe abaixo; senão, a baixa é parcial.', { amount: formatCents(shortfall) })}
+            </p>
+            <SufferedWithholdingFields rows={rows} onChange={setRows} totalCents={withheld.totalCents} cashCents={withheld.cashCents - item.feeCents} />
+            {!withheldOk && (
+              <p className="text-xs text-amber-300">
+                {t('bankSettlement.withholding.mismatch', 'Preencha valor e comprovante de cada imposto; a soma tem de ser {{amount}}.', { amount: formatCents(shortfall) })}
+              </p>
+            )}
+          </div>
         )}
         {error && (
           <div role="alert" className="space-y-1 rounded-xl border border-red-900/50 bg-red-950/30 px-3 py-2 text-xs text-red-300">

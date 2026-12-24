@@ -54,6 +54,9 @@ export const PRE_REQUISITOS_BR = [
   'REINF_SEM_CNPJ_DECLARANTE', 'REINF_SEM_CONTATO', 'SPED_SEM_GERACAO_ANTERIOR', 'SPED_ENTRADA_INVALIDA',
 ] as const;
 
+/** Avisos que os adaptadores do ciclo acrescentam aos dos serviços donos. */
+export const AVISOS_CICLO_BR = ['AVISO_DA_APURACAO', 'RETENCAO_NAO_INFORMADA', 'MODO_MENSAL_PRESUMIDO', 'DOCUMENTOS_SEM_GRUPO'] as const;
+
 /** Famílias que a política de confirmação automática aceita (BRIEF item 16). */
 export const FAMILIAS_POLITICA_BR = ['X7', 'X8', 'IBS_CBS', 'SIMPLES'] as const;
 

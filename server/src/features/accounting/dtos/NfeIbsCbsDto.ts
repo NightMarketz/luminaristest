@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { decimalTextToScaled } from '../../../lib/decimalMoney';
+import { divHalfEven, divHalfUp } from '../models/retencaoParams';
 import { buscarCClassTrib, buscarCCredPres, buscarCst, type CClassTribIbsCbs, type CstIbsCbs, type Ind, type TabelasIbsCbs } from '../models/ibsCbsTabelas';
 
 /**
@@ -232,14 +234,26 @@ export function ncmForaDaAliquotaZeroZfm(ncm: string): boolean {
   return ncm.startsWith('33') && !(n4 >= 3303 && n4 <= 3307);
 }
 
-/** Texto decimal → inteiro na escala dada (centavos = 2 casas; alíquota = 4 casas). */
-const escala = (s: string | undefined, casas: number): number => (s ? Math.round(Number(s) * 10 ** casas) : 0);
+/**
+ * Texto decimal → inteiro na escala dada (centavos = 2 casas; alíquota = 4 casas), por texto. As contas abaixo são em BigInt, como na
+ * montagem (`models/nfeIbsCbsMontagem.ts`): o validador não pode recusar por erro de float o que ela calculou certo (33b2).
+ */
+const escala = (s: string | undefined, casas: number): number => (s ? Number(decimalTextToScaled(s, casas)) : 0);
 const c = (s: string | undefined) => escala(s, 2);
-/** vBC × (p% / 100) × (q% / 100) em centavos, com p e q em texto. */
-const vezesPct = (baseCents: number, ...pcts: string[]): number => pcts.reduce((v, p) => (v * Number(p)) / 100, baseCents);
-const difere = (informadoCents: number, calculadoCents: number): boolean => Math.abs(informadoCents - calculadoCents) > 1 + 1e-9;
-/** pAliqEfet (UB28-10/UB47-10/UB66-10) em décimos de milésimo: p × (1 − pRed/100), arredondado na 4ª casa. */
-const aliqEfet10k = (p: string, pRed: string): number => Math.round(Number(p) * (1 - Number(pRed) / 100) * 10_000 + 1e-9);
+/** Um valor em centavos ainda sem arredondar: `n / d`. */
+interface CentsExatos { n: bigint; d: bigint }
+/** vBC × (p% / 100) × (q% / 100) em centavos, com p e q em texto (4 casas). */
+const vezesPct = (baseCents: number, ...pcts: string[]): CentsExatos =>
+  pcts.reduce<CentsExatos>(({ n, d }, p) => ({ n: n * decimalTextToScaled(p, 4), d: d * 1_000_000n }), { n: BigInt(baseCents), d: 1n });
+const menos = ({ n, d }: CentsExatos, cents: number): CentsExatos => ({ n: n - BigInt(cents) * d, d });
+/** A tolerância da NT, exata: difere quando |informado − calculado| passa de 1 centavo. */
+const difere = (informadoCents: number, { n, d }: CentsExatos): boolean => {
+  const dif = BigInt(informadoCents) * d - n;
+  return (dif < 0n ? -dif : dif) > d;
+};
+/** pAliqEfet (UB28-10/UB47-10/UB66-10) em décimos de milésimo: p × (1 − pRed/100), meio-para-o-par na 4ª casa (F-RTC-6, como a montagem). */
+const aliqEfet10k = (p: string, pRed: string): number =>
+  Number(divHalfEven(decimalTextToScaled(p, 4) * (1_000_000n - decimalTextToScaled(pRed, 4)), 1_000_000n));
 
 type Add = (message: string, path: (string | number)[]) => void;
 
@@ -391,7 +405,7 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
         if (cst.ind_gRed === 1 && !sub.gRed) add(`rej. ${cod.red1}: grupo de redução de alíquota (${nome}/gRed) não informado ${nItem}`, aq('gRed'));
         const pEfet = sub.gRed?.pAliqEfet ?? p;
         if (sub.gRed) {
-          if (cst.ind_gRed === 1 && escala(sub.gRed.pRedAliq, 4) !== pRedTabela * 10_000) {
+          if (cst.ind_gRed === 1 && escala(sub.gRed.pRedAliq, 4) !== escala(pRedTabela.toFixed(4), 4)) {
             add(`rej. ${cod.pRed}: pRedAliq ${sub.gRed.pRedAliq} não é o do cClassTrib ${g.cClassTrib} (${pRedTabela}) ${nItem}`, aq('gRed', 'pRedAliq'));
           }
           if (escala(sub.gRed.pAliqEfet, 4) !== aliqEfet10k(p, sub.gRed.pRedAliq)) {
@@ -399,7 +413,7 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
           }
         }
         if (sub.gDif && difere(c(sub.gDif.vDif), vezesPct(vBC, pEfet, sub.gDif.pDif))) add(`rej. ${cod.vDif}: vDif difere do calculado (${nome}) ${nItem}`, aq('gDif', 'vDif'));
-        const vCalc = vezesPct(vBC, pEfet) - c(sub.gDif?.vDif) - c(sub.gDevTrib?.vDevTrib);
+        const vCalc = menos(vezesPct(vBC, pEfet), c(sub.gDif?.vDif) + c(sub.gDevTrib?.vDevTrib));
         if (difere(c(v), vCalc)) add(`rej. ${cod.v}: valor de ${nome} difere do calculado ${nItem}`, aq());
       };
 
@@ -519,7 +533,7 @@ export function regrasIbsCbs(nota: NotaParaRegrasIbsCbs, add: Add, tabelasDadas?
         });
       }
       // Ad rem: v = q × adRem (UB86c, UB87c, UB96c, UB97c); ad valorem estadual + municipal (UB91f).
-      const adRem = (q: string, a: string) => Math.round(Number(q) * Number(a) * 100);
+      const adRem = (q: string, a: string): CentsExatos => ({ n: divHalfUp(decimalTextToScaled(q, 4) * decimalTextToScaled(a, 4), 1_000_000n), d: 1n });
       const checaAdRem = (t: 'IBS' | 'CBS', bloco: z.infer<ReturnType<typeof GMonoAdRem>> | undefined, codP: string, idP: string, codR: string, idR: string) => {
         const p = bloco?.gMonoPadrao as Record<string, string> | undefined;
         if (p && difere(c(p[`v${t}Mono`]), adRem(p.qBCMono, p[`adRem${t}`]))) add(`rej. ${codP}: v${t}Mono ad rem difere de qBCMono × adRem${t} ${nItem} — ${idP}`, aq(`g${t}MonoAdRem`, 'gMonoPadrao'));

@@ -3,16 +3,16 @@ id: "D-DFE-DENIED-MOC"
 tipo: "dado-externo"
 dominio: "externo"
 titulo: "Confirmar no MOC/contador: a NF-e/NFC-e denegada consome o número?"
-estado: "human-open"
-estado_detalhe: "Premissa assumida no código (DENIED consome o número e entra na lacuna de inutilização) e cStat 301/302 como uso denegado sem fonte conferida; sem oráculo — acervo ctresb/leis sem 'denegada'. Nada confirmado."
+estado: "done"
+estado_detalhe: "23/12/2026: assinado pelo dono (chat com o Maestro: \"Assino, confirmado\"; transcrito por agente). Desfecho de 19/12/2026: a denegada consome o número."
 autorizacao: "dono, questionário 25/11/2026 (lacuna 9b9d): \"manter DENIED consome número (inferência) + gate humano 'confirmar MOC/contador'\""
 depende_de: []
 ancora_sdd: "§III.2"
-atualizado: "2026-11-25"
+atualizado: "2026-12-23"
 ---
 # D-DFE-DENIED-MOC — A denegada consome o número?
 
-**Estado:** `human-open` — premissa assumida no código, sem confirmação externa  
+**Estado:** `done` — assinado pelo dono em 23/12/2026 (desfecho de 19/12/2026)  
 **Autorização:** dono, questionário 25/11/2026 — manter a lógica atual (DENIED consome o número) como **inferência** e abrir este gate para confirmar  
 **Depende de:** —  
 **Desbloqueia:** retirar a palavra "assumido" de `inutilizacao.ts` (`STATUS_QUE_OCUPAM_NUMERO`) — ou inverter a lógica, se a confirmação for contrária
@@ -67,12 +67,17 @@ efeitos desde 01/08/2024; a Nota Técnica entrou em produção em 16/09/2024. A 
 
 ## Evidência
 
-_(em branco — do dono)_
+Fontes oficiais levantadas pelo agente em 19/12/2026 e apresentadas ao dono, transcritas na seção "Fontes oficiais levantadas pelo agente" acima: Ajuste SINIEF 07/05, cláusula sétima, § 4º; Ajuste SINIEF 19/16, cláusula oitava, § 4º; Nota Técnica 2024.001 v1.20 (cStat 301 e 302 como uso denegado).
 
 ## Desfecho
 
-_(em branco — do dono: confirmado · contrário · inconclusivo)_
+**Confirmado** pelo dono em 19/12/2026, no chat com o Maestro. Frase relatada pelo Maestro e transcrita pelo agente: "confirmo a denegada".
+
+O que foi confirmado: o número de uma NF-e denegada no passado continua ocupado. Não se inutiliza nem se reaproveita.
+
+Apoio, já transcrito acima em "Fontes oficiais": Ajuste SINIEF 07/05, cláusula sétima, § 4º; Ajuste SINIEF 19/16, cláusula oitava,
+§ 4º; Nota Técnica 2024.001 v1.20 (cStat 301 e 302).
 
 ## Assinatura
 
-_(em branco — do dono; gate sem assinatura é nulo)_
+Dono, 23/12/2026, chat com o Maestro: "Assino, confirmado". Transcrito por agente.
