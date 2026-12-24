@@ -158,6 +158,7 @@ import { DocumentService } from '../features/documents/services/DocumentService'
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
 import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
+import { SecondFactorService } from '../features/users/services/SecondFactorService';
 import { SecondFactorRepository } from '../features/users/repositories/SecondFactorRepository';
 import type { ISecondFactorRepository } from '../features/users/repositories/ISecondFactorRepository';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
@@ -1076,6 +1077,7 @@ export class ApplicationFactory {
   public readonly services: {
     user: UserService;
     recoveryContact: RecoveryContactService;
+    secondFactor: SecondFactorService;
     chatMessage: ChatMessageService;
     analytics: AnalyticsService;
     chatInstance: ChatInstanceService;
@@ -2058,6 +2060,7 @@ export class ApplicationFactory {
       ),
       teammateTurnLimits,
     );
+    const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService);
 
     this.services = {
       bankSettlement: bankSettlementService,
@@ -2234,7 +2237,14 @@ export class ApplicationFactory {
       ),
       documentSearch: documentSearchService,
       user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector, this.documentFiles),
-      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
+      recoveryContact: recoveryContactService,
+      secondFactor: new SecondFactorService(
+        this.repositories.secondFactor,
+        this.repositories.user,
+        this.policies.user,
+        recoveryContactService,
+        auditService,
+      ),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
@@ -2991,6 +3001,7 @@ export class ApplicationFactory {
   public getDocumentSearchService = (): DocumentSearchService => this.services.documentSearch;
   public getUserService = (): UserService => this.services.user;
   public getRecoveryContactService = (): RecoveryContactService => this.services.recoveryContact;
+  public getSecondFactorService = (): SecondFactorService => this.services.secondFactor;
   public getDynamicTableService = (): DynamicTableService => this.services.dynamicTable;
   public getDynamicTableVersionService = (): DynamicTableVersionService => this.services.dynamicTableVersion;
   public getLuminarisAgentService = (): LuminarisAgentService => this.services.luminarisAgent;
