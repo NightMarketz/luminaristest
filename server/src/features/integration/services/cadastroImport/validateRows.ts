@@ -1,15 +1,15 @@
 import { ValidationError } from '../../../../lib/errors';
 import type { TypedCell, TypedTable } from '../../../../lib/spreadsheet';
 import { CADASTRO_COLUMNS, foldText, mapHeaders, type CadastroColumn } from './columns';
-import type { CadastroImportKind, CadastroImportMode, InstalledField, RowIssue, RowWarning, ValidatedRow } from './contracts';
+import type { CadastroImportMode, InstalledField, RecordImportKind, RowIssue, RowWarning, ValidatedRow } from './contracts';
 import type { ExistingIndex } from './existingIndex';
 import {
-  formatPhone, hasExtraDecimals, isFormulaError, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo, phoneKey,
-  taxIdKey, unguardCell,
+  formatPhone, hasExtraDecimals, isFormulaError, parseBarcode, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo,
+  phoneKey, taxIdKey, unguardCell,
 } from './formats';
 
 export interface ValidateRowsInput {
-  kind: CadastroImportKind;
+  kind: RecordImportKind;
   mode: CadastroImportMode;
   table: TypedTable;
   /** Campos da tabela INSTALADA da conta: obrigatoriedade e limites vêm dela, não do preset. */
@@ -34,6 +34,12 @@ function parseCell(column: CadastroColumn, cell: TypedCell): Parsed {
       if (!id) return { problem: 'não tem um CPF ou CNPJ válido (confira o dígito verificador).' };
       const message = `Completamos com zeros à esquerda: confira o ${id.padded}`;
       return { value: id.value, warning: id.padded ? { code: 'TAX_ID_PADDED', message } : undefined };
+    }
+    case 'barcode': {
+      const code = parseBarcode(cell);
+      if (!code) return { problem: 'não tem um código de barras válido: são 8, 12, 13 ou 14 números, com o dígito verificador certo.' };
+      const message = 'Completamos o código de barras com zeros à esquerda: confira com a embalagem.';
+      return { value: code.value, warning: code.padded ? { code: 'BARCODE_PADDED', message } : undefined };
     }
     case 'phone': {
       const formatted = formatPhone(cell.text);
@@ -67,14 +73,14 @@ function outOfLimits(field: InstalledField, value: unknown): string | null {
 }
 
 /** O que o campo grava quando a célula vem vazia num registro NOVO. */
-const CREATE_DEFAULTS: Record<CadastroImportKind, Record<string, unknown>> = {
+const CREATE_DEFAULTS: Record<RecordImportKind, Record<string, unknown>> = {
   IMPORT_CUSTOMERS: {},
-  IMPORT_PRODUCTS: { usageType: 'Sale' },
+  IMPORT_PRODUCTS: { usageType: 'Sale', isActive: true },
   IMPORT_SERVICES: { isActive: true },
 };
 
 /** As chaves de "o mesmo" de cada tipo, na ordem do §4. Nome nunca é chave. */
-const KEY_COLUMNS: Record<CadastroImportKind, readonly string[]> = {
+const KEY_COLUMNS: Record<RecordImportKind, readonly string[]> = {
   IMPORT_CUSTOMERS: ['codigo', 'cpf_cnpj', 'email'],
   IMPORT_PRODUCTS: ['codigo', 'sku'],
   IMPORT_SERVICES: ['codigo'],
@@ -87,7 +93,7 @@ interface RowKey {
 }
 
 function rowKeys(
-  kind: CadastroImportKind,
+  kind: RecordImportKind,
   externalCode: string | null,
   data: Record<string, unknown>,
   existing: ExistingIndex,
@@ -124,6 +130,9 @@ function dropSameValues(data: Record<string, unknown>, stored: Record<string, un
   }
 }
 
+export const unknownColumns = (ignored: string[]): RowWarning[] =>
+  ignored.map((h) => ({ code: 'UNKNOWN_COLUMN', message: `A coluna "${h}" não é reconhecida e foi ignorada.` }));
+
 /**
  * Valida cada linha e prevê a ação (IP-9, IP-10). Não toca banco: o que vem dele chega por parâmetro.
  * Problema do arquivo inteiro (cabeçalho, nenhuma linha) é `ValidationError` (400).
@@ -133,9 +142,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
   const { columns, ignored } = mapHeaders(kind, table.headers);
   if (table.rows.length === 0) throw new ValidationError('O arquivo não tem nenhuma linha além do cabeçalho.');
 
-  const warnings: RowWarning[] = ignored.map((h) => ({
-    code: 'UNKNOWN_COLUMN', message: `A coluna "${h}" não é reconhecida e foi ignorada.`,
-  }));
+  const warnings = unknownColumns(ignored);
   const fieldOf = (column: CadastroColumn): InstalledField | undefined =>
     (column.perUnit ? input.unitFields : input.fields)?.find((f) => f.name === column.field);
   for (const { column } of columns) {
@@ -223,6 +230,17 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
       const message = `A coluna "${column}" aponta para o mesmo cadastro da linha ${firstOfTarget}.`;
       fail(column, 'DUPLICATE_IN_FILE', message);
     }
+    // Único na tabela, mas não é chave de "o mesmo": nunca escolhe o produto, só recusa o repetido (CP-26).
+    const barcode = typeof data.barcode === 'string' ? data.barcode : null;
+    if (barcode !== null) {
+      const first = taken.get(`codigo_barras:${barcode}`);
+      if (first !== undefined) {
+        fail('codigo_barras', 'DUPLICATE_IN_FILE', `A coluna "codigo_barras" repete o valor da linha ${first}.`);
+      }
+      if ([...(existing.barcode.get(barcode) ?? [])].some((id) => id !== targetId)) {
+        fail('codigo_barras', 'DUPLICATE_VALUE', 'O valor da coluna "codigo_barras" já é de outro produto.');
+      }
+    }
     const stored = (targetId !== null && existing.records.get(targetId)) || {};
     // Achado só pelo e-mail, um CPF/CNPJ diferente é de outra pessoa (mãe e filha). Pelo código, é correção.
     const changesTaxId =
@@ -236,7 +254,9 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
     const setsMainUnit =
       kind === 'IMPORT_CUSTOMERS' && unitId !== null && input.fields.some((f) => f.name === 'mainUnitId');
     if (found.size === 0) {
-      for (const [field, value] of Object.entries(CREATE_DEFAULTS[kind])) data[field] ??= value;
+      for (const [field, value] of Object.entries(CREATE_DEFAULTS[kind])) {
+        if (input.fields.some((f) => f.name === field)) data[field] ??= value;
+      }
       if (setsMainUnit) data.mainUnitId = unitId;
       // Obrigatório da tabela instalada só se cobra de registro novo: no existente o valor já está lá.
       for (const column of CADASTRO_COLUMNS[kind]) {
@@ -256,6 +276,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
     if (valid) {
       // Linha inválida não ocupa a chave.
       for (const key of keys) taken.set(`${key.column}:${key.value}`, rowNumber);
+      if (barcode !== null) taken.set(`codigo_barras:${barcode}`, rowNumber);
       if (targetId !== null) takenTargets.set(targetId, rowNumber);
       if (changesTaxId && action === 'UPDATE') {
         const message = 'O CPF ou CNPJ do cadastro será trocado pelo da linha.';

@@ -27,6 +27,10 @@ export function refusalOf(
 ): CadastroImportRowError | null {
   if (error instanceof RowRefusal) return { field: error.field, code: error.code, message: error.message };
   if (!(error instanceof AppError) || error.statusCode >= 500) return null;
+  if (error.errorCode === 'PRODUCT_IN_SERVICE') {
+    const message = 'O produto está ligado a um serviço ativo e não pode ser inativado: tire-o do serviço antes.';
+    return { field: 'ativo', code: error.errorCode, message };
+  }
   const label = UNIQUE.exec(error.message)?.[1];
   if (label !== undefined) {
     const field = labelOfField(label);

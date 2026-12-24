@@ -20,6 +20,7 @@ export class CadastroUsageRepository implements ICadastroUsage {
         ['pacotes', () => prisma.customerPackageBalance.count({ where: { ...live, customerId: id } })],
         ['aceites de pacote', () => prisma.packageValidityAcceptance.count({ where: { ...own, customerId: id } })],
       ],
+      IMPORT_STOCK: [], // não grava cadastro: quem recusa o estorno é o próprio ajuste
       IMPORT_PRODUCTS: [
         ['estoque contábil', () => prisma.inventoryItem.count({ where: { ...live, productRef: id } })],
         ['perfil fiscal', () => prisma.productFiscalProfile.count({ where: { ...live, productRef: id } })],

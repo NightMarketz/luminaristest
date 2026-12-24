@@ -6,21 +6,23 @@
  */
 import type { AccountingDataExchangeJob, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
-import { CadastroImportError, ForbiddenError, NotFoundError } from '../../../lib/errors';
+import { CadastroImportError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import type { CadastroImportKind, CadastroJobStatus } from '../../accounting/public/dataExchange.types';
+import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import type { DynamicRowVersionReader } from '../../dynamicTables/public/DynamicRowVersionReader';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { DynamicTableService } from '../../dynamicTables/public/dynamicTableService';
-import { CADASTRO_IMPORT_COMMIT_BATCH, type CadastroImportJobResponse } from '../dtos/CadastroImportDto';
+import { CADASTRO_IMPORT_COMMIT_BATCH, type CadastroImportJobResponse, type UndoCadastroImportDto } from '../dtos/CadastroImportDto';
 import type { CadastroImportPolicy } from '../policies/CadastroImportPolicy';
 import type { ICadastroUsage } from '../repositories/CadastroUsageRepository';
-import { CADASTRO_COMMIT_STALE_MS } from './CadastroImportCommitService';
+import { CADASTRO_COMMIT_STALE_MS } from './cadastroImport/contracts';
 import type { ICadastroAudit, ICadastroImportStore } from './cadastroImport/ICadastroImportStore';
-import { describeJobs, KIND_TABLE } from './cadastroImport/jobResponse';
+import { describeJob, KIND_TABLE } from './cadastroImport/jobResponse';
 import { undoRow, type RowUndoDeps } from './cadastroImport/rowUndo';
 import type { RowWriteTarget } from './cadastroImport/rowWriter';
 import type { IDynamicTableWriteEffects } from './IDynamicTableWriteEffects';
+import type { IStockImportService } from './StockImportService';
 
 export class CadastroImportUndoService {
   constructor(
@@ -32,12 +34,19 @@ export class CadastroImportUndoService {
     private readonly audit: ICadastroAudit,
     private readonly effects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
     private readonly usage: ICadastroUsage,
+    private readonly loads: OpeningStockLoads,
+    private readonly stock: Pick<IStockImportService, 'undo'>,
   ) {}
 
-  async undo(user: UserContext, scope: AccountingScope, jobId: string): Promise<CadastroImportJobResponse> {
+  async undo(user: UserContext, scope: AccountingScope, jobId: string, dto: UndoCadastroImportDto = {}): Promise<CadastroImportJobResponse> {
     const job = await this.store.findCadastroJob(scope, jobId);
     if (!job) throw new NotFoundError('Importação não encontrada.');
     const target = await this.writeTarget(user, scope, job.kind as CadastroImportKind);
+    if (job.kind === 'IMPORT_STOCK') {
+      await this.stock.undo(scope, job, dto.reversalDate); // um estorno só, não linha a linha
+      return this.describe(scope, (await this.store.findCadastroJob(scope, jobId)) as AccountingDataExchangeJob);
+    }
+    if (dto.reversalDate) throw new ValidationError('A data do estorno só vale para a importação de estoque.');
     // Repetir depois do fim devolve o mesmo resultado.
     if (job.status === 'UNDONE') return this.describe(scope, job);
     if (job.status === 'FAILED') {
@@ -68,7 +77,7 @@ export class CadastroImportUndoService {
     };
     let processed = 0;
     try {
-      await turn((tx) => this.store.skipPendingCadastroRows(scope, jobId, tx));
+      await turn((tx) => this.store.updateCadastroRows(scope, jobId, ['VALID'], { status: 'SKIPPED' }, tx));
       release = 'PARTIAL';
       const committed = await this.store.findRowsByJob(scope, jobId, { status: 'COMMITTED' });
       // Do fim para o começo, na ordem inversa da gravação.
@@ -116,8 +125,8 @@ export class CadastroImportUndoService {
     });
   }
 
-  private async describe(scope: AccountingScope, job: AccountingDataExchangeJob): Promise<CadastroImportJobResponse> {
-    return (await describeJobs(this.store, scope, [job]))[0];
+  private describe(scope: AccountingScope, job: AccountingDataExchangeJob): Promise<CadastroImportJobResponse> {
+    return describeJob({ store: this.store, loads: this.loads }, scope, job);
   }
 
   private async writeTarget(user: UserContext, scope: AccountingScope, kind: CadastroImportKind): Promise<RowWriteTarget> {

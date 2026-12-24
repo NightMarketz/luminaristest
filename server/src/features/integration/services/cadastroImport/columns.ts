@@ -6,7 +6,7 @@ import type { CadastroImportKind } from './contracts';
  * (BE-INCR-IMPORTACAO-PLANILHA §4). Coluna ou tipo novo entra nesta lista.
  */
 export type ColumnType =
-  | 'code' | 'text' | 'email' | 'taxId' | 'phone' | 'cep' | 'uf' | 'money' | 'integer' | 'usage' | 'yesNo' | 'unit';
+  | 'code' | 'text' | 'email' | 'taxId' | 'phone' | 'cep' | 'uf' | 'money' | 'integer' | 'usage' | 'yesNo' | 'unit' | 'barcode';
 
 export interface CadastroColumn {
   /** Nome em português: o do modelo e o das mensagens de erro. */
@@ -25,6 +25,7 @@ export interface CadastroColumn {
 
 const code: CadastroColumn = { name: 'codigo', en: 'code', type: 'code', example: 'A-001' };
 const unit: CadastroColumn = { name: 'unidade', en: 'unit', type: 'unit', example: '' };
+const active: CadastroColumn = { name: 'ativo', en: 'active', type: 'yesNo', field: 'isActive', example: 'sim' };
 const text = (name: string, en: string, field: string, example: string): CadastroColumn => ({
   name, en, type: 'text', field, example,
 });
@@ -55,6 +56,10 @@ export const CADASTRO_COLUMNS: Record<CadastroImportKind, readonly CadastroColum
     text('categoria', 'category', 'category', 'Cabelo'),
     { name: 'uso', en: 'usage', type: 'usage', field: 'usageType', example: 'venda' },
     { name: 'preco_venda', en: 'sale_price', type: 'money', field: 'salePrice', perUnit: true, example: '49,90' },
+    { name: 'codigo_barras', en: 'barcode', type: 'barcode', field: 'barcode', example: '7891000315507' },
+    text('unidade_medida', 'unit_of_measure', 'unitOfMeasure', 'UN'),
+    { name: 'estoque_minimo', en: 'minimum_stock', type: 'integer', field: 'reorderPoint', perUnit: true, example: '5' },
+    active,
     unit,
   ],
   IMPORT_SERVICES: [
@@ -63,7 +68,12 @@ export const CADASTRO_COLUMNS: Record<CadastroImportKind, readonly CadastroColum
     { ...text('categoria', 'category', 'category', 'Cabelo'), required: true },
     { name: 'preco', en: 'price', type: 'money', field: 'price', required: true, example: '80,00' },
     { name: 'duracao_min', en: 'duration_min', type: 'integer', field: 'duration', required: true, example: '45' },
-    { name: 'ativo', en: 'active', type: 'yesNo', field: 'isActive', example: 'sim' },
+    active,
+  ],
+  IMPORT_STOCK: [
+    { name: 'sku_ou_codigo', en: 'sku_or_code', type: 'text', required: true, example: 'SH-300' },
+    { name: 'quantidade', en: 'quantity', type: 'integer', required: true, example: '10' },
+    { name: 'custo_unitario', en: 'unit_cost', type: 'money', required: true, example: '12,50' },
   ],
 };
 

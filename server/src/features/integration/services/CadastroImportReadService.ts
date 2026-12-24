@@ -3,6 +3,7 @@ import type { UserContext } from '../../../lib/authUtils';
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import type { AccountingScope } from '../../accounting/public/accountingScope.types';
 import type { CadastroImportKind } from '../../accounting/public/dataExchange.types';
+import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type {
   CadastroImportFileQuery,
@@ -15,7 +16,7 @@ import type {
 import type { CadastroImportPolicy } from '../policies/CadastroImportPolicy';
 import { errorFile, type CadastroFile } from './cadastroImport/files';
 import type { ICadastroImportStore } from './cadastroImport/ICadastroImportStore';
-import { describeJobs, KIND_TABLE, toRowResponse } from './cadastroImport/jobResponse';
+import { describeJob, describeJobs, KIND_TABLE, toRowResponse } from './cadastroImport/jobResponse';
 
 /** Lista, resumo, linhas e arquivo de erros das importações de cadastro. */
 export class CadastroImportReadService {
@@ -23,6 +24,7 @@ export class CadastroImportReadService {
     private readonly store: ICadastroImportStore,
     private readonly tables: Pick<DynamicTableReader, 'tableOf'>,
     private readonly policy: CadastroImportPolicy,
+    private readonly loads: Pick<OpeningStockLoads, 'findByClientKeys'>,
   ) {}
 
   async listJobs(
@@ -32,12 +34,12 @@ export class CadastroImportReadService {
   ): Promise<CadastroImportJobListResponse> {
     if (!this.policy.canListJobs(user, scope)) throw new ForbiddenError('Sem permissão para ver as importações.');
     const { items, total } = await this.store.listCadastroJobs(scope, query);
-    return { items: await describeJobs(this.store, scope, items), total, page: query.page, limit: query.limit };
+    return { items: await describeJobs({ store: this.store, loads: this.loads }, scope, items), total, page: query.page, limit: query.limit };
   }
 
   async getJob(user: UserContext, scope: AccountingScope, jobId: string): Promise<CadastroImportJobResponse> {
     const job = await this.readableJob(user, scope, jobId);
-    return (await describeJobs(this.store, scope, [job]))[0];
+    return describeJob({ store: this.store, loads: this.loads }, scope, job);
   }
 
   async listRows(

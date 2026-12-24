@@ -2,7 +2,7 @@ import { parseTypedTable, serializeTable } from '../../../../../lib/spreadsheet'
 import { customerModule } from '../../../../dynamicTables/domain/presets/modules/people/CustomerModule';
 import { productModule, productUnitModule } from '../../../../dynamicTables/domain/presets/modules/product/ProductModule';
 import { serviceModule } from '../../../../dynamicTables/domain/presets/modules/service/ServiceModule';
-import { ValidatedRowSchema, type CadastroImportKind, type CadastroImportMode } from '../contracts';
+import { ValidatedRowSchema, type CadastroImportMode, type RecordImportKind } from '../contracts';
 import { buildExistingIndex, buildUnitIndex, type ExistingRecord, type ExternalCodeEntry } from '../existingIndex';
 import { validateRows } from '../validateRows';
 
@@ -21,7 +21,7 @@ interface Options {
 }
 
 /** `lines` em CSV com `;`; a primeira é o cabeçalho. */
-async function run(kind: CadastroImportKind, lines: string[], opts: Options = {}) {
+async function run(kind: RecordImportKind, lines: string[], opts: Options = {}) {
   const fields = FIELDS[kind].map((f) => (f.name === 'email' ? { ...f, required: opts.emailRequired ?? false } : f));
   const result = validateRows({
     kind,
@@ -150,6 +150,72 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     const { rows } = await run('IMPORT_PRODUCTS', ['nome;sku', 'A;S1'], { records });
     expect(rows[0]).toMatchObject({ action: 'UPDATE', data: { name: 'A', sku: 'S1' } });
     expect(rows[0].data).not.toHaveProperty('usageType');
+  });
+
+  describe('colunas novas de produto (CP-26)', () => {
+    const HEAD = 'nome;sku;codigo_barras;unidade_medida;estoque_minimo;ativo';
+
+    it('cada coluna vai para o seu campo; o mínimo é da unidade; ativo vazio é sim só ao criar', async () => {
+      const records = [{ id: 'p1', data: { name: 'Velho', sku: 'V', isActive: false } }];
+      const lines = ['A;S1;789 1000 315507;CX;3;não', 'B;S2;;;;', 'Velho;V;;;;'];
+      const { rows, warnings } = await run('IMPORT_PRODUCTS', [HEAD, ...lines], { records });
+      expect(warnings).toEqual([]);
+      expect(rows[0]).toMatchObject({ status: 'VALID', action: 'CREATE', unitData: { reorderPoint: 3 } });
+      expect(rows[0].data).toEqual({
+        name: 'A', sku: 'S1', barcode: '7891000315507', unitOfMeasure: 'CX', isActive: false, usageType: 'Sale',
+      });
+      expect(rows[1].data).toEqual({ name: 'B', sku: 'S2', isActive: true, usageType: 'Sale' });
+      expect(rows[1].unitData).toEqual({});
+      expect(rows[2]).toMatchObject({ action: 'UPDATE', data: { name: 'Velho', sku: 'V' } });
+      expect(rows[2].data).not.toHaveProperty('isActive');
+    });
+
+    it('dígito errado, unidade longa, mínimo quebrado ou negativo: INVALID com a coluna', async () => {
+      const lines = ['A;;7891000315508;;;', 'B;;12345;;;', 'C;;;CAIXOTE;;', 'D;;;;2,5;', 'E;;;;-1;', 'F;;;;;talvez'];
+      const { rows } = await run('IMPORT_PRODUCTS', [HEAD, ...lines]);
+      expect(rows.map((r) => codes(r).join())).toEqual([
+        'codigo_barras:INVALID_VALUE', 'codigo_barras:INVALID_VALUE', 'unidade_medida:INVALID_VALUE',
+        'estoque_minimo:INVALID_VALUE', 'estoque_minimo:INVALID_VALUE', 'ativo:INVALID_VALUE',
+      ]);
+    });
+
+    it('código de barras repetido no arquivo ou de outro produto é INVALID; o do próprio produto passa e não é chave', async () => {
+      const records = [
+        { id: 'p1', data: { name: 'Meu', sku: 'M', barcode: '7891000315507' } },
+        { id: 'p2', data: { name: 'Outro', sku: 'O', barcode: '96385074' } },
+      ];
+      const lines = [
+        'Meu;M;7891000315507;;;', 'Novo;N;7891000315507;;;', 'Sem chave;;96385074;;;',
+        'X;X;036000291452;;;', 'Y;Y;036000291452;;;', 'Z;Z;4006381333931;KILOGRAMA;;', 'W;W;4006381333931;;;',
+      ];
+      const { rows } = await run('IMPORT_PRODUCTS', [HEAD, ...lines], { records });
+      expect(rows[0]).toMatchObject({ status: 'VALID', action: 'UPDATE', targetId: 'p1' });
+      expect(codes(rows[1])).toEqual(['codigo_barras:DUPLICATE_IN_FILE', 'codigo_barras:DUPLICATE_VALUE']);
+      expect(codes(rows[2])).toEqual(['codigo_barras:DUPLICATE_VALUE']);
+      expect(rows[3].status).toBe('VALID');
+      expect(rows[4].errors).toEqual([
+        { field: 'codigo_barras', code: 'DUPLICATE_IN_FILE', message: 'A coluna "codigo_barras" repete o valor da linha 5.' },
+      ]);
+      // Linha inválida não ocupa o código.
+      expect([rows[5].status, rows[6].status]).toEqual(['INVALID', 'VALID']);
+    });
+
+    it('conta sem os campos novos: a coluna é ignorada com aviso e o padrão não entra', async () => {
+      const old = ['barcode', 'unitOfMeasure', 'isActive'];
+      const result = validateRows({
+        kind: 'IMPORT_PRODUCTS',
+        mode: 'CREATE_AND_UPDATE',
+        table: await parseTypedTable(Buffer.from(`${HEAD}\nA;S1;7891000315507;UN;3;sim`, 'utf8'), 'csv'),
+        fields: productModule.schema.fields.filter((f) => !old.includes(f.name)),
+        unitFields: productUnitModule.schema.fields.filter((f) => f.name !== 'reorderPoint'),
+        existing: buildExistingIndex([]),
+        units,
+        sessionUnitId: 'u1',
+      });
+      expect(result.warnings.map((w) => w.code)).toEqual(Array(4).fill('COLUMN_NOT_IN_TABLE'));
+      expect(result.rows[0]).toMatchObject({ status: 'VALID', unitData: {} });
+      expect(result.rows[0].data).toEqual({ name: 'A', sku: 'S1', usageType: 'Sale' });
+    });
   });
 
   it('critério 10: serviço sem categoria ou duração é INVALID; ativo vazio é sim só ao criar', async () => {

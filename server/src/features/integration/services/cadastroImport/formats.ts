@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { classifyTaxId, stripCnpjMask } from '../../../../lib/cnpj';
+import { isValidGtin } from '../../../../lib/gtin';
 import { cellToCents, type TypedCell } from '../../../../lib/spreadsheet';
 import { foldText } from './columns';
 
@@ -49,6 +50,19 @@ export function parseCep(cell: TypedCell): string | null {
   // Só a célula numérica perde o zero à esquerda com certeza (CEP de São Paulo começa com 0).
   if (cell.kind === 'number' && /^\d{7}$/.test(digits)) digits = `0${digits}`;
   return /^\d{8}$/.test(digits) ? `${digits.slice(0, 5)}-${digits.slice(5)}` : null;
+}
+
+/**
+ * GTIN pela mesma conta do `ProductCatalogPlugin` (CP-26). O Excel come o zero à esquerda da célula numérica: completa até o
+ * menor tamanho de GTIN, e só vale se o dígito verificador fechar. Em texto, dígito a menos é erro de digitação.
+ */
+export function parseBarcode(cell: TypedCell): { value: string; padded: boolean } | null {
+  const code = cell.text.replace(/\s/g, '');
+  if (isValidGtin(code)) return { value: code, padded: false };
+  const size = /^\d{7}$/.test(code) ? 8 : /^\d{9,11}$/.test(code) ? 12 : 0;
+  if (cell.kind !== 'number' || !size) return null;
+  const value = code.padStart(size, '0');
+  return isValidGtin(value) ? { value, padded: true } : null;
 }
 
 const UFS = new Set(

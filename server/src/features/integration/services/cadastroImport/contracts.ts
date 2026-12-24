@@ -1,8 +1,13 @@
 import { z } from 'zod';
 
 /** Contratos das regras de cadastro por planilha (BE-INCR-IMPORTACAO-PLANILHA §5). Os DTOs de rota nascem no PR-2. */
-export const CadastroImportKindSchema = z.enum(['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES']);
+export const CadastroImportKindSchema = z.enum(['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES', 'IMPORT_STOCK']);
 export type CadastroImportKind = z.infer<typeof CadastroImportKindSchema>;
+/** Os tipos que gravam registro em tabela dinâmica. O estoque inicial vira ajuste contábil, por caminho próprio (`stockRows.ts`). */
+export type RecordImportKind = Exclude<CadastroImportKind, 'IMPORT_STOCK'>;
+
+/** Sem sinal de vida há mais que isto, `COMMITTING` pode ser retomado (a limpeza usa o mesmo prazo). */
+export const CADASTRO_COMMIT_STALE_MS = 5 * 60 * 1000;
 
 export const CadastroImportModeSchema = z.enum(['CREATE_AND_UPDATE', 'CREATE_ONLY']);
 export type CadastroImportMode = z.infer<typeof CadastroImportModeSchema>;

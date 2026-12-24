@@ -21,6 +21,7 @@ export interface ExistingIndex {
   taxId: Map<string, Set<string>>;
   email: Map<string, Set<string>>;
   sku: Map<string, Set<string>>;
+  barcode: Map<string, Set<string>>;
   externalCode: Map<string, string>;
   names: Set<string>;
 }
@@ -37,13 +38,15 @@ function add(index: Map<string, Set<string>>, key: string, id: string): void {
 /** `records` são só os vivos (sem os desativados). */
 export function buildExistingIndex(records: ExistingRecord[], codes: ExternalCodeEntry[] = []): ExistingIndex {
   const index: ExistingIndex = {
-    records: new Map(), taxId: new Map(), email: new Map(), sku: new Map(), externalCode: new Map(), names: new Set(),
+    records: new Map(), taxId: new Map(), email: new Map(), sku: new Map(), barcode: new Map(),
+    externalCode: new Map(), names: new Set(),
   };
   for (const { id, data } of records) {
     index.records.set(id, data);
     add(index.taxId, taxIdKey(asText(data.taxId)), id);
     add(index.email, asText(data.email).toLowerCase(), id);
     add(index.sku, asText(data.sku), id);
+    add(index.barcode, asText(data.barcode), id);
     const name = foldText(asText(data.name));
     if (name) index.names.add(name);
   }

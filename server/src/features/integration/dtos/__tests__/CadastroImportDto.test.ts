@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import {
   CadastroImportErrorSchema,
   CreateCadastroImportSchema,
+  UndoCadastroImportSchema,
   ListCadastroImportRowsQuerySchema,
   ListCadastroImportJobsQuerySchema,
   decodeRowIssues,
@@ -20,6 +21,17 @@ describe('IP-20: contrato da importação de cadastro', () => {
     expect(CreateCadastroImportSchema.safeParse({ kind: 'IMPORT_JOURNAL_ENTRIES' }).success).toBe(false);
     expect(CreateCadastroImportSchema.safeParse({ kind: 'IMPORT_SERVICES', force: true }).success).toBe(false);
     expect(CreateCadastroImportSchema.safeParse({ kind: 'IMPORT_SERVICES', unitId: 'u' }).success).toBe(false);
+  });
+
+  it('EV-25: a data é obrigatória no estoque e recusada nos outros; data que não existe no calendário recusa', () => {
+    const aceita = (corpo: object) => CreateCadastroImportSchema.safeParse(corpo).success;
+    expect(aceita({ kind: 'IMPORT_STOCK', date: '2026-10-15' })).toBe(true);
+    expect(aceita({ kind: 'IMPORT_STOCK' })).toBe(false);
+    expect(aceita({ kind: 'IMPORT_STOCK', date: '2026-02-30' })).toBe(false);
+    expect(aceita({ kind: 'IMPORT_PRODUCTS', date: '2026-10-15' })).toBe(false);
+    expect(UndoCadastroImportSchema.parse({})).toEqual({});
+    expect(UndoCadastroImportSchema.safeParse({ reversalDate: '2026-02-30' }).success).toBe(false);
+    expect(UndoCadastroImportSchema.safeParse({ date: '2026-10-15' }).success).toBe(false);
   });
 
   it('paginação: linhas 100 (até 200), jobs até 50', () => {
@@ -53,5 +65,9 @@ describe('IP-20: contrato da importação de cadastro', () => {
     handleApiError(new CadastroImportError(parsed), res as unknown as Response);
     expect(res.status).toHaveBeenCalledWith(status);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ...body, message: expect.any(String) }));
+  });
+
+  it('linhas demais: a mensagem diz o limite daquele tipo', () => {
+    expect(new CadastroImportError({ code: 'IMPORT_TOO_MANY_ROWS', details: { rows: 501, max: 500 } }).message).toMatch(/o limite é 500\./);
   });
 });

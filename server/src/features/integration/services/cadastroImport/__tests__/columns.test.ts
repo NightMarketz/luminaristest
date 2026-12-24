@@ -20,7 +20,7 @@ describe('colunas da planilha de cadastro (IP-9)', () => {
 
   it('as obrigatórias são as do §4 e nenhum nome se repete', () => {
     const required = Object.values(CADASTRO_COLUMNS).map((cols) => cols.filter((c) => c.required).map((c) => c.name));
-    expect(required).toEqual([['nome'], ['nome'], ['nome', 'categoria', 'preco', 'duracao_min']]);
+    expect(required).toEqual([['nome'], ['nome'], ['nome', 'categoria', 'preco', 'duracao_min'], ['sku_ou_codigo', 'quantidade', 'custo_unitario']]);
     for (const cols of Object.values(CADASTRO_COLUMNS)) {
       expect(new Set(cols.map((c) => c.name)).size).toBe(cols.length);
     }
