@@ -95,12 +95,14 @@ describe('I6 — controller não alcança o resolvedor de escopo sem validação
   });
 });
 
-describe('LP1 — legalParameters importa a pasta comum pela porta, e da contabilidade só o AuditService (PR-F2-2, item 9)', () => {
+describe('LP1 — legalParameters importa a pasta comum pela porta, e nada da contabilidade (PR-F2-3, item 12)', () => {
   const lp1 = forbidden.find((r) => r.name === 'LP1-legal-params-platform-not-domain')!;
 
   it.each([
     'src/features/accounting/models/dates.ts',
     'src/features/accounting/public/accountingScope.types.ts',
+    'src/features/accounting/services/AuditService.ts',
+    'src/features/platform/services/AuditService.ts',
     'src/features/platform/models/dates.ts',
   ])('reprova %s', (alvo) => {
     expect(casa(lp1.to, alvo)).toBe(true);
@@ -109,7 +111,7 @@ describe('LP1 — legalParameters importa a pasta comum pela porta, e da contabi
   it.each([
     'src/features/platform/public/dates.ts',
     'src/features/platform/public/accountingScope.types.ts',
-    'src/features/accounting/services/AuditService.ts',
+    'src/features/platform/public/audit.ts',
   ])('aceita %s', (alvo) => {
     expect(casa(lp1.to, alvo)).toBe(false);
   });

@@ -238,13 +238,12 @@ module.exports = {
       severity: 'error',
       comment:
         'F-F3-3 (a), lacuna 0d37: features/legalParameters/ (fora de teste) não importa outra feature. O formato e o nome de cada ' +
-        'tabela vêm do registro que a borda de cada domínio e país declara (lib/factory.ts compõe). O pathNot libera a porta da ' +
-        'pasta comum (platform/public/) e o que resta da fatia F2 (lacuna b556): o AuditService, que sai no PR-F2-3; entrada nova = ' +
-        'emenda datada do ADR. Import type conta. Nasce em 0: nunca entra no known-violations.',
+        'tabela vêm do registro que a borda de cada domínio e país declara (lib/factory.ts compõe). O pathNot libera só a ' +
+        'porta da pasta comum (platform/public/); entrada nova = emenda datada do ADR. Import type conta. Nasce em 0: nunca entra no known-violations.',
       from: { path: '^src/features/legalParameters/', pathNot: TEST },
       to: {
         path: '^src/features/(?!legalParameters/)',
-        pathNot: '^src/features/(platform/public/|accounting/services/AuditService\\.ts$)',
+        pathNot: '^src/features/platform/public/',
       },
     },
     // ---- lib/ é infraestrutura ----

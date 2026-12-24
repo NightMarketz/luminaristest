@@ -2341,21 +2341,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/legalParameters/services/LegalParameterService.ts",
-    "to": "src/features/accounting/services/AuditService.ts",
-    "unresolvedTo": "../../accounting/services/AuditService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/onboarding/services/buildQuickPreset.ts",
     "to": "src/features/analytics/services/AnalyticsValidator.ts",
     "unresolvedTo": "../../analytics/services/AnalyticsValidator",
