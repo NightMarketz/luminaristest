@@ -1,0 +1,99 @@
+/**
+ * BE-INCR-CICLO-FISCAL PR-1 (BRIEF itens 6 a 11) — a rotina com o calendário e os tratadores brasileiros de verdade (pela
+ * factory) e a leitura por `GET /api/accounting/tax-obligations`, no app Express real sobre SQLite real.
+ *
+ * Presumido, serviço de R$ 100.000,00 em novembro/2026 ⇒ PIS 0,65% = 650,00; Cofins 3% = 3.000,00 (IN RFB 2.121 art. 128).
+ */
+import request from 'supertest';
+import prisma from '@/lib/prisma';
+import { getFactory } from '@/lib/factory';
+import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
+import type { TaxObligationView } from '@/features/accounting/dtos/ComplianceCycleDto';
+import { authHeader, makeApp, pushTestSchema, seedUnit } from '@test/helpers';
+
+const app = makeApp();
+const URL = '/api/accounting/tax-obligations';
+type Dono = { id: string; username: string; unitId: string };
+
+let seq = 0;
+async function novoDono(regime?: string): Promise<Dono> {
+  seq += 1;
+  const nome = `obrig-${seq}`;
+  const u = await prisma.user.create({ data: { name: nome, username: nome, email: `${nome}@test.local`, password: 'x', role: 'USER' } });
+  const unitId = `unit-${nome}`;
+  await seedUnit({ userId: u.id, id: unitId });
+  if (regime) {
+    await prisma.companyFiscalProfile.create({ data: { userId: u.id, anoCalendario: 2026, regime, ecfIndAliqCsll: '1', ecfIndRecReceita: '2', createdById: u.id, updatedById: u.id } });
+    await prisma.fiscalProfile.create({ data: { userId: u.id, unitId, regimeTributario: regime, pisCofinsRegime: 'CUMULATIVO' } });
+  }
+  return { ...u, unitId };
+}
+async function receita(dono: Dono, data: string, cents: number): Promise<void> {
+  const conta = (code: string, nature: string) => prisma.account.create({ data: { userId: dono.id, unitId: dono.unitId, code, name: code, nature, acceptsEntries: true } });
+  const [caixa, vendas] = [await conta('1.1', 'Asset'), await conta('3.1', 'Revenue')];
+  const e = await prisma.journalEntry.create({ data: { userId: dono.id, unitId: dono.unitId, date: new Date(`${data}T12:00:00.000Z`), description: 'venda', status: 'Posted' } });
+  await prisma.posting.create({ data: { userId: dono.id, unitId: dono.unitId, entryId: e.id, accountId: caixa.id, debitCents: cents, creditCents: 0 } });
+  await prisma.posting.create({ data: { userId: dono.id, unitId: dono.unitId, entryId: e.id, accountId: vendas.id, debitCents: 0, creditCents: cents } });
+}
+const ler = (dono: Dono, query: Record<string, string> = {}) => request(app).get(URL).query({ unitId: dono.unitId, year: '2026', ...query }).set(authHeader(dono));
+const naData = (iso: string) =>
+  jest.useFakeTimers({ now: new Date(iso), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'performance', 'hrtime'] });
+
+describe('ciclo de obrigações, de ponta a ponta', () => {
+  beforeAll(() => pushTestSchema());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+  afterAll(() => prisma.$disconnect());
+
+  it('sem token 401; chave extra, ano fora da faixa, estado desconhecido ou sem unidade 400; sem permissão 403; sem ocorrência lista vazia', async () => {
+    const dono = await novoDono();
+    expect((await request(app).get(URL).query({ unitId: dono.unitId, year: '2026' })).status).toBe(401);
+    for (const q of [{ foo: '1' }, { year: '1999' }, { state: 'PAGA' }, { until: '31/12/2026' }, { unitId: '' }] as Record<string, string>[]) expect([q, (await ler(dono, q)).status]).toEqual([q, 400]);
+    expect((await ler(dono)).body).toEqual({ success: true, data: [] });
+    jest.spyOn(AccountingPolicy.prototype, 'canReadTaxAssessment').mockReturnValue(false);
+    expect((await ler(dono)).status).toBe(403);
+  });
+
+  it('Presumido: materializa o ano, calcula o que o serviço dono calcula e lista; a 2ª passada não escreve; o prazo muda só com o relógio', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await receita(dono, '2026-11-10', 100_000_00);
+    const ciclo = getFactory().getComplianceCycleService();
+    const primeira = await ciclo.process('2026-12-10');
+    expect(primeira).toMatchObject({ companies: 1, failures: 0 });
+    expect(primeira.materialized).toBeGreaterThan(24);
+
+    naData('2026-12-16T15:00:00.000Z');
+    const res = await ler(dono);
+    expect(res.status).toBe(200);
+    const lista = res.body.data as TaxObligationView[];
+    const achar = (obligation: string, period: string, em = lista) => em.find((o) => o.obligation === obligation && o.period === period);
+    expect(lista.map((o) => o.dueDate)).toEqual(lista.map((o) => o.dueDate).sort());
+
+    // Janeiro não tem mês anterior a confirmar: sai a prévia. Novembro espera outubro (a ordem é do serviço dono).
+    expect(achar('PIS', '2026-01')).toMatchObject({ dueDate: '2026-02-25', state: 'AWAITING_PREREQUISITE', dueStatus: 'OVERDUE', prerequisites: [{ code: 'PROVISION_ACCOUNTS_MISSING' }], preview: { taxes: { PIS: { payableCents: '0' } } } });
+    expect(achar('PIS', '2026-12')).toMatchObject({ state: 'EXPECTED', preview: null });
+    const direto = await request(app).post('/api/accounting/tax-assessments/pis-cofins/preview').set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2026, periodo: 'M11' });
+    expect(direto.status).toBe(200);
+    expect(achar('PIS', '2026-11')?.preview?.taxes.PIS).toEqual({ baseCents: '10000000', dueCents: '65000', payableCents: direto.body.data.pis.aPagarCents });
+    expect(achar('COFINS', '2026-11')?.preview?.taxes.COFINS.payableCents).toBe('300000');
+
+    // Vence em 24/12 (quinta): na quarta, 16, faltam 6 dias úteis; na quinta, 17, faltam 5.
+    expect(achar('PIS', '2026-11')).toMatchObject({ dueDate: '2026-12-24', dueStatus: 'ON_TIME', businessDaysToDue: 6 });
+    const antes = await prisma.taxObligationOccurrence.findMany({ where: { userId: dono.id }, orderBy: { id: 'asc' } });
+    naData('2026-12-17T15:00:00.000Z');
+    expect(achar('PIS', '2026-11', (await ler(dono)).body.data)).toMatchObject({ dueStatus: 'DUE_SOON', businessDaysToDue: 5 });
+    naData('2026-12-26T15:00:00.000Z');
+    expect(achar('PIS', '2026-11', (await ler(dono)).body.data)).toMatchObject({ dueStatus: 'OVERDUE', businessDaysToDue: 0 });
+    jest.useRealTimers();
+
+    expect(await ciclo.process('2026-12-10')).toMatchObject({ failures: 0, materialized: 0, previews: 0, awaiting: 0 });
+    expect(await prisma.taxObligationOccurrence.findMany({ where: { userId: dono.id }, orderBy: { id: 'asc' } })).toEqual(antes);
+
+    const filtrada = (await ler(dono, { state: 'EXPECTED', until: '2027-01-31' })).body.data as TaxObligationView[];
+    expect(filtrada.length).toBeGreaterThan(0);
+    expect(filtrada.every((o) => o.state === 'EXPECTED' && o.dueDate <= '2027-01-31')).toBe(true);
+    expect((await ler(await novoDono())).body.data).toEqual([]); // outra PJ não vê nada
+  }, 60_000);
+});

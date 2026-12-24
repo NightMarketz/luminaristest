@@ -43,6 +43,17 @@ export interface IMessage {
 export type CreationChoiceReason = 'initial' | 'unclear' | 'declined_customize' | 'error';
 export type CreationChoice = 'create' | 'customize';
 
+/** W3 (F-W3-1): por que a confirmação do resumo está sendo pedida, e o botão que a decide (F-W3-C1 a). */
+export type SummaryChoiceReason = 'initial' | 'unclear' | 'error';
+export type SummaryChoice = 'confirm' | 'correct';
+export type ChoicePrompt =
+  | { kind: 'creation_type'; reason: CreationChoiceReason }
+  | { kind: 'business_summary'; reason: SummaryChoiceReason };
+
+/** Saídas fechadas do classificador da entrevista (`classifyIntoEnum`). */
+export const SUMMARY_CONFIRMATION = ['confirmed', 'rejected', 'unclear'] as const;
+export const ENTITIES_SUFFICIENCY = ['enough', 'not_enough'] as const;
+
 export interface IInterviewTurnResult {
   response: string;
   nextStage: InterviewStage;
@@ -50,8 +61,8 @@ export interface IInterviewTurnResult {
   startCustomization?: boolean;
   sessionId?: string;
   customizationState?: ICustomizationState;
-  /** Só com nextStage AWAITING_CREATION_TYPE_CONFIRMATION. */
-  choicePrompt?: { kind: 'creation_type'; reason: CreationChoiceReason };
+  /** `creation_type` com nextStage AWAITING_CREATION_TYPE_CONFIRMATION; `business_summary` com CONFIRMING_BUSINESS. */
+  choicePrompt?: ChoicePrompt;
   /** W5/I8-c12: só no turno MATCHING_PRESET com preset casado. */
   moduleOptions?: InterviewModuleOption[];
   /** W1 (F-W1-2 a): só no turno `done` da customização, com nextStage COMPLETED — o servidor consolida a sessão. */

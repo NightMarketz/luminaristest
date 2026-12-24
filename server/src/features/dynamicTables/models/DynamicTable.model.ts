@@ -26,7 +26,8 @@ export interface ISchemaField {
   name: string;
   label: string;
   type: 'string' | 'number' | 'boolean' | 'date' | 'datetime' | 'relation' | 'select' | 'textarea' | 'json';
-  format?: 'email' | 'phone' | 'cpf' | 'cnpj' | 'url' | 'custom';
+  /** `email`, `url`, `custom` ou um id do registro de formatos de documento (`ports/DocumentFormatRegistry`). */
+  format?: string;
   numberFormat?: 'currency' | 'percentage' | 'integer' | 'decimal';
   description?: string;
   options?: string[];

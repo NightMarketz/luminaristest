@@ -27,12 +27,13 @@ import { ProductAutoStockPlugin } from '@/features/dynamicTables/rules/plugins/P
 import { UnitAutoStockPlugin } from '@/features/dynamicTables/rules/plugins/UnitAutoStockPlugin';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { dynamicTableSchemaValidator } from '../../../../lib/factory';
 import { Role } from '@/features/users/models/User.model';
 import { ValidationError } from '@/lib/errors';
 import type { UserContext } from '@/lib/authUtils';
 
 // Constructing the service imports RuleRegistry, which registers the 10 real plugins.
-const service = new DynamicTableService(new DynamicTableRepository(), new DynamicTablePolicy());
+const service = new DynamicTableService(new DynamicTableRepository(), new DynamicTablePolicy(), dynamicTableSchemaValidator);
 
 const USER = 'owner';
 

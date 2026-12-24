@@ -31,7 +31,8 @@ export const AdvancedFieldSchema = z.object({
     .array(z.string().transform((s) => s.trim()).pipe(z.string().min(1)))
     .transform((arr) => Array.from(new Set(arr)))
     .optional(),
-  format: z.enum(['email', 'phone', 'cpf', 'cnpj', 'url', 'custom']).optional(),
+  // Texto aberto: os formatos de documento são declarados pela borda do país; quem recusa o desconhecido é o SchemaValidator.
+  format: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/).optional(),
   numberFormat: z.enum(['currency', 'percentage', 'integer', 'decimal']).optional(),
   description: z.string().optional(),
   regex: z.string().optional(),
