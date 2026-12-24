@@ -65,7 +65,7 @@ Lidos em 24/12/2026 na ponta da pilha do CICLO-FISCAL (`origin/dev/ciclo-fiscal-
 | A rotina passa a cada 6 horas e só com `COMPLIANCE_CYCLE_ENABLED=true`. Não há rota que rode uma empresa inteira | `jobs/ComplianceCycleScheduler.ts:15,63` |
 | Sem o perfil do ano novo, as obrigações nascem com o prazo do regime anterior e nada é calculado | BRIEF do CICLO-FISCAL, emenda de 23/12, item 14 |
 | Copiar o perfil do ano anterior já existe: `POST /company-fiscal-profile/:ano/copiar-de/:anoAnterior`. Nenhuma tela chama | `routes/accounting.ts:515` |
-| O `PUT` do perfil troca o registro inteiro. As telas do MEI e do Presumido **apagam 11 campos** que não conhecem (`L-20261224-111244-6c11`) | `companyFiscalProfileForm.ts`, `corpoDoPerfil` × `CompanyFiscalProfileDto.ts:149-170` |
+| O `PUT` do perfil troca o registro inteiro. As telas do MEI e do Presumido **apagavam 7 campos** que não conhecem, e o MEI no regime de caixa nem salvava (`L-20261224-111244-6c11`, corrigida em `dev/perfil-empresa-put-completo`) | `companyFiscalProfileForm.ts`, `corpoDoPerfil` × `CompanyFiscalProfileDto.ts:149-170` |
 | A leitura do perfil devolve todos os campos que o `PUT` pede, menos o `unitId` | `CompanyFiscalProfileView` × `UpsertCompanyFiscalProfileInput` |
 | Pendências e avisos já têm texto em pt e en. Obrigações, situações e famílias não têm | `accounting.json`, chave `taxObligations` |
 | Confirmar apuração de IRPJ/CSLL e PIS/COFINS só existe pela API | `taxAssessments.service.ts` tem só `list`, `get` e `reconcileProvisao` |
@@ -264,8 +264,8 @@ O PR-5 e o PR-6 não dependem do PR-1 ao PR-4 no formulário, só no botão do c
 
 ## Dependências de merge
 
-- `L-20261224-111244-6c11` (o `PUT` que apaga 11 campos) · antes do PR-4 · a configuração do ciclo passaria pelo mesmo montador e apagaria
-  os mesmos campos. É defeito vivo: correção própria, por `sessao-instrumentacao` e `sessao-correcao`, sem esperar este plano.
+- `dev/perfil-empresa-put-completo` (`L-20261224-111244-6c11`, o `PUT` que apagava campos) · antes do PR-4 · a configuração do ciclo passaria
+  pelo mesmo montador e apagaria os mesmos campos. Correção pronta em 24/12, fora deste plano; espera PR e merge.
 - `CICLO-FISCAL` 3a a 4h · antes do PR-1 e do PR-2 · os dois mexem no `ComplianceCycleService`, e cada fatia acrescenta código de pendência ao
   catálogo que a tela fecha por teste.
 - `CICLO-FISCAL` 4b (`complianceTrackingSince`) e 4g (`baixaCnpjEm`) · antes do PR-4; 4c (`informedInput`) · antes do PR-5 · os campos não
@@ -289,11 +289,13 @@ O PR-5 e o PR-6 não dependem do PR-1 ao PR-4 no formulário, só no botão do c
 
 - `L-20261224-210413-75ab`: nenhuma tela cria o perfil fiscal da empresa nem edita a maior parte dele. Quem respondeu "não sei" ao regime no
   início fica sem perfil, e pendências como "complete o perfil da empresa" não têm para onde levar.
-- `L-20261224-111244-6c11`: já na caixa; é dependência do PR-4.
+- `L-20261224-111244-6c11`: corrigida em `dev/perfil-empresa-put-completo`; é dependência do PR-4.
 
 ## Fichas
 
-Comuns a todos: Destino `main`; Sobreposição, conferir na abertura; Se der errado, reverter o squash (sem migration).
+Comuns a todos (Gitflow, dono, 24/12/2026, PR #1871): os seis saem de `feature/agenda-fiscal` e voltam para ela. A `feature/agenda-fiscal`
+nasce da `develop` com o `executa`, depois de conferir que a `develop` está em dia com a `main`, e volta completa para a `develop` por PR.
+Sobreposição, conferir na abertura; Se der errado, reverter o PR (sem migration).
 
 | PR | Branch | Dependências | Tamanho previsto | Aprovação | Depois de pronto |
 |---|---|---|---|---|---|
