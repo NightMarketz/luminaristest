@@ -1567,6 +1567,8 @@
                   "DpJornada",
                   "DpSindicato",
                   "DpConvencaoColetiva",
+                  "DpEstabelecimentoConvencao",
+                  "DpRepisCertificado",
                   "DpTrabalhador",
                   "DpVinculo",
                   "AccountingPolicyVersion"

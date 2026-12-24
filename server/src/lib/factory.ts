@@ -470,6 +470,8 @@ import type { ICompanySignerRepository } from '../features/accounting/repositori
 import type { IPartnerRepository } from '../features/accounting/repositories/IPartnerRepository';
 import type { IDpModuloAtivacaoRepository } from '../features/dp/repositories/IDpModuloAtivacaoRepository';
 import type { IDpCadastroRepository } from '../features/dp/repositories/IDpCadastroRepository';
+import { DpConvencaoEstabelecimentoRepository } from '../features/dp/repositories/DpConvencaoEstabelecimentoRepository';
+import { DpConvencaoEstabelecimentoService } from '../features/dp/services/DpConvencaoEstabelecimentoService';
 import type { IDpVinculoRepository } from '../features/dp/repositories/IDpVinculoRepository';
 import type { IDpAfastamentoFeriasRepository } from '../features/dp/repositories/IDpAfastamentoFeriasRepository';
 import type { IDpDependenteRepository } from '../features/dp/repositories/IDpDependenteRepository';
@@ -1130,6 +1132,7 @@ export class ApplicationFactory {
     dpModule: DpModuleService; // BE-INCR-DP-F0-F1 PR-1 (itens 12–13)
     dpPortResolver: DpPortResolver; // BE-INCR-DP-F0-F1 PR-1 (item 17)
     dpCadastro: DpCadastroService; // BE-INCR-DP-F0-F1 PR-3 (itens 28–36)
+    dpConvencaoEstabelecimento: DpConvencaoEstabelecimentoService; // BE-INCR-DP-CONVENCAO PR-1
     dpVinculo: DpVinculoService; // BE-INCR-DP-F0-F1 PR-4 (itens 37–49)
     dpRubrica: DpRubricaService; // BE-INCR-DP-F0-F1 PR-5 (item 54)
     dpAfastamentoFerias: DpAfastamentoFeriasService; // BE-INCR-DP-F0-F1 PR-6 (itens 56–61)
@@ -2095,6 +2098,13 @@ export class ApplicationFactory {
       dpPortResolver: new DpPortResolver(dpPortImplementations, (owner, c) => dpModuleService.modulosAtivosEm(owner, c)),
       // BE-INCR-DP-F0-F1 PR-3; BE-INCR-DP-F2 item 71: a fotografia legal para o aviso de jornada contra a lei vigente.
       dpCadastro: new DpCadastroService(this.repositories.dpCadastro, this.policies.dp, auditService, legalParameterService),
+      dpConvencaoEstabelecimento: new DpConvencaoEstabelecimentoService(
+        new DpConvencaoEstabelecimentoRepository(),
+        this.repositories.dpCadastro,
+        this.policies.dp,
+        auditService,
+        resolveUnitCnpjFromUnits,
+      ),
       dpRubrica: new DpRubricaService(this.policies.dp), // BE-INCR-DP-F0-F1 PR-5
       // BE-INCR-DP-F0-F1 PR-6: a posse vem do vínculo (repositório do PR-4); motivo e categoria pela fotografia legal.
       dpAfastamentoFerias: new DpAfastamentoFeriasService(
@@ -3061,6 +3071,7 @@ export class ApplicationFactory {
   public getDpModuleService = (): DpModuleService => this.services.dpModule;
   public getDpPortResolver = (): DpPortResolver => this.services.dpPortResolver;
   public getDpCadastroService = (): DpCadastroService => this.services.dpCadastro;
+  public getDpConvencaoEstabelecimentoService = (): DpConvencaoEstabelecimentoService => this.services.dpConvencaoEstabelecimento;
   public getDpVinculoService = (): DpVinculoService => this.services.dpVinculo;
   public getDpRubricaService = (): DpRubricaService => this.services.dpRubrica;
   public getDpAfastamentoFeriasService = (): DpAfastamentoFeriasService => this.services.dpAfastamentoFerias;

@@ -37,7 +37,9 @@ export const DpRubricasViewSchema = z.object({ conferidoPeloContador: z.boolean(
 
 // ── cadastros de estrutura ──
 export const DpLotacaoViewSchema = z.object({ id, unitId: id, codigo: z.string(), descricao: z.string(), ...carimbos }).strict();
-export const DpCargoViewSchema = z.object({ id, nome: z.string(), cbo: z.string(), ...carimbos }).strict();
+export const DpCargoViewSchema = z
+  .object({ id, nome: z.string(), cbo: z.string(), pisoEstadualResposta: z.string().nullable(), pisoEstadualFonte: z.string().nullable(), ...carimbos })
+  .strict();
 /** BE-INCR-DP-F2 item 68: `diasTrabalho` sai como lista, como entra no DTO. */
 export const DpJornadaViewSchema = z
   .object({
@@ -57,7 +59,19 @@ export const DpJornadaComAvisosSchema = DpJornadaViewSchema.extend({
 });
 export const DpSindicatoViewSchema = z.object({ id, cnpj: z.string(), nome: z.string(), ...carimbos }).strict();
 export const DpConvencaoViewSchema = z
-  .object({ id, sindicatoId: id, identificacao: z.string(), vigenteDesde: data, vigenteAte: data.nullable(), fonte: z.string(), ...carimbos })
+  .object({
+    id,
+    sindicatoId: id,
+    identificacao: z.string(),
+    vigenteDesde: data,
+    vigenteAte: data.nullable(),
+    fonte: z.string(),
+    sindicatoPatronalId: id.nullable(),
+    dataBaseMes: z.number().int().nullable(),
+    temTabelaDeJornada: z.boolean().nullable(), // null = convenção anterior ao BE-INCR-DP-CONVENCAO, sem resposta
+    exigeTermoRt: z.boolean().nullable(),
+    ...carimbos,
+  })
   .strict();
 export const DpConvencaoParametroViewSchema = z
   .object({
@@ -69,6 +83,46 @@ export const DpConvencaoParametroViewSchema = z
     clausula: z.string(),
     vigenteDesde: data,
     vigenteAte: data.nullable(),
+    regime: z.string(),
+    admitidoDesde: data.nullable(),
+    admitidoAte: data.nullable(),
+    funcao: z.string().nullable(),
+    instrumento: z.string().nullable(),
+    ...carimbos,
+  })
+  .strict();
+/** BE-INCR-DP-CONVENCAO PR-1 — a convenção do estabelecimento; `convencaoId` nulo = nenhuma se aplica, com o motivo. */
+export const DpEstabelecimentoConvencaoViewSchema = z
+  .object({
+    id,
+    unitId: id,
+    convencaoId: id.nullable(),
+    motivoNenhuma: z.string().nullable(),
+    vigenteDesde: data,
+    vigenteAte: data.nullable(),
+    fonte: z.string(),
+    ...carimbos,
+  })
+  .strict();
+export const DpRepisCertificadoViewSchema = z
+  .object({
+    id,
+    unitId: id,
+    convencaoId: id,
+    identificacao: z.string(),
+    tipo: z.string(),
+    adotaHoraExtraReduzida: z.boolean().nullable(),
+    adotaAdicionalTempoReduzido: z.boolean().nullable(),
+    motivoSoPiso: z.string().nullable(),
+    beneficioConcedido: z.string().nullable(),
+    certidaoBeneficio: z.string().nullable(),
+    termoRtDesde: data.nullable(),
+    termoRtAte: data.nullable(),
+    desenquadradoDesde: data.nullable(),
+    desenquadramentoMotivo: z.string().nullable(),
+    vigenteDesde: data,
+    vigenteAte: data,
+    fonte: z.string(),
     ...carimbos,
   })
   .strict();
@@ -205,6 +259,8 @@ export const DpCargosPaginaSchema = pagina(DpCargoViewSchema);
 export const DpJornadasPaginaSchema = pagina(DpJornadaViewSchema);
 export const DpSindicatosPaginaSchema = pagina(DpSindicatoViewSchema);
 export const DpConvencoesPaginaSchema = pagina(DpConvencaoViewSchema);
+export const DpEstabelecimentoConvencoesPaginaSchema = pagina(DpEstabelecimentoConvencaoViewSchema);
+export const DpRepisCertificadosPaginaSchema = pagina(DpRepisCertificadoViewSchema);
 export const DpTrabalhadoresPaginaSchema = pagina(DpTrabalhadorItemSchema);
 export const DpVinculosPaginaSchema = pagina(DpVinculoItemSchema);
 

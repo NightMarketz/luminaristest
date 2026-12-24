@@ -55,12 +55,14 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   DpDependente: 'contabil-fiscal', // BE-INCR-DP-F2 PR-1: dado de folha, como o trabalhador
   DpConvencaoColetiva: 'contabil-fiscal',
   DpConvencaoParametro: 'contabil-fiscal',
+  DpEstabelecimentoConvencao: 'contabil-fiscal', // BE-INCR-DP-CONVENCAO PR-1
   DpFeriasImplantacao: 'contabil-fiscal',
   DpJornada: 'contabil-fiscal',
   DpLancamento: 'contabil-fiscal', // BE-INCR-DP-F2 PR-1
   DpLotacao: 'contabil-fiscal',
   DpModuloAtivacao: 'contabil-fiscal',
   DpOutraRemuneracao: 'contabil-fiscal', // BE-INCR-DP-F2 PR-1
+  DpRepisCertificado: 'contabil-fiscal', // BE-INCR-DP-CONVENCAO PR-1
   DpSindicato: 'contabil-fiscal',
   DpTrabalhador: 'contabil-fiscal',
   DpVinculo: 'contabil-fiscal',

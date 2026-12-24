@@ -195,6 +195,8 @@
  *                 unitId: { type: string }
  *                 nome: { type: string, minLength: 1, maxLength: 120 }
  *                 cbo: { type: string, pattern: '^\d{6}$' }
+ *                 pisoEstadualResposta: { type: string, enum: [ALCANCA, NAO_ALCANCA], nullable: true, description: 'Accountant answer: does the state wage floor reach this job title; sent together with pisoEstadualFonte' }
+ *                 pisoEstadualFonte: { type: string, minLength: 3, maxLength: 500, nullable: true }
  *       responses:
  *         '201': { description: 'DpCargoView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -230,6 +232,8 @@
  *                 unitId: { type: string }
  *                 nome: { type: string, minLength: 1, maxLength: 120 }
  *                 cbo: { type: string, pattern: '^\d{6}$' }
+ *                 pisoEstadualResposta: { type: string, enum: [ALCANCA, NAO_ALCANCA], nullable: true, description: 'Accountant answer: does the state wage floor reach this job title; sent together with pisoEstadualFonte' }
+ *                 pisoEstadualFonte: { type: string, minLength: 3, maxLength: 500, nullable: true }
  *       responses:
  *         '200': { description: 'DpCargoView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -447,7 +451,7 @@
  *           application/json:
  *             schema:
  *               type: object
- *               required: [unitId, sindicatoId, identificacao, vigenteDesde, fonte]
+ *               required: [unitId, sindicatoId, identificacao, vigenteDesde, fonte, temTabelaDeJornada, exigeTermoRt]
  *               properties:
  *                 unitId: { type: string }
  *                 sindicatoId: { type: string }
@@ -455,6 +459,10 @@
  *                 vigenteDesde: { type: string, format: date }
  *                 vigenteAte: { type: string, format: date, nullable: true }
  *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *                 temTabelaDeJornada: { type: boolean, description: 'Does the agreement carry a reduced working-hours table; no default' }
+ *                 exigeTermoRt: { type: boolean, description: 'Does the agreement require the technical-responsibility term; no default' }
+ *                 sindicatoPatronalId: { type: string, nullable: true, description: 'Employer union; sindicatoId stays the employees union' }
+ *                 dataBaseMes: { type: integer, minimum: 1, maximum: 12, nullable: true }
  *       responses:
  *         '201': { description: 'DpConvencaoView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -492,6 +500,10 @@
  *                 vigenteDesde: { type: string, format: date }
  *                 vigenteAte: { type: string, format: date, nullable: true }
  *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *                 temTabelaDeJornada: { type: boolean, description: 'Does the agreement carry a reduced working-hours table; no default' }
+ *                 exigeTermoRt: { type: boolean, description: 'Does the agreement require the technical-responsibility term; no default' }
+ *                 sindicatoPatronalId: { type: string, nullable: true, description: 'Employer union; sindicatoId stays the employees union' }
+ *                 dataBaseMes: { type: integer, minimum: 1, maximum: 12, nullable: true }
  *       responses:
  *         '200': { description: 'DpConvencaoView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -509,6 +521,7 @@
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Record or unit not found' }
+ *         '409': { description: 'DP_CONVENCAO_EM_USO (an establishment or a REPIS certificate uses it)' }
  *   /api/dp/convencoes/{id}/parametros:
  *     get:
  *       summary: Live parameters of a collective agreement (valorInt as string)
@@ -526,8 +539,8 @@
  *       summary: Add a parameter to a collective agreement
  *       description: >-
  *         CCT_CHAVES = [PISO_SALARIAL_CENTS] with discriminador = cargoId of the same owner. Validity must lie inside the
- *         agreement validity (400) and must not overlap another parameter with the same (chave, discriminador), 409
- *         DP_VERSAO_SOBREPOSTA. Audited as dp.convencao_parametro.created.
+ *         agreement validity (400) and must not overlap another parameter with the same (chave, discriminador, regime) and
+ *         a crossing hire-date band, 409 DP_VERSAO_SOBREPOSTA. Audited as dp.convencao_parametro.created.
  *       tags: [DP]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -538,15 +551,20 @@
  *           application/json:
  *             schema:
  *               type: object
- *               required: [unitId, chave, discriminador, valorInt, clausula, vigenteDesde]
+ *               required: [unitId, chave, discriminador, regime, valorInt, clausula, funcao, vigenteDesde, vigenteAte]
  *               properties:
  *                 unitId: { type: string }
  *                 chave: { type: string, enum: [PISO_SALARIAL_CENTS] }
  *                 discriminador: { type: string, description: cargoId }
+ *                 regime: { type: string, enum: [GERAL, REPIS], description: 'No default; fixed after creation' }
  *                 valorInt: { type: string, pattern: '^\d+$', description: 'PISO_SALARIAL_CENTS in cents, 1..8796093022207' }
  *                 clausula: { type: string, minLength: 1, maxLength: 4000 }
  *                 vigenteDesde: { type: string, format: date }
- *                 vigenteAte: { type: string, format: date, nullable: true }
+ *                 vigenteAte: { type: string, format: date }
+ *                 funcao: { type: string, minLength: 1, maxLength: 500, description: 'Job as written in the agreement' }
+ *                 admitidoDesde: { type: string, format: date, nullable: true, description: 'Hire-date band the row applies to' }
+ *                 admitidoAte: { type: string, format: date, nullable: true }
+ *                 instrumento: { type: string, minLength: 1, maxLength: 200, nullable: true, description: 'Amendment registration that brought the row' }
  *       responses:
  *         '201': { description: 'DpConvencaoParametroView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -555,7 +573,7 @@
  *         '409': { description: 'DP_VERSAO_SOBREPOSTA' }
  *   /api/dp/convencoes/{id}/parametros/{parametroId}:
  *     patch:
- *       summary: Partially update a parameter of a collective agreement (chave and discriminador are fixed)
+ *       summary: Partially update a parameter of a collective agreement (chave, discriminador and regime are fixed)
  *       tags: [DP]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -573,7 +591,11 @@
  *                 valorInt: { type: string, pattern: '^\d+$', description: 'PISO_SALARIAL_CENTS in cents, 1..8796093022207' }
  *                 clausula: { type: string, minLength: 1, maxLength: 4000 }
  *                 vigenteDesde: { type: string, format: date }
- *                 vigenteAte: { type: string, format: date, nullable: true }
+ *                 vigenteAte: { type: string, format: date }
+ *                 funcao: { type: string, minLength: 1, maxLength: 500, description: 'Job as written in the agreement' }
+ *                 admitidoDesde: { type: string, format: date, nullable: true, description: 'Hire-date band the row applies to' }
+ *                 admitidoAte: { type: string, format: date, nullable: true }
+ *                 instrumento: { type: string, minLength: 1, maxLength: 200, nullable: true, description: 'Amendment registration that brought the row' }
  *       responses:
  *         '200': { description: 'DpConvencaoParametroView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -593,6 +615,229 @@
  *         '400': { $ref: '#/components/responses/BadRequestError' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '404': { description: 'Parameter, agreement or unit not found' }
+ *   /api/dp/estabelecimento-convencoes:
+ *     get:
+ *       summary: List live DP establishment agreement records of the unit
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Agreement or certificate identification' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+ *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+ *       responses:
+ *         '200': { description: 'Page: { items: DpEstabelecimentoConvencaoView[], total, page, limit }' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *     post:
+ *       summary: Create a DP establishment agreement record (audited)
+ *       description: >-
+ *         The agreement that applies to the establishment in a period, or none with the reason. The validity must lie inside
+ *         the agreement validity (400). The unit needs a valid CNPJ (400 DP_UNIDADE_SEM_CNPJ), and units with the same CNPJ
+ *         cannot point to different agreements on the same date (409 DP_CNPJ_OUTRA_CONVENCAO).
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId, vigenteDesde, fonte]
+ *               properties:
+ *                 unitId: { type: string, description: 'The establishment of the record' }
+ *                 convencaoId: { type: string, description: 'Exactly one of convencaoId and motivoNenhuma' }
+ *                 motivoNenhuma: { type: string, minLength: 1, maxLength: 500, description: 'Why no agreement applies to the establishment' }
+ *                 vigenteDesde: { type: string, format: date }
+ *                 vigenteAte: { type: string, format: date, nullable: true, description: 'Absent => end of the agreement' }
+ *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *       responses:
+ *         '201': { description: 'DpEstabelecimentoConvencaoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Unit or agreement not found' }
+ *         '409': { description: 'DP_VERSAO_SOBREPOSTA (one per unit and date) or DP_CNPJ_OUTRA_CONVENCAO' }
+ *   /api/dp/estabelecimento-convencoes/{id}:
+ *     get:
+ *       summary: Get one DP establishment agreement record
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'DpEstabelecimentoConvencaoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found (other unit or owner => 404)' }
+ *     patch:
+ *       summary: Partially update a DP establishment agreement record (absent fields are kept; audited)
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId]
+ *               properties:
+ *                 unitId: { type: string, description: 'The establishment of the record' }
+ *                 vigenteDesde: { type: string, format: date }
+ *                 vigenteAte: { type: string, format: date, nullable: true }
+ *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *       responses:
+ *         '200': { description: 'DpEstabelecimentoConvencaoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found' }
+ *         '409': { description: 'DP_VERSAO_SOBREPOSTA (one per unit and date) or DP_CNPJ_OUTRA_CONVENCAO' }
+ *     delete:
+ *       summary: Soft-delete a DP establishment agreement record (audited)
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '204': { description: Deleted }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found' }
+ *   /api/dp/repis-certificados:
+ *     get:
+ *       summary: List live DP REPIS certificate records of the unit
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *         - { in: query, name: q, schema: { type: string, minLength: 1, maxLength: 120 }, description: 'Agreement or certificate identification' }
+ *         - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+ *         - { in: query, name: limit, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+ *       responses:
+ *         '200': { description: 'Page: { items: DpRepisCertificadoView[], total, page, limit }' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *     post:
+ *       summary: Create a DP REPIS certificate record (audited)
+ *       description: >-
+ *         Always entered by a person; never derived from the company size. The validity must lie inside the agreement
+ *         validity (400). An agreement without both answers (temTabelaDeJornada, exigeTermoRt) takes no certificate, 400
+ *         DP_CONVENCAO_INCOMPLETA.
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId, convencaoId, tipo, identificacao, vigenteDesde, vigenteAte, fonte]
+ *               properties:
+ *                 unitId: { type: string, description: 'The establishment of the record' }
+ *                 convencaoId: { type: string }
+ *                 tipo: { type: string, enum: [PLENO, SO_PISO], description: 'PLENO: floor and the other reduced rules; SO_PISO: floor only. No default' }
+ *                 identificacao: { type: string, minLength: 1, maxLength: 200 }
+ *                 adotaHoraExtraReduzida: { type: boolean, description: 'PLENO only, required there' }
+ *                 adotaAdicionalTempoReduzido: { type: boolean, description: 'PLENO only, required there' }
+ *                 motivoSoPiso: { type: string, enum: [EQUIVALENCIA_SALARIAL, EMPRESA_ACIMA_DO_LIMITE], description: 'SO_PISO only, required there' }
+ *                 beneficioConcedido: { type: string, minLength: 1, maxLength: 1000, nullable: true, description: 'Required for EMPRESA_ACIMA_DO_LIMITE' }
+ *                 certidaoBeneficio: { type: string, minLength: 1, maxLength: 500, nullable: true, description: 'Required for EMPRESA_ACIMA_DO_LIMITE' }
+ *                 termoRtDesde: { type: string, format: date, nullable: true, description: 'Technical-responsibility term, both dates together' }
+ *                 termoRtAte: { type: string, format: date, nullable: true }
+ *                 vigenteDesde: { type: string, format: date }
+ *                 vigenteAte: { type: string, format: date }
+ *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *       responses:
+ *         '201': { description: 'DpRepisCertificadoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Unit or agreement not found' }
+ *         '409': { description: 'DP_VERSAO_SOBREPOSTA (one per unit and date)' }
+ *   /api/dp/repis-certificados/{id}:
+ *     get:
+ *       summary: Get one DP REPIS certificate record
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'DpRepisCertificadoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found (other unit or owner => 404)' }
+ *     patch:
+ *       summary: Partially update a DP REPIS certificate record (absent fields are kept; audited)
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId]
+ *               properties:
+ *                 unitId: { type: string, description: 'The establishment of the record' }
+ *                 identificacao: { type: string, minLength: 1, maxLength: 200 }
+ *                 adotaHoraExtraReduzida: { type: boolean, description: 'PLENO only, required there' }
+ *                 adotaAdicionalTempoReduzido: { type: boolean, description: 'PLENO only, required there' }
+ *                 motivoSoPiso: { type: string, enum: [EQUIVALENCIA_SALARIAL, EMPRESA_ACIMA_DO_LIMITE], description: 'SO_PISO only, required there' }
+ *                 beneficioConcedido: { type: string, minLength: 1, maxLength: 1000, nullable: true, description: 'Required for EMPRESA_ACIMA_DO_LIMITE' }
+ *                 certidaoBeneficio: { type: string, minLength: 1, maxLength: 500, nullable: true, description: 'Required for EMPRESA_ACIMA_DO_LIMITE' }
+ *                 termoRtDesde: { type: string, format: date, nullable: true, description: 'Technical-responsibility term, both dates together' }
+ *                 termoRtAte: { type: string, format: date, nullable: true }
+ *                 vigenteDesde: { type: string, format: date }
+ *                 vigenteAte: { type: string, format: date }
+ *                 fonte: { type: string, minLength: 3, maxLength: 500 }
+ *       responses:
+ *         '200': { description: 'DpRepisCertificadoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found' }
+ *         '409': { description: 'DP_VERSAO_SOBREPOSTA (one per unit and date)' }
+ *     delete:
+ *       summary: Soft-delete a DP REPIS certificate record (audited)
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '204': { description: Deleted }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found' }
+ *   /api/dp/repis-certificados/{id}/desenquadramento:
+ *     post:
+ *       summary: Record the date from which the general regime applies again (audited; repeating corrects it)
+ *       tags: [DP]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               required: [unitId, desde, motivo]
+ *               properties:
+ *                 unitId: { type: string }
+ *                 desde: { type: string, format: date, description: 'Inside the certificate validity' }
+ *                 motivo: { type: string, minLength: 1, maxLength: 500 }
+ *       responses:
+ *         '200': { description: 'DpRepisCertificadoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '404': { description: 'Record or unit not found' }
  *   /api/dp/trabalhadores:
  *     get:
  *       summary: List DP workers of the instance

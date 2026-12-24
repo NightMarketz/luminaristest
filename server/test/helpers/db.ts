@@ -178,6 +178,8 @@ export async function resetDb(): Promise<void> {
   await prisma.partner.deleteMany(); // IRRF-DISTRIBUICAO PR-1
   await prisma.dpModuloAtivacao.deleteMany(); // BE-INCR-DP-F0-F1 PR-1 — folha (só FK para User)
   // BE-INCR-DP-F0-F1 PR-3 — filhos antes dos pais (FK Restrict: parâmetro → convenção → sindicato).
+  await prisma.dpRepisCertificado.deleteMany(); // BE-INCR-DP-CONVENCAO PR-1 (→ convenção, Restrict)
+  await prisma.dpEstabelecimentoConvencao.deleteMany();
   await prisma.dpConvencaoParametro.deleteMany();
   await prisma.dpConvencaoColetiva.deleteMany();
   await prisma.dpSindicato.deleteMany();

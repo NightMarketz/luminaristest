@@ -4,7 +4,6 @@ import { getFactory } from '../lib/factory';
 import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest } from '../lib/authUtils';
 import type { AccountingScope } from '../features/accounting/models/AccountingScope';
-import type { DpCadastroService } from '../features/dp/services/DpCadastroService';
 import { DpIdParamSchema, DpScopeQuerySchema } from '../features/dp/dtos/DpModuleDto';
 import {
   CreateCargoSchema,
@@ -29,44 +28,46 @@ import {
  * convencoes}` e `/api/dp/convencoes/:id/parametros`. Escopo pelo `AccountingScopeResolver` com o `unitId` da query
  * (GET/DELETE) ou do body (POST/PATCH), como `/api/dp/modules`; os cadastros são por instância.
  */
-type Ctx = { scope: AccountingScope; svc: DpCadastroService };
+type Ctx<S> = { scope: AccountingScope; svc: S };
 type Parsed<T> = { ok: true; data: T } | { ok: false };
 
-function parse<T>(schema: ZodType<T>, raw: unknown, res: Response): Parsed<T> {
+export function parse<T>(schema: ZodType<T>, raw: unknown, res: Response): Parsed<T> {
   const r = schema.safeParse(raw);
   if (r.success) return { ok: true, data: r.data };
   res.status(400).json({ success: false, error: r.error.flatten() });
   return { ok: false };
 }
 
-/** 401 sem usuário; resolve o escopo; delega; erros pelo `handleApiError`. */
-function handler(fn: (req: Request, res: Response, resolve: (unitId: string, access: 'read' | 'write') => Promise<Ctx>) => Promise<unknown>) {
-  return async (req: Request, res: Response) => {
+/** 401 sem usuário; resolve o escopo; delega ao serviço de `servico`; erros pelo `handleApiError`. */
+export const handlerDe =
+  <S>(servico: () => S) =>
+  (fn: (req: Request, res: Response, resolve: (unitId: string, access: 'read' | 'write') => Promise<Ctx<S>>) => Promise<unknown>) =>
+  async (req: Request, res: Response) => {
     try {
       const user = getUserContextFromRequest(req);
       if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
-      const resolve = async (unitId: string, access: 'read' | 'write'): Promise<Ctx> => ({
+      const resolve = async (unitId: string, access: 'read' | 'write'): Promise<Ctx<S>> => ({
         scope: await getFactory().getAccountingScopeResolver().resolve(user, unitId, { access }),
-        svc: getFactory().getDpCadastroService(),
+        svc: servico(),
       });
       return await fn(req, res, resolve);
     } catch (error) {
       return handleApiError(error, res);
     }
   };
-}
 
-interface Crud<C, U> {
-  list: (svc: DpCadastroService, scope: AccountingScope, query: DpListQuery) => Promise<unknown>;
-  get: (svc: DpCadastroService, scope: AccountingScope, id: string) => Promise<unknown>;
-  create: (svc: DpCadastroService, scope: AccountingScope, input: C) => Promise<unknown>;
-  update: (svc: DpCadastroService, scope: AccountingScope, id: string, input: U) => Promise<unknown>;
-  remove: (svc: DpCadastroService, scope: AccountingScope, id: string) => Promise<void>;
+interface Crud<S, C, U> {
+  list: (svc: S, scope: AccountingScope, query: DpListQuery) => Promise<unknown>;
+  get: (svc: S, scope: AccountingScope, id: string) => Promise<unknown>;
+  create: (svc: S, scope: AccountingScope, input: C) => Promise<unknown>;
+  update: (svc: S, scope: AccountingScope, id: string, input: U) => Promise<unknown>;
+  remove: (svc: S, scope: AccountingScope, id: string) => Promise<void>;
   createSchema: ZodType<C & { unitId: string }>;
   updateSchema: ZodType<U & { unitId: string }>;
 }
 
-function crud<C, U>(c: Crud<C, U>) {
+export const crudDe = <S>(servico: () => S) => <C, U>(c: Crud<S, C, U>) => {
+  const handler = handlerDe(servico);
   return {
     list: handler(async (req, res, resolve) => {
       const q = parse(DpListQuerySchema, req.query, res);
@@ -107,7 +108,11 @@ function crud<C, U>(c: Crud<C, U>) {
       return res.status(204).send();
     }),
   };
-}
+};
+
+const cadastro = () => getFactory().getDpCadastroService();
+const crud = crudDe(cadastro);
+const handler = handlerDe(cadastro);
 
 export const dpLotacoes = crud({
   list: (s, sc, q) => s.listLotacoes(sc, q),
