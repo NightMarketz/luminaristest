@@ -81,21 +81,25 @@ export function selecionarApuracoes(rows: readonly TaxAssessment[], w: MemoWindo
  *  - trimestral `T0n`: último dia útil do mês seguinte ao fim do trimestre (art. 5º caput);
  *  - estimativa mensal `A01..A12`: último dia útil do mês seguinte (art. 6º caput; dezembro ⇒ janeiro, § 3º);
  *  - ajuste anual `A00`: último dia útil de março do ano seguinte (art. 6º § 1º I);
- *  - CSLL: as mesmas (art. 28).
+ *  - CSLL: as mesmas (art. 28);
+ *  - empresa encerrada no ano (`encerramentoEm`): o trimestre do evento e o ajuste vencem no último dia útil do mês seguinte
+ *    ao do evento (art. 5º § 4º; IN RFB 1.700/2017 arts. 239 §§ 5º e 6º e 240 p.ú.), a mesma data do calendário de obrigações.
  * Vencimento em dezembro (`A11`): é o dia útil anterior ao último dia útil do ano (L-20261201-140004-e5d6).
  * Tributo federal ⇒ feriado nacional + móveis sem expediente federal (`codMun = null`; L-20261201-124235-cafd).
  */
-export function vencimentoQuotaUnica(anoCalendario: number, periodo: LalurPeriodo, feriados: Feriados): string {
+export function vencimentoQuotaUnica(anoCalendario: number, periodo: LalurPeriodo, feriados: Feriados, encerramentoEm: string | null = null): string {
+  const mesDoFim = encerramentoEm?.startsWith(`${anoCalendario}-`) ? Number(encerramentoEm.slice(5, 7)) : null;
+  if (mesDoFim && (periodo === 'A00' || periodo === `T0${Math.ceil(mesDoFim / 3)}`)) return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario, mesDoFim, feriados, null);
   if (periodo === 'A00') return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario + 1, 2, feriados, null);
   if (isLalurMes(periodo)) return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario, Number(periodo.slice(1)), feriados, null);
   return ultimoDiaUtilFederalDoMesSeguinte(anoCalendario, Number(periodo.slice(1)) * 3, feriados, null);
 }
 
 /** Item 9: só IRPJ/CSLL têm a regra; PIS/COFINS (X8, mesmo model, `M01..M12`) saem com a coluna vazia. */
-function vencimentoDaApuracao(r: TaxAssessment, feriados: Feriados): string {
+function vencimentoDaApuracao(r: TaxAssessment, feriados: Feriados, encerramentoEm: string | null): string {
   const periodoIrpjCsll = r.periodo === 'A00' || isLalurMes(r.periodo) || isLalurQuarter(r.periodo);
   const irpjCsll = r.tributo === 'IRPJ' || r.tributo === 'CSLL';
-  return irpjCsll && periodoIrpjCsll ? vencimentoQuotaUnica(r.anoCalendario, r.periodo as LalurPeriodo, feriados) : '';
+  return irpjCsll && periodoIrpjCsll ? vencimentoQuotaUnica(r.anoCalendario, r.periodo as LalurPeriodo, feriados, encerramentoEm) : '';
 }
 
 /** Item 4: memória persistida inválida não é silenciada — erro sem classe HTTP ⇒ 500, com o id. */
@@ -126,7 +130,7 @@ function parametrosIdsDe(r: TaxAssessment): string {
  * emenda (`rastreio` nulo) sai sem `RASTREIO` e com as colunas de origem vazias; vencimento e parâmetros vêm do model.
  * Emenda C8: `registroEcf`/`linhaEcf` ao fim de cada `RESUMO` e `MEMORIA`; `RASTREIO` não é passo da ECF, sai vazio.
  */
-export function linhasDaApuracao(r: TaxAssessment, feriados: Feriados): string[][] {
+export function linhasDaApuracao(r: TaxAssessment, feriados: Feriados, encerramentoEm: string | null = null): string[][] {
   const parsed = MemoriaCalculoSchema.safeParse(r.memoria);
   if (!parsed.success) throw new MemoriaInvalidaError(r.id);
   let rastreio: Map<string, RastreioLinha> | null = null;
@@ -139,7 +143,7 @@ export function linhasDaApuracao(r: TaxAssessment, feriados: Feriados): string[]
     String(r.anoCalendario), r.periodo, r.tributo, r.regime, r.forma, r.modo, r.codigoReceita,
     r.tabelaVersao, r.confirmedAt.toISOString(), r.id, r.supersedesId ?? '',
   ];
-  const daApuracao = [vencimentoDaApuracao(r, feriados), parametrosIdsDe(r), r.parametrosSha256 ?? ''];
+  const daApuracao = [vencimentoDaApuracao(r, feriados, encerramentoEm), parametrosIdsDe(r), r.parametrosSha256 ?? ''];
   const semConta = ['', '', '', '', ''];
   const resumo = RESUMO_COLUNAS.map(([codigo, coluna]) => [
     ...prefixo, 'RESUMO', codigo, coluna, (r[coluna] as bigint).toString(), `TaxAssessment.${coluna}`,

@@ -2528,6 +2528,7 @@ export class ApplicationFactory {
         // apuração do Simples, montada mais abaixo neste mesmo literal.
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
         withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
+        this.repositories.companyFiscalProfile, // CICLO-FISCAL: encerramento da empresa, para o vencimento no EXPORT_TAX_ASSESSMENT_MEMO
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,

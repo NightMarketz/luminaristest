@@ -39,13 +39,23 @@ export function ocorrenciasEsperadas(
       if (p) esperadas.push({ obligation: obrigacao, period: periodo, ...p, ...(pergunta ? { pendingQuestion: pergunta } : {}) });
     }
   };
+  const fim = perfil.encerramentoAtividadeEm?.startsWith(`${ano}-`) ? perfil.encerramentoAtividadeEm : null;
+  /**
+   * O último IRPJ e a última CSLL da empresa encerrada (o trimestre do evento, ou o ajuste do ano) vencem no fim do mês seguinte
+   * ao evento, em quota única. O período não muda, porque é por ele que a apuração se liga à ocorrência.
+   */
+  const incluirDarf = (obrigacao: 'DARF_IRPJ' | 'DARF_CSLL', modalidade: ModalidadePrazo, periodo: string, ultimo: boolean): void => {
+    const normal = prazo(obrigacao, modalidade, periodo);
+    const especial = fim && ultimo ? prazo(obrigacao, 'SITUACAO_ESPECIAL', fim) : null;
+    if (!fim || !normal || !especial || especial.dueDate === normal.dueDate) return incluir(obrigacao, modalidade, [periodo]);
+    esperadas.push({ obligation: obrigacao, period: periodo, ...especial, pendingQuestion: perguntaDeEncerramento(obrigacao, fim, normal.dueDate) });
+  };
   /**
    * Empresa encerrada no ano: a declaração anual aparece no prazo de situação especial, que vence antes (entregar antes não dá
    * multa), com a pergunta e o prazo normal. O sistema sabe que a atividade parou, não se houve extinção.
    */
   const incluirAnual = (obrigacao: DeclaracaoAnual, pergunta?: string): void => {
-    const fim = perfil.encerramentoAtividadeEm;
-    if (!fim?.startsWith(`${ano}-`)) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
+    if (!fim) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
     const normal = prazo(obrigacao, 'ANUAL', String(ano))?.dueDate;
     incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, perguntaDeEncerramento(obrigacao, fim, normal)].filter(Boolean).join(' '));
   };
@@ -54,7 +64,7 @@ export function ocorrenciasEsperadas(
   if (lucro) {
     const ativos = lucro.periodos.filter((p) => p.ativo).map((p) => p.periodo);
     for (const obrigacao of ['DARF_IRPJ', 'DARF_CSLL'] as const) {
-      for (const p of ativos) incluir(obrigacao, p === 'A00' ? 'AJUSTE_ANUAL' : lucro.forma === 'ANUAL' ? 'ESTIMATIVA' : 'TRIMESTRAL', [`${ano}-${p}`]);
+      for (const p of ativos) incluirDarf(obrigacao, p === 'A00' ? 'AJUSTE_ANUAL' : lucro.forma === 'ANUAL' ? 'ESTIMATIVA' : 'TRIMESTRAL', `${ano}-${p}`, p === ativos.at(-1));
     }
     incluir('PIS', 'MENSAL', competencias);
     incluir('COFINS', 'MENSAL', competencias);
@@ -134,7 +144,9 @@ function regraDaLinha(linha: LinhaLegal): RegraPrazo {
 type DeclaracaoAnual = 'ECD' | 'ECF' | 'DEFIS' | 'PGDAS_D_ANUAL' | 'DASN_SIMEI';
 
 /** O que muda na entrega quando houve situação especial. Os geradores de ECD e ECF montam sempre janeiro a dezembro. */
-const COMO_NA_SITUACAO_ESPECIAL: Readonly<Record<DeclaracaoAnual, string>> = {
+const COMO_NA_SITUACAO_ESPECIAL: Readonly<Record<DeclaracaoAnual | 'DARF_IRPJ' | 'DARF_CSLL', string>> = {
+  DARF_IRPJ: 'o imposto é pago em quota única',
+  DARF_CSLL: 'a contribuição é paga em quota única',
   ECD: 'o arquivo é o de situação especial, que o sistema não gera: faça no programa da Receita',
   ECF: 'o arquivo é o de situação especial, que o sistema não gera: faça no programa da Receita',
   DEFIS: 'a declaração é a de situação especial',
@@ -142,7 +154,7 @@ const COMO_NA_SITUACAO_ESPECIAL: Readonly<Record<DeclaracaoAnual, string>> = {
   DASN_SIMEI: 'a declaração é a de situação especial',
 };
 
-function perguntaDeEncerramento(obrigacao: DeclaracaoAnual, fim: string, prazoNormal: string | undefined): string {
+function perguntaDeEncerramento(obrigacao: keyof typeof COMO_NA_SITUACAO_ESPECIAL, fim: string, prazoNormal: string | undefined): string {
   const br = (d: string): string => d.split('-').reverse().join('/');
   const evento = obrigacao === 'DASN_SIMEI' ? 'baixa do MEI' : 'extinção (baixa do CNPJ), cisão, fusão ou incorporação';
   const seNao = prazoNormal ? ` Se não, o prazo é ${br(prazoNormal)}${obrigacao === 'ECD' || obrigacao === 'ECF' ? ', com o arquivo do ano inteiro, pela tela do SPED' : ''}.` : '';

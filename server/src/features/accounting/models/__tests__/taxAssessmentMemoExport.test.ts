@@ -85,6 +85,22 @@ describe('EMENDA RASTREIO item 9 — vencimento do DARF (quota única; Lei 9.430
     expect(vencimentoQuotaUnica(ano, periodo, BASE)).toBe(esperado);
   });
 
+  // L-20261223-162744-5892 — Lei 9.430/1996 art. 5º § 4º; IN RFB 1.700/2017 arts. 239 §§ 5º e 6º e 240 p.ú.
+  it.each([
+    // [encerramento, período, esperado]
+    ['2026-07-10', 'T03', '2026-08-31'], // evento em julho: agosto, e não outubro
+    ['2026-07-10', 'T02', '2026-07-31'], // o trimestre de antes não muda
+    ['2026-07-10', 'A00', '2026-08-31'], // o ajuste sai do ano seguinte para o mês depois do evento
+    ['2026-07-10', 'A07', '2026-08-31'],
+    ['2026-07-10', 'A03', '2026-04-30'],
+    ['2026-11-05', 'T04', '2026-12-30'], // 31/12 não tem expediente bancário
+    ['2026-12-10', 'A00', '2027-01-29'],
+    ['2027-02-10', 'T01', '2026-04-30'], // encerrou em outro ano
+    ['2025-02-10', 'A00', '2027-03-31'],
+  ] as const)('empresa encerrada em %s: %s/2026 ⇒ %s', (encerramento, periodo, esperado) => {
+    expect(vencimentoQuotaUnica(2026, periodo, BASE, encerramento)).toBe(esperado);
+  });
+
   it('a régua é só de pagamento: 31/12/2026 segue dia útil para prazo de entrega', () => {
     expect(naoEhDiaUtilFederal(dayNumberFromDateOnly('2026-12-31'), BASE, null)).toBe(false);
   });

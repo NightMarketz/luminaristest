@@ -96,6 +96,11 @@ export interface ITaxAssessmentReader {
   findConfirmedByYear(ownerUserId: string, anoCalendario: number): Promise<TaxAssessment[]>;
 }
 
+/** Encerramento da atividade no perfil da empresa, para o vencimento em `EXPORT_TAX_ASSESSMENT_MEMO`. */
+export interface IEncerramentoReader {
+  findByYear(scope: Pick<AccountingScope, 'ownerUserId'>, ano: number): Promise<{ encerramentoAtividadeEm: string | null } | null>;
+}
+
 /** Leitura que `EXPORT_IBS_CBS_MEMO` precisa (IBS-CBS-2027 PR-5, BRIEF item 24) — satisfeita estruturalmente por
  *  `IConsumptionTaxAssessmentRepository.findMany` (método existente, sem query nova). */
 export interface IIbsCbsAssessmentReader {
@@ -208,6 +213,8 @@ export class DataExchangeExportService {
     private readonly economiaFiscal: IEconomiaFiscalReader,
     // RETENCOES-FONTE PR-4 (item 32): retenções feitas e sofridas por competência para EXPORT_RETENCOES.
     private readonly retencoes: IRetencoesReader,
+    // CICLO-FISCAL (L-20261223-162744-5892): encerramento da empresa, que antecipa o vencimento do último IRPJ e da última CSLL.
+    private readonly fiscalProfiles: IEncerramentoReader,
   ) {}
 
   /**
@@ -450,7 +457,9 @@ export class DataExchangeExportService {
         const apuracoes = selecionarApuracoes(porAno.flat(), w);
         // EMENDA RASTREIO item 9: o vencimento do DARF sai pela lei no export; feriados lidos uma vez por export.
         const feriados = apuracoes.length > 0 ? await this.legalParams.fotografia(['FERIADO_NACIONAL']) : [];
-        const dataRows: OutTable['rows'] = apuracoes.flatMap((a) => linhasDaApuracao(a, feriados));
+        const anos = [...new Set(apuracoes.map((a) => a.anoCalendario))];
+        const encerramentos = new Map(await Promise.all(anos.map(async (ano) => [ano, (await this.fiscalProfiles.findByYear(scope, ano))?.encerramentoAtividadeEm ?? null] as const)));
+        const dataRows: OutTable['rows'] = apuracoes.flatMap((a) => linhasDaApuracao(a, feriados, encerramentos.get(a.anoCalendario)));
         const table: OutTable = {
           headers: [linhaMeta(w, apuracoes.length, new Date())],
           rows: [[...MEMO_COLUMNS], ...dataRows],

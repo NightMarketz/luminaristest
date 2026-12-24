@@ -2,7 +2,9 @@ import { FERIADOS_SEMENTE, legalParamsSeedRows, LEGAL_PARAMS_SEED_FILES, SIMPLES
 import type { LinhaLegal } from '../../../../../legalParameters/models/legalParameter';
 import type { ExpectedOccurrence } from '../../../../models/complianceCycle';
 import { matrizObrigacoesDe } from '../../../../models/obrigacoesPorRegime';
+import { vencimentoQuotaUnica } from '../../../../models/taxAssessmentMemoExport';
 import type { PerfilDoAno } from '../../models/cicloFiscal';
+import type { LalurPeriodo } from '../../models/Lalur.model';
 import { ocorrenciasEsperadas } from '../ocorrenciasEsperadas';
 
 const LINHAS: readonly LinhaLegal[] = legalParamsSeedRows([...LEGAL_PARAMS_SEED_FILES, ...SIMPLES_SEED_FILES]);
@@ -120,6 +122,39 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
     const [especial, normal] = datas.split('|');
     const os = esperadas({ ...p, encerramentoAtividadeEm: fim }, Number(fim.slice(0, 4))).filter((o) => o.obligation === obligation);
     expect(os).toEqual([expect.objectContaining({ period: fim, dueDate: especial, pendingQuestion: expect.stringContaining(`Se não, o prazo é ${normal}`) })]);
+  });
+
+  it('encerrada no ano: o último IRPJ e a última CSLL vencem no mês seguinte ao evento, com o período de sempre e a pergunta', () => {
+    const os = esperadas({ encerramentoAtividadeEm: '2026-07-10' }, 2026);
+    expect(uma(os, 'DARF_IRPJ', '2026-T03')).toEqual({
+      obligation: 'DARF_IRPJ', period: '2026-T03', dueRule: 'ULTIMO_DIA_UTIL_BANCARIO_MES_SEGUINTE', dueDate: '2026-08-31', dueSource: expect.stringContaining('art. 5º § 4º'),
+      dueRuleParameterId: 'prz-darf-irpj-situacao-especial',
+      pendingQuestion: 'A empresa encerrou a atividade em 10/07/2026. Houve extinção (baixa do CNPJ), cisão, fusão ou incorporação? Se sim, o prazo é este, e o imposto é pago em quota única. Se não, o prazo é 30/10/2026.',
+    });
+    expect(uma(os, 'DARF_CSLL', '2026-T03')).toMatchObject({ dueDate: '2026-08-31', dueRuleParameterId: 'prz-darf-csll-situacao-especial' });
+    expect(uma(os, 'DARF_IRPJ', '2026-T02')).toEqual(uma(esperadas({}, 2026), 'DARF_IRPJ', '2026-T02'));
+  });
+
+  it('encerrada no ano, Real anual: só o ajuste muda de prazo; as estimativas, inclusive a do mês do evento, ficam como estão', () => {
+    const anual: Partial<PerfilDoAno> = { regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' };
+    const os = esperadas({ ...anual, encerramentoAtividadeEm: '2026-07-10' }, 2026);
+    expect(uma(os, 'DARF_IRPJ', '2026-A00')).toMatchObject({ dueDate: '2026-08-31', pendingQuestion: expect.stringContaining('Se não, o prazo é 31/03/2027') });
+    for (const p of ['2026-A01', '2026-A07']) expect(uma(os, 'DARF_IRPJ', p)).toEqual(uma(esperadas(anual, 2026), 'DARF_IRPJ', p));
+  });
+
+  it('encerrada no último mês do trimestre: o prazo é o mesmo com ou sem extinção, então não há o que perguntar', () => {
+    expect(uma(esperadas({ encerramentoAtividadeEm: '2026-09-15' }, 2026), 'DARF_IRPJ', '2026-T03')).toEqual(uma(esperadas({}, 2026), 'DARF_IRPJ', '2026-T03'));
+  });
+
+  it('o prazo da empresa encerrada é o mesmo no calendário e na memória de apuração, em qualquer mês', () => {
+    for (let mes = 1; mes <= 12; mes++) {
+      const fim = `2026-${String(mes).padStart(2, '0')}-10`;
+      for (const p of [{}, { regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' }] satisfies Partial<PerfilDoAno>[]) {
+        for (const o of esperadas({ ...p, encerramentoAtividadeEm: fim }, 2026).filter((x) => x.obligation === 'DARF_IRPJ')) {
+          expect([fim, o.period, o.dueDate]).toEqual([fim, o.period, vencimentoQuotaUnica(2026, o.period.slice(5) as LalurPeriodo, FERIADOS_SEMENTE, fim)]);
+        }
+      }
+    }
   });
 
   it('encerrada no ano: a pergunta que a obrigação já tinha continua; encerrada no ano seguinte, nada muda', () => {
