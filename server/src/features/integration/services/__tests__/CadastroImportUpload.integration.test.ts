@@ -117,6 +117,26 @@ describe('envio e prévia', () => {
   });
 });
 
+describe('como o navegador manda o arquivo', () => {
+  const EXCEL = 'application/vnd.ms-excel';
+
+  it('CSV com o tipo do Excel (Windows com Office) entra como CSV', async () => {
+    const { auth } = await setupOwner();
+    const res = await upload(auth, CUSTOMERS, THREE, { contentType: EXCEL });
+    expect(res.status).toBe(201);
+    expect(res.body.data.job).toMatchObject({ totalRows: 3, validRows: 3 });
+  });
+
+  it('planilha .xls antiga continua recusada, com a frase do cadastro', async () => {
+    const { auth } = await setupOwner();
+    const xls = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    const res = await upload(auth, CUSTOMERS, xls, { filename: 'velha.xls', contentType: EXCEL });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(res.body)).toContain('Envie um arquivo CSV ou XLSX.');
+    expect(await jobs()).toHaveLength(0);
+  });
+});
+
 describe('o mesmo arquivo de novo (IP-13)', () => {
   it('só bloqueia depois de gravado, inteiro ou pela metade; force passa; desfeito não bloqueia', async () => {
     const { auth } = await setupOwner();

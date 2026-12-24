@@ -61,6 +61,7 @@ const MIME_LABEL: Record<string, string> = {
   'application/msword': 'DOC',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
   'text/csv': 'CSV',
+  'application/vnd.ms-excel': 'CSV',
   'text/plain': 'TXT',
   'text/xml': 'XML',
   'application/xml': 'XML',
