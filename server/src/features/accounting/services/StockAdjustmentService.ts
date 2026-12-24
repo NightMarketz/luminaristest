@@ -2,8 +2,8 @@ import { createHash } from 'crypto';
 import { Prisma } from 'generated/prisma';
 import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { centsFromDb } from '../../platform/public/money';
 import {
   OPENING_REFUSAL_REASONS,
   type OpeningRefusalReason,

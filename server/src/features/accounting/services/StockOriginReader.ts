@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { StockOriginPort } from '../ports/OriginPorts';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 export interface OriginProduct {
   name: string;
