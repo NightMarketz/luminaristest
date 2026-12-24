@@ -121,6 +121,19 @@ describe('DataExchangeImportService — chart of accounts', () => {
     expect(committed.status).toBe('COMMITTED');
   });
 
+  // BE-INCR-IMPORTACAO-PLANILHA IP-1/IP-2: o CSV que o Excel brasileiro salva (`;`, Windows-1252).
+  it('accepts a `;` separated CSV in Windows-1252', async () => {
+    const { repo } = makeRepo();
+    const { poster, createAccount } = makePoster();
+    const svc = new DataExchangeImportService(repo, new AccountingPolicy(), audit, accountReader, poster, periods);
+    const file = { ...csv(''), buffer: Buffer.from('code;name;nature;acceptsEntries;parentCode\n3.1;Obrigações, diversas;Liability;true;\n', 'latin1') };
+
+    const job = await svc.uploadAndValidate(scope, 'IMPORT_CHART_OF_ACCOUNTS', file);
+    expect(job.validRows).toBe(1);
+    await svc.commit(scope, job.id);
+    expect(createAccount).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ code: '3.1', name: 'Obrigações, diversas' }));
+  });
+
   // ERRO-CRU-AO-CLIENTE (GAP-MAP, dono 2026-11-04): `row.errorMessage` sai no DTO da importação. O motivo de domínio
   // (AppError nosso) continua visível na linha; erro que não é nosso (banco, bug) fica só no log.
   it('createAccount falha com erro interno ⇒ errorMessage da linha sem o texto interno; erro de domínio passa', async () => {
