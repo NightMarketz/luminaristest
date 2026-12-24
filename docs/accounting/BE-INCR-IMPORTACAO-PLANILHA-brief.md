@@ -276,8 +276,11 @@ obrigatório: a linha falha na gravação com a mensagem da tabela (critério 18
   campo da tabela: fica em `externalCode` na linha do job, com o `targetId`. A importação seguinte procura ali.
 - `cpf_cnpj`, nesta ordem (IP-11):
   1. Tira a máscara: remove `.`, `/`, `-` e espaço e põe em maiúsculas. **Não** apaga letra.
-  2. Se sobrou **só dígito** e são 10 ou 13 (o Excel come o zero à esquerda de célula numérica), completa com um zero.
-     Valor com letra nunca é completado: célula com letra é texto, e o Excel não tira zero de texto.
+  2. Se sobrou **só dígito** (o Excel come os zeros à esquerda de célula numérica), completa com zeros: de 8 a 10
+     dígitos vira CPF de 11; 12 ou 13 vira CNPJ de 14; o dígito verificador do passo 3 decide. A linha completada leva
+     o aviso `TAX_ID_PADDED` ("confira o CPF"). Menos de 8 é erro. Valor com letra nunca é completado: célula com
+     letra é texto, e o Excel não tira zero de texto. (Mudou em 24/12/2026: decidido pela sessão por delegação do
+     dono, 22/12/2026, "Decide os outros por mim"; antes completava só um zero.)
   3. Classifica: 11 dígitos com dígito verificador de CPF é CPF; 14 posições (12 letras ou dígitos e 2 dígitos) com
      dígito verificador de CNPJ é CNPJ. Qualquer outra coisa é erro de linha.
   4. Compara pela forma do passo 1 a 3, contra o gravado sem máscara. Grava no formato da tela.
