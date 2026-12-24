@@ -10,6 +10,8 @@ import {
 import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
 import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
+import { AppError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
 
 /**
@@ -66,6 +68,9 @@ export const login = async (req: Request, res: Response) => {
   }
 };
 
+/** Recusas do passo 2 que vão ao log de acesso (item 27): rota e motivo, nada do que foi digitado. */
+const SECOND_STEP_DENIALS = new Set(['SECOND_FACTOR_INVALID', 'SECOND_FACTOR_CHALLENGE_EXPIRED', 'SECOND_FACTOR_LOCKED']);
+
 /**
  * POST /api/auth/login/second-factor — passo 2. A conta vem só do cookie de desafio.
  * Response contract: { success, data: { user, secondFactorOffByRecovery? } } e o cookie de sessão; o desafio é apagado.
@@ -89,6 +94,13 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
     const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
     return res.json({ success: true, data });
   } catch (error) {
+    if (error instanceof AppError && SECOND_STEP_DENIALS.has(error.errorCode)) {
+      logger.event('warn', 'auth.denied', '[loginSecondFactor] recusado', {
+        method: req.method,
+        route: '/api/auth/login/second-factor',
+        reason: error.errorCode,
+      });
+    }
     return handleApiError(error, res);
   }
 };
