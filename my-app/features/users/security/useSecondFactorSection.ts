@@ -12,14 +12,16 @@ export function useSecondFactorSection() {
   const [state, setState] = useState<SectionState>({ phase: 'loading' });
   const latest = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(() => {
     const turn = ++latest.current;
-    try {
-      const [status, kind] = await Promise.all([SecondFactorService.status(), SecondFactorService.actorKind()]);
-      if (turn === latest.current) setState({ phase: 'ready', status, isMember: kind === 'MEMBER' });
-    } catch (error) {
-      if (turn === latest.current) setState({ phase: 'error', error });
-    }
+    return Promise.all([SecondFactorService.status(), SecondFactorService.actorKind()]).then(
+      ([status, kind]) => {
+        if (turn === latest.current) setState({ phase: 'ready', status, isMember: kind === 'MEMBER' });
+      },
+      (error: unknown) => {
+        if (turn === latest.current) setState({ phase: 'error', error });
+      },
+    );
   }, []);
 
   useEffect(() => {
