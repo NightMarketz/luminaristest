@@ -295,6 +295,30 @@
       "trigger": "A passada inteira do calendário de obrigações falhou: nenhuma empresa foi atualizada nesta rodada. Falha de uma empresa só aparece em job.completed, no campo failures.",
       "expectedAction": "Inspecionar logs job.failed de compliance_cycle e a saúde do SQLite. A passada seguinte recomeça do estado gravado; até lá, prévias e avisos ficam como na última rodada.",
       "autoHealEligible": false
+    },
+    {
+      "id": "ALT-027",
+      "source": "subledger_redrive",
+      "event": "stuck_item_aged",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/subledgerRedrive.job.ts"],
+      "trigger": "Pendência transitória do subrazão aberta há mais que SUBLEDGER_REDRIVE_ALERT_AGE_MS (1 h): um alerta por motivo com os sourceIds, e o mesmo item só volta a alertar 24 h depois (alertedAt).",
+      "expectedAction": "Ler o motivo da pendência na bandeja (reasonDetail). Período fechado: reabrir ou decidir com o contador; o job retoma sozinho. Erro isolado: corrigir a causa e, com pressa, usar o rescan manual.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-028",
+      "source": "subledger_redrive",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/SubledgerRedriveScheduler.ts"],
+      "trigger": "Exceção na passada do re-drive do subrazão (inclusive uma das buscas que não rodou; as outras seguem na mesma passada).",
+      "expectedAction": "Inspecionar logs job.failed e job.reconcile_item_failed de subledger_redrive e a saúde do SQLite. Enquanto parado, o preso só sai pelas rotas manuais de reconcile e rescan.",
+      "autoHealEligible": false
     }
   ]
 }

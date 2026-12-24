@@ -12,6 +12,7 @@ import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolic
 import { calcularMes, STATUS_LANCADO, type EventoDoMes } from '@/features/accounting/models/profitDistribution';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
+import { runSubledgerRedrive } from '@/jobs/subledgerRedrive.job';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();
@@ -767,6 +768,35 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
           await periodo('OPEN');
           expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
           expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+        }, PRAZO);
+
+        it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {
+          const dono = await cenario();
+          const vivo = await semVinculo(dono);
+          const estornado = await presaEstornada(dono, '2026-04-10');
+          const envelhecer = () => prisma.profitDistributionEvent.updateMany({ where: { id: { in: [vivo.id, estornado.id] } }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect((await linha(vivo.id)).status).toBe('PENDING_POST');
+          await envelhecer();
+          const antes = await noRazao(dono);
+          for (let i = 0; i < 3; i++) await runSubledgerRedrive();
+          expect([await linha(vivo.id), await linha(estornado.id)]).toMatchObject([{ status: 'POSTED', entryId: vivo.entryId }, { status: 'PENDING_POST', entryId: null }]);
+          expect(await noRazao(dono)).toEqual(antes);
+          expect([(await bandeja(dono, vivo.id)).length, await bandeja(dono, estornado.id)]).toEqual([1, []]);
+        }, PRAZO);
+
+        it('o job: preso em CANCELLING com o razão já estornado conclui em um ciclo, sem 2º estorno', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          await redrive(dono, id);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda'));
+          expect((await cancelar(dono, id)).status).toBe(500);
+          expect((await linha(id)).status).toBe('CANCELLING');
+          const antes = (await noRazao(dono)).length;
+          await prisma.profitDistributionEvent.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await prisma.reconcilePendingItem.updateMany({ where: { sourceId: id }, data: { lastSeenAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect([(await linha(id)).status, (await noRazao(dono)).length]).toEqual(['CANCELLED', antes]);
         }, PRAZO);
       });
 

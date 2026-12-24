@@ -138,3 +138,44 @@ Declare the incident resolved only when:
 - the count of Won opportunities lacking a journal entry is **0** (a clean run reports them as `synced`/`idempotentHit`, none `failed`), AND
 - the manual CLI exits **0**, AND
 - the cause of the original failure (transient DB vs bad data) is recorded.
+
+## Job de re-drive do subrazão (`subledger_redrive`)
+
+Segundo job, separado do reconcile de vendas acima (BE-INCR-CANCELAMENTO-CANCELLING PR-2, lacuna 72d3). Conclui sozinho o que uma queda do
+processo deixou preso entre os dois commits de uma baixa, de um estorno, de um cancelamento ou de um lançamento.
+
+- Agendador: `server/src/jobs/SubledgerRedriveScheduler.ts`. Passada: `server/src/jobs/subledgerRedrive.job.ts`.
+- Trava **local ao processo**, com o mesmo limite do reconcile (seção "Single-process limitation"). O trabalho é idempotente: duas réplicas
+  repetem consulta, não lançamento.
+- Ao encerrar, o processo espera o item em andamento terminar antes de fechar o banco e não começa outro.
+
+| Quem entra | Condição | `sourceType` na bandeja |
+|---|---|---|
+| Título do AP | `CANCELLING` | `payable.cancel` |
+| Título do AP ou do AR em trânsito | `PAYING` / `RECEIVING` | `subledger.settlement` |
+| Pagamento ou recibo ativo com o lançamento já estornado | direção reversa | `payment.cancel` / `receipt.cancel` |
+| JCP e distribuição de lucros | `CANCELLING` | `jcp.cancel` / `profit_distribution.cancel` |
+| JCP e distribuição de lucros sem lançamento, ou sem o vínculo com ele | `PENDING_POST` | `jcp.lancamento` / `profit_distribution.lancamento` |
+
+**Fica de fora, de propósito:** JCP ou distribuição em `PENDING_POST` cujo lançamento foi **estornado à mão**. O job não lança de novo, não marca
+`POSTED` e não alerta: uma pessoa desfez o lançamento, e só ela encerra o registro, pelo cancelamento.
+
+| Variável | Padrão | Significado |
+|---|---|---|
+| `SUBLEDGER_REDRIVE_INTERVAL_MS` | `300000` (5 min) | Intervalo entre passadas, e a 1ª espera entre duas tentativas do mesmo item. |
+| `SUBLEDGER_REDRIVE_INITIAL_DELAY_MS` | `90000` | Espera antes da 1ª passada depois de subir. |
+| `SUBLEDGER_REDRIVE_GRACE_MS` | `120000` (2 min) | Carência: item mais novo que isso ainda pode estar em andamento, e o job não toca nele. |
+| `SUBLEDGER_REDRIVE_MAX_PER_PASS` | `50` | Teto de itens por tipo e por passada (mínimo 2); metade fica com os novos quando há fila dos dois lados. |
+| `SUBLEDGER_REDRIVE_ALERT_AGE_MS` | `3600000` (1 h) | Idade a partir da qual a pendência transitória alerta. |
+
+Valor inválido impede o agendador de subir.
+
+- **Item que falha sempre** (período fechado, por exemplo): a espera dobra a cada tentativa (5, 10, 20 min…) até 1 vez por dia. É uma pendência só,
+  com `attempts` crescendo. O rescan manual não espera.
+- **Motivo permanente** (`PAYMENT_REVERSAL_INVARIANT_VIOLATED`, `IMPOSTO_JA_RECOLHIDO`, `JCP_JA_PAGO`…): alerta uma vez na captura e nunca é tentado
+  pelo job. Corrija a causa e use o rescan.
+- **Alertas:** `stuck_item_aged` (parado há mais de 1 h; um por motivo com os ids, e o mesmo item só repete depois de 24 h) e `job_failed`. Ver
+  `docs/observability/ALERTAS.md`, `ALT-019` e `ALT-020`.
+- **Resumo no log** (`job.completed`): `scanned`, `resolved`, `stillPending`, `skippedPermanent`, `aged`, `alerted`, `failed`, `byDriver`. `failed > 0`
+  sobe o nível para `warn`; o item está no `job.reconcile_item_failed` anterior.
+- **Desligar sem novo deploy do código contábil:** `SUBLEDGER_REDRIVE_INITIAL_DELAY_MS` muito alto. As rotas de reconcile e rescan seguem valendo.
