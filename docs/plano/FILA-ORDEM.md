@@ -4,7 +4,7 @@
 > que supera a ordem de 14/10 ([[D-2026-10-14-FILA-ORDEM-RATIFICADA]]). A ordem dos passos B1 a B4 é do dono. A posição
 > dentro de cada passo e as seções C e D são proposta do agente. A versão anterior:
 > `git show 0fb95c716:docs/plano/FILA-ORDEM.md`.
-> **Revista em 23/12/2026** contra a `main` `ee19942d8`: saiu o que já foi mergeado e entraram as ondas da seção E
+> **Revista em 23/12/2026** contra a `main` `81933a727`: saiu o que já foi mergeado e entraram as ondas da seção E
 > ([[D-2026-12-22-LIDER-DE-MERCADO]]). A ordem dos passos B1 a B4 não mudou. No mesmo dia, a seção E recebeu o segundo
 > questionário e a busca de defeitos em produto e vendas que o dono pediu.
 > Mudança de estado de nó é feita no frontmatter (`plano-vault.mjs fold`). Este arquivo só responde **o que vem primeiro**.
@@ -23,7 +23,7 @@
 | # | Item | Prazo | O que falta |
 |---|---|---|---|
 | A2 | [[D7]] — PNCT | 31/12/2026 | Corrigir até o prazo, com o contador |
-| A4 | [[RETENCOES-FONTE]] — a CSRF muda | **01/01/2027** | Item 26 e PR-4; ver B2 |
+| A4 | [[RETENCOES-FONTE]] — a CSRF muda | **01/01/2027** | Itens 25 e 30 (item 26 na `main`, #1837); ver B2 |
 | A5 | [[PES-4]] — licença-paternidade nova | 01/01/2027 | Dias por vigência e cadastro em `main` (#1669, #1677). Falta o cálculo, que espera o motor (B1 item 2) e o `executa` |
 | A6 | [[PAIS-NA-BORDA]] F1 (só a B4b) | 15/01/2027 | Um PR; tem `executa` |
 | A7 | [[H2]] → [[M2]] | antes do 1º cliente | Sign-off de browser e 1º deploy. Destrava [[OBS]], [[GOV-AUDITORIA-LACUNAS]], [[GOV-CONTADOR]], [[PACOTE-VALIDADE]] e a prova real do [[F5]] |
@@ -45,7 +45,7 @@ Em recortes, um por vez. Conflitos medidos em 23/12 contra a `main` `ee19942d8`;
 |---|---|---|---|---|
 | 1 | [[PAIS-NA-BORDA]] F3 | **feito**: #1619, #1624, #1631, #1635 | — | — |
 | 2 | [[PES-4]] — motor da folha (F2 PR-4) e a ponte; destrava o `FE-INCR-DP` e o cálculo da paternidade. O F2 PR-3 já está na main (#1798) | `integration/dp-f2-motor` (95 arquivos, 4 commits; um deles é o PR-3 já na main) | 11 arquivos | tem; depois vêm o F2 PR-5 e PR-6 |
-| 3 | [[X10a]] — NFC-e de balcão, PR-A. O servidor da emissão própria tem `executa` da Fase 1 (só SEFAZ simulada) desde 23/12: #1803 na main, PR-0 no #1830 | `integration/nfce-balcao` (28 arquivos) | 11 arquivos | tem, só o PR-A (citado no #1467) |
+| 3 | [[X10a]] — NFC-e de balcão, PR-A. O servidor da emissão própria tem `executa` da Fase 1 (só SEFAZ simulada) desde 23/12: #1803 na main; PR-0 na main (#1830); PR-A da emissão própria no #1838, aberto | `integration/nfce-balcao` (28 arquivos) | 11 arquivos | tem, só o PR-A (citado no #1467) |
 
 Sem posição decidida pelo dono:
 - [[HARNESS]]: em recortes direto na `main` desde 16/12; Fase D itens 1 a 6 (#1796) e item 9 (#1814) já na `main`; faltam a E-3 essencial, as peças restantes e o K3.
@@ -56,14 +56,14 @@ Sem posição decidida pelo dono:
 | # | Nó | Próximo passo | `executa` |
 |---|---|---|---|
 | 1 | [[ESCALA-BASE]] | PR-4 fatias B, C e D (a A entrou no #1610) e refazer o PR-5 | tem |
-| 2 | [[RETENCOES-FONTE]] | Item 26 (retenção na baixa pela conciliação), em andamento; depois os itens 25 e 30. PR-4 na `main` em parte: #1781 (itens 28, 29 e 32), #1795 (item 31) e #1817 | tem |
+| 2 | [[RETENCOES-FONTE]] | Item 26 na `main` (#1837). Faltam os itens 25 e 30, que esperam o endereço do tomador na NFS-e com ISS retido (F-DFE-14, sem `executa`) e respostas do dono. PR-4 na `main` em parte: #1781 (itens 28, 29 e 32), #1795 (item 31) e #1817 | tem |
 
 ### B3. Começar o que já foi autorizado
 
 | # | Nó | Próximo passo | `executa` |
 |---|---|---|---|
 | 1 | [[NFSE-PAULISTANA]] | PR-M (modo manual), que não depende de nada; PR-3 e PR-4 esperam o assinador local, estacionado | tem |
-| 2 | [[CICLO-FISCAL]] | PR-0 na `main` (#1807); PR-1a no #1826 | tem |
+| 2 | [[CICLO-FISCAL]] | PR-0 na `main` (#1807); PR-1a na `main` (#1826) | tem |
 
 ### B4. Telas planejadas em 15/12
 
@@ -85,13 +85,13 @@ Correm em paralelo, dentro do limite de PRs abertos.
 | [[USUARIOS-DO-TENANT]] | UT-2 (#1800, #1809), UT-3.1 (#1806) e permissões da NFC-e (#1811) na `main`; próximo UT-3.2, depois UT-4 e UT-5 | tem |
 | [[EFICIENCIA-FISCAL]] | Resto do PR-1b e PR-2 a PR-4 do montador único | tem |
 | [[MODULE-BOUNDARIES]] | PR-4 (#1786) na `main`; próximo PR-5 | tem |
-| [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez. TM PR-4 (#1820) e TM PR-7 estão na `main`; próximo RAG-PR-C → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
+| [[TEAMMATES]] e [[RAG-DOCUMENTOS]] | Uma fila só, um PR por vez. TM PR-4 (#1820) e TM PR-7 estão na `main`; RAG-PR-C em andamento → RAG-PR-D → TM PR-5 → TM PR-6 → TM PR-9 → TM PR-8 → TM PR-10 | tem |
 | [[GOV-FILA-DOCS]] | F4 e o resto da F3 | regras ratificadas |
-| [[CENTAVOS-EXATOS]] | `executa` dado em 23/12. PR-5 com a trava de ESLint pronto em `dev/centavos-exatos-pr5`, espera vaga; antes do go-live | tem |
+| [[CENTAVOS-EXATOS]] | `executa` dado em 23/12. PR-5 com a trava de ESLint na `main` (#1833); antes do go-live | tem |
 | [[FIX-AUTH-CONTA]] | Item #19 (cookie `httpOnly`): PR-1 (#1776) e PR-2 (#1787) na `main`; PR-3 no #1825 | tem |
-| [[FIX-TESTES]] | Lotes 6 e 7 do item 5 prontos em `dev/mensagens-id-lotes-6-7`, espera vaga | tem |
+| [[FIX-TESTES]] | Lotes 6 e 7 do item 5 na `main` (#1834) | tem |
 | [[W3]] | `executa` dado em 23/12; servidor pronto em `dev/w3-confirmacao-servidor` | tem |
-| `BE-INCR-DP-CONVENCAO` | `executa` dado em 23/12; F-CCT-1 a 7 decididos ([[D-2026-12-19-DP-CONVENCAO]]); PR-1 espera a vez da migração | tem |
+| `BE-INCR-DP-CONVENCAO` | `executa` dado em 23/12; F-CCT-1 a 7 decididos ([[D-2026-12-19-DP-CONVENCAO]]); DP-CONVENCAO PR-1 na `main` (#1839); PR-2 espera o motor da folha (B1 item 2) e o executa | tem |
 
 A TM PR-8 e a TM PR-10 esperam o fechamento da LGPD (termos dos provedores e região do servidor). A produção dos dois nós
 espera o [[M2]].
