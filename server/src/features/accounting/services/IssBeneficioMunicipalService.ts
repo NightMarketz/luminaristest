@@ -6,6 +6,7 @@ import type { IIssBeneficioMunicipalRepository, IssBeneficioMunicipalData } from
 import type { AuditService } from './AuditService';
 import type { IssBeneficioMunicipalInput, IssBeneficioTipo } from '../dtos/IssBeneficioMunicipalDto';
 import { sobrepoe, type BeneficioCadastrado } from '../models/issBeneficio';
+import { dataBr, describeServicos } from '../models/rotulosMensagem';
 
 export const ISS_BENEFICIO_CRIADO = 'iss_beneficio_municipal.created';
 export const ISS_BENEFICIO_ATUALIZADO = 'iss_beneficio_municipal.updated';
@@ -92,7 +93,7 @@ export class IssBeneficioMunicipalService {
     const conflito = (await this.repo.listByScope(scope, tx)).find((r) => r.id !== ignorar && sobrepoe(toBeneficio(r), data));
     if (conflito) {
       throw new ConflictError(
-        `Já existe benefício do Município ${data.codMun} com vigência e serviços em comum ('${conflito.id}', desde ${conflito.vigenteDesde}): encerre a vigência dele antes.`,
+        `Já existe benefício do Município ${data.codMun} com vigência e serviços em comum (${describeServicos(toBeneficio(conflito).cTribNacPrefixos)}, desde ${dataBr(conflito.vigenteDesde)}): encerre a vigência dele antes.`,
       );
     }
   }

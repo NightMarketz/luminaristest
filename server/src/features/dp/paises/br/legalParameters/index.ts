@@ -13,6 +13,7 @@ import { DpCategoriaEncargoJson, FOLHA_REGRA_CHAVES_INT, FOLHA_REGRA_CHAVES_TEXT
  */
 const BR = { domain: 'dp', country: 'br' } as const;
 
+const UF = /^(A[CLMP]|BA|CE|DF|ES|GO|M[AGST]|P[ABEIR]|R[JNORS]|S[CEP]|TO)$/;
 const texto = z.string().trim().min(1);
 /** DP-F0-F1 item 23 — Tabela 01: `evento` pela REGRA_COMPATIB_CATEG_EVENTO do leiaute (S-2200 = emprego; S-2300 = TSVE). */
 export const EsocialCategoriaJson = z.object({ grupo: texto, descricao: texto, evento: z.enum(['S-2200', 'S-2300']).nullable() }).strict();
@@ -103,5 +104,14 @@ export const DP_BR_LEGAL_PARAMETER_FORMATS: readonly LegalParameterFormatRegistr
     check: (l) =>
       so(/^\d{3}$/.test(l.chave) && semDisc(l), 'chave = categoria de 3 dígitos, sem discriminador') ??
       jsonOk(DpCategoriaEncargoJson, l.valorJson, "valorJson = { inss: EMPREGADO|CONTRIBUINTE_INDIVIDUAL|NENHUM, fgtsChave: FGTS_BP|FGTS_APRENDIZ_BP|null, irrf: boolean }"),
+  },
+  // DP-CONVENCAO PR-1 (§2.1 item 8): chave = UF, centavos por mês. Mais de um piso por UF pede decisão e formato novo.
+  {
+    table: 'PISO_ESTADUAL',
+    ...BR,
+    value: 'int',
+    check: (l) =>
+      so(UF.test(l.chave) && semDisc(l), 'chave = UF, sem discriminador') ??
+      so(Number.isInteger(l.valorInt) && Number(l.valorInt) > 0, 'valorInt = centavos por mês, inteiro > 0'),
   },
 ];

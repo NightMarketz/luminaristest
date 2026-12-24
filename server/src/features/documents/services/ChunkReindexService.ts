@@ -8,9 +8,14 @@
  */
 import type { IChunkRepository } from '../repositories/IChunkRepository';
 import type { IChunkVectorRepository } from '../repositories/IChunkVectorRepository';
+import type { IDocumentRepository } from '../repositories/IDocumentRepository';
 import type { IUserEmbedder } from '@/lib/embedding/UserEmbedder';
+import { RagOrcamentoEsgotadoError } from '@/lib/embedding/EmbeddingProvider';
+import { AppError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 
-export type ReindexSummary = { users: number; reindexed: number };
+/** `awaitingBudget` e `failed`: usuários que ficaram para trás (sem orçamento; outra falha). */
+export type ReindexSummary = { users: number; reindexed: number; awaitingBudget: number; failed: number };
 
 export class ChunkReindexService {
   constructor(
@@ -18,39 +23,75 @@ export class ChunkReindexService {
     private readonly vectors: Pick<IChunkVectorRepository, 'upsert' | 'findPresentChunkIds'>,
     private readonly embedder: IUserEmbedder,
     private readonly pageSize = 100,
+    private readonly documents?: Pick<IDocumentRepository, 'markAwaitingBudget' | 'completeReindexed'>,
   ) {}
 
   async reindex(opts: { userId?: string } = {}): Promise<ReindexSummary> {
     const userIds = opts.userId ? [opts.userId] : await this.chunks.findOwnerIdsWithChunks();
-    let reindexed = 0;
+    const summary: ReindexSummary = { users: userIds.length, reindexed: 0, awaitingBudget: 0, failed: 0 };
     for (const userId of userIds) {
-      const stamp = await this.embedder.currentStamp(userId);
+      // A falha de um usuário (chave recusada, sem orçamento) não para os outros.
+      try {
+        await this.reindexUser(userId, summary);
+      } catch (error) {
+        if (error instanceof RagOrcamentoEsgotadoError) {
+          summary.awaitingBudget += 1;
+          continue;
+        }
+        summary.failed += 1;
+        logger.warn('Chunk reindex failed for user', { userId, code: error instanceof AppError ? error.errorCode : 'UNKNOWN' });
+      }
+    }
+    return summary;
+  }
+
+  /** Um documento só (job da fila, RAG-PR-D item 28). Lança: o job decide se repete. */
+  async reindexDocument(userId: string, documentId: string): Promise<void> {
+    await this.reindexUser(userId, { users: 1, reindexed: 0, awaitingBudget: 0, failed: 0 }, documentId);
+  }
+
+  private async reindexUser(userId: string, summary: ReindexSummary, documentId?: string): Promise<void> {
+    const stamp = await this.embedder.currentStamp(userId);
+    let pageDocumentIds: string[] = [];
+    try {
       let afterId: string | undefined;
       for (;;) {
-        const page = await this.chunks.findStale({ stamp, userId, afterId, limit: this.pageSize });
+        const page = await this.chunks.findStale({ stamp, userId, documentId, afterId, limit: this.pageSize });
         if (page.length === 0) break;
-        reindexed += await this.embedAndStore(userId, page);
+        pageDocumentIds = page.map((c) => c.documentId);
+        summary.reindexed += await this.embedAndStore(userId, page);
         afterId = page[page.length - 1].id;
       }
       // 2ª passada: carimbo atual na Chunk, vetor ausente na vec0 — ou presente com outro carimbo (vec0 restaurada de
       // antes de uma troca de modelo), que a busca filtra por `embedding_model` e não enxerga.
       afterId = undefined;
       for (;;) {
-        const page = await this.chunks.findStamped({ stamp, userId, afterId, limit: this.pageSize });
+        const page = await this.chunks.findStamped({ stamp, userId, documentId, afterId, limit: this.pageSize });
         if (page.length === 0) break;
         const present = await this.vectors.findPresentChunkIds(page.map((c) => c.id), stamp);
-        reindexed += await this.embedAndStore(userId, page.filter((c) => !present.has(c.id)));
+        const missing = page.filter((c) => !present.has(c.id));
+        pageDocumentIds = missing.map((c) => c.documentId);
+        summary.reindexed += await this.embedAndStore(userId, missing);
         afterId = page[page.length - 1].id;
       }
+    } catch (error) {
+      if (error instanceof RagOrcamentoEsgotadoError) {
+        await this.documents?.markAwaitingBudget(userId, stamp, [...new Set(pageDocumentIds)], error.message);
+      }
+      throw error;
     }
-    return { users: userIds.length, reindexed };
+    await this.documents?.completeReindexed(userId, stamp, documentId);
   }
 
-  private async embedAndStore(userId: string, page: { id: string; text: string }[]): Promise<number> {
-    if (page.length === 0) return 0;
-    const embedded = await this.embedder.embed(userId, page.map((c) => c.text));
-    await this.vectors.upsert(page.map((c, i) => ({ chunkId: c.id, userId, stamp: embedded.stamp, vector: embedded.vectors[i] })));
-    await this.chunks.setEmbeddingStamp(page.map((c) => c.id), embedded.stamp, embedded.dims);
+  /** Uma chamada ao provedor por documento, para a linha de uso levar o `documentId`. */
+  private async embedAndStore(userId: string, page: { id: string; text: string; documentId: string }[]): Promise<number> {
+    const byDocument = new Map<string, { id: string; text: string }[]>();
+    for (const c of page) byDocument.set(c.documentId, [...(byDocument.get(c.documentId) ?? []), c]);
+    for (const [documentId, chunks] of byDocument) {
+      const embedded = await this.embedder.embed(userId, chunks.map((c) => c.text), { kind: 'EMBED_INDEX', documentId });
+      await this.vectors.upsert(chunks.map((c, i) => ({ chunkId: c.id, userId, stamp: embedded.stamp, vector: embedded.vectors[i] })));
+      await this.chunks.setEmbeddingStamp(chunks.map((c) => c.id), embedded.stamp, embedded.dims);
+    }
     return page.length;
   }
 }

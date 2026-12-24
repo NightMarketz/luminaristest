@@ -75,6 +75,9 @@ export const ALERT_SOURCES = [
   // BE-INCR-TEAMMATES PR-7 item 33: a passada que marca as propostas vencidas.
   'proposal_expiry',
   'teammate_turns',
+  // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
+  'document_processing',
+  'document_maintenance',
 ] as const;
 
 export const ALERT_EVENTS = [

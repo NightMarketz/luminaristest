@@ -88,6 +88,7 @@ import {
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../models/dates';
+import { daApuracaoComLancamento, describeApuracoes, supersedesNaoCasa } from '../models/rotulosMensagem';
 import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
@@ -258,6 +259,8 @@ export interface RecalculoView {
   parametros: ParametrosUsados;
 }
 
+/** CICLO-FISCAL PR-1 — o que a rotina do calendário guarda além da prévia da tela. */
+export type PreviaDoSistemaX7 = TaxAssessmentPreviewView & { parametrosSha256: string; tetoExcedido: boolean };
 
 /**
  * BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7; BRIEF itens 12–14, 17, 19) — prévia, confirmação (commit 1) e leitura
@@ -328,7 +331,16 @@ export class TaxAssessmentService {
   /** Item 13 — calcula IRPJ e CSLL juntos (BRIEF item 13, art. 31 § 7º) e não persiste. */
   async preview(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<TaxAssessmentPreviewView> {
     this.assertRead(scope);
+    return this.montarPrevia(scope, input, await this.calcular(scope, input));
+  }
+
+  /** CICLO-FISCAL PR-1 (item 8) — a mesma prévia, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async previewPeloSistema(scope: AccountingScope, input: TaxAssessmentPreviewInput): Promise<PreviaDoSistemaX7> {
     const c = await this.calcular(scope, input);
+    return { ...(await this.montarPrevia(scope, input, c)), parametrosSha256: c.parametros.sha256, tetoExcedido: c.tetoExcedido !== null };
+  }
+
+  private async montarPrevia(scope: AccountingScope, input: TaxAssessmentPreviewInput, c: Calculo): Promise<TaxAssessmentPreviewView> {
     const retencoes = await this.compararSofridas(scope, input, c);
     return {
       irpj: toPreviewLinha(c.irpj, input.periodo),
@@ -451,14 +463,13 @@ export class TaxAssessmentService {
       // Um só CONFIRMED por (PJ, ano, tributo, período) (item 14).
       const vivos = confirmados.filter((r) => r.periodo === periodo);
       const supersedes = input.supersedesIds ?? [];
-      const estranhos = supersedes.filter((id) => !vivos.some((r) => r.id === id));
-      if (estranhos.length > 0) {
-        throw new ConflictError(`supersedesIds [${estranhos.join(', ')}] não é a apuração CONFIRMED viva de ${periodo}/${ano}.`, 'TAX_ASSESSMENT_SUPERSEDES');
+      if (supersedes.some((id) => !vivos.some((r) => r.id === id))) {
+        throw new ConflictError(supersedesNaoCasa(scope, `${periodo}/${ano}`, vivos), 'TAX_ASSESSMENT_SUPERSEDES');
       }
       const naoNomeados = vivos.filter((r) => !supersedes.includes(r.id));
       if (naoNomeados.length > 0) {
         throw new ConflictError(
-          `${periodo}/${ano} já tem apuração confirmada (${naoNomeados.map((r) => `${r.tributo} ${r.id}`).join(', ')}) — para substituir, informe supersedesIds.`,
+          `${periodo}/${ano} já tem apuração confirmada (${describeApuracoes(scope, naoNomeados)}) — para substituir, informe supersedesIds.`,
           'TAX_ASSESSMENT_ALREADY_CONFIRMED',
         );
       }
@@ -657,7 +668,7 @@ export class TaxAssessmentService {
     if (entry && (entry.reversedById || entry.status !== 'Posted')) {
       // A fonte é a chave de idempotência do `postEntry`: um lançamento estornado fora do fluxo não pode ser re-postado
       // nem vinculado (re-verificação do review do PR-3, ADV5). Corrigir = substituir a apuração.
-      throw new ValidationError(`A provisão da apuração '${row.id}' (${entry.id}) foi estornada fora do fluxo — substitua a apuração para provisionar de novo.`);
+      throw new ValidationError(`A provisão ${daApuracaoComLancamento(scope, row, entry)} foi estornada fora do fluxo — substitua a apuração para provisionar de novo.`);
     }
     if (!entry) {
       const fp = await this.fiscalProfileRepo.findByScope(s);
@@ -774,7 +785,7 @@ export class TaxAssessmentService {
   private async contaDaProvisao(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
     if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade (F-TA-7).`);
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada na unidade da apuração.`);
     return account.code;
   }
 

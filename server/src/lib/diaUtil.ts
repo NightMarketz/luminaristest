@@ -21,3 +21,14 @@ export function diaUtilEmOuDepois(data: string, feriados: Feriados, codMun: stri
 export function diaUtilEmOuAntes(data: string, feriados: Feriados, codMun: string | null): string {
   return andar(data, -1, feriados, codMun);
 }
+
+/** Conta os dias úteis depois de `hoje` até uma data, inclusive; 0 se ela é hoje ou já passou. Serve a uma lista inteira. */
+export function contadorDeDiasUteis(hoje: string, feriados: Feriados, codMun: string | null): (data: string) => number {
+  const inicio = dayNumberFromDateOnly(hoje);
+  const uteisAte = [0]; // uteisAte[n] = dias úteis nos n dias depois de hoje
+  return (data) => {
+    const dias = Math.max(dayNumberFromDateOnly(data) - inicio, 0);
+    for (let n = uteisAte.length; n <= dias; n += 1) uteisAte.push(uteisAte[n - 1] + (naoEhDiaUtilFederal(inicio + n, feriados, codMun) ? 0 : 1));
+    return uteisAte[dias];
+  };
+}

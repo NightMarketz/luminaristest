@@ -176,11 +176,12 @@ describe('retornoManual — item 11', () => {
   it('identidade (ii) DENTRO da tx: pré-checagem vê vazio, outro documento grava a chave antes da escrita → 422 pela re-checagem, status não escrito (GAP-MAP #405 insideTx)', async () => {
     const s = makeService(manualDoc());
     // sem tx = pré-checagem (ainda não há outro); com tx = re-checagem autoritativa (o concorrente já gravou)
-    s.repo.findByChaveOuCodigo.mockImplementation(async (...args: unknown[]) => (args[2] ? { id: 'doc-concorrente' } : null) as never);
+    const concorrente = { id: 'doc-concorrente', unitId: SCOPE.unitId, kind: 'NFSE', nNFSe: '42', serie: 3, dCompet: '2026-09-14' };
+    s.repo.findByChaveOuCodigo.mockImplementation(async (...args: unknown[]) => (args[2] ? concorrente : null) as never);
     await expect(s.service.retornoManual(SCOPE, 'doc-m', XML_OK)).rejects.toMatchObject({
       statusCode: 422,
       errorCode: 'DFE_IDENTIDADE_DIVERGENTE',
-      message: expect.stringMatching(/doc-concorrente/),
+      message: 'dfe_identidade_divergente: chave já registrada em NFS-e nº 42, série 3',
     });
     expect(s.repo.transition).not.toHaveBeenCalled();
   });

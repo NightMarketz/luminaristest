@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { activateDpModule, endDpModuleActivation, listDpModuleActivations, listDpModules } from '../controllers/dpModuleController';
 import { dpCargos, dpConvencaoParametros, dpConvencoes, dpJornadas, dpLotacoes, dpSindicatos } from '../controllers/dpCadastrosController';
+import { desenquadrarRepisCertificado, dpEstabelecimentoConvencoes, dpRepisCertificados } from '../controllers/dpConvencaoEstabelecimentoController';
 import { dpTrabalhadores, dpVinculos } from '../controllers/dpVinculoController';
 import { listDpRubricas } from '../controllers/dpRubricaController';
 import { dpAfastamentos, dpFerias } from '../controllers/dpAfastamentoFeriasController';
@@ -20,7 +21,16 @@ router.post('/modules/activations', activateDpModule);
 router.post('/modules/activations/:id/end', endDpModuleActivation);
 
 // PR-3 (item 35) — cadastros de estrutura: CRUD de lotação, cargo, jornada, sindicato e convenção (+ parâmetros).
-const cadastros = { lotacoes: dpLotacoes, cargos: dpCargos, jornadas: dpJornadas, sindicatos: dpSindicatos, convencoes: dpConvencoes };
+// BE-INCR-DP-CONVENCAO PR-1 — convenção do estabelecimento e certificado REPIS, no mesmo molde.
+const cadastros = {
+  lotacoes: dpLotacoes,
+  cargos: dpCargos,
+  jornadas: dpJornadas,
+  sindicatos: dpSindicatos,
+  convencoes: dpConvencoes,
+  'estabelecimento-convencoes': dpEstabelecimentoConvencoes,
+  'repis-certificados': dpRepisCertificados,
+};
 for (const [path, c] of Object.entries(cadastros)) {
   router.get(`/${path}`, c.list);
   router.post(`/${path}`, c.create);
@@ -28,6 +38,7 @@ for (const [path, c] of Object.entries(cadastros)) {
   router.patch(`/${path}/:id`, c.update);
   router.delete(`/${path}/:id`, c.remove);
 }
+router.post('/repis-certificados/:id/desenquadramento', desenquadrarRepisCertificado);
 router.get('/convencoes/:id/parametros', dpConvencaoParametros.list);
 router.post('/convencoes/:id/parametros', dpConvencaoParametros.create);
 router.patch('/convencoes/:id/parametros/:parametroId', dpConvencaoParametros.update);

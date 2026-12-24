@@ -69,6 +69,9 @@ export const SearchDocumentsSchema = z.object({
 }).strict();
 export type SearchDocumentsDto = z.infer<typeof SearchDocumentsSchema>;
 
+/** RAG-PR-C item 20: provedor de embedding escolhido pelo usuário; `null` = automático. */
+export const EmbeddingProviderChoiceSchema = z.object({ provider: z.enum(['openai', 'gemini']).nullable() }).strict();
+
 /**
  * Args da ferramenta `search_documents` do agente (RAG-PR-B item 16, BRIEF §2.4). Sem `documentIds`: a busca com
  * seleção é o modo RAG do chat (F-RAG-3 a).

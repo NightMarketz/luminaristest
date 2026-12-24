@@ -3,11 +3,12 @@
 > **Sessão:** planejamento, 19/12/2026. Produz decisão, não código.
 > **Autorização (dono, chat, 2026-12-19, relatada pelo Maestro):** *"2. Sim"*, à pergunta se a convenção da clínica de
 > estética entrava no plano, com o cadastro guardando qual convenção vale e se há REPIS. Cobre **só o plano**.
-> **Sem `executa`:** a pausa segue. Nada de schema, migração, serviço ou tela.
+> **`executa` só do PR-1:** dono, 23/12/2026, relatado pelo Maestro: *"Manda resolver por mim"* (nota
+> [[D-2026-12-19-DP-CONVENCAO]]). PR-2 a PR-5 e deploy seguem sem `executa`.
 > **Base lida:** `origin/main` `015096b08`; `origin/integration/dp-f2-motor` `14adb6296` (motor, fora da `main`).
 > **Forks:** F-CCT-1 a F-CCT-7 **decididos** pelo dono em 19/12/2026 (chat, relatado pelo Maestro): *"1. aceito todas"*, na
-> opção recomendada de cada um (§4; nota [[D-2026-12-19-DP-CONVENCAO]]). **O aceite não é `executa`:** nenhum código está
-> liberado. As perguntas Q1 a Q14 (§5) seguem abertas com o contador.
+> opção recomendada de cada um (§4; nota [[D-2026-12-19-DP-CONVENCAO]]). O aceite de 19/12
+> não era `executa`. As perguntas Q1 a Q14 (§5) seguem abertas com o contador.
 > **Emenda de 19/12/2026:** lido o aditivo do salão (SP009373/2026). Mudou §1.2, §2, critérios 12 a 15, §5 e §6.
 > **Correção de 19/12/2026 (revisão, rodada 1):** certificado só de piso na clínica, hora extra no PR-2, mudança no meio do
 > mês (F-CCT-7), folha desatualizada, piso estadual e outros casos de pagamento errado sem aviso (§2.4).

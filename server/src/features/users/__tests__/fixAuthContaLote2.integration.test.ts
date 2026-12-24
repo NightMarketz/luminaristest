@@ -61,6 +61,47 @@ describe('§3.4 #12 — exclusão de usuário não limpa anexos em disco', () =>
   });
 });
 
+describe('L-20261223-175218-f4c2 — exclusão de usuário apaga os trabalhos de importação e exportação', () => {
+  it('a linha, as linhas de dados, a entrega ao contador e os arquivos saem com o usuário; os de outro usuário ficam', async () => {
+    await seedUser({ username: 'root', role: Role.ADMIN });
+    const [victim, other] = [await seedUser({ username: 'victim' }), await seedUser({ username: 'other' })];
+    const job = async (userId: string, kind: string) => {
+      const [file, term] = [await storage.saveFile(userId, 'sped', kind, 'escrituracao.txt', PDF), await storage.saveFile(userId, 'sped', kind, 'termo.rtf', PDF)];
+      return prisma.accountingDataExchangeJob.create({
+        data: {
+          userId, unitId: 'u1', direction: 'EXPORT', kind, status: 'EXPORTED', requestedById: userId,
+          storageKey: file.storageKey, verificationTermStorageKey: term.storageKey,
+          rows: { create: { userId, unitId: 'u1', rowNumber: 1, rawJson: '{}', status: 'VALID' } },
+        },
+      });
+    };
+    const [ecd, ecf, kept] = [await job(victim.id, 'EXPORT_SPED_ECD'), await job(victim.id, 'EXPORT_SPED_ECF'), await job(other.id, 'EXPORT_SPED_ECD')];
+    const contact = await prisma.accountingContact.create({ data: { userId: victim.id, unitId: 'u1', name: 'Contador', email: 'contador@example.com', cpf: '52998224725', crcNumber: 'SP-123456/O-0', crcUf: 'SP' } });
+    const period = { periodStart: new Date('2025-01-01'), periodEnd: new Date('2025-12-31') };
+    await prisma.accountingDeliveryLog.create({
+      data: {
+        userId: victim.id, unitId: 'u1', contactId: contact.id, ecdJobId: ecd.id, ecfJobId: ecf.id, ...period,
+        manifestSha256Ecd: 'a', manifestSha256Ecf: 'b', status: 'SENT', requestedById: victim.id,
+        items: { create: { jobId: ecd.id, kind: 'EXPORT_SPED_ECD', sha256: 'a', position: 0 } },
+      },
+    });
+    const onDisk = (j: typeof ecd) => [j.storageKey!, j.verificationTermStorageKey!].map((key) => existsSync(storage.resolveReadPath(key)));
+    const vectors = { deleteByUser: jest.fn().mockResolvedValue(undefined) } as unknown as IChunkVectorRepository;
+
+    try {
+      await new UserService(new UserRepository(), new UserPolicy(), vectors).deleteUser(victim.id, ctxFor({ id: 'admin-x', username: 'root2', role: Role.ADMIN }));
+
+      expect(await prisma.user.findUnique({ where: { id: victim.id } })).toBeNull();
+      expect((await prisma.accountingDataExchangeJob.findMany()).map((j) => j.id)).toEqual([kept.id]);
+      expect(await prisma.accountingDataExchangeRow.count()).toBe(1);
+      expect(await prisma.accountingDeliveryLog.count()).toBe(0);
+      expect([ecd, ecf, kept].flatMap(onDisk)).toEqual([false, false, false, false, true, true]);
+    } finally {
+      for (const j of [ecd, ecf, kept]) for (const key of [j.storageKey!, j.verificationTermStorageKey!]) await storage.deleteFile(key);
+    }
+  });
+});
+
 describe('§3.4 #22 — upload de anexo não valida posse do entityId', () => {
   it('anexar a um entityId que não é registro do usuário é recusado com 404 e nada é gravado', async () => {
     const owner = await seedUser({ username: 'owner' });

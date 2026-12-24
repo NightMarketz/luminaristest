@@ -76,7 +76,8 @@ export interface DocumentContextUpdateInput {
 
 export interface DocumentUpdateInput {
   status: DocumentStatus;
-  summary: string | null;
+  /** Omitido = não mexe (o resumo pode ter sido corrigido pelo usuário). */
+  summary?: string | null;
   contextJson?: DocumentContext | Record<string, unknown> | null;
   processingDate: Date | null;
   processingError: string | null;
@@ -92,4 +93,6 @@ export enum DocumentStatus {
   COMPLETED = 'COMPLETED',
   ERROR = 'ERROR',
   FAILED = 'FAILED',
+  /** RAG-PR-C item 22: esperando orçamento da chave do usuário; volta a indexar pela reindexação. */
+  AWAITING_BUDGET = 'AWAITING_BUDGET',
 } 

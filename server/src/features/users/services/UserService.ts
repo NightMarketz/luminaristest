@@ -10,6 +10,7 @@ import { Prisma } from 'generated/prisma';
 import { AppError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError, ConflictError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import * as storage from '../../../lib/attachmentStorage';
+import { DocumentFileStore } from '../../../lib/documentFileStore';
 
 /**
  * Public user profile type - minimal user information for public viewing
@@ -29,7 +30,8 @@ export class UserService {
   constructor(
     private userRepository: IUserRepository,
     private userPolicy: IUserPolicy,
-    private vectorRepository: IChunkVectorRepository
+    private vectorRepository: IChunkVectorRepository,
+    private documentFiles: Pick<DocumentFileStore, 'delete'> = new DocumentFileStore()
   ) { }
 
   /**
@@ -373,9 +375,14 @@ export class UserService {
     logger.info('Deleting vectors before user deletion (LGPD art.18 VI)', { userId: id });
     await this.vectorRepository.deleteByUser(id);
 
-    const storageKeys = await this.userRepository.getAttachmentStorageKeys(id);
+    const storageKeys = await this.userRepository.getStorageKeys(id);
+    const documentIds = await this.userRepository.getDocumentIds(id);
     await this.userRepository.deleteUser(id);
-    // §3.4 #12 — the CrmAttachment rows went by Cascade; remove their binaries (best-effort).
+    // Upload ainda na fila: o arquivo em DOCUMENTS_DIR não espera o job nem a varredura (best-effort; ela cobre a falha).
+    for (const documentId of documentIds) {
+      await this.documentFiles.delete(documentId).catch((err) => logger.warn('Uploaded document file left on disk', { userId: id, documentId, err }));
+    }
+    // §3.4 #12 — the rows are gone; remove their binaries (best-effort).
     for (const key of storageKeys) {
       await storage.deleteFile(key).catch((err) => logger.warn('Orphan attachment binary left on disk', { userId: id, err }));
     }

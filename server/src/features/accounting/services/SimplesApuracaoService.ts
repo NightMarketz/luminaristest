@@ -22,7 +22,7 @@ import type { Prisma, ReceitaFiscalLinha, SalaoParceriaContrato, SimplesApuracao
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { dataDoMarco, inicioLc214Competencia, rotuloDoMarco, vesperaDoMarco } from '../models/marcoLegal';
-import { ParametroLegalAusenteError, linhaLegalVigente, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { ParametroLegalAusenteError, linhaLegalVigente, parametrosUsados, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { AccountingLegalTable } from '../models/legalTables';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { apurar, apurarSimei, janelaRbt12, type ApuracaoInput, type ApuracaoSimei, type ApuracaoCalculada, type AtividadeInput, type MesReceita, type NaturezaSimples, type TributoSimples } from '../models/simplesCalc';
@@ -75,7 +75,7 @@ const TABELAS: readonly AccountingLegalTable[] = ['SIMPLES_ANEXO_FAIXA', 'SIMPLE
 
 export type { AlertaSimples, CodigoAlertaSimples } from '../dtos/SimplesDto';
 /** Item 20: alertas que impedem o registro do DAS. */
-const BLOQUEANTES: readonly CodigoAlertaSimples[] = ['TIEOUT_DIVERGENTE', 'RBT12_INCOMPLETO', 'ATIVIDADE_SEM_ANEXO'];
+export const BLOQUEANTES: readonly CodigoAlertaSimples[] = ['TIEOUT_DIVERGENTE', 'RBT12_INCOMPLETO', 'ATIVIDADE_SEM_ANEXO'];
 
 /** BRIEF §3 `ApuracaoSimples` — ME/EPP (o MEI é `ApuracaoMei`, PR-4). */
 export interface ApuracaoSimples extends Omit<ApuracaoCalculada, 'mesesFaltantes'> {
@@ -91,6 +91,14 @@ export interface ApuracaoSimples extends Omit<ApuracaoCalculada, 'mesesFaltantes
   divergenciaCents: number | null;
   tieOut: { subrazaoCents: number; razaoCents: number; ok: boolean };
   alertas: AlertaSimples[];
+}
+
+/** CICLO-FISCAL PR-1 — o DAS calculado que a rotina do calendário guarda na ocorrência. */
+export interface DasDoSistema {
+  receitaCents: string;
+  totalCents: string;
+  alertas: AlertaSimples[];
+  parametrosSha256: string;
 }
 
 /** X14 PR-4 (itens 25, 26, 31) — a apuração do SIMEI: valor fixo, receita do ano para o limite e a conferência NFS-e. */
@@ -368,6 +376,20 @@ export class SimplesApuracaoService {
     this.assertRead(scope);
     if (await this.ehMei(scope, competencia)) return this.visaoMei(scope, competencia, await this.montarMei(scope, competencia));
     return this.visao(scope, competencia, await this.montar(scope, competencia));
+  }
+
+  /**
+   * CICLO-FISCAL PR-1 (item 8) — o DAS do PA, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. O MEI
+   * é recusado pela montagem: o calendário não espera o DAS dele (L-20261223-124526-7a1b).
+   */
+  async calcularPeloSistema(scope: AccountingScope, competencia: string): Promise<DasDoSistema> {
+    const m = await this.montar(scope, competencia);
+    return {
+      receitaCents: m.receitaPaCents.toString(),
+      totalCents: m.calculada.totalCalculadoCents.toString(),
+      alertas: m.alertas,
+      parametrosSha256: parametrosUsados(m.linhasLegais, `${competencia}-01`, fimDoMes(competencia)).sha256,
+    };
   }
 
   /**
@@ -1306,7 +1328,7 @@ export class SimplesApuracaoService {
   private async conta(scope: AccountingScope, id: string | null | undefined, rotulo: string): Promise<string> {
     if (!id) throw new ValidationError(`Conta de ${rotulo} não configurada no perfil fiscal da unidade.`);
     const account = await this.accountRepo.findById(scope, id);
-    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} '${id}' não existe neste escopo.`);
+    if (!account || account.deletedAt) throw new ValidationError(`Conta de ${rotulo} não encontrada nesta unidade.`);
     return account.code;
   }
 

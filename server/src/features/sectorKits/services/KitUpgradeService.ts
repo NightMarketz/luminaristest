@@ -136,7 +136,8 @@ export class KitUpgradeService {
     const input = UpgradeUnitInputSchema.parse(rawInput);
     const installation = await this.kitRepo.findByScope(scope);
     if (!installation || installation.status !== 'INSTALLED') {
-      throw new ValidationError(`KIT_NOT_INSTALLED: a unidade '${scope.unitId}' não tem kit instalado para atualizar.`);
+      const nome = await this.state.unitName();
+      throw new ValidationError(`KIT_NOT_INSTALLED: ${nome ? `a unidade ${nome}` : 'esta unidade'} não tem kit instalado para atualizar.`);
     }
     const versions = this.kitVersions(installation.kitKey);
     const installed = versions?.find((k) => k.kitVersion === installation.kitVersion);

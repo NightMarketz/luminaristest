@@ -4,6 +4,8 @@ export interface CreateCargoInput {
 unitId: string
 nome: string
 cbo: string
+pisoEstadualResposta?: (("ALCANCA" | "NAO_ALCANCA") | null)
+pisoEstadualFonte?: (string | null)
 }
 export interface CreateConvencaoParametroInput {
 unitId: string
@@ -12,7 +14,12 @@ discriminador: string
 valorInt: unknown
 clausula: string
 vigenteDesde: string
-vigenteAte?: (string | null)
+vigenteAte: string
+regime: ("GERAL" | "REPIS")
+funcao: string
+admitidoDesde?: (string | null)
+admitidoAte?: (string | null)
+instrumento?: (string | null)
 }
 export interface CreateConvencaoInput {
 unitId: string
@@ -21,6 +28,10 @@ identificacao: string
 vigenteDesde: string
 vigenteAte?: (string | null)
 fonte: string
+temTabelaDeJornada: boolean
+exigeTermoRt: boolean
+sindicatoPatronalId?: (string | null)
+dataBaseMes?: (number | null)
 }
 export interface CreateJornadaInput {
 unitId: string
@@ -66,13 +77,19 @@ export interface UpdateCargoInput {
 unitId: string
 nome?: string
 cbo?: string
+pisoEstadualResposta?: (("ALCANCA" | "NAO_ALCANCA") | null)
+pisoEstadualFonte?: (string | null)
 }
 export interface UpdateConvencaoParametroInput {
 unitId: string
 valorInt?: unknown
 clausula?: string
 vigenteDesde?: string
-vigenteAte?: (string | null)
+vigenteAte?: string
+funcao?: string
+admitidoDesde?: (string | null)
+admitidoAte?: (string | null)
+instrumento?: (string | null)
 }
 export interface UpdateConvencaoInput {
 unitId: string
@@ -80,6 +97,10 @@ identificacao?: string
 vigenteDesde?: string
 vigenteAte?: (string | null)
 fonte?: string
+temTabelaDeJornada?: boolean
+exigeTermoRt?: boolean
+sindicatoPatronalId?: (string | null)
+dataBaseMes?: (number | null)
 }
 export interface UpdateJornadaInput {
 unitId: string

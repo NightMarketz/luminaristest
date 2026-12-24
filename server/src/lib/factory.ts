@@ -21,6 +21,8 @@ import { ChunkRepository } from '../features/documents/repositories/ChunkReposit
 import { DashboardLayoutRepository } from '../features/dashboardLayout/repositories/DashboardLayoutRepository';
 import { DocumentRepository } from '../features/documents/repositories/DocumentRepository';
 import { UserRepository } from '../features/users/repositories/UserRepository';
+import { RecoveryContactRepository } from '../features/users/repositories/RecoveryContactRepository';
+import type { IRecoveryContactRepository } from '../features/users/repositories/IRecoveryContactRepository';
 import { ChunkVectorRepository } from '../features/documents/repositories/ChunkVectorRepository';
 import { DynamicTableRepository } from '../features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTableVersionRepository, type IDynamicTableVersionRepository } from '../features/dynamicTables/repositories/DynamicTableVersionRepository';
@@ -155,6 +157,7 @@ import { DocumentProcessingService } from '../features/documents/services/Docume
 import { DocumentService } from '../features/documents/services/DocumentService';
 import { DocumentSearchService } from '../features/documents/services/DocumentSearchService';
 import { UserService } from '../features/users/services/UserService';
+import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
@@ -334,7 +337,7 @@ import type { TenantAccount } from '../features/sectorKits/services/classifyKitD
 import prismaClient from './prisma';
 import { SalesCancellationService } from '../features/sales/services/SalesCancellationService';
 import { RegisterPaymentService } from '../features/sales/services/RegisterPaymentService';
-import { SaleCreationService } from '../features/sales/services/SaleCreationService';
+import { SALE_TRANSACTION_TIMEOUT_MS, SaleCreationService } from '../features/sales/services/SaleCreationService';
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
@@ -385,6 +388,20 @@ import { getVecIndex } from './vector/sqliteVec';
 import { UserEmbedder } from './embedding/UserEmbedder';
 import { InstanceEmbeddingKeyResolver } from './embedding/InstanceEmbeddingKeyResolver';
 import { OpenAIEmbeddingProvider } from './embedding/OpenAIEmbeddingProvider';
+import { GeminiEmbeddingProvider } from './embedding/GeminiEmbeddingProvider';
+import { UserEmbeddingKeyResolver } from './embedding/UserEmbeddingKeyResolver';
+import { DocumentAiUsageRepository } from '../features/documents/repositories/DocumentAiUsageRepository';
+import { EmbeddingPreferenceRepository } from '../features/documents/repositories/EmbeddingPreferenceRepository';
+import { DocumentAiUsageMeter } from '../features/documents/services/DocumentAiUsageMeter';
+import { ChunkReindexService } from '../features/documents/services/ChunkReindexService';
+import { DocumentReindexService } from '../features/documents/services/DocumentReindexService';
+import { DocumentProcessingPipeline } from '../features/documents/services/DocumentProcessingPipeline';
+import { DocumentJobService } from '../features/documents/services/DocumentJobService';
+import { ContextKeyResolver, DocumentContextGenerator } from '../features/documents/services/DocumentContextGenerator';
+import { getDocumentQueue } from '../features/documents/adapters/documentQueueRegistry';
+import { DocumentFileStore } from './documentFileStore';
+import { EmbeddingPreferenceService } from '../features/documents/services/EmbeddingPreferenceService';
+import { reindexOnCredentialChange } from '../features/documents/services/reindexOnCredentialChange';
 
 // Interfaces
 import type { IChatInstanceRepository } from '../features/chatInstances/repositories/IChatInstanceRepository';
@@ -467,6 +484,8 @@ import type { ICompanySignerRepository } from '../features/accounting/repositori
 import type { IPartnerRepository } from '../features/accounting/repositories/IPartnerRepository';
 import type { IDpModuloAtivacaoRepository } from '../features/dp/repositories/IDpModuloAtivacaoRepository';
 import type { IDpCadastroRepository } from '../features/dp/repositories/IDpCadastroRepository';
+import { DpConvencaoEstabelecimentoRepository } from '../features/dp/repositories/DpConvencaoEstabelecimentoRepository';
+import { DpConvencaoEstabelecimentoService } from '../features/dp/services/DpConvencaoEstabelecimentoService';
 import type { IDpVinculoRepository } from '../features/dp/repositories/IDpVinculoRepository';
 import type { IDpAfastamentoFeriasRepository } from '../features/dp/repositories/IDpAfastamentoFeriasRepository';
 import type { IDpDependenteRepository } from '../features/dp/repositories/IDpDependenteRepository';
@@ -744,9 +763,15 @@ function buildKitTenantStatePort(
   mappingRepo: IReferentialMappingRepository,
   companyRepo: ICompanyFiscalProfileRepository,
   periodRepo: IAccountingPeriodRepository,
+  tables: DynamicTableReaderService,
   scope: AccountingScope,
 ): KitTenantStatePort {
   return {
+    async unitName() {
+      const units = await tables.tableOf(scope.ownerUserId, 'units');
+      const name = units ? (await tables.rowIn(units, scope.unitId))?.data.name : null;
+      return typeof name === 'string' && name.trim() ? name.trim() : null;
+    },
     async load(years) {
       const rows = await accountRepo.findAllByUnitIncludingDeleted(scope);
       const codeById = new Map(rows.map((a) => [a.id, a.code]));
@@ -926,6 +951,7 @@ export class ApplicationFactory {
 
   private readonly repositories: {
     user: IUserRepository;
+    recoveryContact: IRecoveryContactRepository; // segundo fator PR-1b (telefone de recuperação)
     chatMessage: IChatMessageRepository;
     chatInstance: IChatInstanceRepository;
     dashboardLayout: IDashboardLayoutRepository;
@@ -1046,6 +1072,7 @@ export class ApplicationFactory {
 
   public readonly services: {
     user: UserService;
+    recoveryContact: RecoveryContactService;
     chatMessage: ChatMessageService;
     analytics: AnalyticsService;
     chatInstance: ChatInstanceService;
@@ -1119,6 +1146,7 @@ export class ApplicationFactory {
     dpModule: DpModuleService; // BE-INCR-DP-F0-F1 PR-1 (itens 12–13)
     dpPortResolver: DpPortResolver; // BE-INCR-DP-F0-F1 PR-1 (item 17)
     dpCadastro: DpCadastroService; // BE-INCR-DP-F0-F1 PR-3 (itens 28–36)
+    dpConvencaoEstabelecimento: DpConvencaoEstabelecimentoService; // BE-INCR-DP-CONVENCAO PR-1
     dpVinculo: DpVinculoService; // BE-INCR-DP-F0-F1 PR-4 (itens 37–49)
     dpRubrica: DpRubricaService; // BE-INCR-DP-F0-F1 PR-5 (item 54)
     dpAfastamentoFerias: DpAfastamentoFeriasService; // BE-INCR-DP-F0-F1 PR-6 (itens 56–61)
@@ -1196,12 +1224,29 @@ export class ApplicationFactory {
   private readonly screenGrantSource: ScreenGrantSource;
 
   private readonly embedder: UserEmbedder;
+  private readonly embeddingPreferences = new EmbeddingPreferenceRepository();
+  private documentReindexService?: DocumentReindexService;
+  private documentJobService?: DocumentJobService;
+  private readonly documentFiles = new DocumentFileStore();
+  private readonly documentAiUsageMeter = new DocumentAiUsageMeter(new DocumentAiUsageRepository(), new LlmBudgetService(new TeammateUsageRepository()));
 
   private constructor() {
     // External services (singletons)
     const chatOpenAIService = new ChatOpenAIService();
-    // RAG-PR-A itens 5–6: um embedder só (resolvedor da instância + adaptador OpenAI @768) para indexar e buscar.
-    this.embedder = new UserEmbedder(new InstanceEmbeddingKeyResolver(), { openai: new OpenAIEmbeddingProvider() });
+    // RAG-PR-A itens 5–6: um embedder só para indexar e buscar. RAG-PR-C itens 19–22: chave do usuário, com a instância
+    // de reserva, e uso/orçamento em volta de cada chamada. As fontes são lidas depois do construtor (arrows).
+    this.embedder = new UserEmbedder(
+      new UserEmbeddingKeyResolver(
+        {
+          listLive: (userId) => this.repositories.llmCredential.listLive(userId),
+          findApiKey: (userId, provider) => this.services.llmCredential.findApiKey(userId, provider),
+          chosenProvider: (userId) => this.embeddingPreferences.get(userId),
+        },
+        new InstanceEmbeddingKeyResolver(),
+      ),
+      { openai: new OpenAIEmbeddingProvider(), gemini: new GeminiEmbeddingProvider() },
+      this.documentAiUsageMeter,
+    );
 
     this.ptaxClient = new BcbPtaxClient();
     this.screenGrantSource = new NullScreenGrantSource();
@@ -1214,6 +1259,7 @@ export class ApplicationFactory {
       dashboardLayout: new DashboardLayoutRepository(),
       document: new DocumentRepository(),
       user: new UserRepository(),
+      recoveryContact: new RecoveryContactRepository(),
       vector: new ChunkVectorRepository(() => getVecIndex().db),
       dynamicTable: new DynamicTableRepository(),
       dynamicTableVersion: new DynamicTableVersionRepository(),
@@ -1396,6 +1442,7 @@ export class ApplicationFactory {
       dynamicTableService,
       (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
       dynamicTableWriteEffects,
+      (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );
 
     // Sale payment transition (Incremento D / D1) — same orchestration shape as
@@ -2082,6 +2129,13 @@ export class ApplicationFactory {
       dpPortResolver: new DpPortResolver(dpPortImplementations, (owner, c) => dpModuleService.modulosAtivosEm(owner, c)),
       // BE-INCR-DP-F0-F1 PR-3; BE-INCR-DP-F2 item 71: a fotografia legal para o aviso de jornada contra a lei vigente.
       dpCadastro: new DpCadastroService(this.repositories.dpCadastro, this.policies.dp, auditService, legalParameterService),
+      dpConvencaoEstabelecimento: new DpConvencaoEstabelecimentoService(
+        new DpConvencaoEstabelecimentoRepository(),
+        this.repositories.dpCadastro,
+        this.policies.dp,
+        auditService,
+        resolveUnitCnpjFromUnits,
+      ),
       dpRubrica: new DpRubricaService(this.policies.dp), // BE-INCR-DP-F0-F1 PR-5
       // BE-INCR-DP-F0-F1 PR-6: a posse vem do vínculo (repositório do PR-4); motivo e categoria pela fotografia legal.
       dpAfastamentoFerias: new DpAfastamentoFeriasService(
@@ -2169,15 +2223,14 @@ export class ApplicationFactory {
       ),
       document: new DocumentService(
         this.repositories.document,
-        this.repositories.chunk,
         this.repositories.vector,
-        new DocumentProcessingService(),
         this.policies.document,
-        this.repositories.user,
-        this.embedder
+        this.documentFiles,
+        () => getDocumentQueue()
       ),
       documentSearch: documentSearchService,
-      user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector),
+      user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector, this.documentFiles),
+      recoveryContact: new RecoveryContactService(this.repositories.recoveryContact, auditService),
       dynamicTable: dynamicTableService,
       // BE-INCR-DT-VERSION-LEDGER: leitura/diff/restore do ledger; o restore delega ao DynamicTableService.
       dynamicTableVersion: new DynamicTableVersionService(
@@ -2837,6 +2890,7 @@ export class ApplicationFactory {
       this.repositories.referentialMapping,
       this.repositories.companyFiscalProfile,
       this.repositories.accountingPeriod,
+      new DynamicTableReaderService(this.repositories.dynamicTable),
       scope,
     );
   }
@@ -2932,6 +2986,7 @@ export class ApplicationFactory {
   public getDocumentService = (): DocumentService => this.services.document;
   public getDocumentSearchService = (): DocumentSearchService => this.services.documentSearch;
   public getUserService = (): UserService => this.services.user;
+  public getRecoveryContactService = (): RecoveryContactService => this.services.recoveryContact;
   public getDynamicTableService = (): DynamicTableService => this.services.dynamicTable;
   public getDynamicTableVersionService = (): DynamicTableVersionService => this.services.dynamicTableVersion;
   public getLuminarisAgentService = (): LuminarisAgentService => this.services.luminarisAgent;
@@ -3045,6 +3100,7 @@ export class ApplicationFactory {
   public getDpModuleService = (): DpModuleService => this.services.dpModule;
   public getDpPortResolver = (): DpPortResolver => this.services.dpPortResolver;
   public getDpCadastroService = (): DpCadastroService => this.services.dpCadastro;
+  public getDpConvencaoEstabelecimentoService = (): DpConvencaoEstabelecimentoService => this.services.dpConvencaoEstabelecimento;
   public getDpVinculoService = (): DpVinculoService => this.services.dpVinculo;
   public getDpRubricaService = (): DpRubricaService => this.services.dpRubrica;
   public getDpAfastamentoFeriasService = (): DpAfastamentoFeriasService => this.services.dpAfastamentoFerias;
@@ -3081,7 +3137,9 @@ export class ApplicationFactory {
   public getModuleInstallService = (): ModuleInstallService => this.services.moduleInstall;
   public getAttachmentService = (): AttachmentService => this.services.attachment;
   public getSavedTableViewService = (): SavedTableViewService => this.services.savedTableView;
-  public getLlmCredentialService = (): LlmCredentialService => this.services.llmCredential;
+  /** RAG-PR-C item 21: cadastrar ou apagar uma chave reindexa os documentos do próprio usuário. */
+  public getLlmCredentialService = (): Pick<LlmCredentialService, 'create' | 'list' | 'remove' | 'findApiKey'> =>
+    reindexOnCredentialChange(this.services.llmCredential, this.getDocumentReindexService());
   public getTeammateService = (): TeammateService => this.services.teammate;
   public getTenantRoleService = (): TenantRoleService => this.services.tenantRole;
   public getTenantInviteService = (): TenantInviteService => this.services.tenantInvite;
@@ -3103,6 +3161,41 @@ export class ApplicationFactory {
   public getChunkVectorRepository = (): ChunkVectorRepository => this.repositories.vector;
   public getChunkRepository = (): ChunkRepository => this.repositories.chunk;
   public getUserEmbedder = (): UserEmbedder => this.embedder;
+  public getDocumentReindexService = (): DocumentReindexService =>
+    (this.documentReindexService ??= new DocumentReindexService(this.repositories.document, () => getDocumentQueue()));
+  /** RAG-PR-D: o que o worker, a varredura e o watchdog fazem com cada documento. */
+  public getDocumentJobService = (): DocumentJobService => (this.documentJobService ??= this.buildDocumentJobService());
+  private buildDocumentJobService(): DocumentJobService {
+    const processing = new DocumentProcessingService();
+    return new DocumentJobService({
+      documents: this.repositories.document,
+      chunks: this.repositories.chunk,
+      files: this.documentFiles,
+      queue: () => getDocumentQueue(),
+      processing,
+      pipeline: new DocumentProcessingPipeline(
+        this.repositories.chunk,
+        this.repositories.vector,
+        processing,
+        this.repositories.document,
+        this.repositories.user,
+        this.embedder,
+      ),
+      reindexer: new ChunkReindexService(this.repositories.chunk, this.repositories.vector, this.embedder, undefined, this.repositories.document),
+      generator: new DocumentContextGenerator(
+        new ContextKeyResolver({
+          listLive: (userId) => this.repositories.llmCredential.listLive(userId),
+          findApiKey: (userId, provider) => this.services.llmCredential.findApiKey(userId, provider),
+          chosenProvider: (userId) => this.embeddingPreferences.get(userId),
+        }),
+        { anthropic: new AnthropicLlmProvider(), openai: new OpenAiLlmProvider(), gemini: new GeminiLlmProvider() },
+        this.documentAiUsageMeter,
+      ),
+      embedder: this.embedder,
+    });
+  }
+  public getEmbeddingPreferenceService = (): EmbeddingPreferenceService =>
+    new EmbeddingPreferenceService(this.embeddingPreferences, this.policies.document, this.getDocumentReindexService());
   public getDynamicTableRepository = (): IDynamicTableRepository => this.repositories.dynamicTable;
   public getKnowledgeGraphRepository = (): IKnowledgeGraphRepository => this.repositories.knowledgeGraph;
   /** Marca d'água por job (`job_watermarks`). Job não importa `repositories/` (regra J1): pede o repositório aqui. */

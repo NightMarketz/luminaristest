@@ -50,6 +50,9 @@ export const EXPORT_KINDS = [
   'EXPORT_REINF_RELATORIO',
 ] as const;
 
+/** `sourceType` of the entry an opening balance import posts; the stock adjustment reads it to avoid posting twice (EV-9). */
+export const OPENING_BALANCE_IMPORT_SOURCE_TYPE = 'ACCOUNTING_OPENING_BALANCE_IMPORT';
+
 export type ImportKind = (typeof IMPORT_KINDS)[number];
 export type ExportKind = (typeof EXPORT_KINDS)[number];
 export type DataExchangeKind = ImportKind | ExportKind;
