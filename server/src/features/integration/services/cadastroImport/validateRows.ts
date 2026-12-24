@@ -5,7 +5,7 @@ import type { CadastroImportKind, CadastroImportMode, InstalledField, RowIssue, 
 import type { ExistingIndex } from './existingIndex';
 import {
   formatPhone, hasExtraDecimals, isFormulaError, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo, phoneKey,
-  taxIdKey,
+  taxIdKey, unguardCell,
 } from './formats';
 
 export interface ValidateRowsInput {
@@ -162,7 +162,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
     let unitName = '';
 
     for (const { column, index } of columns) {
-      const cell = cells[index];
+      const cell = unguardCell(cells[index]);
       if (cell.text === '') {
         // Célula vazia não apaga; a obrigatória da planilha não pode vir vazia.
         if (column.required) fail(column.name, 'REQUIRED', `Preencha a coluna "${column.name}".`);

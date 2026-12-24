@@ -97,5 +97,13 @@ export const parseUsage = (value: string): string | null => USAGE.get(foldText(v
 const YES_NO = new Map([['sim', true], ['nao', false]]);
 export const parseYesNo = (value: string): boolean | null => YES_NO.get(foldText(value)) ?? null;
 
+/**
+ * Tira o apóstrofo que o escritor põe na frente de `= + - @` (modo `excelBr`), para o arquivo de erros corrigido voltar
+ * igual ao que foi enviado.
+ */
+export function unguardCell(cell: TypedCell): TypedCell {
+  return cell.kind === 'string' && /^'[=+\-@]/.test(cell.text) ? { ...cell, text: cell.text.slice(1) } : cell;
+}
+
 /** Erro de fórmula do Excel (`#N/A`, `#REF!`...): não é valor para gravar. */
 export const isFormulaError = (value: string): boolean => /^#(N\/A|N\/D|REF!|VALUE!|VALOR!|DIV\/0!|NAME\?|NOME\?|NUM!|NÚM!|NULL!|NULO!)$/.test(value);

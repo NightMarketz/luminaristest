@@ -1,4 +1,4 @@
-import { parseTypedTable } from '../../../../../lib/spreadsheet';
+import { parseTypedTable, serializeTable } from '../../../../../lib/spreadsheet';
 import { customerModule } from '../../../../dynamicTables/domain/presets/modules/people/CustomerModule';
 import { productModule, productUnitModule } from '../../../../dynamicTables/domain/presets/modules/product/ProductModule';
 import { serviceModule } from '../../../../dynamicTables/domain/presets/modules/service/ServiceModule';
@@ -222,5 +222,14 @@ describe('validar e prever a ação (IP-9, IP-10)', () => {
     const specific = 'A coluna "preco_venda" tem mais de 2 casas decimais; arredonde na planilha.';
     expect(rows.slice(0, 3).map((r) => r.errors[0].message)).toEqual([specific, specific, specific]);
     expect(rows[3].errors[0].message).toContain('não tem um valor em reais');
+  });
+
+  it('o arquivo de erros corrigido volta igual: o apóstrofo de proteção sai na leitura', async () => {
+    const original = { headers: ['nome', 'sku', 'codigo'], rows: [['-Kit', '=A1', '@9'], ["'aspas", "O'Neil", '+1']] };
+    const file = await serializeTable(original, 'csv', { excelBr: true });
+    const { rows } = await run('IMPORT_PRODUCTS', file.toString('utf8').split('\r\n'));
+    expect(rows.map((r) => [r.data.name, r.data.sku, r.externalCode])).toEqual([
+      ['-Kit', '=A1', '@9'], ["'aspas", "O'Neil", '+1'],
+    ]);
   });
 });
