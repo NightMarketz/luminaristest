@@ -121,6 +121,10 @@ export class ReconcilePendingRepository implements IReconcilePendingRepository {
     return { items: hasMore ? rows.slice(0, params.limit) : rows, hasMore };
   }
 
+  public async countOpenSince(ownerUserId: string, since: Date): Promise<number> {
+    return prisma.reconcilePendingItem.count({ where: { userId: ownerUserId, resolvedAt: null, firstSeenAt: { gte: since } } });
+  }
+
   public async findUnresolved(
     scope: AccountingScope,
     ids?: string[],

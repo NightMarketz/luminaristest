@@ -86,5 +86,11 @@ export interface IReconcilePendingRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<ReconcilePendingItem[]>;
 
+  /**
+   * CICLO-FISCAL PR-1 — pendências abertas da PJ, em todas as unidades, vistas desde `since`. A pendência não guarda a
+   * competência: a de uma venda do mês nunca é anterior ao começo dele, então o corte não deixa nenhuma de fora.
+   */
+  countOpenSince(ownerUserId: string, since: Date): Promise<number>;
+
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }

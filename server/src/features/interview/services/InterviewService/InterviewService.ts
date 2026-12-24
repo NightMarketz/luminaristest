@@ -1,6 +1,6 @@
 import { logger } from '../../../../lib/logger';
 import { OpenAIService } from '../../../../lib/openai/OpenAIService';
-import { IMessage, InterviewStage, IInterviewTurnResult, ProcessableStage, CreationChoice, InterviewModuleOption } from '../../models/InterviewTypes';
+import { IMessage, InterviewStage, IInterviewTurnResult, ProcessableStage, CreationChoice, InterviewModuleOption, SummaryChoice, SummaryChoiceReason, SUMMARY_CONFIRMATION, ENTITIES_SUFFICIENCY } from '../../models/InterviewTypes';
 import { PresetMatcher } from './PresetMatcher';
 import { ModuleSuggester } from './ModuleSuggester';
 import { StageHandlers } from './StageHandlers';
@@ -10,6 +10,13 @@ import type { PresetService } from '../../../dynamicTables/public/presetService'
 import { MODULE_REGISTRY, type ModuleSelector } from '../../../dynamicTables/public/presets';
 import { isInterviewSessionError } from '../../models/InterviewSession.model';
 import { DEFAULT_INTERVIEW_LOCALE, INTERVIEW_TEXT, replyIn, type InterviewLocale } from '../../models/interviewText';
+
+/** Como toda confirmação de resumo começa, em cada idioma: o que vem antes do resumo em `confirmSummary`. */
+const SUMMARY_OPENINGS = Object.values(INTERVIEW_TEXT).map((text) => text.confirmSummary('\u0000').split('\u0000')[0]);
+
+/** A última fala da IA que é um resumo; depois dele o histórico pode ter texto de erro. */
+const lastSummaryQuestion = (messages: IMessage[]): string | undefined =>
+  messages.filter((m) => m.role === 'assistant' && SUMMARY_OPENINGS.some((opening) => m.content.startsWith(opening))).pop()?.content;
 
 /**
  * Serviço responsável por orquestrar todo o processo de entrevista com IA.
@@ -58,6 +65,30 @@ export class InterviewService {
   }
 
   /**
+   * W3 (F-W3-1): saída fechada do classificador. `null` = não decidiu; `'error'` = a chamada falhou
+   * (o turno não encerra a entrevista, F-W3-C2 a).
+   */
+  private async classifyClosed<T extends string>(input: string, prompt: string, options: readonly T[]): Promise<T | null | 'error'> {
+    try {
+      const answer = await this.openaiService.classifyIntoEnum(input, prompt, options);
+      return options.find((option) => option === answer) ?? null;
+    } catch (error) {
+      logger.error('[InterviewService] Classificação da entrevista falhou', { error });
+      return 'error';
+    }
+  }
+
+  /** Repete a pergunta de confirmação com o mesmo resumo e os botões. */
+  private askSummaryAgain(messages: IMessage[], reason: SummaryChoiceReason, locale: InterviewLocale): IInterviewTurnResult {
+    const question = lastSummaryQuestion(messages);
+    return {
+      response: question || INTERVIEW_TEXT[locale].confirmSummaryAgain,
+      nextStage: 'CONFIRMING_BUSINESS',
+      choicePrompt: { kind: 'business_summary', reason },
+    };
+  }
+
+  /**
    * Processa um turno da entrevista, avançando o estágio se necessário
    */
   public async processTurn(
@@ -68,7 +99,8 @@ export class InterviewService {
     sessionId?: string,
     choice?: CreationChoice,
     modules?: ModuleSelector[],
-    locale: InterviewLocale = DEFAULT_INTERVIEW_LOCALE
+    locale: InterviewLocale = DEFAULT_INTERVIEW_LOCALE,
+    summaryChoice?: SummaryChoice
   ): Promise<IInterviewTurnResult> {
     const tx = INTERVIEW_TEXT[locale];
     try {
@@ -148,6 +180,15 @@ ${replyIn(locale)}`;
         return await this.customizationService.processCustomizationStep(sessionId, userId, messages, locale);
       }
       
+      // W3 (F-W3-1): o botão decide a confirmação do resumo sem chamar a IA.
+      else if (stage === 'CONFIRMING_BUSINESS' && summaryChoice === 'confirm') {
+        return this.processTurn(stageConfig.CONFIRMING_BUSINESS.nextStage, messages, userId, undefined, undefined, undefined, undefined, locale);
+      }
+
+      else if (stage === 'CONFIRMING_BUSINESS' && summaryChoice === 'correct') {
+        return { response: tx.summaryWhatIsDifferent, nextStage: 'DISCOVERING_BUSINESS' };
+      }
+
       else if (stage === 'CUSTOMIZATION_COMPLETED') {
         return {
           response: tx.customizationCompletedStage,
@@ -161,23 +202,40 @@ ${replyIn(locale)}`;
         let aiResponse = await this.stageHandlers.getAiResponseWithHistory(`${config.systemPrompt} ${replyIn(locale)}`, messages);
 
         if (!aiResponse) {
-          return {
-            response: tx.aiUnavailable,
-            nextStage: stage
-          };
+          // A próxima classificação lê a última fala da IA como o resumo: a desculpa não pode tomar o lugar dele.
+          if (stage === 'CONFIRMING_BUSINESS') return this.askSummaryAgain(messages, 'error', locale);
+          return { response: tx.aiUnavailable, nextStage: stage };
         }
 
         let isCompleted = false;
         if (stage === 'DISCOVERING_BUSINESS') {
           // Verifica se a resposta contém o marcador SUMMARY:, indicando que a IA coletou informações suficientes
           isCompleted = aiResponse.includes('SUMMARY:');
-        } else if (config.completionCheckPrompt) {
-          // Para outros estágios, usa a verificação por IA se um prompt de verificação estiver configurado
-          const checkResult = await this.stageHandlers.getAiResponseWithHistory(
+        } else if (stage === 'CONFIRMING_BUSINESS') {
+          // W3 (F-W3-1): o texto livre passa por classificação estruturada em três saídas.
+          const answer = messages.filter((m) => m.role === 'user').pop()?.content;
+          if (!answer) return this.askSummaryAgain(messages, 'unclear', locale);
+
+          const summary = lastSummaryQuestion(messages) ?? '';
+          const verdict = await this.classifyClosed(
+            `Resumo apresentado: ${summary}\nResposta do usuário: ${answer}`,
             config.completionCheckPrompt,
-            [...messages, { role: 'assistant', content: aiResponse }]
+            SUMMARY_CONFIRMATION
           );
-          isCompleted = checkResult?.toLowerCase() === 'true';
+          if (verdict === 'error') return this.askSummaryAgain(messages, 'error', locale);
+          // Negar refaz o resumo: o histórico já leva a correção para a descoberta.
+          if (verdict === 'rejected') {
+            return this.processTurn('DISCOVERING_BUSINESS', messages, userId, undefined, undefined, undefined, undefined, locale);
+          }
+          if (verdict !== 'confirmed') return this.askSummaryAgain(messages, 'unclear', locale);
+          isCompleted = true;
+        } else {
+          const verdict = await this.classifyClosed(
+            messages.map((m) => `${m.role}: ${m.content}`).join('\n'),
+            config.completionCheckPrompt,
+            ENTITIES_SUFFICIENCY
+          );
+          isCompleted = verdict === 'enough';
         }
 
         if (isCompleted) {
@@ -187,7 +245,11 @@ ${replyIn(locale)}`;
             // O template já põe o ponto: o do modelo sairia duplicado ("planilhas.. Isso está correto?").
             const summaryText = aiResponse.substring(summaryIndex + 'SUMMARY:'.length).trim().replace(/[.\s]+$/, '');
             const confirmationQuestion = tx.confirmSummary(summaryText);
-            return { response: confirmationQuestion, nextStage: 'CONFIRMING_BUSINESS' };
+            return {
+              response: confirmationQuestion,
+              nextStage: 'CONFIRMING_BUSINESS',
+              choicePrompt: { kind: 'business_summary', reason: 'initial' },
+            };
           }
           
           // Para outros estágios completos, avança para o próximo estágio configurado
