@@ -21,6 +21,12 @@ export interface IPasswordReleaseRepository {
   findOpen(userId: string, tx?: Prisma.TransactionClient): Promise<PasswordReleaseRequest | null>;
   /** Primeira escrita de quem vai ler e decidir: toma o lock do banco sem mudar nada. */
   lock(where: { userId: string } | { id: string }, tx: Prisma.TransactionClient): Promise<void>;
+  findById(id: string, tx: Prisma.TransactionClient): Promise<PasswordReleaseRequest | null>;
+  /**
+   * Gasta uma emissão: passa a `RELEASED` e conta o link só se o pedido está aberto, já passou a espera, não venceu e
+   * ainda não chegou ao teto. Devolve se alterou.
+   */
+  takeLink(id: string, maxLinks: number, now: Date, tx: Prisma.TransactionClient): Promise<boolean>;
   /** Quantos pedidos a conta já teve, abertos ou fechados. */
   countByUser(userId: string): Promise<number>;
   /** Tira da vaga o pedido vencido; devolve se alterou. */

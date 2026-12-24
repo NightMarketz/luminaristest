@@ -13,6 +13,7 @@
 import { parseArgs, type ParseArgsConfig } from 'node:util';
 import { z } from 'zod';
 import { getFactory } from '../lib/factory';
+import type { ReleaseRefusal } from '../features/users/services/PasswordReleaseService';
 import { RESET_DOCUMENT_TYPES, ResetTeamTextSchema, type ResetNotices } from '../features/users/models/SecondFactor.model';
 
 const USAGE = `uso: node dist/jobs/resetPasswordCli.js <comando> (--help mostra este texto)
@@ -20,7 +21,9 @@ const USAGE = `uso: node dist/jobs/resetPasswordCli.js <comando> (--help mostra 
       só mostra para quem avisar; não escreve
   abrir --email <conta> --operador <quem roda> --conferente <quem fez o vídeo> --documento ${RESET_DOCUMENT_TYPES.join('|')}
         --video --cnpj-confere --avisei-telefone [--avisei-telefones-anteriores <quantos>] [--avisei-email]
-      --avisei-email só quando o aviso do sistema não saiu e você avisou por outra caixa`;
+      --avisei-email só quando o aviso do sistema não saiu e você avisou por outra caixa
+  efetivar --pedido <id> --operador <quem roda>
+      imprime um link de 1 hora, só depois das 24 h; até 3 por pedido, e o novo anula o anterior`;
 
 const text = { type: 'string' } as const;
 const flag = { type: 'boolean' } as const;
@@ -36,6 +39,7 @@ const OPTIONS: Record<string, NonNullable<ParseArgsConfig['options']>> = {
     'avisei-telefone': flag,
     'avisei-telefones-anteriores': text,
   },
+  efetivar: { pedido: text, operador: text },
 };
 
 const declared = z.literal(true);
@@ -50,7 +54,11 @@ const OpenArgs = z.object({
   'avisei-telefones-anteriores': z.string().regex(/^\d{1,2}$/).transform(Number).optional(),
 });
 
+const ExecuteArgs = z.object({ pedido: z.string().min(1).max(40), operador: ResetTeamTextSchema });
+
 type Values = Record<string, string | boolean | undefined>;
+
+const CLOSED_AS: Record<string, string> = { USED: 'usado', CANCELLED: 'cancelado', EXPIRED: 'vencido' };
 
 const service = () => getFactory().getPasswordReleaseService();
 const flagsOf = (error: z.ZodError) => [...new Set(error.issues.map((i) => `--${i.path.join('.')}`))].join(', ');
@@ -112,6 +120,45 @@ async function abrir(values: Values, now: Date): Promise<number> {
   }
 }
 
+function refused(result: ReleaseRefusal): number {
+  switch (result.kind) {
+    case 'not-found':
+      console.error('erro: pedido não encontrado.');
+      return 1;
+    case 'expired':
+      console.log('O pedido venceu, abra outro.');
+      return 0;
+    case 'closed':
+      console.log(`O pedido já está ${CLOSED_AS[result.status] ?? 'fechado'}. Nada a fazer.`);
+      return 0;
+  }
+}
+
+async function efetivar(values: Values, now: Date): Promise<number> {
+  const args = ExecuteArgs.safeParse(values);
+  if (!args.success) return usageError(`faltou ou está inválido: ${flagsOf(args.error)}`);
+  const result = await service().issueByTeam(args.data.pedido, args.data.operador, now);
+  switch (result.kind) {
+    case 'issued':
+      console.log(
+        `Link ${result.linksIssued} de ${result.maxLinks}, vale 1 hora e só aparece agora. Entregue só ao titular:\n` +
+          result.url,
+      );
+      return 0;
+    case 'too-early':
+      console.error(`Ainda não passaram as 24 h: vale a partir de ${result.availableAt.toISOString()}. Nada mudou.`);
+      return 4;
+    case 'limit':
+      console.log('Este pedido já emitiu o máximo de links. Nada mudou.');
+      return 0;
+    case 'account-changed':
+      console.error('A senha ou o e-mail da conta mudaram depois da abertura: o pedido foi fechado, sem link.');
+      return 1;
+    default:
+      return refused(result);
+  }
+}
+
 function accountNotFound(): number {
   console.error('erro: conta não encontrada.');
   return 1;
@@ -122,7 +169,7 @@ function usageError(reason: string): number {
   return 2;
 }
 
-const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir };
+const COMMANDS: Record<string, (values: Values, now: Date) => Promise<number>> = { abrir, efetivar };
 
 /** Roda o comando e devolve o código de saída. Nunca chama `process.exit` (testável); `now` é o relógio. */
 export async function resetPasswordCli(argv: string[], now: Date = new Date()): Promise<number> {

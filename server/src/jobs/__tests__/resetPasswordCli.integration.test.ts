@@ -264,3 +264,126 @@ describe('abrir (item 38)', () => {
     );
   });
 });
+
+/** Abre um pedido há `hoursAgo` horas e devolve o id. */
+async function opened(hoursAgo = 25) {
+  const user = await account();
+  await open(user.email, [], new Date(Date.now() - hoursAgo * HOUR));
+  const [request] = await requests(user.id);
+  out = [];
+  return { user, id: request.id };
+}
+const issue = (id: string, now?: Date) => run(['efetivar', '--pedido', id, '--operador', 'Operadora Um'], now);
+const secrets = () => [...output().matchAll(/\/users\/reset-password#t=([A-Za-z0-9_-]{43})/g)].map((m) => m[1]);
+const links = (userId: string) => prisma.passwordResetToken.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+const openLinks = async (userId: string) => (await links(userId)).filter((l) => !l.usedAt && !l.supersededAt);
+const confirm = (secret: string) => getFactory().getPasswordResetService().confirm(secret, 'Outra-Passw0rd!');
+const passwordOf = async (userId: string) => (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).password;
+
+describe('efetivar (item 39)', () => {
+  it('com as 24 h completas sai um link TEAM de 1 hora, a senha não muda e, usado o link, o pedido fica USED', async () => {
+    const { user, id } = await opened();
+    const before = await passwordOf(user.id);
+    const now = new Date();
+
+    expect(await issue(id, now)).toBe(0);
+
+    expect(secrets()).toHaveLength(1);
+    const [secret] = secrets();
+    expect(await passwordOf(user.id)).toBe(before);
+    expect(await links(user.id)).toMatchObject([{ origin: 'TEAM', expiresAt: new Date(now.getTime() + HOUR) }]);
+    expect((await requests(user.id))[0]).toMatchObject({ status: 'RELEASED', linksIssued: 1, slot: 'open' });
+    const [, event] = await events(user.id);
+    expect(event).toMatchObject({ eventType: 'password.release_link_issued', actorType: 'SYSTEM', actorUserId: null });
+    expect(JSON.parse(event.payload)).toEqual({ userId: user.id, requestId: id, operator: 'Operadora Um' });
+    const stored = JSON.stringify([await links(user.id), await messages(user.id), await requests(user.id)]);
+    expect(stored).not.toContain(secret);
+
+    await confirm(secret);
+    expect((await requests(user.id))[0].status).toBe('USED');
+    expect(await passwordOf(user.id)).not.toBe(before);
+  });
+
+  it('com 23 h 59 min sai 4 e nada é escrito', async () => {
+    const { user, id } = await opened(0);
+    const [request] = await requests(user.id);
+
+    expect(await issue(id, new Date(request.availableAt.getTime() - 60_000))).toBe(4);
+
+    expect(secrets()).toHaveLength(0);
+    expect(await requests(user.id)).toEqual([request]);
+    expect(await links(user.id)).toHaveLength(0);
+    expect(await events(user.id)).toHaveLength(1);
+  });
+
+  it('no máximo 3 links por pedido, e o novo anula o anterior', async () => {
+    const { user, id } = await opened();
+    for (let n = 0; n < 3; n += 1) expect(await issue(id)).toBe(0);
+    const issued = secrets();
+    out = [];
+
+    expect(await issue(id)).toBe(0);
+
+    expect(secrets()).toHaveLength(0);
+    expect(output()).toContain('máximo de links');
+    expect(issued).toHaveLength(3);
+    expect((await requests(user.id))[0].linksIssued).toBe(3);
+    expect(await openLinks(user.id)).toHaveLength(1);
+    await expect(confirm(issued[0])).rejects.toMatchObject({ errorCode: 'password_reset_invalid' });
+    await confirm(issued[2]);
+  });
+
+  it('dois efetivar ao mesmo tempo, com 2 já emitidos, não passam de 3 nem deixam dois links válidos', async () => {
+    const { user, id } = await opened();
+    await issue(id);
+    await issue(id);
+    out = [];
+
+    expect(await Promise.all([issue(id), issue(id)])).toEqual([0, 0]);
+
+    expect(secrets()).toHaveLength(1);
+    expect((await requests(user.id))[0].linksIssued).toBe(3);
+    expect(await links(user.id)).toHaveLength(3);
+    expect(await openLinks(user.id)).toHaveLength(1);
+  });
+
+  it('vencido (168 h depois de liberado) não emite', async () => {
+    const { user, id } = await opened(193);
+
+    expect(await issue(id)).toBe(0);
+
+    expect(output()).toContain('venceu');
+    expect(await links(user.id)).toHaveLength(0);
+  });
+
+  it('senha ou e-mail trocados depois da abertura: fecha o pedido, explica e sai 1, sem link', async () => {
+    const { user, id } = await opened();
+    await prisma.user.update({ where: { id: user.id }, data: { password: await bcrypt.hash('Trocada-1!', 4) } });
+
+    expect(await issue(id)).toBe(1);
+
+    expect(output()).toContain('o pedido foi fechado');
+    expect(await links(user.id)).toHaveLength(0);
+    expect((await requests(user.id))[0]).toMatchObject({ status: 'CANCELLED', closedBy: 'ACCOUNT_CHANGED', linksIssued: 0 });
+    const [, event] = await events(user.id);
+    expect(JSON.parse(event.payload)).toMatchObject({ via: 'ACCOUNT_CHANGED', operator: 'Operadora Um' });
+  });
+
+  it('a conta que entra com a senha cancela o pedido, e efetivar não emite', async () => {
+    const { user, id } = await opened();
+    await getFactory().getPasswordResetService().closeOnPasswordSession(user.id);
+
+    expect(await issue(id)).toBe(0);
+
+    expect(output()).toContain('cancelado');
+    expect((await requests(user.id))[0]).toMatchObject({ status: 'CANCELLED', closedBy: 'LOGIN' });
+    expect(await links(user.id)).toHaveLength(0);
+  });
+
+  it('pedido inexistente sai 1; falta de flag sai 2 dizendo qual', async () => {
+    expect(await issue('pwdr_nao-existe')).toBe(1);
+    out = [];
+    expect(await run(['efetivar', '--pedido', 'x'])).toBe(2);
+    expect(output()).toContain('--operador');
+  });
+});

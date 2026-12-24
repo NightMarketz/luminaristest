@@ -85,6 +85,22 @@ export interface PasswordResetDeps {
   now?: () => Date;
 }
 
+/**
+ * Cria um link de troca de senha: o segredo só sai daqui dentro do endereço, e o banco guarda o resumo. Quem chama
+ * anula antes os links abertos, na mesma transação. O segredo vai no fragmento: não chega ao servidor nem ao registro
+ * de acesso, e abrir a página não gasta o link.
+ */
+export async function createResetLink(
+  tokens: Pick<IPasswordResetTokenRepository, 'create'>,
+  input: { userId: string; origin: 'EMAIL' | 'TEAM'; accountMark: string; now: Date },
+  tx: Prisma.TransactionClient,
+): Promise<{ id: string; url: string }> {
+  const { now, ...data } = input;
+  const secret = randomBytes(32).toString('base64url');
+  const { id } = await tokens.create({ ...data, secret, expiresAt: new Date(now.getTime() + LINK_TTL_MS) }, tx);
+  return { id, url: `${allowedOrigin()}/users/reset-password#t=${secret}` };
+}
+
 /** Cadeia da segurança da conta: a do dono dos dados (o funcionário entra na cadeia do tenant). */
 export function accountSecurityScope(ownerUserId: string, actorUserId: string): AccountingScope {
   return {
@@ -220,23 +236,14 @@ export class PasswordResetService {
       return;
     }
 
-    const secret = randomBytes(32).toString('base64url');
     const owner = ownerOf(account);
-    const messageId = await users.runTransaction(async (tx) => {
+    const { messageId, url } = await users.runTransaction(async (tx) => {
       await tokens.supersedeOpen(account.id, now, tx);
-      const link = await tokens.create(
-        {
-          userId: account.id,
-          secret,
-          origin: 'EMAIL',
-          accountMark: accountMark(account.password, account.email),
-          expiresAt: new Date(now.getTime() + LINK_TTL_MS),
-        },
-        tx,
-      );
+      const mark = accountMark(account.password, account.email);
+      const link = await createResetLink(tokens, { userId: account.id, origin: 'EMAIL', accountMark: mark, now }, tx);
       const message = await mail.reserveTransient(
         { ownerUserId: owner, requestedBy: 'SYSTEM' },
-        this.linkMail(account, link.id, secret),
+        this.linkMail(account, link.id, link.url),
         tx,
       );
       await audit.append(tx, accountSecurityScope(owner, account.id), {
@@ -246,15 +253,14 @@ export class PasswordResetService {
         targetId: account.id,
         payload: { userId: account.id, origin: 'EMAIL' },
       });
-      return message.messageId;
+      return { messageId: message.messageId, url: link.url };
     });
 
-    const { templateKey, locale, vars } = this.linkMail(account, messageId, secret);
+    const { templateKey, locale, vars } = this.linkMail(account, messageId, url);
     await mail.sendNow(messageId, renderEmail(templateKey, locale, vars));
   }
 
-  /** O segredo vai no fragmento: não chega ao servidor nem ao registro de acesso, e abrir a página não gasta o link. */
-  private linkMail(account: AccountSecurity, linkId: string, secret: string): AccountMail {
+  private linkMail(account: AccountSecurity, linkId: string, url: string): AccountMail {
     return {
       sender: 'PLATFORM',
       purpose: 'PASSWORD_RESET',
@@ -262,7 +268,7 @@ export class PasswordResetService {
       to: [account.email],
       templateKey: 'password-reset',
       locale: localeOf(account),
-      vars: { link: `${allowedOrigin()}/users/reset-password#t=${secret}` },
+      vars: { link: url },
       attachmentJobIds: [],
     };
   }

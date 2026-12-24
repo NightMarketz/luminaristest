@@ -14,6 +14,24 @@ export class PasswordReleaseRepository implements IPasswordReleaseRepository {
     await tx.passwordReleaseRequest.updateMany({ where, data: { linksIssued: { increment: 0 } } });
   }
 
+  public findById(id: string, tx: Prisma.TransactionClient): Promise<PasswordReleaseRequest | null> {
+    return tx.passwordReleaseRequest.findUnique({ where: { id } });
+  }
+
+  public async takeLink(id: string, maxLinks: number, now: Date, tx: Prisma.TransactionClient): Promise<boolean> {
+    const { count } = await tx.passwordReleaseRequest.updateMany({
+      where: {
+        id,
+        status: { in: OPEN },
+        availableAt: { lte: now },
+        expiresAt: { gt: now },
+        linksIssued: { lt: maxLinks },
+      },
+      data: { status: 'RELEASED', linksIssued: { increment: 1 } },
+    });
+    return count === 1;
+  }
+
   public countByUser(userId: string): Promise<number> {
     return prisma.passwordReleaseRequest.count({ where: { userId } });
   }

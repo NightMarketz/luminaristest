@@ -16,6 +16,7 @@ import type { ResetDocumentType, ResetNotices } from '../models/SecondFactor.mod
 import type { RecoveryContactService } from './RecoveryContactService';
 import {
   accountSecurityScope,
+  createResetLink,
   hasValidEmail,
   localeOf,
   mailDateTime,
@@ -28,6 +29,7 @@ import {
 /** Da abertura até poder emitir o link, e quanto o pedido vale depois disso. */
 const WAIT_MS = 24 * 3_600_000;
 const TTL_MS = 168 * 3_600_000;
+const MAX_LINKS = 3;
 
 /** Quem fechou o pedido pela conta: vai a `closedBy`, `closeReason` e à trilha. */
 type AccountVia = 'SESSION' | 'LOGIN' | 'RESET';
@@ -43,7 +45,7 @@ export interface PasswordReleaseDeps {
     findByKey(ownerUserId: string, key: string): Promise<{ messageId: string; status: string; createdAt: Date } | null>;
   };
   renderEmail: (templateKey: string, locale: 'pt' | 'en', vars: Record<string, string>) => MailBody;
-  tokens: Pick<IPasswordResetTokenRepository, 'supersedeOpen'>;
+  tokens: Pick<IPasswordResetTokenRepository, 'create' | 'supersedeOpen'>;
   audit: AccountAuditPort;
   now?: () => Date;
 }
@@ -71,6 +73,19 @@ export type OpenReleaseResult =
   | ({ kind: 'notices-mismatch' } & ResetNotices)
   | { kind: 'notice-not-sent' }
   | { kind: 'opened'; id: string; availableAt: Date };
+
+/** Por que a equipe não age sobre um pedido; nada é escrito. */
+export type ReleaseRefusal = { kind: 'not-found' } | { kind: 'closed'; status: string } | { kind: 'expired' };
+
+export type IssueLinkResult =
+  | ReleaseRefusal
+  | { kind: 'too-early'; availableAt: Date }
+  | { kind: 'limit' }
+  | { kind: 'account-changed' }
+  | { kind: 'issued'; url: string; linksIssued: number; maxLinks: number };
+
+/** Estados em que o pedido ainda está na vaga. */
+const isOpen = (status: string) => status === 'PENDING' || status === 'RELEASED';
 
 export class PasswordReleaseService {
   private readonly now: () => Date;
@@ -171,6 +186,35 @@ export class PasswordReleaseService {
       const payload = { userId, requestId: id, operator, verifier, documentType, checks: created.checks };
       await this.record(tx, userId, 'password.release_requested', payload, 'TEAM');
       return { kind: 'opened', id, availableAt };
+    });
+  }
+
+  /**
+   * Emite o link de 1 hora (item 39), até 3 por pedido. O `UPDATE` condicional decide: sem a linha, nada é escrito. Com
+   * ela, na mesma transação anula os links abertos, grava o novo e a trilha. O endereço só existe no retorno.
+   */
+  public issueByTeam(requestId: string, operator: string, now: Date): Promise<IssueLinkResult> {
+    const { releases, tokens, users } = this.deps;
+    return users.runTransaction(async (tx): Promise<IssueLinkResult> => {
+      await releases.lock({ id: requestId }, tx); // duas emissões não leem o mesmo contador
+      const request = await releases.findById(requestId, tx);
+      if (!request) return { kind: 'not-found' };
+      if (!isOpen(request.status)) return { kind: 'closed', status: request.status };
+      if (request.expiresAt <= now) return { kind: 'expired' };
+
+      const { userId } = request;
+      const account = await users.findAccountSecurity(userId, tx);
+      if (!account || accountMark(account.password, account.email) !== request.accountMark) {
+        await this.closeStale(tx, request, operator, now);
+        return { kind: 'account-changed' };
+      }
+      if (!(await releases.takeLink(requestId, MAX_LINKS, now, tx))) {
+        return request.availableAt > now ? { kind: 'too-early', availableAt: request.availableAt } : { kind: 'limit' };
+      }
+      await tokens.supersedeOpen(userId, now, tx);
+      const link = await createResetLink(tokens, { userId, origin: 'TEAM', accountMark: request.accountMark, now }, tx);
+      await this.record(tx, userId, 'password.release_link_issued', { userId, requestId, operator }, 'TEAM');
+      return { kind: 'issued', url: link.url, linksIssued: request.linksIssued + 1, maxLinks: MAX_LINKS };
     });
   }
 
