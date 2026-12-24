@@ -30,7 +30,7 @@ const VALUE_FREE_CODES = new Set([
   'PHONE_FORMAT', 'COLUMN_NOT_IN_TABLE', 'EXAMPLE_ROW',
   // Recusas da confirmação e do desfazer: texto próprio, nunca a mensagem do motor (`rowRefusal.ts`, `rowUndo.ts`).
   'DUPLICATE_VALUE', 'ALREADY_EXISTS', 'TARGET_DELETED', 'PRICE_NOT_WRITTEN', 'WRITE_REFUSED', 'EDITED_AFTER', 'IN_USE',
-  'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS',
+  'TAX_ID_CHANGED', 'TAX_ID_PADDED', 'NAME_ALREADY_EXISTS', 'BARCODE_PADDED', 'PRODUCT_IN_SERVICE',
 ]);
 const ERASED = 'O detalhe desta mensagem foi apagado com os dados pessoais da planilha.';
 

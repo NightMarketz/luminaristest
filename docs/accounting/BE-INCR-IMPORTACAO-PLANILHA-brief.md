@@ -253,7 +253,7 @@ foi reaproveitado: é a fatia seguinte (§13).
 | Tipo | Colunas (`*` obrigatória na planilha) | "O mesmo" é, nesta ordem |
 |---|---|---|
 | Clientes | `codigo`, `nome`*, `cpf_cnpj`, `email`, `telefone`, `inscricao_estadual`, `cep`, `rua`, `numero`, `complemento`, `bairro`, `cidade`, `uf`, `unidade` | `codigo` → `cpf_cnpj` → `email`. Sem nenhum dos três: sempre cria |
-| Produtos | `codigo`, `nome`*, `marca`, `sku`, `categoria`, `uso`, `preco_venda`, `unidade` | `codigo` → `sku`. Sem nenhum dos dois: sempre cria |
+| Produtos | `codigo`, `nome`*, `marca`, `sku`, `categoria`, `uso`, `preco_venda`, `codigo_barras`, `unidade_medida`, `estoque_minimo`, `ativo`, `unidade` | `codigo` → `sku`. Sem nenhum dos dois: sempre cria. `codigo_barras` não é chave: repetido é erro de linha (as quatro novas são o CP-26 do `BE-INCR-CADASTRO-PRODUTO`) |
 | Serviços | `codigo`, `nome`*, `categoria`*, `preco`*, `duracao_min`*, `ativo` | `codigo`. Sem ele: sempre cria |
 
 **Cada campo obrigatório da tabela e de onde ele vem:**
