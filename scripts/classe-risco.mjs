@@ -212,6 +212,7 @@ export const LOTE_DURO = [
   ['**/*feAssinador*', 'assinador local do DF-e'],
   ['**/assinador*', 'estado do assinador local'],
   ['**/*iscalCertificate*', 'custódia do certificado fiscal'],
+  ['**/Certificado*DaUnidade*', 'certificado A1 da unidade: assina e transmite DF-e'],
   ['**/*iscalDocumentEmission*', 'emissão do documento fiscal'],
   // Quem chama a porta de DF-e e quem guarda segredo fiscal (F-MR-2 b, achado A2 do #1223).
   ['**/*iscalDocumentLifecycle*', 'cancela, reenvia e consulta DF-e na SEFAZ (F-MR-2 b)'],
