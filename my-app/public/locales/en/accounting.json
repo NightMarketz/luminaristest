@@ -1016,21 +1016,26 @@
       "total": "Total:",
       "valid": "Valid:",
       "invalid": "Invalid:",
-      "committed": "Saved:"
+      "committed": "Saved:",
+      "notSaved": "Not saved:"
     },
     "table": {
       "row": "Row",
       "status": "Status",
       "field": "Field",
       "error": "Error",
-      "showingLimited": "Showing 200 of {{total}} rows."
+      "showingLimited": "Showing {{shown}} of {{total}} rows.",
+      "showMore": "Show more rows",
+      "notSaved": "Not saved",
+      "retry": "Try again"
     },
     "error": {
       "generic": "An error occurred. Please try again.",
       "invalidFile": "Invalid file — upload CSV or XLSX.",
       "fileTooLarge": "File too large.",
       "asOfRequired": "Enter the date (asOf) for BS/IS.",
-      "accountRequired": "Enter the account code for the General Ledger."
+      "accountRequired": "Enter the account code for the General Ledger.",
+      "rowsFailed": "Couldn't load the result of each row."
     }
   },
   "reconciliation": {
