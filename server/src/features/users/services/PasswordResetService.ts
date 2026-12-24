@@ -16,7 +16,6 @@ import type { AccountingScope } from '../../accounting/public/accountingScope.ty
 import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';
 import type { AuthThrottleService } from './AuthThrottleService';
-import type { PasswordReleaseService } from './PasswordReleaseService';
 
 const LINK_TTL_MS = 3_600_000;
 /** Pedidos por hora: por endereço de rede, por texto digitado e pela conta achada; e o teto da conta em 24 h. */
@@ -67,13 +66,19 @@ export interface AccountAuditPort {
   ): Promise<void>;
 }
 
+/** O que o fluxo usa do pedido de liberação; quem atende é a `PasswordReleaseService`. */
+export interface PasswordReleasePort {
+  closeByLogin(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<void>;
+  closeByReset(tx: Prisma.TransactionClient, userId: string, origin: string, now: Date): Promise<void>;
+}
+
 export interface PasswordResetDeps {
   users: IUserRepository;
   tokens: IPasswordResetTokenRepository;
   throttle: AuthThrottleService;
   mail: AccountMailPort;
   audit: AccountAuditPort;
-  releases: Pick<PasswordReleaseService, 'closeByLogin' | 'closeByReset'>;
+  releases: PasswordReleasePort;
   renderEmail: (templateKey: string, locale: 'pt' | 'en', vars: Record<string, string>) => MailBody;
   now?: () => Date;
 }
