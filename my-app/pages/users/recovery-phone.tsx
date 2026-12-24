@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslation } from 'next-i18next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps } from 'next';
@@ -21,6 +21,15 @@ function RecoveryPhonePage() {
   const { t } = useTranslation('common');
   const { status, retry, phone, setPhone, currentPassword, setCurrentPassword, error, saving, submit } =
     useRecoveryPhoneForm();
+
+  // O botão desabilitado (envio) ou removido (tentar de novo) solta o foco no body: ele volta para onde a pessoa age.
+  const retried = useRef(false);
+  useEffect(() => {
+    if (error) document.getElementById(error.field === 'form' ? 'recovery-submit' : error.field)?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (retried.current) document.getElementById(status === 'form' ? 'phone' : 'recovery-retry')?.focus();
+  }, [status]);
 
   const fieldError = (field: RecoveryPhoneField) =>
     error?.field === field && (
@@ -50,7 +59,15 @@ function RecoveryPhonePage() {
             <p role="alert" className="text-sm text-rose-600 dark:text-rose-400">
               {t('recoveryPhone.loadError')}
             </p>
-            <button type="button" className={BUTTON} onClick={retry}>
+            <button
+              id="recovery-retry"
+              type="button"
+              className={BUTTON}
+              onClick={() => {
+                retried.current = true;
+                retry();
+              }}
+            >
               {t('recoveryPhone.retry')}
             </button>
           </div>
@@ -99,7 +116,7 @@ function RecoveryPhonePage() {
               {fieldError('currentPassword')}
             </div>
             {fieldError('form')}
-            <button type="submit" disabled={saving} className={BUTTON}>
+            <button id="recovery-submit" type="submit" disabled={saving} className={BUTTON}>
               {saving ? t('recoveryPhone.saving') : t('recoveryPhone.submit')}
             </button>
           </form>

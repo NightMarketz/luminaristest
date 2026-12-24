@@ -168,6 +168,7 @@ describe('página /users/recovery-phone', () => {
       fireEvent.click(screen.getByText('recoveryPhone.retry'));
     });
     expect(input('phone')).toBeTruthy();
+    expect(document.activeElement).toBe(input('phone'));
   });
 
   it('grava uma vez mesmo com envio duplo e volta para onde a pessoa ia, sem guardar o número', async () => {
@@ -210,6 +211,7 @@ describe('página /users/recovery-phone', () => {
     expect(screen.getByRole('alert').textContent).toBe(text);
     expect(input(field).getAttribute('aria-invalid')).toBe('true');
     expect(input(field).getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id);
+    expect(document.activeElement).toBe(input(field));
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
@@ -219,6 +221,7 @@ describe('página /users/recovery-phone', () => {
     await open();
     await fillAndSubmit();
     expect(screen.getByRole('alert').textContent).toBe('muitas tentativas');
+    expect(document.activeElement).toBe(document.querySelector('button[type="submit"]'));
     api.post.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'PHONE_ALREADY_SET' }));
     await submit();
     expect(nav.replace.mock.calls).toEqual([['/']]);
@@ -252,6 +255,8 @@ describe('cadastro (item 32)', () => {
       password: 'Passw0rd!',
       recoveryPhone: PHONE,
     });
+    // a tela mostra a recusa; o aviso global repetiria o nome do campo (`recoveryPhone: …`) por cima do botão
+    expect(api.post.mock.calls[0][2]).toEqual({ silent: true });
     expect(nav.push.mock.calls).toEqual([['/users/login?created=true']]);
     expect(screen.getByText('recoveryPhone.hint')).toBeTruthy();
   });
@@ -271,6 +276,7 @@ describe('cadastro (item 32)', () => {
     await submit();
     expect(screen.getByRole('alert').textContent).toBe('recoveryPhone.invalid');
     expect(input('recoveryPhone').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input('recoveryPhone'));
     expect(nav.push).not.toHaveBeenCalled();
   });
 });
