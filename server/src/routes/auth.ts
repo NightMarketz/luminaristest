@@ -10,6 +10,9 @@ import {
   confirmSecondFactor,
   disableSecondFactor,
   getSecondFactor,
+  listTrustedDevices,
+  revokeAllTrustedDevices,
+  revokeTrustedDevice,
   setupSecondFactor,
 } from '@/controllers/secondFactorController';
 import { requestPasswordReset, confirmPasswordReset } from '@/controllers/passwordResetController';
@@ -77,6 +80,10 @@ router.post('/second-factor/disable', wrongPasswordLimiter, disableSecondFactor)
 router.post('/second-factor/reset-request/cancel', wrongPasswordLimiter, cancelSecondFactorReset);
 router.post('/second-factor/recovery-phrase', wrongPasswordLimiter, changeRecoveryPhrase);
 router.post('/second-factor/recovery-phrase/confirm', confirmRecoveryPhrase);
+// Aparelhos lembrados, sempre os da própria conta (o funcionário alcança pelo mesmo prefixo).
+router.get('/second-factor/devices', listTrustedDevices);
+router.post('/second-factor/devices/revoke-all', revokeAllTrustedDevices);
+router.post('/second-factor/devices/:id/revoke', revokeTrustedDevice);
 // Fora do prefixo do fator: vale sem ele, e o funcionário não alcança (o gate abre só `second-factor`).
 router.post('/recovery-phone', wrongPasswordLimiter, changeRecoveryPhone);
 // Quem já tem conta sem número: a mesma instância do limite, para a senha errada somar.

@@ -16,6 +16,8 @@ import type { AccountingScope } from '../../accounting/public/accountingScope.ty
 import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';
 import type { AuthThrottleService } from './AuthThrottleService';
+import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
+import { SecondFactorRepository } from '../repositories/SecondFactorRepository';
 
 const LINK_TTL_MS = 3_600_000;
 /** Pedidos por hora: por endereço de rede, por texto digitado e pela conta achada; e o teto da conta em 24 h. */
@@ -81,6 +83,7 @@ export interface PasswordResetDeps {
   releases: PasswordReleasePort;
   renderEmail: (templateKey: string, locale: 'pt' | 'en', vars: Record<string, string>) => MailBody;
   now?: () => Date;
+  devices?: Pick<ISecondFactorRepository, 'revokeTrustedDevices'>;
 }
 
 /** Cadeia da segurança da conta: a do dono dos dados (o funcionário entra na cadeia do tenant). */
@@ -103,9 +106,11 @@ const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse
 
 export class PasswordResetService {
   private readonly now: () => Date;
+  private readonly devices: Pick<ISecondFactorRepository, 'revokeTrustedDevices'>;
 
   constructor(private readonly deps: PasswordResetDeps) {
     this.now = deps.now ?? (() => new Date());
+    this.devices = deps.devices ?? new SecondFactorRepository();
   }
 
   /**
@@ -142,6 +147,7 @@ export class PasswordResetService {
       if (!account || accountMark(account.password, account.email) !== link.accountMark) throw invalidLink();
       if (!(await users.replacePasswordIfUnchanged(account.id, account, passwordHash, tx))) throw invalidLink();
       await this.deps.releases.closeByReset(tx, account.id, link.origin, now);
+      await this.devices.revokeTrustedDevices(account.id, now, tx);
 
       const owner = ownerOf(account);
       // Link da equipe pode ser de conta cujo e-mail não recebe: a troca vale, sem aviso.

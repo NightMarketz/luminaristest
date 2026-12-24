@@ -2,6 +2,7 @@
  * Segundo fator no login (BRIEF BE-INCR-SEGUNDO-FATOR-LOGIN, PR-2). Segredo, código e frase nunca vão a log, trilha ou
  * mensagem de erro; os erros daqui são textos fixos.
  */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors';
 import type { KeyringSpec } from '../../../lib/secretBox';
@@ -29,6 +30,52 @@ export const SECOND_FACTOR_RESET = 'second_factor.reset';
 export const SECOND_FACTOR_RESET_REQUESTED = 'second_factor.reset_requested';
 export const SECOND_FACTOR_RESET_CANCELLED = 'second_factor.reset_cancelled';
 export const SECOND_FACTOR_RESET_EXPIRED = 'second_factor.reset_expired';
+export const SECOND_FACTOR_DEVICE_REMEMBERED = 'second_factor.device_remembered';
+export const SECOND_FACTOR_DEVICE_REVOKED = 'second_factor.device_revoked';
+
+/** Aparelho lembrado (item 35): por quanto tempo dispensa o código. */
+export const TRUSTED_DEVICE_TTL_MS = 90 * 24 * 3600 * 1000;
+
+/** O banco guarda só isto da chave do cookie. */
+export const deviceKeyHash = (key: string): string => createHash('sha256').update(key).digest('hex');
+
+const BROWSERS: [RegExp, string][] = [
+  [/Edg(e|A|iOS)?\//, 'Edge'],
+  [/OPR\//, 'Opera'],
+  [/SamsungBrowser\//, 'Samsung Internet'],
+  [/(Firefox|FxiOS)\//, 'Firefox'],
+  [/(Chrome|CriOS)\//, 'Chrome'],
+  [/Version\/.*Safari\//, 'Safari'],
+];
+const SYSTEMS: [RegExp, string][] = [
+  [/iPhone|iPad|iPod/, 'iOS'],
+  [/Android/, 'Android'],
+  [/Windows/, 'Windows'],
+  [/Mac OS X/, 'macOS'],
+  [/CrOS/, 'ChromeOS'],
+  [/Linux/, 'Linux'],
+];
+
+/** O `User-Agent` é texto de fora: dele só sai nome desta lista, nunca um pedaço do que chegou. */
+export function trustedDeviceLabel(userAgent: string | undefined): string {
+  const text = (userAgent ?? '').slice(0, 512);
+  return [BROWSERS, SYSTEMS]
+    .map((list) => list.find(([pattern]) => pattern.test(text))?.[1])
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** O que a lista mostra: nem a chave, nem o resumo. */
+export type TrustedDeviceView = { id: string; label: string; createdAt: string; expiresAt: string; current: boolean };
+
+export interface ITrustedDevice {
+  id: string;
+  userId: string;
+  keyHash: string;
+  label: string;
+  expiresAt: Date;
+  createdAt: Date;
+}
 
 /** Pedido de liberação (itens 45 a 51): espera até poder efetivar e prazo para efetivar depois disso. */
 export const RESET_WAIT_MS = 24 * 3600 * 1000;

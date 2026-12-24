@@ -535,6 +535,9 @@ export const PAYLOAD_ALLOWLIST: Record<string, readonly string[]> = {
   'second_factor.reset_requested': ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'],
   'second_factor.reset_cancelled': ['userId', 'requestId', 'via', 'operator'],
   'second_factor.reset_expired': ['userId', 'requestId'],
+  // PR-6 — aparelho lembrado. Nunca a chave, o resumo dela nem o rótulo.
+  'second_factor.device_remembered': ['userId', 'deviceId'],
+  'second_factor.device_revoked': ['userId', 'deviceId'], // sem `deviceId` = todos
 };
 
 /**

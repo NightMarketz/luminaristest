@@ -6,6 +6,7 @@ import { EnableFlow } from './EnableFlow';
 import { FieldsForm, PRIMARY, SECONDARY, type Field } from './FieldsForm';
 import { PhraseSteps } from './PhraseSteps';
 import { errorCodeOf, secondFactorErrorMessage } from './secondFactorErrors';
+import { TrustedDevices } from './TrustedDevices';
 import { useSecondFactorSection } from './useSecondFactorSection';
 
 type Flow = 'enable' | 'disable' | 'phrase' | 'phone';
@@ -173,6 +174,7 @@ export function SecondFactorSection() {
             </button>
           )}
         </div>
+        {status.enabled && <TrustedDevices />}
       </div>
     );
   };

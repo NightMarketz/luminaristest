@@ -40,6 +40,7 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   CrmReportDefinition: 'operacional',
   SavedTableView: 'operacional',
   UserSecondFactor: 'operacional', // desligado já perde segredo e resumo; sobra só a linha
+  UserTrustedDevice: 'operacional',
   Account: 'contabil-fiscal',
   AccountantAssignment: 'contabil-fiscal',
   AccountingBinding: 'contabil-fiscal',
@@ -180,6 +181,14 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
     });
     const secondFactorResult = await prisma.userSecondFactor.deleteMany({ where: { deletedAt: { lt: cutoffDate } } });
     logger.info(`[PurgeJob] UserSecondFactor: purged ${secondFactorResult.count} record(s)`);
+  });
+
+  await step('UserTrustedDevice', async () => {
+    // O vencido não passa a `deletedAt`: ninguém o toca de novo, então sai pelo prazo dele.
+    const trustedDeviceResult = await prisma.userTrustedDevice.deleteMany({
+      where: { OR: [{ deletedAt: { lt: cutoffDate } }, { expiresAt: { lt: cutoffDate } }] },
+    });
+    logger.info(`[PurgeJob] UserTrustedDevice: purged ${trustedDeviceResult.count} record(s)`);
   });
 
   await step('UserRecoveryPhoneHistory', async () => {

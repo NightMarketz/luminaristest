@@ -7,7 +7,8 @@ import {
   readChallengeToken,
   verifyToken,
 } from '../lib/jwt';
-import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
+import { clearChallengeCookie, readChallengeCookie, readTrustedDeviceCookie, setChallengeCookie, setSessionCookie, setTrustedDeviceCookie } from '@/lib/sessionCookie';
+import { TRUSTED_DEVICE_TTL_MS } from '@/features/users/models/SecondFactor.model';
 import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
 import { AppError } from '@/lib/errors';
@@ -77,7 +78,11 @@ export const login = async (req: Request, res: Response) => {
     const service = getFactory().getUserService();
     // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
-    if (await getFactory().getSecondFactorService().isEnabled(user.id)) {
+    const secondFactor = getFactory().getSecondFactorService();
+    if (
+      (await secondFactor.isEnabled(user.id)) &&
+      !(await secondFactor.isTrustedDevice(user.id, readTrustedDeviceCookie(req)))
+    ) {
       const challenge = generateChallengeToken({ userId: user.id, tokenVersion, rememberMe: rememberMe === true });
       setChallengeCookie(res, challenge, CHALLENGE_TTL_SECONDS);
       return res.json({ success: true, data: { secondFactorRequired: true } });
@@ -105,7 +110,7 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
 
     const challenge = readChallengeToken(readChallengeCookie(req));
     const service = getFactory().getSecondFactorService();
-    const { code, recoveryPhrase } = parsed.data; // o `refine` garante um dos dois
+    const { code, recoveryPhrase, rememberDevice } = parsed.data; // o `refine` garante um dos dois
     const { user, tokenVersion, rememberMe } =
       code !== undefined
         ? await service.loginWithCode(challenge, code)
@@ -114,6 +119,10 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
 
     await setPasswordSession(res, user.id, token);
     clearChallengeCookie(res);
+    if (rememberDevice) {
+      const key = await service.rememberDevice(user.id, tokenVersion, req.get('user-agent'));
+      if (key) setTrustedDeviceCookie(res, key, TRUSTED_DEVICE_TTL_MS);
+    }
     const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
     return res.json({ success: true, data });
   } catch (error) {

@@ -2282,7 +2282,13 @@ export class ApplicationFactory {
         () => getDocumentQueue()
       ),
       documentSearch: documentSearchService,
-      user: new UserService(this.repositories.user, this.policies.user, this.repositories.vector, this.documentFiles),
+      user: new UserService(
+        this.repositories.user,
+        this.policies.user,
+        this.repositories.vector,
+        this.documentFiles,
+        this.repositories.secondFactor,
+      ),
       recoveryContact: recoveryContactService,
       secondFactor: new SecondFactorService(
         this.repositories.secondFactor,
@@ -2762,6 +2768,7 @@ export class ApplicationFactory {
         audit: auditService,
         releases: passwordReleaseService,
         renderEmail,
+        devices: this.repositories.secondFactor,
       }),
       crmReport: new CrmReportService(
         dynamicTableService,

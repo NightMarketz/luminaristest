@@ -165,8 +165,12 @@ export class UserRepository implements IUserRepository {
    * @param data - Update data
    * @returns Updated user without sensitive data
    */
-  public async updateUser(id: string, data: Prisma.UserUpdateInput) {
-    const user = await prisma.user.update({
+  public async updateUser(
+    id: string,
+    data: Prisma.UserUpdateInput,
+    inSameTransaction?: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  ) {
+    const args = {
       where: { id },
       data,
       select: { // Return updated user without password
@@ -181,7 +185,14 @@ export class UserRepository implements IUserRepository {
         updatedAt: true,
         tokenVersion: true, // the version this very write produced (see UserService.updateUserForSession)
       },
-    });
+    } satisfies Prisma.UserUpdateArgs;
+    const user = inSameTransaction
+      ? await prisma.$transaction(async (tx) => {
+          const written = await tx.user.update(args);
+          await inSameTransaction(tx);
+          return written;
+        })
+      : await prisma.user.update(args);
 
     return {
       ...user,
@@ -245,8 +256,8 @@ export class UserRepository implements IUserRepository {
   }
 
   /** Current token version, or null when the user does not exist (§3.4 #3). */
-  public async getTokenVersion(id: string): Promise<number | null> {
-    const row = await prisma.user.findUnique({ where: { id }, select: { tokenVersion: true } });
+  public async getTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number | null> {
+    const row = await (tx ?? prisma).user.findUnique({ where: { id }, select: { tokenVersion: true } });
     return row ? row.tokenVersion : null;
   }
 
