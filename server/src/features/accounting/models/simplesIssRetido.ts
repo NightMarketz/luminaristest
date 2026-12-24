@@ -28,16 +28,18 @@ export interface RecebimentoDoMes {
   status: string;
 }
 export type MotivoConferir = 'sem_receita_no_mes' | 'cancelamento_ou_devolucao' | 'parceria' | 'virada_de_ano';
-export interface NotaConferir {
+export interface NotaSomada {
   documentId: string;
   numero: string | null;
   valorCents: number;
+}
+export interface NotaConferir extends NotaSomada {
   motivo: MotivoConferir;
 }
 export interface ReceitaIssRetido {
   calculadoCents: number;
-  /** Notas somadas em `calculadoCents`. */
-  notas: number;
+  /** Notas somadas em `calculadoCents`, com o valor de cada nota. */
+  somadas: NotaSomada[];
   conferir: NotaConferir[];
 }
 
@@ -56,19 +58,20 @@ export function receitaIssRetidoDoMes(input: {
   for (const n of input.notas) porVenda.set(n.saleId, [...(porVenda.get(n.saleId) ?? []), n]);
 
   let total = 0n;
-  let somadas = 0;
+  const somadas: NotaSomada[] = [];
   const conferir: NotaConferir[] = [];
   for (const [saleId, notas] of porVenda) {
     const linhas = input.linhas.filter((l) => l.saleId === saleId);
     const r = daVenda(notas, linhas, input.recebimentos.filter((x) => x.saleId === saleId), input);
+    const vistas = notas.map((n) => ({ documentId: n.id, numero: n.numero, valorCents: Number(n.valorCents) }));
     if (typeof r === 'string') {
-      conferir.push(...notas.map((n) => ({ documentId: n.id, numero: n.numero, valorCents: Number(n.valorCents), motivo: r })));
+      conferir.push(...vistas.map((v) => ({ ...v, motivo: r })));
     } else {
       total += r;
-      somadas += notas.length;
+      somadas.push(...vistas);
     }
   }
-  return { calculadoCents: Number(total), notas: somadas, conferir };
+  return { calculadoCents: Number(total), somadas, conferir };
 }
 
 function daVenda(

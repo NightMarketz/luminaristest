@@ -231,8 +231,9 @@ export const putDasSimples = async (req: Request, res: Response) => {
     if (!b.success) return bad(res, b.error.flatten());
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, b.data.unitId, { access: 'write' });
     await backfillSeCaixa(scope, p.data.competencia);
-    await getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, p.data.competencia, b.data);
-    const data = await apuracao().registrarDas(scope, p.data.competencia, b.data);
+    const data = await apuracao().registrarDas(scope, p.data.competencia, b.data, () =>
+      getFactory().getSimplesIssRetidoService().confirmarAntesDoDas(scope, p.data.competencia, b.data),
+    );
     return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);

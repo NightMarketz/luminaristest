@@ -121,7 +121,8 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
 
   it('nota com ISS retido: mostra os dois valores e o aviso; sem confirmar não registra; confirmado, manda o valor visto', async () => {
     obterIssRetido.mockResolvedValue(issRetido(comp(3), {
-      calculadoCents: 100000, declaradoCents: 80000, notas: 2, exigeConfirmacao: true,
+      calculadoCents: 100000, declaradoCents: 80000, notas: 1, exigeConfirmacao: true, conferencia: 'b'.repeat(64),
+      notasSomadas: [{ documentId: 'n1', numero: '1', valorCents: 100000 }],
       conferir: [{ documentId: 'n9', numero: '9', valorCents: 5000, motivo: 'parceria' }],
     }));
     registrarDas.mockResolvedValue(apuracaoSimples(comp(3), { dasOficial: das, divergenciaCents: 0 }));
@@ -129,6 +130,7 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     const caixa = await within(dlg).findByTestId('iss-retido');
     expect(caixa).toHaveTextContent('R$ 1.000,00');
     expect(caixa).toHaveTextContent('R$ 800,00');
+    expect(caixa).toHaveTextContent('Nota 1, R$ 1.000,00');
     expect(caixa).toHaveTextContent('Nota 9, R$ 50,00: a venda tem cota de parceiro');
     expect(caixa).toHaveTextContent('não sabe se o cliente recolheu o ISS');
     const confirmar = within(dlg).getByRole('button', { name: 'Confirmar registro' });
@@ -138,7 +140,25 @@ describe('PR-B item 9 — registrar o DAS oficial', () => {
     fireEvent.click(confirmar);
     await waitFor(() => expect(registrarDas).toHaveBeenCalledWith(comp(3), {
       unitId: 'u1', numeroDocumento: '07202603', valorCents: 260000, vencimento: '2026-04-20', issRetidoConfirmadoCents: 80000,
+      issRetidoConferencia: 'b'.repeat(64),
     }));
+  });
+
+  it.each(['iss_retido_das_mudou', 'iss_retido_das_sem_confirmacao'])('%s: mostra as notas de agora e exige confirmar de novo', async (code) => {
+    const visao = (numero: string, conferencia: string) =>
+      issRetido(comp(3), { calculadoCents: 80000, declaradoCents: 80000, notas: 1, exigeConfirmacao: true, conferencia, notasSomadas: [{ documentId: numero, numero, valorCents: 80000 }] });
+    obterIssRetido.mockResolvedValueOnce(visao('1', 'b'.repeat(64))).mockResolvedValue(visao('2', 'c'.repeat(64)));
+    registrarDas.mockRejectedValueOnce({ status: 400, code, message: 'texto do servidor' }).mockResolvedValue(apuracaoSimples(comp(3), { dasOficial: das, divergenciaCents: 0 }));
+    const dlg = await abrirDasComIss();
+    fireEvent.click(within(await within(dlg).findByTestId('iss-retido')).getByRole('checkbox'));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
+    expect(await within(dlg).findByText(/mudaram depois que você conferiu/)).toBeInTheDocument();
+    await waitFor(() => expect(within(dlg).getByTestId('iss-retido')).toHaveTextContent('Nota 2, R$ 800,00'));
+    expect(within(dlg).getByRole('checkbox')).not.toBeChecked();
+    expect(within(dlg).getByRole('button', { name: 'Confirmar registro' })).toBeDisabled();
+    fireEvent.click(within(dlg).getByRole('checkbox'));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Confirmar registro' }));
+    await waitFor(() => expect(registrarDas).toHaveBeenLastCalledWith(comp(3), expect.objectContaining({ issRetidoConferencia: 'c'.repeat(64) })));
   });
 
   it('consulta do ISS retido falhou: avisa e não deixa registrar às cegas', async () => {

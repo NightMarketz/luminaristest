@@ -3396,6 +3396,7 @@
       "bloqueada": "The preview has an alert that blocks the DAS registration — resolve it first.",
       "calculado": "Calculated (preview)",
       "conflito": "The inputs changed after the calculation — we recalculated; check the preview and register again.",
+      "issMudou": "The invoices with withheld ISS for this month changed after you checked them. We reloaded the values: check and confirm again.",
       "enviar": "Confirm registration",
       "erro": {
         "numeroObrigatorio": "Enter the document number (up to 40 characters).",
@@ -3462,6 +3463,7 @@
       "vazio": "No history declared for this month."
     },
     "issRetido": {
+      "somadas": "Invoices in the calculation:",
       "aviso": "The system knows the invoice was issued with withholding, but not whether the customer paid the ISS. Check the receipt before taking the amount out of the DAS.",
       "calculado": "From this month's invoices",
       "conferir": "Invoices left out of the calculation, to review:",

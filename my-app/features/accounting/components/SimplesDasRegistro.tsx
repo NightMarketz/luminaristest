@@ -63,7 +63,7 @@ export function SimplesDasRegistro({ unitId, competencia, previa, vigente, busy,
       return;
     }
     setFormErro(null);
-    onRegistrar(iss?.exigeConfirmacao ? { ...b.body, issRetidoConfirmadoCents: iss.declaradoCents } : b.body);
+    onRegistrar(iss?.exigeConfirmacao ? { ...b.body, issRetidoConfirmadoCents: iss.declaradoCents, issRetidoConferencia: iss.conferencia } : b.body);
   }
 
   return (

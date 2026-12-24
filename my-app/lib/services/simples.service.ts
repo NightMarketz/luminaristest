@@ -230,9 +230,12 @@ export interface SimplesIssRetido {
   calculadoCents: number;
   declaradoCents: number;
   notas: number;
+  notasSomadas: Array<{ documentId: string; numero: string | null; valorCents: number }>;
   conferir: Array<{ documentId: string; numero: string | null; valorCents: number; motivo: 'sem_receita_no_mes' | 'cancelamento_ou_devolucao' | 'parceria' | 'virada_de_ano' }>;
   parcelasSugeridas: SimplesSegregacaoParcelaInput[];
   exigeConfirmacao: boolean;
+  /** volta no registro do DAS como `issRetidoConferencia`: a confirmação só vale para o que esta visão mostrou. */
+  conferencia: string;
 }
 
 /** `calcular`/`obter` devolvem uma ou outra conforme o perfil do ano (SimplesApuracaoService.ts:182-189). */

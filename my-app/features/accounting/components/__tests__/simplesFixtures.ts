@@ -96,5 +96,6 @@ export const aliquotasSimples = (competencia: string, extra: Partial<AliquotasSi
 
 /** sugestão de segregação do ISS retido (RETENCOES-FONTE item 25, P1); por padrão, mês sem nota retida. */
 export const issRetido = (competencia: string, over: Partial<SimplesIssRetido> = {}): SimplesIssRetido => ({
-  competencia, regimeApuracao: 'COMPETENCIA', calculadoCents: 0, declaradoCents: 0, notas: 0, conferir: [], parcelasSugeridas: [], exigeConfirmacao: false, ...over,
+  competencia, regimeApuracao: 'COMPETENCIA', calculadoCents: 0, declaradoCents: 0, notas: 0, notasSomadas: [], conferir: [], parcelasSugeridas: [], exigeConfirmacao: false,
+  conferencia: 'a'.repeat(64), ...over,
 });

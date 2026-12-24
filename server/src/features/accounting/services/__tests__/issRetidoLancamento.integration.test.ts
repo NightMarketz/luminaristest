@@ -40,10 +40,15 @@ async function venda() {
   return sale.id;
 }
 
-async function pagar(saleId: string, paidAt: string = new Date().toISOString(), meio = 'Pix') {
+/** Marca a venda como paga sem passar pela ponte: o lançamento do recebimento fica para o job. */
+async function marcarPaga(saleId: string, paidAt: string, meio = 'Pix') {
   const sale = await prisma.dynamicTableData.findUniqueOrThrow({ where: { id: saleId } });
   const data = { ...(sale.data as Record<string, unknown>), paymentStatus: 'Paid', paymentMethod: meio, paidAt };
   await prisma.dynamicTableData.update({ where: { id: saleId }, data: { data: data as never } });
+  return data;
+}
+async function pagar(saleId: string, paidAt: string = new Date().toISOString(), meio = 'Pix') {
+  const data = await marcarPaga(saleId, paidAt, meio);
   await maybeSyncSaleSettled({ userId: user.id }, tables.sales, { id: saleId, data });
 }
 
@@ -211,6 +216,43 @@ describe('cancelamento e substituição sem pagamento', () => {
     expect((await f().getFiscalDocumentRepository().findById(scope(), n))?.status).toBe('CANCEL_ANALYSIS');
     expect(await f().getIssRetidoContabilService().sync(scope(), n)).toBe('nada');
     expect(await saldos(s)).toMatchObject({ deducao: 500, tomador: -500 });
+  });
+});
+
+describe('recebimento refeito pelo job: vale a nota que existia na hora do pagamento', () => {
+  const PAGO = '2026-10-10T12:00:00.000Z';
+  const hora = (id: string, h: { authorizedAt?: string; cancelledAt?: string }) => prisma.fiscalDocument.update({ where: { id }, data: h });
+
+  it('nota autorizada depois do pagamento: o recebimento entra pelo bruto', async () => {
+    const s = await venda();
+    await marcarPaga(s, PAGO);
+    const n = await nota(s);
+    await hora(n, { authorizedAt: '2026-10-10T12:00:01.000Z' });
+    await runAccountingSyncReconcile();
+    expect(await saldos(s)).toEqual({ deducao: 500, tomador: -500, aReceber: 0 });
+    expect(await avisos(n)).toEqual(['iss_retido_recebido_a_mais']);
+  });
+
+  it('nota cancelada depois do pagamento: o recebimento entra pelo líquido', async () => {
+    const s = await venda();
+    const n = await nota(s);
+    await marcarPaga(s, PAGO);
+    await cancelar(n);
+    await hora(n, { authorizedAt: '2026-10-05T12:00:00.000Z', cancelledAt: '2026-10-10T12:00:01.000Z' });
+    await runAccountingSyncReconcile();
+    expect(await saldos(s)).toEqual({ deducao: 0, tomador: 500, aReceber: 0 });
+    expect(await avisos(n)).toEqual(['iss_retido_falta_receber']);
+  });
+
+  it('nota cancelada antes do pagamento: o recebimento entra pelo bruto', async () => {
+    const s = await venda();
+    const n = await nota(s);
+    await marcarPaga(s, PAGO);
+    await cancelar(n);
+    await hora(n, { authorizedAt: '2026-10-05T12:00:00.000Z', cancelledAt: '2026-10-10T11:59:59.000Z' });
+    await runAccountingSyncReconcile();
+    expect(await saldos(s)).toEqual({ deducao: 0, tomador: 0, aReceber: 0 });
+    expect(await avisos(n)).toEqual([]);
   });
 });
 

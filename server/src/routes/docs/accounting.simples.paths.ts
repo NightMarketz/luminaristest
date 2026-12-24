@@ -313,6 +313,7 @@
  *                 vencimento:       { type: string, format: date }
  *                 sourceDocumentId: { type: string, nullable: true }
  *                 issRetidoConfirmadoCents: { type: integer, minimum: 0, description: 'Receita com ISS retido confirmada fora do DAS. Obrigatorio quando o mes tem nota com ISS retido ou parcela ISS_RETIDO; diferente da segregacao salva = 400 iss_retido_das_sem_confirmacao' }
+ *                 issRetidoConferencia: { type: string, pattern: '^[0-9a-f]{64}$', description: 'A conferencia devolvida por GET /segregacao/{competencia}/iss-retido quando a pessoa confirmou. Ausente com ISS retido no mes = 400 iss_retido_das_sem_confirmacao; notas ou valores mudaram desde entao = 400 iss_retido_das_mudou' }
  *       responses:
  *         '200': { description: 'ApuracaoSimples com dasOficial' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

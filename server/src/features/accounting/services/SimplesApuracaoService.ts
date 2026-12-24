@@ -412,8 +412,16 @@ export class SimplesApuracaoService {
   /**
    * Item 19 — PUT …/apuracoes/:competencia/das: registra o DAS oficial e persiste a apuração (supersede da anterior).
    * O mesmo número e valor de novo = reconcile da provisão, sem linha nova.
+   *
+   * `confirmarIssRetido` (RETENCOES-FONTE item 25) roda depois da montagem e devolve a reconferência para a tx: assim a receita
+   * (`impressao`) e as notas retidas que a pessoa conferiu são as mesmas que o registro grava.
    */
-  async registrarDas(scope: AccountingScope, competencia: string, input: SimplesDasRegistro): Promise<ApuracaoSimples | ApuracaoMei> {
+  async registrarDas(
+    scope: AccountingScope,
+    competencia: string,
+    input: SimplesDasRegistro,
+    confirmarIssRetido: () => Promise<(tx: Prisma.TransactionClient) => Promise<void>>,
+  ): Promise<ApuracaoSimples | ApuracaoMei> {
     this.assertManage(scope);
     // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-4 (a) + F-SD-3 (a): o documento tem de ser um SD ativo desta unidade com
     // proveniência de DAS — antes da tx (mesma checagem do histórico; retirado/outra unidade/outro tipo = 404).
@@ -432,6 +440,7 @@ export class SimplesApuracaoService {
     } = mei
       ? await this.montarMei(scope, competencia).then((x) => ({ m: x, responder: () => this.visaoMei(scope, competencia, x) }))
       : await this.montar(scope, competencia).then((x) => ({ m: x, responder: () => this.visao(scope, competencia, x) }));
+    const reconferirIssRetido = await confirmarIssRetido();
     if (vigente && vigente.numeroDocumento === input.numeroDocumento && vigente.valorOficialCents === BigInt(input.valorCents)) {
       // F-SD-8 (a): o ramo idempotente aceita o documento e grava se mudou (ausente/null = mantém o atual).
       if (sourceDocumentId && sourceDocumentId !== vigente.sourceDocumentId) await this.anexarDocumento(scope, vigente, sourceDocumentId);
@@ -449,6 +458,7 @@ export class SimplesApuracaoService {
       // (review do PR-3, achados 3–4: só os totais mensais deixavam passar segregação, contrato, folha e o PA vazio).
       const releitura = mei ? await this.montarMei(scope, competencia, tx) : await this.montar(scope, competencia, tx);
       if (releitura.impressao !== m.impressao) throw new ConflictError(`As entradas de ${competencia} mudaram depois do cálculo — calcule de novo antes de registrar o DAS.`);
+      await reconferirIssRetido(tx);
       const atual = await this.repo.findConfirmada(scope, competencia, tx);
       if (atual && (await this.repo.supersede(scope, atual.id, tx)) === 0) throw new ConflictError('Outra apuração foi registrada para esta competência ao mesmo tempo — tente de novo.');
       const row = await this.repo.create(

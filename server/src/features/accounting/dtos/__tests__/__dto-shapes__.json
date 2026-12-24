@@ -17412,6 +17412,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 8796093022207
+        },
+        "issRetidoConferencia": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [

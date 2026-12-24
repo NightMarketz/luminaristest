@@ -29,6 +29,18 @@ export function SimplesIssRetidoResumo({ iss, children }: { iss: SimplesIssRetid
           <dd className="font-mono text-neutral-100">{formatCents(iss.declaradoCents)}</dd>
         </div>
       </dl>
+      {iss.notasSomadas.length > 0 && (
+        <div>
+          <p>{t('simples.issRetido.somadas', 'Notas no cálculo:')}</p>
+          <ul className="max-h-40 list-disc overflow-y-auto pl-4">
+            {iss.notasSomadas.map((n) => (
+              <li key={n.documentId}>
+                {t('simples.issRetido.nota', 'Nota')} {n.numero ?? '—'}, {formatCents(n.valorCents)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {iss.conferir.length > 0 && (
         <div>
           <p>{t('simples.issRetido.conferir', 'Notas fora do cálculo, para conferir:')}</p>

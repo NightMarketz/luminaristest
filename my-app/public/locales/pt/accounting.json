@@ -3396,6 +3396,7 @@
       "bloqueada": "A prévia tem alerta que bloqueia o registro do DAS — resolva antes.",
       "calculado": "Calculado (prévia)",
       "conflito": "As entradas mudaram depois do cálculo — calculamos de novo; confira a prévia e registre outra vez.",
+      "issMudou": "As notas com ISS retido deste mês mudaram depois que você conferiu. Recarregamos os valores: confira e confirme de novo.",
       "enviar": "Confirmar registro",
       "erro": {
         "numeroObrigatorio": "Informe o número do documento (até 40 caracteres).",
@@ -3462,6 +3463,7 @@
       "vazio": "Sem histórico declarado neste mês."
     },
     "issRetido": {
+      "somadas": "Notas no cálculo:",
       "aviso": "O sistema sabe que a nota saiu com retenção, mas não sabe se o cliente recolheu o ISS. Confira o comprovante antes de tirar o valor do DAS.",
       "calculado": "Pelas notas do mês",
       "conferir": "Notas fora do cálculo, para conferir:",
