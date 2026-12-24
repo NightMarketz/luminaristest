@@ -295,6 +295,7 @@ export function buildSalePackageExpiredEvent(fields: {
   releasedCents: number;
   occurredAt: string;
   label: string;
+  currency: string;
 }): AccountingEvent {
   return {
     sourceType: 'sale.package.expired',
@@ -302,7 +303,7 @@ export function buildSalePackageExpiredEvent(fields: {
     unitId: fields.unitId,
     amount: 0,
     releasedCents: fields.releasedCents,
-    currency: 'BRL',
+    currency: fields.currency,
     occurredAt: fields.occurredAt,
     label: fields.label,
   };
