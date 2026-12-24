@@ -22133,6 +22133,83 @@
         }
       }
     },
+    "/api/cadastro-imports/{unitId}": {
+      "post": {
+        "summary": "Envia a planilha, valida e devolve a prévia (nada é gravado no cadastro)",
+        "tags": [
+          "CadastroImports"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "unitId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "kind"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV ou XLSX até 10 MB e 5000 linhas"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "IMPORT_CUSTOMERS",
+                      "IMPORT_PRODUCTS",
+                      "IMPORT_SERVICES"
+                    ]
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "CREATE_AND_UPDATE",
+                      "CREATE_ONLY"
+                    ],
+                    "default": "CREATE_AND_UPDATE"
+                  },
+                  "force": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "default": "false"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "job em VALIDATED e warnings do arquivo"
+          },
+          "400": {
+            "description": "Arquivo inválido, coluna obrigatória ausente, IMPORT_TOO_MANY_ROWS ou módulo não instalado"
+          },
+          "403": {
+            "description": "Sem permissão de gravar na tabela do tipo"
+          },
+          "409": {
+            "description": "FILE_ALREADY_IMPORTED: previousJobId, importedAt e remaining"
+          }
+        }
+      }
+    },
     "/api/chat": {
       "post": {
         "summary": "Generate an AI chat completion",
