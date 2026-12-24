@@ -8,7 +8,10 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb, seedUnit, seedDynamicTable, seedDynamicTableData } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
-import { commit, csv, liveData, rowsOf, setupOwner, staged, tableId, undo, upload, UNIT } from './cadastroImportFixtures';
+import request from 'supertest';
+import { app, commit, csv, jobUrl, liveData, rowsOf, setupOwner, staged, tableId, upload, UNIT } from './cadastroImportFixtures';
+
+const undo = (auth: Record<string, string>, jobId: string) => request(app).post(jobUrl(jobId, '/undo')).set(auth);
 
 const CUSTOMERS = 'IMPORT_CUSTOMERS';
 const PRODUCTS = 'IMPORT_PRODUCTS';
