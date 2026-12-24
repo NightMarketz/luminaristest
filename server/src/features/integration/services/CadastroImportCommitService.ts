@@ -20,6 +20,7 @@ import type { ICadastroAudit, ICadastroImportStore } from './cadastroImport/ICad
 import { describeJobs, KIND_TABLE, previewExpiresAt } from './cadastroImport/jobResponse';
 import { refusalOf } from './cadastroImport/rowRefusal';
 import { writeRow, type RowWriteTarget } from './cadastroImport/rowWriter';
+import type { ICadastroImportRetentionService } from './CadastroImportRetentionService';
 import type { IDynamicTableWriteEffects } from './IDynamicTableWriteEffects';
 
 /** Sem sinal de vida há mais que isto, `COMMITTING` pode ser retomado (a limpeza usa o mesmo prazo). */
@@ -34,6 +35,7 @@ export class CadastroImportCommitService {
     private readonly policy: CadastroImportPolicy,
     private readonly audit: ICadastroAudit,
     private readonly effects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
+    private readonly retention: Pick<ICadastroImportRetentionService, 'releaseFile'>,
   ) {}
 
   async commit(user: UserContext, scope: AccountingScope, jobId: string): Promise<CadastroImportJobResponse> {
@@ -66,8 +68,9 @@ export class CadastroImportCommitService {
     } finally {
       if (written > 0) this.effects.afterDataWrite(scope.ownerUserId);
     }
-    const after = await this.store.findCadastroJob(scope, jobId);
-    return this.describe(scope, after as AccountingDataExchangeJob);
+    const after = (await this.store.findCadastroJob(scope, jobId)) as AccountingDataExchangeJob;
+    await this.retention.releaseFile(after);
+    return this.describe(scope, after);
   }
 
   private async describe(scope: AccountingScope, job: AccountingDataExchangeJob): Promise<CadastroImportJobResponse> {

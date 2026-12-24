@@ -138,7 +138,9 @@ async function undoCreate(deps: RowUndoDeps, target: RowWriteTarget, row: Accoun
     await deps.records.deleteTableData(target.user, id);
   } catch (error) {
     if (!isRefusal(error)) throw error;
-    throw new Keep('IN_USE', `O cadastro está em uso e foi mantido. Motivo da tabela: ${error.message}`);
+    // A mensagem do motor é em inglês; dela só interessa qual tabela usa o registro.
+    const where = /(?:in table|referenced by) '([^']+)'/.exec(error.message)?.[1];
+    throw new Keep('IN_USE', `O cadastro está em uso${where ? ` em "${where}"` : ''}: foi mantido.`);
   }
   await deps.inTurn((tx) => undone(deps, row, tx));
 }
