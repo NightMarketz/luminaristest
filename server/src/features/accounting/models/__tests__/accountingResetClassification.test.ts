@@ -35,6 +35,7 @@ const NAO_CONTABEIS = [
   'AgentChannel',
   // BE-INCR-SEGUNDO-FATOR-LOGIN: segundo fator e telefone de recuperação são segurança da CONTA; o reset não os apaga.
   'UserSecondFactor',
+  'SecondFactorResetRequest',
   'UserRecoveryContact',
   'UserRecoveryPhoneHistory',
   // RAG-PR-C: consumo de IA dos documentos (conta para o teto da chave), como 'AgentTurn'; não é contabilidade.
