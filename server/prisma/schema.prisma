@@ -50,6 +50,7 @@ model User {
   dimensionDefinitions       DimensionDefinition[] // Relation to DimensionDefinition (cost-center/project dimensions, INCR-DIM)
   counterparties             Counterparty[] // Relation to Counterparty (supplier/customer catalog, INCR-COUNTERPARTY)
   inventoryItems             InventoryItem[] // Relation to InventoryItem (perpetual inventory subledger, INCR-INVENTORY)
+  stockAdjustments           StockAdjustment[] // Relation to StockAdjustment (BE-INCR-ESTOQUE-COM-VALOR)
   accountingBindings         AccountingBinding[] // Relation to AccountingBinding (A Prensa, BE-INCR-BINDING-PRESS)
   kitInstallations           KitInstallation[] // BE-INCR-KIT-SETOR PR-2 — kit de setor instalado por unidade
   roleAccountOverrides       RoleAccountOverride[] // BE-INCR-KIT-SETOR PR-3 — ajuste papel→conta do contador
@@ -1626,6 +1627,58 @@ model StockMovement {
   @@unique([inventoryItemId, kind, sourceType, sourceId]) // D-b: per-item idempotency backstop (multi-item sale → N COGS rows, same saleId, distinct item)
   @@index([inventoryItemId, occurredAt])
   @@map("stock_movements")
+}
+
+// Stock adjustment document (BE-INCR-ESTOQUE-COM-VALOR EV-4; ADR-INCR-INVENTORY-AJUSTE D1/D2). The row is the INTENT: it is
+// written in the same transaction as the subledger movements of every line; the physical stock and the ledger entry follow in
+// their own commits, resumable from this row. An applied adjustment is never edited: it is reversed. `coveredCents` is the part
+// the imported opening balance already carries in the ledger, `postCents` the part that is posted; they always add up to
+// `valueCents`. `leaseOwner`/`leaseUntil` give one executor at a time the right to run the steps.
+model StockAdjustment {
+  id              String                @id @default(cuid())
+  userId          String // scope owner (AccountingScope.ownerUserId)
+  user            User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unitId          String // business unit (scoped string, not a FK)
+  clientKey       String // idempotency key minted by the client, one per unit
+  bodyHash        String // sha256 of the request body: the same key with another body is refused
+  kind            String // OPENING | VALUATION (see STOCK_ADJUSTMENT_KINDS)
+  status          String                @default("DRAFT") // DRAFT | APPLYING | APPLIED | REVERSING | REVERSED
+  occurredOn      String // YYYY-MM-DD, validated calendar day
+  reversalDate    String? // YYYY-MM-DD of the reversal
+  note            String?
+  valueCents      BigInt // sum of the lines, integer cents
+  coveredCents    BigInt                @default(0)
+  postCents       BigInt
+  entryId         String? // ledger entry of `postCents`; null when nothing was left to post
+  reversalEntryId String?
+  blockedReason   String? // why the steps stopped (see STOCK_ADJUSTMENT_BLOCKED_REASONS)
+  leaseOwner      String?
+  leaseUntil      DateTime?
+  createdById     String
+  reversedById    String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  deletedAt       DateTime?
+  lines           StockAdjustmentLine[]
+
+  @@unique([userId, unitId, clientKey])
+  @@index([userId, unitId, status])
+  @@map("stock_adjustments")
+}
+
+// One product of an adjustment. Append-only, like the movement it books.
+model StockAdjustmentLine {
+  id            String          @id @default(cuid())
+  adjustmentId  String
+  adjustment    StockAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+  productRef    String // scoped ref to a DynamicTable product row (as InventoryItem.productRef)
+  qtyDelta      Int // signed unit delta
+  valueCents    BigInt // total cost of the line, integer cents
+  unitCostCents BigInt? // informed unit cost; null when the line is valued at the average cost
+  createdAt     DateTime        @default(now())
+
+  @@unique([adjustmentId, productRef])
+  @@map("stock_adjustment_lines")
 }
 
 // ── A Prensa (BE-INCR-BINDING-PRESS, Fase P1) — ADR-P1-binding-press.md, F-P1-2(b) ──
