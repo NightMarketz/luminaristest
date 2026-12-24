@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
 import { useTranslation } from 'next-i18next';
-import { IMessage, ICustomizationState, ICreationChoicePrompt, CreationChoice, ICreationError, InterviewModuleOption, ModuleKey } from '../types/InterviewTypes';
+import { IMessage, ICustomizationState, IChoicePrompt, CreationChoice, SummaryChoice, ICreationError, InterviewModuleOption, ModuleKey } from '../types/InterviewTypes';
 import { ITable } from '../types/RightSidebarTypes';
 import { SetupApiError, SetupService, type CreateDashboardPayload, type CreateDashboardResult } from '../../../lib/services/setup.service';
 import { InterviewApiError, InterviewService } from '@/lib/services/interview.service';
@@ -43,7 +43,7 @@ interface ChatInterviewReply {
   sessionId?: string;
   startCustomization?: boolean;
   customizationState?: ICustomizationState;
-  choicePrompt?: ICreationChoicePrompt | null;
+  choicePrompt?: IChoicePrompt | null;
   moduleOptions?: InterviewModuleOption[];
   /** W1 (F-W1-2 a): só no fim da customização (COMPLETED) — o servidor consolidou a sessão. */
   creation?: CustomCreationDraft;
@@ -94,8 +94,8 @@ export function useAiInterview() {
   const [fiscalPendente, setFiscalPendente] = useState<Omit<CreateRequest, 'fiscal' | 'modules'> | null>(null);
   // W1 (F-W1-6 a + sincronização): trava enquanto a sessão regrava os módulos.
   const [isSyncingModules, setIsSyncingModules] = useState(false);
-  // W3 FE item 7: o servidor pede os botões criar × customizar (`choicePrompt` do último turno).
-  const [choicePrompt, setChoicePrompt] = useState<ICreationChoicePrompt | null>(null);
+  // W3 FE item 7: o servidor pede botões no último turno (`choicePrompt`): criar × customizar ou confirmar o resumo.
+  const [choicePrompt, setChoicePrompt] = useState<IChoicePrompt | null>(null);
   // W5 item 14 (FE-INCR-W5-MODULES): módulos do turno MATCHING_PRESET e a seleção (começa pelos `suggested`).
   const [moduleOptions, setModuleOptions] = useState<InterviewModuleOption[]>([]);
   const [selectedModules, setSelectedModules] = useState<ModuleKey[]>([]);
@@ -218,8 +218,9 @@ export function useAiInterview() {
     }
   }
 
-  /** Posta um turno da entrevista; `choice` (W3 item 8/9) decide o estágio de criação sem ler o texto. */
-  async function postTurn(newMessages: IMessage[], choice?: CreationChoice) {
+  /** Posta um turno da entrevista; o botão (`choice` ou `summaryChoice`, W3) decide o estágio sem ler o texto. */
+  async function postTurn(newMessages: IMessage[], button: Pick<ChatInterviewInput, 'choice' | 'summaryChoice'> = {}) {
+    const { choice, summaryChoice } = button;
     setIsLoading(true);
 
     try {
@@ -233,6 +234,7 @@ export function useAiInterview() {
           ...(presetKey ? { presetKey } : {}),
           ...(sessionId ? { sessionId } : {}),
           ...(choice ? { choice } : {}),
+          ...(summaryChoice ? { summaryChoice } : {}),
           // W1 (F-W1-6 a): a sessão de customização nasce com os módulos marcados.
           ...(choice === 'customize' && selectedModules.length > 0 ? { modules: selectedModules } : {}),
           ...localeField
@@ -314,16 +316,19 @@ export function useAiInterview() {
     await postTurn(newMessages);
   }
 
-  /** W3 FE (itens 8–9, 12): clique nos botões criar × customizar — envia `choice` no corpo, uma vez por vez. */
-  async function sendCreationChoice(choice: CreationChoice) {
+  /** W3 FE (itens 8–9, 12): clique num botão de escolha — um envio por vez. */
+  async function sendButton(button: Pick<ChatInterviewInput, 'choice' | 'summaryChoice'>) {
     if (choiceInFlight.current || isLoading || isCreating) return;
     choiceInFlight.current = true;
     try {
-      await postTurn(messages, choice);
+      await postTurn(messages, button);
     } finally {
       choiceInFlight.current = false;
     }
   }
+
+  const sendCreationChoice = (choice: CreationChoice) => sendButton({ choice });
+  const sendSummaryChoice = (summaryChoice: SummaryChoice) => sendButton({ summaryChoice });
 
   const handleSelectTable = (table: ITable) => {
     const tableWithKeysAndFields = {
@@ -443,6 +448,7 @@ export function useAiInterview() {
     presetKey,
     choicePrompt,
     sendCreationChoice,
+    sendSummaryChoice,
     fiscalPendente: fiscalPendente !== null,
     confirmarFiscal,
     moduleOptions,

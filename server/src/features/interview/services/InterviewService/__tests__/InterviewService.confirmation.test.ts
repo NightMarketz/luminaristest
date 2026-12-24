@@ -282,4 +282,21 @@ describe('o resumo é a fala que começa como a confirmação, não a última da
 
     expect(classify.mock.calls[0][0]).toBe(`Resumo apresentado: ${summary}\nResposta do usuário: isso`);
   });
+
+  it('com dois resumos vale o último, e fala do usuário com o mesmo começo não conta', async () => {
+    classify.mockResolvedValue('unclear');
+    const corrigido = QUESTION.replace('um salão de beleza', 'uma barbearia');
+    const messages: IMessage[] = [
+      { role: 'assistant', content: QUESTION },
+      { role: 'user', content: 'na verdade é uma barbearia' },
+      { role: 'assistant', content: corrigido },
+      { role: 'assistant', content: ERRO },
+      { role: 'user', content: QUESTION.replace('um salão de beleza', 'outra coisa') },
+    ];
+
+    const result = await service().processTurn('CONFIRMING_BUSINESS', messages, 'u1');
+
+    expect(result.response).toBe(corrigido);
+    expect(classify.mock.calls[0][0]).toContain(`Resumo apresentado: ${corrigido}\n`);
+  });
 });
