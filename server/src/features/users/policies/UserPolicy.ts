@@ -85,4 +85,22 @@ export class UserPolicy implements IUserPolicy {
   public canManageOwnSecondFactor(actor: UserContext | null, targetUserId: string): boolean {
     return Boolean(actor) && actor!.userId === targetUserId;
   }
+
+  public canResetAnySecondFactor(actor: UserContext | null): boolean {
+    return !!actor && actor.role === Role.ADMIN && actor.actorKind !== 'MEMBER';
+  }
+
+  public canResetSecondFactor(
+    actor: UserContext | null,
+    targetUserId: string,
+    targetRole: string,
+    membership: { status: string } | null,
+  ): boolean {
+    return (
+      this.canResetAnySecondFactor(actor) &&
+      actor!.userId !== targetUserId &&
+      targetRole === Role.USER &&
+      membership?.status === 'ACTIVE'
+    );
+  }
 }

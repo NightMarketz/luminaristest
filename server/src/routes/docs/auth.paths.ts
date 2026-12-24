@@ -75,7 +75,7 @@
  *                   type: string
  *       responses:
  *         '200':
- *           description: Login successful – returns JWT token and user profile
+ *           description: 'Login successful – returns JWT token and user profile. Com o segundo fator ligado: data.secondFactorRequired=true, cookie lumi_mfa e nenhuma sessão'
  *           content:
  *             application/json:
  *               schema:
@@ -119,6 +119,23 @@
  *         '204': { description: Logout successful – no content }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '500': { $ref: '#/components/responses/InternalServerError' }
+ *   /api/auth/login/second-factor:
+ *     post:
+ *       summary: Passo 2 do login, com o código do aplicativo ou a frase (desafio no cookie lumi_mfa)
+ *       tags: [Auth]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, description: 'code (6 dígitos) ou recoveryPhrase, um só', properties: { code: { type: string }, recoveryPhrase: { type: string } } }
+ *       responses:
+ *         '200': { description: 'user (e secondFactorOffByRecovery: true com a frase); grava o cookie de sessão' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { description: 'SECOND_FACTOR_INVALID ou SECOND_FACTOR_CHALLENGE_EXPIRED' }
+ *         '403': { description: CSRF_ORIGIN_MISMATCH }
+ *         '429': { description: 'SECOND_FACTOR_LOCKED (retryAfterSeconds) ou limite por IP do login' }
+ *         '503': { description: second_factor_key_missing }
+ *
  *   # Segundo fator: a conta é sempre a da sessão. O segredo e a frase só saem em setup e recovery-phrase.
  *   /api/auth/second-factor:
  *     get:
