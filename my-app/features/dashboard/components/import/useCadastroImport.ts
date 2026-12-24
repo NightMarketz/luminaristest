@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLatestRef } from '../../../../lib/hooks/useLatestRef';
 import { useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
+import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { cadastroImportService as service } from '../../../../lib/services/cadastroImport.service';
 import type {
   CadastroImportDuplicate, CadastroImportFormat, CadastroImportJob, CadastroImportKind, CadastroImportMode,
@@ -48,12 +49,43 @@ interface History {
 
 const EMPTY_HISTORY: History = { items: [], total: 0, page: 0, loading: true, error: null };
 
-export function useCadastroImport(kind: CadastroImportKind, tables: IDynamicTable[], onDataChanged: () => void) {
-  const unitsTableId = useMemo(
-    () => (tables.find((t) => t.internalName === 'units') ?? tables.find((t) => /^(unidades|units)$/i.test(t.name)))?.id,
-    [tables],
-  );
-  const unitsSource = useTableData(unitsTableId ?? '');
+/**
+ * Unidades da conta. O hook busca a tabela ele mesmo: nem toda tela passa a tabela de unidades (serviços recebe só
+ * as dela).
+ */
+function useUnitsSource() {
+  const [found, setFound] = useState<{ id: string; error: ImportError | null } | null>(null);
+  const begin = useLatestRequest();
+  const find = useCallback(() => {
+    const isCurrent = begin();
+    return Promise.resolve()
+      .then(() => DynamicTableService.getTables())
+      .then(
+        (res) => {
+          const list: IDynamicTable[] = Array.isArray(res?.data) ? (res.data as IDynamicTable[]) : [];
+          const table = list.find((t) => t.internalName === 'units') ?? list.find((t) => /^(unidades|units)$/i.test(t.name));
+          if (isCurrent()) setFound({ id: table?.id ?? '', error: null });
+        },
+        (raw: unknown) => {
+          if (isCurrent()) setFound({ id: '', error: toImportError(raw) });
+        },
+      );
+  }, [begin]);
+  useEffect(() => {
+    void find();
+  }, [find]);
+  const source = useTableData(found?.id ?? '');
+  return {
+    records: source.records,
+    loading: !found || (!!found.id && !source.hasLoaded && !source.error),
+    forbidden: source.forbidden || found?.error?.status === 403,
+    failed: !!found?.error || !!source.error,
+    retry: () => (found?.id ? source.refetch() : find()),
+  };
+}
+
+export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () => void) {
+  const unitsSource = useUnitsSource();
   const units = useMemo(
     () => unitsSource.records.map((r) => {
       const data = (r.data ?? {}) as Record<string, unknown>;
@@ -249,10 +281,10 @@ export function useCadastroImport(kind: CadastroImportKind, tables: IDynamicTabl
 
   return {
     units, unitId, changeUnit,
-    unitsLoading: !!unitsTableId && unitsSource.isLoading,
+    unitsLoading: unitsSource.loading,
     unitsForbidden: unitsSource.forbidden,
-    unitsError: !!unitsSource.error,
-    retryUnits: unitsSource.refetch,
+    unitsError: unitsSource.failed,
+    retryUnits: unitsSource.retry,
     step, work, action, error, job, rows, fileWarnings, history,
     loadHistory, reset, upload, openPrevious, commit, undo, download,
   };
