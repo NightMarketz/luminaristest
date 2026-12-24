@@ -3,12 +3,15 @@ import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
 import { centsFromDb } from '../models/money';
-import { COVERING_ADJUSTMENT_STATUSES } from '../models/StockAdjustment.model';
+import { COVERING_ADJUSTMENT_STATUSES, type AdjustmentBlockedReason } from '../models/StockAdjustment.model';
 import type { CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
 
 const withLines = { lines: { orderBy: { productRef: 'asc' } } } as const;
 
-/** Prisma-backed stock adjustment document (see the contract). No business rule here. */
+/**
+ * Prisma-backed stock adjustment document (see the contract). No business rule here. The possession and the final status move
+ * by conditional `updateMany` (SQLite serializes writers): `count === 1` is the only proof of having won.
+ */
 export class StockAdjustmentRepository implements IStockAdjustmentRepository {
   public async create(scope: AccountingScope, data: CreateStockAdjustmentData, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines> {
     const { lines, ...header } = data;
@@ -42,6 +45,36 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     tx: Prisma.TransactionClient,
   ): Promise<StockAdjustmentWithLines> {
     return tx.stockAdjustment.update({ where: { id, ...accountingScopeWhere(scope) }, data: coverage, include: withLines });
+  }
+
+  public async claimLease(scope: AccountingScope, id: string, lease: { owner: string; now: Date; until: Date }): Promise<boolean> {
+    return this.updateApplying(
+      scope,
+      { id, OR: [{ leaseUntil: null }, { leaseUntil: { lt: lease.now } }] },
+      { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null },
+    );
+  }
+
+  public async renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }, tx?: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateApplying(scope, { id, leaseOwner: lease.owner, leaseUntil: { gt: lease.validPast } }, { leaseUntil: lease.until }, tx);
+  }
+
+  public async releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean> {
+    return this.updateApplying(scope, { id, leaseOwner: owner }, { leaseOwner: null, leaseUntil: null, blockedReason });
+  }
+
+  public async markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null): Promise<boolean> {
+    return this.updateApplying(scope, { id, leaseOwner: owner }, { status: 'APPLIED', entryId, blockedReason: null, leaseOwner: null, leaseUntil: null });
+  }
+
+  private async updateApplying(
+    scope: AccountingScope,
+    where: Prisma.StockAdjustmentWhereInput,
+    data: Prisma.StockAdjustmentUpdateManyMutationInput,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await (tx ?? prisma).stockAdjustment.updateMany({ where: { ...where, ...accountingScopeWhere(scope), status: 'APPLYING', deletedAt: null }, data });
+    return count === 1;
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
