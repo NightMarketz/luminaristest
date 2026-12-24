@@ -50,13 +50,13 @@ export function upload(
   auth: Record<string, string>,
   kind: string,
   file: Buffer,
-  extra: { filename?: string; mode?: string; force?: string; unitId?: string } = {},
+  extra: { filename?: string; contentType?: string; mode?: string; force?: string; unitId?: string } = {},
 ) {
   const req = request(app).post(`/api/cadastro-imports/${extra.unitId ?? UNIT}`).set(auth).field('kind', kind);
   if (extra.mode) req.field('mode', extra.mode);
   if (extra.force) req.field('force', extra.force);
   const filename = extra.filename ?? 'planilha.csv';
-  return req.attach('file', file, { filename, contentType: 'text/csv' });
+  return req.attach('file', file, { filename, contentType: extra.contentType ?? 'text/csv' });
 }
 
 export const rowsOf = async (auth: Record<string, string>, jobId: string) =>
