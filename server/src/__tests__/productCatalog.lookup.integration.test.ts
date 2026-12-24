@@ -4,6 +4,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 const EAN = '7891000315507';
@@ -51,7 +52,7 @@ describe('busca por código (CP-12)', () => {
 
   beforeAll(async () => {
     shampoo = await product(dona, { barcode: EAN, brand: 'Marca A' });
-    await created(dona, 'stockMovements', { productId: shampoo, unitId: dona.unitId, type: 'In', quantity: 10, reason: 'Adjustment' });
+    await systemStockEntry(dona.user.id, dona.tables.stockMovements, { productId: shampoo, unitId: dona.unitId, type: 'In', quantity: 10 });
     const row = await productUnitOf(dona, shampoo);
     const data = { ...(row.data as Record<string, unknown>), salePrice: 49.9, reserved: 3, reorderPoint: 4, nextExpiryDate: '2099-12-31T00:00:00.000Z' };
     await prisma.dynamicTableData.update({ where: { id: row.id }, data: { data: data as object } });
@@ -76,7 +77,7 @@ describe('busca por código (CP-12)', () => {
 
   it('diz que venceu, pelo dia escrito', async () => {
     const productId = await product(dona, { name: 'Creme', sku: 'VENCIDO-1' });
-    await created(dona, 'stockMovements', { productId, unitId: dona.unitId, type: 'In', quantity: 1, reason: 'Adjustment' });
+    await systemStockEntry(dona.user.id, dona.tables.stockMovements, { productId, unitId: dona.unitId, type: 'In', quantity: 1 });
     const row = await productUnitOf(dona, productId);
     await prisma.dynamicTableData.update({
       where: { id: row.id },

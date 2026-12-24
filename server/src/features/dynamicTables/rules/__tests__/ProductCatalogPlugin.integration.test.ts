@@ -126,7 +126,7 @@ describe('CP-13 a CP-15 — código de barras e unidade de medida', () => {
   it('produto novo nasce em UN; com saldo 10, virar CX mantém o saldo e os movimentos; 7 caracteres é 400 (critério 22)', async () => {
     const productId = await newProduct();
     expect(await dataOf(productId)).toMatchObject({ unitOfMeasure: 'UN' });
-    await created('stockMovements', { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' });
+    await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
     const rows = () =>
       prisma.dynamicTableData.findMany({
         where: { dynamicTableId: { in: [tables.productUnits, tables.stockMovements] } },

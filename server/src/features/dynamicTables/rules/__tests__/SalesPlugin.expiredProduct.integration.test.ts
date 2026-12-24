@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 let user: { id: string; username: string };
@@ -43,7 +44,7 @@ async function newProduct(nextExpiryDate?: string, unit = unitId): Promise<strin
   const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  expect((await post(tables.stockMovements, { productId, unitId: unit, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId: unit, type: 'In', quantity: 10 });
   if (nextExpiryDate) expect((await setUnitField(productId, { nextExpiryDate }, unit)).status).toBe(200);
   return productId;
 }
@@ -165,7 +166,7 @@ describe('CP-11 — produto vencido na venda', () => {
 
   it('a validade é a da unidade da venda (critério 38)', async () => {
     const productId = await newProduct('2027-01-31');
-    expect((await post(tables.stockMovements, { productId, unitId: otherUnitId, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+    await systemStockEntry(user.id, tables.stockMovements, { productId, unitId: otherUnitId, type: 'In', quantity: 10 });
     expect((await setUnitField(productId, { nextExpiryDate: '2027-12-31' }, otherUnitId)).status).toBe(200);
     const [here, there] = [await newSale(), await newSale(otherUnitId)];
     at(DAY_1);
