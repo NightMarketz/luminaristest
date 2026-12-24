@@ -91,7 +91,7 @@
 >     copia; a rotina refaz as seguintes do mesmo ano.
 > 14. **Ano novo sem o perfil fiscal do ano** (itens 4 e 6; `L-20261223-134958-f74a`): *"Prazos do regime anterior"*. As obrigações
 >     do ano novo nascem com o prazo do regime do ano anterior, e cada uma pede o cadastro do perfil. Nada é calculado nem
->     confirmado antes dele. Empresa encerrada ou com saída do Simples marcada no ano anterior não tem regime a repetir: espera o
+>     confirmado antes dele. Empresa encerrada (no Simples e no MEI, com o CNPJ baixado) ou com saída do Simples marcada no ano anterior não tem regime a repetir: espera o
 >     perfil. Cadastrado o perfil, a rotina acerta ou retira o que o regime novo muda.
 > 15. **Adoção no meio do ano** (item 6; `L-20261223-135005-90bb`): *"Escolher desde quando"*. O perfil ganha
 >     `complianceTrackingSince` (mês do próprio ano). O que acabou antes sai do calendário, sem se dizer pago; as anuais ficam, e o
@@ -103,6 +103,10 @@
 >     no disco (PR próprio, `L-20261223-175218-f4c2`).
 > 18. **Encerrar o exercício com DAS sem a provisão** (item 17b; `L-20261223-221603-63fa`; dono, 24/12/2026): *"Travar, como os
 >     outros"*. O encerramento recusa e lista cada competência com o motivo, em qualquer unidade da empresa.
+> 19. **Simples ou MEI que parou sem baixar o CNPJ** (itens 4 e 6; `L-20261224-095527-4552`; dono, 24/12/2026): *"Guardar a data
+>     da baixa"*. O perfil ganha `baixaCnpjEm`, só no Simples e no MEI. Até ela, o DAS e as declarações continuam no calendário (Res.
+>     CGSN 140/2018 arts. 72 § 7º e 101), e as de depois da parada perguntam pela baixa. Com ela, a declaração anual vence no
+>     prazo de situação especial, sem pergunta. No Lucro, vale o encerramento da atividade.
 >
 > Pela execução, sem mudar decisão:
 > - o lançamento de encerramento conta como mudança do razão (item 21), que sem ele o arquivo sai sem o resultado encerrado;
@@ -110,8 +114,8 @@
 >   não está no sistema;
 > - **empresa encerrada no ano**: ECD, ECF, DEFIS, bloco anual do PGDAS-D e DASN-SIMEI aparecem no prazo de situação especial, e o
 >   último IRPJ e a última CSLL (o trimestre do evento, ou o ajuste anual) no último dia útil do mês seguinte ao evento (Lei
->   9.430/1996 art. 5º § 4º; IN RFB 1.700/2017 arts. 239 §§ 5º e 6º e 240 p.ú.). O sistema sabe que a atividade parou, não se houve
->   extinção: mostra o prazo mais cedo, pergunta e diz o prazo normal;
+>   9.430/1996 art. 5º § 4º; IN RFB 1.700/2017 arts. 239 §§ 5º e 6º e 240 p.ú.). No Lucro, o sistema sabe que a atividade parou,
+>   não se houve extinção: mostra o prazo mais cedo, pergunta e diz o prazo normal. No Simples e no MEI, vale a baixa (19);
 > - **anos anteriores** (item 6): a rotina também enxerga os anos com obrigação no calendário até 5 anos atrás (CTN art. 173 I). Ano
 >   sem prazo em aberto só volta por fato novo: lançamento, entrada informada ou marcação desfeita;
 > - uma obrigação que esperava algo e já não é das que a rotina prepara volta a `EXPECTED`, com a pergunta do calendário (§7).

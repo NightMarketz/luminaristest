@@ -10,7 +10,7 @@ const LINHAS = [
   { ...FERIADOS_SEMENTE[0], id: 'local-teste', tabela: 'FERIADO_LOCAL', chave: '03-02', discriminador: MUNICIPIO, valorTexto: null, vigenteDesde: '2020-01-01', vigenteAte: null },
 ];
 const perfil = (anoCalendario: number, regime: string) => ({
-  anoCalendario, regime, inativa: false, formaApuracaoIrpjCsll: null, inicioAtividadeEm: null, encerramentoAtividadeEm: null, simplesExclusaoEfeitosEm: null,
+  anoCalendario, regime, inativa: false, formaApuracaoIrpjCsll: null, inicioAtividadeEm: null, encerramentoAtividadeEm: null, baixaCnpjEm: null, simplesExclusaoEfeitosEm: null,
   aporteInvestidorAnjo: false, livroCaixaSemEscrituracao: false, distribuicaoAcimaBase: false,
 });
 function montar(perfis: Array<ReturnType<typeof perfil>>, municipios: Array<string | null> = ['3550308']) {
@@ -34,7 +34,15 @@ it('sem o perfil do ano, mas com o do anterior ⇒ os prazos do regime anterior,
 });
 
 it.each([
-  ['encerrada', { encerramentoAtividadeEm: '2026-10-15' }],
+  ['parada e sem a baixa: o ano inteiro', null, 12],
+  ['com a baixa em 10/02/2027: só até ela', '2027-02-10', 2],
+])('MEI sem o perfil do ano, %s', async (_caso, baixaCnpjEm, meses) => {
+  const os = await montar([{ ...perfil(2026, 'MEI'), encerramentoAtividadeEm: '2026-10-15', baixaCnpjEm } as never]).adapter.expectedOccurrences('pj', 2027);
+  expect(os?.filter((o) => o.obligation === 'DAS')).toHaveLength(meses);
+});
+
+it.each([
+  ['com o CNPJ baixado', { encerramentoAtividadeEm: '2026-10-15', baixaCnpjEm: '2026-11-20' }],
   ['fora do Simples', { simplesExclusaoEfeitosEm: '2026-11-01' }],
 ])('empresa %s no ano anterior ⇒ o regime não continua: null', async (_caso, over) => {
   await expect(montar([{ ...perfil(2026, 'SIMPLES'), ...over } as never]).adapter.expectedOccurrences('pj', 2027)).resolves.toBeNull();

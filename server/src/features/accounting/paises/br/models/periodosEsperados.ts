@@ -15,6 +15,18 @@ export interface PerfilPeriodos {
   formaApuracaoIrpjCsll: string | null;
   inicioAtividadeEm: string | null;
   encerramentoAtividadeEm: string | null;
+  baixaCnpjEm: string | null;
+}
+
+export const ehDoSimples = (regime: string): boolean => regime === 'SIMPLES' || regime === 'MEI';
+
+/**
+ * O dia em que as obrigações da empresa acabam; `null` = não acabaram. No lucro, quando a atividade para. No Simples e no MEI, só
+ * na baixa do CNPJ (dono, 24/12/2026): parado, o MEI ainda deve o valor fixo (Res. CGSN 140/2018 art. 101), e a ME ou EPP ainda
+ * entrega a declaração (art. 72 § 7º).
+ */
+export function fimDasObrigacoes(perfil: Pick<PerfilPeriodos, 'regime' | 'encerramentoAtividadeEm' | 'baixaCnpjEm'>): string | null {
+  return ehDoSimples(perfil.regime) ? perfil.baixaCnpjEm : perfil.encerramentoAtividadeEm;
 }
 
 export interface PeriodoDoAno {
@@ -67,9 +79,9 @@ export function periodosPisCofins(
   return { modalidade, periodos };
 }
 
-/** Simples e MEI: as 12 competências do ano, como no lucro: antes do mês de início ou depois do de encerramento ⇒ fora da atividade. */
+/** Simples e MEI: as 12 competências do ano; antes do mês de início ou depois do mês da baixa ⇒ fora da atividade. */
 export function periodosSimples(perfil: PerfilPeriodos, ano: number): PeriodoDoAno[] | null {
-  if (perfil.regime !== 'SIMPLES' && perfil.regime !== 'MEI') return null;
-  const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm);
+  if (!ehDoSimples(perfil.regime)) return null;
+  const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, fimDasObrigacoes(perfil));
   return Array.from({ length: 12 }, (_, i) => ({ periodo: `${ano}-${String(i + 1).padStart(2, '0')}`, ativo: meses.includes(i + 1) }));
 }

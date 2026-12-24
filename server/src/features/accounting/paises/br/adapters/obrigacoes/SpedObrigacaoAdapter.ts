@@ -10,6 +10,7 @@ import type { Prerequisite } from '../../../../models/complianceCycle';
 import type { RegimeEmpresa } from '../../../../models/regimeEmpresa';
 import { lerPedidoSped } from '../../../../models/spedPedido';
 import { aplicarPerfilNoCorpo, recusaDeRegime, type PerfilParaPrefill, type SpedTarget } from '../../../../models/spedPerfilPrefill';
+import { fimDasObrigacoes } from '../../models/periodosEsperados';
 import type { FileOutcome, ObligationFilePort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
 import type { IAccountingContactRepository } from '../../../../repositories/IAccountingContactRepository';
 import type { ICompanyFiscalProfileRepository } from '../../../../repositories/ICompanyFiscalProfileRepository';
@@ -102,8 +103,8 @@ export class SpedObrigacaoAdapter implements ObligationFilePort {
     const perfil = await this.deps.profiles.findByYear(scope, year);
     if (!perfil) throw new FaltaNoPedido(`Cadastre o perfil fiscal da empresa de ${year}.`, 'NO_PROFILE_FOR_YEAR');
     // O rascunho que já existia quando a pessoa informou o encerramento: vai de janeiro a dezembro e pode não ser o devido.
-    if (perfil.encerramentoAtividadeEm?.startsWith(`${year}-`)) {
-      throw new FaltaNoPedido(`A atividade terminou em ${year}, e o rascunho da ${obligation} vai de janeiro a dezembro: veja a pergunta e o prazo na ocorrência de encerramento.`);
+    if (fimDasObrigacoes(perfil)?.startsWith(`${year}-`)) {
+      throw new FaltaNoPedido(`A empresa encerrou em ${year}, e o rascunho da ${obligation} vai de janeiro a dezembro: veja o prazo e o que fazer na ocorrência de encerramento.`);
     }
     // Dono, 23/12/2026: o gerador monta uma unidade só, e com contabilidade em mais de uma o arquivo do CNPJ sairia
     // incompleto. Vem antes de adotar um arquivo: o de uma unidade também não serve. A pessoa gera pela tela.

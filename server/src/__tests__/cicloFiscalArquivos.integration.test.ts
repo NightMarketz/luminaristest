@@ -572,13 +572,13 @@ describe('CICLO-FISCAL PR-3 — arquivos e declarações', () => {
       expect(await DEFIS()).toMatchObject({ state: 'AWAITING_HUMAN', notice: linha.notice });
     }, 60_000);
 
-    it('empresa encerrada em 20/03: DEFIS e ECD aparecem no prazo de situação especial, com a pergunta, e se marcam no dia seguinte ao evento', async () => {
-      const pj = await novaPj({}, { regime: 'SIMPLES', encerramentoAtividadeEm: '2026-03-20' });
+    it('empresa com o CNPJ baixado em 20/03: DEFIS e ECD aparecem no prazo de situação especial, com o aviso, e se marcam no dia seguinte', async () => {
+      const pj = await novaPj({}, { regime: 'SIMPLES', encerramentoAtividadeEm: '2026-03-10', baixaCnpjEm: '2026-03-20' });
       await passar('2026-03-20');
       expect(await oc(pj, 'DEFIS', '2026-03-20')).toMatchObject({ state: 'EXPECTED', dueDate: '2026-06-30' });
       await passar('2026-03-21');
       const [defis, ecd] = [await oc(pj, 'DEFIS', '2026-03-20'), await oc(pj, 'ECD', '2026-03-20')];
-      expect(defis).toMatchObject({ state: 'AWAITING_HUMAN', notice: expect.stringMatching(/encerrou a atividade em 20\/03\/2026.*Se não, o prazo é 31\/03\/2027.*Portal do Simples/) });
+      expect(defis).toMatchObject({ state: 'AWAITING_HUMAN', notice: expect.stringMatching(/O CNPJ foi baixado em 20\/03\/2026.*Portal do Simples/) });
       expect(ecd).toMatchObject({ state: 'EXPECTED', dueDate: '2026-06-30', sourceId: null, notice: expect.stringContaining('que o sistema não gera') });
       for (const { id } of [defis, ecd]) {
         expect(await servico().mark(pj.scope, id, { unitId: pj.unitId, state: 'COMPLETED', kind: 'FILED' })).toMatchObject({ state: 'COMPLETED' });

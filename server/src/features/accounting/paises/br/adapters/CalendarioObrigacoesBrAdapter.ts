@@ -8,6 +8,7 @@ import type { ICompanyFiscalProfileRepository } from '../../../repositories/ICom
 import type { IFiscalProfileRepository } from '../../../repositories/IFiscalProfileRepository';
 import { ocorrenciasEsperadas } from '../domain/ocorrenciasEsperadas';
 import { PRE_REQUISITOS_BR } from '../models/cicloFiscal';
+import { fimDasObrigacoes } from '../models/periodosEsperados';
 import { primeiroDiaDoPeriodo, ultimoDiaDoPeriodo } from '../models/prazoObrigacao';
 
 /** O que o calendário usa do serviço de parâmetros legais (`LegalParameterService`): as linhas publicadas das tabelas. */
@@ -24,9 +25,12 @@ const paraIngresso = (p: CompanyFiscalProfile) => ({
 
 /**
  * Dono, 23/12/2026: na virada, enquanto o perfil novo não vem, valem os prazos do regime anterior. Não quando já se sabe que ele
- * acabou: atividade encerrada ou saída do Simples.
+ * acabou: empresa encerrada ou fora do Simples.
  */
-const continuaNoAnoSeguinte = (p: CompanyFiscalProfile): boolean => p.encerramentoAtividadeEm === null && p.simplesExclusaoEfeitosEm === null;
+function continuaNoAnoSeguinte(p: CompanyFiscalProfile): boolean {
+  const fim = fimDasObrigacoes(p);
+  return (fim === null || fim > `${p.anoCalendario}-12-31`) && p.simplesExclusaoEfeitosEm === null;
+}
 
 /** CICLO-FISCAL PR-1 (BRIEF itens 4 e 6) — o calendário brasileiro da PJ: perfil do ano, matriz, prazos e feriados. */
 export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
@@ -50,7 +54,7 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
       this.legalParams.fotografia(['PRAZO_OBRIGACAO', 'IBS_CBS']),
       this.feriados(),
     ]);
-    const { regime, inativa, formaApuracaoIrpjCsll, inicioAtividadeEm, encerramentoAtividadeEm } = perfil;
+    const { regime, inativa, formaApuracaoIrpjCsll, inicioAtividadeEm, encerramentoAtividadeEm, baixaCnpjEm } = perfil;
     const { aporteInvestidorAnjo, livroCaixaSemEscrituracao, distribuicaoAcimaBase } = perfil;
     const esperadas = ocorrenciasEsperadas(
       {
@@ -59,6 +63,7 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
         formaApuracaoIrpjCsll,
         inicioAtividadeEm,
         encerramentoAtividadeEm,
+        baixaCnpjEm,
         codMun,
         condicoes: { aporteInvestidorAnjo, livroCaixaSemEscrituracao, distribuicaoAcimaBase },
         derivadas: { ingressoComReceitasAnteriores: ingressoComReceitasAnteriores(paraIngresso(perfil), anterior && paraIngresso(anterior)) },

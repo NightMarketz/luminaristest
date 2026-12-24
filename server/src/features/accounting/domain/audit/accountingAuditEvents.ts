@@ -170,7 +170,8 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
     // EFICIENCIA-FISCAL PR-5 (itens 25 e 30): checklist hospitalar (boolean, date-only, id) e naturezas declaradas (boolean).
     'sociedadeEmpresaria', 'alvaraSanitarioValidoAte', 'alvaraSourceDocumentId', 'declaraLocacaoImovelProprio', 'declaraCessaoMaoDeObraMedica',
     // CICLO-FISCAL PR-2 (item 16): política do ciclo — códigos de família, o dia em que cada uma foi ligada, número e id.
-    'complianceAutoConfirmFamilies', 'complianceAutoConfirmSince', 'complianceCutoffBusinessDay', 'assessmentUnitId', 'complianceTrackingSince'] },
+    'complianceAutoConfirmFamilies', 'complianceAutoConfirmSince', 'complianceCutoffBusinessDay', 'assessmentUnitId', 'complianceTrackingSince',
+    'baixaCnpjEm'] },
   'company_fiscal_profile.deleted': { keys: ['anoCalendario'] },
   // CICLO-FISCAL PR-2 (item 14) — a marcação humana de uma obrigação; `receipt` é texto livre (mascarado).
   'fiscal.tax_obligation.marked': { keys: ['occurrenceId', 'obligation', 'period', 'from', 'to', 'receipt'], freeText: ['receipt'] },

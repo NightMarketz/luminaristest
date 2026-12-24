@@ -225,7 +225,7 @@ describe('ECD', () => {
     expect(await arquivo('ECD', 2025)).toMatchObject({ created: false });
     await prisma.companyFiscalProfile.updateMany({ where: { userId: pj, anoCalendario: 2025 }, data: { encerramentoAtividadeEm: '2025-08-10' } });
     for (const obligation of ['ECD', 'ECF'] as const) {
-      expect(await falta(obligation, 2025)).toMatchObject({ code: 'SPED_ENTRADA_INVALIDA', detail: expect.stringContaining('A atividade terminou em 2025') });
+      expect(await falta(obligation, 2025)).toMatchObject({ code: 'SPED_ENTRADA_INVALIDA', detail: expect.stringContaining('A empresa encerrou em 2025') });
       const doEncerramento = { ...ocorrencia(obligation, 2025), period: '2025-08-10' };
       expect(await new SpedObrigacaoAdapter(deps()).generateFile(platformScope(pj, UN), doEncerramento)).toEqual({ kind: 'AWAITING_PREREQUISITE', prerequisites: [] });
     }

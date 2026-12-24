@@ -73,6 +73,7 @@
  *                 complianceCutoffBusinessDay: { type: integer, minimum: 1, maximum: 23, default: 5, description: 'Absent keeps the stored value' }
  *                 assessmentUnitId: { type: string, nullable: true, description: 'Unit the compliance routine uses; must belong to the company (404). Absent keeps the stored value' }
  *                 complianceTrackingSince: { type: string, nullable: true, example: '2026-10', description: 'YYYY-MM of the profile year (400 otherwise): what ended before it leaves the compliance calendar, without being marked as paid. Absent keeps the stored value' }
+ *                 baixaCnpjEm: { type: string, nullable: true, example: '2026-11-30', description: 'CNPJ closing date (YYYY-MM-DD), only for SIMPLES and MEI (400 otherwise): until it, the obligations continue even with the activity stopped. Requires encerramentoAtividadeEm on or before it (400). Absent keeps the stored value' }
  *       responses:
  *         '200': { description: 'CompanyFiscalProfileView' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

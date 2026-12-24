@@ -124,6 +124,7 @@ export const UpsertCompanyFiscalProfileSchema = z
     lucroRealObrigatorio: z.boolean().nullable().default(null),
     inicioAtividadeEm: dateOnly('inicioAtividadeEm').nullable().default(null),
     encerramentoAtividadeEm: dateOnly('encerramentoAtividadeEm').nullable().default(null),
+    baixaCnpjEm: dateOnly('baixaCnpjEm').nullable().optional(),
     lc224AcrescimoSuspenso: z.boolean().default(false),
     lc224LiminarReferencia: z.string().trim().min(1).max(60).nullable().default(null),
     prestadoraExclusivaServicos: z.boolean().default(false),

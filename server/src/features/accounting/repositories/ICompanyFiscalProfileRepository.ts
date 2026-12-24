@@ -13,6 +13,7 @@ export interface CompanyFiscalProfileData {
   complianceCutoffBusinessDay?: number;
   assessmentUnitId?: string | null;
   complianceTrackingSince?: string | null;
+  baixaCnpjEm?: string | null;
   regime: string;
   grandePorte: boolean | null;
   inativa: boolean;

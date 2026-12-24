@@ -74,6 +74,7 @@ formaApuracaoIrpjCsll?: (("TRIMESTRAL" | "ANUAL") | null)
 lucroRealObrigatorio?: (boolean | null)
 inicioAtividadeEm?: (string | null)
 encerramentoAtividadeEm?: (string | null)
+baixaCnpjEm?: (string | null)
 lc224AcrescimoSuspenso?: boolean
 lc224LiminarReferencia?: (string | null)
 prestadoraExclusivaServicos?: boolean

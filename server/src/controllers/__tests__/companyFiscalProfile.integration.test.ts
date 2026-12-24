@@ -200,6 +200,27 @@ describe('X13 PR-1 — perfil fiscal da empresa, signatários e obrigações', (
     }
   });
 
+  it('data da baixa do CNPJ: só no Simples e no MEI, com a parada até ela; ausente no PUT mantém; a cópia do ano leva (L-20261224-095527-4552)', async () => {
+    const parou = { regime: 'MEI', encerramentoAtividadeEm: '2032-09-10' };
+    const recusas: Array<[Record<string, unknown>, RegExp]> = [
+      [{ ...parou, regime: 'PRESUMIDO', baixaCnpjEm: '2032-11-05' }, /só é usada no Simples e no MEI/],
+      [{ regime: 'MEI', baixaCnpjEm: '2032-11-05' }, /informe também o dia em que a atividade parou/],
+      [{ ...parou, baixaCnpjEm: '2032-09-09' }, /igual à baixa ou anterior a ela/],
+    ];
+    for (const [corpo, mensagem] of recusas) {
+      const r = await put(2032, corpo);
+      expect([r.status, JSON.stringify(r.body)]).toEqual([400, expect.stringMatching(mensagem)]);
+    }
+    expect((await put(2032, { ...parou, baixaCnpjEm: '2032-02-30' })).status).toBe(400);
+    expect((await put(2032, { ...parou, baixaCnpjEm: '2032-11-05' })).body.data).toMatchObject({ baixaCnpjEm: '2032-11-05' });
+    expect((await put(2032, parou)).body.data).toMatchObject({ baixaCnpjEm: '2032-11-05' });
+    // Ausente é "mantém": trocar o regime com a baixa gravada recusa, em vez de guardar um campo que ninguém leria.
+    expect((await put(2032, { ...parou, regime: 'PRESUMIDO' })).status).toBe(400);
+    const copia = await request(app).post(`${BASE}/2033/copiar-de/2032`).set(authHeader(dono)).send({ unitId: UNIT });
+    expect(copia.body.data).toMatchObject({ ano: 2033, baixaCnpjEm: '2032-11-05' });
+    expect((await put(2032, { ...parou, baixaCnpjEm: null })).body.data).toMatchObject({ baixaCnpjEm: null });
+  });
+
   it('findLatestUpToYear: perfil mais recente até o ano; ignora ano futuro, linha apagada e outro dono', async () => {
     const tenant = await prisma.user.create({ data: { name: 'x13c', username: 'x13-ultimo', email: 'x13c@test.local', password: 'x', role: 'USER' } });
     const repo = new CompanyFiscalProfileRepository();

@@ -6,8 +6,8 @@ import { vencimentoIbsCbsDe } from '../../../models/ibsCbsParams';
 import { resolverObrigacoes, type LinhaMatriz } from '../../../models/obrigacoesPorRegime';
 import { mesesEmAtividade } from '../../../models/taxAssessmentCalcAnual';
 import { REGRAS_PRAZO, type ModalidadePrazo, type ObrigacaoComPrazo, type PerfilDoAno, type RegraPrazo } from '../models/cicloFiscal';
-import { periodosIrpjCsll } from '../models/periodosEsperados';
-import { dataDaLinha, ultimoDiaDoPeriodo, vencimentoDe } from '../models/prazoObrigacao';
+import { ehDoSimples, fimDasObrigacoes, periodosIrpjCsll } from '../models/periodosEsperados';
+import { dataDaLinha, primeiroDiaDoPeriodo, ultimoDiaDoPeriodo, vencimentoDe } from '../models/prazoObrigacao';
 
 /**
  * BRIEF item 4 — o que a lei espera da PJ no `ano`, por vencimento. As guias vêm do regime; as declarações, da matriz
@@ -21,7 +21,8 @@ export function ocorrenciasEsperadas(
   feriados: readonly LinhaLegal[],
   ano: number,
 ): ExpectedOccurrence[] {
-  const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, perfil.encerramentoAtividadeEm);
+  const fimDaEmpresa = fimDasObrigacoes(perfil);
+  const meses = mesesEmAtividade(ano, perfil.inicioAtividadeEm, fimDaEmpresa);
   if (meses.length === 0) return [];
   const competencias = meses.map((m) => `${ano}-${String(m).padStart(2, '0')}`);
   const trimestres = [...new Set(meses.map((m) => `${ano}-T0${Math.ceil(m / 3)}`))];
@@ -39,7 +40,7 @@ export function ocorrenciasEsperadas(
       if (p) esperadas.push({ obligation: obrigacao, period: periodo, ...p, ...(pergunta ? { pendingQuestion: pergunta } : {}) });
     }
   };
-  const fim = perfil.encerramentoAtividadeEm?.startsWith(`${ano}-`) ? perfil.encerramentoAtividadeEm : null;
+  const fim = fimDaEmpresa?.startsWith(`${ano}-`) ? fimDaEmpresa : null;
   /**
    * O último IRPJ e a última CSLL da empresa encerrada (o trimestre do evento, ou o ajuste do ano) vencem no fim do mês seguinte
    * ao evento, em quota única. O período não muda, porque é por ele que a apuração se liga à ocorrência.
@@ -52,12 +53,14 @@ export function ocorrenciasEsperadas(
   };
   /**
    * Empresa encerrada no ano: a declaração anual aparece no prazo de situação especial, que vence antes (entregar antes não dá
-   * multa), com a pergunta e o prazo normal. O sistema sabe que a atividade parou, não se houve extinção.
+   * multa). No lucro o sistema sabe que a atividade parou, não se houve extinção: pergunta e diz o prazo normal. No Simples e no
+   * MEI, o encerramento é a baixa, e não há o que perguntar.
    */
   const incluirAnual = (obrigacao: DeclaracaoAnual, pergunta?: string): void => {
     if (!fim) return incluir(obrigacao, 'ANUAL', [String(ano)], pergunta);
     const normal = prazo(obrigacao, 'ANUAL', String(ano))?.dueDate;
-    incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, perguntaDeEncerramento(obrigacao, fim, normal)].filter(Boolean).join(' '));
+    const aviso = ehDoSimples(perfil.regime) ? avisoDeBaixa(obrigacao, fim) : perguntaDeEncerramento(obrigacao, fim, normal);
+    incluir(obrigacao, 'SITUACAO_ESPECIAL', [fim], [pergunta, aviso].filter(Boolean).join(' '));
   };
 
   const lucro = periodosIrpjCsll(perfil, ano);
@@ -99,6 +102,13 @@ export function ocorrenciasEsperadas(
       case 'LIVRO_CAIXA': // não se entrega
       case 'RECEITAS_ANTERIORES_OPCAO': // fora do BRIEF (criada depois dele); o prazo está na própria linha da matriz
         break;
+    }
+  }
+  const parouEm = ehDoSimples(perfil.regime) && !perfil.baixaCnpjEm ? perfil.encerramentoAtividadeEm : null;
+  if (parouEm) {
+    for (const o of esperadas) {
+      const depoisDaParada = primeiroDiaDoPeriodo(o.period) > parouEm || (o.period === String(ano) && ultimoDiaDoPeriodo(o.period) > parouEm);
+      if (depoisDaParada) o.pendingQuestion = [o.pendingQuestion, perguntaDaBaixa(parouEm)].filter(Boolean).join(' ');
     }
   }
   return esperadas.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.obligation.localeCompare(b.obligation) || a.period.localeCompare(b.period));
@@ -154,9 +164,15 @@ const COMO_NA_SITUACAO_ESPECIAL: Readonly<Record<DeclaracaoAnual | 'DARF_IRPJ' |
   DASN_SIMEI: 'a declaração é a de situação especial',
 };
 
+const br = (dia: string): string => dia.split('-').reverse().join('/');
+
+const avisoDeBaixa = (obrigacao: DeclaracaoAnual, baixa: string): string => `O CNPJ foi baixado em ${br(baixa)}, e ${COMO_NA_SITUACAO_ESPECIAL[obrigacao]}.`;
+
+const perguntaDaBaixa = (parouEm: string): string =>
+  `A atividade parou em ${br(parouEm)}, e o perfil fiscal não tem a data da baixa do CNPJ. Até a baixa, as obrigações continuam. ` +
+  'Se ela já saiu, informe a data: a declaração anual passa a vencer antes.';
+
 function perguntaDeEncerramento(obrigacao: keyof typeof COMO_NA_SITUACAO_ESPECIAL, fim: string, prazoNormal: string | undefined): string {
-  const br = (d: string): string => d.split('-').reverse().join('/');
-  const evento = obrigacao === 'DASN_SIMEI' ? 'baixa do MEI' : 'extinção (baixa do CNPJ), cisão, fusão ou incorporação';
   const seNao = prazoNormal ? ` Se não, o prazo é ${br(prazoNormal)}${obrigacao === 'ECD' || obrigacao === 'ECF' ? ', com o arquivo do ano inteiro, pela tela do SPED' : ''}.` : '';
-  return `A empresa encerrou a atividade em ${br(fim)}. Houve ${evento}? Se sim, o prazo é este, e ${COMO_NA_SITUACAO_ESPECIAL[obrigacao]}.${seNao}`;
+  return `A empresa encerrou a atividade em ${br(fim)}. Houve extinção (baixa do CNPJ), cisão, fusão ou incorporação? Se sim, o prazo é este, e ${COMO_NA_SITUACAO_ESPECIAL[obrigacao]}.${seNao}`;
 }

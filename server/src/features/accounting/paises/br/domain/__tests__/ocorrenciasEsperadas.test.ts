@@ -13,6 +13,7 @@ const PERFIL: PerfilDoAno = {
   formaApuracaoIrpjCsll: null,
   inicioAtividadeEm: null,
   encerramentoAtividadeEm: null,
+  baixaCnpjEm: null,
   inativa: false,
   condicoes: { aporteInvestidorAnjo: false, livroCaixaSemEscrituracao: false, distribuicaoAcimaBase: false },
   derivadas: { ingressoComReceitasAnteriores: false },
@@ -74,7 +75,7 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
     // 20/11 é feriado e 20/12 é domingo: adia. Dezembro vence no ano seguinte.
     expect(['2026-10', '2026-11', '2026-12'].map((p) => uma(os, 'DAS', p)?.dueDate)).toEqual(['2026-11-23', '2026-12-21', '2027-01-20']);
     expect(uma(os, 'DAS', '2026-11')).toMatchObject({ dueRule: 'DIA_20_ADIA', dueRuleParameterId: 'prz-das-mensal-mei', dueSource: expect.stringContaining('art. 104 § 2º') });
-    expect(esperadas({ regime: 'MEI', inicioAtividadeEm: '2026-03-15', encerramentoAtividadeEm: '2026-05-02' }, 2026).filter((o) => o.obligation === 'DAS').map((o) => o.period)).toEqual(['2026-03', '2026-04', '2026-05']);
+    expect(esperadas({ regime: 'MEI', inicioAtividadeEm: '2026-03-15', encerramentoAtividadeEm: '2026-04-10', baixaCnpjEm: '2026-05-02' }, 2026).filter((o) => o.obligation === 'DAS').map((o) => o.period)).toEqual(['2026-03', '2026-04', '2026-05']);
   });
 
   it('CONDICIONAL aparece com a pergunta pendente; sem resposta sobre a ECD, ela aparece e pergunta', () => {
@@ -114,14 +115,34 @@ describe('ocorrenciasEsperadas (CICLO-FISCAL PR-0, BRIEF itens 3 e 4)', () => {
   });
 
   it.each<[string, Partial<PerfilDoAno>, string, string, string]>([
-    ['Simples até 2026: DEFIS', { regime: 'SIMPLES' }, 'DEFIS', '2026-12-10', '2027-01-31|31/03/2027'],
-    ['Simples desde 2027: no PGDAS-D do mês do evento', { regime: 'SIMPLES' }, 'PGDAS_D_ANUAL', '2027-03-20', '2027-04-20|31/03/2028'],
-    ['MEI: DASN-SIMEI', { regime: 'MEI' }, 'DASN_SIMEI', '2026-07-04', '2026-08-31|31/05/2027'],
     ['Real: ECF', { regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' }, 'ECF', '2026-12-10', '2027-03-31|30/07/2027'],
   ])('encerrada no ano, %s', (_caso, p, obligation, fim, datas) => {
     const [especial, normal] = datas.split('|');
     const os = esperadas({ ...p, encerramentoAtividadeEm: fim }, Number(fim.slice(0, 4))).filter((o) => o.obligation === obligation);
     expect(os).toEqual([expect.objectContaining({ period: fim, dueDate: especial, pendingQuestion: expect.stringContaining(`Se não, o prazo é ${normal}`) })]);
+  });
+
+  it.each<[string, PerfilDoAno['regime'], string, string, string, string]>([
+    ['Simples até 2026: DEFIS', 'SIMPLES', 'DEFIS', '2026-12-10', '2027-01-31', '2027-03-31'],
+    ['Simples desde 2027: no PGDAS-D do mês da baixa', 'SIMPLES', 'PGDAS_D_ANUAL', '2027-03-20', '2027-04-20', '2028-03-31'],
+    ['MEI: DASN-SIMEI', 'MEI', 'DASN_SIMEI', '2026-07-04', '2026-08-31', '2027-05-31'],
+  ])('%s: com a baixa do CNPJ, vence antes; só parada, fica no prazo de sempre, com a pergunta', (_caso, regime, obligation, dia, especial, normal) => {
+    const ano = Number(dia.slice(0, 4));
+    const anual = (p: Partial<PerfilDoAno>) => esperadas({ regime, encerramentoAtividadeEm: dia, ...p }, ano).filter((o) => o.obligation === obligation);
+    const br = dia.split('-').reverse().join('/');
+    expect(anual({ baixaCnpjEm: dia })).toEqual([expect.objectContaining({ period: dia, dueDate: especial, pendingQuestion: expect.stringContaining(`O CNPJ foi baixado em ${br}, e `) })]);
+    expect(anual({})).toEqual([expect.objectContaining({ period: String(ano), dueDate: normal, pendingQuestion: expect.stringContaining(`A atividade parou em ${br}, e o perfil fiscal não tem a data da baixa`) })]);
+  });
+
+  it.each(['SIMPLES', 'MEI'] as const)('%s que parou: o DAS continua até a baixa, e só os meses depois da parada perguntam (L-20261224-095527-4552)', (regime) => {
+    const das = (p: Partial<PerfilDoAno>, ano = 2026) => esperadas({ regime, encerramentoAtividadeEm: '2026-09-10', ...p }, ano).filter((o) => o.obligation === 'DAS');
+    expect(das({})).toHaveLength(12);
+    expect(das({}).filter((o) => o.pendingQuestion).map((o) => o.period)).toEqual(['2026-10', '2026-11', '2026-12']);
+    expect(das({}, 2027).every((o) => o.pendingQuestion)).toBe(true); // o ano seguinte inteiro, enquanto a baixa não vem
+    const baixada = das({ baixaCnpjEm: '2026-11-05' });
+    expect(baixada.map((o) => o.period).slice(-2)).toEqual(['2026-10', '2026-11']);
+    expect(baixada.some((o) => o.pendingQuestion)).toBe(false);
+    expect(das({ baixaCnpjEm: '2026-11-05' }, 2027)).toEqual([]);
   });
 
   it('encerrada no ano: o último IRPJ e a última CSLL vencem no mês seguinte ao evento, com o período de sempre e a pergunta', () => {

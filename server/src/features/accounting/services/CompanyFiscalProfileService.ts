@@ -12,7 +12,7 @@ import type { AccountingReportService } from './AccountingReportService';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import { LALUR_MESES, LALUR_QUARTERS } from '../paises/br/models/Lalur.model';
-import { formaEfetiva } from '../paises/br/models/periodosEsperados';
+import { ehDoSimples, formaEfetiva } from '../paises/br/models/periodosEsperados';
 import { scopeToday } from '../../platform/public/dates';
 import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
 import type { PerfilParaPrefill } from '../models/spedPerfilPrefill';
@@ -92,6 +92,7 @@ export interface CompanyFiscalProfileView {
   complianceCutoffBusinessDay: number;
   assessmentUnitId: string | null;
   complianceTrackingSince: string | null; // AAAA-MM; o calendário começa neste mês
+  baixaCnpjEm: string | null; // só no Simples e no MEI: a baixa encerra as obrigações
   updatedAt: string;
 }
 
@@ -231,6 +232,7 @@ export class CompanyFiscalProfileService {
         );
       }
       if (atual) assertFormaNaoTravada(atual, data, ano);
+      assertBaixaCoerente({ ...data, baixaCnpjEm: data.baixaCnpjEm === undefined ? (atual?.baixaCnpjEm ?? null) : data.baixaCnpjEm });
       await this.assertTrocaDeFormaSemLalur(scope, ano, atual, data, tx);
       await this.assertRefs(scope, data, tx);
       // Sem perfil vivo, a linha apagada é reaproveitada: a política antiga não volta junto.
@@ -239,6 +241,7 @@ export class CompanyFiscalProfileService {
         complianceCutoffBusinessDay: data.complianceCutoffBusinessDay ?? 5,
         assessmentUnitId: data.assessmentUnitId ?? null,
         complianceTrackingSince: data.complianceTrackingSince ?? null,
+        baixaCnpjEm: data.baixaCnpjEm ?? null,
       };
       const gravar = atual ? data : { ...data, ...politicaPadrao };
       const row = await this.repo.upsert(scope, ano, { ...gravar, ...(await this.confirmaDesde(scope, ano, gravar, atual, tx)) }, tx);
@@ -571,6 +574,7 @@ export class CompanyFiscalProfileService {
         complianceCutoffBusinessDay: String(row.complianceCutoffBusinessDay),
         assessmentUnitId: row.assessmentUnitId ?? '',
         complianceTrackingSince: row.complianceTrackingSince ?? '',
+        baixaCnpjEm: row.baixaCnpjEm ?? '',
         ...(copiadoDe === undefined ? {} : { copiadoDe: String(copiadoDe) }),
       },
     });
@@ -622,6 +626,18 @@ function assertFormaNaoTravada(atual: CompanyFiscalProfile, data: CompanyFiscalP
     throw new ValidationError(
       `FORMA_TRAVADA: ${ano} tem apuração de IRPJ/CSLL confirmada desde ${atual.formaApuracaoTravadaEm.toISOString().slice(0, 10)} — ${trocou.join(', ')} não muda(m) no ano (ADR-INCR-TAX-ASSESSMENT D2; IN RFB 1.700/2017 art. 54).`,
     );
+  }
+}
+
+/** CICLO-FISCAL (dono, 24/12/2026): a baixa vale no Simples e no MEI, e vem no dia em que a atividade parou ou depois. */
+function assertBaixaCoerente(p: { regime: string; encerramentoAtividadeEm: string | null; baixaCnpjEm: string | null }): void {
+  if (p.baixaCnpjEm === null) return;
+  const { baixaCnpjEm, encerramentoAtividadeEm } = p;
+  if (!ehDoSimples(p.regime)) {
+    throw new ValidationError('A data da baixa do CNPJ só é usada no Simples e no MEI. No Lucro Presumido e no Real, informe o encerramento da atividade e deixe a baixa vazia.', { baixaCnpjEm });
+  }
+  if (encerramentoAtividadeEm === null || encerramentoAtividadeEm > baixaCnpjEm) {
+    throw new ValidationError('Com a baixa do CNPJ, informe também o dia em que a atividade parou, igual à baixa ou anterior a ela.', { baixaCnpjEm, encerramentoAtividadeEm });
   }
 }
 
@@ -685,6 +701,7 @@ function toData(input: UpsertCompanyFiscalProfileInput): CompanyFiscalProfileDat
     complianceCutoffBusinessDay: input.complianceCutoffBusinessDay,
     assessmentUnitId: input.assessmentUnitId,
     complianceTrackingSince: input.complianceTrackingSince,
+    baixaCnpjEm: input.baixaCnpjEm,
   };
 }
 
@@ -709,6 +726,7 @@ function rowToData(row: CompanyFiscalProfile): CompanyFiscalProfileData {
     lucroRealObrigatorio: row.lucroRealObrigatorio,
     inicioAtividadeEm: row.inicioAtividadeEm,
     encerramentoAtividadeEm: row.encerramentoAtividadeEm,
+    baixaCnpjEm: row.baixaCnpjEm,
     lc224AcrescimoSuspenso: row.lc224AcrescimoSuspenso,
     lc224LiminarReferencia: row.lc224LiminarReferencia,
     prestadoraExclusivaServicos: row.prestadoraExclusivaServicos,
@@ -787,6 +805,7 @@ function toView(row: CompanyFiscalProfile): CompanyFiscalProfileView {
     complianceCutoffBusinessDay: row.complianceCutoffBusinessDay,
     assessmentUnitId: row.assessmentUnitId,
     complianceTrackingSince: row.complianceTrackingSince,
+    baixaCnpjEm: row.baixaCnpjEm,
     updatedAt: row.updatedAt.toISOString(),
   };
 }
