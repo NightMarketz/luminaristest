@@ -36,8 +36,8 @@ function resumo(alertas: { evento: Evento; documentId: string }[]): PollSummary 
 function montar(...ticks: PollSummary[]) {
   const poll = jest.fn<Promise<PollSummary>, []>();
   for (const t of ticks) poll.mockResolvedValueOnce(t);
-  const alert = jest.fn();
-  return { scheduler: new DfePollScheduler({ poll, log: { event: jest.fn() }, alert }), alert };
+  const alert = jest.fn(async (_p: unknown): Promise<AlertDelivery> => 'delivered');
+  return { scheduler: new DfePollScheduler({ poll, log: { event: jest.fn() }, alert: jest.fn(), entregarAlerta: alert }), alert };
 }
 
 const prazoAlertas = (alert: jest.Mock) => alert.mock.calls.filter(([p]) => p.event === 'reconcile_summary');
@@ -86,6 +86,18 @@ describe('DfePollScheduler — alerta da NFC-e off-line uma vez por nota, por ev
     jest.setSystemTime(new Date('2026-11-04T15:00:00.000Z'));
     await scheduler.runOnce();
     expect(prazoAlertas(alert)).toHaveLength(2);
+  });
+
+  it('lacuna 0523: webhook não entregou ⇒ o mesmo aviso volta no tick seguinte; entregue ⇒ para de repetir', async () => {
+    const { scheduler, alert } = montar(resumo([VENCIDA_A]), resumo([VENCIDA_A]), resumo([VENCIDA_A]));
+    alert.mockResolvedValueOnce('failed');
+    for (const hora of ['15:00', '15:02', '15:04']) {
+      jest.setSystemTime(new Date(`2026-11-03T${hora}:00.000Z`));
+      await scheduler.runOnce();
+    }
+    const enviados = prazoAlertas(alert);
+    expect(enviados).toHaveLength(2);
+    expect(enviados[1][0]).toMatchObject({ contingenciaVencidas: 1, contingenciaAlertas: [VENCIDA_A] });
   });
 
   it('o dia é o de Brasília: 01:00 UTC de 04/11 ainda é 03/11 ⇒ não repete', async () => {

@@ -32,8 +32,8 @@ export interface DfePollSchedulerDeps {
   /** Nó OBS, item 10 (F-OBS-7 a): remote alert on failure. Default = the fire-and-forget webhook. */
   alert?: (payload: AlertPayload) => void;
   /**
-   * Lacuna 2374: entrega do alerta cujo "já alertei" fica gravado no documento (desistência do poll, adiamento por transporte).
-   * Devolve o resultado da entrega; só `delivered`/`disabled` liberam `confirmarAlertas`. Default = `deliverAlertWebhook`.
+   * Lacuna 2374: entrega do alerta com "já alertei": no documento (desistência do poll, adiamento por transporte) ou em memória
+   * (contingência da NFC-e, lacuna 0523). Devolve o resultado; só `delivered`/`disabled` marcam. Default = `deliverAlertWebhook`.
    */
   entregarAlerta?: (payload: AlertPayload) => Promise<AlertDelivery>;
   /** Lacuna 2374: grava o marcador dos documentos de um alerta já entregue. Default = `confirmarAlertasDePoll` (serviço). */
@@ -55,7 +55,7 @@ export class DfePollScheduler {
   private readonly alert: (payload: AlertPayload) => void;
   private readonly entregarAlerta: (payload: AlertPayload) => Promise<AlertDelivery>;
   private readonly confirmarAlertas: (tipo: AlertaDePoll, documentIds: readonly string[]) => Promise<unknown>;
-  /** C3: `evento:documentId` → dia do último alerta. Sem teto; o dia que passou sai no próximo tick. Process-local, como o lock. */
+  /** C3: `evento:documentId` → dia do último alerta entregue (lacuna 0523: marca só depois da entrega). Sem teto; o dia que passou sai no próximo tick. Process-local, como o lock. */
   private readonly alertadas = new Map<string, string>();
 
   constructor(deps: DfePollSchedulerDeps = {}) {
@@ -182,10 +182,12 @@ export class DfePollScheduler {
       }
       // X10a PR-9 (decisões 6, 7 e 9): NFC-e off-line perto do prazo/vencida ou órfã não resolvida ⇒ alerta remoto.
       // C3: no máximo 1 vez por nota, por evento e por dia — o tick de 2 min repetia o mesmo aviso ~720 vezes por dia.
-      const novas = c ? this.alertasNovas(c.alertas) : [];
+      // Lacuna 0523: a marca do dia só entra depois da entrega; falhou ⇒ o aviso volta no próximo tick.
+      const hoje = scopeDay(FUSO_DO_ALERTA, new Date());
+      const novas = c ? this.alertasNovas(c.alertas, hoje) : [];
       if (novas.length > 0) {
         const conta = (evento: string) => novas.filter((a) => a.evento === evento).length;
-        this.alert({
+        const entrega = await this.entregarAlerta({
           source: 'dfe_poll',
           event: 'reconcile_summary',
           timestamp: new Date().toISOString(),
@@ -195,6 +197,7 @@ export class DfePollScheduler {
           contingenciaOrfasFalharam: conta('ORFA_FALHOU'),
           contingenciaAlertas: novas,
         });
+        if (entrega !== 'failed') for (const a of novas) this.alertadas.set(`${a.evento}:${a.documentId}`, hoje);
       }
       // L1 do #1392: fase posterior ao poll lançou (já registrada em `job.failed` pelo job). Alerta POR ÚLTIMO — os alertas de
       // desistência/adiamento acima dependem só do poll e não podem esperar nem se perder por causa dela.
@@ -220,13 +223,13 @@ export class DfePollScheduler {
     }
   }
 
-  private alertasNovas(alertas: ContingenciaTickSummary['alertas']): ContingenciaTickSummary['alertas'] {
-    const hoje = scopeDay(FUSO_DO_ALERTA, new Date());
+  private alertasNovas(alertas: ContingenciaTickSummary['alertas'], hoje: string): ContingenciaTickSummary['alertas'] {
     for (const [chave, dia] of this.alertadas) if (dia !== hoje) this.alertadas.delete(chave);
+    const noTick = new Set<string>();
     return alertas.filter((a) => {
       const chave = `${a.evento}:${a.documentId}`;
-      if (this.alertadas.has(chave)) return false;
-      this.alertadas.set(chave, hoje);
+      if (this.alertadas.has(chave) || noTick.has(chave)) return false;
+      noTick.add(chave);
       return true;
     });
   }
