@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 (globalThis as unknown as { React: typeof React }).React = React;
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import { CatalogCombobox } from '../CatalogCombobox';
 
 /**
@@ -138,3 +138,78 @@ describe('CatalogCombobox under a controlled parent (value round-trips)', () => 
     expect(input).toHaveValue('6 · Provisões ou perdas estimadas não dedutíveis · A');
   });
 });
+
+/** L-20261128-000744-c5a6: o blur com o catálogo carregando não pode decidir nada. */
+describe('CatalogCombobox — catálogo carregando', () => {
+  beforeEach(() => cleanup());
+
+  /** Pai controlado, como os modais: `value` acompanha o `onChange`. */
+  function setup(initial: string) {
+    const onChange = vi.fn();
+    let load: (opts: typeof options) => void = () => {};
+    function Host() {
+      const [value, setValue] = React.useState(initial);
+      const [opts, setOpts] = React.useState<typeof options | null>(null);
+      load = setOpts;
+      return (
+        <CatalogCombobox options={opts ?? []} loading={opts === null} value={value} ariaLabel="Código"
+          onChange={(c) => { onChange(c); setValue(c); }} />
+      );
+    }
+    render(<Host />);
+    const input = screen.getByRole('combobox', { name: 'Código' }) as HTMLInputElement;
+    return { onChange, input, load: () => act(() => load(options)) };
+  }
+  const type = (input: HTMLInputElement, text: string) => {
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text } });
+    fireEvent.blur(input);
+  };
+
+  it('código válido digitado antes das opções: texto fica e é selecionado quando chegam', () => {
+    const { onChange, input, load } = setup('');
+    type(input, '7');
+    expect(input.value).toBe('7');
+    expect(screen.queryByRole('alert')).toBeNull();
+    load();
+    expect(onChange).toHaveBeenLastCalledWith('7');
+    expect(input.value).toBe('7 · Custos não dedutíveis · A');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('código fora do catálogo: só vira erro quando as opções chegam', () => {
+    const { input, load } = setup('');
+    type(input, '999');
+    expect(screen.queryByRole('alert')).toBeNull();
+    load();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(input.value).toBe('999');
+  });
+
+  it('passar pelo campo em edição, sem digitar, não apaga o valor salvo', () => {
+    const { onChange, input, load } = setup('6');
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(onChange).not.toHaveBeenCalled();
+    load();
+    expect(input.value).toBe('6 · Provisões ou perdas estimadas não dedutíveis · A');
+  });
+
+  it('em edição, o texto novo vence o rótulo do valor anterior', () => {
+    const { onChange, input, load } = setup('6');
+    type(input, '7');
+    expect(onChange).toHaveBeenLastCalledWith(''); // o valor anterior não fica salvável com "7" na tela
+    load();
+    expect(onChange).toHaveBeenLastCalledWith('7');
+    expect(input.value).toBe('7 · Custos não dedutíveis · A');
+  });
+
+  it('ainda digitando quando as opções chegam: o rótulo não sobrescreve o texto', () => {
+    const { input, load } = setup('6');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '7' } });
+    load();
+    expect(input.value).toBe('7');
+  });
+});
+

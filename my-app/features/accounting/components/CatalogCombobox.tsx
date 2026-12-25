@@ -1,5 +1,6 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 
 export interface CatalogOption {
   codigo: string;
@@ -68,6 +69,8 @@ export function CatalogCombobox({
   // Set right before THIS component clears the parent's value (text outside the catalog): the mirror
   // below must then keep the typed text + the inline error instead of blanking the field.
   const [selfCleared, setSelfCleared] = useState(false);
+  // Texto digitado que saiu de foco com o catálogo ainda carregando: decide quando as opções chegarem.
+  const pendingCommit = useRef(false);
 
   const selected = useMemo(() => options.find((o) => o.codigo === value), [options, value]);
   const label = (o: CatalogOption) => `${o.codigo} · ${o.descricao}${o.tag ? ` · ${o.tag}` : ''}`;
@@ -80,9 +83,11 @@ export function CatalogCombobox({
   const [mirrored, setMirrored] = useState<{ label: string; value: string } | null>(null);
   if (mirrored?.label !== selectedLabel || mirrored.value !== value) {
     setMirrored({ label: selectedLabel, value });
+    // O rótulo do valor atual só chegou agora (catálogo carregado) e o usuário já digitou: o texto dele fica.
+    const typedBeforeLabel = mirrored?.value === value && mirrored.label === '' && query !== '';
     if (selfCleared) {
       setSelfCleared(false);
-    } else {
+    } else if (!typedBeforeLabel) {
       setQuery(selectedLabel);
       setNotFound(false);
     }
@@ -102,6 +107,7 @@ export function CatalogCombobox({
   }
 
   function pick(o: CatalogOption) {
+    pendingCommit.current = false;
     onChange(o.codigo);
     setQuery(label(o));
     setNotFound(false);
@@ -112,6 +118,8 @@ export function CatalogCombobox({
   function commitText() {
     setOpen(false);
     const text = query.trim();
+    // Valor salvo cujo rótulo ainda não carregou: o campo vazio não é o usuário apagando.
+    if (text === '' && loading && value !== '' && !selected) return;
     if (text === '') {
       if (value !== '') onChange('');
       setNotFound(false);
@@ -127,8 +135,21 @@ export function CatalogCombobox({
       setSelfCleared(true);
       onChange('');
     }
+    // Carregando: o valor fica vazio (não dá para salvar o anterior), o texto fica e a decisão espera.
+    if (loading) {
+      pendingCommit.current = true;
+      return;
+    }
     setNotFound(true);
   }
+
+  const commitPending = useLatestCallback(() => {
+    // Falha de carga (lista vazia) não é "não encontrado": segue pendente.
+    if (!pendingCommit.current || loading || options.length === 0) return;
+    pendingCommit.current = false;
+    if (query.trim() !== '') commitText();
+  });
+  useEffect(() => { commitPending(); }, [commitPending, loading, options.length]);
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
@@ -169,7 +190,10 @@ export function CatalogCombobox({
           setNotFound(false);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          pendingCommit.current = false; // voltou ao campo: decide no próximo blur
+          setOpen(true);
+        }}
         onBlur={(e) => {
           // A click on an option moves focus into the list; the option's onMouseDown handles it.
           if (rootRef.current?.contains(e.relatedTarget as Node | null)) return;
