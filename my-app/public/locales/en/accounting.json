@@ -1501,7 +1501,9 @@
       "importing": "Sending…",
       "import": "Import",
       "ratesLink": "see depreciation rates",
-      "productsError": "Could not load the products."
+      "productsError": "Could not load the products.",
+      "suppliersError": "Could not load the suppliers.",
+      "classesError": "Could not load the asset classes."
     },
     "preview": {
       "emitter": "Emitter",

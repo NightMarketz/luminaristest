@@ -128,6 +128,8 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
   const [classes, setClasses] = useState<FixedAssetClass[]>([]);
   const [productsError, setProductsError] = useState(false);
   const [listsAttempt, setListsAttempt] = useState(0);
+  const [suppliersError, setSuppliersError] = useState(false);
+  const [classesError, setClassesError] = useState(false);
   const [mappings, setMappings] = useState<Record<string, string>>({});
   // Tipo por cProd (ausente = 'produto') e classe escolhida — o mapeamento é por cProd, como o do BE.
   const [kinds, setKinds] = useState<Record<string, ItemKind>>({});
@@ -158,8 +160,26 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
         return [];
       },
     );
-    const cps = counterpartiesService.listCounterparties({ unitId, type: 'SUPPLIER' }).catch((): Counterparty[] => []);
-    const cls = fixedAssetsService.listClasses(unitId).catch((): FixedAssetClass[] => []);
+    const cps = counterpartiesService.listCounterparties({ unitId, type: 'SUPPLIER' }).then(
+      (list) => {
+        if (alive) setSuppliersError(false);
+        return list;
+      },
+      (): Counterparty[] => {
+        if (alive) setSuppliersError(true);
+        return [];
+      },
+    );
+    const cls = fixedAssetsService.listClasses(unitId).then(
+      (list) => {
+        if (alive) setClassesError(false);
+        return list;
+      },
+      (): FixedAssetClass[] => {
+        if (alive) setClassesError(true);
+        return [];
+      },
+    );
     listsRef.current = Promise.all([prods, cps]);
     prods.then((opts) => alive && setProducts(opts));
     cps.then((list) => alive && setCounterparties(list));
@@ -321,6 +341,22 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
           </button>
         </p>
       )}
+      {suppliersError && (
+        <p role="alert" className="text-xs text-red-300" data-testid="nfe-suppliers-error">
+          {t('nfe.purchase.suppliersError', 'Não foi possível carregar os fornecedores.')}{' '}
+          <button type="button" onClick={() => { setSuppliersError(false); setListsAttempt((n) => n + 1); }} className="underline">
+            {t('nfe.retry', 'Tentar de novo')}
+          </button>
+        </p>
+      )}
+      {classesError && (
+        <p role="alert" className="text-xs text-red-300" data-testid="nfe-classes-error">
+          {t('nfe.purchase.classesError', 'Não foi possível carregar as classes de bem.')}{' '}
+          <button type="button" onClick={() => { setClassesError(false); setListsAttempt((n) => n + 1); }} className="underline">
+            {t('nfe.retry', 'Tentar de novo')}
+          </button>
+        </p>
+      )}
       {error && (
         <div className="rounded-xl border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">
           {error}
@@ -420,7 +456,7 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
                                 <option key={c.id} value={c.id}>{c.code} — {c.name}</option>
                               ))}
                             </select>
-                            {classes.length === 0 && (
+                            {classes.length === 0 && !classesError && (
                               <span className="text-xs text-neutral-400" data-testid={`nfe-item-no-classes-${it.cProd}`}>
                                 {t('nfe.items.noClasses', 'Nenhuma classe de bem cadastrada.')}{' '}
                                 {onNavigateTab && (

@@ -360,3 +360,39 @@ describe('NfePanel — falha ao carregar', () => {
     expect(loadProductOptions).toHaveBeenCalledTimes(2);
   });
 });
+
+/** Fornecedores e classes: a falha não é lista vazia. */
+describe('NfePanel — falha ao carregar fornecedores e classes', () => {
+  beforeEach(() => {
+    vi.mocked(loadProductOptions).mockReset().mockResolvedValue(products);
+    vi.mocked(counterpartiesService.listCounterparties).mockReset().mockResolvedValue([]);
+    vi.mocked(fixedAssetsService.listClasses).mockReset().mockResolvedValue([]);
+    vi.mocked(DynamicTableService.getTables).mockResolvedValue({ data: [salesTable] } as never);
+    vi.mocked(DynamicTableService.getTableData).mockResolvedValue({ data: salesRows } as never);
+    vi.mocked(nfeService.previewNfe).mockReset().mockResolvedValue(preview());
+  });
+  afterEach(cleanup);
+
+  it('fornecedores: mostra o erro e recarrega no clique', async () => {
+    vi.mocked(counterpartiesService.listCounterparties).mockRejectedValueOnce(new Error('rede'));
+    render(<NfePanel unitId="u1" />);
+    const erro = await screen.findByTestId('nfe-suppliers-error');
+    fireEvent.click(within(erro).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByTestId('nfe-suppliers-error')).toBeNull());
+    expect(counterpartiesService.listCounterparties).toHaveBeenCalledTimes(2);
+  });
+
+  it('classes: mostra o erro, não manda "cadastrar classe", e recarrega no clique', async () => {
+    vi.mocked(fixedAssetsService.listClasses).mockRejectedValueOnce(new Error('rede'));
+    render(<NfePanel unitId="u1" onNavigateTab={vi.fn()} />);
+    const erro = await screen.findByTestId('nfe-classes-error');
+    pickFile(screen.getByTestId('nfe-purchase-file') as HTMLInputElement);
+    const row = await screen.findByTestId('nfe-item-row-1');
+    fireEvent.change(row.querySelector('select')!, { target: { value: 'imobilizado' } });
+    expect(screen.queryByRole('button', { name: 'cadastrar classe' })).toBeNull();
+    fireEvent.click(within(erro).getByRole('button', { name: 'Tentar de novo' }));
+    // carregado de verdade (vazio): aí sim o convite a cadastrar
+    expect(await screen.findByRole('button', { name: 'cadastrar classe' })).toBeInTheDocument();
+    expect(screen.queryByTestId('nfe-classes-error')).toBeNull();
+  });
+});

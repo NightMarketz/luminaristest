@@ -1501,7 +1501,9 @@
       "importing": "Enviando…",
       "import": "Importar",
       "ratesLink": "ver taxas de depreciação",
-      "productsError": "Não foi possível carregar os produtos."
+      "productsError": "Não foi possível carregar os produtos.",
+      "suppliersError": "Não foi possível carregar os fornecedores.",
+      "classesError": "Não foi possível carregar as classes de bem."
     },
     "preview": {
       "emitter": "Emitente",
