@@ -1,6 +1,6 @@
 import { cnpjCheckDigits, isValidCnpj } from '../../cnpj';
 import { isValidCpf } from '../../cpf';
-import { mascararDadosPessoais as m } from '../mascara';
+import { mascararCpf, mascararDadosPessoais as m } from '../mascara';
 
 describe('mascararDadosPessoais', () => {
   it.each([
@@ -120,6 +120,11 @@ describe('mascararDadosPessoais', () => {
       const errado = String((Number(dv) + 1) % 100).padStart(2, '0');
       expect(m(pontuar(errado))).toBe(pontuar(errado));
     }
+  });
+
+  it('mascararCpf troca só o CPF que confere: telefone, CNPJ, e-mail e CPF errado ficam', () => {
+    const resto = '(11) 98765-4321 11.222.333/0001-81 ana@exemplo.com 529.982.247-26 11987654321';
+    expect(mascararCpf(`529.982.247-25 ${resto} 52998224725`)).toBe(`[CPF] ${resto} [CPF]`);
   });
 
   it('aplicar de novo não muda nada, e texto longo não trava', () => {

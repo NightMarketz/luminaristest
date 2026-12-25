@@ -58,6 +58,12 @@ const cnpj = (achado: string): string => (!DATA_E_HORA.test(achado) && digitosCo
 
 const cpf = (achado: string): string => (digitosConferem(achado, 11) ? '[CPF]' : achado);
 
+/**
+ * Só o CPF, para texto que não se corrige depois (a trilha de auditoria): o dígito confere, então o engano é raro. Telefone
+ * ficou de fora porque confunde número solto de 10 ou 11 dígitos, e CNPJ porque identifica empresa.
+ */
+export const mascararCpf = (texto: string): string => texto.replace(CPF_PONTUADO, cpf).replace(CPF, cpf);
+
 const umaPassada = (texto: string): string => texto
   .replace(EMAIL, '[e-mail]')
   .replace(CNPJ_PONTUADO, cnpj)

@@ -12,6 +12,7 @@ import {
   canonicalizeAuditPayload,
   hashAuditCanonical,
 } from '../domain/audit/auditCanonical';
+import { mascararCpf } from '../../../lib/pii/mascara';
 import { maskThirdPartyNames } from '../domain/audit/auditFreeTextMask';
 
 export type VerifyFailureReason =
@@ -49,7 +50,7 @@ export class AuditService {
   ) {}
 
   /**
-   * BE-INCR-AUDIT-FREETEXT-MASK — mascara nome de contraparte digitado à mão nos campos de texto
+   * BE-INCR-AUDIT-FREETEXT-MASK — mascara CPF e nome de contraparte digitados à mão nos campos de texto
    * livre deste eventType, ANTES da canonicalização (e portanto antes do hash: a chain é
    * append-only, ADR-INCR2 Q2 — não há conserto depois).
    *
@@ -71,11 +72,11 @@ export class AuditService {
     if (presentKeys.length === 0) return input.payload;
 
     const counterparties = await this.personNames.listNames(tx, scope);
-    if (counterparties.length === 0) return input.payload;
 
     const masked: Record<string, unknown> = { ...input.payload };
     for (const key of presentKeys) {
-      masked[key] = maskThirdPartyNames(masked[key] as string, counterparties);
+      // CPF primeiro: um nome cadastrado que fosse parte do número o quebraria, e o dígito não conferiria mais.
+      masked[key] = maskThirdPartyNames(mascararCpf(masked[key] as string), counterparties);
     }
     return masked;
   }

@@ -122,7 +122,7 @@ function buildService(headState: AuditChainHead | null, events: AuditEvent[], po
     runTransaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn({})),
   };
 
-  // BE-INCR-AUDIT-FREETEXT-MASK — catálogo vazio por padrão: sem contraparte cadastrada o masker é
+  // BE-INCR-AUDIT-FREETEXT-MASK — catálogo vazio por padrão: sem contraparte cadastrada a máscara de nome é
   // no-op, então os casos deste arquivo (hash/chain/allowlist) seguem afirmando o mesmo de antes.
   // O comportamento do masker tem suíte própria (audit/__tests__/auditFreeTextMask.test.ts) e a
   // barreira ponta-a-ponta é integração (AuditFreeTextMask.integration.test.ts).
@@ -202,6 +202,28 @@ describe('AuditService.append', () => {
     const stored = auditRepo.append.mock.calls[0][0].payload;
     expect(stored).not.toContain('password');
     expect(stored).not.toContain('secret');
+  });
+
+  it('CPF digitado no texto livre não chega à trilha, mesmo sem contraparte cadastrada (L-20261224-164937-bdc6)', async () => {
+    const { svc, auditRepo } = buildService(null, []);
+    await svc.append({} as any, scope, {
+      ...baseAppendInput,
+      payload: { ...baseAppendInput.payload, sourceId: '529.982.247-25', description: 'Pedido de Ana, CPF 529.982.247-25 e 52998224725' },
+    });
+    const stored = JSON.parse(auditRepo.append.mock.calls[0][0].payload);
+    expect(stored.description).toBe('Pedido de Ana, CPF [CPF] e [CPF]');
+    // Só o texto livre declarado no catálogo passa pela máscara; referência continua intacta.
+    expect(stored.sourceId).toBe('529.982.247-25');
+  });
+
+  it('o CPF sai mesmo quando um pedaço dele é nome de contraparte', async () => {
+    const { svc, auditRepo, personNames } = buildService(null, []);
+    personNames.listNames.mockResolvedValue([{ id: 'c1', nameNormalized: '982' }] as never);
+    await svc.append({} as any, scope, {
+      ...baseAppendInput,
+      payload: { ...baseAppendInput.payload, description: 'CPF 529.982.247-25' },
+    });
+    expect(JSON.parse(auditRepo.append.mock.calls[0][0].payload).description).toBe('CPF [CPF]');
   });
 
   it('BigInt in payload is converted to string in canonical', async () => {
