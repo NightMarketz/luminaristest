@@ -109,6 +109,31 @@ describe('envio e prévia', () => {
     expect(skip.body.data.job).toMatchObject({ toSkip: 1, toUpdate: 0, validRows: 1 });
   });
 
+  it('cadastro apagado ou de outro dono não casa, nem pelo CPF nem pelo código da planilha', async () => {
+    const { owner, user, auth } = await setupOwner();
+    const customers = await prisma.dynamicTable.findUniqueOrThrow({ where: { id: await tableId(owner.id, 'customers') } });
+    const service = getFactory().getDynamicTableService();
+    const jose = await service.createTableData(user, customers.id, { data: { name: 'José', taxId: '529.982.247-25' } } as never);
+    const first = await upload(auth, CUSTOMERS, csv('codigo;nome', 'C-1;José'));
+    await prisma.accountingDataExchangeRow.updateMany({
+      where: { jobId: first.body.data.job.id }, data: { status: 'COMMITTED', targetId: jose.id },
+    });
+    const other = await prisma.user.create({ data: { username: 'outra', email: 'outra@test.co', name: 'o', password: 'x' } });
+    const { name, internalName, category, schema } = customers;
+    await prisma.dynamicTable.create({
+      data: { userId: other.id, name, internalName, category, schema: schema as never, dataEntries: { create: { data: { name: 'Ana', taxId: '111.444.777-35' } } } },
+    });
+    const lines = ['C-1;José S.;', ';José;529.982.247-25', ';Ana;111.444.777-35'];
+    const actions = async (mark: string) => {
+      const res = await upload(auth, CUSTOMERS, csv('codigo;nome;cpf_cnpj', ...lines, `;${mark};`));
+      return (await rowsOf(auth, res.body.data.job.id)).slice(0, 3).map((r) => r.action ?? r.status);
+    };
+    // Vivo, o José é achado pelos dois caminhos (a 2ª linha repete o mesmo cadastro); a Ana é de outra conta.
+    expect(await actions('antes')).toEqual(['UPDATE', 'INVALID', 'CREATE']);
+    await service.deleteTableData(user, jose.id);
+    expect(await actions('depois')).toEqual(['CREATE', 'CREATE', 'CREATE']);
+  });
+
   it('a linha de exemplo do modelo, enviada como veio, sai INVALID', async () => {
     const { auth } = await setupOwner();
     const res = await upload(auth, 'IMPORT_SERVICES', csv(
