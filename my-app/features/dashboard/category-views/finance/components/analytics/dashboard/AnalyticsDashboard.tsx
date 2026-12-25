@@ -103,16 +103,17 @@ function getGridCards(kpi: ChartPreset, chartData: ChartData, locale: string, fo
     return (chartData.data || []).map((item) => {
         const name = item.name || item.label || '';
         const format = formats[name] || 'number';
-        const trend = getTrend(item.value, item.previousValue ?? undefined);
+        const value = item.value || 0; // razão sem base chega como null no JSON
+        const trend = getTrend(value, item.previousValue ?? undefined);
         const card: KpiCardData = {
             title: name,
-            value: formatKpiDisplayValue(item.value, format, currency, formatCurrencyFn, locale),
+            value: formatKpiDisplayValue(value, format, currency, formatCurrencyFn, locale),
             change: trend ? `${trend.isPositive ? '+' : '-'}${trend.value}%` : '',
             trend: trend ? (trend.isPositive ? 'up' : 'down') : 'flat',
             details: [],
             isCurrency: format === 'currency',
             sparklineData: item.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
-            numericValue: item.value,
+            numericValue: value,
         };
         return card;
     });

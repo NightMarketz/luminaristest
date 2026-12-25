@@ -63,6 +63,12 @@ describe('AnalyticsDashboard — cartões de um preset kpiGrid', () => {
     expect(valorDe('Receita Sazonal (Índice)')).toBe('100');
   });
 
+  it('indicador percentual com value null não derruba a tela', () => {
+    renderizar([{ name: 'Receita Nova (%)', value: null as unknown as number }]);
+
+    expect(valorDe('Receita Nova (%)')).toBe('0.0%');
+  });
+
   it('controle: com previousValue do próprio indicador, mostra a variação dele', () => {
     renderizar([{ name: 'Receita Bruta', value: 180, previousValue: 90 }]);
 
