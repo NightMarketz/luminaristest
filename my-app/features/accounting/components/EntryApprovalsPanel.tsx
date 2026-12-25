@@ -267,7 +267,10 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
   const [seenLoad, setSeenLoad] = useState<{ unitId: string; pendingPage: number; draftPage: number } | null>(null);
   if (seenLoad?.unitId !== unitId || seenLoad?.pendingPage !== pendingPage || seenLoad?.draftPage !== draftPage) {
-    if (seenLoad && seenLoad.unitId !== unitId) setDraftPage(1);
+    if (seenLoad && seenLoad.unitId !== unitId) {
+      setDraftPage(1);
+      setPendingPage(1);
+    }
     setSeenLoad({ unitId, pendingPage, draftPage });
     if (unitId) {
       setLoading(true);

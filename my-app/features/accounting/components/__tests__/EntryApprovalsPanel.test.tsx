@@ -429,4 +429,14 @@ describe('EntryApprovalsPanel: rascunhos vêm filtrados e paginados (L-20261222-
       expect(accountingService.listEntries).toHaveBeenLastCalledWith({ unitId: 'u2', status: 'Draft', page: 1, limit: 50 }),
     );
   });
+
+  it('trocar de unidade volta os pendentes à página 1 (L-20261225-170218-b831)', async () => {
+    servidor([]);
+    vi.mocked(entryApprovalsService.listPending).mockResolvedValue({ entries: [entry({ id: 'x1', status: 'PendingApproval' })], total: 60 });
+    const view = render(<EntryApprovalsPanel unitId="u1" />);
+    fireEvent.click(await screen.findByTitle('Next'));
+    await waitFor(() => expect(entryApprovalsService.listPending).toHaveBeenLastCalledWith(expect.objectContaining({ unitId: 'u1', page: 2 })));
+    view.rerender(<EntryApprovalsPanel unitId="u2" />);
+    await waitFor(() => expect(entryApprovalsService.listPending).toHaveBeenLastCalledWith(expect.objectContaining({ unitId: 'u2', page: 1 })));
+  });
 });
