@@ -22,6 +22,10 @@ export const PENDENCIA_LABEL: Record<FiscalDocumentPendencia, string> = {
   releitura_divergente: 'A nota autorizada diverge do que foi enviado — só sai cancelando e emitindo de novo.',
   sale_cancelled_with_live_document: 'A venda foi cancelada, mas esta nota continua válida — cancele a nota no portal e registre aqui.',
   cancelled_without_replacement: 'Nota cancelada sem substituta — emita de novo pelo botão, se a venda continuar valendo.',
+  iss_retido_falta_receber: 'O cliente pagou a venda sem o ISS desta nota, e a nota mudou: falta receber dele essa diferença.',
+  iss_retido_recebido_a_mais: 'Você recebeu o ISS que o cliente devia reter. Devolva a diferença a ele ou combine o acerto.',
+  iss_retido_sem_estorno: 'A nota foi cancelada, mas o ISS retido continua lançado. O sistema tenta estornar sozinho; veja o motivo em Pendências.',
+  iss_retido_sem_lancamento: 'O ISS retido desta nota não está lançado. Se o sistema não conseguiu lançar, o motivo aparece em Pendências.',
 };
 
 /** cMotivo do evento e101101 (transcrição do evento §7, linha 129). */

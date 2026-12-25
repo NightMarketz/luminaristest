@@ -64,6 +64,30 @@ describe('EmitNfseButton', () => {
     expect(dfeService.emit).not.toHaveBeenCalled();
   });
 
+  it('alíquota do ISS retido divergente: mostra as duas, só confirma com motivo e o envia aparado', async () => {
+    vi.mocked(dfeService.preview).mockResolvedValue(preview({
+      divergenciasAliquotaIss: [
+        { cTribNac: '060101', competencia: '2026-11', aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', mesReferencia: '2026-10', detalhe: null },
+        { cTribNac: '060102', competencia: '2026-11', aliquotaNota: '5.00', aliquotaEfetiva: null, mesReferencia: null, detalhe: 'Informe a receita de 2026-05.' },
+      ],
+    }));
+    vi.mocked(dfeService.emit).mockResolvedValue([doc()]);
+    renderBtn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Emitir NFS-e' }));
+    const aviso = await screen.findByTestId('emit-aliquota-iss');
+    expect(aviso).toHaveTextContent(/na nota 5,00%.*calculada 3,4320%.*2026-10/);
+    expect(aviso).toHaveTextContent(/não conseguiu calcular: Informe a receita de 2026-05/);
+    const confirmar = screen.getByRole('button', { name: 'Confirmar' });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'curto demais' } });
+    expect(confirmar).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: ' orientação do contador ' } });
+    fireEvent.click(confirmar);
+    await vi.waitFor(() => expect(dfeService.emit).toHaveBeenCalledWith({
+      unitId: 'u1', saleId: 's1', kind: 'NFSE', liberacaoAliquotaIss: { motivo: 'orientação do contador' },
+    }));
+  });
+
   it('ok=true: quantos documentos, total; confirmar chama emit e entrega os documentos', async () => {
     vi.mocked(dfeService.preview).mockResolvedValue(preview());
     const created = [doc({ id: 'd1' }), doc({ id: 'd2', cTribNac: '060102' })];

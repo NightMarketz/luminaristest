@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { SimplesApuracaoPanel } from '../SimplesApuracaoPanel';
 import type { Apuracao } from '../../../../lib/services/simples.service';
-import { aliquotasSimples, apuracaoMei, apuracaoSimples, perfilAno } from './simplesFixtures';
+import { aliquotasSimples, apuracaoMei, apuracaoSimples, issRetido, perfilAno } from './simplesFixtures';
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
@@ -11,6 +11,7 @@ const obterApuracao = vi.fn();
 const obterHistorico = vi.fn();
 const salvarHistorico = vi.fn();
 const obterSegregacao = vi.fn();
+const obterIssRetido = vi.fn();
 const salvarSegregacao = vi.fn();
 vi.mock('../../../../lib/services/simples.service', async (orig) => ({
   ...(await orig<typeof import('../../../../lib/services/simples.service')>()),
@@ -21,6 +22,7 @@ vi.mock('../../../../lib/services/simples.service', async (orig) => ({
     obterAliquotas: async (c: string) => aliquotasSimples(c), // PR-D item 15: seção do detalhe em ano SIMPLES
     obterHistorico: (...a: unknown[]) => obterHistorico(...a),
     salvarHistorico: (...a: unknown[]) => salvarHistorico(...a),
+    obterIssRetido: (...a: unknown[]) => obterIssRetido(...a),
     obterSegregacao: (...a: unknown[]) => obterSegregacao(...a),
     salvarSegregacao: (...a: unknown[]) => salvarSegregacao(...a),
   },
@@ -99,6 +101,7 @@ describe('PR-C item 11 — histórico pré-adoção', () => {
 describe('PR-C item 12 — segregação manual', () => {
   beforeEach(() => {
     obterApuracao.mockImplementation(async (c: string): Promise<Apuracao> => apuracaoSimples(c));
+    obterIssRetido.mockImplementation(async (c: string) => issRetido(c));
     obterSegregacao.mockResolvedValue({
       id: 's', unitId: 'u1', competencia: comp(4), updatedAt: '',
       parcelas: [{ natureza: 'REVENDA', receitaCents: 50000, motivo: 'MONOFASICO_E_ICMS_ST', excluir: ['PIS', 'COFINS', 'ICMS'] }],
@@ -116,6 +119,48 @@ describe('PR-C item 12 — segregação manual', () => {
     expect(within(p1).getByLabelText('Receita da parcela {{n}}')).toHaveValue('500,00');
     expect(within(dlg).getByTestId('excluir-1')).toHaveTextContent('PIS, COFINS, ICMS');
     expect(within(dlg).getByText(/continua no DAS \(LC 123 art\. 18 § 4º-A V\)/)).toBeInTheDocument();
+  });
+
+  // RETENCOES-FONTE item 25 (P1): "Preencher e confirmar" (dono, 24/12/2026).
+  const sugestao = {
+    calculadoCents: 100000, notas: 1, exigeConfirmacao: true,
+    parcelasSugeridas: [
+      { natureza: 'REVENDA' as const, receitaCents: 50000, motivo: 'MONOFASICO_E_ICMS_ST' as const },
+      { natureza: 'SERVICO' as const, receitaCents: 100000, motivo: 'ISS_RETIDO' as const },
+    ],
+  };
+  async function abrirSegregacao() {
+    render(<SimplesApuracaoPanel unitId="u1" ano={ANO} perfil={SIMPLES} />);
+    const dlg = await abrir(4);
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Ver / editar segregação' }));
+    await within(dlg).findByTestId('parcela-1');
+    return dlg;
+  }
+
+  it('sem ISS retido declarado, abre preenchida pelas notas e não salva sozinha', async () => {
+    obterIssRetido.mockResolvedValue(issRetido(comp(4), sugestao));
+    const dlg = await abrirSegregacao();
+    const p2 = within(dlg).getByTestId('parcela-2');
+    expect(within(p2).getByLabelText('Motivo da parcela {{n}}')).toHaveValue('ISS_RETIDO');
+    expect(within(p2).getByLabelText('Receita da parcela {{n}}')).toHaveValue('1.000,00');
+    expect(within(dlg).getByTestId('iss-retido')).toHaveTextContent('nada mudou no DAS ainda');
+    expect(salvarSegregacao).not.toHaveBeenCalled();
+  });
+
+  it('já declarado e divergente: mantém o que a pessoa salvou e só troca pelo valor das notas a pedido', async () => {
+    obterIssRetido.mockResolvedValue(issRetido(comp(4), { ...sugestao, declaradoCents: 70000 }));
+    const dlg = await abrirSegregacao();
+    expect(within(dlg).queryByTestId('parcela-2')).toBeNull();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Preencher com o valor das notas' }));
+    expect(within(within(dlg).getByTestId('parcela-2')).getByLabelText('Receita da parcela {{n}}')).toHaveValue('1.000,00');
+    expect(salvarSegregacao).not.toHaveBeenCalled();
+  });
+
+  it('consulta das notas falhou: avisa e a segregação manual continua', async () => {
+    obterIssRetido.mockRejectedValue(new Error('fora do ar'));
+    const dlg = await abrirSegregacao();
+    expect(within(dlg).getByText(/Não foi possível conferir as notas com ISS retido/)).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: 'Salvar segregação' })).toBeEnabled();
   });
 
   it('o envio substitui o conjunto inteiro do mês e relê a competência', async () => {

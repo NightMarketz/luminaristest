@@ -158,7 +158,7 @@ export async function maybeReverseSale(
       saleId: row.id,
       unitId,
       amount: totalAmount,
-      currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+      currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
       // `returnedAt` é 'datetime' no preset (SalesModule) — um INSTANTE. Resolvê-lo em dia-calendário
       // tem de ser no fuso do escopo: às 21h BRT o dia UTC já virou e a devolução postaria em D+1.
       // O fallback `data.date` é um DIA (ISO à meia-noite UTC do motor): lê-se como escrito (`saleDayAsWritten`).

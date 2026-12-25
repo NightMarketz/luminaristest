@@ -1,11 +1,19 @@
 import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
-import type { ExpectedOccurrence, OccurrenceState } from '../models/complianceCycle';
+import type { ExpectedOccurrence, OccurrencePreview, OccurrenceState, Prerequisite } from '../models/complianceCycle';
 
 /** O que muda junto com o estado (a prévia, a origem, o aviso…). Estado e versão não entram: só a transição os escreve. */
-export type OccurrenceTransitionData = Pick<
-  Prisma.TaxObligationOccurrenceUncheckedUpdateManyInput,
-  'unitId' | 'prerequisites' | 'preview' | 'previewSha256' | 'sourceType' | 'sourceId' | 'notice' | 'markedById' | 'lastRunAt'
->;
+export interface OccurrenceTransitionData {
+  unitId?: string | null;
+  prerequisites?: Prerequisite[];
+  preview?: OccurrencePreview | null;
+  previewSha256?: string | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  notice?: string | null;
+  markedById?: string | null;
+  informedInput?: Record<string, unknown>;
+  lastRunAt?: Date;
+}
 
 export interface OccurrenceTransition {
   from: OccurrenceState;
@@ -16,16 +24,32 @@ export interface OccurrenceTransition {
   reason?: string;
 }
 
+/** A linha como foi lida: as escritas fora da transição perdem se ela já mudou. */
+export type OccurrenceRead = Pick<TaxObligationOccurrence, 'id' | 'state' | 'version'>;
+
 /**
  * Contrato do repositório de `tax_obligation_occurrences` (nó CICLO-FISCAL, BRIEF item 5). Único lugar com
  * `prisma.taxObligationOccurrence.*`. A chave é a PJ (`ownerUserId`, R8).
  */
 export interface ITaxObligationOccurrenceRepository {
+  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
   findById(ownerUserId: string, id: string, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence | null>;
+  /** As PJs com ocorrência em aberto no ano — a rotina as alcança mesmo que o perfil fiscal do ano tenha sido apagado. */
+  findOwnerIdsWithOpen(fiscalYear: number): Promise<string[]>;
   /** As ocorrências do ano-calendário, por vencimento. */
-  findByYear(ownerUserId: string, fiscalYear: number, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence[]>;
+  findByYear(ownerUserId: string, fiscalYear: number, filter?: { state?: OccurrenceState; until?: string }): Promise<TaxObligationOccurrence[]>;
+  /** As apagadas do ano: a chave única as inclui, então a obrigação que volta a ser esperada revive a linha dela. */
+  findDeletedByYear(ownerUserId: string, fiscalYear: number): Promise<TaxObligationOccurrence[]>;
   /** Cria em `EXPECTED`; o par obrigação × período já existente ⇒ P2002. */
   create(ownerUserId: string, fiscalYear: number, expected: ExpectedOccurrence, tx?: Prisma.TransactionClient): Promise<TaxObligationOccurrence>;
+  /** A obrigação voltou a ser esperada: a linha apagada recomeça em `EXPECTED`, sem nada do que tinha. */
+  revive(ownerUserId: string, row: OccurrenceRead, expected: ExpectedOccurrence): Promise<void>;
+  /** O prazo mudou (linha de lei nova): regrava vencimento, regra, fonte e aviso, sem tocar no estado. */
+  reschedule(ownerUserId: string, row: OccurrenceRead, expected: ExpectedOccurrence, notice: string | null): Promise<void>;
+  /** A obrigação deixou de ser esperada (o perfil mudou): soft-delete. */
+  retire(ownerUserId: string, row: OccurrenceRead): Promise<void>;
+  /** Atualiza os dados sem mudar de estado. */
+  refresh(ownerUserId: string, row: OccurrenceRead, data: OccurrenceTransitionData, tx?: Prisma.TransactionClient): Promise<void>;
   /**
    * A única escrita de estado: confere a tabela de transições (409 `TAX_OBLIGATION_INVALID_TRANSITION`) e grava só se
    * estado e versão ainda são os lidos (409 `TAX_OBLIGATION_TRANSITION_CONFLICT`).

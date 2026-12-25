@@ -20,6 +20,7 @@ jest.mock('../../../../lib/factory', () => ({
 }));
 
 import { FiscalDocumentEmissionService } from '../FiscalDocumentEmissionService';
+import { IssRetidoAliquotaService } from '../IssRetidoAliquotaService';
 import { NullEmissor } from '../../adapters/dfe/NullEmissor';
 import { SERVICE_REVENUE_ACCOUNT } from '../../domain/mappers/revenueSplit';
 import type { AccountingScope } from '../../models/AccountingScope';
@@ -770,8 +771,8 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
   // Verificação legal 17/10/2026 (pesquisas-legais/verif-2026-10-17-iss-nfse, DIVERGE 1) — Anexo I v1.01 [D12]:
   // ME/EPP com ISS pelo SN (opSimpNac 3, regApTribSN 1) SEM retenção NÃO pode informar pAliq, com o município
   // ATIVO (E0625) ou não (E0631); COM retenção é obrigatório (E0621/E0628). Regime normal: o issAliquotaBp
-  // preenchido é a declaração de município não conveniado (E0619) — vazio omite (E0617). O ramo com retenção não tem
-  // teste aqui: issRetidoTomadorPj=true ainda é recusado antes da montagem (F-DFE-14).
+  // preenchido é a declaração de município não conveniado (E0619) — vazio omite (E0617). O ramo com retenção está
+  // no describe do F-DFE-14, abaixo.
   async function pAliqDe(perfil: Record<string, unknown>): Promise<string | undefined> {
     const { service } = makeService({
       fiscalProfile: baseFiscalProfileView({ pTotTribSNCent: 400, ...perfil }),
@@ -790,6 +791,203 @@ describe('FiscalDocumentEmissionService — Simples Nacional (item 22)', () => {
   it('E0619 × E0617: regime normal envia o pAliq só quando o perfil o declara (município não conveniado)', async () => {
     expect(await pAliqDe({ regimeTributario: 'PRESUMIDO', issAliquotaBp: 500 })).toBe('5.00');
     expect(await pAliqDe({ regimeTributario: 'PRESUMIDO', issAliquotaBp: null })).toBeUndefined();
+  });
+});
+
+describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14 a)', () => {
+  const OLD_ENV = process.env;
+  const KEY = 'expiry:bal-1:2026-03-31';
+  const PJ = {
+    name: 'Empresa Teste', taxId: '11222333000181', street: 'Rua das Flores', addressNumber: '100',
+    neighborhood: 'Centro', zipCode: '01001-000', city: 'São Paulo', state: 'SP',
+  };
+  const END = { endNac: { cMun: '3550308', CEP: '01001000' }, xLgr: 'Rua das Flores', nro: '100', xBairro: 'Centro' };
+  const CONTAS_ISS = { issDeducaoAccountId: 'acc-iss', issRetidoTomadorAccountId: 'acc-iss-tomador' };
+  let cliente: Record<string, unknown>;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env = { ...OLD_ENV, DFE_PARTNER: 'null', DFE_PARTNER_ENV: 'homologacao', NODE_ENV: 'test' };
+    cliente = { ...PJ };
+    // Data fixa: antes do corte de 01/01/2027 do grupo IBS/CBS no Simples
+    findTableByInternalName.mockImplementation(async (_u: string, name: string) =>
+      [SALES_TABLE, CUSTOMERS_TABLE, UNITS_TABLE, ITEMS_TABLE].find((t) => t.internalName === name) ?? null);
+    existsByIdInTable.mockResolvedValue(true);
+    findDataById.mockImplementation(async (id: string) => {
+      if (id === SALE_ID) return { id, data: { status: 'Finalized', unitId: 'unit-1', customerId: CUSTOMER_ID, date: '2026-11-10' } };
+      if (id === CUSTOMER_ID) return { id, data: cliente };
+      if (id === 'unit-1') return { id, data: { cnpj: '11222333000181' } };
+      return null;
+    });
+    findRowsByFieldValue.mockResolvedValue([
+      { data: { serviceId: 'srv-A', type: 'Service', description: 'Corte', quantity: 1, unitPrice: 100 } },
+    ]);
+    getExpiryContext.mockResolvedValue({ customerId: CUSTOMER_ID, packageId: 'pkg-1', releasedCents: 7000, originSaleId: 'sale-origem' });
+  });
+  afterAll(() => {
+    process.env = OLD_ENV;
+  });
+
+  const daVenda = (perfil: Record<string, unknown> = {}) =>
+    makeService({
+      fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj: true, ...perfil }),
+      serviceProfiles: { 'srv-A': { cTribNac: '060101', cTribMun: null, cNBS: null, cIndOp: '030101', cLocPrestacao: null } },
+      ledgerPostings: [{ accountId: 'acc-3.1', debitCents: 0n, creditCents: 10000n }],
+    });
+  const doSaldo = () =>
+    makeService({
+      fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj: true, pacoteFatoGerador: 'CONSUMO', pacoteCTribNac: '060101', pacoteCNBS: null }),
+      ledgerPostings: [{ accountId: 'acc-3.4', debitCents: 0n, creditCents: 7000n }],
+      anchorSourceType: 'sale.package.expired',
+    });
+  const infDaPrevia = async (perfil?: Record<string, unknown>) => {
+    const r = await daVenda(perfil).service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(r.faltantes ?? []).toEqual([]);
+    expect(r.ok).toBe(true);
+    const dps = (r.payloads as DpsPayload[])[0];
+    expect(DpsPayloadSchema.safeParse(dps).success).toBe(true);
+    return dps.infDPS;
+  };
+
+  it('venda para CNPJ: prévia com tpRetISSQN 2 e o endereço do tomador', async () => {
+    const inf = await infDaPrevia();
+    expect(inf.valores.trib.tribMun.tpRetISSQN).toBe(2);
+    expect(inf.toma).toEqual({ CNPJ: '11222333000181', xNome: 'Empresa Teste', end: END });
+  });
+
+  it('emissão da venda grava tpRetISSQN 2 no documento e o endereço no payload', async () => {
+    const { service, repo } = daVenda();
+    await service.emit(SCOPE, SALE_ID, 'NFSE');
+    const gravado = repo.createSent.mock.calls[0][1] as { tpRetISSQN: number; payloadJson: string };
+    expect(gravado.tpRetISSQN).toBe(2);
+    expect((JSON.parse(gravado.payloadJson) as DpsPayload).infDPS.toma.end).toEqual(END);
+  });
+
+  it('tomador CPF: não há retenção, nem exige endereço, mesmo com o perfil ligado', async () => {
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    const inf = await infDaPrevia();
+    expect(inf.valores.trib.tribMun.tpRetISSQN).toBe(1);
+    expect(inf.toma).toEqual({ CPF: '11144477735', xNome: 'Cliente' });
+  });
+
+  it('perfil desligado: a nota para CNPJ segue sem endereço (F-DFE-14: omitir por padrão)', async () => {
+    const inf = await infDaPrevia({ issRetidoTomadorPj: false });
+    expect(inf.valores.trib.tribMun.tpRetISSQN).toBe(1);
+    expect(inf.toma).not.toHaveProperty('end');
+  });
+
+  it.each([
+    ['issDeducaoAccountId', /conta 'ISS sobre serviços'/],
+    ['issRetidoTomadorAccountId', /conta 'ISS retido a receber do tomador'/],
+  ])('item 25: papel %s vazio → pendência nomeada; nem número nem documento', async (papel, motivo) => {
+    const { service, repo } = daVenda({ [papel]: null });
+    const previa = await service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(previa.ok).toBe(false);
+    expect(previa.faltantes).toEqual([expect.stringMatching(motivo)]);
+    await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toThrow(/emissao_bloqueada/);
+    expect(repo.nextNumber).not.toHaveBeenCalled();
+    expect(repo.createSent).not.toHaveBeenCalled();
+  });
+
+  it('item 25: sem retenção (tomador CPF ou perfil desligado) as contas vazias não travam a nota', async () => {
+    const semContas = { issDeducaoAccountId: null, issRetidoTomadorAccountId: null };
+    expect((await infDaPrevia({ ...semContas, issRetidoTomadorPj: false })).valores.trib.tribMun.tpRetISSQN).toBe(1);
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    expect((await infDaPrevia(semContas)).valores.trib.tribMun.tpRetISSQN).toBe(1);
+  });
+
+  it('CNPJ sem bairro e com cidade desconhecida: as duas pendências, e nada é gravado', async () => {
+    cliente = { ...PJ, neighborhood: '', city: 'Cidade Inexistente' };
+    const { service, repo } = daVenda();
+    const previa = await service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(previa.ok).toBe(false);
+    expect(previa.faltantes).toEqual([expect.stringMatching(/falta o bairro/), expect.stringMatching(/tabela de municípios/)]);
+    await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toThrow(/emissao_bloqueada/);
+    expect(repo.createSent).not.toHaveBeenCalled();
+  });
+
+  it('Simples com ISS pelo SN: retida exige a alíquota (E0621/E0628) e a envia sem o fator da transição', async () => {
+    const simples = { regimeTributario: 'SIMPLES', regApTribSN: 1, pTotTribSNCent: 400 };
+    const semAliquota = await daVenda({ ...simples, issAliquotaBp: null }).service.preview(SCOPE, SALE_ID, 'NFSE');
+    expect(semAliquota.faltantes).toEqual([expect.stringMatching(/exige a alíquota do ISS/)]);
+    expect((await infDaPrevia({ ...simples, issAliquotaBp: 200 })).valores.trib.tribMun.pAliq).toBe('2.00');
+    // Tomador CPF: sem retenção, a alíquota volta a ser proibida (E0625/E0631).
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    expect((await infDaPrevia({ ...simples, issAliquotaBp: 200 })).valores.trib.tribMun.pAliq).toBeUndefined();
+  });
+
+  it.each([[true, 2], [false, 1]])('reenvio: a remontagem segue o perfil atual (retenção ligada: %s ⇒ tpRetISSQN %s)', async (issRetidoTomadorPj, esperado) => {
+    const r = await daVenda({ issRetidoTomadorPj }).service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
+    expect(r.payload.infDPS.valores.trib.tribMun.tpRetISSQN).toBe(esperado);
+    expect(r.payload.infDPS.toma?.end).toEqual(issRetidoTomadorPj ? END : undefined);
+  });
+
+  describe('item 25 (P2): alíquota do ISS retido diferente da calculada', () => {
+    const SIMPLES = { regimeTributario: 'SIMPLES', regApTribSN: 1, pTotTribSNCent: 400, issAliquotaBp: 500 };
+    const MOTIVO = { motivo: 'orientação do contador por escrito' };
+    const montar = () => {
+      const m = daVenda(SIMPLES);
+      m.service.setIssRetidoAliquota(new IssRetidoAliquotaService(async () =>
+        ({ regra: 'NORMAL', mesReferencia: '2026-10', atividades: [{ natureza: 'SERVICO', cTribNac: '060101', issRetencao: '3.4320' }] }) as never));
+      return m;
+    };
+    const daLiberacao = (audit: { append: jest.Mock }) => audit.append.mock.calls.map((c) => c[2]).filter((e) => e.eventType === 'dfe.iss_rate_override');
+
+    it('prévia mostra as duas alíquotas; sem liberação não sai número nem documento', async () => {
+      const { service, repo } = montar();
+      const previa = await service.preview(SCOPE, SALE_ID, 'NFSE');
+      expect(previa.ok).toBe(true);
+      expect(previa.divergenciasAliquotaIss).toEqual([expect.objectContaining({ aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', mesReferencia: '2026-10' })]);
+      await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toMatchObject({ errorCode: 'ISS_RETIDO_ALIQUOTA_DIVERGENTE' });
+      expect(repo.nextNumber).not.toHaveBeenCalled();
+      expect(repo.createSent).not.toHaveBeenCalled();
+    });
+
+    it('com motivo a nota sai com a alíquota do cadastro e a trilha guarda os dois números e o motivo', async () => {
+      const { service, repo, auditService } = montar();
+      await service.emit(SCOPE, SALE_ID, 'NFSE', MOTIVO);
+      const gravado = repo.createSent.mock.calls[0][1] as { payloadJson: string };
+      expect((JSON.parse(gravado.payloadJson) as DpsPayload).infDPS.valores.trib.tribMun.pAliq).toBe('5.00');
+      expect(daLiberacao(auditService as never)).toEqual([
+        expect.objectContaining({ payload: expect.objectContaining({ attemptNo: 1, aliquotaNota: '5.00', aliquotaEfetiva: '3.4320', reason: MOTIVO.motivo }) }),
+      ]);
+    });
+
+    it('remontagem do reenvio passa pela mesma conferência e devolve a liberação', async () => {
+      const { service } = montar();
+      const remontar = (l?: typeof MOTIVO) => service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID, l);
+      await expect(remontar()).rejects.toMatchObject({ errorCode: 'ISS_RETIDO_ALIQUOTA_DIVERGENTE' });
+      expect((await remontar(MOTIVO)).aliquotaIssLiberada).toMatchObject({ aliquotaNota: '5.00', motivo: MOTIVO.motivo });
+    });
+  });
+
+  it('item 25: saldo de pacote vencido com ISS retido fica bloqueado; sem retenção (CPF) segue emitindo', async () => {
+    const retida = doSaldo();
+    await expect(retida.service.emitPackageExpiry(SCOPE, KEY)).rejects.toThrow(/nota de pacote com ISS retido/);
+    expect(retida.repo.nextNumber).not.toHaveBeenCalled();
+    expect(retida.repo.createSent).not.toHaveBeenCalled();
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    const comum = doSaldo();
+    expect(await comum.service.emitPackageExpiry(SCOPE, KEY)).toBe('emitted');
+    expect((comum.repo.createSent.mock.calls[0][1] as { tpRetISSQN: number }).tpRetISSQN).toBe(1);
+  });
+
+  it('item 25: pacote com nota na venda e ISS retido fica bloqueado; perfil desligado ou CPF não trava', async () => {
+    findRowsByFieldValue.mockResolvedValue([{ data: { packageId: 'pkg-1', type: 'Package', quantity: 1, unitPrice: 200 } }]);
+    const doPacote = (issRetidoTomadorPj: boolean) =>
+      makeService({
+        fiscalProfile: baseFiscalProfileView({ ...CONTAS_ISS, issRetidoTomadorPj, pacoteFatoGerador: 'VENDA', pacoteCTribNac: '060101', pacoteCNBS: null }),
+        ledgerPostings: [{ accountId: 'acc-1.1.2.01', debitCents: 20000n, creditCents: 0n }],
+        anchorSourceType: 'sale.package.sold',
+      });
+    const { service, repo } = doPacote(true);
+    expect((await service.preview(SCOPE, SALE_ID, 'NFSE')).faltantes).toEqual([expect.stringMatching(/nota de pacote com ISS retido/)]);
+    await expect(service.emit(SCOPE, SALE_ID, 'NFSE')).rejects.toThrow(/emissao_bloqueada/);
+    expect(repo.nextNumber).not.toHaveBeenCalled();
+    expect(repo.createSent).not.toHaveBeenCalled();
+    expect((await doPacote(false).service.preview(SCOPE, SALE_ID, 'NFSE')).ok).toBe(true);
+    cliente = { name: 'Cliente', taxId: '11144477735' };
+    expect((await doPacote(true).service.preview(SCOPE, SALE_ID, 'NFSE')).ok).toBe(true);
   });
 });
 
@@ -1170,8 +1368,7 @@ describe('FiscalDocumentEmissionService — pAliq na transição ISS → IBS (IS
   });
 
   it('item 8 (dono, 06/11: "Aplica o fator"): Simples com ISS fora do DAS (regApTribSN 2/3) — pAliq é a alíquota municipal e leva o fator', async () => {
-    // O ramo regApTribSN 1 com retenção (E0621/E0628: % do Anexo, sem fator) é recusado antes da montagem (F-DFE-14) e
-    // não chega à prévia; ele fica na condição `isSimples && regApTribSN === 1` do código.
+    // O ramo regApTribSN 1 com retenção (E0621/E0628: % do Anexo, sem fator) está no describe do F-DFE-14.
     expect(await pAliqEm('2028-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('3.00');
     expect(await pAliqEm('2029-01-15', { regimeTributario: 'SIMPLES', regApTribSN: 2, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('2.70');
     expect(await pAliqEm('2032-12-31', { regimeTributario: 'SIMPLES', regApTribSN: 3, issAliquotaBp: 300, ...COM_IBSCBS })).toBe('1.80');

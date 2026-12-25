@@ -1,7 +1,8 @@
 import type { LegalParameter } from 'generated/prisma';
 import { ConflictError, ForbiddenError, LinhaLegalComDependenteError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AuditService } from '../../accounting/services/AuditService';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { ILegalParameterRepository } from '../repositories/ILegalParameterRepository';
 import type { ILegalParameterRecalcJobRepository } from '../repositories/ILegalParameterRecalcJobRepository';
 import type { ILegalParameterPolicy, LegalParameterActor } from '../policies/ILegalParameterPolicy';
@@ -24,14 +25,7 @@ import { cachedPublished, storePublished } from './legalParameterCache';
  * Emenda §9 L-5 — a corrente de auditoria da PLATAFORMA: mesma tabela e mesmo hash encadeado da casa, num escopo fixo
  * que nenhuma empresa tem (`ownerUserId` não é id de usuário). Nenhuma empresa vê estes eventos na própria trilha.
  */
-export const PLATFORM_AUDIT_SCOPE: AccountingScope = {
-  ownerUserId: 'PLATFORM',
-  actorUserId: 'PLATFORM',
-  unitId: 'legal-parameters',
-  ledgerCode: 'DEFAULT',
-  baseCurrencyCode: 'BRL',
-  timeZone: 'America/Sao_Paulo',
-};
+export const PLATFORM_AUDIT_SCOPE: AccountingScope = resolveAccountingScopeInternal({ userId: 'PLATFORM' }, 'legal-parameters');
 
 type Tx = Parameters<ILegalParameterRepository['markRevoked']>[3];
 

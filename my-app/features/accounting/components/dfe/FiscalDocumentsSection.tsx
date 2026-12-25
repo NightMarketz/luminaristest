@@ -10,6 +10,7 @@ import { useAccountingT } from '../../lib/useAccountingT';
 import { AMBIENTE_LABEL, PENDENCIA_LABEL, STATUS_LABEL } from './dfeLabels';
 import { CancelamentoManualModal } from './CancelamentoManualModal';
 import { FichaModal } from './FichaModal';
+import { ISS_RETIDO_ALIQUOTA_DIVERGENTE, LiberacaoAliquotaIssField, motivoValido } from './LiberacaoAliquotaIssField';
 import { PollErro } from './PollErro';
 import { RejeicaoManualModal } from './RejeicaoManualModal';
 import { ReleituraView } from './ReleituraView';
@@ -73,6 +74,8 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cardError, setCardError] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  /** Motivo em digitação da nota cujo reenvio parou por alíquota divergente; sem chave, o campo não aparece. */
+  const [motivoIss, setMotivoIss] = useState<Record<string, string>>({});
   const reqRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -119,7 +122,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
       upsert(next);
       return { ok: true, doc: next };
     } catch (e: unknown) {
-      const { message } = resolveErrorWithCode(e, fallback);
+      const { message, code } = resolveErrorWithCode(e, fallback);
       try {
         const fresh = await dfeService.get(doc.id, unitId);
         upsert(fresh);
@@ -127,7 +130,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
       } catch {
         /* sem releitura: fica o erro original */
       }
-      return { ok: false, message };
+      return { ok: false, message, code };
     }
   }
 
@@ -140,8 +143,12 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
 
   async function reenviar(doc: FiscalDocumentView) {
     setBusy(doc.id);
-    const result = await run(doc, t('dfe.reenviar.error', 'Não foi possível reenviar.'), () => dfeService.reenviar(doc.id, { unitId }));
+    const motivo = motivoIss[doc.id]?.trim();
+    const result = await run(doc, t('dfe.reenviar.error', 'Não foi possível reenviar.'), () =>
+      dfeService.reenviar(doc.id, { unitId, ...(motivo ? { liberacaoAliquotaIss: { motivo } } : {}) }),
+    );
     setBusy(null);
+    setMotivoIss(({ [doc.id]: atual = '', ...rest }) => (!result.ok && result.code === ISS_RETIDO_ALIQUOTA_DIVERGENTE ? { ...rest, [doc.id]: atual } : rest));
     // A ficha é o roteiro de digitação da NFS-e no portal: só o modo manual a tem.
     if (result.ok && doc.partner === 'manual') setFichaId(result.doc.id);
     if (!result.ok) setCardError((m) => ({ ...m, [doc.id]: result.message }));
@@ -272,7 +279,10 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
                         ? t('dfe.reenviar.hint', 'Corrija o perfil fiscal ou a venda antes de reenviar — a DPS é remontada.')
                         : t('dfe.reenviar.hintNfe', 'Corrija o motivo acima antes de reenviar. A nota é montada de novo com os dados atuais da venda e do cadastro.')}
                     </p>
-                    <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void reenviar(doc)}>
+                    {motivoIss[doc.id] !== undefined && (
+                      <LiberacaoAliquotaIssField value={motivoIss[doc.id]} disabled={busy === doc.id} onChange={(m) => setMotivoIss((ms) => ({ ...ms, [doc.id]: m }))} />
+                    )}
+                    <button type="button" className={btn} disabled={busy === doc.id || (!!motivoIss[doc.id]?.trim() && !motivoValido(motivoIss[doc.id]))} onClick={() => void reenviar(doc)}>
                       <FiRefreshCw size={11} /> {t('dfe.card.reenviar', 'Reenviar')}
                     </button>
                   </>

@@ -1,5 +1,6 @@
 import type { Prisma } from 'generated/prisma';
 import type { TenantAuditPort } from '../ports/TenantAuditPort';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 
 export type TenantAuditEvent =
   | 'tenant.role.upserted'
@@ -26,14 +27,7 @@ export function recordTenantEvent(
 ): Promise<void> {
   return audit.append(
     tx,
-    {
-      ownerUserId: who.tenantUserId,
-      actorUserId: who.userId,
-      unitId: '*',
-      ledgerCode: 'DEFAULT',
-      baseCurrencyCode: 'BRL',
-      timeZone: 'America/Sao_Paulo',
-    },
+    { ...resolveAccountingScopeInternal({ userId: who.tenantUserId }, '*'), actorUserId: who.userId },
     { actorUserId: who.userId, eventType, targetType: TARGET[eventType.split('.')[1]], targetId, payload },
   );
 }

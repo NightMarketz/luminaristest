@@ -67,6 +67,7 @@
  */
 
 import prisma from '../lib/prisma';
+import { ISS_RETIDO_SOURCE_TYPE, type IssRetidoResultado } from '../features/accounting/services/IssRetidoContabilService';
 import { logger } from '../lib/logger';
 import { getFactory } from '../lib/factory';
 import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
@@ -859,6 +860,8 @@ export interface SettledSale {
   currency: string;
   occurredAt: string;
   paymentMethod: string;
+  /** Instante do pagamento como gravado na venda; ausente ⇒ `occurredAt` veio de outra data (item 25: recebimento pelo bruto). */
+  paidAt?: string;
   /** True for an all-Package sale — its A Receber opening is 'sale.package.sold', not revenue. */
   isAllPackage?: boolean;
 }
@@ -943,6 +946,7 @@ export async function reconcileSaleSettlements(
         currency: sale.currency,
         occurredAt: sale.occurredAt,
         paymentMethod: sale.paymentMethod,
+        paidAt: sale.paidAt,
         label: `Liquidação ${sale.saleId}`,
       });
 
@@ -1003,6 +1007,39 @@ export async function reconcileSaleSettlements(
 // every Finalized non-package sale whose revenue entry exists and whose subledger is missing. `registrarVenda` is
 // idempotent by @@unique (a replay creates nothing).
 // ───────────────────────────────────────────────────────────────────────────
+
+/** RETENCOES-FONTE item 25: nota com ISS retido em desacordo com o razão, mais as que já têm pendência aberta. */
+export interface IssRetidoReconcileDeps extends ReconcileOutcomeReporter {
+  listNotas: () => Promise<Array<{ id: string; userId: string; unitId: string }>>;
+  sync: (scope: AccountingScope, documentId: string) => Promise<IssRetidoResultado>;
+}
+
+/**
+ * Lança o ISS retido da nota válida que ficou sem lançamento e estorna o da nota cancelada. Mês fechado fica pendente, sem
+ * trocar a data. Isolada por nota: uma falha vira pendência e o lote segue.
+ */
+export async function reconcileIssRetido(deps: IssRetidoReconcileDeps): Promise<ReconcileSummary> {
+  const notas = await deps.listNotas();
+  const summary: ReconcileSummary = { total: notas.length, synced: 0, idempotentHits: 0, failed: 0, blocked: 0 };
+  for (const nota of notas) {
+    const chave = { ownerUserId: nota.userId, unitId: nota.unitId, sourceType: ISS_RETIDO_SOURCE_TYPE, sourceId: nota.id };
+    try {
+      const r = await deps.sync(resolveAccountingScopeInternal({ userId: nota.userId }, nota.unitId), nota.id);
+      if (r === 'nada') summary.idempotentHits++;
+      else summary.synced++;
+      await reportResolvedSafely(deps.reportResolved, chave);
+    } catch (error) {
+      const skipCode = classifyBlockedSyncError(error);
+      const reasonDetail = error instanceof Error ? error.message : String(error);
+      if (skipCode) summary.blocked = (summary.blocked ?? 0) + 1;
+      else summary.failed++;
+      logger.warn('Reconcile pending for withheld ISS — continuing', { documentId: nota.id, code: skipCode ?? 'FAILED', error: reasonDetail });
+      await reportPendingSafely(deps.reportPending, summary, { ...chave, reasonCode: (skipCode ?? 'FAILED') as ReconcilePendingReasonCodeValue, reasonDetail });
+    }
+  }
+  logger.info('Withheld ISS reconcile complete', { ...summary });
+  return summary;
+}
 
 export interface ReceitaFiscalSale {
   ownerUserId: string;
@@ -1614,6 +1651,7 @@ async function applyPackageExpiryEffects(
         releasedCents: movement.amountCents,
         occurredAt: expiryCompetence(movement.expiresOn),
         label: `Pacote vencido sem uso — ${movement.movementKey}`,
+        currency: scope.baseCurrencyCode,
       }),
     );
   }
@@ -1920,6 +1958,11 @@ export async function reconcilePhysicalInventory(
   return { checked, divergences };
 }
 
+/** Moeda da venda sem `currency` gravada: a do razão do dono da linha (nas listas em lote não há um escopo só). */
+function moedaDoRazao(ownerUserId: string, unitId: unknown): string {
+  return resolveAccountingScopeInternal({ userId: ownerUserId }, typeof unitId === 'string' ? unitId : '').baseCurrencyCode;
+}
+
 /** Sum two summaries into one (the job runs CRM + sale passes and reports the total). */
 function mergeSummaries(a: ReconcileSummary, b: ReconcileSummary): ReconcileSummary {
   return {
@@ -2092,7 +2135,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
           saleId: row.id,
           unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
           amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-          currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+          currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
           occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
           isAllPackage,
           revenueByNature,
@@ -2132,7 +2175,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt:
               typeof row.data.returnedAt === 'string'
                 ? row.data.returnedAt
@@ -2149,6 +2192,20 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
       reportResolved,
     });
 
+    const issRetido = await reconcileIssRetido({
+      listNotas: async () => {
+        const abertas = await prisma.reconcilePendingItem.findMany({
+          where: { sourceType: ISS_RETIDO_SOURCE_TYPE, resolvedAt: null },
+          select: { sourceId: true, userId: true, unitId: true },
+        });
+        const notas = await factory.getFiscalDocumentRepository().listIssRetidoForaDoRazao(ISS_RETIDO_SOURCE_TYPE);
+        return [...new Map([...abertas.map((a) => ({ id: a.sourceId, userId: a.userId, unitId: a.unitId })), ...notas].map((n) => [n.id, n])).values()];
+      },
+      sync: (scope, id) => factory.getIssRetidoContabilService().sync(scope, id),
+      reportPending,
+      reportResolved,
+    });
+
     const settlements = await reconcileSaleSettlements({
       listSettledSales: async () =>
         paidCandidates
@@ -2157,7 +2214,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt:
               typeof row.data.paidAt === 'string'
                 ? row.data.paidAt
@@ -2165,6 +2222,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
                   ? row.data.date
                   : new Date().toISOString(),
             paymentMethod: typeof row.data.paymentMethod === 'string' ? row.data.paymentMethod : '',
+            ...(typeof row.data.paidAt === 'string' ? { paidAt: row.data.paidAt } : {}),
             isAllPackage,
           })),
       hasExistingEntry,
@@ -2183,7 +2241,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             ownerUserId,
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
             productLines,
           })),
@@ -2276,7 +2334,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
             saleId: row.id,
             unitId: typeof row.data.unitId === 'string' ? row.data.unitId : '',
             amount: typeof row.data.totalAmount === 'number' ? row.data.totalAmount : NaN,
-            currency: typeof row.data.currency === 'string' ? row.data.currency : 'BRL',
+            currency: typeof row.data.currency === 'string' ? row.data.currency : moedaDoRazao(ownerUserId, row.data.unitId),
             occurredAt: typeof row.data.date === 'string' ? row.data.date : new Date().toISOString(),
             customerId: typeof row.data.customerId === 'string' ? row.data.customerId : '',
             packageId,
@@ -2427,7 +2485,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
       });
     }
 
-    return [crm, sale, cancellations, returns, settlements, cogs, receitaFiscal, receitaFiscalEstornos, receitaFiscalRecebimentos, packageOrigin, packageConsumption].reduce(
+    return [crm, sale, cancellations, returns, issRetido, settlements, cogs, receitaFiscal, receitaFiscalEstornos, receitaFiscalRecebimentos, packageOrigin, packageConsumption].reduce(
       mergeSummaries,
     );
   };
@@ -2544,7 +2602,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             isAllPackage: info.kind === 'Package',
             revenueByNature: info.revenueByNature,
@@ -2587,7 +2645,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt:
               typeof data.returnedAt === 'string'
                 ? data.returnedAt
@@ -2601,6 +2659,13 @@ export async function retryOneReconcilePendingItem(
       });
       return resolvedIfAny(summary);
     }
+    case ISS_RETIDO_SOURCE_TYPE:
+      return resolvedIfAny(
+        await reconcileIssRetido({
+          listNotas: async () => [{ id: pending.sourceId, userId: scope.ownerUserId, unitId: scope.unitId }],
+          sync: (s, id) => factory.getIssRetidoContabilService().sync(s, id),
+        }),
+      );
     case 'sale.settled': {
       const row = await loadRow('sales');
       if (!row) return { outcome: 'still_pending' };
@@ -2613,7 +2678,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt:
               typeof data.paidAt === 'string'
                 ? data.paidAt
@@ -2621,6 +2686,7 @@ export async function retryOneReconcilePendingItem(
                   ? data.date
                   : new Date().toISOString(),
             paymentMethod: typeof data.paymentMethod === 'string' ? data.paymentMethod : '',
+            ...(typeof data.paidAt === 'string' ? { paidAt: data.paidAt } : {}),
             isAllPackage: info.kind === 'Package',
           },
         ],
@@ -2640,7 +2706,7 @@ export async function retryOneReconcilePendingItem(
             ownerUserId: scope.ownerUserId,
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             productLines: info.productLines,
           },
@@ -2666,7 +2732,7 @@ export async function retryOneReconcilePendingItem(
             saleId: row.id,
             unitId: typeof data.unitId === 'string' ? data.unitId : '',
             amount: typeof data.totalAmount === 'number' ? data.totalAmount : NaN,
-            currency: typeof data.currency === 'string' ? data.currency : 'BRL',
+            currency: typeof data.currency === 'string' ? data.currency : scope.baseCurrencyCode,
             occurredAt: typeof data.date === 'string' ? data.date : new Date().toISOString(),
             customerId: typeof data.customerId === 'string' ? data.customerId : '',
             packageId: info.packageIds.length === 1 ? info.packageIds[0] : '',

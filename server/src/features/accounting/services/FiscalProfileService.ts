@@ -133,6 +133,9 @@ export interface FiscalProfileView extends CostRegime {
   retencaoCsllCompensarAccountId: string | null;
   retencaoInssCompensarAccountId: string | null;
   retencaoConciliarAccountId: string | null;
+  // RETENCOES-FONTE item 25: ISS retido pelo tomador na NFS-e
+  issDeducaoAccountId: string | null;
+  issRetidoTomadorAccountId: string | null;
   partnerAccountRef: string | null;
   codMun: string | null;
   inscricaoMunicipal: string | null;
@@ -450,6 +453,8 @@ export class FiscalProfileService {
     if (input.retencaoCsllCompensarAccountId) await this.assertAssetAccount(scope, input.retencaoCsllCompensarAccountId, 'CSLL retida a compensar', tx);
     if (input.retencaoInssCompensarAccountId) await this.assertAssetAccount(scope, input.retencaoInssCompensarAccountId, 'INSS retido a compensar', tx);
     if (input.retencaoConciliarAccountId) await this.assertAssetAccount(scope, input.retencaoConciliarAccountId, 'retenções de IRRF, CSLL e INSS a conciliar', tx);
+    if (input.issDeducaoAccountId) await this.assertRevenueAccount(scope, input.issDeducaoAccountId, 'ISS sobre serviços — dedução da receita', tx);
+    if (input.issRetidoTomadorAccountId) await this.assertAssetAccount(scope, input.issRetidoTomadorAccountId, 'ISS retido a receber do tomador', tx);
     // X13 PR-2 item 15 (F-OBP-1 a): a unidade segue o regime da EMPRESA no ano corrente (MEI/SIMPLES → SIMPLES).
     const regimeEmpresa = await this.regimeEmpresaHoje(scope, tx);
     if (regimeEmpresa && regimeUnidadeEsperado(regimeEmpresa) !== input.regimeTributario) {
@@ -554,6 +559,8 @@ export class FiscalProfileService {
         retencaoCsllCompensarAccountId: row.retencaoCsllCompensarAccountId ?? '',
         retencaoInssCompensarAccountId: row.retencaoInssCompensarAccountId ?? '',
         retencaoConciliarAccountId: row.retencaoConciliarAccountId ?? '',
+        issDeducaoAccountId: row.issDeducaoAccountId ?? '', // RETENCOES-FONTE item 25
+        issRetidoTomadorAccountId: row.issRetidoTomadorAccountId ?? '',
         // BE-INCR-DFE (item 9): enum/boolean/int como string — sem texto livre (IM/CNAE ficam fora do evento)
         codMun: row.codMun ?? '',
         dpsSerie: String(row.dpsSerie),
@@ -684,6 +691,8 @@ export class FiscalProfileService {
       retencaoCsllCompensarAccountId: row.retencaoCsllCompensarAccountId,
       retencaoInssCompensarAccountId: row.retencaoInssCompensarAccountId,
       retencaoConciliarAccountId: row.retencaoConciliarAccountId,
+      issDeducaoAccountId: row.issDeducaoAccountId, // RETENCOES-FONTE item 25
+      issRetidoTomadorAccountId: row.issRetidoTomadorAccountId,
       partnerAccountRef: row.partnerAccountRef,
       codMun: row.codMun,
       inscricaoMunicipal: row.inscricaoMunicipal,

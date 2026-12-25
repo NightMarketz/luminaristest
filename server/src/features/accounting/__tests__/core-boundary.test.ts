@@ -108,10 +108,12 @@ const FEATURE = 'features/accounting';
 const LEDGER_CORE_FILES = [
   'PostingService', 'PeriodService', 'AuditService', 'ExerciseClosingService', 'ReconciliationService',
 ].map((n) => `${FEATURE}/services/${n}.ts`).concat(
-  ['JournalEntry', 'Posting', 'Account', 'AccountingPeriod', 'Audit', 'Reconciliation', 'SourceProvenance'].flatMap((n) => [
+  ['JournalEntry', 'Posting', 'Account', 'AccountingPeriod', 'Reconciliation', 'SourceProvenance'].flatMap((n) => [
     `${FEATURE}/repositories/${n}Repository.ts`,
     `${FEATURE}/repositories/I${n}Repository.ts`,
   ]),
+  // PR-F2-3 do PAIS-NA-BORDA: a trilha de auditoria mora na `platform`; o `AuditService` acima é a ponte dela.
+  ['services/AuditService', 'repositories/AuditRepository', 'repositories/IAuditRepository'].map((n) => `features/platform/${n}.ts`),
 );
 
 /** Fiscal e localização: `paises/`, serviços/repositórios/modelos fiscais da feature e as libs fiscais/de formato do país. */

@@ -142,6 +142,8 @@ export interface TransitionData {
   numero?: bigint | null;
   /** BE-INCR-DFE-MANUAL (F-MAN-4 a): série da DPS atribuída pelo portal, lida do XML autorizado. */
   serie?: number;
+  /** F-DFE-14 (a): o reenvio remonta a NFS-e, e a retenção do ISS acompanha a tentativa enviada (relatório de ISS). */
+  tpRetISSQN?: number;
   baseIssCents?: bigint | null;
   aliqIssBp?: number | null;
   vIssCents?: bigint | null;
@@ -243,6 +245,13 @@ export interface IFiscalDocumentRepository {
   findLiveBySale(scope: AccountingScope, saleId: string, kind?: FiscalDocumentKind, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
   listBySale(scope: AccountingScope, saleId: string, tx?: Prisma.TransactionClient): Promise<FiscalDocumentWithAttempts[]>;
   listByStatus(scope: AccountingScope, status: FiscalDocumentStatus, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
+  /**
+   * RETENCOES-FONTE item 25 — NFS-e de produção com ISS retido em desacordo com o razão: válida sem lançamento, ou cancelada com o
+   * lançamento ainda não estornado. Leitura de sistema (todos os donos), para a reconciliação contábil.
+   */
+  listIssRetidoForaDoRazao(sourceType: string): Promise<Array<{ id: string; userId: string; unitId: string }>>;
+  /** RETENCOES-FONTE item 25: NFS-e válidas de produção com ISS retido, das vendas pedidas ou da competência (quando informada). */
+  listNfseIssRetido(scope: AccountingScope, saleIds: readonly string[], competencia: string | null, tx?: Prisma.TransactionClient): Promise<FiscalDocument[]>;
   /**
    * X14 PR-4 (item 31) — Σ `vServCents` das NFS-e AUTORIZADAS em produção (com ou sem divergência na releitura), vivas,
    * cuja `dCompet` cai na competência YYYY-MM.

@@ -1,5 +1,5 @@
 import type { CompanyFiscalProfile, LegalParameter } from 'generated/prisma';
-import { contadorDeDiasUteis } from '../../../../../lib/diaUtil';
+import { contadorDeDiasUteis, enesimoDiaUtilDepois } from '../../../../../lib/diaUtil';
 import type { ExpectedOccurrence } from '../../../models/complianceCycle';
 import { ingressoComReceitasAnteriores, matrizObrigacoesDe } from '../../../models/obrigacoesPorRegime';
 import type { RegimeEmpresa } from '../../../models/regimeEmpresa';
@@ -68,6 +68,11 @@ export class CalendarioObrigacoesBrAdapter implements ObligationCalendarPort {
 
   async businessDayCounter(ownerUserId: string, today: string): Promise<(dueDate: string) => number> {
     return contadorDeDiasUteis(today, await this.feriados(), await this.municipio(ownerUserId));
+  }
+
+  async cutoffDays(ownerUserId: string, businessDay: number): Promise<(period: string) => string> {
+    const [feriados, codMun] = [await this.feriados(), await this.municipio(ownerUserId)];
+    return (period) => enesimoDiaUtilDepois(ultimoDiaDoPeriodo(period), businessDay, feriados, codMun);
   }
 
   private feriados() {

@@ -123,6 +123,24 @@ describe('itens 19–21 — registro do DAS, provisão, substituição', () => {
     expect(await provisoesVivas()).toHaveLength(0);
   });
 
+  it('CICLO-FISCAL: o mês com DAS registrado sai concluído; o sem registro é previsto na unidade do último DAS e espera a transmissão', async () => {
+    const maioCents = String((await calcular('2026-05')).body.data.totalCalculadoCents);
+    const resumo = await f().getComplianceCycleService().process('2026-07-10');
+    expect(resumo).toMatchObject({ companies: 1, failures: 0 });
+    const do_ = (period: string) => prisma.taxObligationOccurrence.findFirstOrThrow({ where: { userId: user.id, obligation: 'DAS', period } });
+    // PR-2 item 14: o DAS registrado é o registro próprio.
+    expect(await do_('2026-06')).toMatchObject({ state: 'COMPLETED', sourceType: 'simples_apuracao', preview: null });
+    expect(await do_('2026-05')).toMatchObject({
+      state: 'AWAITING_HUMAN', unitId: UNIT, dueDate: '2026-06-22', prerequisites: [],
+      notice: 'Transmita o PGDAS-D até 22/06/2026 e registre o DAS.',
+      preview: { taxes: { DAS: { dueCents: maioCents, payableCents: maioCents } } },
+    });
+    // A rotina só calcula: não registra DAS, não lança provisão, e julho ainda não acabou.
+    expect(await prisma.simplesApuracao.count({ where: { userId: user.id } })).toBe(1);
+    expect(await provisoesVivas()).toHaveLength(0);
+    expect(await prisma.taxObligationOccurrence.findFirst({ where: { userId: user.id, obligation: 'DAS', period: '2026-07' } })).toMatchObject({ state: 'EXPECTED', preview: null });
+  }, 60_000);
+
   it('item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova', async () => {
     const deducao = await conta('3.6.3', 'Revenue'); // 3.6.x = tributos sobre a receita; fora da estrutura da DRE (3.9) a DEFIS recusa
     const recolher = await conta('2.1.9', 'Liability');

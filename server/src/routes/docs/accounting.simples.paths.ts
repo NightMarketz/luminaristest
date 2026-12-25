@@ -52,6 +52,25 @@
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
  *         '409': { $ref: '#/components/responses/UnitDeleted' }
  *
+ *   /api/accounting/simples/segregacao/{competencia}/iss-retido:
+ *     get:
+ *       summary: Revenue of the month whose ISS was withheld by the customer, ready to confirm (RETENCOES-FONTE item 25)
+ *       description: >-
+ *         Soma a receita das NFS-e com ISS retido no mes certo conforme o regime (no caixa, o mes do recebimento) e devolve as
+ *         parcelas prontas para o PUT da segregacao. Nao grava. O sistema nao sabe se o tomador recolheu o imposto
+ *         (LC 123 art. 21 par. 4 VII). Notas que pedem analise vem em conferir, fora da soma. 400 - MEI ou sem perfil.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: competencia, required: true, schema: { type: string, pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$' } }
+ *         - { in: query, name: unitId, required: true, schema: { type: string } }
+ *       responses:
+ *         '200': { description: 'SimplesIssRetidoView' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *
  *   /api/accounting/simples/segregacao/{competencia}:
  *     get:
  *       summary: Read the manual revenue segregation of a month (BE-INCR-SIMPLES-GET-ENTRADAS item 2)
@@ -272,7 +291,9 @@
  *       description: >-
  *         409: A receita mudou depois do cálculo, ou registro concorrente
  *         Grava a apuração (SimplesApuracao) com o DAS oficial e provisiona D dedução da receita / C Simples a recolher
- *         pelo valor oficial. Novo registro na mesma competência substitui o anterior e estorna a provisão dele. O mesmo
+ *         pelo valor oficial. Novo registro na mesma competência substitui o anterior e estorna a provisão dele. A provisão
+ *         estimada da rotina sai junto; com a competência já fechada ela fica, e só a diferença até o valor oficial é
+ *         lançada, no primeiro período aberto (CICLO-FISCAL item 17b). O mesmo
  *         número e valor de novo só completa a provisão pendente. 400 - alerta bloqueante (TIEOUT_DIVERGENTE,
  *         RBT12_INCOMPLETO, ATIVIDADE_SEM_ANEXO). 409 - a receita mudou depois do cálculo.
  *       tags: [Accounting]
@@ -293,6 +314,8 @@
  *                 valorCents:       { type: integer, minimum: 1 }
  *                 vencimento:       { type: string, format: date }
  *                 sourceDocumentId: { type: string, nullable: true }
+ *                 issRetidoConfirmadoCents: { type: integer, minimum: 0, description: 'Receita com ISS retido confirmada fora do DAS. Obrigatorio quando o mes tem nota com ISS retido ou parcela ISS_RETIDO; diferente da segregacao salva = 400 iss_retido_das_sem_confirmacao' }
+ *                 issRetidoConferencia: { type: string, pattern: '^[0-9a-f]{64}$', description: 'A conferencia devolvida por GET /segregacao/{competencia}/iss-retido quando a pessoa confirmou. Ausente com ISS retido no mes = 400 iss_retido_das_sem_confirmacao; notas ou valores mudaram desde entao = 400 iss_retido_das_mudou' }
  *       responses:
  *         '200': { description: 'ApuracaoSimples com dasOficial' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }

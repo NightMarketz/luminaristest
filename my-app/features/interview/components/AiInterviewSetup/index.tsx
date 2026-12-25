@@ -7,6 +7,7 @@ import InputArea from './InputArea';
 import CreationArea from './CreationArea';
 import FiscalQuestion from './FiscalQuestion';
 import CreationChoice from './CreationChoice';
+import SummaryConfirmation from './SummaryConfirmation';
 import ModuleChecklist from './ModuleChecklist';
 import LeftSidebar from '../LeftSidebar';
 import RightSidebar from '../RightSidebar';
@@ -79,6 +80,7 @@ function AiInterviewSetup() {
     presetKey,
     choicePrompt,
     sendCreationChoice,
+    sendSummaryChoice,
     fiscalPendente,
     confirmarFiscal,
     moduleOptions,
@@ -167,11 +169,14 @@ function AiInterviewSetup() {
           chatEndRef={chatEndRef}
         />
         {/* W1 (F-W1-6 a + sincronização): a lista segue visível durante a customização e regrava a sessão. */}
-        {(choicePrompt || (sessionId && customizationState)) && !fiscalPendente && moduleOptions.length > 0 && (
+        {(choicePrompt?.kind === 'creation_type' || (sessionId && customizationState)) && !fiscalPendente && moduleOptions.length > 0 && (
           <ModuleChecklist options={moduleOptions} selected={selectedModules} disabled={isLoading || isCreating || isSyncingModules} onToggle={toggleModule} />
         )}
-        {choicePrompt && !fiscalPendente && (
+        {choicePrompt?.kind === 'creation_type' && !fiscalPendente && (
           <CreationChoice prompt={choicePrompt} presetName={presetName} disabled={isLoading || isCreating} onChoose={sendCreationChoice} />
+        )}
+        {choicePrompt?.kind === 'business_summary' && !fiscalPendente && (
+          <SummaryConfirmation disabled={isLoading || isCreating} onChoose={sendSummaryChoice} />
         )}
         {fiscalPendente ? (
           <FiscalQuestion onConfirm={confirmarFiscal} />

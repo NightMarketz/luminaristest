@@ -967,6 +967,28 @@
                     }
                   ]
                 },
+                "issDeducaoAccountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "issRetidoTomadorAccountId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "partnerAccountRef": {
                   "anyOf": [
                     {
@@ -1517,6 +1539,7 @@
                   "WithholdingProfile",
                   "TaxWithholding",
                   "InventoryItem",
+                  "StockAdjustment",
                   "KitUpgradeRun",
                   "KitUpgradePending",
                   "CompanySigner",
@@ -1558,7 +1581,6 @@
                   "ReceitaFiscalLinha",
                   "SimplesDeclaracaoAnual",
                   "SimplesApuracao",
-                  "TaxObligationOccurrence",
                   "ReceitaFiscalRecebimento",
                   "SimplesCreditoIncobravel",
                   "DpModuloAtivacao",
@@ -1571,7 +1593,8 @@
                   "DpRepisCertificado",
                   "DpTrabalhador",
                   "DpVinculo",
-                  "AccountingPolicyVersion"
+                  "AccountingPolicyVersion",
+                  "TaxObligationOccurrence"
                 ]
               },
               "count": {
@@ -3669,6 +3692,31 @@
             "boolean",
             "null"
           ]
+        },
+        "complianceAutoConfirmFamilies": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "complianceCutoffBusinessDay": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 23
+        },
+        "assessmentUnitId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3954,6 +4002,429 @@
         "qualifEcf",
         "email",
         "fone"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "ComplianceCycleDto.ts": {
+    "TaxObligationListQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 2025,
+          "maximum": 2100
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "EXPECTED",
+            "AWAITING_PREREQUISITE",
+            "PREVIEW_CALCULATED",
+            "CONFIRMED",
+            "FILE_GENERATED",
+            "AWAITING_HUMAN",
+            "COMPLETED",
+            "WAIVED"
+          ]
+        },
+        "until": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId",
+        "year"
+      ],
+      "additionalProperties": false
+    },
+    "PrerequisiteSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "code",
+        "detail"
+      ],
+      "additionalProperties": false
+    },
+    "OccurrencePreviewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "taxes": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "baseCents": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^-?\\d+$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "dueCents": {
+                "type": "string",
+                "pattern": "^-?\\d+$"
+              },
+              "payableCents": {
+                "type": "string",
+                "pattern": "^-?\\d+$"
+              }
+            },
+            "required": [
+              "baseCents",
+              "dueCents",
+              "payableCents"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "parametersSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "notices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "blocking": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "code",
+              "detail",
+              "blocking"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "calculatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "taxes",
+        "parametersSha256",
+        "notices",
+        "calculatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "obligation": {
+          "type": "string"
+        },
+        "period": {
+          "type": "string"
+        },
+        "dueDate": {
+          "type": "string"
+        },
+        "dueRule": {
+          "type": "string"
+        },
+        "dueSource": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "EXPECTED",
+            "AWAITING_PREREQUISITE",
+            "PREVIEW_CALCULATED",
+            "CONFIRMED",
+            "FILE_GENERATED",
+            "AWAITING_HUMAN",
+            "COMPLETED",
+            "WAIVED"
+          ]
+        },
+        "dueStatus": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "ON_TIME",
+                "DUE_SOON",
+                "OVERDUE"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "businessDaysToDue": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "prerequisites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "detail": {
+                "type": "string",
+                "maxLength": 500
+              }
+            },
+            "required": [
+              "code",
+              "detail"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "preview": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "taxes": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "object",
+                    "properties": {
+                      "baseCents": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^-?\\d+$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "dueCents": {
+                        "type": "string",
+                        "pattern": "^-?\\d+$"
+                      },
+                      "payableCents": {
+                        "type": "string",
+                        "pattern": "^-?\\d+$"
+                      }
+                    },
+                    "required": [
+                      "baseCents",
+                      "dueCents",
+                      "payableCents"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "parametersSha256": {
+                  "type": "string",
+                  "minLength": 64,
+                  "maxLength": 64
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "code": {
+                        "type": "string"
+                      },
+                      "detail": {
+                        "type": "string"
+                      },
+                      "blocking": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "detail",
+                      "blocking"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "calculatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "taxes",
+                "parametersSha256",
+                "notices",
+                "calculatedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sourceType": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sourceId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "notice": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "marked": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "obligation",
+        "period",
+        "dueDate",
+        "dueRule",
+        "dueSource",
+        "state",
+        "dueStatus",
+        "businessDaysToDue",
+        "prerequisites",
+        "preview",
+        "sourceType",
+        "sourceId",
+        "notice",
+        "marked"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationScopeSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationMarkSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "COMPLETED",
+            "WAIVED"
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "FILED",
+            "PAID",
+            "WAIVED"
+          ]
+        },
+        "receipt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "unitId",
+        "state",
+        "kind"
+      ],
+      "additionalProperties": false
+    },
+    "TaxObligationInputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "unitId",
+        "input"
       ],
       "additionalProperties": false
     }
@@ -6201,6 +6672,20 @@
             "NFE",
             "NFCE"
           ]
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -6235,6 +6720,34 @@
         "unitId",
         "saleId",
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "ReenviarFiscalDocumentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     },
@@ -6518,6 +7031,20 @@
           "type": "string",
           "minLength": 15,
           "maxLength": 255
+        },
+        "liberacaoAliquotaIss": {
+          "type": "object",
+          "properties": {
+            "motivo": {
+              "type": "string",
+              "minLength": 15,
+              "maxLength": 255
+            }
+          },
+          "required": [
+            "motivo"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -6734,6 +7261,21 @@
         "documentId",
         "status",
         "avisos"
+      ],
+      "additionalProperties": false
+    },
+    "LiberacaoAliquotaIssSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "motivo": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "motivo"
       ],
       "additionalProperties": false
     },
@@ -7386,6 +7928,28 @@
           ]
         },
         "retencaoConciliarAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issDeducaoAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issRetidoTomadorAccountId": {
           "anyOf": [
             {
               "type": "string",
@@ -8200,6 +8764,28 @@
           ]
         },
         "retencaoConciliarAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issDeducaoAccountId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issRetidoTomadorAccountId": {
           "anyOf": [
             {
               "type": "string",
@@ -10125,6 +10711,241 @@
       },
       "required": [
         "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "StockAdjustmentDto.ts": {
+    "CreateStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientKey": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280
+        },
+        "lines": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productRef": {
+                "type": "string",
+                "minLength": 1
+              },
+              "qty": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              },
+              "unitCostCents": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 8796093022207
+              }
+            },
+            "required": [
+              "productRef",
+              "qty",
+              "unitCostCents"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "unitId",
+        "clientKey",
+        "kind",
+        "occurredOn",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentLineSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "productRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qty": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647
+        },
+        "unitCostCents": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 8796093022207
+        }
+      },
+      "required": [
+        "productRef",
+        "qty",
+        "unitCostCents"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "APPLYING",
+            "APPLIED",
+            "REVERSING",
+            "REVERSED"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "valueCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "coveredCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "postCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "entryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reversalEntryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productRef": {
+                "type": "string"
+              },
+              "qtyDelta": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "valueCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "productRef",
+              "qtyDelta",
+              "valueCents"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "occurredOn",
+        "valueCents",
+        "coveredCents",
+        "postCents",
+        "entryId",
+        "reversalEntryId",
+        "blockedReason",
+        "lines"
+      ],
+      "additionalProperties": false
+    },
+    "UnvaluedItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "productRef": {
+          "type": "string"
+        },
+        "physicalQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "soldWithoutCostQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "valuedQty": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "unvaluedQty": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "productRef",
+        "physicalQty",
+        "soldWithoutCostQty",
+        "valuedQty",
+        "unvaluedQty"
       ],
       "additionalProperties": false
     }
@@ -16822,6 +17643,15 @@
               "type": "null"
             }
           ]
+        },
+        "issRetidoConfirmadoCents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8796093022207
+        },
+        "issRetidoConferencia": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [

@@ -38,7 +38,7 @@ export const PSC_AUTORIZACAO_ERRO = 'psc_autorizacao_erro';
 export const PSC_INDISPONIVEL = 'psc_indisponivel';
 export const PSC_RESPOSTA_INVALIDA = 'psc_resposta_invalida';
 
-// ── Auditoria (allowlist em auditCanonical.ts na mesma mudança) ─────────────────────────────────────
+// ── Auditoria (catálogo em accountingBrAuditEvents.ts na mesma mudança) ─────────────────────────────────────
 export const PSC_CREDENTIAL_AUTHORIZED = 'psc_credential.authorized';
 export const PSC_CREDENTIAL_REMOVED = 'psc_credential.removed';
 export const PSC_PROVIDER_SET = 'psc_provider.set';

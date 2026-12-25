@@ -20,6 +20,7 @@
  */
 import request from 'supertest';
 import prisma from '@/lib/prisma';
+import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ConflictError, SystemResetBlockedByAccountingError } from '@/lib/errors';
 import {
@@ -31,7 +32,12 @@ import { AccountingScopeResetRepository, resetDelegate } from '@/features/accoun
 import { AccountingScopeResetPolicy } from '@/features/accounting/policies/AccountingScopeResetPolicy';
 import { AccountingScopeResetService, ACCOUNTING_SCOPE_RESET } from '@/features/accounting/services/AccountingScopeResetService';
 import { AuditService } from '@/features/accounting/services/AuditService';
-import { AuditRepository } from '@/features/accounting/repositories/AuditRepository';
+import {
+  AccountingAuditReadGuard,
+  CounterpartyNamesReader,
+  PostingAuditUnitOfWork,
+} from '@/features/accounting/adapters/AuditAdapters';
+import { AuditRepository } from '@/features/platform/repositories/AuditRepository';
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
@@ -41,7 +47,13 @@ const app = makeApp();
 type Who = { id: string; username: string };
 let n = 0;
 
-const audit = new AuditService(new AuditRepository(), new PostingRepository(), new AccountingPolicy(), new CounterpartyRepository());
+const audit = new AuditService(
+  new AuditRepository(),
+  new PostingAuditUnitOfWork(new PostingRepository()),
+  new AccountingAuditReadGuard(new AccountingPolicy()),
+  new CounterpartyNamesReader(new CounterpartyRepository()),
+  AUDIT_EVENT_CATALOG,
+);
 const service = new AccountingScopeResetService(new AccountingScopeResetRepository(), new AccountingScopeResetPolicy(), audit);
 
 async function novoUsuario(): Promise<Who> {
@@ -192,6 +204,37 @@ describe('I7 PR-2 — reset contábil: gate de movimento na tx, SETUP removido, 
     expect(err.details).toEqual({ blocking: [{ table: 'AccountingPolicyVersion', count: 1 }] });
     expect(await linhasContabeis(u.id)).toEqual(antes);
     expect(antes.AccountingPolicyVersion).toBeGreaterThan(1);
+  }, 120000);
+
+  // CICLO-FISCAL (dono, 23/12/2026: "só se alguém já mexeu").
+  const ocorrencia = (userId: string, period: string, mexida: Record<string, unknown> = {}) =>
+    prisma.taxObligationOccurrence.create({
+      data: { userId, obligation: 'PIS', period, fiscalYear: 2026, dueDate: '2026-12-24', dueRule: 'D25_ANT', dueSource: 'x', state: 'PREVIEW_CALCULATED', ...mexida },
+    });
+
+  it('calendário de obrigações que ninguém tocou (nem a prévia da rotina) ⇒ reset ok, ele sai junto e a trilha conta quantas', async () => {
+    const u = await novoUsuario();
+    const r = await criar(u, 'beautySalon', SALAO_PRESUMIDO);
+    await ocorrencia(u.id, '2026-10');
+    await ocorrencia(u.id, '2026-11', { unitId: r.body.data.unitId, preview: { taxes: {} }, notice: 'aviso da rotina', lastRunAt: new Date() });
+    expect((await resetar(u)).status).toBe(204);
+    expect(await prisma.taxObligationOccurrence.count({ where: { userId: u.id } })).toBe(0);
+    const evento = (await trilha(u.id)).find((e) => e.eventType === ACCOUNTING_SCOPE_RESET)!;
+    expect(JSON.stringify(evento.payload)).toContain('TaxObligationOccurrence');
+  }, 120000);
+
+  it.each([
+    ['marcada à mão', { state: 'COMPLETED', markedById: 'alguem' }],
+    ['com entrada digitada, mesmo vazia', { informedInput: {} }],
+    ['com apuração confirmada', { state: 'CONFIRMED', sourceType: 'tax_assessment', sourceId: 'ta-1' }],
+  ])('calendário de obrigações com uma linha %s ⇒ 409 que conta só ela, e nada sai', async (_nome, mexida) => {
+    const u = await novoUsuario();
+    await ocorrencia(u.id, '2026-10');
+    await ocorrencia(u.id, '2026-11', mexida);
+    const err = await service.purgeSetupIfNoMovement(u.id).catch((e) => e);
+    expect(err).toBeInstanceOf(SystemResetBlockedByAccountingError);
+    expect(err.details).toEqual({ blocking: [{ table: 'TaxObligationOccurrence', count: 1 }] });
+    expect(await prisma.taxObligationOccurrence.count({ where: { userId: u.id } })).toBe(2);
   }, 120000);
 
   it('AccountingPolicyVersion (iv): decidida por contador (assignment) ⇒ 409 e nada é apagado', async () => {

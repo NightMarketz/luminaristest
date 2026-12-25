@@ -83,4 +83,33 @@ describe('TaxObligationOccurrenceRepository', () => {
     })).rejects.toThrow('desfaz');
     expect((await repo.findByYear(pj, 2026)).map((o) => [o.period, o.state, o.version])).toEqual([['2026-11', 'EXPECTED', 0]]);
   });
+
+  it('PR-1: refresh, reschedule, retire e revive sobem a versão, perdem para a leitura velha e não mudam o estado (revive recomeça)', async () => {
+    const lida = await repo.create(pj, 2026, DAS);
+    await repo.refresh(pj, lida, { previewSha256: 'a', prerequisites: [{ code: 'PENDING_SALES', detail: '2' }] });
+    await expect(repo.refresh(pj, lida, { previewSha256: 'velha' })).rejects.toMatchObject({ errorCode: 'TAX_OBLIGATION_TRANSITION_CONFLICT' });
+    await repo.reschedule(pj, { ...lida, version: 1 }, { ...DAS, dueDate: '2026-12-22' }, 'mudou');
+    expect(await repo.findById(pj, lida.id)).toMatchObject({ state: 'EXPECTED', version: 2, dueDate: '2026-12-22', notice: 'mudou', previewSha256: 'a' });
+
+    await expect(repo.retire(outra, { ...lida, version: 2 })).rejects.toMatchObject({ errorCode: 'TAX_OBLIGATION_TRANSITION_CONFLICT' });
+    await repo.retire(pj, { ...lida, version: 2 });
+    expect(await repo.findByYear(pj, 2026)).toEqual([]);
+    const [apagada] = await repo.findDeletedByYear(pj, 2026);
+    expect(apagada.id).toBe(lida.id);
+    await repo.revive(pj, apagada, DAS);
+    expect(await repo.findById(pj, lida.id)).toMatchObject({ state: 'EXPECTED', dueDate: '2026-12-21', previewSha256: null, prerequisites: null, notice: null, deletedAt: null });
+    expect(await repo.findDeletedByYear(pj, 2026)).toEqual([]);
+  });
+
+  it('PR-1: filtra por estado e até a data; as PJs com ocorrência aberta não incluem a que só tem concluída ou apagada', async () => {
+    const { id } = await repo.create(pj, 2026, DAS);
+    await repo.create(pj, 2026, { ...DAS, obligation: 'REINF', dueDate: '2026-12-15' });
+    const daOutra = await repo.create(outra, 2026, DAS);
+    await repo.transition(pj, id, { from: 'EXPECTED', to: 'PREVIEW_CALCULATED', version: 0 });
+    expect((await repo.findByYear(pj, 2026, { state: 'PREVIEW_CALCULATED' })).map((o) => o.obligation)).toEqual(['DAS']);
+    expect((await repo.findByYear(pj, 2026, { until: '2026-12-15' })).map((o) => o.obligation)).toEqual(['REINF']);
+    expect((await repo.findOwnerIdsWithOpen(2026)).sort()).toEqual([pj, outra].sort());
+    await repo.retire(outra, daOutra);
+    expect([await repo.findOwnerIdsWithOpen(2026), await repo.findOwnerIdsWithOpen(2025)]).toEqual([[pj], []]);
+  });
 });

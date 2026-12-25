@@ -9,7 +9,7 @@ depende_de: ["[[D-2026-11-15-PAIS-NA-BORDA]]", "[[D-2026-11-24-FORKS-DA-CAIXA-E-
 autorizacao: "dono, chat, 2026-11-24, questionário (AskUserQuestion) a pedido dele: ratifica o ADR-PAIS-NA-BORDA e os prazos e o dono das fatias (F-PBA-6 a: o nó nasce neste fold) — não é executa de nenhuma fatia; a F0 roda dentro do executa do BRIEF do montador único (D-2026-11-24-FORKS-DA-CAIXA-E-PAIS-NA-BORDA §4 e §6) · dono, 2026-12-16, repassado pelo Maestro: 'Executa B1 a B4b' — F1, B1..B4b (e B3b, se a B3 passar do teto), antes do PR-4 do MODULE-BOUNDARIES; sem merge e sem deploy · dono, chat, 2026-12-23: 'Ratificar os 14' (F-PBF2-1 e 2, F-PBF4-1, F-PBF5-1 e 2, F-PBF6-1 a 4, F-PBF7-1 a 3, F-PBF8-1 e 2, todos em (a)) e 'muda as datas, quero tudo para antes do fim do ano' — ratificação e prazo · **EXECUTA DE F2, F4, F5, F6, F7 e F8** (dono, chat, 2026-12-23): 'Executa as seis', em resposta a 'Dá o `executa` das seis fatias do país na borda (F2 e F4 a F8)?'. Cobre o BRIEF inteiro de cada fatia; na F6, as ondas 2 a 6 quando o BRIEF da onda nascer sem fork. Não cobre o motor da folha (PES-4, #1326, #1425 e #1427), nem merge fora da regra do Maestro, nem deploy · dono, 2026-12-23: 'Sim, libera' (chat) e 'Libera por critério' (questionário) — F-PBF2-3 (a): a L6 libera por nome as portas puras"
 ancora_sdd: "§IV.1 (P-i18n, lei preventiva)"
 atualizado: "2026-12-24"
-prs: ["#1338", "#1334", "#1341", "#1428", "#1433", "#1584", "#1614", "#1615", "#1617", "#1619", "#1624", "#1631", "#1635", "#1670", "#1675", "#1679", "#1686", "#1694", "#1769", "#1844", "#1828"]
+prs: ["#1338", "#1334", "#1341", "#1428", "#1433", "#1584", "#1614", "#1615", "#1617", "#1619", "#1624", "#1631", "#1635", "#1670", "#1675", "#1679", "#1686", "#1694", "#1769", "#1844", "#1828", "#1849", "#1851", "#1862", "#1863", "#1864", "#1869", "#1870", "#1872"]
 perfil_previsto: "precisa-de-planejamento"
 perfil_evidencia: "cada fatia F1..F8 pede BRIEF próprio; a F0 está no BRIEF do montador único (item 0)"
 write_set: ["docs/adr/ADR-PAIS-NA-BORDA.md", "docs/adr/ADR-ARCH-BOUNDARIES.md", "docs/accounting/BE-INCR-PAIS-NA-BORDA-*-brief.md", "scripts/classe-risco.mjs", "scripts/classe-risco.test.mjs", "server/.dependency-cruiser.cjs", "server/.dependency-cruiser-known-violations.json", "server/src/features/platform/**", "server/src/features/*/public/**", "server/src/features/*/domain/audit/**", "server/src/features/*/paises/br/domain/audit/**", "server/src/features/accounting/models/{dates,money,AccountingScope,resolveAccountingScopeInternal,ReleaseReport.model,janelaEventos}.ts", "server/src/features/accounting/services/{AuditService,CollectionChargeService,PscProviderService}.ts", "server/src/features/accounting/services/bridges/**", "server/src/features/accounting/repositories/{IAuditRepository,AuditRepository}.ts", "server/src/features/accounting/adapters/**", "server/src/features/tenantAccess/**", "server/src/features/legalParameters/services/LegalParameterService.ts", "server/src/features/teammates/models/Teammate.model.ts", "server/src/features/accountingBinding/services/BindingValidationService.ts", "server/src/jobs/{accountingSyncReconcile.job,DfePollScheduler}.ts", "server/src/features/dynamicTables/{ports,paises/br,models,dtos}/**", "server/src/features/dynamicTables/services/{SchemaValidator,proposalDataCheck}.ts", "server/src/features/dynamicTables/domain/ValidationUtils.ts", "server/src/features/dynamicTables/public/proposalData.ts", "my-app/types/contracts/dynamicTables/**"]
@@ -30,24 +30,24 @@ registros: ["server/src/lib/factory.ts", "server/.dependency-cruiser.cjs", "serv
 | F3 | Registro de formato de `LegalParameter` por domínio e país; vigência em código depois do F-ML-0 | **antes** do PR-0 do ciclo e do PR-P0 da ponte | em `main`: PR-F3-P (#1619), PR-F3-2 (`a381`, #1624) e PR-F3-3 (`675c`, #1631 e #1635); forks F-F3-10..14 ratificados em 13/12 |
 | F4 | Formato de documento do motor DynamicTable por registro | 24/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F4-brief.md) de 23/12, com `executa` de 23/12; 1 PR; fork F-PBF4-1 ratificado |
 | F5 | Fiscal BR com nome de instância e o escopo `LEGADO_BR` | 28/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F5-brief.md) de 23/12, com `executa` de 23/12; 13 PRs; forks F-PBF5-1 e 2 ratificados |
-| F6 | Models mistos (27), em 6 ondas | 31/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F6-brief.md) de 23/12, com `executa` de 23/12; método, 6 ondas e a onda 1 completa (3 PRs); as ondas 2 a 6 pedem BRIEF próprio; forks F-PBF6-1 a 4 ratificados |
+| F6 | Models mistos (27), em 6 ondas | 31/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F6-brief.md) de 23/12, com `executa` de 23/12; método, 6 ondas e a onda 1 completa (3 PRs); [BRIEF da onda 2](../../accounting/BE-INCR-PAIS-NA-BORDA-F6-W2-brief.md) de 24/12, sem fork (6 PRs); [BRIEF da onda 3](../../accounting/BE-INCR-PAIS-NA-BORDA-F6-W3-brief.md) de 24/12, sem fork (5 PRs); as ondas 4 a 6 pedem BRIEF próprio; forks F-PBF6-1 a 4 ratificados |
 | F7 | DP existente | 30/12/2026 | [BRIEF](../../accounting/BE-INCR-PAIS-NA-BORDA-F7-brief.md) de 23/12, com `executa` de 23/12; 5 PRs, depois do motor da folha; forks F-PBF7-1 a 3 ratificados |
 | F8 | Libs fiscais puras de `lib/` | 31/12/2026 | BRIEF no #1844 (`docs/accounting/BE-INCR-PAIS-NA-BORDA-F8-brief.md`), separado do #1828 pelo dono em 24/12 ('Sim, divide'); `executa` de 23/12, que só vale para código com esse BRIEF na `main`; 5 PRs; forks F-PBF8-1 e 2 ratificados |
 | — | Fim da convivência (`LEGADO_BR` vazio) | 31/12/2026 | — |
 
 ## Calendário até 31/12/2026 (dono, 23/12: *"quero tudo para antes do fim do ano"*)
 
-São 48 PRs de código, com `executa` de 23/12.
+São 53 PRs de código, com `executa` de 23/12 (48 mais 3 da onda 2 e 2 da onda 3 da F6, nos BRIEFs de 24/12).
 
 | Dia | F2 e F4 | F5 | F6 (E cria, T troca a leitura, C apaga) | F7 | F8 |
 |---|---|---|---|---|---|
-| qui 24/12 | F2-1, F2-2, F2-3 · F4 | — | BRIEF da W2 | — | — |
-| sex 25/12 | F2-4, F2-5 (sozinho), F2-6 | P1 | BRIEF da W3 | — | F8-1 |
-| sáb 26/12 | — | P2 a P6 | W1-E · BRIEFs da W4 e da W5 | motor da folha e ponte na `main` ([[PES-4]]) | — |
+| qui 24/12 | F2-1, F2-2, F2-3 · F4 | — | BRIEFs da W2 e da W3 | — | — |
+| sex 25/12 | F2-4, F2-5 (sozinho), F2-6 | P1 | W2-P1, W3-M | — | F8-1 |
+| sáb 26/12 | — | P2 a P6 (a P5 cai de 11 para 5 arquivos depois do W3-M) | W1-E, W3-P1 · BRIEFs da W4 e da W5 | motor da folha e ponte na `main` ([[PES-4]]) | — |
 | dom 27/12 | — | M1, M2, M3 | W2-E | F7-1 | — |
-| seg 28/12 | — | M4, M5, M6, C1 | W3-E | F7-2, F7-3 | — |
+| seg 28/12 | — | M4, M5, M6, C1 | W3-E, W2-P2 | F7-2, F7-3 | — |
 | ter 29/12 | — | — | W1-T, W2-T, W3-T, W4-E, W5-E · BRIEF da W6 | F7-4 | F8-2, F8-3 |
-| qua 30/12 | — | — | W1-C, W2-C, W3-C, W4-T, W5-T, W6-E, W6-T | F7-5 | F8-4 |
+| qua 30/12 | — | — | W1-C, W2-M, W2-C, W3-C, W4-T, W5-T, W6-E, W6-T | F7-5 | F8-4 |
 | qui 31/12 | — | — | W4-C, W5-C, W6-C | — | F8-5; `LEGADO_BR` vazio |
 
 - **O que segura a data, em ordem:** F2-4 → F2-5 → P2 a P6 → M1 a M6 → T das ondas → C das ondas → F8-5. É uma fila só, sem dia de folga.

@@ -11,6 +11,7 @@ import { makeApp, pushTestSchema, resetDb, disconnectDb, authHeader } from '@tes
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { DynamicTablePolicy } from '@/features/dynamicTables/policies/DynamicTablePolicy';
 import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTableService';
+import { dynamicTableSchemaValidator } from '../../../lib/factory';
 import { CoreSystemPreset } from '@/features/dynamicTables/domain/presets';
 import { composeModuleTables } from '@/features/dynamicTables/domain/presets/modules/registry';
 import { resolveModuleSelection } from '@/features/dynamicTables/domain/presets/modules/moduleSelection';
@@ -19,7 +20,7 @@ import type { UserContext } from '@/lib/authUtils';
 
 const app = makeApp();
 const repo = new DynamicTableRepository();
-const service = new DynamicTableService(repo, new DynamicTablePolicy());
+const service = new DynamicTableService(repo, new DynamicTablePolicy(), dynamicTableSchemaValidator);
 
 const ctxOf = (id: string): UserContext => ({ id, userId: id, tenantUserId: id, actorKind: 'OWNER', access: null, name: id, username: id, email: `${id}@t.co`, userEmail: `${id}@t.co`, role: Role.USER, userRole: Role.USER, createdAt: new Date(), updatedAt: new Date() });
 const MON = (hhmm: string) => `2027-01-04T${hhmm}:00-03:00`; // segunda; America/Sao_Paulo = UTC−3

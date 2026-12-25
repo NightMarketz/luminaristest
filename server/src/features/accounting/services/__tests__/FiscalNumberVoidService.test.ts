@@ -14,7 +14,7 @@ jest.mock('../../../../lib/factory', () => ({
 }));
 
 import { FiscalNumberVoidService } from '../FiscalNumberVoidService';
-import { PAYLOAD_ALLOWLIST } from '../../domain/audit/auditCanonical';
+import { ACCOUNTING_BR_AUDIT_EVENTS } from '../../paises/br/domain/audit/accountingBrAuditEvents';
 import { VoidNumberRangeSchema } from '../../dtos/FiscalDocumentDto';
 import { NFCE_PRESUNCAO } from '../../models/inutilizacao';
 import type { AccountingScope } from '../../models/AccountingScope';
@@ -86,7 +86,7 @@ describe('BE-INCR-NFCE PR-4 — inutilização (item 24)', () => {
     const [tx, , evento] = auditService.append.mock.calls[0];
     expect(tx).toEqual({ tx: true });
     expect(evento).toMatchObject({ eventType: 'dfe.number_voided', targetType: 'fiscal_number_void', targetId: 'void-1' });
-    expect(Object.keys(evento.payload).sort()).toEqual([...PAYLOAD_ALLOWLIST['dfe.number_voided']].sort());
+    expect(Object.keys(evento.payload).sort()).toEqual([...ACCOUNTING_BR_AUDIT_EVENTS['dfe.number_voided'].keys].sort());
     expect(JSON.stringify(evento.payload)).not.toContain('abandonada');
   });
 

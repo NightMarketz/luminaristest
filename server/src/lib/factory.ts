@@ -47,7 +47,7 @@ import { AccountRepository } from '../features/accounting/repositories/AccountRe
 import { JournalEntryRepository } from '../features/accounting/repositories/JournalEntryRepository';
 import { PostingRepository } from '../features/accounting/repositories/PostingRepository';
 import { AccountingPeriodRepository } from '../features/accounting/repositories/AccountingPeriodRepository';
-import { AuditRepository } from '../features/accounting/repositories/AuditRepository';
+import { AuditRepository } from '../features/platform/repositories/AuditRepository';
 import { AccountingScopeResetRepository } from '../features/accounting/repositories/AccountingScopeResetRepository';
 import { DocumentAttachmentRepository } from '../features/accounting/repositories/DocumentAttachmentRepository';
 import { ReconciliationRepository } from '../features/accounting/repositories/ReconciliationRepository';
@@ -84,6 +84,7 @@ import { PscAssinador } from '../features/accounting/adapters/dfe/psc/PscAssinad
 import { PscProviderPolicy } from '../features/accounting/policies/PscProviderPolicy';
 import { CollectionChargeRepository } from '../features/accounting/repositories/CollectionChargeRepository';
 import { TaxAssessmentRepository } from '../features/accounting/repositories/TaxAssessmentRepository';
+import { TaxObligationOccurrenceRepository } from '../features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { ConsumptionTaxAssessmentRepository } from '../features/accounting/repositories/ConsumptionTaxAssessmentRepository';
 import type { IConsumptionTaxAssessmentRepository } from '../features/accounting/repositories/IConsumptionTaxAssessmentRepository';
 import { MitExportRepository } from '../features/accounting/repositories/MitExportRepository';
@@ -121,7 +122,14 @@ import { LalurRepository } from '../features/accounting/paises/br/repositories/L
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
+import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapters/CertificadoA1DaUnidade';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
+import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/adapters/CalendarioObrigacoesBrAdapter';
+import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
+import { ReinfRegistroProprioAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfRegistroProprioAdapter';
+import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
+import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
+import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
@@ -164,6 +172,10 @@ import { DocumentSearchService } from '../features/documents/services/DocumentSe
 import { UserService } from '../features/users/services/UserService';
 import { RecoveryContactService } from '../features/users/services/RecoveryContactService';
 import { DynamicTableService } from '../features/dynamicTables/services/DynamicTableService';
+import { SchemaValidator } from '../features/dynamicTables/services/SchemaValidator';
+import { createDocumentFormatRegistry } from '../features/dynamicTables/ports/DocumentFormatRegistry';
+import { BR_DOCUMENT_FORMATS } from '../features/dynamicTables/paises/br/models/documentFormats';
+import { configureProposalDataCheck } from '../features/dynamicTables/services/proposalDataCheck';
 import { DynamicTableReaderService } from '../features/dynamicTables/services/DynamicTableReaderService';
 import { LuminarisAgentService } from '../features/chat/services/LuminarisAgentService';
 import { KnowledgeGraphService } from '../features/chat/services/KnowledgeGraphService';
@@ -177,7 +189,22 @@ import type { ICrmReportDefinitionPolicy } from '../features/crm/policies/ICrmRe
 import { PostingService } from '../features/accounting/services/PostingService';
 import { EntryApprovalService } from '../features/accounting/services/EntryApprovalService';
 import { PeriodService } from '../features/accounting/services/PeriodService';
-import { AuditService } from '../features/accounting/services/AuditService';
+import { AuditService, composeAuditCatalog } from '../features/platform/public/audit';
+import { ACCOUNTING_AUDIT_EVENTS } from '../features/accounting/domain/audit/accountingAuditEvents';
+import { ACCOUNTING_BR_AUDIT_EVENTS } from '../features/accounting/paises/br/domain/audit/accountingBrAuditEvents';
+import { ACCOUNTING_BINDING_AUDIT_EVENTS } from '../features/accountingBinding/domain/audit/accountingBindingAuditEvents';
+import { DP_AUDIT_EVENTS } from '../features/dp/domain/audit/dpAuditEvents';
+import { DP_BR_AUDIT_EVENTS } from '../features/dp/paises/br/domain/audit/dpBrAuditEvents';
+import { LEGAL_PARAMETERS_AUDIT_EVENTS } from '../features/legalParameters/domain/audit/legalParametersAuditEvents';
+import { SECTOR_KITS_AUDIT_EVENTS } from '../features/sectorKits/domain/audit/sectorKitsAuditEvents';
+import { TEAMMATES_AUDIT_EVENTS } from '../features/teammates/domain/audit/teammatesAuditEvents';
+import { TENANT_ACCESS_AUDIT_EVENTS } from '../features/tenantAccess/domain/audit/tenantAccessAuditEvents';
+import { USERS_AUDIT_EVENTS } from '../features/users/domain/audit/usersAuditEvents';
+import {
+  AccountingAuditReadGuard,
+  CounterpartyNamesReader,
+  PostingAuditUnitOfWork,
+} from '../features/accounting/adapters/AuditAdapters';
 import { AccountingReportService } from '../features/accounting/services/AccountingReportService';
 import { CashFlowReportService } from '../features/accounting/services/CashFlowReportService';
 import { PeriodComparisonReportService } from '../features/accounting/services/PeriodComparisonReportService';
@@ -221,11 +248,13 @@ import { MercadoPagoCollectionProvider } from '../features/accounting/adapters/c
 import { TaxAssessmentService } from '../features/accounting/services/TaxAssessmentService';
 import { PresumidoTetoService } from '../features/accounting/services/PresumidoTetoService';
 import { TaxAssessmentPeriodosService } from '../features/accounting/services/TaxAssessmentPeriodosService';
+import { ComplianceCycleService } from '../features/accounting/services/ComplianceCycleService';
 import { MitExportService } from '../features/accounting/services/MitExportService';
 import { ReinfService } from '../features/accounting/services/ReinfService';
 import { SimplesEntradasService } from '../features/accounting/services/SimplesEntradasService';
 import { ReceitaFiscalService } from '../features/accounting/services/ReceitaFiscalService';
 import { ReceitaFiscalRecebimentoService } from '../features/accounting/services/ReceitaFiscalRecebimentoService';
+import { SimplesIssRetidoService } from '../features/accounting/services/SimplesIssRetidoService';
 import { SimplesApuracaoService } from '../features/accounting/services/SimplesApuracaoService';
 import { SimplesDeclaracaoService } from '../features/accounting/services/SimplesDeclaracaoService';
 import { SimplesRegistroCaixaService } from '../features/accounting/services/SimplesRegistroCaixaService';
@@ -282,6 +311,9 @@ import { DepreciationService } from '../features/accounting/services/Depreciatio
 import { FixedAssetParteBReader } from '../features/accounting/paises/br/services/FixedAssetParteBReader';
 import { FiscalDocumentEmissionService } from '../features/accounting/services/FiscalDocumentEmissionService';
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
+import { IssRetidoAliquotaService } from '../features/accounting/services/IssRetidoAliquotaService';
+import { IssRetidoContabilService } from '../features/accounting/services/IssRetidoContabilService';
+import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
@@ -464,7 +496,7 @@ import type { IAccountingDeliveryRepository } from '../features/accounting/repos
 import type { IAccountingReviewRepository } from '../features/accounting/repositories/IAccountingReviewRepository';
 import type { IAccountantAssignmentRepository } from '../features/accounting/repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../features/accounting/repositories/IAccountingPolicyVersionRepository';
-import type { IAuditRepository } from '../features/accounting/repositories/IAuditRepository';
+import type { IAuditRepository } from '../features/platform/repositories/IAuditRepository';
 import type { IAccountingScopeResetRepository } from '../features/accounting/repositories/IAccountingScopeResetRepository';
 import type { IDocumentAttachmentRepository } from '../features/accounting/repositories/IDocumentAttachmentRepository';
 import type { IReconciliationRepository } from '../features/accounting/repositories/IReconciliationRepository';
@@ -548,14 +580,7 @@ function buildSaleAccountingMappers(): IAccountingEventMapper[] {
  * um pro outro sem violar a fronteira do item 13.
  */
 function bindingScopeToAccountingScope(scope: BindingScope): AccountingScope {
-  return {
-    ownerUserId: scope.ownerUserId,
-    actorUserId: scope.actorUserId,
-    unitId: scope.unitId,
-    ledgerCode: 'DEFAULT',
-    baseCurrencyCode: 'BRL',
-    timeZone: 'America/Sao_Paulo',
-  };
+  return { ...resolveAccountingScopeInternal({ userId: scope.ownerUserId }, scope.unitId), actorUserId: scope.actorUserId };
 }
 
 /**
@@ -872,13 +897,47 @@ function buildKitOverrideAccountPort(accountRepo: IAccountRepository, scope: Acc
   };
 }
 
+/**
+ * PAIS-NA-BORDA F2, item 14: a ÚNICA soma dos catálogos de eventos da trilha. Evento novo entra no catálogo do domínio dele;
+ * esta lista só muda quando nasce um domínio ou um país. Evento em dois catálogos lança já no import, ou seja, na subida, com o
+ * nome dos dois donos. Os testes transversais (golden, cobertura, máscara) importam esta mesma constante.
+ */
+export const AUDIT_EVENT_CATALOG = composeAuditCatalog([
+  { owner: 'accounting', events: ACCOUNTING_AUDIT_EVENTS },
+  { owner: 'accounting/paises/br', events: ACCOUNTING_BR_AUDIT_EVENTS },
+  { owner: 'accountingBinding', events: ACCOUNTING_BINDING_AUDIT_EVENTS },
+  { owner: 'dp', events: DP_AUDIT_EVENTS },
+  { owner: 'dp/paises/br', events: DP_BR_AUDIT_EVENTS },
+  { owner: 'legalParameters', events: LEGAL_PARAMETERS_AUDIT_EVENTS },
+  { owner: 'sectorKits', events: SECTOR_KITS_AUDIT_EVENTS },
+  { owner: 'teammates', events: TEAMMATES_AUDIT_EVENTS },
+  { owner: 'tenantAccess', events: TENANT_ACCESS_AUDIT_EVENTS },
+  { owner: 'users', events: USERS_AUDIT_EVENTS },
+]);
+
+/** A trilha mora em `features/platform`; a contabilidade entra pelos adaptadores (PAIS-NA-BORDA F2, item 11). */
+function buildAuditService(
+  auditRepo: IAuditRepository,
+  postingRepo: IPostingRepository,
+  policy: IAccountingPolicy,
+  counterpartyRepo: ICounterpartyRepository,
+): AuditService {
+  return new AuditService(
+    auditRepo,
+    new PostingAuditUnitOfWork(postingRepo),
+    new AccountingAuditReadGuard(policy),
+    new CounterpartyNamesReader(counterpartyRepo),
+    AUDIT_EVENT_CATALOG,
+  );
+}
+
 function buildKitAuditPort(
   auditRepo: IAuditRepository,
   postingRepo: IPostingRepository,
   policy: IAccountingPolicy,
   counterpartyRepo: ICounterpartyRepository,
 ): IKitAuditPort {
-  const auditService = new AuditService(auditRepo, postingRepo, policy, counterpartyRepo);
+  const auditService = buildAuditService(auditRepo, postingRepo, policy, counterpartyRepo);
   return {
     async append(tx, scope, event) {
       await auditService.append(tx, bindingScopeToAccountingScope(scope), {
@@ -926,7 +985,7 @@ function buildAccountingBindingAuditPort(
   policy: IAccountingPolicy,
   counterpartyRepo: ICounterpartyRepository,
 ): IBindingAuditPort {
-  const auditService = new AuditService(auditRepo, postingRepo, policy, counterpartyRepo);
+  const auditService = buildAuditService(auditRepo, postingRepo, policy, counterpartyRepo);
   return {
     async append(tx, scope, event) {
       await auditService.append(tx, bindingScopeToAccountingScope(scope), {
@@ -950,6 +1009,13 @@ export const LEGAL_PARAMETER_FORMATS: readonly LegalParameterFormatRegistration[
   ...ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS,
   ...DP_BR_LEGAL_PARAMETER_FORMATS,
 ];
+
+/**
+ * Validador das tabelas dinâmicas com os formatos de documento de cada país (ADR-PAIS-NA-BORDA §5, F4). País novo entra
+ * nesta lista; id repetido lança já no import, ou seja, na subida. Os scripts de dono usam a mesma instância.
+ */
+export const dynamicTableSchemaValidator = new SchemaValidator(createDocumentFormatRegistry([...BR_DOCUMENT_FORMATS]));
+configureProposalDataCheck(dynamicTableSchemaValidator);
 
 export class ApplicationFactory {
   private static instance: ApplicationFactory;
@@ -1164,6 +1230,7 @@ export class ApplicationFactory {
     interestOnEquity: InterestOnEquityService; // IRRF-DISTRIBUICAO PR-3
     fiscalDocumentEmission: FiscalDocumentEmissionService;
     fiscalDocumentLifecycle: FiscalDocumentLifecycleService;
+    issRetidoContabil: IssRetidoContabilService;
     fiscalNumberVoid: FiscalNumberVoidService; // BE-INCR-NFCE itens 24–25
     lalur: LalurService;
     accountingContact: AccountingContactService;
@@ -1179,12 +1246,14 @@ export class ApplicationFactory {
     releaseReport: ReleaseReportService; // BE-INCR-PAYMENT-PROVIDER PR-3
     taxAssessment: TaxAssessmentService; // X7 Fase A PR-2
     taxAssessmentPeriodos: TaxAssessmentPeriodosService; // TAX-ASSESSMENT-PERIODOS
+    complianceCycle: ComplianceCycleService; // CICLO-FISCAL PR-1
     mitExport: MitExportService; // X9 PR-2
     reinf: ReinfService; // EFD-REINF PR-1 (itens 4–14)
     simplesEntradas: SimplesEntradasService; // X14 PR-2
     receitaFiscal: ReceitaFiscalService; // X14 PR-2
     receitaFiscalRecebimento: ReceitaFiscalRecebimentoService; // X14-CAIXA PR-1
     simplesApuracao: SimplesApuracaoService; // X14 PR-3
+    simplesIssRetido: SimplesIssRetidoService;
     simplesDeclaracao: SimplesDeclaracaoService; // X14 PR-4
     simplesRegistroCaixa: SimplesRegistroCaixaService; // X14-CAIXA PR-3
     pisCofinsAssessment: PisCofinsAssessmentService; // X8 PR-2
@@ -1394,6 +1463,9 @@ export class ApplicationFactory {
     const dynamicTableService = new DynamicTableService(
       this.repositories.dynamicTable,
       this.policies.dynamicTable,
+      dynamicTableSchemaValidator,
+      undefined,
+      BR_DEFAULT_TIME_ZONE, // CP-11: unidade sem fuso segue o padrão da borda, não o fuso do processo
     );
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
@@ -1448,14 +1520,21 @@ export class ApplicationFactory {
     // não instancia repositório.
     const saleCreationService = new SaleCreationService(
       dynamicTableService,
-      (tx) => new DynamicTableService(this.repositories.dynamicTable.withTransaction(tx), this.policies.dynamicTable),
+      (tx) =>
+        new DynamicTableService(
+          this.repositories.dynamicTable.withTransaction(tx),
+          this.policies.dynamicTable,
+          dynamicTableSchemaValidator,
+          undefined,
+          BR_DEFAULT_TIME_ZONE,
+        ),
       dynamicTableWriteEffects,
       (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: SALE_TRANSACTION_TIMEOUT_MS }),
     );
 
     // Sale payment transition (Incremento D / D1) — same orchestration shape as
     // salesCancellationService; the post-commit settlement is applied via SaleSettlementBridge.
-    const auditService = new AuditService(
+    const auditService = buildAuditService(
       this.repositories.audit,
       this.repositories.posting,
       this.policies.accounting,
@@ -1551,7 +1630,13 @@ export class ApplicationFactory {
     // ever observes this bootstrap value. Kept here unchanged so every test/tool that constructs
     // `ApplicationFactory` directly (not through `server.ts`) keeps working with zero diff — see
     // `initializeAccountingSyncFromBindings()` below for the full design rationale.
-    const accountingSyncService = new AccountingSyncService(postingService, buildSaleAccountingMappers());
+    const issRetidoContabilService = new IssRetidoContabilService(
+      this.repositories.fiscalDocument,
+      this.repositories.fiscalProfile,
+      this.repositories.account,
+      postingService,
+    );
+    const accountingSyncService = new AccountingSyncService(postingService, buildSaleAccountingMappers(), { issRetido: issRetidoContabilService });
 
     const accountingReportService = new AccountingReportService(
       this.repositories.account,
@@ -1821,7 +1906,15 @@ export class ApplicationFactory {
     );
     // X10a PR-8: o CSC da NFC-e (QR Code v2 quando a UF recusa a v3) entra no mesmo contexto do envio.
     const nfceCscService = new NfceCscService(this.repositories.nfceCsc, auditService, this.policies.accounting);
-    const dfeAssinaturaResolver = new DfeAssinaturaResolver(pscCredentialService, new PscAssinador(), nfceCscService);
+    // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
+    const fiscalCertificateService = new FiscalCertificateService(this.repositories.fiscalCertificate, auditService, this.policies.accounting, resolveUnitCnpjFromUnits);
+    // EMISSAO-NATIVA-A1 EN-5: o A1 é do país; o resolvedor (centro) só conhece a porta.
+    const dfeAssinaturaResolver = new DfeAssinaturaResolver(
+      pscCredentialService,
+      new PscAssinador(),
+      nfceCscService,
+      new CertificadoA1DaUnidade(fiscalCertificateService, resolveUnitCnpjFromUnits),
+    );
     // BE-INCR-DFE (nó X10b, PR-2): porta+adaptadores e montagem/envio da DPS (Fase B+C).
     const fiscalDocumentEmissionService = new FiscalDocumentEmissionService(
       this.repositories.fiscalDocument,
@@ -1884,6 +1977,15 @@ export class ApplicationFactory {
     );
     fiscalDocumentEmissionService.setContingencia(nfceContingenciaService);
     fiscalDocumentLifecycleService.setContingenciaHandler(fiscalDocumentEmissionService.contingenciaHandler());
+    // RETENCOES-FONTE item 25: o ISS retido entra no razão depois da nota, e os avisos saem na leitura dela.
+    fiscalDocumentLifecycleService.setIssRetidoHandler((scope, id) => issRetidoContabilService.sync(scope, id));
+    fiscalDocumentEmissionService.setIssRetidoPendencias((scope, docs) => issRetidoContabilService.pendenciasDe(scope, docs));
+    // Item 25 (P2): lê a apuração por dentro, porque quem emite a nota pode não ter acesso a ela; só os percentuais saem.
+    fiscalDocumentEmissionService.setIssRetidoAliquota(
+      new IssRetidoAliquotaService((scope, competencia) =>
+        this.services.simplesApuracao.aliquotas(resolveAccountingScopeInternal({ userId: scope.ownerUserId }, scope.unitId), competencia),
+      ),
+    );
     nfceContingenciaService.setResultApplier((scope, doc, result) => fiscalDocumentLifecycleService.aplicarResultadoDoEnvio(scope, doc, result));
     // Decisão 5 de D-2026-10-29-X10A-PR7-9-FORKS: a reautorização no PSC envia as PENDING_SIGNATURE da unidade.
     pscCredentialService.setOnAuthorized(async (scope) => {
@@ -1991,6 +2093,8 @@ export class ApplicationFactory {
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia OBRIGACAO_REGIME
       this.repositories.account, // IRRF-DISTRIBUICAO PR-1 item 8: contas do mapa do PL (escopo + Equity)
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9a / 10: avisos do teto nas obrigações
+      // CICLO-FISCAL PR-2 (item 16): famílias lidas na chamada, quando o ciclo já está montado.
+      { families: () => this.services.complianceCycle.families(), units: this.repositories.dynamicTable },
     );
     // Hoisted no LEGAL-PARAMS PR-4: o TaxAssessmentRecalcService também o injeta.
     const pisCofinsAssessmentService = new PisCofinsAssessmentService(
@@ -2063,6 +2167,56 @@ export class ApplicationFactory {
       teammateTurnLimits,
     );
 
+    const simplesApuracaoService = new SimplesApuracaoService(
+      this.repositories.simplesApuracao,
+      this.repositories.simplesEntradas,
+      this.repositories.receitaFiscal,
+      receitaFiscalService,
+      simplesEntradasService,
+      this.repositories.companyFiscalProfile,
+      this.repositories.fiscalProfile,
+      this.repositories.account,
+      legalParameterService,
+      postingService,
+      auditService,
+      this.policies.accounting,
+      this.repositories.fiscalDocument, // X14 PR-4 item 31: conferência NFS-e × receita
+      this.repositories.serviceFiscalProfile, // X14 PR-4 F-PR4-4: atividades do cadastro na rota de alíquotas
+      this.repositories.issBeneficioMunicipal, // SIMPLES-PISO-ANEXO-XI bloco 1: benefício municipal de ISS
+      sourceDocumentUploadService, // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-9 a: o PDF do DAS na visão
+      this.repositories.receitaFiscalRecebimento, // X14-CAIXA PR-2 item 8: recebimentos, base do caixa
+      this.repositories.productFiscalProfile, // EFICIENCIA-FISCAL PR-2 item 13: avisos SEM_NCM e ICMS_ST_NAO_CONFERIDA
+      this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
+      this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
+      this.repositories.journalEntry, // CICLO-FISCAL item 17b: as provisões vivas da competência
+      this.repositories.accountingPeriod, // CICLO-FISCAL item 17b: o 1º período aberto, para o ajuste
+    );
+    const simplesIssRetidoService = new SimplesIssRetidoService(
+      this.repositories.fiscalDocument,
+      this.repositories.receitaFiscal,
+      this.repositories.receitaFiscalRecebimento,
+      this.repositories.simplesEntradas,
+      this.repositories.companyFiscalProfile,
+      simplesApuracaoService,
+      auditService,
+      this.policies.accounting,
+    );
+    const ibsCbsAssessmentService = new IbsCbsAssessmentService(
+      this.repositories.consumptionTaxAssessment,
+      this.repositories.companyFiscalProfile,
+      this.repositories.fiscalDocument,
+      this.repositories.journalEntry,
+      this.policies.accounting,
+      auditService,
+      legalParameterService, // fotografia IBS_CBS (PR-1)
+      this.repositories.fiscalProfile, // item 12: contas de IBS/CBS a recolher
+      this.repositories.account,
+      postingService, // item 12: reclassificação em 2 commits
+      buildIbsCbsRevenueAccounts(new AccountingBindingRepository()), // lacuna #826-2: papéis de receita do binding
+      this.repositories.payable, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
+      new IbsCbsPacoteRepository(), // PR-3 itens 17–18: pacote pré-pago (razão + subrazão do saldo)
+      this.repositories.bankSettlement, // PR-4 item 20: recibos de split da competência
+    );
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,
@@ -2212,6 +2366,7 @@ export class ApplicationFactory {
       depreciation: depreciationService,
       fiscalDocumentEmission: fiscalDocumentEmissionService,
       fiscalDocumentLifecycle: fiscalDocumentLifecycleService,
+      issRetidoContabil: issRetidoContabilService,
       fiscalNumberVoid: fiscalNumberVoidService,
       nfceContingencia: nfceContingenciaService,
       chat: new ChatService(
@@ -2485,28 +2640,8 @@ export class ApplicationFactory {
       // BE-INCR-SIMPLES-CAIXA PR-1 (nó X14-CAIXA): recebimentos de venda, base do DAS no regime de caixa.
       receitaFiscalRecebimento: new ReceitaFiscalRecebimentoService(this.repositories.receitaFiscalRecebimento, this.repositories.companyFiscalProfile),
       // BE-INCR-SIMPLES-NACIONAL PR-3 (nó X14): apuração ME/EPP, registro do DAS oficial e provisão.
-      simplesApuracao: new SimplesApuracaoService(
-        this.repositories.simplesApuracao,
-        this.repositories.simplesEntradas,
-        this.repositories.receitaFiscal,
-        receitaFiscalService,
-        simplesEntradasService,
-        this.repositories.companyFiscalProfile,
-        this.repositories.fiscalProfile,
-        this.repositories.account,
-        legalParameterService,
-        postingService,
-        auditService,
-        this.policies.accounting,
-        this.repositories.fiscalDocument, // X14 PR-4 item 31: conferência NFS-e × receita
-        this.repositories.serviceFiscalProfile, // X14 PR-4 F-PR4-4: atividades do cadastro na rota de alíquotas
-        this.repositories.issBeneficioMunicipal, // SIMPLES-PISO-ANEXO-XI bloco 1: benefício municipal de ISS
-        sourceDocumentUploadService, // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-9 a: o PDF do DAS na visão
-        this.repositories.receitaFiscalRecebimento, // X14-CAIXA PR-2 item 8: recebimentos, base do caixa
-        this.repositories.productFiscalProfile, // EFICIENCIA-FISCAL PR-2 item 13: avisos SEM_NCM e ICMS_ST_NAO_CONFERIDA
-        this.repositories.partner, // EFICIENCIA-FISCAL PR-4 item 20: aviso de interdependência pelos sócios
-        this.repositories.posting, // L-20261121-200757-976c: recusa da PJ multiunidade, como o IRPJ
-      ),
+      simplesApuracao: simplesApuracaoService,
+      simplesIssRetido: simplesIssRetidoService,
       // BE-INCR-SIMPLES-NACIONAL PR-4 (nó X14, itens 27–28): espelhos DASN-SIMEI e DEFIS.
       simplesDeclaracao: new SimplesDeclaracaoService(
         this.repositories.simplesDeclaracao,
@@ -2561,22 +2696,24 @@ export class ApplicationFactory {
       // BE-INCR-PIS-COFINS PR-2 (nó X8): prévia/confirmação da apuração mensal de PIS/Cofins (reusa o TaxAssessment do X7).
       pisCofinsAssessment: pisCofinsAssessmentService,
       // IBS-CBS-2027 PR-2 (itens 6–13): apuração mensal de IBS/CBS + reclassificação receita → a recolher (item 12).
-      ibsCbsAssessment: new IbsCbsAssessmentService(
-        this.repositories.consumptionTaxAssessment,
-        this.repositories.companyFiscalProfile,
-        this.repositories.fiscalDocument,
-        this.repositories.journalEntry,
-        this.policies.accounting,
-        auditService,
-        legalParameterService, // fotografia IBS_CBS (PR-1)
-        this.repositories.fiscalProfile, // item 12: contas de IBS/CBS a recolher
-        this.repositories.account,
-        postingService, // item 12: reclassificação em 2 commits
-        buildIbsCbsRevenueAccounts(new AccountingBindingRepository()), // lacuna #826-2: papéis de receita do binding
-        this.repositories.payable, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
-        new IbsCbsPacoteRepository(), // PR-3 itens 17–18: pacote pré-pago (razão + subrazão do saldo)
-        this.repositories.bankSettlement, // PR-4 item 20: recibos de split da competência
-      ),
+      ibsCbsAssessment: ibsCbsAssessmentService,
+      // CICLO-FISCAL PR-1: a ordem dos tratadores é a de processamento (a CSLL e o IRPJ leem a provisão de PIS/Cofins).
+      complianceCycle: new ComplianceCycleService({
+        repo: new TaxObligationOccurrenceRepository(),
+        companyProfiles: this.repositories.companyFiscalProfile,
+        units: this.repositories.fiscalProfile,
+        pendings: this.repositories.reconcilePending,
+        calendar: new CalendarioObrigacoesBrAdapter(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, legalParameterService),
+        handlers: [
+          new X8ObrigacaoAdapter(pisCofinsAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport, taxAssessmentService),
+          new X7ObrigacaoAdapter(taxAssessmentService, this.repositories.taxAssessment, this.repositories.mitExport),
+          new IbsCbsObrigacaoAdapter(ibsCbsAssessmentService, this.repositories.consumptionTaxAssessment),
+          new SimplesObrigacaoAdapter(simplesApuracaoService, this.repositories.simplesApuracao),
+        ],
+        records: [new ReinfRegistroProprioAdapter(this.repositories.reinfBatch)],
+        audit: auditService,
+        policy: this.policies.accounting,
+      }),
       // BE-INCR-LEGAL-PARAMS PR-4 (item 10): recálculo das apurações quando uma linha de lei é publicada/revogada.
       taxAssessmentRecalc: new TaxAssessmentRecalcService(
         this.repositories.legalParameterRecalcJob,
@@ -2594,13 +2731,7 @@ export class ApplicationFactory {
         auditService,
         this.policies.accounting,
       ),
-      // BE-INCR-DFE-ADN-EMISSOR PR-1: o CNPJ da unidade vem do preset `units` (mesma leitura do pré-voo de emissão).
-      fiscalCertificate: new FiscalCertificateService(
-        this.repositories.fiscalCertificate,
-        auditService,
-        this.policies.accounting,
-        resolveUnitCnpjFromUnits,
-      ),
+      fiscalCertificate: fiscalCertificateService,
       // X10a PR-7 (EMENDA-PSC): cadastro de PSCs (PLATFORM_ADMIN) e credencial OAuth por unidade (const acima).
       pscProvider: new PscProviderService(this.repositories.pscProvider, auditService, new PscProviderPolicy()),
       pscCredential: pscCredentialService,
@@ -2970,7 +3101,10 @@ export class ApplicationFactory {
    */
   public async initializeAccountingSyncFromBindings(): Promise<void> {
     const registrations = await this.getAccountingBindingFeederService().buildActiveMapperRegistrations();
-    this.services.accountingSync = new AccountingSyncService(this.services.posting, registrations, { declaredEventKeys: declaredEventKeys() });
+    this.services.accountingSync = new AccountingSyncService(this.services.posting, registrations, {
+      declaredEventKeys: declaredEventKeys(),
+      issRetido: this.services.issRetidoContabil,
+    });
   }
 
   /** A cadeia serial da recarga: uma por factory (um processo — T11). */
@@ -3056,11 +3190,13 @@ export class ApplicationFactory {
   public getReleaseReportService = (): ReleaseReportService => this.services.releaseReport;
   public getTaxAssessmentService = (): TaxAssessmentService => this.services.taxAssessment;
   public getTaxAssessmentPeriodosService = (): TaxAssessmentPeriodosService => this.services.taxAssessmentPeriodos;
+  public getComplianceCycleService = (): ComplianceCycleService => this.services.complianceCycle;
   public getMitExportService = (): MitExportService => this.services.mitExport;
   public getReinfService = (): ReinfService => this.services.reinf;
   public getSimplesEntradasService = (): SimplesEntradasService => this.services.simplesEntradas;
   public getReceitaFiscalService = (): ReceitaFiscalService => this.services.receitaFiscal;
   public getReceitaFiscalRecebimentoService = (): ReceitaFiscalRecebimentoService => this.services.receitaFiscalRecebimento;
+  public getSimplesIssRetidoService = (): SimplesIssRetidoService => this.services.simplesIssRetido;
   public getSimplesApuracaoService = (): SimplesApuracaoService => this.services.simplesApuracao;
   public getSimplesDeclaracaoService = (): SimplesDeclaracaoService => this.services.simplesDeclaracao;
   public getSimplesRegistroCaixaService = (): SimplesRegistroCaixaService => this.services.simplesRegistroCaixa;
@@ -3130,6 +3266,7 @@ export class ApplicationFactory {
   public getDepreciationService = (): DepreciationService => this.services.depreciation;
   public getFiscalDocumentEmissionService = (): FiscalDocumentEmissionService => this.services.fiscalDocumentEmission;
   public getFiscalDocumentLifecycleService = (): FiscalDocumentLifecycleService => this.services.fiscalDocumentLifecycle;
+  public getIssRetidoContabilService = (): IssRetidoContabilService => this.services.issRetidoContabil;
   public getFiscalNumberVoidService = (): FiscalNumberVoidService => this.services.fiscalNumberVoid;
   public getFiscalDocumentRepository = (): IFiscalDocumentRepository => this.repositories.fiscalDocument;
   public getLalurService = (): LalurService => this.services.lalur;

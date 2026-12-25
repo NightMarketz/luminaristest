@@ -1,4 +1,5 @@
-import { AppError } from '../../../../../../lib/errors';
+import type { z } from 'zod';
+import { AppError, ValidationError } from '../../../../../../lib/errors';
 import { PARTE_B_ABERTA } from '../../../../models/taxAssessmentCalc';
 import type { OccurrencePreview, Prerequisite } from '../../../../models/complianceCycle';
 import { brl } from '../../../../models/presumidoTeto';
@@ -38,6 +39,10 @@ export const avisoDeRetencao = (tributo: string, valorCents: string): Aviso => (
   blocking: true,
 });
 
+/** Dono, 23/12/2026: marcar como paga ou entregue conta como entrega, e daí em diante a rotina só avisa. */
+export const AVISO_VALOR_MUDOU_APOS_MARCACAO =
+  'O valor desta apuração mudou depois que a obrigação, ou a DCTFWeb do período, foi marcada como paga ou entregue. Confira se falta retificar ou pagar a diferença; se a marcação foi engano, desfaça-a.';
+
 /** Pré-requisito de quem calculou a prévia mas não tem onde lançar a provisão. */
 export const contasDaProvisao = (configuradas: boolean): Prerequisite[] =>
   configuradas ? [] : [{ code: 'PROVISION_ACCOUNTS_MISSING', detail: 'Configure as contas da provisão no perfil fiscal da unidade.' }];
@@ -45,4 +50,18 @@ export const contasDaProvisao = (configuradas: boolean): Prerequisite[] =>
 /** A unidade da linha confirmada por último (F-CF-10 a). */
 export function unidadeDaUltima(linhas: ReadonlyArray<{ unitId: string; confirmedAt: Date }>): string | null {
   return [...linhas].sort((a, b) => b.confirmedAt.getTime() - a.confirmedAt.getTime())[0]?.unitId ?? null;
+}
+
+/**
+ * Item 15 — a entrada é a da prévia da família sem o que a ocorrência já diz (unidade, ano, período): o schema é o mesmo,
+ * completado com esses campos, e eles não se guardam. Vir com um deles ⇒ 400, para não aceitar o que seria ignorado.
+ */
+export function entradaDaOcorrencia(schema: z.ZodType<object>, daOcorrencia: Record<string, unknown>, raw: unknown): Record<string, unknown> {
+  const informado = raw as Record<string, unknown>;
+  const repetidas = Object.keys(daOcorrencia).filter((chave) => chave in informado);
+  if (repetidas.length > 0) {
+    throw new ValidationError(`Estes campos vêm da obrigação e não se informam: ${repetidas.join(', ')}.`, null, 'TAX_OBLIGATION_INPUT_OCCURRENCE_KEY');
+  }
+  const completo = schema.parse({ ...informado, ...daOcorrencia }) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(completo).filter(([chave]) => !(chave in daOcorrencia)));
 }

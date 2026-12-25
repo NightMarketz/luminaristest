@@ -14,6 +14,9 @@ export const ACCOUNTING_RESET_TRAIL = ['AuditEvent', 'AuditChainHead'] as const;
  * `Account` por último entre eles; `AccountingPeriodTransition` antes do `AccountingPeriod`.
  */
 export const ACCOUNTING_RESET_SETUP = [
+  // CICLO-FISCAL (dono, 23/12/2026: "só se alguém já mexeu"): a rotina gera o calendário sozinha e o gera de novo depois.
+  // Tabela DIVIDIDA (ACCOUNTING_RESET_SPLIT): bloqueia só a ocorrência confirmada, marcada ou com entrada digitada.
+  'TaxObligationOccurrence',
   // MEDIDO no item 10: o perfil fiscal da unidade grava uma versão APPLIED "sem contador" no onboarding. Tabela DIVIDIDA
   // (ACCOUNTING_RESET_SPLIT): só as versões sem contador são SETUP; as com contador bloqueiam.
   'AccountingPolicyVersion',
@@ -71,6 +74,7 @@ export const ACCOUNTING_RESET_BLOCKING = [
   'WithholdingProfile', // RETENCOES-FONTE PR-1: o onboarding não escreve perfil de retenção ⇒ bloqueia
   'TaxWithholding', // RETENCOES-FONTE PR-2: retenção com lançamento e título de imposto ⇒ bloqueia
   'InventoryItem',
+  'StockAdjustment', // ESTOQUE-COM-VALOR PR-2: documento com movimento de estoque e lançamento ⇒ bloqueia
   'KitUpgradeRun',
   'KitUpgradePending',
   'CompanySigner',
@@ -114,7 +118,6 @@ export const ACCOUNTING_RESET_BLOCKING = [
   'ReceitaFiscalLinha',
   'SimplesDeclaracaoAnual',
   'SimplesApuracao',
-  'TaxObligationOccurrence', // CICLO-FISCAL PR-0: o onboarding não escreve — tabela nova nasce BLOCKING
   // X14-CAIXA PR-1 (dono, questionário, 2026-10-16, na integração do lote: "Os dois bloqueiam o reset").
   'ReceitaFiscalRecebimento',
   // X14-CAIXA PR-3 (mesma decisão do dono, 2026-10-16).
@@ -140,18 +143,20 @@ export const ACCOUNTING_RESET_BLOCKING = [
  * contador" de cada uma bloqueia como BLOCKING (entra no 409 com o próprio nome); o resto é SETUP e sai no reset. O
  * critério por linha mora no repositório (`AccountingPolicyVersion`: `proposedById` ou `assignmentId` preenchido — o
  * `propose` exige contador ativo e o PUT direto grava os dois nulos, `policyVersionApply.applyDirectInTx`).
+ * `TaxObligationOccurrence`: bloqueia a parte em que alguém já mexeu; o calendário que a rotina gerou sai.
  */
-export const ACCOUNTING_RESET_SPLIT = ['AccountingPolicyVersion'] as const satisfies readonly SetupTable[];
+export const ACCOUNTING_RESET_SPLIT = ['AccountingPolicyVersion', 'TaxObligationOccurrence'] as const satisfies readonly SetupTable[];
 
 /** Os de SETUP sem `unitId` (da EMPRESA, chaveados só por `userId`): contados fora da quebra por unidade. ProductFiscalProfile:
  * BE-INCR-NFCE item 10 (F-NFCE-3 b, um perfil por produto do dono). DfeSignerDevice: X10a EMENDA-4 AL-PR-2 — o dispositivo
- * serve N unidades (o vínculo `DfeSignerDeviceUnit` é que tem `unitId`). */
-export const ACCOUNTING_RESET_SETUP_USER_LEVEL = ['CompanyFiscalProfile', 'ProductFiscalProfile', 'DfeSignerDevice'] as const satisfies readonly SetupTable[];
+ * serve N unidades (o vínculo `DfeSignerDeviceUnit` é que tem `unitId`). TaxObligationOccurrence: a obrigação é da PJ, e o
+ * `unitId` dela é só a unidade da prévia (nulo até haver). */
+export const ACCOUNTING_RESET_SETUP_USER_LEVEL = ['CompanyFiscalProfile', 'ProductFiscalProfile', 'DfeSignerDevice', 'TaxObligationOccurrence'] as const satisfies readonly SetupTable[];
 
 export type TrailTable = (typeof ACCOUNTING_RESET_TRAIL)[number];
 export type SetupTable = (typeof ACCOUNTING_RESET_SETUP)[number];
 export type SplitTable = (typeof ACCOUNTING_RESET_SPLIT)[number];
-/** O que pode aparecer no 409: as BLOCKING e a parte "com contador" das divididas. */
+/** O que pode aparecer no 409: as BLOCKING e a parte que bloqueia das divididas. */
 export type BlockingTable = (typeof ACCOUNTING_RESET_BLOCKING)[number] | SplitTable;
 
 /** Valores do `details.blocking[].table` do 409. */

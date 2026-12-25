@@ -1016,21 +1016,26 @@
       "total": "Total:",
       "valid": "Valid:",
       "invalid": "Invalid:",
-      "committed": "Saved:"
+      "committed": "Saved:",
+      "notSaved": "Not saved:"
     },
     "table": {
       "row": "Row",
       "status": "Status",
       "field": "Field",
       "error": "Error",
-      "showingLimited": "Showing 200 of {{total}} rows."
+      "showingLimited": "Showing {{shown}} of {{total}} rows.",
+      "showMore": "Show more rows",
+      "notSaved": "Not saved",
+      "retry": "Try again"
     },
     "error": {
       "generic": "An error occurred. Please try again.",
       "invalidFile": "Invalid file — upload CSV or XLSX.",
       "fileTooLarge": "File too large.",
       "asOfRequired": "Enter the date (asOf) for BS/IS.",
-      "accountRequired": "Enter the account code for the General Ledger."
+      "accountRequired": "Enter the account code for the General Ledger.",
+      "rowsFailed": "Couldn't load the result of each row."
     }
   },
   "reconciliation": {
@@ -2568,6 +2573,8 @@
       "pisCofinsRetidoCompensarAccountId": "PIS/COFINS withheld to offset",
       "retencaoIrrfCompensarAccountId": "IRRF withheld to offset",
       "retencaoCsllCompensarAccountId": "CSLL withheld to offset",
+      "issDeducaoAccountId": "ISS on services (revenue deduction)",
+      "issRetidoTomadorAccountId": "Withheld ISS receivable from the customer",
       "retencaoConciliarAccountId": "IRRF, CSLL and INSS withholdings to reconcile",
       "pisCofinsRegime": "PIS/COFINS regime",
       "regApTribSN": "Simples tax-assessment regime",
@@ -2588,7 +2595,8 @@
       "regime": "Regime",
       "totTrib": "Approximate taxes (%)"
     },
-    "issRetidoWarn": "Heads-up: issuing is refused today — the customer address is missing (F-DFE-14).",
+    "issWithheldHint": "Accounts for the ISS the customer withholds on the service invoice. Without both, an invoice with withheld ISS is not issued.",
+    "issRetidoWarn": "With this on, invoices to business customers (CNPJ) go out with ISS withheld: the customer pays the amount net of the tax and remits the ISS to the city. Before turning it on, set the two withheld-ISS accounts and check with your accountant.",
     "loading": "Loading…",
     "missing": "No tax profile: no sale issues an NFS-e until you save this form.",
     "noAccount": "— none —",
@@ -2674,6 +2682,14 @@
     }
   },
   "dfe": {
+    "aliquotaIss": {
+      "calculada": "calculated",
+      "mes": "reference month",
+      "motivo": "Reason to issue with this rate (15 to 255 characters; recorded under your name):",
+      "nota": "on the invoice",
+      "semCalculo": "the system could not calculate it:",
+      "titulo": "The withheld ISS rate on the invoice differs from the rate calculated for Simples. Fix it in the fiscal profile or write the reason to issue it as is."
+    },
     "ambiente": {
       "homologacao": "Homologation",
       "producao": "Production"
@@ -2788,7 +2804,7 @@
         "brasil": "Select Brasil.",
         "cIntContrib": "If the portal requires it, use the sale identifier.",
         "emitir": "Check the summary and click \"Emitir NFS-e\". Then \"Baixar XML\" (and the DANFSe) and upload the file below.",
-        "endereco": "If the portal asks, type the address from the customer record — the Luminaris DPS does not carry it.",
+        "endereco": "If the portal asks (it requires it when ISS is withheld), type the address from the customer record.",
         "fedNormal": "Do not provide PIS/COFINS.",
         "fedSimples": "Already filled by Simples — do not change.",
         "informarDps": "Do not check — the portal numbers the DPS.",
@@ -2830,6 +2846,10 @@
     },
     "pendencia": {
       "cancelled_without_replacement": "Invoice cancelled without a replacement — issue again with the button if the sale still stands.",
+      "iss_retido_falta_receber": "The customer paid the sale without the ISS on this invoice, and the invoice changed: that difference is still to be collected.",
+      "iss_retido_recebido_a_mais": "You received the ISS the customer should have withheld. Refund the difference or agree on how to settle it.",
+      "iss_retido_sem_estorno": "The invoice was cancelled, but its withheld ISS is still posted. The system retries the reversal by itself; see the reason under Pending items.",
+      "iss_retido_sem_lancamento": "The withheld ISS of this invoice is not posted. If the system could not post it, the reason is shown under Pending items.",
       "releitura_divergente": "The authorized invoice differs from what was sent — the only way out is to cancel and issue again.",
       "sale_cancelled_with_live_document": "The sale was cancelled, but this invoice is still valid — cancel it on the portal and record it here."
     },
@@ -3381,6 +3401,7 @@
       "bloqueada": "The preview has an alert that blocks the DAS registration — resolve it first.",
       "calculado": "Calculated (preview)",
       "conflito": "The inputs changed after the calculation — we recalculated; check the preview and register again.",
+      "issMudou": "The invoices with withheld ISS for this month changed after you checked them. We reloaded the values: check and confirm again.",
       "enviar": "Confirm registration",
       "erro": {
         "numeroObrigatorio": "Enter the document number (up to 40 characters).",
@@ -3445,6 +3466,26 @@
       "subtitle": "Gross revenue (and payroll, for factor R) of the months before using the system. A month with revenue in the subledger uses the subledger; the history applies to months without it.",
       "title": "Pre-adoption history",
       "vazio": "No history declared for this month."
+    },
+    "issRetido": {
+      "somadas": "Invoices in the calculation:",
+      "aviso": "The system knows the invoice was issued with withholding, but not whether the customer paid the ISS. Check the receipt before taking the amount out of the DAS.",
+      "calculado": "From this month's invoices",
+      "conferir": "Invoices left out of the calculation, to review:",
+      "confirmo": "I reviewed the invoices and confirm the amount kept out of the DAS shown above.",
+      "declarado": "Out of the DAS now",
+      "erro": "Could not check this month's invoices with ISS withheld. Close and open again before saving.",
+      "erroDas": "Could not check this month's invoices with ISS withheld. Cancel and open the form again.",
+      "motivo": {
+        "cancelamento_ou_devolucao": "the sale had a cancellation, return or reversal",
+        "parceria": "the sale has a partner share",
+        "sem_receita_no_mes": "the sale has no service revenue this month",
+        "virada_de_ano": "revenue is from one year and payment from another"
+      },
+      "nota": "Invoice",
+      "preenchida": "The lines below were filled in from the invoices. Review and save: nothing changed in the DAS yet.",
+      "titulo": "Revenue with ISS withheld by the customer",
+      "usarCalculado": "Fill in with the invoice amount"
     },
     "mei": {
       "ano": "Tax profile year",
@@ -4055,7 +4096,8 @@
       "AVISO_DA_APURACAO": "Assessment notice",
       "RETENCAO_NAO_INFORMADA": "Tax withheld on receipts was not entered in the assessment.",
       "MODO_MENSAL_PRESUMIDO": "Monthly estimate calculated on gross revenue.",
-      "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts."
+      "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts.",
+      "SALDO_CREDOR_NAO_INFORMADO": "The previous month's credit balance was not entered."
     }
   }
 }

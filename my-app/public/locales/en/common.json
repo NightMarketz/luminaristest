@@ -318,6 +318,7 @@
   "wizardCloseModal": "Close modal",
   "apiTimeoutMessage": "The server took too long to respond. Please try again.",
   "apiNetworkErrorMessage": "Could not connect to the server. Check your connection and try again.",
+  "logoutFailedMessage": "Could not log out: the server did not confirm, and your session is still open on this device. Please try again.",
   "onboardingCategory": {
     "services": "Services",
     "sales": "Sales",
@@ -586,6 +587,8 @@
   "interviewModulesIncluded": "(included)",
   "choiceCreateShort": "Create now",
   "choiceCustomizeAnyway": "Customize anyway",
+  "summaryConfirmYes": "Yes, that's right",
+  "summaryConfirmCorrect": "No, correct it",
 
   "record_details": "Record Details",
   "generic_table": "Generic Table",

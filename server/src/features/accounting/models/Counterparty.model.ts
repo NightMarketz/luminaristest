@@ -62,9 +62,7 @@ export function deletedCounterpartyName(id: string, name: string): string {
  * Pure and testable in isolation — the SAME function runs at every write choke-point (create, implicit
  * mint, migration backfill) so the business key never drifts between callers.
  */
-export function normalizeCounterpartyName(name: string): string {
-  return name.trim().replace(/\s+/g, ' ').toLowerCase();
-}
+export { normalizeName as normalizeCounterpartyName } from '../../platform/public/normalizeName';
 
 /**
  * `taxId` normalization (BRIEF-W2-A comp. 3; alfanumérico desde BE-INCR-CNPJ-ALFA): mask-only strip via

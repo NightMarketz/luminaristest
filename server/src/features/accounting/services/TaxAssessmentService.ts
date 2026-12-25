@@ -637,6 +637,15 @@ export class TaxAssessmentService {
    */
   async reconcileProvisao(scope: AccountingScope, id: string): Promise<TaxAssessmentView> {
     this.assertManage(scope);
+    return this.completarProvisao(scope, id);
+  }
+
+  /** CICLO-FISCAL item 17 — o mesmo reconcile, SEM a policy de usuário (autor PLATFORM). Só o adaptador do ciclo chama. */
+  async reconcileProvisaoPeloSistema(scope: AccountingScope, id: string): Promise<TaxAssessmentView> {
+    return this.completarProvisao(scope, id);
+  }
+
+  private async completarProvisao(scope: AccountingScope, id: string): Promise<TaxAssessmentView> {
     const row = await this.repo.findById(scope.ownerUserId, id);
     if (!row) throw new NotFoundError(`Apuração '${id}' não encontrada.`);
     // X8 PR-3 (BRIEF X8 item 18): a mesma rota serve as linhas de PIS/COFINS — `contasDaProvisao` escolhe as contas pelo

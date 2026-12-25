@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
-import { getCookie } from 'cookies-next';
 import { useAuth } from '../../lib/context/AuthContext';
 import { DynamicTableService } from '../../lib/services/dynamic-table.service';
 import { QuickSetup, TotalControlSetup, AiInterviewSetup } from '../../features/interview/setup';

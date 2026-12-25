@@ -95,6 +95,8 @@ const FIELD_LABEL: Record<string, [string, string]> = {
   pisCofinsRetidoCompensarAccountId: ['fiscalProfile.field.pisCofinsRetidoCompensarAccountId', 'PIS/COFINS retido a compensar'],
   retencaoIrrfCompensarAccountId: ['fiscalProfile.field.retencaoIrrfCompensarAccountId', 'IRRF retido a compensar'],
   retencaoCsllCompensarAccountId: ['fiscalProfile.field.retencaoCsllCompensarAccountId', 'CSLL retida a compensar'],
+  issDeducaoAccountId: ['fiscalProfile.field.issDeducaoAccountId', 'ISS sobre serviços (dedução da receita)'],
+  issRetidoTomadorAccountId: ['fiscalProfile.field.issRetidoTomadorAccountId', 'ISS retido a receber do tomador'],
   depreciationExpenseAccountId: ['fixedAssets.accounts.depreciationExpense', 'Despesa de depreciação'],
   disposalGainAccountId: ['fixedAssets.accounts.disposalGain', 'Ganho na baixa'],
   disposalLossAccountId: ['fixedAssets.accounts.disposalLoss', 'Perda na baixa'],

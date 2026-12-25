@@ -11,7 +11,17 @@ const PRISMA = '^src/lib/prisma\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MBE-3 (a): arquivo de `public/` que NÃO é `*.types.ts` é porta executável. Policy e
 // models/dtos não a importam (L5/L6); o `*.types.ts` passa: carrega tipo, enum e constante de `models/` e `dtos/` da
 // própria feature e não importa mais nada (regra M4).
-const PUBLIC_EXEC = '^src/features/[^/]+/public/(?!.*\\.types\\.ts$)';
+// F2 do ADR-PAIS-NA-BORDA (item 4): `paises/<cc>/public/` também é porta, com as mesmas cercas (M3, M4, L5/L6).
+const PUBLIC_DIR = '(public|paises/[^/]+/public)/';
+const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
+// ADR-ARCH-BOUNDARIES §1.5 (dono, 23/12/2026: "Sim, libera" e "Libera por critério"): portas que model e dto podem importar
+// por valor (L6). Critério: a porta só reexporta `models/` da própria feature, que a L6 já mantém longe de serviço e banco.
+// Porta nova entra pelo nome, no PR que a cria, nunca por curinga; `platformBoundary.test.ts` confere todas as da lista.
+// As duas do escopo entram no PR-F2-2 pelo mesmo critério: as pontes `accounting/models/{AccountingScope,
+// resolveAccountingScopeInternal}.ts` as reexportam por valor. Sem as pontes, nenhum model ou dto as usa, e elas saem daqui.
+// `normalizeName` entra no PR-F2-3: `accounting/models/Counterparty.model.ts` a reexporta como `normalizeCounterpartyName`.
+const PORTA_PURA =
+  '^src/features/platform/public/(accountingScope|dates|money|normalizeName|resolveAccountingScopeInternal)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
@@ -57,17 +67,20 @@ const FISCAL_LIB =
   '^src/lib/(sped|ecf|ecfReal|nfe|nfeCost|nfeSignature|nfse|nfseEvento|nfseReadback|nfseSignature|mit|cnab|ofx|cnpj|cpf|referentialCatalog)\\.ts$';
 
 // Onda 1.2 (ADR-ARCH-BOUNDARIES §1.2) — NÚCLEO DO RAZÃO: os serviços que escrevem/guardam o razão e os repositórios dele.
+// A trilha de auditoria mora em `features/platform` desde o PR-F2-3 (ADR-PAIS-NA-BORDA §5) e segue no núcleo. O
+// `accounting/services/AuditService` é a ponte dela: fica na lista até o PR-F2-5, porque o razão ainda importa por ali.
 const LEDGER_CORE =
-  '^src/features/accounting/(' +
-  'services/(PostingService|PeriodService|AuditService|ExerciseClosingService|ReconciliationService)' +
-  '|repositories/I?(JournalEntry|Posting|Account|AccountingPeriod|Audit|Reconciliation|SourceProvenance)Repository' +
+  '^src/features/(' +
+  'accounting/services/(PostingService|PeriodService|AuditService|ExerciseClosingService|ReconciliationService)' +
+  '|accounting/repositories/I?(JournalEntry|Posting|Account|AccountingPeriod|Reconciliation|SourceProvenance)Repository' +
+  '|platform/services/AuditService' +
+  '|platform/repositories/I?AuditRepository' +
   ')\\.ts$';
 // O que o núcleo do razão PODE importar (lista fechada). Fiscal/localização (`paises/`, Tax*/Lalur*/Simples*/Sped*/Nfe*…, `lib/ofx|cnab|sped|ecf…`)
 // nunca está aqui: entra por porta (`ports/LedgerPorts.ts`) com adaptador em `paises/br/` montado só em `lib/factory.ts`.
 const LEDGER_CORE_ALLOWED =
   '^src/features/accounting/(' +
-  'domain/audit/' + // era `audit/` até o renome da accounting (27/11/2026)
-  '|dtos/(PostingDto|ReconciliationDto)\\.ts' +
+  'dtos/(PostingDto|ReconciliationDto)\\.ts' +
   // Resíduo declarado: o plano de contas padrão (CANONICAL_ACCOUNTS) ainda é dado do Brasil dentro do núcleo — vai para
   // `paises/br/` em fatia própria (lacuna na caixa; ADR-ARCH-BOUNDARIES §1.2). As regras da ECD já saíram.
   '|fixtures/ChartOfAccountsFixture\\.ts' +
@@ -78,9 +91,11 @@ const LEDGER_CORE_ALLOWED =
   '|models/(AccountantAssignment\\.model|AccountingScope|Reconciliation\\.model|closing|dates|ledgerStatus|money)\\.ts' +
   '|policies/IAccountingPolicy\\.ts' +
   '|ports/LedgerPorts\\.ts' +
-  '|repositories/I?(Account|AccountantAssignment|AccountingPeriod|Audit|Counterparty|Dimension|JournalEntry|Posting|Reconciliation|SourceProvenance)Repository\\.ts' +
+  '|repositories/I?(Account|AccountantAssignment|AccountingPeriod|Dimension|JournalEntry|Posting|Reconciliation|SourceProvenance)Repository\\.ts' +
   '|services/(AuditService|PostingService|dimensionTagging)\\.ts' +
   ')' +
+  // PR-F2-3: o que a trilha de auditoria importa dentro da `platform`, e a porta por onde o razão a usa.
+  '|^src/features/platform/(domain/audit/|(models/AccountingScope|ports/AuditPorts|public/audit|repositories/I?AuditRepository)\\.ts$)' +
   '|^src/lib/(errors|logger|prisma|spreadsheet)\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -129,7 +144,7 @@ module.exports = {
         'models/ e dtos/ são folhas de tipo/contrato: não importam camada executável. PAIS-NA-BORDA-F3 item 12 (F-F3-3 a, ' +
         '26/11): o registro de formato da borda (paises/<cc>/legalParameters/) também é folha — declara regra pura, nunca lê dado.',
       from: { path: '(/(models|dtos)/|/paises/[^/]+/legalParameters/)', pathNot: TEST },
-      to: { path: `(/repositories/|/services/|/controllers/|^src/routes/|${PRISMA}|${PUBLIC_EXEC})` },
+      to: { path: `(/repositories/|/services/|/controllers/|^src/routes/|${PRISMA}|${PUBLIC_EXEC})`, pathNot: PORTA_PURA },
     },
     // ---- §2.1 DynamicTable × Prisma first-class ----
     {
@@ -162,7 +177,8 @@ module.exports = {
       from: { path: '^src/controllers/', pathNot: `(${TEST}|^src/controllers/crmController\.ts$)` },
       // Renome da accounting (27/11/2026): a função foi de `scope/` para `models/` e sai para outras features pela porta
       // `public/resolveAccountingScopeInternal.ts`. A regra cita os dois caminhos: controller não a alcança nem pela porta.
-      to: { path: '^src/features/accounting/(models|public)/resolveAccountingScopeInternal\.ts$' },
+      // PAIS-NA-BORDA F2 (item 7): a função mora em `platform/`; os caminhos da contabilidade são ponte. Os quatro reprovam.
+      to: { path: '^src/features/(accounting|platform)/(models|public)/resolveAccountingScopeInternal\\.ts$' },
     },
     // ---- PES-4, Departamento Pessoal (BE-INCR-DP-F0-F1 item 6) ----
     {
@@ -222,13 +238,12 @@ module.exports = {
       severity: 'error',
       comment:
         'F-F3-3 (a), lacuna 0d37: features/legalParameters/ (fora de teste) não importa outra feature. O formato e o nome de cada ' +
-        'tabela vêm do registro que a borda de cada domínio e país declara (lib/factory.ts compõe). O pathNot é o resíduo da fatia ' +
-        'F2 (lacuna b556): as 3 arestas para a contabilidade (dates, AuditService, AccountingScope), escopo que só encolhe — a F2 o ' +
-        'esvazia; entrada nova = emenda datada do ADR. Import type conta. Nasce em 0: nunca entra no known-violations.',
+        'tabela vêm do registro que a borda de cada domínio e país declara (lib/factory.ts compõe). O pathNot libera só a ' +
+        'porta da pasta comum (platform/public/); entrada nova = emenda datada do ADR. Import type conta. Nasce em 0: nunca entra no known-violations.',
       from: { path: '^src/features/legalParameters/', pathNot: TEST },
       to: {
         path: '^src/features/(?!legalParameters/)',
-        pathNot: '^src/features/accounting/(models/dates|services/AuditService|public/accountingScope\\.types)\\.ts$',
+        pathNot: '^src/features/platform/public/',
       },
     },
     // ---- lib/ é infraestrutura ----
@@ -252,6 +267,26 @@ module.exports = {
       from: { path: '^src/' },
       to: { circular: true, viaNot: '^src/lib/factory\\.ts$' },
     },
+    // ---- PAIS-NA-BORDA F2 (PR-F2-1): a pasta comum não conhece domínio ----
+    {
+      name: 'PL1-platform-not-domain',
+      severity: 'error',
+      comment:
+        'F-PBF2-1 (a), dono, 23/12/2026: features/platform/ guarda o que todo módulo usa e não importa outra feature. ' +
+        'Precisa de algo de um domínio? Porta em platform/ports/ + adaptador no domínio, ligados no lib/factory.ts. ' +
+        'Nasce em 0 e nunca entra no known-violations.',
+      from: { path: '^src/features/platform/(?!paises/)', pathNot: TEST },
+      to: { path: '^src/features/(?!platform/)' },
+    },
+    {
+      name: 'PL1b-platform-country-public-only',
+      severity: 'error',
+      comment:
+        'platform/paises/<cc>/ só alcança outra feature pela porta public/ (a F7 põe ali o registro de tabelas legais). ' +
+        'Nasce em 0 e nunca entra no known-violations.',
+      from: { path: '^src/features/platform/paises/', pathNot: TEST },
+      to: { path: '^src/features/(?!platform/)', pathNot: '^src/features/[^/]+/(public|paises/[^/]+/public)/' },
+    },
     // ---- fronteira entre features — ADR-MODULE-BOUNDARIES §10 (ligadas em 24/11/2026, PR-2 do BRIEF) ----
     // A M2 (peça de feature em pasta de camada) entra por feature, a cada PR de renome (F-MBE-2 c).
     {
@@ -267,10 +302,10 @@ module.exports = {
       name: 'M1-cross-feature-via-public',
       severity: 'error',
       comment:
-        'Import de outra feature só por `features/<x>/public/`. Controller, route, job e lib/factory.ts ficam fora ' +
+        'Import de outra feature só por `features/<x>/public/` ou `features/<x>/paises/<cc>/public/` (a P1 continua: o centro não alcança paises/). Controller, route, job e lib/factory.ts ficam fora ' +
         'do `from` (são a camada de aplicação).',
       from: { path: '^src/features/([^/]+)/', pathNot: TEST },
-      to: { path: '^src/features/[^/]+/', pathNot: ['^src/features/$1/', '^src/features/[^/]+/public/'] },
+      to: { path: '^src/features/[^/]+/', pathNot: ['^src/features/$1/', '^src/features/[^/]+/(public|paises/[^/]+/public)/'] },
     },
     {
       name: 'M2-feature-code-in-layer-folder',
@@ -309,7 +344,7 @@ module.exports = {
       comment:
         'F-MBE-3 (a): `public/` não importa nem reexporta `repositories/` (senão a M1a se paga trocando o caminho ' +
         'do import, não a dependência). Nasce em 0: nunca entra no known-violations.',
-      from: { path: '^src/features/[^/]+/public/', pathNot: TEST },
+      from: { path: `^src/features/[^/]+/${PUBLIC_DIR}`, pathNot: TEST },
       to: { path: '/repositories/' },
     },
     {
@@ -320,8 +355,8 @@ module.exports = {
         'constante de `models/` e `dtos/` da própria feature e não importa mais nada. É o arquivo que a L5/L6 deixam ' +
         'policy, model e dto importarem pelo nome; sem esta regra ele vira porta para código executável. Nasce em 0: ' +
         'nunca entra no known-violations.',
-      from: { path: '^src/features/([^/]+)/public/.*\\.types\\.ts$', pathNot: TEST },
-      to: { pathNot: '^src/features/$1/(models|dtos)/' },
+      from: { path: `^src/features/([^/]+)/${PUBLIC_DIR}.*\\.types\\.ts$`, pathNot: TEST },
+      to: { pathNot: '^src/features/$1/(models|dtos|paises/[^/]+/models|paises/[^/]+/dtos)/' },
     },
     {
       name: 'D2-domain-is-pure',

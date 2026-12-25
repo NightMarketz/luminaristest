@@ -46,6 +46,8 @@ export interface FiscalProfileView {
   pisCofinsRetidoCompensarAccountId: string | null;
   retencaoIrrfCompensarAccountId: string | null;
   retencaoCsllCompensarAccountId: string | null;
+  issDeducaoAccountId: string | null;
+  issRetidoTomadorAccountId: string | null;
   insumoExpenseAccountId: string | null;
   irpjDespesaAccountId: string | null;
   csllDespesaAccountId: string | null;

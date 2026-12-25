@@ -18,7 +18,7 @@ targetTable: string
 allowMultiple?: boolean
 }
 options?: string[]
-format?: ("email" | "phone" | "cpf" | "cnpj" | "url" | "custom")
+format?: string
 numberFormat?: ("currency" | "percentage" | "integer" | "decimal")
 description?: string
 regex?: string
@@ -58,7 +58,7 @@ targetTable: string
 allowMultiple?: boolean
 }
 options?: string[]
-format?: ("email" | "phone" | "cpf" | "cnpj" | "url" | "custom")
+format?: string
 numberFormat?: ("currency" | "percentage" | "integer" | "decimal")
 description?: string
 regex?: string
@@ -88,7 +88,7 @@ targetTable: string
 allowMultiple?: boolean
 }
 options?: string[]
-format?: ("email" | "phone" | "cpf" | "cnpj" | "url" | "custom")
+format?: string
 numberFormat?: ("currency" | "percentage" | "integer" | "decimal")
 description?: string
 regex?: string
@@ -187,7 +187,7 @@ targetTable: string
 allowMultiple?: boolean
 }
 options?: string[]
-format?: ("email" | "phone" | "cpf" | "cnpj" | "url" | "custom")
+format?: string
 numberFormat?: ("currency" | "percentage" | "integer" | "decimal")
 description?: string
 regex?: string
@@ -217,7 +217,7 @@ targetTable: string
 allowMultiple?: boolean
 }
 options?: string[]
-format?: ("email" | "phone" | "cpf" | "cnpj" | "url" | "custom")
+format?: string
 numberFormat?: ("currency" | "percentage" | "integer" | "decimal")
 description?: string
 regex?: string

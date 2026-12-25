@@ -1,0 +1,56 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "NBCTG23(R2)",
+      "url": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG23(R2).pdf",
+      "url_final": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG23(R2).pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-23T10:53:14-03:00",
+      "sha256": "837906110ee3121a58c2a2b65cfe5fc436e8bafb0116afbfc3740ef4ffee124b",
+      "arquivo": "docs/D01_NBCTG23-R2-pdf.pdf",
+      "texto": "docs/D01_NBCTG23-R2-pdf.txt",
+      "bytes": 276516,
+      "sha256_texto": "b5b8b481f551d12ffea75b681deec3adf8f00e9b073e4786df5b8ed0715109d2",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "NBCTG1000(R1)",
+      "url": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1000(R1).pdf",
+      "url_final": "https://www1.cfc.org.br/sisweb/SRE/docs/NBCTG1000(R1).pdf",
+      "orgao": "Conselho Federal de Contabilidade (SRE: resoluções e NBC)",
+      "baixado_em": "2026-12-23T10:53:25-03:00",
+      "sha256": "a3fd913c56ad86a0304fa91315a7322308090a4114ba10f4186298ff3b866cb2",
+      "arquivo": "docs/D02_NBCTG1000-R1-pdf.pdf",
+      "texto": "docs/D02_NBCTG1000-R1-pdf.txt",
+      "bytes": 1802757,
+      "sha256_texto": "802595aaa121d2e4dd2faebaa76edc9860b953d55843a6ac31d04f2fe64e1c66",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D03",
+      "titulo": "Resolução CVM  94",
+      "url": "https://conteudo.cvm.gov.br/legislacao/resolucoes/resol094.html",
+      "url_final": "https://conteudo.cvm.gov.br/legislacao/resolucoes/resol094.html",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-23T10:53:25-03:00",
+      "sha256": "966680f579fb6d815167cc15a963689e659d2f689c3871c1dd641ba538e8a75c",
+      "arquivo": "docs/D03_resol094-html.html",
+      "texto": "docs/D03_resol094-html.txt",
+      "bytes": 61324,
+      "sha256_texto": "853e68e31098e4dbe1c0e7952c92ff16e0b1cc6e71f3adbd29fdffec24c9387a",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    }
+  ],
+  "buscas": [],
+  "slug": "ciclo-fiscal-cpc23-provisao-estimada",
+  "pergunta": "A provisão estimada do Simples, com o período da competência já fechado, pode ser ajustada só pela diferença no 1º período aberto (mudança de estimativa, CPC 23 / NBC TG 23)?",
+  "criado": "2026-12-23T10:53:13-03:00"
+}

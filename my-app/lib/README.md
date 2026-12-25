@@ -35,7 +35,7 @@ Cada arquivo encapsula chamadas ao backend sobre o `apiClient`:
 
 | Context | Conteúdo |
 |---|---|
-| `AuthContext` | usuário/sessão (`login`/`logout`, `auth_token` em cookie, sincroniza `locale`/`currency`). |
+| `AuthContext` | usuário/sessão (`login`/`logout`; a sessão fica no cookie `httpOnly` do servidor, sincroniza `locale`/`currency`). |
 | `CurrencyContext` | moeda ativa para formatação. |
 | `DashboardDataContext` | dados globais compartilhados entre as views do dashboard. |
 | `ToastContext` | `showToast(...)` via portal; ouve `app:notify`. |

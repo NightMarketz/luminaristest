@@ -116,7 +116,7 @@
  *                 saleId: { type: string }
  *                 kind: { type: string, enum: [NFSE, NFE, NFCE] }
  *       responses:
- *         '200': { description: '{ ok, faltantes, competenciaAlerta, payloads, tieOut }' }
+ *         '200': { description: '{ ok, faltantes, competenciaAlerta, avisos?, payloads, tieOut }' }
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
@@ -128,7 +128,8 @@
  *         All preconditions (item 14) are checked together before any tx/partner call — a single 400
  *         with the full `faltantes` list. Creates SENT + attempt 1 per document, consumes the DPS
  *         sequence, audits dfe.emitted, then calls the partner post-commit. NF-e/NFC-e (kind=NFE|NFCE) is
- *         rejected loud until the BE-INCR-NFCE assembly (Fase C) lands.
+ *         rejected loud until the BE-INCR-NFCE assembly (Fase C) lands. ISS retido com alíquota diferente da calculada
+ *         para o Simples: 400 ISS_RETIDO_ALIQUOTA_DIVERGENTE com os dois números, até vir `liberacaoAliquotaIss`.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       requestBody:
@@ -142,6 +143,7 @@
  *                 unitId: { type: string }
  *                 saleId: { type: string }
  *                 kind: { type: string, enum: [NFSE, NFE, NFCE] }
+ *                 liberacaoAliquotaIss: { type: object, required: [motivo], properties: { motivo: { type: string, minLength: 15, maxLength: 255 } }, description: 'alíquota do ISS retido diferente da calculada: motivo escrito, gravado na trilha' }
  *       responses:
  *         '200': { description: 'FiscalDocumentView[] — um por cTribNac distinto da venda' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -235,7 +237,8 @@
  *         Só de status REJECTED. Payload remontado (perfil/venda corrigidos), tentativa n+1 com ref
  *         novo; a tentativa n permanece intacta. A numeração da DPS NÃO é reconsumida. NF-e/NFC-e (BE-INCR-NFCE PR-4,
  *         EMENDA-3 E3-2 a): mesma série e mesmo nNF, cNF novo e chave recalculada com o dhEmi do reenvio; número com
- *         pedido de inutilização ⇒ 409 DFE_NUMERO_INUTILIZADO.
+ *         pedido de inutilização ⇒ 409 DFE_NUMERO_INUTILIZADO. ISS retido divergente da calculada ⇒ 400
+ *         ISS_RETIDO_ALIQUOTA_DIVERGENTE; a liberação de uma tentativa não vale para a seguinte.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
@@ -244,7 +247,12 @@
  *         required: true
  *         content:
  *           application/json:
- *             schema: { type: object, required: [unitId], properties: { unitId: { type: string } } }
+ *             schema:
+ *               type: object
+ *               required: [unitId]
+ *               properties:
+ *                 unitId: { type: string }
+ *                 liberacaoAliquotaIss: { type: object, required: [motivo], properties: { motivo: { type: string, minLength: 15, maxLength: 255 } }, description: 'alíquota do ISS retido diferente da calculada: motivo escrito, gravado na trilha' }
  *       responses:
  *         '200': { description: 'FiscalDocumentView (status SENT, nova tentativa)' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
@@ -358,6 +366,7 @@
  *       summary: Substitute an authorized NFS-e (BE-INCR-DFE-EVENTOS item 11, DPS with infDPS/subst)
  *       description: >-
  *         409: DFE_STATUS_INVALIDO | DFE_SUBSTITUICAO_EXISTENTE | DFE_SUBST_FORA_DO_TETO | DFE_SUBST_NAO_SUPORTADA
+ *         400: ISS_RETIDO_ALIQUOTA_DIVERGENTE sem `liberacaoAliquotaIss`
  *         Cria o documento substituto (DPS nova com o grupo subst apontando a chave da original; Anexo I [113]-[116]).
  *         Quando a substituta é autorizada, a original vira CANCELLED na mesma transação (e105102 gerado pelo fisco).
  *         Fora do prazo do município configurado no perfil e cMotivo fora de 01/02 só gera aviso (E0050, nível 3).
@@ -376,6 +385,7 @@
  *                 unitId: { type: string }
  *                 cMotivo: { type: string, enum: ['01', '02', '03', '04', '05', '99'], description: 'TSCodJustSubst (XSD 1.01)' }
  *                 xMotivo: { type: string, minLength: 15, maxLength: 255, description: 'obrigatório com cMotivo 99 (RN E0078)' }
+ *                 liberacaoAliquotaIss: { type: object, required: [motivo], properties: { motivo: { type: string, minLength: 15, maxLength: 255 } }, description: 'alíquota do ISS retido diferente da calculada: motivo escrito, gravado na trilha' }
  *       responses:
  *         '201': { description: 'FiscalDocumentView da substituta (SENT) + avisos' }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
