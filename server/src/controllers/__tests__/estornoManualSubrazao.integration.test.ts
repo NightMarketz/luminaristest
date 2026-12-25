@@ -93,6 +93,16 @@ describe('lacuna 6449 — estorno manual de lançamento de subrazão', () => {
     expect(await estornos(t.settlementId)).toBe(1);
   });
 
+  it('lacuna e0b7: o estorno gravado pelo cancelReceipt não é estornável pela rota (o razão não volta com o recibo cancelado)', async () => {
+    const t = await recebido(4);
+    await ar().cancelReceipt(scope(), t.receivableId, t.receiptId, { unitId: UNIT, reversalDate: DATA, reason: 'cancelamento do recebimento' });
+    const estorno = await prisma.journalEntry.findFirstOrThrow({ where: { userId: dono.id, sourceType: 'reversal', sourceId: t.settlementId } });
+    const res = await estornoManual(estorno.id);
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('SUBLEDGER_OWNED_ENTRY');
+    expect(await estornos(estorno.id)).toBe(0);
+  });
+
   it('controle: lançamento manual segue estornável pela rota manual (200)', async () => {
     const entry = await posting().postEntry(scope(), {
       unitId: UNIT, date: DATA, description: 'lançamento manual', sourceType: 'manual',
