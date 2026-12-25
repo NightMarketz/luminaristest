@@ -458,3 +458,28 @@ describe('FiscalDocumentsSection — assinatura remota falhou no envio', () => {
   });
 });
 
+/** L-20261128-055643-7fe2: no abandono definitivo a tela diz que as tentativas automáticas acabaram. */
+describe('FiscalDocumentsSection — abandono definitivo do polling', () => {
+  const GAVE = '2026-11-20T10:00:00.000Z';
+  const nota = (alertedAt: string | null) =>
+    doc({ partner: 'null', status: 'PROCESSING', poll: { attempts: 8, gaveUpAt: GAVE, lastError: null, deferredSince: null, alertedAt } });
+  beforeEach(() => {
+    vi.mocked(dfeService.getStatus).mockResolvedValue({ ambiente: 'homologacao' } as never);
+  });
+  afterEach(cleanup);
+
+  it('com alertedAt: texto próprio e o botão de re-armar segue', async () => {
+    renderSection([nota(GAVE)]);
+    const aviso = await screen.findByTestId('fiscal-doc-poll-parado');
+    expect(aviso).toHaveTextContent('As tentativas automáticas acabaram');
+    expect(within(aviso).getByRole('button', { name: /Re-armar consulta/ })).toBeInTheDocument();
+    expect(pt.dfe.poll.abandonedHint).toContain(pt.dfe.poll.rearm);
+    expect(en.dfe.poll.abandonedHint).toContain(en.dfe.poll.rearm);
+  });
+
+  it('sem alertedAt: não diz que acabaram', async () => {
+    renderSection([nota(null)]);
+    const aviso = await screen.findByTestId('fiscal-doc-poll-parado');
+    expect(aviso).not.toHaveTextContent('As tentativas automáticas acabaram');
+  });
+});

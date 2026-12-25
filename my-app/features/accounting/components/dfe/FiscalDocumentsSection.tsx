@@ -241,7 +241,10 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
               <div className={`${warnBox} space-y-1`} data-testid="fiscal-doc-poll-parado">
                 <p>
                   {t('dfe.poll.stopped', 'A consulta automática desta nota ao parceiro parou')} ({dataLocal(doc.poll.gaveUpAt)}).{' '}
-                  {t('dfe.poll.stoppedHint', 'Para o sistema consultar o parceiro de novo, use “Re-armar consulta”.')}
+                  {doc.poll.alertedAt
+                    ? // `alertedAt` junto de `gaveUpAt` = abandono definitivo: o job não re-arma mais (contrato do `poll` no servidor).
+                      t('dfe.poll.abandonedHint', 'As tentativas automáticas acabaram: o sistema não vai mais consultar esta nota sozinho. Para consultar o parceiro de novo, use “Re-armar consulta”.')
+                    : t('dfe.poll.stoppedHint', 'Para o sistema consultar o parceiro de novo, use “Re-armar consulta”.')}
                 </p>
                 {doc.poll.lastError && <PollErro erro={doc.poll.lastError} />}
                 <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void rearmarPolling(doc)}>

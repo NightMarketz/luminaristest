@@ -2883,7 +2883,8 @@
       "rearm": "Re-armar consulta",
       "rearmError": "Não foi possível re-armar a consulta.",
       "stopped": "A consulta automática desta nota ao parceiro parou",
-      "stoppedHint": "Para o sistema consultar o parceiro de novo, use “Re-armar consulta”."
+      "stoppedHint": "Para o sistema consultar o parceiro de novo, use “Re-armar consulta”.",
+      "abandonedHint": "As tentativas automáticas acabaram: o sistema não vai mais consultar esta nota sozinho. Para consultar o parceiro de novo, use “Re-armar consulta”."
     },
     "reenviar": {
       "error": "Não foi possível reenviar.",

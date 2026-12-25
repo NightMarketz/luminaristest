@@ -2883,7 +2883,8 @@
       "rearm": "Re-arm check",
       "rearmError": "Could not re-arm the check.",
       "stopped": "The automatic status check of this invoice with the partner has stopped",
-      "stoppedHint": "To have the system check with the partner again, use “Re-arm check”."
+      "stoppedHint": "To have the system check with the partner again, use “Re-arm check”.",
+      "abandonedHint": "Automatic attempts have ended: the system will no longer check this invoice by itself. To check with the partner again, use “Re-arm check”."
     },
     "reenviar": {
       "error": "Could not resend.",
