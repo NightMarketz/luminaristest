@@ -22,6 +22,9 @@ import type { SimplesEntradasService } from './SimplesEntradasService';
 /** Conta de devoluções (ChartOfAccountsFixture): entra no tie-out com sinal de dedução. */
 export const DEVOLUCOES_ACCOUNT = '3.2';
 
+/** As contas que o `tieOut` soma no razão. A dedução do DAS não pode ser nenhuma delas (`FiscalProfileService`). */
+export const CONTAS_DO_TIEOUT: readonly string[] = [SERVICE_REVENUE_ACCOUNT, RESALE_REVENUE_ACCOUNT, DEVOLUCOES_ACCOUNT];
+
 /** Linha sintética de uma venda sem itens classificáveis: o razão lançou tudo em 3.1 (fallback do `splitRevenueCredit`). */
 export const ITEM_VENDA_INTEIRA = '__venda__';
 
@@ -227,7 +230,7 @@ export class ReceitaFiscalService {
   async tieOut(scope: AccountingScope, competencia: string): Promise<TieOut> {
     this.assertRead(scope);
     const subrazaoCents = (await this.repo.findByCompetencia(scope, competencia)).reduce((s, l) => s + Number(l.receitaCents), 0);
-    const contas = await Promise.all([SERVICE_REVENUE_ACCOUNT, RESALE_REVENUE_ACCOUNT, DEVOLUCOES_ACCOUNT].map((c) => this.accountRepo.findByCode(scope, c)));
+    const contas = await Promise.all(CONTAS_DO_TIEOUT.map((c) => this.accountRepo.findByCode(scope, c)));
     const ids = new Set(contas.filter((c) => c !== null).map((c) => c!.id));
     const [ano, mes] = competencia.split('-').map(Number);
     const { from, to } = monthBounds(ano, mes);

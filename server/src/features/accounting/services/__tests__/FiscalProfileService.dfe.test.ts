@@ -439,3 +439,38 @@ describe('FiscalProfileService.upsert — insumoExpenseAccountId (ITEM-DESTINATI
     expect(view.insumoExpenseAccountId).toBe('acc-1');
   });
 });
+
+// L-20261201-145959-aa72: a provisão do DAS debita esta conta; numa das que a conferência subrazão × razão soma como receita, ela divergiria.
+describe('FiscalProfileService — conta de dedução do DAS (simplesDasDeducaoAccountId)', () => {
+  const base = UpsertFiscalProfileSchema.parse({ unitId: 'unit-1', regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES' });
+  const receita = (code: string) => ({ id: `acc-${code}`, code, name: `Conta ${code}`, nature: 'Revenue', acceptsEntries: true, deletedAt: null });
+  const comContas = (existing?: FiscalProfile) => {
+    const b = build({ existing });
+    (b.accounts.findById as jest.Mock).mockImplementation(async (_s: unknown, id: string) =>
+      id === 'acc-irpj' ? { ...receita('2.1.3'), id, nature: 'Liability' } : receita(id.replace('acc-', '')),
+    );
+    return b;
+  };
+
+  it.each(['3.1', '3.2', '3.3'])('%s é somada na conferência ⇒ 400 no PUT e na proposta do contador, dizendo o grupo a usar; nada gravado', async (code) => {
+    const { svc, repo } = comContas();
+    const input = { ...base, simplesDasDeducaoAccountId: `acc-${code}` };
+    const { unitId: _u, ...payload } = input;
+    await expect(svc.upsert(scope, input)).rejects.toThrow(ValidationError);
+    await expect(svc.validate(scope, payload)).rejects.toThrow(new RegExp(`'${code} Conta ${code}'.*conta própria para o DAS.*grupo 3\\.6`));
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each(['3.6.3', '3.9', '3.1.1'])('%s fica fora da conferência ⇒ gravada', async (code) => {
+    const { svc } = comContas();
+    expect((await svc.upsert(scope, { ...base, simplesDasDeducaoAccountId: `acc-${code}` })).simplesDasDeducaoAccountId).toBe(`acc-${code}`);
+  });
+
+  it('perfil já gravado com 3.1 ⇒ a leitura segue, o PUT sem o campo e o kit gravam o resto; só reenviar a 3.1 é recusado', async () => {
+    const { svc } = comContas(rowFrom({ regimeTributario: 'SIMPLES', simplesDasDeducaoAccountId: 'acc-3.1' }));
+    expect((await svc.get(scope))?.simplesDasDeducaoAccountId).toBe('acc-3.1');
+    expect((await svc.upsert(scope, base)).simplesDasDeducaoAccountId).toBe('acc-3.1');
+    expect(await svc.fillNullAccounts(scope, { irpjRecolherAccountId: 'acc-irpj' })).toEqual(['irpjRecolherAccountId']);
+    await expect(svc.upsert(scope, { ...base, simplesDasDeducaoAccountId: 'acc-3.1' })).rejects.toThrow(/dedução do DAS/);
+  });
+});

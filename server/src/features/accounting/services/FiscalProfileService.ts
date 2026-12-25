@@ -19,11 +19,16 @@ import type { AuditService } from '../../platform/public/audit';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../repositories/IAccountingPolicyVersionRepository';
 import { applyDirectInTx, assertNoActiveAccountant } from './policyVersionApply';
+import { CONTAS_DO_TIEOUT } from './ReceitaFiscalService';
+import { STATEMENT_MAPPING_RULES } from './StatementMappingFixture';
 import { FiscalProfilePolicyPayloadSchema, type UpsertFiscalProfileInput, type FiscalProfilePolicyPayload } from '../dtos/FiscalProfileDto';
 import type { CostRegime } from '../../../lib/nfeCost';
 import type { FiscalProfile, Prisma } from 'generated/prisma';
 
 export const FISCAL_PROFILE_UPDATED = 'fiscal_profile.updated';
+
+/** Grupo das deduções da receita bruta na DRE (tributos sobre a receita): é onde a conta do DAS fica. */
+const [GRUPO_DEDUCOES_DA_RECEITA] = STATEMENT_MAPPING_RULES.flatMap((r) => (r.id === 'dre.deductions_taxes' ? [r.match.codePrefix] : []));
 
 /** Contas-padrão do perfil que o kit de setor pode preencher (BE-INCR-KIT-SETOR §3.1, `roleDefaults.fiscalProfile`). */
 export type FiscalProfileAccountField =
@@ -389,7 +394,7 @@ export class FiscalProfileService {
       const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, SEM_REGIME);
       const payload = FiscalProfilePolicyPayloadSchema.parse({ ...current, ...patch });
       await applyDirectInTx(this.policyVersionRepo, scope, 'FISCAL_PROFILE', payload, tx, (policyVersionId) =>
-        this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado }),
+        this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado, dasDeducaoMantida: true }),
       );
       return fields;
     });
@@ -397,12 +402,14 @@ export class FiscalProfileService {
 
   /**
    * Asserções do perfil (contas do escopo + regime da empresa), só leitura. A proposta usa sem `tx` (item 7.3, erro
-   * rápido para o dono); `applyInTx` reusa dentro da tx.
+   * rápido para o dono); `applyInTx` reusa dentro da tx. `dasDeducaoMantida`: o kit regrava o perfil inteiro sem mexer na
+   * conta do DAS, então a já gravada não barra a instalação.
    */
   async validate(
     scope: AccountingScope,
     input: FiscalProfilePolicyPayload,
     tx?: Prisma.TransactionClient,
+    opts: { dasDeducaoMantida?: boolean } = {},
   ): Promise<void> {
     await this.assertParametrosLegais(input);
     if (input.icmsRecuperavelAccountId) await this.assertAssetAccount(scope, input.icmsRecuperavelAccountId, 'ICMS a recuperar', tx);
@@ -428,7 +435,10 @@ export class FiscalProfileService {
     if (input.pisCofinsRetidoCompensarAccountId) await this.assertAssetAccount(scope, input.pisCofinsRetidoCompensarAccountId, 'PIS/COFINS retido a compensar', tx);
     if (input.pisCofinsRetencaoConciliarAccountId) await this.assertAssetAccount(scope, input.pisCofinsRetencaoConciliarAccountId, 'retenções de PIS/COFINS a conciliar com clientes', tx);
     // X14 PR-3 item 21: o DAS é dedução da receita (folha de natureza Revenue, saldo devedor) / passivo a recolher.
-    if (input.simplesDasDeducaoAccountId) await this.assertRevenueAccount(scope, input.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita', tx);
+    if (input.simplesDasDeducaoAccountId) {
+      await this.assertRevenueAccount(scope, input.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita', tx);
+      if (!opts.dasDeducaoMantida) await this.assertForaDoTieOut(scope, input.simplesDasDeducaoAccountId, tx);
+    }
     if (input.simplesRecolherAccountId) await this.assertLiabilityAccount(scope, input.simplesRecolherAccountId, 'Simples Nacional a recolher', tx);
     // X7 Fase B item 16 (F-TB-3 a): o ajuste anual negativo debita o saldo negativo a compensar — ativo (Asset).
     if (input.irpjSaldoNegativoAccountId) await this.assertAssetAccount(scope, input.irpjSaldoNegativoAccountId, 'saldo negativo de IRPJ a compensar', tx);
@@ -499,9 +509,9 @@ export class FiscalProfileService {
     tx: Prisma.TransactionClient,
     policyVersionId: string,
     /** BE-INCR-KIT-SETOR PR-2: o kit preenche contas sem o operador ver os defaults D1f, então não os confirma. */
-    opts: { d1fConfirmado?: boolean } = {},
+    opts: { d1fConfirmado?: boolean; dasDeducaoMantida?: boolean } = {},
   ): Promise<FiscalProfileView> {
-    await this.validate(scope, input, tx);
+    await this.validate(scope, input, tx, opts);
     const { ibsCbsInformar, ...rest } = input;
     const data = {
       ...rest,
@@ -627,6 +637,16 @@ export class FiscalProfileService {
 
   /** X14 PR-3 item 21 / F-PCB-1R: a dedução da receita (DAS; PIS/COFINS) é folha de natureza Revenue com saldo devedor,
    *  como 3.2 Devoluções. */
+  /** A provisão do DAS debita esta conta: numa das que o `tieOut` soma, a conferência subrazão × razão divergiria. */
+  private async assertForaDoTieOut(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<void> {
+    const account = await this.accountRepo.findById(scope, id, tx);
+    if (!account || !CONTAS_DO_TIEOUT.includes(account.code)) return;
+    throw new ValidationError(
+      `A conta '${account.code} ${account.name}' não pode ser a dedução do DAS: a conferência da receita do Simples soma essa conta e a provisão do DAS faria a conferência divergir. ` +
+        `Use uma conta própria para o DAS, que aceite lançamentos, no grupo ${GRUPO_DEDUCOES_DA_RECEITA} (deduções da receita bruta).`,
+    );
+  }
+
   private async assertRevenueAccount(scope: AccountingScope, id: string, label: string, tx?: Prisma.TransactionClient): Promise<void> {
     const account = await this.accountRepo.findById(scope, id, tx);
     if (!account || account.deletedAt) throw new ValidationError(`Conta de ${label} '${id}' não existe neste escopo.`);
