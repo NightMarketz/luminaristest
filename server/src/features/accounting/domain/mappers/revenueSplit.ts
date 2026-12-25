@@ -23,7 +23,7 @@
  */
 
 import { reaisToCents } from '../../../../lib/saleLine';
-import { divHalfUp } from '../../models/retencaoParams';
+import { divHalfUp } from '../../../platform/public/money';
 
 /** Canonical leaf account codes for revenue by nature (ChartOfAccountsFixture). */
 export const SERVICE_REVENUE_ACCOUNT = '3.1'; // Receita de Serviços (renamed by REVENUE-SPLIT — was "Receita de Vendas")

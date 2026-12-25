@@ -11,6 +11,7 @@
  * de 2³¹ centavos sem estourar (invariante 9).
  */
 import { SemLinhaVigenteError } from '../../legalParameters/models/legalParameter';
+import { brl } from '../../platform/public/money';
 import { linhaVigente, type TabelaApuracao } from './taxAssessmentParams';
 
 export type SituacaoTeto = 'DENTRO' | 'EXCEDIDO' | 'NAO_CONFERIDO' | 'NAO_SE_APLICA';
@@ -35,13 +36,6 @@ export interface TetoPresumidoResultado {
 }
 
 const LEI = 'Lei 9.718/1998 art. 13 caput e art. 14 I';
-
-export const brl = (cents: bigint): string => {
-  const neg = cents < 0n;
-  const abs = neg ? -cents : cents;
-  const reais = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return `${neg ? '-' : ''}R$ ${reais},${(abs % 100n).toString().padStart(2, '0')}`;
-};
 
 /** Item 1: o valor da linha vigente em `Y-01-01`, em centavos. Sem linha ⇒ `SemLinhaVigenteError` (F-PR4-7). */
 export function tetoCents(tabela: TabelaApuracao, chave: 'PRESUMIDO_TETO_ANO_REAIS' | 'PRESUMIDO_TETO_MES_REAIS', ano: number): bigint {

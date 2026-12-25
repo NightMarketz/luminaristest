@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { linhaLegalVigente, linhasEmVigor, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { divHalfUp } from '../../platform/public/money';
 
 /**
  * BE-INCR-RETENCOES-FONTE PR-1 (BRIEF itens 1, 2, 3 e 7; Emenda 22/10 item 1) — vocabulário e leitura PURA das tabelas de
@@ -145,11 +146,6 @@ export interface TabelaIrrfPf {
   reducao: { limiteZeroCents: bigint; tetoCents: bigint; constanteCents: bigint; coeficienteMilionesimos: bigint } | null;
   dependenteCents: bigint;
   descontoSimplificadoCents: bigint;
-}
-
-/** Arredondamento HALF_UP em centavo de `n / d` (n, d ≥ 0) — mesma regra do `pisCofinsCalc`. */
-export function divHalfUp(n: bigint, d: bigint): bigint {
-  return (n * 2n + d) / (2n * d);
 }
 
 /** Arredondamento HALF_EVEN (ABNT NBR 5891) de `n / d` (n, d ≥ 0): o meio exato vai para o par. */

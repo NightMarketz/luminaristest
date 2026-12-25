@@ -1,4 +1,4 @@
-import { brl } from './presumidoTeto';
+import { brl } from '../../platform/public/money';
 
 /**
  * RETENCOES-FONTE PR-4 (BRIEF itens 28 e 29; F-RET-8 a) — o informado na prévia × as retenções SOFRIDAS gravadas nos recebimentos.

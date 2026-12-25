@@ -2,8 +2,7 @@ import { ConflictError, ForbiddenError, NotFoundError, StockNotValuedError, Stoc
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
-import { MAX_CENTS, centsFromDb } from '../../platform/public/money';
-import { divHalfUp } from '../models/retencaoParams';
+import { MAX_CENTS, centsFromDb, divHalfUp } from '../../platform/public/money';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE } from '../fixtures/ChartOfAccountsFixture';
 import {
