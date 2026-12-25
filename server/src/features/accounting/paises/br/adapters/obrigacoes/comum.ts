@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { AppError, ValidationError } from '../../../../../../lib/errors';
 import { PARTE_B_ABERTA } from '../../../../models/taxAssessmentCalc';
 import type { OccurrencePreview, Prerequisite } from '../../../../models/complianceCycle';
-import { brl } from '../../../../models/presumidoTeto';
+import { brl } from '../../../../../platform/public/money';
 
 /**
  * CICLO-FISCAL PR-1 (BRIEF item 7) — os erros nomeados dos serviços donos que são "falta algo do usuário ou da plataforma",

@@ -93,7 +93,8 @@ import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/La
 import type { TributoPisCofins } from '../models/pisCofinsParams';
 import { isPeriodoPisCofins } from '../models/pisCofinsCalc';
 import { consumoPisCofins, provisaoPendente, retidoDaProvisao, valorProvisao } from '../models/taxAssessmentProvisao';
-import { brl, type TetoPresumidoResultado } from '../models/presumidoTeto';
+import { brl } from '../../platform/public/money';
+import type { TetoPresumidoResultado } from '../models/presumidoTeto';
 import type { PresumidoTetoService } from './PresumidoTetoService';
 import { compararRetencoes, somarInformado } from '../models/retencoesSugeridas';
 import { competenciasDaJanela } from '../models/taxOptimizationReport';

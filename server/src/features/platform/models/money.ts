@@ -56,3 +56,16 @@ export function centsFromDb(value: bigint): number {
 export function centsFromDbNullable(value: bigint | null | undefined): number | null {
   return value == null ? null : centsFromDb(value);
 }
+
+/** Arredondamento HALF_UP (meio para cima) de `n / d`, com `n ≥ 0` e `d > 0`: a conta exata em inteiros, sem passar por float. */
+export function divHalfUp(n: bigint, d: bigint): bigint {
+  return (n * 2n + d) / (2n * d);
+}
+
+/** Centavos em texto para mensagem ao usuário: `R$ 1.234,56`. O negativo leva o sinal antes do símbolo. */
+export const brl = (cents: bigint): string => {
+  const neg = cents < 0n;
+  const abs = neg ? -cents : cents;
+  const reais = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${neg ? '-' : ''}R$ ${reais},${(abs % 100n).toString().padStart(2, '0')}`;
+};

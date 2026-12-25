@@ -1,10 +1,10 @@
 import { ConflictError, ValidationError } from '../../../lib/errors';
 import { ParametroLegalAusenteError, linhaLegalVigente, parametrosUsados, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { divHalfUp } from '../../platform/public/money';
 import {
   NATUREZAS_IRRF_ALIQUOTA,
   TRIBUTOS_CSRF,
   codigoReceitaRetencao,
-  divHalfUp,
   impostoPelaTabela,
   reducaoArt3A,
   tabelaIrrfPfDe,

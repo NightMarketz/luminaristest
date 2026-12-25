@@ -7,7 +7,7 @@
  * NENHUM status desta máquina tem efeito no razão (PP-D5, resposta 20 da entrevista de 10/09; P2-8).
  */
 
-import { brl } from './presumidoTeto';
+import { brl } from '../../platform/public/money';
 
 export const CHARGE_KINDS = ['BOLETO', 'PIX'] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];

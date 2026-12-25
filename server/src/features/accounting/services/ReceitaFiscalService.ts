@@ -15,7 +15,7 @@ import type { IProductFiscalProfileRepository } from '../repositories/IProductFi
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { segregacaoPorNcm } from '../models/segregacaoNcm';
-import { divHalfUp } from '../models/retencaoParams';
+import { divHalfUp } from '../../platform/public/money';
 import { UF_IBGE } from '../models/nfeMontagem';
 import type { SimplesEntradasService } from './SimplesEntradasService';
 

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { decimalTextToScaled } from '../../../lib/decimalMoney';
-import { divHalfEven, divHalfUp } from '../models/retencaoParams';
+import { divHalfUp } from '../../platform/public/money';
+import { divHalfEven } from '../models/retencaoParams';
 import { buscarCClassTrib, buscarCCredPres, buscarCst, type CClassTribIbsCbs, type CstIbsCbs, type Ind, type TabelasIbsCbs } from '../models/ibsCbsTabelas';
 
 /**

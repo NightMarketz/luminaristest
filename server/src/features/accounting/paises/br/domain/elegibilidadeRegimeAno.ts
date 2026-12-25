@@ -8,7 +8,7 @@
 import { linhaLegalVigente, ParametroLegalAusenteError } from '../../../../legalParameters/public/legalParameter';
 import type { CodigoAlertaSimples } from '../../../dtos/SimplesDto';
 import type { RegimeSimulado } from '../../../dtos/TaxSimulationDto';
-import { brl } from '../../../models/presumidoTeto';
+import { brl } from '../../../../platform/public/money';
 import { aggregateEligibility, type EligibilityState } from '../../../models/regimeEligibility';
 import { alertasDeInterdependencia, incisosDaParticipacao, incisosEmDuvida } from '../../../models/taxOptimizationAlertas';
 import {
