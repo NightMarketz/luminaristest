@@ -23,6 +23,8 @@ export const IssLinhaSchema = z
     vServCents: centsStr,
     baseIssCents: centsStr,
     vIssCents: centsStr,
+    issRetidoLancadoCents: centsStr, // RETENCOES-FONTE item 30: a dedução no razão, ao lado do ISS da nota
+    issRetidoComDiferenca: z.number().int().nonnegative(),
   })
   .strict();
 export type IssLinha = z.infer<typeof IssLinhaSchema>;
@@ -37,6 +39,8 @@ export const IssDocInputSchema = z
     baseIssCents: z.bigint().nullable(),
     vIssCents: z.bigint().nullable(),
     divergente: z.boolean(),
+    issRetidoLancadoCents: z.bigint(),
+    issRetidoComDiferenca: z.boolean(),
   })
   .strict();
 export type IssDocInput = z.infer<typeof IssDocInputSchema>;
@@ -44,30 +48,33 @@ export type IssDocInput = z.infer<typeof IssDocInputSchema>;
 /** Colunas da planilha, na ordem de `IssLinha`. */
 export const ISS_COLUMNS = [
   'competencia', 'municipioIbge', 'retido', 'documentos', 'documentosSemIss', 'divergentes',
-  'vServCents', 'baseIssCents', 'vIssCents',
+  'vServCents', 'baseIssCents', 'vIssCents', 'issRetidoLancadoCents', 'issRetidoComDiferenca',
 ] as const;
 
 /**
  * Item 13: agrupa por competência (`dCompet.slice(0, 7)`) × município × retido; soma `vServCents`, `baseIssCents`,
  * `vIssCents` (o que veio do retorno — item 19: nunca `aliqIssBp × base`); conta documentos. Item 15: retido e
  * próprio nunca caem na mesma linha. Item 16 (F-TC-2 a): `vIssCents` ausente soma 0 e conta em `documentosSemIss`.
+ * RETENCOES-FONTE item 30: o lançado no razão vai em coluna própria e nunca entra em `vIssCents`.
  * Ordem: competência, município, próprio antes de retido.
  */
 export function agregarIssPorCompetencia(docs: readonly IssDocInput[]): IssLinha[] {
-  type Acc = { competencia: string; municipioIbge: string; retido: boolean; documentos: number; documentosSemIss: number; divergentes: number; vServ: bigint; base: bigint; iss: bigint };
+  type Acc = { competencia: string; municipioIbge: string; retido: boolean; documentos: number; documentosSemIss: number; divergentes: number; vServ: bigint; base: bigint; iss: bigint; lancado: bigint; comDiferenca: number };
   const grupos = new Map<string, Acc>();
   for (const raw of docs) {
     const d = IssDocInputSchema.parse(raw);
     const competencia = d.dCompet.slice(0, 7);
     const retido = d.tpRetISSQN === 2;
     const key = `${competencia}|${d.municipioIbge}|${retido ? 1 : 0}`;
-    const g = grupos.get(key) ?? { competencia, municipioIbge: d.municipioIbge, retido, documentos: 0, documentosSemIss: 0, divergentes: 0, vServ: 0n, base: 0n, iss: 0n };
+    const g = grupos.get(key) ?? { competencia, municipioIbge: d.municipioIbge, retido, documentos: 0, documentosSemIss: 0, divergentes: 0, vServ: 0n, base: 0n, iss: 0n, lancado: 0n, comDiferenca: 0 };
     g.documentos += 1;
     if (d.vIssCents === null) g.documentosSemIss += 1;
     if (d.divergente) g.divergentes += 1;
     g.vServ += d.vServCents;
     g.base += d.baseIssCents ?? 0n;
     g.iss += d.vIssCents ?? 0n;
+    g.lancado += d.issRetidoLancadoCents;
+    if (d.issRetidoComDiferenca) g.comDiferenca += 1;
     grupos.set(key, g);
   }
   return [...grupos.values()]
@@ -76,6 +83,7 @@ export function agregarIssPorCompetencia(docs: readonly IssDocInput[]): IssLinha
       competencia: g.competencia, municipioIbge: g.municipioIbge, retido: g.retido, documentos: g.documentos,
       documentosSemIss: g.documentosSemIss, divergentes: g.divergentes,
       vServCents: g.vServ.toString(), baseIssCents: g.base.toString(), vIssCents: g.iss.toString(),
+      issRetidoLancadoCents: g.lancado.toString(), issRetidoComDiferenca: g.comDiferenca,
     }));
 }
 

@@ -172,7 +172,7 @@ describe('item 5 — IBS 2029–2032 em DRAFT (F-ISS-6 a; LC 214 arts. 361–364
 });
 
 describe('item 6 — relatório do X7 soma o vIss do documento em qualquer ano (invariante 10.4)', () => {
-  const doc = (over: Partial<IssDocInput>): IssDocInput => ({ dCompet: '2029-01-15', municipioIbge: '3550308', tpRetISSQN: 1, vServCents: 10000n, baseIssCents: 10000n, vIssCents: 450n, divergente: false, ...over });
+  const doc = (over: Partial<IssDocInput>): IssDocInput => ({ dCompet: '2029-01-15', municipioIbge: '3550308', tpRetISSQN: 1, vServCents: 10000n, baseIssCents: 10000n, vIssCents: 450n, divergente: false, issRetidoLancadoCents: 0n, issRetidoComDiferenca: false, ...over });
 
   it('2029-01 e 2032-12: a soma é a do documento, sem fator', () => {
     const r = agregarIssPorCompetencia([

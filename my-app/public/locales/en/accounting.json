@@ -2866,6 +2866,7 @@
     "pendencia": {
       "cancelled_without_replacement": "Invoice cancelled without a replacement — issue again with the button if the sale still stands.",
       "iss_retido_falta_receber": "The customer paid the sale without the ISS on this invoice, and the invoice changed: that difference is still to be collected.",
+      "iss_retido_lancamento_diverge": "The withheld ISS on this invoice differs from the posted amount. The system does not fix it by itself: check the invoice and the entry with your accountant.",
       "iss_retido_recebido_a_mais": "You received the ISS the customer should have withheld. Refund the difference or agree on how to settle it.",
       "iss_retido_sem_estorno": "The invoice was cancelled, but its withheld ISS is still posted. The system retries the reversal by itself; see the reason under Pending items.",
       "iss_retido_sem_lancamento": "The withheld ISS of this invoice is not posted. If the system could not post it, the reason is shown under Pending items.",

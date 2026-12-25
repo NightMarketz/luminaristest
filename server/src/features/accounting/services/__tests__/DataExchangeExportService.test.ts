@@ -1,3 +1,4 @@
+import type { IssRetidoConferencia } from '../IssRetidoContabilService';
 import { DataExchangeExportService, type IReportReader, type IReconciliationReader } from '../DataExchangeExportService';
 import type { IDataExchangeRepository } from '../../repositories/IDataExchangeRepository';
 import type { IJournalEntryRepository } from '../../repositories/IJournalEntryRepository';
@@ -173,7 +174,10 @@ function makeRetencoesReader() {
 
 /** X7 Fase C PR-2 — default vazio para os kinds que não leem documentos fiscais. */
 function makeIssReader(docs: Array<FiscalDocument & { cLocPrestacao: string | null; cLocEmi: string | null }> = []) {
-  return { findForIssReport: jest.fn(async () => docs) };
+  return {
+    findForIssReport: jest.fn(async () => docs),
+    conferirIssRetido: jest.fn(async (): Promise<Map<string, IssRetidoConferencia>> => new Map()),
+  };
 }
 
 type AppendArgs = [unknown, unknown, { eventType: string; payload: Record<string, unknown> }];
@@ -939,8 +943,8 @@ describe('EXPORT_ISS_BY_COMPETENCE (X7 Fase C PR-2)', () => {
     const { table, reader, createJob } = await exportar([nota({}), nota({ id: 'fd-2', status: 'AUTHORIZED_DIVERGENT' })]);
     expect(reader.findForIssReport).toHaveBeenCalledWith(scope, '2026-03-01', '2026-03-31', ['AUTHORIZED', 'AUTHORIZED_DIVERGENT', 'CANCEL_ANALYSIS']);
     expect(table.headers[0]).toMatch(/^# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=2026-03-01; periodEnd=2026-03-31; documentos=2; documentosSemIss=0; geradoEm=[^;]+$/);
-    expect(table.rows[0]).toEqual(['competencia', 'municipioIbge', 'retido', 'documentos', 'documentosSemIss', 'divergentes', 'vServCents', 'baseIssCents', 'vIssCents']);
-    expect(table.rows.slice(1)).toEqual([['2026-03', '3550308', 'false', '2', '0', '1', '20000', '20000', '1000']]);
+    expect(table.rows[0]).toEqual(['competencia', 'municipioIbge', 'retido', 'documentos', 'documentosSemIss', 'divergentes', 'vServCents', 'baseIssCents', 'vIssCents', 'issRetidoLancadoCents', 'issRetidoComDiferenca']);
+    expect(table.rows.slice(1)).toEqual([['2026-03', '3550308', 'false', '2', '0', '1', '20000', '20000', '1000', '0', '0']]);
     expect(createJob.mock.calls[0][0]).toMatchObject({
       kind: 'EXPORT_ISS_BY_COMPETENCE',
       periodStart: new Date('2026-03-01T00:00:00.000Z'), periodEnd: new Date('2026-03-31T00:00:00.000Z'),
@@ -952,14 +956,14 @@ describe('EXPORT_ISS_BY_COMPETENCE (X7 Fase C PR-2)', () => {
       nota({ id: 'fd-a', status: 'CANCEL_ANALYSIS', statusAntesAnalise: 'AUTHORIZED_DIVERGENT' }),
       nota({ id: 'fd-b', status: 'CANCEL_ANALYSIS', statusAntesAnalise: 'AUTHORIZED' }),
     ]);
-    expect(table.rows.slice(1)).toEqual([['2026-03', '3550308', 'false', '2', '0', '1', '20000', '20000', '1000']]);
+    expect(table.rows.slice(1)).toEqual([['2026-03', '3550308', 'false', '2', '0', '1', '20000', '20000', '1000', '0', '0']]);
   });
 
   it('item 16 (F-TC-2 a): nota sem vIss ⇒ soma 0, conta e avisa na linha-meta', async () => {
     const { table } = await exportar([nota({ vIssCents: null, baseIssCents: null })]);
     expect(table.headers[0]).toContain('documentosSemIss=1');
     expect(table.headers[0]).toContain('aviso=1 nota(s) autorizada(s) sem valor de ISS no retorno somam 0');
-    expect(table.rows[1].slice(4)).toEqual(['1', '0', '10000', '0', '0']);
+    expect(table.rows[1].slice(4)).toEqual(['1', '0', '10000', '0', '0', '0', '0']);
   });
 
   it('item 19: não calcula alíquota × base (aliqIssBp presente, vIss ausente ⇒ 0)', async () => {
