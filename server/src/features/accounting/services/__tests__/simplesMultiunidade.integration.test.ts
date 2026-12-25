@@ -169,3 +169,32 @@ describe('A1 — PUT repetido do mesmo DAS com a PJ já multiunidade recusa SEM 
     }).toEqual({ status: 400, nomeiaFilial: true, provisoes: 0, provisaoEntryId: null, sourceDocumentId: null });
   }, 60_000);
 });
+
+/**
+ * L-20261201-060819-421f: as bordas dos meses que o detector lê para o PA 2026-07 — do mês mais antigo (2025-01, antes da
+ * janela do RBT12) até o próprio PA. Movimento da Filial só no mês anterior (2024-12) não impede.
+ */
+describe.each([
+  { mes: '2025-01', status: 400 },
+  { mes: '2024-12', status: 200 },
+  { mes: '2026-07', status: 400 },
+])('Simples multiunidade: Filial com movimento só em $mes ⇒ $status', ({ mes, status }) => {
+  beforeAll(async () => {
+    await novoDono(`l421f-${mes}`);
+    await prepararUnidade(MATRIZ);
+    await prepararUnidade(FILIAL);
+    await preAdocaoMatriz();
+    await venda(MATRIZ, '2026-07-05', 20_000);
+    const [year, month] = mes.split('-').map(Number);
+    if (year !== 2026) await prisma.accountingPeriod.create({ data: { userId: user.id, unitId: FILIAL, year, month, status: 'OPEN', openedAt: new Date() } });
+    await venda(FILIAL, `${mes}-12`, 30_000);
+  }, 120000);
+
+  it('calcular o DAS de 2026-07 da Matriz', async () => {
+    expect(await prisma.posting.count({ where: { userId: user.id, unitId: FILIAL } })).toBeGreaterThan(0);
+
+    const calc = await request(app).post(`${S}/apuracoes/2026-07/calcular`).set(authHeader(user)).send({ unitId: MATRIZ });
+
+    expect([calc.status, JSON.stringify(calc.body).includes(FILIAL)]).toEqual([status, status === 400]);
+  });
+});
