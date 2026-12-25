@@ -408,3 +408,28 @@ describe('o que não muda e o que não se enxerga', () => {
     expect(await prisma.journalEntry.count({ where: { sourceType: ISS, sourceId: n } })).toBe(1);
   });
 });
+
+// Por que o perfil recusa essas contas (`FiscalProfileService.assertForaDoTieOut`): o perfil é gravado direto no banco, como um anterior à recusa.
+describe('conta de dedução do ISS × conferência da receita do Simples', () => {
+  const conferencia = () => f().getReceitaFiscalService().tieOut(scope(), '2026-10');
+  const contaId = async (code: string) => (await prisma.account.findFirstOrThrow({ where: { userId: user.id, unitId: UNIT, code } })).id;
+  afterEach(() => contasDoPerfil(deducao, tomador));
+
+  it('conta própria (3.9.25): o ISS retido não mexe na conferência', async () => {
+    const antes = await conferencia();
+    await nota(await venda());
+    const depois = await conferencia();
+    expect(depois.subrazaoCents - antes.subrazaoCents).toBe(10_000);
+    expect(depois).toMatchObject({ ok: true, alerta: null });
+  });
+
+  it.each(['3.1', '3.2', '3.3'])('%s: o ISS retido entra no saldo e a conferência diverge pelo valor dele', async (code) => {
+    const antes = await conferencia();
+    await contasDoPerfil(await contaId(code), tomador);
+    await nota(await venda());
+    const depois = await conferencia();
+    expect(depois.subrazaoCents - antes.subrazaoCents).toBe(10_000);
+    expect(depois.razaoCents - antes.razaoCents).toBe(9_500); // os R$ 5,00 do ISS saíram da receita
+    expect(depois).toMatchObject({ ok: false, alerta: { codigo: 'TIEOUT_DIVERGENTE' } });
+  });
+});
