@@ -368,4 +368,31 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     expect(resto.status).toBe(201);
     expect(resto.body.data.amountCents).toBe('2000');
   });
+
+  it('lacuna 8680: provedor não reconhece a cobrança (404 ao cancelar e ao consultar) ⇒ espera o vencimento e então libera o título', async () => {
+    const c = await novaCobranca();
+    mp.orders.get(c.providerRef)!.getMode = 404;
+    const { receivableId } = await row(c.id);
+
+    const antes = await cancelar(c.id);
+    expect(antes.status).toBe(409);
+    expect(antes.body.code).toBe('CHARGE_UNKNOWN_AT_PROVIDER');
+    expect((await row(c.id)).status).toBe('PENDING'); // ainda pagável: o título segue preso
+
+    await prisma.collectionCharge.update({ where: { id: c.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const depois = await cancelar(c.id);
+    expect(depois.status).toBe(200);
+    expect(await row(c.id)).toMatchObject({ status: 'CANCELLED', cancelledById: dono.id });
+    expect(await prisma.auditEvent.count({ where: { eventType: 'collection_charge.cancelled', targetId: c.id } })).toBe(1);
+    expect((await cobrar(receivableId)).status).toBe(201);
+  });
+
+  it('lacuna 8680: 404 ao cancelar, mas a consulta acha a cobrança ⇒ vale o estado do provedor (PAID), nunca CANCELLED', async () => {
+    const c = await novaCobranca();
+    const o = mp.orders.get(c.providerRef)!;
+    o.status = 'processed'; o.status_detail = 'accredited';
+    await prisma.collectionCharge.update({ where: { id: c.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await cancelar(c.id)).status).toBe(200);
+    expect((await row(c.id)).status).toBe('PAID');
+  });
 });

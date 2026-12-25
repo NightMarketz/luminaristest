@@ -38,7 +38,7 @@
  *   /api/collection-charges/{id}/cancel:
  *     post:
  *       summary: Cancel a PENDING provider charge (P2-10); provider 409 ⇒ re-query and apply the real state
- *       description: "409: CHARGE_NOT_PENDING"
+ *       description: "409: CHARGE_NOT_PENDING | CHARGE_UNKNOWN_AT_PROVIDER"
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:

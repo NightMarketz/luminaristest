@@ -18,6 +18,7 @@ import {
   CHARGE_NOT_PENDING,
   CHARGE_NOTHING_TO_CHARGE,
   CHARGE_RECEIVABLE_NOT_CHARGEABLE,
+  CHARGE_UNKNOWN_AT_PROVIDER,
   CHARGEABLE_RECEIVABLE_STATUSES,
   COLLECTION_CHARGE_CANCELLED,
   COLLECTION_CHARGE_CREATED,
@@ -251,6 +252,9 @@ export class CollectionChargeService {
         return toView(await this.applyProviderResult(charge.id, real), true);
       }
       throw await this.translateProviderError(account, error);
+      if (error instanceof CollectionProviderError && error.httpStatus === 404) {
+        return toView(await this.cancelUnknownAtProvider(scope, charge, account, () => port.getCharge(resolved, charge.providerRef!)), true);
+      }
     }
     const mapped = mapMercadoPagoStatus(result.providerStatus, result.providerStatusDetail);
     if (mapped.status === 'CANCELLED') {
@@ -484,6 +488,39 @@ export class CollectionChargeService {
   private async expireUnsent(charge: CollectionCharge): Promise<void> {
     const scope = resolveAccountingScopeInternal({ userId: charge.userId }, charge.unitId);
     await this.repo.runTransaction(async (tx) => {
+  /**
+   * Lacuna 8680: o provedor respondeu 404 ao cancelar. Se a consulta acha a cobrança, vale o estado dela. Se também dá 404,
+   * nenhum webhook virá e a linha seguraria o título para sempre: cancela aqui, mas só depois do vencimento — até lá o 404
+   * pode ser da credencial (conta trocada) e o Pix/boleto ainda pode ser pago (o mesmo cuidado do abandono do job).
+   */
+  private async cancelUnknownAtProvider(
+    scope: AccountingScope,
+    charge: CollectionCharge,
+    account: PaymentAccount,
+    getCharge: () => Promise<ChargeResult>,
+  ): Promise<CollectionCharge> {
+    let real: ChargeResult | null = null;
+    try {
+      real = await getCharge();
+    } catch (error) {
+      if (!(error instanceof CollectionProviderError && error.httpStatus === 404)) throw await this.translateProviderError(account, error);
+    }
+    if (real) return this.applyProviderResult(charge.id, real);
+    if (charge.expiresAt.getTime() > this.now().getTime()) {
+      throw new ConflictError(
+        `O Mercado Pago não reconhece a cobrança '${describeCharge(charge)}', mas ela pode ser paga até ${dataBr(scope, charge.expiresAt)}. Depois dessa data, cancele de novo para liberar o título.`,
+        CHARGE_UNKNOWN_AT_PROVIDER,
+      );
+    }
+    await this.repo.runTransaction(async (tx) => {
+      const n = await this.repo.casStatus(charge.id, 'PENDING', { status: 'CANCELLED', cancelledById: scope.actorUserId }, tx);
+      if (n === 1) {
+        await this.audit(tx, scope, COLLECTION_CHARGE_CANCELLED, charge.id, { fromStatus: 'PENDING', toStatus: 'CANCELLED', providerStatus: 'not_found' });
+      }
+    });
+    return this.requireAny(charge.id, charge);
+  }
+
       const n = await this.repo.casStatus(charge.id, 'CREATING', { status: 'EXPIRED' }, tx);
       if (n === 1) {
         await this.audit(tx, scope, COLLECTION_CHARGE_STATUS_CHANGED, charge.id, { from: 'CREATING', to: 'EXPIRED' });
