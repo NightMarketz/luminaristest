@@ -40,6 +40,7 @@ describe('fiscalProfileService', () => {
   it('getUnitProfile: 404 fiscal_profile_missing → null, sem rejeitar', async () => {
     vi.mocked(globalThis.fetch).mockResolvedValue(errResponse(404, { error: 'fiscal_profile_missing', message: 'não cadastrado' }));
     await expect(fiscalProfileService.getUnitProfile('u1')).resolves.toBeNull();
+    expect(notify).not.toHaveBeenCalled(); // não ter perfil é estado normal: sem aviso de erro (L-20261201-223434-66f9)
   });
 
   it('getUnitProfile: 500 propaga; 404 de OUTRA causa também propaga (só o código nomeado vira null)', async () => {

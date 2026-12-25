@@ -106,10 +106,13 @@ function isProfileMissing(e: unknown): boolean {
 }
 
 export const fiscalProfileService = {
-  /** Perfil da unidade; `null` quando ainda não existe (404 `fiscal_profile_missing`). Outro erro propaga. */
+  /**
+   * Perfil da unidade; `null` quando ainda não existe (404 `fiscal_profile_missing`). Outro erro propaga. `silent`: não ter
+   * perfil é estado normal e não pode abrir aviso de erro; a falha de verdade, quem mostra é o painel que chamou.
+   */
   async getUnitProfile(unitId: string): Promise<FiscalProfileView | null> {
     try {
-      return (await apiClient.get<Envelope<FiscalProfileView>>(`/accounting/fiscal-profile?unitId=${enc(unitId)}`)).data;
+      return (await apiClient.get<Envelope<FiscalProfileView>>(`/accounting/fiscal-profile?unitId=${enc(unitId)}`, { silent: true })).data;
     } catch (e) {
       if (isProfileMissing(e)) return null;
       throw e;
