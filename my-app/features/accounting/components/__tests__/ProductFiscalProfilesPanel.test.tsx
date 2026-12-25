@@ -58,6 +58,11 @@ describe('ProductFiscalProfilesPanel', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('O código de atividade não foi salvo. Falha no servidor.');
     expect(codigo().value).toBe('01');
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    // L-20261216-145137-14d6: repetir de verdade — o segundo clique manda o mesmo código de novo.
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(svc.putBr).toHaveBeenCalledTimes(2));
+    expect(svc.putBr.mock.calls[1]).toEqual(svc.putBr.mock.calls[0]);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled());
   });
 
   it('quem só lê: depois do 403 os campos travam, "Salvar" some e a lista passa a "Ver"', async () => {
