@@ -176,6 +176,8 @@ export const ListEntriesQuerySchema = z.object({
   unitId: z.string().min(1),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(200).default(50),
+  // Sem o filtro, um rascunho antigo some atrás de 200 lançamentos (L-20261222-194044-7e15).
+  status: z.enum(['Draft', 'PendingApproval', 'Posted', 'Reconciled', 'Reversed']).optional(),
 });
 
 /**

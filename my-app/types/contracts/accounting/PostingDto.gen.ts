@@ -65,6 +65,7 @@ export interface ListEntriesQueryInput {
 unitId: string
 page?: number
 limit?: number
+status?: ("Draft" | "PendingApproval" | "Posted" | "Reconciled" | "Reversed")
 }
 export interface CreateAccountInput {
 code: string

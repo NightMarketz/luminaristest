@@ -1,4 +1,4 @@
-import { PostEntryLineSchema, PostEntrySchema } from '../PostingDto';
+import { ListEntriesQuerySchema, PostEntryLineSchema, PostEntrySchema } from '../PostingDto';
 import { MAX_CENTS } from '../../../platform/public/money';
 
 /**
@@ -51,5 +51,15 @@ describe('PostingDto — cents Int32 ceiling (ACC-HARDEN-POST-CENTS-001)', () =>
   it('full PostEntrySchema passes a balanced pair at the Int32 max', () => {
     const ok = entry([line(MAX_CENTS, 0), line(0, MAX_CENTS)]);
     expect(PostEntrySchema.safeParse(ok).success).toBe(true);
+  });
+});
+
+describe('ListEntriesQuerySchema: filtro de status', () => {
+  it('aceita ausente ou um status do lançamento; o resto é recusado, nunca ignorado', () => {
+    expect(ListEntriesQuerySchema.parse({ unitId: 'u1' }).status).toBeUndefined();
+    expect(ListEntriesQuerySchema.parse({ unitId: 'u1', status: 'Draft' }).status).toBe('Draft');
+    for (const status of ['draft', 'Voided', '', ['Draft', 'Posted']]) {
+      expect(ListEntriesQuerySchema.safeParse({ unitId: 'u1', status }).success).toBe(false);
+    }
   });
 });

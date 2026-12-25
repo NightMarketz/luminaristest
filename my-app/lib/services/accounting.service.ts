@@ -232,6 +232,7 @@ export interface ListEntriesQuery {
   unitId: string;
   page?: number;
   limit?: number;
+  status?: JournalEntryStatus;
 }
 
 export interface ListEntriesResult {
@@ -725,6 +726,7 @@ export const accountingService = {
       unitId: query.unitId,
       page: query.page !== undefined ? String(query.page) : undefined,
       limit: query.limit !== undefined ? String(query.limit) : undefined,
+      status: query.status,
     });
     const res = await apiClient.get<ApiEnvelope<ListEntriesResult>>(`/accounting/entries${qs}`);
     return res.data;

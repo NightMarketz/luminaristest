@@ -19,11 +19,9 @@ import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLates
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-// Server-side page size for the "Aguardando aprovação" queue (FRENTE 5 fix). This
-// section has its own status-scoped endpoint (`/entry-approvals/pending`,
-// findManyByStatus) with a real per-status `total`, so it CAN be paginated safely.
-// "Rascunhos" below is a DIFFERENT case — see the `atalho:` note at its fetch site.
+// Server-side page size for both queues; each one has a real per-status `total`.
 const PENDING_PER_PAGE = 50;
+const DRAFTS_PER_PAGE = 50;
 
 function totalDebit(entry: ApprovalEntry): number {
   return entry.postings.reduce((s, p) => s + p.debitCents, 0);
@@ -214,6 +212,8 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   // `t` para renderizar, `tRef.current` dentro do fetch — ver `../lib/useAccountingT`.
   const { t, tRef } = useAccountingT();
   const [drafts, setDrafts] = useState<ApprovalEntry[]>([]);
+  const [draftTotal, setDraftTotal] = useState(0);
+  const [draftPage, setDraftPage] = useState(1);
   const [pending, setPending] = useState<ApprovalEntry[]>([]);
   const [pendingTotal, setPendingTotal] = useState(0);
   const [pendingPage, setPendingPage] = useState(1);
@@ -240,23 +240,15 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
   const fetchAll = useCallback(() => {
     if (!unitId) return Promise.resolve(null);
     const isCurrent = beginQueue();
-    // The pending queue has its own status-scoped endpoint (`/entry-approvals/pending`,
-    // findManyByStatus) with a real per-status `total` — paginated below via StandardPagination.
-    // Drafts do NOT have that: GET /accounting/entries has no `status` filter and its `total`
-    // counts ALL statuses, not just Draft (PostingDto.ts ListEntriesQuerySchema; PostingService
-    // .listEntries → journalEntryRepo.findManyByUnit). atalho: one page of 200 (backend max)
-    // remains for drafts — a unit with >200 entries can push an old draft off this page.
-    // Upgrade path: add a `status` filter to GET /accounting/entries (the repository already
-    // has a status-scoped read, `findManyByStatus` — JournalEntryRepository.ts:99 — it just
-    // isn't wired to this endpoint yet) so drafts can get their own total and be paginated too.
     return Promise.all([
-      accountingService.listEntries({ unitId, limit: 200 }),
+      accountingService.listEntries({ unitId, status: 'Draft', page: draftPage, limit: DRAFTS_PER_PAGE }),
       entryApprovalsService.listPending({ unitId, page: pendingPage, limit: PENDING_PER_PAGE }),
     ])
       .then(([all, queue]) => {
         if (!isCurrent()) return null;
         const nextDrafts = all.entries.filter((e) => e.status === 'Draft');
         setDrafts(nextDrafts);
+        setDraftTotal(all.total);
         setPending(queue.entries);
         setPendingTotal(queue.total);
         return { drafts: nextDrafts, pending: queue.entries };
@@ -271,11 +263,12 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
       .finally(() => {
         if (isCurrent()) setLoading(false);
       });
-  }, [unitId, tRef, pendingPage, beginQueue]);
+  }, [unitId, tRef, pendingPage, draftPage, beginQueue]);
   // Recorte novo (as mesmas entradas do carregador): liga o "carregando" e limpa o erro já no render.
-  const [seenLoad, setSeenLoad] = useState<{ unitId: typeof unitId; pendingPage: typeof pendingPage } | null>(null);
-  if (seenLoad?.unitId !== unitId || seenLoad?.pendingPage !== pendingPage) {
-    setSeenLoad({ unitId, pendingPage });
+  const [seenLoad, setSeenLoad] = useState<{ unitId: string; pendingPage: number; draftPage: number } | null>(null);
+  if (seenLoad?.unitId !== unitId || seenLoad?.pendingPage !== pendingPage || seenLoad?.draftPage !== draftPage) {
+    if (seenLoad && seenLoad.unitId !== unitId) setDraftPage(1);
+    setSeenLoad({ unitId, pendingPage, draftPage });
     if (unitId) {
       setLoading(true);
       setError(null);
@@ -353,6 +346,8 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
       // ReconciliationPanel's handleConfirmDelete.
       if ((action.type === 'approve' || action.type === 'reject') && pending.length === 1 && pendingPage > 1) {
         setPendingPage((p) => p - 1);
+      } else if (action.type === 'submit' && drafts.length === 1 && draftPage > 1) {
+        setDraftPage((p) => p - 1);
       } else {
         await refetchAll();
       }
@@ -461,6 +456,16 @@ export function EntryApprovalsPanel({ unitId, onLedgerChange, onNavigateToPeriod
             )}
             emptyLabel={t('approvals.drafts.empty', 'Nenhum rascunho nesta unidade.')}
             entries={drafts}
+            pagination={
+              <StandardPagination
+                currentPage={draftPage}
+                totalPages={Math.max(1, Math.ceil(draftTotal / DRAFTS_PER_PAGE))}
+                totalItems={draftTotal}
+                itemsPerPage={DRAFTS_PER_PAGE}
+                onPageChange={setDraftPage}
+                scrollToTop={false}
+              />
+            }
             renderActions={(entry) => (
               <>
                 <button

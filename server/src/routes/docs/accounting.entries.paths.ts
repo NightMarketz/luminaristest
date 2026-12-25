@@ -13,6 +13,7 @@
  *         - { in: query, name: unitId, required: true, schema: { type: string } }
  *         - { in: query, name: page,  required: false, schema: { type: integer, minimum: 1, default: 1 } }
  *         - { in: query, name: limit, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+ *         - { in: query, name: status, required: false, schema: { type: string, enum: [Draft, PendingApproval, Posted, Reconciled, Reversed] } }
  *       responses:
  *         '200':
  *           description: Journal entries page

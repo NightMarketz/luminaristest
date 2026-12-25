@@ -373,3 +373,60 @@ describe('EntryApprovalsPanel', () => {
     );
   });
 });
+
+describe('EntryApprovalsPanel: rascunhos vêm filtrados e paginados (L-20261222-194044-7e15)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cleanup();
+    vi.mocked(accountingService.getAccounts).mockResolvedValue({ accounts: [] });
+    vi.mocked(entryApprovalsService.listPending).mockResolvedValue({ entries: [], total: 0 });
+  });
+
+  /** O servidor: ordem por data desc, filtro por status e paginação. */
+  function servidor(todos: ApprovalEntry[]) {
+    vi.mocked(accountingService.listEntries).mockImplementation(async ({ status, page = 1, limit = 50 }) => {
+      const doStatus = status ? todos.filter((e) => e.status === status) : todos;
+      return { entries: doStatus.slice((page - 1) * limit, page * limit), total: doStatus.length };
+    });
+  }
+  const rascunho = (i: number) => entry({ id: `d${i}`, status: 'Draft', description: `Rascunho ${i}` });
+  const postados = Array.from({ length: 201 }, (_, i) => entry({ id: `p${i}`, status: 'Posted' }));
+
+  it('mostra o rascunho que está atrás de 201 lançamentos postados', async () => {
+    servidor([...postados, rascunho(1)]);
+    render(<EntryApprovalsPanel unitId="u1" />);
+    expect(await screen.findByText('Rascunho 1')).toBeInTheDocument();
+  });
+
+  it('com mais rascunhos que a página, a página 2 é pedida e mostra o resto; enviar o último volta à 1', async () => {
+    const todos = Array.from({ length: 51 }, (_, i) => rascunho(i + 1));
+    servidor(todos);
+    vi.mocked(entryApprovalsService.submitDraft).mockImplementation(async (id) => {
+      todos.splice(todos.findIndex((e) => e.id === id), 1);
+      return rascunho(51);
+    });
+    render(<EntryApprovalsPanel unitId="u1" />);
+    await screen.findByText('Rascunho 1');
+    expect(screen.queryByText('Rascunho 51')).toBeNull();
+
+    fireEvent.click(screen.getByTitle('Next'));
+    expect(await screen.findByText('Rascunho 51')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Enviar'));
+    await screen.findByText('Enviar para aprovação');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Enviar' }).at(-1) as HTMLElement);
+    expect(await screen.findByText('Rascunho 1')).toBeInTheDocument();
+  });
+
+  it('trocar de unidade volta os rascunhos à página 1', async () => {
+    servidor(Array.from({ length: 51 }, (_, i) => rascunho(i + 1)));
+    const view = render(<EntryApprovalsPanel unitId="u1" />);
+    await screen.findByText('Rascunho 1');
+    fireEvent.click(screen.getByTitle('Next'));
+    await screen.findByText('Rascunho 51');
+    view.rerender(<EntryApprovalsPanel unitId="u2" />);
+    await waitFor(() =>
+      expect(accountingService.listEntries).toHaveBeenLastCalledWith({ unitId: 'u2', status: 'Draft', page: 1, limit: 50 }),
+    );
+  });
+});

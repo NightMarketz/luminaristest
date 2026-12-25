@@ -7,7 +7,7 @@ import { CANONICAL_ACCOUNTS, ON_DEMAND_ACCOUNTS, isCodigoDoPlanoPadrao, isContaD
 import type { CanonicalAccount } from '../fixtures/ChartOfAccountsFixture';
 import { CLOSING_SOURCE_TYPE, reversedClosingSourceId } from '../models/closing';
 import { MAX_CENTS, centsFromDb } from '../../platform/public/money';
-import type { CreateAccountInput, PostEntryInput, ReverseEntryInput } from '../dtos/PostingDto';
+import type { CreateAccountInput, ListEntriesQueryInput, PostEntryInput, ReverseEntryInput } from '../dtos/PostingDto';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type {
   IJournalEntryRepository,
@@ -1054,11 +1054,11 @@ export class PostingService {
 
   /**
    * List journal entries for the scope, paginated, with postings including
-   * account code and name. Ordered by date descending.
+   * account code and name. Ordered by date descending. With `status`, `total` counts only that status.
    */
   async listEntries(
     scope: AccountingScope,
-    params: { page?: number; limit?: number },
+    params: { page?: number; limit?: number; status?: ListEntriesQueryInput['status'] },
   ): Promise<{ entries: JournalEntryWithFullPostings[]; total: number }> {
     if (!this.policy.canRead(scope)) {
       throw new ForbiddenError('Você não tem permissão para listar lançamentos.');
@@ -1066,6 +1066,7 @@ export class PostingService {
     const page = params.page ?? 1;
     const limit = params.limit ?? 50;
     const skip = (page - 1) * limit;
+    if (params.status) return this.journalEntryRepo.findManyByStatus(scope, [params.status], skip, limit);
     return this.journalEntryRepo.findManyByUnit(scope, skip, limit);
   }
 

@@ -123,6 +123,7 @@ export const listEntries = async (req: Request, res: Response) => {
     const result = await getFactory().getPostingService().listEntries(scope, {
       page: parsed.data.page,
       limit: parsed.data.limit,
+      status: parsed.data.status,
     });
     return res.json({ success: true, data: { entries: result.entries, total: result.total } });
   } catch (error) {

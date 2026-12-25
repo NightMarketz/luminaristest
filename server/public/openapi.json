@@ -35113,6 +35113,21 @@
               "maximum": 200,
               "default": 50
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "Draft",
+                "PendingApproval",
+                "Posted",
+                "Reconciled",
+                "Reversed"
+              ]
+            }
           }
         ],
         "responses": {
