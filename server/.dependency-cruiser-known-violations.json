@@ -725,21 +725,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/accounting/services/DataExchangeExportService.ts",
-    "to": "src/features/legalParameters/services/LegalParameterService.ts",
-    "unresolvedTo": "../../legalParameters/services/LegalParameterService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/accounting/services/DepreciationRateService.ts",
     "to": "src/features/legalParameters/models/hoje.ts",
     "unresolvedTo": "../../legalParameters/models/hoje",

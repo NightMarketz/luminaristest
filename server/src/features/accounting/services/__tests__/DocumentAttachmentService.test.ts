@@ -5,7 +5,6 @@ import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvent
 import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { IDocumentAttachmentRepository } from '../../repositories/IDocumentAttachmentRepository';
 import type { IJournalEntryRepository } from '../../repositories/IJournalEntryRepository';
-import type { IFiscalDocumentRepository } from '../../repositories/IFiscalDocumentRepository';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
 import type { AuditService } from '../../../platform/public/audit';
 import type { DocumentAttachment, Prisma } from 'generated/prisma';
@@ -85,18 +84,18 @@ function buildService(
   } as unknown as jest.Mocked<IJournalEntryRepository>;
 
   // F-DFE-19 (b): alvo FISCAL_DOCUMENT / FISCAL_DOCUMENT_ATTEMPT é gate por targetType, sem FK.
-  const fiscalDocumentRepo = {
-    findById: jest.fn(async () => (overrides.fiscalDocFound === false ? null : { id: 'fd-1' })),
-    findAttemptById: jest.fn(async () => (overrides.attemptFound === false ? null : { id: 'fda-1' })),
-  } as unknown as jest.Mocked<IFiscalDocumentRepository>;
+  const fiscalDocuments = {
+    documentExists: jest.fn(async () => overrides.fiscalDocFound !== false),
+    attemptExists: jest.fn(async () => overrides.attemptFound !== false),
+  };
 
   // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-2 (a): alvo SOURCE_DOCUMENT = SD ativo no escopo.
   const sourceProvenanceRepo = {
     findActiveSourceDocumentsByIds: jest.fn(async () => (overrides.sourceDocumentFound === false ? [] : [{ id: 'sd-1' }])),
   };
 
-  const svc = new DocumentAttachmentService(repository, policy, audit, journalEntryRepo, fiscalDocumentRepo, sourceProvenanceRepo as never);
-  return { svc, repository, policy, append, journalEntryRepo, fiscalDocumentRepo, sourceProvenanceRepo };
+  const svc = new DocumentAttachmentService(repository, policy, audit, journalEntryRepo, fiscalDocuments, sourceProvenanceRepo as never);
+  return { svc, repository, policy, append, journalEntryRepo, fiscalDocuments, sourceProvenanceRepo };
 }
 
 describe('DocumentAttachmentService', () => {
@@ -288,9 +287,9 @@ describe('DocumentAttachmentService — alvos FISCAL_DOCUMENT / FISCAL_DOCUMENT_
 
   it('FISCAL_DOCUMENT: consulta o repositório de documento fiscal (não o de lançamento) e anexa; audit leva targetType/targetId e journalEntryId vazio', async () => {
     mockedStorage.saveFile.mockResolvedValue({ storageKey: 'u1/unit-1/fd-1/x.xml', sanitizedName: 'x.xml' });
-    const { svc, journalEntryRepo, fiscalDocumentRepo, append } = buildService();
+    const { svc, journalEntryRepo, fiscalDocuments, append } = buildService();
     await svc.upload(scope, { targetType: 'FISCAL_DOCUMENT', targetId: 'fd-1', fileName: 'x.xml', mimeType: 'application/xml', buffer: Buffer.from('<x/>') });
-    expect(fiscalDocumentRepo.findById).toHaveBeenCalledWith(scope, 'fd-1');
+    expect(fiscalDocuments.documentExists).toHaveBeenCalledWith(scope, 'fd-1');
     expect(journalEntryRepo.findById).not.toHaveBeenCalled();
     const payload = append.mock.calls[0][2].payload as Record<string, string>;
     expect(payload).toMatchObject({ targetType: 'FISCAL_DOCUMENT', targetId: 'fd-1', journalEntryId: '' });
@@ -309,7 +308,7 @@ describe('DocumentAttachmentService — alvos FISCAL_DOCUMENT / FISCAL_DOCUMENT_
     mockedStorage.saveFile.mockResolvedValue({ storageKey: 'u1/unit-1/fda-1/rej.xml', sanitizedName: 'rej.xml' });
     const ok = buildService();
     await ok.svc.upload(scope, { targetType: 'FISCAL_DOCUMENT_ATTEMPT', targetId: 'fda-1', fileName: 'rej.xml', mimeType: 'application/xml', buffer: Buffer.from('<r/>') });
-    expect(ok.fiscalDocumentRepo.findAttemptById).toHaveBeenCalledWith(scope, 'fda-1');
+    expect(ok.fiscalDocuments.attemptExists).toHaveBeenCalledWith(scope, 'fda-1');
     const missing = buildService({ attemptFound: false });
     await expect(
       missing.svc.upload(scope, { targetType: 'FISCAL_DOCUMENT_ATTEMPT', targetId: 'fda-x', fileName: 'rej.xml', mimeType: 'application/xml', buffer: Buffer.from('<r/>') }),

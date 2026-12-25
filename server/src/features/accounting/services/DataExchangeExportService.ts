@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { AccountingDataExchangeJob, BankStatementLine, ConsumptionTaxAssessment, FiscalDocument, TaxAssessment } from 'generated/prisma';
+import type { AccountingDataExchangeJob, BankStatementLine } from 'generated/prisma';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import * as storage from '../../../lib/attachmentStorage';
 import { logger } from '../../../lib/logger';
@@ -10,6 +10,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
+import type { ExportGeneratorRegistry } from '../ports/ExportGeneratorRegistry';
 import type { CandidatePosting, MatchedLineForExport } from '../models/Reconciliation.model';
 import { describeExportJob } from '../models/AccountingDelivery.model';
 import type { AuditService } from '../../platform/public/audit';
@@ -18,17 +19,6 @@ import { DATA_EXCHANGE_PROCESSING_STALE_MS, type ImportKind, type StaleFailedJob
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { centsFromDb } from '../../platform/public/money';
 import { sampleEntries, type SampleableLeg } from '../models/entrySample';
-import { anosDaJanela, linhaMeta, linhasDaApuracao, MEMO_COLUMNS, selecionarApuracoes } from '../models/taxAssessmentMemoExport';
-import { ECONOMIA_COLUMNS, competenciasDaJanela, linhaMetaEconomia, linhasExportEconomia } from '../models/taxOptimizationReport';
-import { RETENCOES_COLUMNS, linhaMetaRetencoes, linhasExportRetencoes, type RetencoesDaCompetencia } from '../models/retencoesExport';
-import type { WithholdingLineView, WithholdingSummary } from '../dtos/WithholdingDto';
-import type { TaxOptimizationReport } from '../dtos/TaxOptimizationDto';
-import { IBS_CBS_MEMO_COLUMNS, linhaMetaIbsCbs, linhasDaApuracaoIbsCbs, selecionarApuracoesIbsCbs } from '../models/ibsCbsMemoExport';
-import type { IssRetidoConferencia } from './IssRetidoContabilService';
-import { agregarIssPorCompetencia, ISS_COLUMNS, municipioDeIncidencia, type IssDocInput } from '../models/issCompetencia';
-import { listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
-import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import { NOTA_VALIDA_STATUSES, statusDeAutorizacao, type FiscalDocumentStatus } from '../repositories/IFiscalDocumentRepository';
 import { toJobResponse, toJobListItem, type DataExchangeJobResponse, type DataExchangeJobListItem } from './dataExchangeMappers';
 import type {
   TrialBalanceReport,
@@ -89,50 +79,6 @@ export interface IReconciliationReader {
 export interface IAccountReader {
   findManyByUnit(scope: AccountingScope): Promise<Array<{ id: string; code: string }>>;
 }
-
-/** Leitura que `EXPORT_TAX_ASSESSMENT_MEMO` precisa (X7 Fase C PR-1, BRIEF C item 3) — satisfeita
- *  estruturalmente por `ITaxAssessmentRepository` (método existente, sem query nova). */
-export interface ITaxAssessmentReader {
-  findConfirmedByYear(ownerUserId: string, anoCalendario: number): Promise<TaxAssessment[]>;
-}
-
-/** Leitura que `EXPORT_IBS_CBS_MEMO` precisa (IBS-CBS-2027 PR-5, BRIEF item 24) — satisfeita estruturalmente por
- *  `IConsumptionTaxAssessmentRepository.findMany` (método existente, sem query nova). */
-export interface IIbsCbsAssessmentReader {
-  findMany(ownerUserId: string, anoCalendario: number): Promise<ConsumptionTaxAssessment[]>;
-}
-
-/** Leitura que `EXPORT_ECONOMIA_FISCAL` precisa (EFICIENCIA-FISCAL PR-4 item 23) — o relatório de economia por competência,
- *  satisfeita por `TaxOptimizationReportService` (que aplica a policy dele). */
-export interface IEconomiaFiscalReader {
-  relatorio(scope: AccountingScope, competencia: string): Promise<TaxOptimizationReport>;
-}
-
-/** Leitura que `EXPORT_RETENCOES` precisa (RETENCOES-FONTE PR-4 item 32) — satisfeita por `WithholdingService`, que aplica a
- *  policy dele (canReadPayable) e já entrega as sofridas do mês prontas. */
-export interface IRetencoesReader {
-  linhasFeitas(scope: AccountingScope, competencia: string): Promise<WithholdingLineView[]>;
-  resumo(scope: AccountingScope, competencia: string): Promise<WithholdingSummary>;
-}
-
-/** Leituras que `EXPORT_ISS_BY_COMPETENCE` precisa: as notas (X7 Fase C PR-2, BRIEF C item 14, `IFiscalDocumentRepository`)
- *  e o que o razão tem do ISS retido delas (RETENCOES-FONTE item 30, `IssRetidoContabilService`). */
-export interface IIssDocumentReader {
-  findForIssReport(
-    scope: AccountingScope,
-    from: string,
-    to: string,
-    statuses: readonly FiscalDocumentStatus[],
-  ): Promise<Array<FiscalDocument & { cLocPrestacao: string | null; cLocEmi: string | null }>>;
-  conferirIssRetido(scope: AccountingScope, docs: readonly FiscalDocument[]): Promise<Map<string, IssRetidoConferencia>>;
-}
-
-/**
- * F-TC-3 (a): vale o status atual — `CANCELLED` sai. F-TC-4 (a): `AUTHORIZED_DIVERGENT` entra, contado à parte.
- * X11 PR-3 (dono 07/11, "Apuração"): a nota em análise fiscal (`CANCEL_ANALYSIS`) é válida no fisco e entra; divergente
- * se era divergente antes da análise (`statusDeAutorizacao`).
- */
-const ISS_STATUSES: readonly FiscalDocumentStatus[] = NOTA_VALIDA_STATUSES;
 
 /** `[YYYY-MM-DD, YYYY-MM-DD]` → `{from: T00:00:00.000Z, to: T00:00:00.000Z}` — job-column
  *  storage convention (period-as-marker, not a query bound; matches SpedGenerationService). */
@@ -196,18 +142,8 @@ export class DataExchangeExportService {
     // Review #338 F1 (ALTO): código da conta bancária para EXPORT_BANK_RECONCILIATION — NUNCA
     // via trialBalance (só cobre conta COM movimento; ver IAccountReader acima).
     private readonly accountRepo: IAccountReader,
-    // X7 Fase C PR-1 (BRIEF C item 3): apurações confirmadas para EXPORT_TAX_ASSESSMENT_MEMO.
-    private readonly taxAssessments: ITaxAssessmentReader,
-    // X7 Fase C PR-2 (BRIEF C item 14): NFS-e autorizadas para EXPORT_ISS_BY_COMPETENCE.
-    private readonly issDocuments: IIssDocumentReader,
-    // Verificação legal 17/10/2026: lista LC116_SERVICO (li EP/LP) para o município do ISS (LC 116 art. 3º).
-    private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
-    // IBS-CBS-2027 PR-5 (BRIEF item 24): apurações mensais de IBS/CBS para EXPORT_IBS_CBS_MEMO.
-    private readonly ibsCbsAssessments: IIbsCbsAssessmentReader,
-    // EFICIENCIA-FISCAL PR-4 (item 23): relatório de economia por competência para EXPORT_ECONOMIA_FISCAL.
-    private readonly economiaFiscal: IEconomiaFiscalReader,
-    // RETENCOES-FONTE PR-4 (item 32): retenções feitas e sofridas por competência para EXPORT_RETENCOES.
-    private readonly retencoes: IRetencoesReader,
+    // PAIS-NA-BORDA F5 P2: as exportações do país, uma por tipo, com as leituras e a policy de cada uma.
+    private readonly generators: ExportGeneratorRegistry,
   ) {}
 
   /**
@@ -437,116 +373,17 @@ export class DataExchangeExportService {
         const table: OutTable = { headers: [metaLine], rows: [columnHeaders, ...dataRows] };
         return { table, period };
       }
-      case 'EXPORT_TAX_ASSESSMENT_MEMO': {
-        // X7 Fase C PR-1 (BRIEF C itens 3–12). Item 11: além do canRead do export(), a policy da apuração.
-        if (!this.policy.canReadTaxAssessment(scope)) {
-          throw new ForbiddenError('Não autorizado a ler apurações de tributos.');
-        }
-        // DTO superRefine garante a janela para este kind (item 2).
-        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
-        const porAno = await Promise.all(
-          anosDaJanela(w).map((ano) => this.taxAssessments.findConfirmedByYear(scope.ownerUserId, ano)),
-        );
-        const apuracoes = selecionarApuracoes(porAno.flat(), w);
-        // EMENDA RASTREIO item 9: o vencimento do DARF sai pela lei no export; feriados lidos uma vez por export.
-        const feriados = apuracoes.length > 0 ? await this.legalParams.fotografia(['FERIADO_NACIONAL']) : [];
-        const dataRows: OutTable['rows'] = apuracoes.flatMap((a) => linhasDaApuracao(a, feriados));
-        const table: OutTable = {
-          headers: [linhaMeta(w, apuracoes.length, new Date())],
-          rows: [[...MEMO_COLUMNS], ...dataRows],
-        };
-        return { table, period: periodColumns(w.periodStart, w.periodEnd) };
-      }
-      case 'EXPORT_IBS_CBS_MEMO': {
-        // IBS-CBS-2027 PR-5 (BRIEF item 24; molde EXPORT_TAX_ASSESSMENT_MEMO): além do canRead do export(), a policy da apuração.
-        if (!this.policy.canReadTaxAssessment(scope)) {
-          throw new ForbiddenError('Não autorizado a ler apurações de tributos.');
-        }
-        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
-        const porAno = await Promise.all(anosDaJanela(w).map((ano) => this.ibsCbsAssessments.findMany(scope.ownerUserId, ano)));
-        const apuracoes = selecionarApuracoesIbsCbs(porAno.flat(), w);
-        const table: OutTable = {
-          headers: [linhaMetaIbsCbs(w, apuracoes.length, new Date())],
-          rows: [[...IBS_CBS_MEMO_COLUMNS], ...apuracoes.flatMap((a) => linhasDaApuracaoIbsCbs(a))],
-        };
-        return { table, period: periodColumns(w.periodStart, w.periodEnd) };
-      }
-      case 'EXPORT_ECONOMIA_FISCAL': {
-        // EFICIENCIA-FISCAL PR-4 (item 23; ADR D9): o relatório de economia de cada competência da janela, no pacote do
-        // contador. A policy do relatório (canManageTaxAssessment) roda dentro de `relatorio`. Só ACCEPTED soma (I-11).
-        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
-        const relatorios: TaxOptimizationReport[] = [];
-        for (const c of competenciasDaJanela(w)) relatorios.push(await this.economiaFiscal.relatorio(scope, c));
-        const table: OutTable = {
-          headers: [linhaMetaEconomia(w, relatorios, new Date())],
-          rows: [[...ECONOMIA_COLUMNS], ...relatorios.flatMap(linhasExportEconomia)],
-        };
-        return { table, period: periodColumns(w.periodStart, w.periodEnd) };
-      }
-      case 'EXPORT_RETENCOES': {
-        // RETENCOES-FONTE PR-4 (item 32; ADR §6 item 13): a policy das retenções roda dentro do WithholdingService.
-        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
-        const meses: RetencoesDaCompetencia[] = [];
-        for (const competencia of competenciasDaJanela(w)) {
-          const feitas = await this.retencoes.linhasFeitas(scope, competencia);
-          meses.push({ competencia, feitas, sofridas: (await this.retencoes.resumo(scope, competencia)).sofridas });
-        }
-        const table: OutTable = {
-          headers: [linhaMetaRetencoes(w, meses, new Date())],
-          rows: [[...RETENCOES_COLUMNS], ...meses.flatMap(linhasExportRetencoes)],
-        };
-        return { table, period: periodColumns(w.periodStart, w.periodEnd) };
-      }
-      case 'EXPORT_ISS_BY_COMPETENCE': {
-        // X7 Fase C PR-2 (BRIEF C itens 13–20). Item 18: além do canRead do export(), a policy do documento fiscal.
-        if (!this.policy.canReadFiscalOperation(scope)) {
-          throw new ForbiddenError('Não autorizado a ler documentos fiscais.');
-        }
-        // DTO superRefine garante a janela para este kind.
-        const periodStart = dto.periodStart as string;
-        const periodEnd = dto.periodEnd as string;
-        const docs = await this.issDocuments.findForIssReport(scope, periodStart, periodEnd, ISS_STATUSES);
-        const conferencia = await this.issDocuments.conferirIssRetido(scope, docs);
-        const legais = await this.legalParams.fotografia(['LC116_SERVICO']);
-        const listas = new Map<string, ListaLc116>(); // lista vigente na competência de cada nota
-        const inputs: IssDocInput[] = docs.map((d) => {
-          const lista = listas.get(d.dCompet) ?? listaLc116De(legais, d.dCompet);
-          listas.set(d.dCompet, lista);
-          // LC 116 art. 3º: EP ⇒ cLocEmi, LP ⇒ cLocPrestacao, ambos do payload enviado. Se faltar, o invariante do
-          // payload quebrou — erro com o id (500), nunca município inventado.
-          const municipioIbge = municipioDeIncidencia(d, lista);
-          if (municipioIbge === null) throw new Error(`Documento fiscal ${d.id} sem o município de incidência no payload da tentativa corrente.`);
-          return {
-            dCompet: d.dCompet, municipioIbge, tpRetISSQN: d.tpRetISSQN === 2 ? 2 : 1,
-            vServCents: d.vServCents, baseIssCents: d.baseIssCents, vIssCents: d.vIssCents,
-            divergente: statusDeAutorizacao(d) === 'AUTHORIZED_DIVERGENT',
-            issRetidoLancadoCents: BigInt(conferencia.get(d.id)?.lancadoCents ?? 0),
-            issRetidoComDiferenca: (conferencia.get(d.id)?.avisos.length ?? 0) > 0,
-          };
-        });
-        const linhas = agregarIssPorCompetencia(inputs);
-        const semIss = linhas.reduce((n, l) => n + l.documentosSemIss, 0);
-        // Item 17: linha-meta no topo (mesmo precedente do EXPORT_ENTRY_SAMPLE); item 16 (F-TC-2 a): aviso quando há
-        // nota autorizada sem vIss.
-        const aviso = semIss > 0 ? `; aviso=${semIss} nota(s) autorizada(s) sem valor de ISS no retorno somam 0` : '';
-        // RETENCOES-FONTE item 30: só avisa; o ISS da nota (`vIssCents`) fica como está.
-        const comDiferenca = linhas.reduce((n, l) => n + l.issRetidoComDiferenca, 0);
-        const avisoRetido = comDiferenca > 0
-          ? `; avisoIssRetido=${comDiferenca} nota(s) com ISS retido diferente do lançado ou do descontado no recebimento (o aviso está em cada nota)`
-          : '';
-        const metaLine = `# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=${periodStart}; periodEnd=${periodEnd}; documentos=${inputs.length}; documentosSemIss=${semIss}; geradoEm=${new Date().toISOString()}${aviso}${avisoRetido}`;
-        const dataRows: OutTable['rows'] = linhas.map((l) => [
-          l.competencia, l.municipioIbge, l.retido ? 'true' : 'false', l.documentos, l.documentosSemIss, l.divergentes,
-          l.vServCents, l.baseIssCents, l.vIssCents, l.issRetidoLancadoCents, l.issRetidoComDiferenca,
-        ]);
-        const table: OutTable = { headers: [metaLine], rows: [[...ISS_COLUMNS], ...dataRows] };
-        return { table, period: periodColumns(periodStart, periodEnd) };
-      }
-      default:
+      default: {
+        // PAIS-NA-BORDA F5 P2: os demais tipos são do país. A policy de cada um roda dentro do gerador, além do canRead do
+        // export(); a janela é obrigatória no DTO (superRefine) e é o período gravado no job.
+        const generator = this.generators.get(dto.kind);
         // Exhaustiveness guard — the DTO enum should prevent reaching here.
         // EXPORT_IMPORT_ERRORS (CSV) is a declared-but-deferred kind: the error rows are
         // already served as JSON by GET /jobs/{id}/rows?status=INVALID.
-        throw new NotFoundError(`Tipo de exportação não suportado: ${dto.kind}`);
+        if (!generator) throw new NotFoundError(`Tipo de exportação não suportado: ${dto.kind}`);
+        const w = { periodStart: dto.periodStart as string, periodEnd: dto.periodEnd as string };
+        return { table: await generator.generate(scope, w), period: periodColumns(w.periodStart, w.periodEnd) };
+      }
     }
   }
 

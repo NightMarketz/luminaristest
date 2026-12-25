@@ -6,7 +6,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDocumentAttachmentRepository } from '../repositories/IDocumentAttachmentRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
-import type { IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
+import type { FiscalDocumentLookup } from '../ports/FiscalDocumentLookup';
 import type { ISourceProvenanceRepository } from '../repositories/ISourceProvenanceRepository';
 import type { AuditService } from '../../platform/public/audit';
 import type { DocumentAttachmentTargetType } from '../models/DocumentAttachment.model';
@@ -59,7 +59,7 @@ export class DocumentAttachmentService {
     private readonly policy: IAccountingPolicy,
     private readonly audit: AuditService,
     private readonly journalEntryRepo: IJournalEntryRepository,
-    private readonly fiscalDocumentRepo: IFiscalDocumentRepository,
+    private readonly fiscalDocuments: FiscalDocumentLookup,
     private readonly sourceProvenanceRepo: Pick<ISourceProvenanceRepository, 'findActiveSourceDocumentsByIds'>,
   ) {}
 
@@ -74,11 +74,11 @@ export class DocumentAttachmentService {
         return;
       }
       case 'FISCAL_DOCUMENT': {
-        if (!(await this.fiscalDocumentRepo.findById(scope, targetId))) throw new NotFoundError('Documento fiscal não encontrado para anexar evidência.');
+        if (!(await this.fiscalDocuments.documentExists(scope, targetId))) throw new NotFoundError('Documento fiscal não encontrado para anexar evidência.');
         return;
       }
       case 'FISCAL_DOCUMENT_ATTEMPT': {
-        if (!(await this.fiscalDocumentRepo.findAttemptById(scope, targetId))) throw new NotFoundError('Tentativa de documento fiscal não encontrada para anexar evidência.');
+        if (!(await this.fiscalDocuments.attemptExists(scope, targetId))) throw new NotFoundError('Tentativa de documento fiscal não encontrada para anexar evidência.');
         return;
       }
       case 'SOURCE_DOCUMENT': {
