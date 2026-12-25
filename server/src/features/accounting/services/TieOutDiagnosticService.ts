@@ -159,6 +159,8 @@ export class TieOutDiagnosticService {
       this.postingRepo.groupByAccount(scope, LEDGER_STATUSES),
       this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, {
         excludeSourceTypes: [...POS_FEEDER_SOURCE_TYPES],
+        // Lacuna 317d: o estorno de um feeder nasce 'reversal' e é dele; sem isto, cancelar uma venda acusa divergência.
+        excludeReversalsOfExcluded: true,
       }),
       this.receivableRepo.findOutstanding(scope),
       this.payableRepo.findOutstanding(scope),

@@ -68,13 +68,16 @@ export interface IPostingRepository {
    * Optional `from`/`to` filter on the entry date (inclusive bounds).
    * Optional `excludeSourceTypes` drops entries whose `sourceType` is in the list —
    * used to compute the PRE-closing DRE (excluding `sourceType='closing'`,
-   * BE-INCR-SPED-APURACAO D3/D7). Omitting all options is identical to the prior
+   * BE-INCR-SPED-APURACAO D3/D7). `excludeReversalsOfExcluded` also drops the reversal
+   * whose ORIGINAL entry has an excluded `sourceType`: the pair nets to zero, so leaving
+   * only the reversal in would report a difference nobody posted. Omitting all options is
+   * identical to the prior
    * behaviour (no extra clause added).
    */
   groupByAccount(
     scope: AccountingScope,
     statuses: string[],
-    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
+    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[]; excludeReversalsOfExcluded?: boolean },
   ): Promise<AccountPostingTotals[]>;
 
   /**
