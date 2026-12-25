@@ -51,7 +51,7 @@ export interface ICollectionChargeRepository {
     receivableId: string,
     tx?: Prisma.TransactionClient,
   ): Promise<CollectionCharge | null>;
-  findManyByReceivable(scope: AccountingScope, receivableId: string): Promise<CollectionCharge[]>;
+  findManyByReceivable(scope: AccountingScope, receivableId: string, tx?: Prisma.TransactionClient): Promise<CollectionCharge[]>;
   /** Página das cobranças da unidade (EMENDA-1 PR-0, 0b), `createdAt desc, id desc`. */
   findPageByUnit(
     scope: AccountingScope,

@@ -7,6 +7,7 @@
  * NENHUM status desta máquina tem efeito no razão (PP-D5, resposta 20 da entrevista de 10/09; P2-8).
  */
 
+import { centsFromDb } from '../../platform/public/money';
 import { brl } from './presumidoTeto';
 
 export const CHARGE_KINDS = ['BOLETO', 'PIX'] as const;
@@ -56,6 +57,8 @@ export const CHARGE_NOT_PENDING = 'CHARGE_NOT_PENDING';
 export const CHARGE_NOTHING_TO_CHARGE = 'CHARGE_NOTHING_TO_CHARGE';
 export const PAYMENT_ACCOUNT_NOT_ACTIVE = 'PAYMENT_ACCOUNT_NOT_ACTIVE';
 export const RECEIVABLE_HAS_LIVE_CHARGE = 'receivable_has_live_charge'; // nome do BRIEF (P2-13)
+export const RECEIVABLE_PAID_AT_PROVIDER = 'RECEIVABLE_PAID_AT_PROVIDER'; // CR-3.2 (PRE-ADR §3.9)
+export const CHARGE_UNKNOWN_AT_PROVIDER = 'CHARGE_UNKNOWN_AT_PROVIDER';
 export const PROVIDER_CREDENTIAL_INVALID = 'provider_credential_invalid'; // nome do BRIEF (P2-4)
 export const PROVIDER_UNAVAILABLE = 'provider_unavailable';
 export const CHARGE_ADDRESS_REQUIRED = 'charge_address_required';
@@ -106,4 +109,23 @@ export function mapMercadoPagoStatus(status: string, detail: string): { status: 
  */
 export function describeCharge(charge: { kind: string; amountCents: bigint }): string {
   return `${charge.kind === 'PIX' ? 'Pix' : 'Boleto'} de ${brl(charge.amountCents)}`;
+}
+
+/**
+ * Lacuna 3894: o que o provedor já aprovou e ainda não virou baixa neste título. Não há elo gravado entre recibo e cobrança,
+ * então a conta é por valor: cobranças `PAID` menos os recibos ativos lançados desde a primeira delas. Recibo anterior à
+ * cobrança não conta (a cobrança já nasceu do saldo que sobrou). `null` = nada pendente.
+ */
+export function aprovadaSemBaixa<C extends { status: string; amountCents: bigint; createdAt: Date; paidAt: Date | null }>(
+  charges: readonly C[],
+  receipts: ReadonlyArray<{ status: string; amountCents: bigint; createdAt: Date }>,
+): C | null {
+  const pagas = charges.filter((c) => c.status === 'PAID').sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  if (pagas.length === 0) return null;
+  const desde = pagas[0].createdAt.getTime();
+  const aprovado = pagas.reduce((soma, c) => soma + centsFromDb(c.amountCents), 0);
+  const baixado = receipts
+    .filter((r) => r.status === 'ACTIVE' && r.createdAt.getTime() >= desde)
+    .reduce((soma, r) => soma + centsFromDb(r.amountCents), 0);
+  return aprovado > baixado ? pagas[pagas.length - 1] : null;
 }

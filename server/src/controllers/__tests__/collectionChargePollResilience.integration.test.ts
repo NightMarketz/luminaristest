@@ -337,4 +337,35 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
       else process.env.ALERT_WEBHOOK_URL = anterior;
     }
   });
+
+  const cobrar = (receivableId: string) =>
+    request(app).post(`/api/receivables/${receivableId}/charges`).set(authHeader(dono)).send({ unitId: UNIT, kind: 'PIX', payer: payerPix });
+  const cancelar = (id: string) => request(app).post(`/api/collection-charges/${id}/cancel`).set(authHeader(dono)).send({ unitId: UNIT });
+  const pagarNoProvedor = async (c: { providerRef: string }) => {
+    const o = mp.orders.get(c.providerRef)!;
+    o.status = 'processed'; o.status_detail = 'accredited';
+    await poll();
+  };
+
+  it('lacuna 3894: título com cobrança PAID e sem baixa ⇒ 409 RECEIVABLE_PAID_AT_PROVIDER, sem cobrar de novo; dada a baixa, o resto pode ser cobrado', async () => {
+    const c = await novaCobranca();
+    await pagarNoProvedor(c);
+    const { status, receivableId } = await row(c.id);
+    expect(status).toBe('PAID');
+
+    const r = await cobrar(receivableId);
+    expect(r.status).toBe(409);
+    expect(r.body.code).toBe('RECEIVABLE_PAID_AT_PROVIDER');
+    expect(JSON.stringify(r.body)).toMatch(/Pagamento aprovado em \d{2}\/\d{2}\/\d{4}\. A baixa ainda não ocorreu: sai na conciliação\./);
+    expect(await prisma.collectionCharge.count({ where: { receivableId } })).toBe(1);
+
+    // baixa do valor pago e um saldo que sobrou: a trava não prende o título
+    await prisma.receivableReceipt.create({
+      data: { userId: dono.id, unitId: UNIT, receivableId, amountCents: 10000n, method: 'ProviderBalance', receivedAt: new Date('2026-12-01'), status: 'ACTIVE' },
+    });
+    await prisma.receivable.update({ where: { id: receivableId }, data: { amountCents: 12000n, receivedCents: 10000n, status: 'PARTIALLY_RECEIVED' } });
+    const resto = await cobrar(receivableId);
+    expect(resto.status).toBe(201);
+    expect(resto.body.data.amountCents).toBe('2000');
+  });
 });

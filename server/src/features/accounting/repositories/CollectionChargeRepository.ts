@@ -51,8 +51,12 @@ export class CollectionChargeRepository implements ICollectionChargeRepository {
     });
   }
 
-  public async findManyByReceivable(scope: AccountingScope, receivableId: string): Promise<CollectionCharge[]> {
-    return prisma.collectionCharge.findMany({
+  public async findManyByReceivable(
+    scope: AccountingScope,
+    receivableId: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<CollectionCharge[]> {
+    return (tx ?? prisma).collectionCharge.findMany({
       where: { ...accountingScopeWhere(scope), receivableId, deletedAt: null },
       orderBy: [{ createdAt: 'desc' }],
     });

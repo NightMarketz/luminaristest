@@ -8765,7 +8765,7 @@
     "/api/receivables/{receivableId}/charges": {
       "post": {
         "summary": "Create a provider charge (boleto/Pix) for the open balance of a receivable (BE-INCR-PAYMENT-PROVIDER PR-2, P2-2)",
-        "description": "409: CHARGE_RECEIVABLE_NOT_CHARGEABLE | CHARGE_LIVE_EXISTS | CHARGE_NOTHING_TO_CHARGE | PAYMENT_ACCOUNT_NOT_ACTIVE Valor = saldo em aberto relido na tx; conta Mercado Pago ACTIVE do escopo. Nenhum efeito no razão (PP-D5). Campos de juros/multa/desconto ou prazo do tipo errado ⇒ 400 (P2-12).",
+        "description": "409: CHARGE_RECEIVABLE_NOT_CHARGEABLE | CHARGE_LIVE_EXISTS | CHARGE_NOTHING_TO_CHARGE | RECEIVABLE_PAID_AT_PROVIDER | PAYMENT_ACCOUNT_NOT_ACTIVE Valor = saldo em aberto relido na tx; conta Mercado Pago ACTIVE do escopo. Nenhum efeito no razão (PP-D5). Campos de juros/multa/desconto ou prazo do tipo errado ⇒ 400 (P2-12).",
         "tags": [
           "Accounting"
         ],

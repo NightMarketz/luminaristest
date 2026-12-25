@@ -2,6 +2,7 @@ import { Prisma, type CollectionCharge, type PaymentAccount } from 'generated/pr
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { loadKeyring, open, type Keyring } from '../../../lib/secretBox';
+import { scopeDay } from '../../platform/public/dates';
 import { centsFromDb } from '../../platform/public/money';
 import {
   CollectionProviderError,
@@ -31,8 +32,10 @@ import {
   PROVIDER_UNAVAILABLE,
   STALE_CREATING_MS,
   TERMINAL_CHARGE_STATUSES,
+  RECEIVABLE_PAID_AT_PROVIDER,
   mapMercadoPagoStatus,
   type CollectionChargeStatus,
+  aprovadaSemBaixa,
 } from '../models/CollectionCharge.model';
 import { PayerSchema, type CreateChargeInputDto, type ListCollectionChargesQueryDto } from '../dtos/CollectionChargeDto';
 import { writtenDocumentNumber } from '../models/Receivable.model';
@@ -111,6 +114,9 @@ const POLL_LAST_ERROR_MAX = 500;
 
 /**
  * CollectionChargeService — cobrança por provedor contra um título do AR (BE-INCR-PAYMENT-PROVIDER PR-2, P2-2..P2-15;
+/** Instante no dia da unidade, como a tela mostra (DD/MM/AAAA). */
+const dataBr = (scope: AccountingScope, d: Date): string => scopeDay(scope, d).split('-').reverse().join('/');
+
  * ADR-INCR-PAYMENT-PROVIDER-COLLECTION PP-D3/PP-D4/PP-D5; decisões do dono de 10/10 em D-2026-10-10-F5-PR2-FORKS).
  *
  * atomicUntil: este serviço NÃO chama `postEntry` — nenhuma transição gera JournalEntry nem ReceivableReceipt
@@ -158,7 +164,7 @@ export class CollectionChargeService {
     const expiry = computeExpiry(scope, dto, now);
 
     const { charge, account } = await this.repo.runTransaction(async (tx) => {
-      const receivable = await this.receivableRepo.findById(scope, receivableId, tx);
+      const receivable = await this.receivableRepo.findByIdWithReceipts(scope, receivableId, tx);
       if (!receivable) throw new NotFoundError(`Conta a receber '${receivableId}' não foi encontrada.`);
       if (!(CHARGEABLE_RECEIVABLE_STATUSES as readonly string[]).includes(receivable.status)) {
         throw new ConflictError(
@@ -176,6 +182,14 @@ export class CollectionChargeService {
       }
       const acct = await this.paymentAccountRepo.findActive(scope, 'MERCADO_PAGO', tx);
       if (!acct) {
+      // Lacuna 3894: PAID não é viva, mas o saldo só cai na conciliação; sem isto o cliente seria cobrado duas vezes.
+      const aprovada = aprovadaSemBaixa(await this.repo.findManyByReceivable(scope, receivableId, tx), receivable.receipts);
+      if (aprovada) {
+        throw new ConflictError(
+          `Pagamento aprovado${aprovada.paidAt ? ` em ${dataBr(scope, aprovada.paidAt)}` : ''}. A baixa ainda não ocorreu: sai na conciliação.`,
+          RECEIVABLE_PAID_AT_PROVIDER,
+        );
+      }
         throw new ConflictError(`${PAYMENT_ACCOUNT_NOT_ACTIVE}: não há conta Mercado Pago ativa nesta unidade.`, PAYMENT_ACCOUNT_NOT_ACTIVE);
       }
       const created = await this.repo.create(
