@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLatestRef } from '../../../lib/hooks/useLatestRef';
 import { Modal } from '../../../components/ui/Modal';
 import { simplesService, type SimplesHistorico } from '../../../lib/services/simples.service';
 import { formatCents } from '../lib/formatCents';
@@ -57,6 +58,8 @@ export function SimplesHistoricoModal({ unitId, competencia, onClose, onSalvo }:
     }
   }
 
+  const buscaEmTela = useLatestRef(busca);
+
   useEffect(() => {
     if (!competencia || !ehCompetencia(comp)) return;
     const r = ++req.current;
@@ -83,13 +86,20 @@ export function SimplesHistoricoModal({ unitId, competencia, onClose, onSalvo }:
     }
     setSaving(true);
     setErro(null);
+    // Trocou de mês/unidade com o salvar em voo: a gravação vale (a grade recarrega), a resposta não vai para a tela.
+    const pedida = busca;
     try {
       const v = await simplesService.salvarHistorico(comp, b.body);
+      if (buscaEmTela.current !== pedida) {
+        onSalvo();
+        return;
+      }
       setAtual(v);
       setForm(toHistoricoForm(v));
       setSalvo(true);
       onSalvo();
     } catch (e: unknown) {
+      if (buscaEmTela.current !== pedida) return;
       if (e && typeof e === 'object' && (e as { status?: unknown }).status === 403) setPodeGerir(false);
       setErro(resolveError(e, tRef.current('simples.historico.error.save', 'Não foi possível salvar o histórico.')));
     } finally {
