@@ -7,6 +7,7 @@ import { scopeToday } from '../../lib/formatDate';
 import type { AbaDestino } from '../../lib/paises/br/obrigacoes';
 import { useAccountingT } from '../../lib/useAccountingT';
 import { Field, inputClass } from '../spedFormParts';
+import { ObrigacaoAcoes } from './ObrigacaoAcoes';
 import { ObrigacaoDetalhe } from './ObrigacaoDetalhe';
 import { ObrigacoesTabela } from './ObrigacoesTabela';
 
@@ -65,7 +66,7 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
   const [filtro, setFiltro] = useState<Filtro>('open');
   const [pagina, setPagina] = useState(1);
   const [aberta, setAberta] = useState<string | null>(null);
-  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil } = useCalendarioFiscal(unitId, ano);
+  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil, erroAcao, marcar, desfazer, recalcular, limparErro } = useCalendarioFiscal(unitId, ano);
 
   const ordenadas = useMemo(() => [...(dados?.obrigacoes ?? [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [dados]);
   const filtradas = ordenadas.filter((o) => FILTROS[filtro][1](o.state));
@@ -137,6 +138,8 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
           {aviso.resumo.failures > 0 && <span className="ml-1 text-amber-300">{t('taxObligations.run.failures', 'Falhas: {{n}}. Serão tentadas na próxima passada.', { n: String(aviso.resumo.failures) })}</span>}
         </div>
       )}
+      {/* Erro de ação cujo detalhe já foi fechado. */}
+      {erroAcao && erroAcao.id !== detalhe?.id && <div role="alert" className="mb-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{erroAcao.texto}</div>}
       {dados?.erro && <div role="alert" className="mb-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{dados.erro}</div>}
       {dados?.temAnterior && <FaixaViradaDoAno ano={ano} ocupado={ocupado} onCopiar={podeEscrever ? () => void copiarPerfil() : undefined} />}
 
@@ -144,11 +147,25 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
       {vazio && <div className="py-6 text-center text-sm text-neutral-500">{vazio}</div>}
       {filtradas.length > 0 && (
         <>
-          <ObrigacoesTabela itens={filtradas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA)} onAbrir={setAberta} />
+          <ObrigacoesTabela itens={filtradas.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA)} onAbrir={(id) => { limparErro(); setAberta(id); }} />
           <StandardPagination currentPage={atual} totalPages={paginas} totalItems={filtradas.length} itemsPerPage={POR_PAGINA} onPageChange={setPagina} />
         </>
       )}
-      {detalhe && <ObrigacaoDetalhe obrigacao={detalhe} onFechar={() => setAberta(null)} onIrPara={(aba) => onIrPara(aba, ano)} />}
+      {detalhe && (
+        <ObrigacaoDetalhe obrigacao={detalhe} onFechar={() => { limparErro(); setAberta(null); }} onIrPara={(aba) => onIrPara(aba, ano)}>
+          <ObrigacaoAcoes
+            key={detalhe.id}
+            obrigacao={detalhe}
+            erro={erroAcao?.id === detalhe.id ? erroAcao.texto : null}
+            podeEscrever={podeEscrever}
+            ocupado={ocupado}
+            onMarcar={(marca) => marcar(detalhe.id, marca)}
+            onDesfazer={() => desfazer(detalhe.id)}
+            onRecalcular={() => recalcular(detalhe.id)}
+            onIrPara={(aba) => onIrPara(aba, ano)}
+          />
+        </ObrigacaoDetalhe>
+      )}
     </section>
   );
 }

@@ -217,6 +217,8 @@ export function AccountingView() {
   const [fixedAssetsSection, setFixedAssetsSection] = useState<FixedAssetsSectionId>('bens');
   // Ano em que o enquadramento MEI abre — o atalho da aba Apuração aponta o ano (FE-INCR-SIMPLES item 8).
   const [meiAno, setMeiAno] = useState<number | undefined>(undefined);
+  // Ano em que a Apuração abre quando quem leva é o calendário fiscal (FE-INCR-AGENDA-FISCAL 3.7). Volta a `undefined` ao sair.
+  const [apuracaoAno, setApuracaoAno] = useState<number | undefined>(undefined);
   // Folha em que a Conciliação abre — o atalho "Ver extratos e baixas" da aba Cobrança (FE-INCR-PAYMENT-PROVIDER
   // item 24). Volta a `undefined` (primeira folha) ao sair da aba.
   const [reconGlAccountId, setReconGlAccountId] = useState<string | undefined>(undefined);
@@ -260,6 +262,7 @@ export function AccountingView() {
     setSeenTab(activeTab);
     if (activeTab !== 'imobilizado') setFixedAssetsSection('bens');
     if (activeTab !== 'conciliacao') setReconGlAccountId(undefined);
+    if (activeTab !== 'apuracao') setApuracaoAno(undefined);
     if (seenTab === 'contas-a-receber') setPendingChargesSeed(null);
     if (seenTab === pendingCounterpartyFilter?.target) setPendingCounterpartyFilter(null);
     if (seenTab === 'contas-a-pagar' && unitId) setInventoryPurchaseSeed(null);
@@ -678,12 +681,12 @@ export function AccountingView() {
       )}
 
       {activeTab === 'calendario-fiscal' && unitId && (
-        <CalendarioFiscalPanel unitId={unitId} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); setActiveTab(aba); }} />
+        <CalendarioFiscalPanel unitId={unitId} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); if (aba === 'apuracao') setApuracaoAno(ano); setActiveTab(aba); }} />
       )}
 
       {/* ── Apuração (IRPJ/CSLL + PIS/Cofins) tab — FE-INCR-TAX-ASSESSMENT PR-1 ── */}
       {activeTab === 'apuracao' && unitId && (
-        <TaxAssessmentPanel unitId={unitId} onIrParaEnquadramentoMei={(ano) => { setMeiAno(ano); setActiveTab('perfil-fiscal'); }} />
+        <TaxAssessmentPanel unitId={unitId} anoInicial={apuracaoAno} onIrParaEnquadramentoMei={(ano) => { setMeiAno(ano); setActiveTab('perfil-fiscal'); }} />
       )}
 
       {activeTab === 'pendencias' && unitId && <ReconcilePendingPanel key={`pendencias-${unitId}`} unitId={unitId} />}

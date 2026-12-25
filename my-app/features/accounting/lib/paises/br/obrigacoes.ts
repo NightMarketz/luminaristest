@@ -9,13 +9,17 @@ export interface ObrigacaoUi {
   tipo: 'PAGAMENTO' | 'DECLARACAO';
   /** O servidor conclui a obrigação por um registro dela (`ownRecordState`), sem marcação de pessoa. */
   registroProprio: boolean;
+  /** `false` = o servidor recusa marcar e dispensar à mão (`TAX_OBLIGATION_HAS_OWN_RECORD`). */
+  aceitaMarcacao: boolean;
+  /** Onde se faz o registro próprio, para a que não aceita marcação. */
+  registrarEm?: { aba: AbaDestino; chave: string; texto: string };
 }
 
-const pagamento: ObrigacaoUi = { tipo: 'PAGAMENTO', registroProprio: false };
-const declaracao: ObrigacaoUi = { tipo: 'DECLARACAO', registroProprio: false };
+const pagamento: ObrigacaoUi = { tipo: 'PAGAMENTO', registroProprio: false, aceitaMarcacao: true };
+const declaracao: ObrigacaoUi = { tipo: 'DECLARACAO', registroProprio: false, aceitaMarcacao: true };
 
 export const OBRIGACOES_UI: Readonly<Record<string, ObrigacaoUi>> = {
-  DAS: { tipo: 'PAGAMENTO', registroProprio: true },
+  DAS: { tipo: 'PAGAMENTO', registroProprio: true, aceitaMarcacao: false, registrarEm: { aba: 'apuracao', chave: 'registerDas', texto: 'Registrar o DAS' } },
   DARF_IRPJ: pagamento,
   DARF_CSLL: pagamento,
   PIS: pagamento,
@@ -23,7 +27,7 @@ export const OBRIGACOES_UI: Readonly<Record<string, ObrigacaoUi>> = {
   CBS: pagamento,
   IBS: pagamento,
   DCTFWEB: declaracao,
-  REINF: { tipo: 'DECLARACAO', registroProprio: true },
+  REINF: { tipo: 'DECLARACAO', registroProprio: true, aceitaMarcacao: true },
   ECD: declaracao,
   ECF: declaracao,
   DEFIS: declaracao,

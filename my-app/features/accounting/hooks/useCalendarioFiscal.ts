@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { taxObligationsService } from '../../../lib/services/taxObligations.service';
 import { companyFiscalProfileService } from '../../../lib/services/companyFiscalProfile.service';
-import type { ComplianceCycleRunResultInput, TaxObligationViewInput } from '@/types/contracts/accounting/ComplianceCycleDto.gen';
-import { resolveError } from '../lib/resolveError';
+import type { ComplianceCycleRunResultInput, TaxObligationMarkInput, TaxObligationViewInput } from '@/types/contracts/accounting/ComplianceCycleDto.gen';
+import { resolveError, resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
 
 interface Dados {
@@ -15,6 +15,15 @@ interface Dados {
   erro: string | null;
 }
 export type AvisoAcao = { erro: false; resumo: ComplianceCycleRunResultInput } | { erro: true; texto: string };
+
+/** 409 de quem chegou depois: a obrigação já não está como a tela mostrava. */
+const MUDOU = ['TAX_OBLIGATION_TRANSITION_CONFLICT', 'TAX_OBLIGATION_INVALID_TRANSITION', 'TAX_OBLIGATION_NOT_MARKED'];
+const TEXTO_DO_CODIGO: Record<string, [string, string]> = {
+  TAX_OBLIGATION_PERIOD_OPEN: ['periodOpen', 'O período desta obrigação ainda não acabou: só dá para marcar depois que ele terminar. Se ela não é devida, use "Não é devida".'],
+  TAX_OBLIGATION_HAS_OWN_RECORD: ['ownRecord', 'Esta obrigação é concluída pelo registro dela no sistema e não aceita marcação.'],
+};
+/** O que a pessoa escolhe ao marcar; o `unitId` é do hook. */
+export type Marca = Omit<TaxObligationMarkInput, 'unitId'>;
 
 const statusDe = (e: unknown) => (e as { status?: number } | null)?.status;
 
@@ -29,6 +38,7 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [aviso, setAviso] = useState<(AvisoAcao & { chave: string }) | null>(null);
   const [semEscritaNa, setSemEscritaNa] = useState<string | null>(null);
+  const [erroAcao, setErroAcao] = useState<{ chave: string; id: string; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const emCurso = useRef(false);
 
@@ -101,7 +111,45 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
       await rodar();
     });
 
+  /** Ação sobre uma obrigação. `true` = o servidor aceitou. Erro fica preso à obrigação e ao recorte que o pediram. */
+  async function agir(id: string, acao: () => Promise<unknown>, recarregarSeFalhar = false) {
+    let feito = false;
+    await comTrava(async () => {
+      setErroAcao(null);
+      try {
+        await acao();
+        feito = true;
+      } catch (e) {
+        const { message, code } = resolveErrorWithCode(e, tRef.current('taxObligations.error.action', 'Não foi possível concluir a ação.'));
+        const mudou = !!code && MUDOU.includes(code);
+        const proprio = code ? TEXTO_DO_CODIGO[code] : undefined;
+        if (statusDe(e) === 403) setSemEscritaNa(unitId);
+        const texto = mudou
+          ? tRef.current('taxObligations.error.changed', 'A obrigação mudou enquanto a tela estava aberta. Confira a situação antes de tentar de novo.')
+          : proprio
+            ? tRef.current(`taxObligations.error.${proprio[0]}`, proprio[1])
+            : statusDe(e) === 403
+              ? tRef.current('taxObligations.error.forbidden', 'Você pode ver o calendário, mas não alterá-lo.')
+              : message;
+        setErroAcao({ chave, id, texto });
+        if (!mudou && !recarregarSeFalhar) return;
+      }
+      await recarregar();
+    });
+    return feito;
+  }
+  const marcar = (id: string, marca: Marca) => agir(id, () => taxObligationsService.mark(id, { unitId, ...marca }));
+  const desfazer = (id: string) => agir(id, () => taxObligationsService.unmark(id, { unitId }));
+  // O reprocessamento pode ter gravado antes de falhar: recarrega de todo modo.
+  const recalcular = (id: string) => agir(id, () => taxObligationsService.reprocess(id, { unitId }), true);
+  const limparErro = useCallback(() => setErroAcao(null), []);
+
   return {
+    erroAcao: erroAcao?.chave === chave ? erroAcao : null,
+    marcar,
+    desfazer,
+    recalcular,
+    limparErro,
     dados: dados?.chave === chave ? dados : null,
     aviso: aviso?.chave === chave ? aviso : null,
     podeEscrever: semEscritaNa !== unitId,

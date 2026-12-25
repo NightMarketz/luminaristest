@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Modal } from '../../../../components/ui/Modal';
 import type { TaxObligationViewInput } from '@/types/contracts/accounting/ComplianceCycleDto.gen';
 import { formatDate, formatScopeDateTimeBR } from '../../lib/formatDate';
@@ -19,15 +20,17 @@ interface Props {
   obrigacao: TaxObligationViewInput;
   onFechar: () => void;
   onIrPara: (aba: AbaDestino) => void;
+  /** As ações da obrigação (PR-3), no fim do detalhe. */
+  children?: React.ReactNode;
 }
 
-export function ObrigacaoDetalhe({ obrigacao: o, onFechar, onIrPara }: Props) {
+export function ObrigacaoDetalhe({ obrigacao: o, onFechar, onIrPara, children }: Props) {
   const { t } = useAccountingT();
   const rotulos = useRotulos();
   const titulo = 'mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-neutral-500';
   return (
     <Modal isOpen onClose={onFechar} title={`${rotulos.obrigacao(o)} · ${rotulos.periodo(o)}`} maxWidth="max-w-2xl" subtitle={null}>
-      <div className="text-sm text-neutral-300">
+      <div className="p-6 text-sm text-neutral-300">
         <p className="flex flex-wrap items-center gap-2">
           {t('taxObligations.col.due', 'Vencimento')}: {formatDate(o.dueDate)} {rotulos.selo(o)} · {rotulos.situacao(o)}
         </p>
@@ -92,6 +95,7 @@ export function ObrigacaoDetalhe({ obrigacao: o, onFechar, onIrPara }: Props) {
             </p>
           </>
         )}
+        {children}
       </div>
     </Modal>
   );

@@ -160,6 +160,8 @@ export function ConfirmModal({
     const modal = (
         <div
             ref={dialogRef}
+            // Aberto de dentro de um `Modal`, o clique aqui não é "fora" dele (este diálogo vai num portal próprio).
+            data-modal-portal="true"
             className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200"
             role="dialog"
             aria-modal="true"

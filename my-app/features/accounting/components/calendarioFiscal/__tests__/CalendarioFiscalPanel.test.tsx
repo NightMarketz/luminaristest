@@ -12,7 +12,7 @@ import { taxObligationsService } from '../../../../../lib/services/taxObligation
 import { companyFiscalProfileService, type CompanyFiscalProfileView } from '../../../../../lib/services/companyFiscalProfile.service';
 import type { TaxObligationViewInput } from '@/types/contracts/accounting/ComplianceCycleDto.gen';
 
-vi.mock('../../../../../lib/services/taxObligations.service', () => ({ taxObligationsService: { list: vi.fn(), run: vi.fn() } }));
+vi.mock('../../../../../lib/services/taxObligations.service', () => ({ taxObligationsService: { list: vi.fn(), run: vi.fn(), mark: vi.fn(), unmark: vi.fn(), reprocess: vi.fn() } }));
 vi.mock('../../../../../lib/services/companyFiscalProfile.service', () => ({ companyFiscalProfileService: { get: vi.fn(), copiarDe: vi.fn() } }));
 vi.mock('../../../lib/useAccountingT', () => {
   const t = (_key: string, fallback: string, opts?: Record<string, string>) => fallback.replace(/\{\{(\w+)\}\}/g, (_m: string, n: string) => opts?.[n] ?? '');
@@ -24,6 +24,9 @@ const list = vi.mocked(taxObligationsService.list);
 const run = vi.mocked(taxObligationsService.run);
 const getPerfil = vi.mocked(companyFiscalProfileService.get);
 const copiarDe = vi.mocked(companyFiscalProfileService.copiarDe);
+const mark = vi.mocked(taxObligationsService.mark);
+const unmark = vi.mocked(taxObligationsService.unmark);
+const reprocess = vi.mocked(taxObligationsService.reprocess);
 const ANO = new Date().getFullYear();
 const perfil = { ano: ANO } as CompanyFiscalProfileView; // atalho: a aba só olha se há perfil
 const resumo = { materialized: 3, previews: 0, awaiting: 0, confirmed: 0, completed: 0, files: 0, unchanged: 0, failures: 0 };
@@ -225,6 +228,140 @@ describe('aba Calendário fiscal', () => {
     await linha('nova');
     await act(async () => atrasada([ob('velha')]));
     expect(screen.queryByTestId('obrigacao-velha')).not.toBeInTheDocument();
+    expect(screen.getByTestId('obrigacao-nova')).toBeInTheDocument();
+  });
+});
+
+describe('ações de uma obrigação (PR-3)', () => {
+  const botao = (name: string) => within(screen.getByRole('dialog')).queryByRole('button', { name });
+  const clicar = (name: string) => fireEvent.click(botao(name)!);
+  async function abrir(over: Partial<TaxObligationViewInput> = {}) {
+    list.mockResolvedValue([ob('a', over)]);
+    const view = render(tela());
+    if (over.state === 'COMPLETED' || over.state === 'WAIVED') { await screen.findByText('Nenhuma obrigação neste filtro.'); filtrar('closed'); }
+    fireEvent.click(within(await linha('a')).getByRole('button'));
+    return view;
+  }
+  const escrever = (rotulo: string, value: string) => fireEvent.change(screen.getByLabelText(rotulo), { target: { value } });
+  const enviar = (name: string) => act(async () => { clicar(name); });
+
+  it('3.1: o tributo é marcado como pago, sem recibo, e a lista recarrega', async () => {
+    mark.mockResolvedValue(ob('a'));
+    await abrir();
+    expect(botao('Marcar como entregue')).toBeNull();
+    list.mockResolvedValue([ob('a', { state: 'COMPLETED', marked: true, dueStatus: null })]);
+    await enviar('Marcar como paga');
+    expect(mark).toHaveBeenCalledExactlyOnceWith('a', { unitId: 'u1', state: 'COMPLETED', kind: 'PAID' });
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(botao('Desfazer')).not.toBeNull();
+    for (const nome of ['Marcar como paga', 'Não é devida', 'Recalcular esta']) expect(botao(nome)).toBeNull();
+  });
+
+  it.each([['  ', {}], [' 123 ', { receipt: '123' }]])('3.1: a declaração é marcada como entregue; recibo "%s"', async (recibo, esperado) => {
+    mark.mockResolvedValue(ob('a'));
+    await abrir({ obligation: 'ECD' });
+    expect(botao('Marcar como paga')).toBeNull();
+    clicar('Marcar como entregue');
+    escrever('Recibo (opcional)', recibo);
+    await enviar('Salvar');
+    expect(mark.mock.calls[0][1]).toStrictEqual({ unitId: 'u1', state: 'COMPLETED', kind: 'FILED', ...esperado });
+  });
+
+  it('3.2: "Não é devida" sem motivo é recusada no campo; com motivo, vai', async () => {
+    mark.mockResolvedValue(ob('a'));
+    await abrir();
+    clicar('Não é devida');
+    escrever('Motivo', '   ');
+    await enviar('Salvar');
+    expect(screen.getByText('Informe o motivo.')).toBeInTheDocument();
+    expect(mark).not.toHaveBeenCalled();
+    escrever('Motivo', 'sem receita no mês');
+    await enviar('Salvar');
+    expect(mark).toHaveBeenCalledExactlyOnceWith('a', { unitId: 'u1', state: 'WAIVED', kind: 'WAIVED', reason: 'sem receita no mês' });
+  });
+
+  it('400 de período aberto aparece no modal, que segue aberto com o que foi digitado', async () => {
+    mark.mockRejectedValue({ status: 400, code: 'TAX_OBLIGATION_PERIOD_OPEN', error: 'cru do servidor' });
+    await abrir({ obligation: 'ECD' });
+    clicar('Marcar como entregue');
+    escrever('Recibo (opcional)', 'R-1');
+    await enviar('Salvar');
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('O período desta obrigação ainda não acabou');
+    expect(screen.getByLabelText('Recibo (opcional)')).toHaveValue('R-1');
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('3.3: "Desfazer" só na marcada, e só depois de confirmar', async () => {
+    await abrir({ state: 'COMPLETED', dueStatus: null });
+    expect(botao('Desfazer')).toBeNull();
+    cleanup();
+    unmark.mockResolvedValue(ob('a'));
+    await abrir({ state: 'WAIVED', marked: true, dueStatus: null });
+    clicar('Desfazer');
+    expect(unmark).not.toHaveBeenCalled();
+    const sim = screen.getByRole('button', { name: 'Sim, desfazer' });
+    fireEvent.mouseDown(sim); // o diálogo vai num portal próprio: o clique nele não pode fechar o detalhe
+    await act(async () => { fireEvent.click(sim); });
+    expect(unmark).toHaveBeenCalledExactlyOnceWith('a', { unitId: 'u1' });
+    expect(screen.getByRole('dialog')).toHaveTextContent('PIS');
+  });
+
+  it('3.4: o DAS não tem marcação, e "Registrar o DAS" leva à Apuração no ano', async () => {
+    await abrir({ obligation: 'DAS' });
+    for (const nome of ['Marcar como paga', 'Marcar como entregue', 'Não é devida']) expect(botao(nome)).toBeNull();
+    clicar('Registrar o DAS');
+    expect(onIrPara).toHaveBeenCalledWith('apuracao', ANO);
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it('a REINF tem registro próprio e aceita marcação', async () => {
+    await abrir({ obligation: 'REINF' });
+    expect(botao('Marcar como entregue')).not.toBeNull();
+    expect(botao('Não é devida')).not.toBeNull();
+    expect(botao('Registrar o DAS')).toBeNull();
+  });
+
+  it('3.5: "Recalcular esta" faz uma chamada por clique, mesmo com clique duplo', async () => {
+    let responder: (v: TaxObligationViewInput) => void = () => {};
+    reprocess.mockReturnValue(new Promise((r) => { responder = r; }));
+    await abrir();
+    clicar('Recalcular esta');
+    clicar('Recalcular esta');
+    expect(botao('Recalcular esta')).toBeDisabled();
+    await act(async () => responder(ob('a')));
+    expect(reprocess).toHaveBeenCalledExactlyOnceWith('a', { unitId: 'u1' });
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['TAX_OBLIGATION_TRANSITION_CONFLICT', 'TAX_OBLIGATION_INVALID_TRANSITION'])('3.6: %s recarrega a lista e diz que a obrigação mudou', async (code) => {
+    mark.mockRejectedValue({ status: 409, code, error: 'cru do servidor' });
+    await abrir();
+    list.mockResolvedValue([ob('a', { state: 'WAIVED', dueStatus: null })]);
+    await enviar('Marcar como paga');
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('A obrigação mudou enquanto a tela estava aberta');
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(botao('Marcar como paga')).toBeNull();
+  });
+
+  it('403 na ação: as ações somem e o erro fica no detalhe', async () => {
+    mark.mockRejectedValue({ status: 403 });
+    await abrir();
+    await enviar('Marcar como paga');
+    expect(within(screen.getByRole('dialog')).getByRole('alert')).toHaveTextContent('não alterá-lo');
+    for (const nome of ['Marcar como paga', 'Não é devida', 'Recalcular esta']) expect(botao(nome)).toBeNull();
+  });
+
+  it.each(['unidade', 'ano'])('resposta de ação que chega depois de trocar de %s não mostra erro na tela nova', async (troca) => {
+    let recusar: (e: unknown) => void = () => {};
+    mark.mockReturnValue(new Promise((_r, rej) => { recusar = rej; }));
+    const { rerender } = await abrir();
+    clicar('Marcar como paga');
+    list.mockResolvedValue([ob('nova')]);
+    if (troca === 'unidade') rerender(tela('u2'));
+    else fireEvent.change(screen.getByRole('spinbutton'), { target: { value: String(ANO - 1) } });
+    await linha('nova');
+    await act(async () => recusar({ status: 409, code: 'TAX_OBLIGATION_TRANSITION_CONFLICT' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('obrigacao-nova')).toBeInTheDocument();
   });
 });

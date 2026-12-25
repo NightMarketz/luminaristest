@@ -95,6 +95,14 @@ describe('TaxAssessmentPanel', () => {
     expect(screen.getByTestId('celula-M01-IRPJ')).toHaveTextContent('—');
   });
 
+  it('AGENDA-FISCAL 3.7: `anoInicial` é o ano em que a aba abre', async () => {
+    render(<TaxAssessmentPanel unitId="u1" anoInicial={2024} />);
+    await screen.findByTestId('celula-T01-IRPJ');
+    expect(getPerfil).toHaveBeenCalledWith(2024, 'u1');
+    expect(list).toHaveBeenCalledWith({ unitId: 'u1', anoCalendario: 2024 });
+    expect(screen.getByRole('spinbutton')).toHaveValue(2024);
+  });
+
   it('item 2: trocar o ano recarrega', async () => {
     render(<TaxAssessmentPanel unitId="u1" />);
     await screen.findByTestId('celula-T01-IRPJ');

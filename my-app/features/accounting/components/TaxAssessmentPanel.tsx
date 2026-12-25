@@ -12,6 +12,8 @@ import { SimplesApuracaoPanel } from './SimplesApuracaoPanel';
 
 interface Props {
   unitId: string;
+  /** Ano em que a aba abre (atalho do calendário fiscal); ausente = o corrente. */
+  anoInicial?: number;
   /** FE-INCR-SIMPLES item 8: atalho do detalhe MEI para o enquadramento no perfil fiscal do ano. */
   onIrParaEnquadramentoMei?: (ano: number) => void;
 }
@@ -28,11 +30,11 @@ const ehSimplesOuMei = (v: CompanyFiscalProfileView): v is CompanyFiscalProfileV
  * `SimplesApuracaoPanel` sem chamar o X7/X8; PRESUMIDO/REAL seguem nesta grade; sem perfil, só o aviso.
  * `<table>` + `Modal` (o `GenericTable` é do DynamicTable — mesmo precedente do `LegalParametersPanel`).
  */
-export function TaxAssessmentPanel({ unitId, onIrParaEnquadramentoMei }: Props) {
+export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMei }: Props) {
   const { t, tRef } = useAccountingT();
-  const [ano, setAno] = useState(() => new Date().getFullYear());
+  const [ano, setAno] = useState(() => anoInicial ?? new Date().getFullYear());
   // I-2: o texto digitado é local; o ano só é aplicado quando válido (4 dígitos, 2000–2100).
-  const [anoTexto, setAnoTexto] = useState(() => String(new Date().getFullYear()));
+  const [anoTexto, setAnoTexto] = useState(() => String(anoInicial ?? new Date().getFullYear()));
   const [linhas, setLinhas] = useState<TaxAssessment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

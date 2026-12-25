@@ -37,7 +37,15 @@ vi.mock('../components/ReconcilePendingPanel', () => ({
   ReconcilePendingPanel: (p: { unitId: string }) => <div data-testid="reconcile-pending-panel-mock">{p.unitId}</div>,
 }));
 vi.mock('../components/calendarioFiscal/CalendarioFiscalPanel', () => ({
-  CalendarioFiscalPanel: (p: { unitId: string }) => <div data-testid="calendario-fiscal-mock">{p.unitId}</div>,
+  CalendarioFiscalPanel: (p: { unitId: string; onIrPara: (aba: 'apuracao', ano: number) => void }) => (
+    <div data-testid="calendario-fiscal-mock">
+      {p.unitId}
+      <button type="button" onClick={() => p.onIrPara('apuracao', 2024)}>Ir para a apuração de 2024</button>
+    </div>
+  ),
+}));
+vi.mock('../components/TaxAssessmentPanel', () => ({
+  TaxAssessmentPanel: (p: { anoInicial?: number }) => <div data-testid="apuracao-mock">{p.anoInicial ?? 'corrente'}</div>,
 }));
 // A faixa real busca bindings; aqui ela só expõe o link quando recebe o callback — o mesmo contrato da faixa.
 vi.mock('../components/AccountingActivationBanner', () => ({
@@ -77,6 +85,16 @@ describe('AccountingView — aba Pendências (I5 PR-3)', () => {
     window.history.replaceState(null, '', '/?tab=calendario-fiscal');
     render(<AccountingView />);
     expect(await screen.findByTestId('calendario-fiscal-mock')).toHaveTextContent('u1');
+  });
+
+  it('AGENDA-FISCAL 3.7: o atalho do calendário leva o ano para a Apuração, e ele não fica depois de sair', async () => {
+    window.history.replaceState(null, '', '/?tab=calendario-fiscal');
+    render(<AccountingView />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ir para a apuração de 2024' }));
+    expect(await screen.findByTestId('apuracao-mock')).toHaveTextContent('2024');
+    fireEvent.click(screen.getByRole('tab', { name: 'Pendências' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Apuração' }));
+    expect(await screen.findByTestId('apuracao-mock')).toHaveTextContent('corrente');
   });
 
   // Review independente do #686 (achado A): painel e faixa são irmãos — a mesma `key` deixava a faixa da unidade
