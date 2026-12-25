@@ -40,6 +40,17 @@ describe('toUpsertComEnquadramentoMei', () => {
       meiTransportadorCargas: true,
       meiOcupacoes: ['A-0001', 'B-0002'],
       simplesRegimeApuracao: 'COMPETENCIA',
+      simplesExclusaoEfeitosEm: null,
+      simplesCaixaPrazoCartaoDebitoDias: null,
+      simplesCaixaPrazoCartaoCreditoDias: null,
+      jcpBaseContas: null,
+      receitaTotalAnoAnteriorCents: null,
+      reinfClassTrib: null,
+      sociedadeEmpresaria: false,
+      alvaraSanitarioValidoAte: null,
+      alvaraSourceDocumentId: null,
+      declaraLocacaoImovelProprio: null,
+      declaraCessaoMaoDeObraMedica: null,
     });
   });
 
@@ -97,5 +108,30 @@ describe('toUpsertComPresumidoServicos', () => {
 
   it('form nasce do GET', () => {
     expect(toPresumidoServicosForm({ ...presumido, prestadoraExclusivaServicos: true, declaraNaoProfissaoRegulamentada: true })).toEqual(on);
+  });
+});
+
+/** L-20261224-111244-6c11 — campo que a tela não edita volta como foi lido; omitido, o servidor grava null/false por cima. */
+describe('salvar uma seção não apaga o resto do perfil do ano', () => {
+  const declarados = {
+    sociedadeEmpresaria: true,
+    alvaraSanitarioValidoAte: '2027-03-31',
+    alvaraSourceDocumentId: 'doc-1',
+    declaraLocacaoImovelProprio: false,
+    declaraCessaoMaoDeObraMedica: true,
+    jcpBaseContas: { CAPITAL_INTEGRALIZADO: ['a-1'], RESERVAS_CAPITAL: [], RESERVAS_LUCROS: ['a-2'], ACOES_TESOURARIA: [], LUCROS_ACUMULADOS: ['a-3'] },
+  };
+
+  it('Presumido: hospitalar, naturezas declaradas, contas do JCP e receita do ano anterior (texto no GET, número no PUT)', () => {
+    const lido = { ...perfilAno(2026, { regime: 'PRESUMIDO' }), ...declarados, receitaTotalAnoAnteriorCents: '7800000001' };
+    const r = toUpsertComPresumidoServicos('u1', lido, { prestadoraExclusivaServicos: true, declaraNaoProfissaoRegulamentada: true });
+    expect(r.ok && r.body).toMatchObject({ ...declarados, receitaTotalAnoAnteriorCents: 7800000001 });
+  });
+
+  it('MEI: os mesmos campos e o prazo do cartão no regime de caixa (sem ele o servidor recusa o PUT)', () => {
+    const caixa = { simplesCaixaPrazoCartaoDebitoDias: 1, simplesCaixaPrazoCartaoCreditoDias: 30 };
+    const lido = { ...perfilAno(2026, { regime: 'MEI', simplesRegimeApuracao: 'CAIXA' }), ...declarados, ...caixa, receitaTotalAnoAnteriorCents: null };
+    const r = toUpsertComEnquadramentoMei('u1', lido, toMeiEnquadramentoForm(lido));
+    expect(r.ok && r.body).toMatchObject({ ...declarados, ...caixa, receitaTotalAnoAnteriorCents: null });
   });
 });
