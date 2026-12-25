@@ -64,3 +64,25 @@ describe('lista de usuários — carga e página', () => {
     expect(container.querySelector('.animate-spin')).toBeNull();
   });
 });
+
+/** L-20261217-211207-5c5c: trocar de página volta a "carregando" e trava os botões até a resposta. */
+describe('lista de usuários — troca de página em voo', () => {
+  it('Anterior e Próxima ficam desabilitados até a página 2 chegar', async () => {
+    let release!: (v: unknown) => void;
+    const pagina = (page: number, nome: string) => ({ data: [user(`u${page}`, nome)], pagination: { page, totalPages: 3, totalCount: 3, limit: 6 } });
+    userSvc.getUsers.mockImplementation((page: number) =>
+      page === 1 ? Promise.resolve(pagina(1, 'Ana')) : new Promise((r) => { release = r; }));
+    render(<UsersPage />);
+    await screen.findByText('Ana');
+    const anterior = () => screen.getByRole('button', { name: /Anterior/ });
+    const proxima = () => screen.getByRole('button', { name: /Próxima/ });
+    fireEvent.click(proxima());
+    await waitFor(() => expect(userSvc.getUsers).toHaveBeenLastCalledWith(2, 6));
+    expect(proxima()).toBeDisabled();
+    expect(anterior()).toBeDisabled();
+    release(pagina(2, 'Beto'));
+    await screen.findByText('Beto');
+    expect(proxima()).toBeEnabled();
+    expect(anterior()).toBeEnabled();
+  });
+});
