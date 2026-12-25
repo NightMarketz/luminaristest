@@ -136,22 +136,30 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
   });
   const refetchParteB = useLatestCallback(fetchParteB);
 
+  const [accountsError, setAccountsError] = useState(false);
+  const [accountsAttempt, setAccountsAttempt] = useState(0);
+  const [padraoError, setPadraoError] = useState(false);
+  const [padraoAttempt, setPadraoAttempt] = useState(0);
+
   const beginAccounts = useLatestRequest();
   // Plano de contas (select de `accountId` — por id) e PARTEB_PADRAO (descrição do COD_PB_RFB na tabela).
   useEffect(() => {
     if (!unitId) return;
     const isCurrent = beginAccounts();
-    accountingService.getAccounts(unitId).then((r) => { if (isCurrent()) setAccounts(r.accounts); }).catch(() => { if (isCurrent()) setAccounts([]); });
-  }, [unitId, beginAccounts]);
+    accountingService
+      .getAccounts(unitId)
+      .then((r) => { if (isCurrent()) { setAccounts(r.accounts); setAccountsError(false); } })
+      .catch(() => { if (isCurrent()) { setAccounts([]); setAccountsError(true); } });
+  }, [unitId, beginAccounts, accountsAttempt]);
   const beginPadrao = useLatestRequest();
   useEffect(() => {
     if (!unitId) return;
     const isCurrent = beginPadrao();
     lalurService
       .getParteBPadrao(unitId)
-      .then((rows) => { if (isCurrent()) setPadrao(new Map(rows.map((r) => [r.codigo, r.descricao]))); })
-      .catch(() => { if (isCurrent()) setPadrao(new Map()); });
-  }, [unitId, beginPadrao]);
+      .then((rows) => { if (isCurrent()) { setPadrao(new Map(rows.map((r) => [r.codigo, r.descricao]))); setPadraoError(false); } })
+      .catch(() => { if (isCurrent()) { setPadrao(new Map()); setPadraoError(true); } });
+  }, [unitId, beginPadrao, padraoAttempt]);
 
   // Catálogo por livro presente na lista (descrição + TIPO na tabela) — uma chamada por livro × exercício.
   useEffect(() => {
@@ -258,6 +266,23 @@ export function LalurPanel({ unitId }: LalurPanelProps) {
 
       {error && (
         <div role="alert" className="mb-4 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{error}</div>
+      )}
+
+      {accountsError && (
+        <p role="alert" className="mb-4 text-sm text-red-300" data-testid="lalur-accounts-error">
+          {t('lalur.error.loadAccounts', 'Não foi possível carregar o plano de contas.')}{' '}
+          <button type="button" onClick={() => { setAccountsError(false); setAccountsAttempt((n) => n + 1); }} className="underline">
+            {t('lalur.error.retry', 'Tentar de novo')}
+          </button>
+        </p>
+      )}
+      {padraoError && (
+        <p role="alert" className="mb-4 text-sm text-red-300" data-testid="lalur-padrao-error">
+          {t('lalur.error.loadPadrao', 'Não foi possível carregar as contas padrão da Parte B.')}{' '}
+          <button type="button" onClick={() => { setPadraoError(false); setPadraoAttempt((n) => n + 1); }} className="underline">
+            {t('lalur.error.retry', 'Tentar de novo')}
+          </button>
+        </p>
       )}
 
       {/* ── Parte B — contas (M010) ─────────────────────────────────────────── */}

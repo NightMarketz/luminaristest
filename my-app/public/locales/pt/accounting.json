@@ -1613,7 +1613,10 @@
       "archive": "Não foi possível arquivar.",
       "catalog": "Erro ao carregar o catálogo do Leiaute 12.",
       "loadEntries": "Erro ao carregar os ajustes.",
-      "loadParteB": "Erro ao carregar as contas da Parte B."
+      "loadParteB": "Erro ao carregar as contas da Parte B.",
+      "loadAccounts": "Não foi possível carregar o plano de contas.",
+      "loadPadrao": "Não foi possível carregar as contas padrão da Parte B.",
+      "retry": "Tentar de novo"
     },
     "field": {
       "account": "Conta contábil (M310/M360)",

@@ -1613,7 +1613,10 @@
       "archive": "Could not archive.",
       "catalog": "Error loading the Layout 12 catalog.",
       "loadEntries": "Error loading the adjustments.",
-      "loadParteB": "Error loading the Parte B accounts."
+      "loadParteB": "Error loading the Parte B accounts.",
+      "loadAccounts": "Could not load the chart of accounts.",
+      "loadPadrao": "Could not load the standard Part B accounts.",
+      "retry": "Try again"
     },
     "field": {
       "account": "Ledger account (M310/M360)",

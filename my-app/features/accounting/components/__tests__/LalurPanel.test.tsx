@@ -195,3 +195,29 @@ describe('LalurPanel', () => {
     await waitFor(() => expect(lalurService.listEntries).toHaveBeenCalledTimes(2));
   });
 });
+
+/** Plano de contas e PARTEB_PADRAO: a falha não é lista vazia. */
+describe('LalurPanel — falha ao carregar plano de contas e contas padrão', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cleanup();
+    vi.mocked(lalurService.listEntries).mockResolvedValue([]);
+    vi.mocked(lalurService.listParteB).mockResolvedValue([]);
+    vi.mocked(lalurService.getParteBPadrao).mockReset().mockResolvedValue(padraoRows);
+    vi.mocked(accountingService.getAccounts).mockReset().mockResolvedValue({ accounts: [] });
+    vi.mocked(lalurService.listMovements).mockResolvedValue([]);
+    vi.mocked(lalurService.getParteBBalances).mockResolvedValue({ year: 2025, periods: [], divergences: [], warnings: [] });
+  });
+
+  it.each([
+    ['lalur-accounts-error', () => vi.mocked(accountingService.getAccounts)],
+    ['lalur-padrao-error', () => vi.mocked(lalurService.getParteBPadrao)],
+  ] as const)('%s: mostra o erro e recarrega no clique', async (testId, mock) => {
+    mock().mockRejectedValueOnce(new Error('rede'));
+    render(<LalurPanel unitId="u1" />);
+    const erro = await screen.findByTestId(testId);
+    fireEvent.click(within(erro).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull());
+    expect(mock()).toHaveBeenCalledTimes(2);
+  });
+});
