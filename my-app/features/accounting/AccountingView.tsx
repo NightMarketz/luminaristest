@@ -278,6 +278,16 @@ export function AccountingView() {
   const scopeKey = `${contextKey}:${unitId}`;
   const scopeKeyRef = useLatestRef(scopeKey);
 
+  // O modal de lançamento mora fora do Fragment com key: na troca de unidade ou de livro, fecha e larga as contas e as
+  // dimensões da anterior já no render.
+  const [modalScopeKey, setModalScopeKey] = useState(scopeKey);
+  if (modalScopeKey !== scopeKey) {
+    setModalScopeKey(scopeKey);
+    setIsModalOpen(false);
+    setModalAccounts([]);
+    setModalDimensionCatalog([]);
+  }
+
   function openNewEntryModal() {
     // Modo cliente: `getAccounts`/`listCatalog` não são dos 9 handlers (item 8.4) — e a aba Balancete nem monta.
     if (!unitId || governance) return;
@@ -292,14 +302,16 @@ export function AccountingView() {
       .catch(() => {
         // Não abre o lançamento com a lista de contas vazia (o select ficaria sem opção e o usuário sem saída):
         // a falha já virou toast pelo apiClient; clicar em "Novo lançamento" de novo tenta outra vez.
-        setModalAccounts([]);
+        if (scopeKeyRef.current === scopeKey) setModalAccounts([]);
       });
     dimensionsService
       .listCatalog({ unitId })
       .then((catalog) => {
         if (scopeKeyRef.current === scopeKey) setModalDimensionCatalog(catalog);
       })
-      .catch(() => setModalDimensionCatalog([]));
+      .catch(() => {
+        if (scopeKeyRef.current === scopeKey) setModalDimensionCatalog([]);
+      });
   }
 
   return (

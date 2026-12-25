@@ -41,7 +41,8 @@ vi.mock('../governance/AccountantAssignmentSection', () => ({ AccountantAssignme
 vi.mock('../components/AccountingActivationBanner', () => ({ AccountingActivationBanner: () => null }));
 vi.mock('../components/PeriodsPanel', () => ({ PeriodsPanel: () => null }));
 vi.mock('../components/JournalEntryModal', () => ({
-  JournalEntryModal: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <div data-testid="entry-modal" /> : null),
+  JournalEntryModal: (p: { isOpen: boolean; accounts: { id: string }[]; dimensionCatalog: { id: string }[] }) =>
+    (p.isOpen ? <div data-testid="entry-modal">{JSON.stringify([p.accounts.map((a) => a.id), p.dimensionCatalog.map((d) => d.id)])}</div> : null),
 }));
 vi.mock('../components/PaymentProviderPanel', () => ({
   PaymentProviderPanel: (p: {
@@ -268,6 +269,46 @@ describe('AccountingView — troca de unidade', () => {
     await screen.findByText(/zz-u1/);
     view.rerender(<AccountingView />);
     expect(screen.getByText(/zz-u1/)).toBeInTheDocument();
+  });
+});
+
+describe('AccountingView — o modal de lançamento não leva nada de uma unidade a outra (L-20261223-062057-e016)', () => {
+  const conta = (id: string) => ({ accounts: [{ id, code: '1', name: id, acceptsEntries: true }] });
+  const novo = () => fireEvent.click(screen.getByRole('button', { name: /Novo lançamento/i }));
+  const modal = () => screen.queryByTestId('entry-modal')?.textContent ?? null;
+
+  it('trocar de unidade com o modal aberto fecha o modal; reaberto, não mostra as dimensões da anterior', async () => {
+    spy(accountingService, 'getAccounts', async (u) => conta(`conta-${String(u)}`));
+    spy(dimensionsService, 'listCatalog', async (q) =>
+      ((q as { unitId: string }).unitId === 'u1' ? [{ id: 'dim-u1' }] : new Promise<never>(() => undefined)));
+    render(<AccountingView />);
+    tab('Balancete');
+    novo();
+    await waitFor(() => expect(modal()).toBe('[["conta-u1"],["dim-u1"]]'));
+
+    switchUnit('u2');
+    expect(modal()).toBeNull();
+
+    novo();
+    await waitFor(() => expect(modal()).toBe('[["conta-u2"],[]]'));
+  });
+
+  it('falha atrasada da unidade anterior não esvazia o modal já aberto na nova', async () => {
+    const recusar: Array<(e: unknown) => void> = [];
+    const presa = () => new Promise<never>((_ok, rej) => { recusar.push(rej); });
+    spy(accountingService, 'getAccounts', (u) => (u === 'u1' ? presa() : Promise.resolve(conta('conta-u2'))));
+    spy(dimensionsService, 'listCatalog', (q) => ((q as { unitId: string }).unitId === 'u1' ? presa() : Promise.resolve([{ id: 'dim-u2' }])));
+    render(<AccountingView />);
+    tab('Balancete');
+    novo();
+    switchUnit('u2');
+    novo();
+    await waitFor(() => expect(modal()).toBe('[["conta-u2"],["dim-u2"]]'));
+
+    await act(async () => { recusar.forEach((r) => r(new Error('rede'))); });
+
+    expect(recusar.length).toBeGreaterThanOrEqual(2);
+    expect(modal()).toBe('[["conta-u2"],["dim-u2"]]');
   });
 });
 
