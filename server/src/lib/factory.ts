@@ -128,6 +128,8 @@ import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/ob
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
+import { PayableWithholdingBr } from '../features/accounting/paises/br/adapters/PayableWithholdingBr';
+import { ReceivableWithholdingBr } from '../features/accounting/paises/br/adapters/ReceivableWithholdingBr';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import { BrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/BrProductFiscalProfileRepository';
 import type { IBrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/IBrProductFiscalProfileRepository';
@@ -2046,16 +2048,19 @@ export class ApplicationFactory {
       this.policies.accounting,
       auditService,
     );
-    payableService.setWithholding(withholdingService, this.repositories.taxWithholding);
+    const payableWithholdingBr = new PayableWithholdingBr(withholdingService, this.repositories.taxWithholding); // PAIS-NA-BORDA F5 P3
+    payableService.setWithholding(payableWithholdingBr, payableWithholdingBr);
     receivableService.setSufferedWithholding(
-      new SufferedWithholdingService(
-        this.repositories.taxWithholding,
-        this.repositories.receivable,
-        this.repositories.withholdingProfile,
-        this.repositories.fiscalProfile,
-        this.repositories.account,
-        legalParameterService,
-        auditService,
+      new ReceivableWithholdingBr(
+        new SufferedWithholdingService(
+          this.repositories.taxWithholding,
+          this.repositories.receivable,
+          this.repositories.withholdingProfile,
+          this.repositories.fiscalProfile,
+          this.repositories.account,
+          legalParameterService,
+          auditService,
+        ),
       ),
     );
     depreciationService.setFixedAssetDraftRedriver(payableService);

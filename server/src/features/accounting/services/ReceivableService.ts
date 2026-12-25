@@ -66,7 +66,7 @@ import type { PostingService } from './PostingService';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { WITHHOLDING_KIND } from '../models/Payable.model';
-import type { SufferedWithholdingService } from './SufferedWithholdingService';
+import type { ReceivableWithholdingPort } from '../ports/WithholdingPorts';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';
 
 /**
@@ -145,10 +145,10 @@ export class ReceivableService {
     private readonly pendingRecorder?: ReconcilePendingRecorder,
   ) {}
 
-  private suffered?: SufferedWithholdingService;
+  private suffered?: ReceivableWithholdingPort;
 
   /** RETENCOES-FONTE PR-3 (item 24). Setter como no PayableService: o serviço nasce depois das dependências. */
-  setSufferedWithholding(service: SufferedWithholdingService): void {
+  setSufferedWithholding(service: ReceivableWithholdingPort): void {
     this.suffered = service;
   }
 
@@ -882,7 +882,7 @@ export class ReceivableService {
     await this.exigirSuffered().planejar(scope, receivable, dto, retencoes);
   }
 
-  private exigirSuffered(): SufferedWithholdingService {
+  private exigirSuffered(): ReceivableWithholdingPort {
     if (!this.suffered) throw new ValidationError('Retenção no recebimento indisponível.');
     return this.suffered;
   }

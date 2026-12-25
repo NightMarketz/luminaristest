@@ -98,9 +98,7 @@ import { FIXED_ASSET_EXPENSE_LIMIT_CENTS, expenseAllowed, unitCostCentsOf } from
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';
-import type { BaixaRetencao, WithholdingService } from './WithholdingService';
-import type { TributoRetencao as TaxWithholdingTributo } from '../models/retencaoParams';
-import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
+import type { PayableWithholdingLinesPort, PayableWithholdingPort, WithholdingSettlement } from '../ports/WithholdingPorts';
 
 /**
  * PayableService — Contas a Pagar (INCR-AP / ADR-INCR-AP). FIRST-CLASS PRISMA.
@@ -208,11 +206,11 @@ export class PayableService implements IFixedAssetDraftRedriver {
     this.fixedAssetDraftCreator = creator;
   }
 
-  // BE-INCR-RETENCOES-FONTE PR-2 (setter injection, mesmo motivo do draft creator: o WithholdingService nasce depois na
-  // factory). `undefined` = sem retenção (o título segue como antes; sobrescrita informada ⇒ 400, nunca ignorada).
-  private withholding?: { service: WithholdingService; repo: ITaxWithholdingRepository };
+  // BE-INCR-RETENCOES-FONTE PR-2 (setter injection, mesmo motivo do draft creator: a retenção nasce depois na factory).
+  // `undefined` = sem retenção (o título segue como antes; sobrescrita informada ⇒ 400, nunca ignorada). É porta do país.
+  private withholding?: { service: PayableWithholdingPort; repo: PayableWithholdingLinesPort };
 
-  setWithholding(service: WithholdingService, repo: ITaxWithholdingRepository): void {
+  setWithholding(service: PayableWithholdingPort, repo: PayableWithholdingLinesPort): void {
     this.withholding = { service, repo };
   }
 
@@ -382,7 +380,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
     // it can now WRITE (mint a catalog identity), and a mint that survived a rolled-back payable
     // would leave an orphan supplier in the catalog. Mints payableId.
     let payable: Payable;
-    let baixas: BaixaRetencao[] = [];
+    let baixas: WithholdingSettlement[] = [];
     let withholdingAvisos: string[] = [];
     try {
       payable = await this.payableRepo.runTransaction(async (tx) => {
@@ -593,7 +591,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
    * RETENCOES-FONTE PR-2 (item 15; F-RET-10 a): lança a baixa sem caixa da retenção — D 2.1.2 / C conta a recolher, sob
    * `sourceId = paymentId` (idempotente). Best-effort: o título e a retenção já estão commitados; o reconcile refaz.
    */
-  private async postWithholdingBestEffort(scope: AccountingScope, payable: Payable, b: BaixaRetencao): Promise<void> {
+  private async postWithholdingBestEffort(scope: AccountingScope, payable: Payable, b: WithholdingSettlement): Promise<void> {
     try {
       const entry = await this.posting.postEntry(scope, this.buildWithholdingInput(scope, payable, b.paymentId, b.amountCents, b.accountCode, b.date, b.tributo));
       await this.payableRepo.updatePayment(scope, b.paymentId, { entryId: entry.id });
@@ -823,7 +821,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
 
     let posted = false;
     let payment: PayablePayment | undefined;
-    let baixas: BaixaRetencao[] = [];
+    let baixas: WithholdingSettlement[] = [];
     try {
       // Mint the payment row (ACTIVE) — its id is the settlement idempotency key (D3). RETENCOES-FONTE PR-2: na mesma tx, as
       // baixas WITHHOLDING da CSRF desta parcela, as TaxWithholding (origin = este PAYMENT) e o título de imposto (item 17).
@@ -1559,7 +1557,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
             // Review A6: a conta é a do título de imposto (a que a baixa do DARF vai debitar); sem título, a do perfil atual.
             const titulo = tw.taxPayableId ? await this.payableRepo.findById(scope, tw.taxPayableId) : null;
             const doTitulo = titulo?.liabilityAccountId ? await this.accountRepo.findById(scope, titulo.liabilityAccountId) : null;
-            const conta = doTitulo ?? (await this.withholding.service.contaParaBaixa(scope, tw.tributo as TaxWithholdingTributo));
+            const conta = doTitulo ?? (await this.withholding.service.contaParaBaixa(scope, tw.tributo));
             const entry = await this.posting.postEntry(
               scope,
               this.buildWithholdingInput(scope, payable, payment.id, centsFromDb(payment.amountCents), conta.code, this.toDateOnly(payment.paidAt), tw.tributo),
