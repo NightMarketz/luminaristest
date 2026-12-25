@@ -152,7 +152,7 @@ describe('CashFlowReportService.cashFlowStatement — reconciliation (ledger ide
 
     const windowedCall = gba.mock.calls.find((c) => (c[2] as GroupOpts)?.from);
     expect(windowedCall).toBeDefined();
-    expect((windowedCall![2] as GroupOpts).excludeSourceTypes).toEqual(['closing']);
+    expect((windowedCall![2] as GroupOpts).excludeSourceTypes).toEqual(['closing', 'fixed_asset.depreciation']);
     expect((windowedCall![2] as GroupOpts).from).toBeInstanceOf(Date);
   });
 });
@@ -230,7 +230,7 @@ describe('CashFlowReportService.cashFlowStatement — section classification', (
     expect(report.operating.netResultCents).toBe('20000'); // DRE result preserved (seeds Operating only)
     // The closing entry is filtered upstream — that is WHY the appropriation never reaches Financing.
     const windowedCall = gba.mock.calls.find((c) => (c[2] as GroupOpts)?.from);
-    expect((windowedCall![2] as GroupOpts).excludeSourceTypes).toEqual(['closing']);
+    expect((windowedCall![2] as GroupOpts).excludeSourceTypes).toEqual(['closing', 'fixed_asset.depreciation']);
     // Value invariant intact (exact int): opening 5000 + (−5000) === closing 0.
     expect(report.reconciliation.sectionsTotalCents).toBe('-5000');
     expect(report.reconciliation.computedClosingCents).toBe('0');

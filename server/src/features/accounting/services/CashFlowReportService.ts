@@ -9,6 +9,7 @@ import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { CLOSING_SOURCE_TYPE } from '../models/closing';
 import { scopeToday } from '../../platform/public/dates';
 import { STATEMENT_MAPPING_VERSION } from './StatementMappingFixture';
+import { DEPRECIATION_SOURCE_TYPE } from './DepreciationService';
 import type { AccountingReportService } from './AccountingReportService';
 import { DISPONIVEL_CODE, isCodeUnder } from '../fixtures/ChartOfAccountsFixture';
 
@@ -34,6 +35,13 @@ export const INVESTING_ASSET_CODE_PREFIXES: readonly string[] = ['1.2'];
  * operacional, como os demais tributos a recolher.
  */
 export const FINANCING_LIABILITY_CODE_PREFIXES: readonly string[] = ['2.2', '2.1.7.01', '2.1.7.02'];
+
+/**
+ * Lançamentos sem perna de caixa que ficam fora das seções. Encerramento: zera o resultado. Depreciação (lacuna 9a19): a
+ * despesa cairia em Operacional e a acumulada (1.2.x) em Investimento, como se o bem tivesse rendido caixa; fora das
+ * seções, ela segue no resultado da DRE e volta em `adjustmentsCents`. Cada um soma zero, então o total não muda.
+ */
+export const NON_CASH_SOURCE_TYPES: readonly string[] = [CLOSING_SOURCE_TYPE, DEPRECIATION_SOURCE_TYPE];
 
 export type CashFlowSectionId = 'operating' | 'investing' | 'financing';
 
@@ -227,11 +235,12 @@ export class CashFlowReportService {
         });
 
       const [windowedTotals, openingTotals, closingTotals, incomeStatement] = await Promise.all([
-        // Windowed sections: exclude the closing entry (operational, DRE-aligned).
+        // Windowed sections: exclude the closing entry (operational, DRE-aligned) and depreciation, with their reversals.
         this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, {
           from: fromDate,
           to: asOf,
-          excludeSourceTypes: [CLOSING_SOURCE_TYPE],
+          excludeSourceTypes: [...NON_CASH_SOURCE_TYPES],
+          excludeReversalsOfExcluded: true,
         }),
         // Opening / closing cash: cumulative, full history (closing entry has no cash leg).
         this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, { to: priorYearEnd }),
