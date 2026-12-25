@@ -9,11 +9,22 @@ import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { formatScopeDateBR, formatScopeDateTimeBR } from '../../dashboard/shared/utils/formatters';
 import { useAccountingT } from '../lib/useAccountingT';
 import { SimplesApuracaoPanel } from './SimplesApuracaoPanel';
+import { ApuracaoIrpjCsllModal } from './apuracao/ApuracaoIrpjCsllModal';
+import { ApurarPeriodo } from './apuracao/ApurarPeriodo';
+import { TRIBUTOS_LUCRO, periodosDaForma, type EntradaIrpjCsll, type PeriodoApuracao } from './apuracao/entradaIrpjCsll';
+
+/** Um período de IRPJ/CSLL a apurar; `entrada` é o que já foi informado no calendário fiscal. */
+export interface ApurarPedido {
+  periodo: PeriodoApuracao;
+  entrada: EntradaIrpjCsll | null;
+}
 
 interface Props {
   unitId: string;
   /** Ano em que a aba abre (atalho do calendário fiscal); ausente = o corrente. */
   anoInicial?: number;
+  /** "Conferir e confirmar" do calendário fiscal: a aba já abre apurando este período. */
+  apurarInicial?: ApurarPedido;
   /** FE-INCR-SIMPLES item 8: atalho do detalhe MEI para o enquadramento no perfil fiscal do ano. */
   onIrParaEnquadramentoMei?: (ano: number) => void;
 }
@@ -25,12 +36,13 @@ const ehSimplesOuMei = (v: CompanyFiscalProfileView): v is CompanyFiscalProfileV
 /**
  * Aba "Apuração" (FE-INCR-TAX-ASSESSMENT PR-1 — BRIEF §1 itens 1–4 e 7; F-1 a, F-3 a, F-5 a). Leitura da grade do
  * ano (X7 + X8), detalhe com memória/snapshot/histórico, `avisoParametroLegal` nas vivas e nas substituídas e o
- * reconcile da provisão pendente. Prévia/confirmação (PR-2/PR-3) e MIT (PR-5) ficam fora.
+ * reconcile da provisão pendente. Prévia, confirmação e substituição de IRPJ/CSLL em `apuracao/` (PR-2); as de PIS/Cofins
+ * (PR-3) e o MIT (PR-5) ficam fora.
  * FE-INCR-SIMPLES PR-A item 1 (P4-1 a): o regime do perfil fiscal do ANO decide a grade — SIMPLES/MEI vão para o
  * `SimplesApuracaoPanel` sem chamar o X7/X8; PRESUMIDO/REAL seguem nesta grade; sem perfil, só o aviso.
  * `<table>` + `Modal` (o `GenericTable` é do DynamicTable — mesmo precedente do `LegalParametersPanel`).
  */
-export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMei }: Props) {
+export function TaxAssessmentPanel({ unitId, anoInicial, apurarInicial, onIrParaEnquadramentoMei }: Props) {
   const { t, tRef } = useAccountingT();
   const [ano, setAno] = useState(() => anoInicial ?? new Date().getFullYear());
   // I-2: o texto digitado é local; o ano só é aplicado quando válido (4 dígitos, 2000–2100).
@@ -43,6 +55,8 @@ export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMe
   const [detalhe, setDetalhe] = useState<TaxAssessment | null>(null);
   const [detalheError, setDetalheError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [apurando, setApurando] = useState<ApurarPedido | null>(apurarInicial ?? null);
+  const [confirmado, setConfirmado] = useState<string | null>(null);
   // I-1 / M-3: só a última requisição de cada tipo aplica a resposta (as anteriores chegam fora de ordem e são descartadas).
   const listaReq = useRef(0);
   const detalheReq = useRef(0);
@@ -58,6 +72,10 @@ export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMe
   if (recortePerfilVisto !== recortePerfil) {
     setRecortePerfilVisto(recortePerfil);
     setPerfil({ status: 'loading' });
+    if (recortePerfilVisto !== null) {
+      setApurando(null);
+      setConfirmado(null);
+    }
   }
 
   useEffect(() => {
@@ -117,6 +135,14 @@ export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMe
 
   const grade = useMemo(() => montarGrade(linhas), [linhas]);
   const aberta: CelulaTributo | undefined = celula ? grade.find((g) => g.periodo === celula.periodo)?.tributos[celula.tributo] : undefined;
+
+  // IRPJ/CSLL do período em apuração: as vivas que a confirmação substitui e o que cai junto com elas.
+  const periodos = periodosDaForma(regimeX7 && perfilDoAno.view ? perfilDoAno.view.formaApuracaoIrpjCsll : null);
+  const vivasDe = (p: string) => TRIBUTOS_LUCRO.flatMap((tr) => {
+    const atual = grade.find((g) => g.periodo === p)?.tributos[tr]?.atual;
+    return atual?.status === 'CONFIRMED' ? [atual] : [];
+  });
+  const ultimaEntrada = apurando && (grade.find((g) => g.periodo === apurando.periodo)?.tributos.IRPJ?.atual.entradaInformada as EntradaIrpjCsll | null | undefined);
 
   const abrirVersao = useCallback(async (id: string) => {
     const req = ++detalheReq.current;
@@ -196,6 +222,18 @@ export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMe
 
       {regimeX7 && error && <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</div>}
 
+      {confirmado && (
+        <div role="status" className="mb-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+          {t('taxAssessment.apurar.confirmada', 'Apuração confirmada:')} <span className="font-mono">{confirmado}</span>
+        </div>
+      )}
+      {regimeX7 && !loading && !error && listaDoAno === ano && (
+        <ApurarPeriodo
+          key={`${unitId}-${ano}`} periodos={periodos} grade={grade}
+          onApurar={(periodo) => { setConfirmado(null); setApurando({ periodo, entrada: null }); }}
+        />
+      )}
+
       {perfilDoAno.status === 'loading' ? (
         <div className="py-8 text-center text-sm text-neutral-500">{t('taxAssessment.loading', 'Carregando…')}</div>
       ) : perfilDoAno.status === 'error' ? (
@@ -245,6 +283,21 @@ export function TaxAssessmentPanel({ unitId, anoInicial, onIrParaEnquadramentoMe
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* Segue aberto na recarga depois de uma confirmação recusada (`loading`): o que a pessoa digitou não se perde. */}
+      {apurando && regimeX7 && listaDoAno === ano && (
+        <ApuracaoIrpjCsllModal
+          key={`${unitId}-${ano}-${apurando.periodo}`}
+          unitId={unitId} ano={ano} periodo={apurando.periodo}
+          vivas={vivasDe(apurando.periodo)}
+          seguintes={periodos.slice(periodos.indexOf(apurando.periodo) + 1).filter((p) => vivasDe(p).length > 0)}
+          entradaInicial={apurando.entrada ?? ultimaEntrada}
+          reaproveitada={!apurando.entrada && !!ultimaEntrada}
+          onClose={() => setApurando(null)}
+          onConfirmada={() => { setApurando(null); setConfirmado(apurando.periodo); void recarregar(); }}
+          onFalhaAoConfirmar={() => void recarregar()}
+        />
       )}
 
       <Modal

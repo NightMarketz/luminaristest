@@ -7,6 +7,7 @@ import { OBRIGACOES_UI, type AbaDestino } from '../../lib/paises/br/obrigacoes';
 import { useAccountingT } from '../../lib/useAccountingT';
 import type { EntradaIrpjCsll, PeriodoApuracao } from '../apuracao/entradaIrpjCsll';
 import { Field, inputClass } from '../spedFormParts';
+import type { ApurarPedido } from '../TaxAssessmentPanel';
 import { InformarDadosModal } from './InformarDadosModal';
 import { useRotulos } from './ObrigacoesTabela';
 
@@ -19,6 +20,7 @@ interface Props {
   onDesfazer: () => Promise<boolean>;
   onRecalcular: () => Promise<boolean>;
   onInformar: (entrada: EntradaIrpjCsll) => Promise<boolean>;
+  onConferir: (pedido: ApurarPedido) => void;
   onIrPara: (aba: AbaDestino) => void;
 }
 
@@ -29,7 +31,7 @@ const principal = 'rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold t
 const RECALCULADAS: readonly string[] = ['EXPECTED', 'AWAITING_PREREQUISITE', 'PREVIEW_CALCULATED', 'AWAITING_HUMAN'];
 
 /** O que a pessoa faz com uma obrigação (FE-INCR-AGENDA-FISCAL PR-3). Quem decide se vale é o servidor. */
-export function ObrigacaoAcoes({ obrigacao: o, erro, podeEscrever, ocupado, onMarcar, onDesfazer, onRecalcular, onInformar, onIrPara }: Props) {
+export function ObrigacaoAcoes({ obrigacao: o, erro, podeEscrever, ocupado, onMarcar, onDesfazer, onRecalcular, onInformar, onConferir, onIrPara }: Props) {
   const { t } = useAccountingT();
   const { confirm, confirmNode } = useConfirmModal();
   const [form, setForm] = useState<'entrega' | 'dispensa' | null>(null);
@@ -98,6 +100,11 @@ export function ObrigacaoAcoes({ obrigacao: o, erro, podeEscrever, ocupado, onMa
           {o.marked && (
             <button type="button" disabled={ocupado} onClick={desfazer} className={botao}>
               {t('taxObligations.mark.undo', 'Desfazer')}
+            </button>
+          )}
+          {recebeEntrada && o.preview && (
+            <button type="button" onClick={() => onConferir({ periodo: o.period.slice(5) as PeriodoApuracao, entrada: o.informedInput as EntradaIrpjCsll | null })} className={principal}>
+              {t('taxObligations.informar.conferir', 'Conferir e confirmar')}
             </button>
           )}
           {recebeEntrada && (

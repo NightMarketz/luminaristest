@@ -1,5 +1,5 @@
 import { apiClient } from '../api/api-client';
-import type { TaxAssessmentListQueryInput, TaxAssessmentScopeQueryInput } from '@/types/contracts/accounting/TaxAssessmentDto.gen';
+import type { TaxAssessmentConfirmInput, TaxAssessmentListQueryInput, TaxAssessmentPreviewInput, TaxAssessmentScopeQueryInput } from '@/types/contracts/accounting/TaxAssessmentDto.gen';
 
 /**
  * Apuração IRPJ/CSLL (X7) e PIS/Cofins (X8) — leitura + reconcile da provisão (FE-INCR-TAX-ASSESSMENT PR-1).
@@ -39,6 +39,8 @@ export interface TaxAssessment {
   tabelaVersao: string;
   parametrosSha256: string | null;
   avisoParametroLegal: string | null;
+  /** O que a pessoa informou ao confirmar. `null` na apuração sem entrada gravada. */
+  entradaInformada: Record<string, unknown> | null;
   memoria: MemoriaLinha[];
   confirmedAt: string;
 }
@@ -50,6 +52,27 @@ export interface RetencaoSugerida {
   valorCents: string;
   jaDeduzidoCents: string;
   ids: string[];
+}
+
+/** Espelho de `TaxAssessmentPreviewLinha` do BE: a apuração antes de existir. */
+export type TaxAssessmentPreviewLinha = Omit<
+  TaxAssessment,
+  'id' | 'status' | 'supersedesId' | 'provisaoPendente' | 'confirmedAt' | 'parametrosSha256' | 'avisoParametroLegal' | 'entradaInformada'
+>;
+
+export interface TaxAssessmentPreview {
+  irpj: TaxAssessmentPreviewLinha;
+  csll: TaxAssessmentPreviewLinha;
+  provisaoContasConfiguradas: boolean;
+  avisos: string[];
+  retencoesSugeridas: RetencaoSugerida[];
+}
+
+/** As 2 gravadas + os períodos seguintes que a substituição derrubou. */
+export interface TaxAssessmentConfirmation {
+  irpj: TaxAssessment;
+  csll: TaxAssessment;
+  reconfirmar: string[];
 }
 
 const enc = encodeURIComponent;
@@ -67,6 +90,16 @@ export const taxAssessmentsService = {
   /** Detalhe com a memória de cálculo. */
   async get(id: string, query: TaxAssessmentScopeQueryInput): Promise<TaxAssessment> {
     return (await apiClient.get<ApiEnvelope<TaxAssessment>>(`/accounting/tax-assessments/${enc(id)}?unitId=${enc(query.unitId)}`)).data;
+  },
+
+  /** Prévia de IRPJ + CSLL do período; não grava. Quem chama mostra o erro (`silent`). */
+  async preview(body: TaxAssessmentPreviewInput): Promise<TaxAssessmentPreview> {
+    return (await apiClient.post<ApiEnvelope<TaxAssessmentPreview>>('/accounting/tax-assessments/preview', body, { silent: true })).data;
+  },
+
+  /** Confirma pelo valor da prévia (`expectedAPagarCents`); com `supersedesIds`, substitui as vivas do período. */
+  async confirm(body: TaxAssessmentConfirmInput): Promise<TaxAssessmentConfirmation> {
+    return (await apiClient.post<ApiEnvelope<TaxAssessmentConfirmation>>('/accounting/tax-assessments', body, { silent: true })).data;
   },
 
   /** Reconcilia a provisão pendente (idempotente no BE). */

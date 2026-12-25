@@ -8,6 +8,7 @@ import type { AbaDestino } from '../../lib/paises/br/obrigacoes';
 import { useAccountingT } from '../../lib/useAccountingT';
 import { Field, inputClass } from '../spedFormParts';
 import { ConfiguracoesDoAno } from './ConfiguracoesDoAno';
+import type { ApurarPedido } from '../TaxAssessmentPanel';
 import { ObrigacaoAcoes } from './ObrigacaoAcoes';
 import { ObrigacaoDetalhe } from './ObrigacaoDetalhe';
 import { ObrigacoesTabela } from './ObrigacoesTabela';
@@ -65,7 +66,7 @@ function FaixaViradaDoAno({ ano, ocupado, onCopiar }: { ano: number; ocupado: bo
 export function CalendarioFiscalPanel({ unitId, units, onIrPara }: {
   unitId: string;
   units: { id: string; label: string }[];
-  onIrPara: (aba: AbaDestino, ano: number) => void;
+  onIrPara: (aba: AbaDestino, ano: number, apurar?: ApurarPedido) => void;
 }) {
   const { t } = useAccountingT();
   const [ano, setAno] = useState(() => Number(scopeToday().slice(0, 4)));
@@ -185,6 +186,7 @@ export function CalendarioFiscalPanel({ unitId, units, onIrPara }: {
             onDesfazer={() => desfazer(detalhe.id)}
             onRecalcular={() => recalcular(detalhe.id)}
             onInformar={(entrada) => informar(detalhe.id, entrada)}
+            onConferir={(pedido) => onIrPara('apuracao', ano, pedido)}
             onIrPara={(aba) => onIrPara(aba, ano)}
           />
         </ObrigacaoDetalhe>

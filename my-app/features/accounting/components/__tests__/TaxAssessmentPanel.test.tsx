@@ -10,6 +10,8 @@ import { formatCentsStr, montarGrade } from '../../lib/taxAssessmentGrid';
 const list = vi.fn();
 const get = vi.fn();
 const reconcileProvisao = vi.fn();
+const preview = vi.fn();
+const confirm = vi.fn();
 // FE-INCR-SIMPLES item 1: a aba lê o regime do perfil do ano antes da grade; aqui o ano é Presumido (grade X7/X8).
 const getPerfil = vi.fn();
 vi.mock('../../../../lib/services/companyFiscalProfile.service', () => ({
@@ -20,13 +22,15 @@ vi.mock('../../../../lib/services/taxAssessments.service', () => ({
     list: (...a: unknown[]) => list(...a),
     get: (...a: unknown[]) => get(...a),
     reconcileProvisao: (...a: unknown[]) => reconcileProvisao(...a),
+    preview: (...a: unknown[]) => preview(...a),
+    confirm: (...a: unknown[]) => confirm(...a),
   },
 }));
 
 const ta = (id: string, extra: Partial<TaxAssessment> = {}): TaxAssessment => ({
   id, tributo: 'IRPJ', periodo: 'T01', modo: 'PRESUMIDO', codigoReceita: '208901', baseCents: '100000', devidoCents: '15000',
   deducoesCents: '0', aPagarCents: '15000', saldoNegativoCents: '0', diferencaPostergadaCents: '0', status: 'CONFIRMED',
-  supersedesId: null, provisaoPendente: false, tabelaVersao: 'v1', parametrosSha256: 'abc123', avisoParametroLegal: null,
+  supersedesId: null, provisaoPendente: false, tabelaVersao: 'v1', parametrosSha256: 'abc123', avisoParametroLegal: null, entradaInformada: null,
   memoria: [{ codigo: 'BASE', descricao: 'Base presumida', valorCents: '100000', fonte: 'Lei 9.249 art. 15' }],
   confirmedAt: '2026-04-10T12:00:00.000Z', ...extra,
 });
@@ -297,5 +301,94 @@ describe('TaxAssessmentPanel — troca de unidade', () => {
     await screen.findByTestId('celula-T01-CSLL');
     rerender(<TaxAssessmentPanel unitId="u2" />);
     expect(list).not.toHaveBeenCalledWith(expect.objectContaining({ unitId: 'u2' }));
+  });
+});
+
+/** Itens 5 e 6: apurar pela aba. Vai no fim de TaxAssessmentPanel.test.tsx (o mock do serviço ganha preview e confirm). */
+describe('TaxAssessmentPanel — apurar IRPJ e CSLL (itens 5 e 6)', () => {
+  const previa = { irpj: { ...irpjViva, aPagarCents: '100' }, csll: { ...csll, aPagarCents: '200' }, provisaoContasConfiguradas: true, avisos: [], retencoesSugeridas: [] };
+  beforeEach(() => {
+    getPerfil.mockResolvedValue({ regime: 'PRESUMIDO', formaApuracaoIrpjCsll: null });
+    preview.mockResolvedValue(previa);
+    confirm.mockResolvedValue({ irpj: irpjViva, csll, reconfirmar: [] });
+  });
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it('ano vazio: começa no primeiro trimestre; confirmar recarrega a grade', async () => {
+    list.mockResolvedValue([]);
+    render(<TaxAssessmentPanel unitId="u1" />);
+    expect(await screen.findByLabelText('Período a apurar')).toHaveValue('T01');
+    fireEvent.click(screen.getByRole('button', { name: 'Apurar IRPJ e CSLL' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Calcular prévia' }));
+    list.mockResolvedValue([irpjViva, csll]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar apuração' }));
+    expect(await screen.findByTestId('celula-T01-IRPJ')).toHaveTextContent('Confirmada');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText('Período a apurar')).toHaveValue('T02');
+  });
+
+  it('forma anual: doze meses e o ajuste', async () => {
+    getPerfil.mockResolvedValue({ regime: 'REAL', formaApuracaoIrpjCsll: 'ANUAL' });
+    list.mockResolvedValue([]);
+    render(<TaxAssessmentPanel unitId="u1" />);
+    expect(within(await screen.findByLabelText('Período a apurar')).getAllByRole('option')).toHaveLength(13);
+  });
+
+  it('substituir o T01 avisa que o T02 cai junto', async () => {
+    list.mockResolvedValue([irpjViva, csll, ta('i2', { periodo: 'T02' }), ta('c2', { periodo: 'T02', tributo: 'CSLL' })]);
+    render(<TaxAssessmentPanel unitId="u1" />);
+    fireEvent.change(await screen.findByLabelText('Período a apurar'), { target: { value: 'T01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apurar IRPJ e CSLL' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Calcular prévia' }));
+    expect(await screen.findByTestId('aviso-substituicao')).toHaveTextContent('T02');
+    fireEvent.click(screen.getByRole('button', { name: 'Substituir apuração' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ supersedesIds: ['csll-1', 'irpj-v2'] })));
+  });
+
+  it('período derrubado pela substituição fica no aviso, com atalho, até ser refeito', async () => {
+    list.mockResolvedValue([irpjViva, csll, ta('i2', { periodo: 'T02', status: 'SUPERSEDED' }), ta('c2', { periodo: 'T02', tributo: 'CSLL', status: 'SUPERSEDED' })]);
+    render(<TaxAssessmentPanel unitId="u1" />);
+    fireEvent.click(within(await screen.findByTestId('a-refazer')).getByRole('button', { name: 'Refazer T02' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByTestId('aviso-substituicao')).toBeNull();
+  });
+
+  const DEDUCAO = { deducoes: [{ tributo: 'IRPJ', tipo: 'IRRF', valorCents: '12345' }] };
+  it('refazer parte do que foi informado na última apuração, e avisa', async () => {
+    list.mockResolvedValue([ta('i1', { entradaInformada: DEDUCAO }), ta('c1', { tributo: 'CSLL', entradaInformada: DEDUCAO })]);
+    render(<TaxAssessmentPanel unitId="u1" />);
+    fireEvent.change(await screen.findByLabelText('Período a apurar'), { target: { value: 'T01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apurar IRPJ e CSLL' }));
+    expect(await screen.findByText(/Preenchido com o que foi informado/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular prévia' }));
+    await waitFor(() => expect(preview).toHaveBeenCalledWith(expect.objectContaining({ periodo: 'T01', ...DEDUCAO })));
+  });
+
+  it('5.4: aberta pelo calendário, já apura o período com o que foi informado lá', async () => {
+    list.mockResolvedValue([]);
+    render(<TaxAssessmentPanel unitId="u1" anoInicial={2027} apurarInicial={{ periodo: 'T02', entrada: DEDUCAO as never }} />);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Apurar IRPJ e CSLL');
+    fireEvent.click(screen.getByRole('button', { name: 'Calcular prévia' }));
+    await waitFor(() => expect(preview).toHaveBeenCalledWith({ unitId: 'u1', anoCalendario: 2027, periodo: 'T02', ...DEDUCAO }));
+  });
+
+  it('confirmação recusada: a lista recarrega e o formulário segue aberto', async () => {
+    list.mockResolvedValue([]);
+    confirm.mockRejectedValue({ status: 409, code: 'TAX_ASSESSMENT_CAS' });
+    render(<TaxAssessmentPanel unitId="u1" apurarInicial={{ periodo: 'T01', entrada: DEDUCAO as never }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Calcular prévia' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar apuração' }));
+    expect(await screen.findByText(/O valor a pagar mudou desde a prévia/)).toBeInTheDocument();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('deducao-0')).toBeInTheDocument();
+  });
+
+  it('trocar de unidade fecha a apuração aberta', async () => {
+    list.mockResolvedValue([]);
+    const { rerender } = render(<TaxAssessmentPanel unitId="u1" apurarInicial={{ periodo: 'T01', entrada: null }} />);
+    await screen.findByRole('dialog');
+    rerender(<TaxAssessmentPanel unitId="u2" apurarInicial={{ periodo: 'T01', entrada: null }} />);
+    await screen.findByLabelText('Período a apurar');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

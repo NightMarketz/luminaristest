@@ -170,11 +170,13 @@ export interface TaxAssessmentView {
   parametrosSha256: string | null;
   /** PR-4 (item 10): aviso da mudança de parâmetro legal ("reconfirme" / "valor mudou depois do pagamento"). */
   avisoParametroLegal: string | null;
+  /** O que a pessoa informou ao confirmar (AGENDA-FISCAL PR-5): a tela refaz o período a partir daqui, sem perder as deduções. */
+  entradaInformada: Record<string, unknown> | null;
   memoria: MemoriaLinha[];
   confirmedAt: string;
 }
 
-export type TaxAssessmentPreviewLinha = Omit<TaxAssessmentView, 'id' | 'status' | 'supersedesId' | 'provisaoPendente' | 'confirmedAt' | 'parametrosSha256' | 'avisoParametroLegal'>;
+export type TaxAssessmentPreviewLinha = Omit<TaxAssessmentView, 'id' | 'status' | 'supersedesId' | 'provisaoPendente' | 'confirmedAt' | 'parametrosSha256' | 'avisoParametroLegal' | 'entradaInformada'>;
 
 /**
  * RETENCOES-FONTE item 29: o que os clientes retiveram no período lido, menos o que os meses confirmados já deduziram (só no
@@ -1102,6 +1104,7 @@ export function toView(row: TaxAssessment): TaxAssessmentView {
     tabelaVersao: row.tabelaVersao,
     parametrosSha256: row.parametrosSha256,
     avisoParametroLegal: row.avisoParametroLegal,
+    entradaInformada: row.entradaInformada as Record<string, unknown> | null,
     memoria: MemoriaCalculoSchema.parse(row.memoria),
     confirmedAt: row.confirmedAt.toISOString(),
   };

@@ -94,6 +94,21 @@ describe('Calendário fiscal — "Informar dados" do IRPJ e da CSLL (AGENDA-FISC
     expect(screen.queryByText(TITULO)).toBeNull();
   });
 
+  it('5.4: com prévia, "Conferir e confirmar" leva o período e o já informado para a Apuração; sem prévia, não aparece', async () => {
+    const irPara = vi.fn();
+    const linha = (tributo: string) => ({ baseCents: '1000', dueCents: '150', payableCents: '150', tributo });
+    const preview = { taxes: { IRPJ: linha('IRPJ'), CSLL: linha('CSLL') }, parametersSha256: null, notices: [], calculatedAt: `${ANO}-04-01T12:00:00.000Z` };
+    list.mockResolvedValue([irpj({ preview: preview as unknown as TaxObligationViewInput['preview'], informedInput: DUAS })]);
+    render(<CalendarioFiscalPanel unitId="u1" units={[]} onIrPara={irPara} />);
+    fireEvent.click(within(await screen.findByTestId('obrigacao-a')).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir e confirmar' }));
+    expect(irPara).toHaveBeenCalledWith('apuracao', ANO, { periodo: 'T01', entrada: DUAS });
+    expect(setInput).not.toHaveBeenCalled();
+    cleanup();
+    await abrirDetalhe(irpj());
+    expect(screen.queryByRole('button', { name: 'Conferir e confirmar' })).toBeNull();
+  });
+
   it.each([
     ['imposto sem entrada', irpj({ obligation: 'CBS', period: `${ANO}-01` })],
     ['já confirmada', irpj({ state: 'CONFIRMED', sourceId: 'ta-1' })],

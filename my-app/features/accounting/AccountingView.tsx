@@ -35,7 +35,7 @@ import { FixedAssetsPanel, type FixedAssetsSectionId } from './components/FixedA
 import { FiscalProfilePanel } from './components/FiscalProfilePanel';
 import { AssinadorLocalSection } from './components/dfe/AssinadorLocalSection';
 import { FiscalCertificateSection } from './components/dfe/FiscalCertificateSection';
-import { TaxAssessmentPanel } from './components/TaxAssessmentPanel';
+import { TaxAssessmentPanel, type ApurarPedido } from './components/TaxAssessmentPanel';
 import { MeiEnquadramentoSection } from './components/MeiEnquadramentoSection';
 import { PresumidoServicosSection } from './components/PresumidoServicosSection';
 import { ServiceFiscalProfilesPanel } from './components/ServiceFiscalProfilesPanel';
@@ -219,6 +219,7 @@ export function AccountingView() {
   const [meiAno, setMeiAno] = useState<number | undefined>(undefined);
   // Ano em que a Apuração abre quando quem leva é o calendário fiscal (FE-INCR-AGENDA-FISCAL 3.7). Volta a `undefined` ao sair.
   const [apuracaoAno, setApuracaoAno] = useState<number | undefined>(undefined);
+  const [apurarPedido, setApurarPedido] = useState<ApurarPedido | undefined>(undefined); // "Conferir e confirmar" (5.4)
   // Folha em que a Conciliação abre — o atalho "Ver extratos e baixas" da aba Cobrança (FE-INCR-PAYMENT-PROVIDER
   // item 24). Volta a `undefined` (primeira folha) ao sair da aba.
   const [reconGlAccountId, setReconGlAccountId] = useState<string | undefined>(undefined);
@@ -262,7 +263,10 @@ export function AccountingView() {
     setSeenTab(activeTab);
     if (activeTab !== 'imobilizado') setFixedAssetsSection('bens');
     if (activeTab !== 'conciliacao') setReconGlAccountId(undefined);
-    if (activeTab !== 'apuracao') setApuracaoAno(undefined);
+    if (activeTab !== 'apuracao') {
+      setApuracaoAno(undefined);
+      setApurarPedido(undefined);
+    }
     if (seenTab === 'contas-a-receber') setPendingChargesSeed(null);
     if (seenTab === pendingCounterpartyFilter?.target) setPendingCounterpartyFilter(null);
     if (seenTab === 'contas-a-pagar' && unitId) setInventoryPurchaseSeed(null);
@@ -681,12 +685,12 @@ export function AccountingView() {
       )}
 
       {activeTab === 'calendario-fiscal' && unitId && (
-        <CalendarioFiscalPanel unitId={unitId} units={units} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); if (aba === 'apuracao') setApuracaoAno(ano); setActiveTab(aba); }} />
+        <CalendarioFiscalPanel unitId={unitId} units={units} onIrPara={(aba, ano, apurar) => { if (aba === 'perfil-fiscal') setMeiAno(ano); if (aba === 'apuracao') { setApuracaoAno(ano); setApurarPedido(apurar); } setActiveTab(aba); }} />
       )}
 
       {/* ── Apuração (IRPJ/CSLL + PIS/Cofins) tab — FE-INCR-TAX-ASSESSMENT PR-1 ── */}
       {activeTab === 'apuracao' && unitId && (
-        <TaxAssessmentPanel unitId={unitId} anoInicial={apuracaoAno} onIrParaEnquadramentoMei={(ano) => { setMeiAno(ano); setActiveTab('perfil-fiscal'); }} />
+        <TaxAssessmentPanel unitId={unitId} anoInicial={apuracaoAno} apurarInicial={apurarPedido} onIrParaEnquadramentoMei={(ano) => { setMeiAno(ano); setActiveTab('perfil-fiscal'); }} />
       )}
 
       {activeTab === 'pendencias' && unitId && <ReconcilePendingPanel key={`pendencias-${unitId}`} unitId={unitId} />}

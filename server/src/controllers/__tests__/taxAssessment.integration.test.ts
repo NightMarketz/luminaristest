@@ -204,6 +204,10 @@ describe('X7 PR-2 — apuração IRPJ/CSLL: prévia, confirmação, leitura', ()
     expect(um.status).toBe(200);
     expect(um.body.data.memoria.map((m: { codigo: string }) => m.codigo)).toEqual(expect.arrayContaining(['RECEITA_SERVICO', 'BASE', 'DEVIDO', 'DEDUCAO_1', 'A_PAGAR']));
     expect(um.body.data).toMatchObject({ aPagarCents: '7300000', deducoesCents: '100000', provisaoPendente: true });
+    // AGENDA-FISCAL PR-5: a lista e a leitura devolvem o que foi informado; a tela refaz o período a partir daqui.
+    const informada = { deducoes: [{ tributo: 'IRPJ', tipo: 'IRRF', valorCents: '100000' }] };
+    expect(um.body.data.entradaInformada).toMatchObject(informada);
+    expect(lista.body.data[0].entradaInformada).toMatchObject(informada);
 
     const outro = await novoDono('PRESUMIDO');
     const alheio = await request(app).get(`${BASE}/${sub.body.data.irpj.id}`).set(authHeader(outro)).query({ unitId: dono.unitId });
