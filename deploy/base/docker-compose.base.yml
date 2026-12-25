@@ -12,6 +12,18 @@ services:
       APP_RELEASE: ${APP_RELEASE:?defina APP_RELEASE (release-AAAAMMDD-HHMM)}
       JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env da instancia}
       OPENAI_API_KEY: ${OPENAI_API_KEY:?defina OPENAI_API_KEY no .env da instancia}
+      # Chaveiros que cifram segredos em repouso (secretBox). Opcionais: sem o par, só a função que usa responde 503.
+      # Keyring novo no código entra aqui (scripts/deploy-compose-keyrings.test.mjs).
+      PAYMENT_CREDENTIAL_KEYS: ${PAYMENT_CREDENTIAL_KEYS:-}
+      PAYMENT_CREDENTIAL_KEY_ACTIVE: ${PAYMENT_CREDENTIAL_KEY_ACTIVE:-}
+      DFE_CERT_KEYS: ${DFE_CERT_KEYS:-}
+      DFE_CERT_KEY_ACTIVE: ${DFE_CERT_KEY_ACTIVE:-}
+      DFE_PSC_KEYS: ${DFE_PSC_KEYS:-}
+      DFE_PSC_KEY_ACTIVE: ${DFE_PSC_KEY_ACTIVE:-}
+      LLM_CREDENTIAL_KEYS: ${LLM_CREDENTIAL_KEYS:-}
+      LLM_CREDENTIAL_KEY_ACTIVE: ${LLM_CREDENTIAL_KEY_ACTIVE:-}
+      DP_AUDIT_KEYS: ${DP_AUDIT_KEYS:-}
+      DP_AUDIT_KEY_ACTIVE: ${DP_AUDIT_KEY_ACTIVE:-}
       DATABASE_URL: file:/data/dev.db
       VECTOR_DB_PATH: /data/vectors.db
       ATTACHMENTS_DIR: /app/storage/attachments
