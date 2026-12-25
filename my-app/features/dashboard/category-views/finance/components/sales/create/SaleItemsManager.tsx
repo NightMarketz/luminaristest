@@ -9,6 +9,7 @@ import type { SchemaField, StockIndexEntry } from './types';
 import type { NewSaleItem, SaleVariant } from '../../../types/sales.types';
 import type { IDynamicTableData } from '../../../../../components/shared/dynamic-tables.client';
 import { isActiveProduct } from '../../../../../shared/utils/isActiveProduct';
+import { ExpiryBadge } from '../../../../inventory/components/ExpiryBadge';
 import { isBelowCatalog, lineQuantity, type PackageCatalog, type PackageSaleIssue } from '../../../utils/packageSale';
 
 // ─────────────────────────────────────────────────────────────
@@ -222,6 +223,7 @@ export function SaleItemsManager({
                                                             : t('finance_view:sales.items.out_of_stock', 'Sem estoque')}
                                                     </span>
                                                 )}
+                                                {stockEntry?.expired && <ExpiryBadge status="expired" />}
                                             </td>
 
                                             {/* Quantity — os três tipos (F-FE-VP-3 b; serviço: D-2026-11-04-VENDA-QUANTIDADE-SERVICO-E-PV-A) */}

@@ -53,6 +53,21 @@ describe('UnitStockRow', () => {
     expect(screen.getByText('0')).toHaveClass('text-gray-300');
   });
 
+  it('BAIXO segue o mínimo da unidade e desconta a reserva', () => {
+    const line = (data: Record<string, unknown>) => ({ id: 'i1', data: { salePrice: 9, ...data } }) as never;
+    row(line({ stock: 9, reorderPoint: 10 }));
+    expect(screen.getByText('BAIXO')).toBeInTheDocument();
+    row(line({ stock: 3, reorderPoint: 2 }));
+    expect(screen.queryByText('BAIXO')).toBeNull();
+    row(line({ stock: 8, reserved: 3 }));
+    expect(screen.getByText('BAIXO')).toBeInTheDocument();
+  });
+
+  it('mostra o selo de vencido da unidade', () => {
+    row({ id: 'i1', data: { stock: 9, salePrice: 9, nextExpiryDate: '2020-01-31T00:00:00.000Z' } } as never);
+    expect(screen.getByText('Vencido')).toBeInTheDocument();
+  });
+
   it('editar só existe com registro de estoque e schema', () => {
     row(stock(1));
     expect(actions()).toMatchObject({ isWidgetMode: false, tableId: 't-pu', record: { id: 'i1' } });

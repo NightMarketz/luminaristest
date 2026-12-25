@@ -10,6 +10,9 @@ import { useTranslation } from 'next-i18next';
 import { RowActionsCell } from '../../shared/components/RowActionsCell';
 import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import type { DynamicRecord, InventoryData, UnitData } from '../hooks/useProductsData';
+import { isLowStockRow } from '../../inventory/lowStock';
+import { expiryStatus, todayInUnit } from '../../inventory/expiry';
+import { ExpiryBadge } from '../../inventory/components/ExpiryBadge';
 
 interface UnitStockRowProps {
     unit: DynamicRecord<UnitData>;
@@ -34,6 +37,8 @@ export function UnitStockRow({
     const renderTypedValue = useRenderTypedValue();
     const unitName = String(unit.data?.name || t('unit_default', 'Unidade'));
     const stockQty = stockData ? Number(stockData.data?.stock || 0) : 0;
+    const isLow = isLowStockRow(stockData?.data);
+    const expiry = expiryStatus(stockData?.data?.nextExpiryDate, todayInUnit(unit.data?.timeZone));
     const stockValue = stockData ? Number(stockData.data?.salePrice || 0) : 0;
 
     const numberFormatMap = useMemo(() => {
@@ -69,6 +74,7 @@ export function UnitStockRow({
                                     <span className="text-[11px] font-bold text-gray-600 dark:text-gray-400 uppercase tracking-tight truncate">
                                         {unitName}
                                     </span>
+                                    <ExpiryBadge status={expiry} />
                                 </div>
                             </td>
                         );
@@ -88,12 +94,12 @@ export function UnitStockRow({
                         return (
                             <td key={`u-col-${colId}`} className="px-2 py-3 text-right truncate border-r border-gray-50 dark:border-gray-800/50">
                                 <div className="flex items-center justify-end gap-2 truncate w-full">
-                                    {stockQty <= 5 && stockQty > 0 && (
+                                    {isLow && stockQty > 0 && (
                                         <span className="text-[9px] font-black bg-red-100 text-red-600 px-1.5 py-0.5 rounded animate-pulse shrink-0">
                                             {t('low_stock', 'BAIXO')}
                                         </span>
                                     )}
-                                    <span className={`text-[13px] font-black tracking-tighter shrink-0 ${stockQty <= 0 ? 'text-gray-300' : stockQty <= 5 ? 'text-red-500' : 'text-emerald-500'}`}>
+                                    <span className={`text-[13px] font-black tracking-tighter shrink-0 ${stockQty <= 0 ? 'text-gray-300' : isLow ? 'text-red-500' : 'text-emerald-500'}`}>
                                         {stockQty} <span className="text-[9px] text-gray-400 ml-0.5">{t('unit_shorthand', 'UN')}</span>
                                     </span>
                                 </div>
