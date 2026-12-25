@@ -230,4 +230,33 @@ describe('/api/dp trabalhador, vínculo e versões (item 46)', () => {
     expect(log).toContain('/api/dp/vinculos');
     expect(log).not.toMatch(/39053344705|11144477735|\b3[01]0000\b/); // CPF e salário desta prova
   });
+
+  // L-20261216-094338-eb52: a lista de vínculos é filtrada por dono. Sem o `userId` no where, o vínculo do outro aparece aqui.
+  it('vínculo de outro dono não aparece na lista nem conta no total, com e sem busca', async () => {
+    const auth = authHeader(outro);
+    const post = async (rota: string, corpo: object) => {
+      const r = await request(app).post(`/api/dp/${rota}`).set(auth).send({ unitId: UNIT_OUTRO, ...corpo });
+      expect(r.status).toBe(201);
+      return r.body.data.id as string;
+    };
+    const lotacaoId = await post('lotacoes', { codigo: 'ALH', descricao: 'Alheia' });
+    const cargoId = await post('cargos', { nome: 'Alheio', cbo: '516120' });
+    const jornadaId = await post('jornadas', { nome: '44h', minutosSemanais: 2640, diasTrabalho: ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'], minutosPorDia: 440, tipoJornada: '9' });
+    const trabalhadorId = await post('trabalhadores', { cpf: '39053344705', nome: 'Zuleica Alheia', nascimento: '1990-03-10' });
+    const alheio = await post('vinculos', {
+      trabalhadorId, matricula: 'ALHEIA-1', dataInicio: '2026-01-01', categoria: '101',
+      versao: { lotacaoId, cargoId, jornadaId, salarioCents: '300000', unidadeSalario: '5' },
+    });
+
+    const lista = async (q?: string) => {
+      const r = await request(app).get('/api/dp/vinculos').set(authHeader(dono)).query({ unitId: UNIT, ...(q && { q }) });
+      expect(r.status).toBe(200);
+      return r.body.data as { items: { id: string }[]; total: number };
+    };
+    const doDono = await prisma.dpVinculo.count({ where: { userId: dono.id, deletedAt: null } });
+    const todos = await lista();
+    expect(todos.items.map((v) => v.id)).not.toContain(alheio);
+    expect(todos.total).toBe(doDono);
+    for (const q of ['ALHEIA-1', 'Zuleica']) expect(await lista(q)).toMatchObject({ items: [], total: 0 });
+  });
 });
