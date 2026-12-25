@@ -118,6 +118,22 @@ export async function assertProductSellable(ctx: RuleContext, item: Record<strin
 }
 
 /**
+ * Pacote inativo não entra em venda. Como o produto (CP-3): só item novo ou troca do pacote; o item já gravado segue.
+ * O campo do preset de pacotes é `active`, e ausente vale ativo (mesma regra do seletor da tela).
+ */
+export async function assertPackageSellable(ctx: RuleContext, item: Record<string, unknown>) {
+  if (!item.packageId) return;
+  const pkg = await ctx.repository.findDataById(String(item.packageId));
+  const data = (pkg?.data as Record<string, unknown> | undefined) ?? null;
+  if (data?.active !== false) return;
+  throw new ValidationError(
+    `O pacote "${String(data.name ?? '')}" está inativo e não pode entrar em venda. Reative o pacote no cadastro para vender.`,
+    { code: 'PACKAGE_INACTIVE' },
+    'PACKAGE_INACTIVE',
+  );
+}
+
+/**
  * Enforce that a sale item references exactly one of productId / serviceId / packageId,
  * that it matches itemType when given, and that product qty > 0. `packageId` points to a
  * prepaid package (Incremento G, monetary) — same XOR shape as product/service, no stock.

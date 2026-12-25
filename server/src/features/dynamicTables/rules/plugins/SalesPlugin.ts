@@ -21,6 +21,7 @@ import { SALE_KEYS } from './sales/shared';
 import {
   loadSaleItems,
   assertProductSellable,
+  assertPackageSellable,
   validateSaleItemXor,
   validateNoMixedItemTypesOnInsert,
   assertParentSaleNotFinalized,
@@ -90,6 +91,7 @@ export const SalesPlugin: RulePlugin = {
       await validateSaleItemXor(ctx, ctx.after ?? {});
       const productChanged = ctx.after?.productId !== ctx.before?.productId;
       if (productChanged) await assertProductSellable(ctx, ctx.after ?? {});
+      if (ctx.after?.packageId !== ctx.before?.packageId) await assertPackageSellable(ctx, ctx.after ?? {});
       if (ctx.after?.productId && (productChanged || Number(ctx.after.quantity || 0) > Number(ctx.before?.quantity || 0))) {
         const parent = await findSaleById(ctx, String(ctx.after.saleId || ctx.before?.saleId || ''));
         await assertProductNotExpired(ctx, ctx.after.productId, (parent?.data as Record<string, unknown> | undefined)?.unitId);
@@ -266,6 +268,12 @@ export const SalesPlugin: RulePlugin = {
       const afterItem = ctx.after ?? {};
       const isProduct = !!afterItem?.productId || (afterItem?.type && String(afterItem.type) === 'Product');
       const isService = !!afterItem?.serviceId || (afterItem?.type && String(afterItem.type) === 'Service');
+      try {
+        await assertPackageSellable(ctx, afterItem);
+      } catch (err) {
+        await deleteSaleIfFirstItem(ctx, String(afterItem?.saleId || ''));
+        throw err;
+      }
       if (isService) {
         const saleId = String(afterItem?.saleId || '');
         const sale = await findSaleById(ctx, saleId);
