@@ -27,10 +27,10 @@ import type { IAccountingPeriodRepository } from '../repositories/IAccountingPer
 import type { AccountingScopeSettingsService } from './AccountingScopeSettingsService';
 import type { PostingService } from './PostingService';
 import type { DepreciationService } from './DepreciationService';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { IFixedAssetDraftCreator, ResolvedFixedAssetItem } from './IFixedAssetDraftCreator';
 
 export const FIXED_ASSET_CREATED = 'fixed_asset.created';

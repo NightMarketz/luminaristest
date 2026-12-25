@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import type { DocumentAttachment } from 'generated/prisma';
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import * as storage from '../../../lib/attachmentStorage';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDocumentAttachmentRepository } from '../repositories/IDocumentAttachmentRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
 import type { ISourceProvenanceRepository } from '../repositories/ISourceProvenanceRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { DocumentAttachmentTargetType } from '../models/DocumentAttachment.model';
 
 /** Input for an upload — file bytes + metadata are derived server-side in the controller. */

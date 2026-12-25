@@ -1,5 +1,5 @@
 import { ValidationError } from '../errors';
-import { MAX_CENTS } from '../../features/accounting/models/money';
+import { MAX_CENTS } from '../../features/platform/models/money';
 import { reaisToCents } from '../saleLine';
 
 /**

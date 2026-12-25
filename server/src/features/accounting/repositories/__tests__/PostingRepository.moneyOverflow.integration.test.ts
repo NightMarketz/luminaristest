@@ -27,7 +27,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { execSync } from 'child_process';
 import { PrismaClient } from 'generated/prisma';
-import { MAX_CENTS, centsFromDb } from '../../models/money';
+import { MAX_CENTS, centsFromDb } from '../../../platform/public/money';
 import { jsonBigintReplacer } from '../../../../lib/jsonBigintReplacer';
 
 const SERVER_ROOT = path.join(__dirname, '../../../../../');

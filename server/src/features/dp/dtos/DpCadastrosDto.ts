@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { isValidCnpj } from '../../../lib/cnpj';
-import { MAX_CENTS } from '../../accounting/models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { CCT_CHAVES, CCT_REGIMES, PISO_ESTADUAL_RESPOSTAS, TP_JORNADA_CODIGOS } from '../models/cadastros';
 import { DIAS_SEMANA } from '../models/escala';
 import { DateOnlySchema } from '../models/vigencia';

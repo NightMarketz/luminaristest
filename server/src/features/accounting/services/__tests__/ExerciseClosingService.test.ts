@@ -1,7 +1,7 @@
 import { ExerciseClosingService } from '../ExerciseClosingService';
 import { ForbiddenError, ValidationError } from '../../../../lib/errors';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { MAX_CENTS } from '../../models/money';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import { MAX_CENTS } from '../../../platform/public/money';
 import type { Account } from 'generated/prisma';
 import type { PostEntryInput } from '../../dtos/PostingDto';
 

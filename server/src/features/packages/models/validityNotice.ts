@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { lastValidDay, type Feriados } from './validity';
 
 /**

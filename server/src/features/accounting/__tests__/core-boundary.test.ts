@@ -106,13 +106,13 @@ describe('core-boundary — o núcleo portável não importa módulo de origem (
  */
 const FEATURE = 'features/accounting';
 const LEDGER_CORE_FILES = [
-  'PostingService', 'PeriodService', 'AuditService', 'ExerciseClosingService', 'ReconciliationService',
+  'PostingService', 'PeriodService', 'ExerciseClosingService', 'ReconciliationService',
 ].map((n) => `${FEATURE}/services/${n}.ts`).concat(
   ['JournalEntry', 'Posting', 'Account', 'AccountingPeriod', 'Reconciliation', 'SourceProvenance'].flatMap((n) => [
     `${FEATURE}/repositories/${n}Repository.ts`,
     `${FEATURE}/repositories/I${n}Repository.ts`,
   ]),
-  // PR-F2-3 do PAIS-NA-BORDA: a trilha de auditoria mora na `platform`; o `AuditService` acima é a ponte dela.
+  // PR-F2-3 do PAIS-NA-BORDA: a trilha de auditoria mora na `platform`.
   ['services/AuditService', 'repositories/AuditRepository', 'repositories/IAuditRepository'].map((n) => `features/platform/${n}.ts`),
 );
 
@@ -179,7 +179,7 @@ describe('núcleo do razão — não importa fiscal nem localização (Onda 1.2,
     expect(FISCAL_OR_LOCALE.test('/x/src/lib/spreadsheet')).toBe(false);
     expect(FISCAL_OR_LOCALE.test('/x/src/features/accounting/services/PostingService')).toBe(false);
     expect(FISCAL_OR_LOCALE.test('/x/src/features/accounting/ports/LedgerPorts')).toBe(false);
-    expect(FISCAL_OR_LOCALE.test('/x/src/features/accounting/models/money')).toBe(false);
+    expect(FISCAL_OR_LOCALE.test('/x/src/features/platform/public/money')).toBe(false);
   });
 
   it('o detector enxerga import `type` e relativo (arquivo plantado em memória)', () => {
@@ -227,14 +227,14 @@ describe('núcleo do razão — não importa fiscal nem localização (Onda 1.2,
   it('o detector da lista fechada enxerga alias `@/` e extensão `.js` (arquivo plantado em memória; lacuna 165b)', () => {
     // O `check:arch` barra os dois (o depcruise resolve alias e `.js`); o jest também precisa, senão a trava no jest tem ponto cego.
     const permitido = c1Permitido();
-    const rel = `${FEATURE}/services/AuditService.ts`;
+    const rel = `${FEATURE}/services/ReconciliationService.ts`;
     const alvo = 'src/features/accounting/services/PeriodService.ts'; // existe e NÃO está na lista da C1
     expect(permitido.test(alvo)).toBe(false);
     const specs = ['./PeriodService', './PeriodService.js', '@/features/accounting/services/PeriodService', '@/features/accounting/services/PeriodService.js'];
     const achado = Object.fromEntries(specs.map((spec) => [spec, importsForaDaLista(rel, `import { PeriodService } from '${spec}';`, permitido)]));
     expect(achado).toEqual(Object.fromEntries(specs.map((spec) => [spec, [`${rel} -> ${alvo}`]])));
     // o que está na lista continua passando pelos mesmos caminhos
-    expect(importsForaDaLista(rel, "import { Money } from '@/features/accounting/models/money';", permitido)).toEqual([]);
-    expect(importsForaDaLista(rel, "import { Money } from '../models/money.js';", permitido)).toEqual([]);
+    expect(importsForaDaLista(rel, "import { Money } from '@/features/platform/public/money';", permitido)).toEqual([]);
+    expect(importsForaDaLista(rel, "import { Money } from '../../platform/public/money.js';", permitido)).toEqual([]);
   });
 });

@@ -1,13 +1,13 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IPartnerRepository, PartnerData } from '../repositories/IPartnerRepository';
 import type { IProfitDistributionRepository } from '../repositories/IProfitDistributionRepository';
 import type { IInterestOnEquityRepository } from '../repositories/IInterestOnEquityRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { CreatePartnerInput, OutraParticipacao } from '../dtos/PartnerDto';
 import type { Partner, Prisma } from 'generated/prisma';
-import { scopeToday } from '../models/dates';
+import { scopeToday } from '../../platform/public/dates';
 import { describeVigencia } from '../models/rotulosMensagem';
 import { PARTICIPACAO_TOTAL_BP, somaParticipacaoBp, tipoPessoaDe, vigenciasSeSobrepoem, vigenteEm } from '../models/partner';
 

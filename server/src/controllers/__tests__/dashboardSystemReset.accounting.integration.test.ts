@@ -31,7 +31,7 @@ import {
 import { AccountingScopeResetRepository, resetDelegate } from '@/features/accounting/repositories/AccountingScopeResetRepository';
 import { AccountingScopeResetPolicy } from '@/features/accounting/policies/AccountingScopeResetPolicy';
 import { AccountingScopeResetService, ACCOUNTING_SCOPE_RESET } from '@/features/accounting/services/AccountingScopeResetService';
-import { AuditService } from '@/features/accounting/services/AuditService';
+import { AuditService } from '@/features/platform/public/audit';
 import {
   AccountingAuditReadGuard,
   CounterpartyNamesReader,
@@ -41,7 +41,7 @@ import { AuditRepository } from '@/features/platform/repositories/AuditRepositor
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 
 const app = makeApp();
 type Who = { id: string; username: string };

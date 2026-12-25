@@ -7,8 +7,8 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/SaleSalesAccountingBridge';
 import { maybeSyncSaleSettled } from '@/features/accounting/services/bridges/SaleSettlementBridge';
 import { A_RECEBER_CODE } from '@/features/accounting/fixtures/ChartOfAccountsFixture';
@@ -17,6 +17,8 @@ import { reconcileIssRetido, retryOneReconcilePendingItem, runAccountingSyncReco
 const app = makeApp();
 const f = () => ApplicationFactory.getInstance();
 const ISS = 'dfe.iss_retido';
+const SP = '3550308';
+const PAYLOAD = JSON.stringify({ infDPS: { cLocEmi: SP, serv: { locPrest: { cLocPrestacao: SP } } } });
 const ANTES_DA_NOTA = '2026-10-05T15:00:00.000Z';
 const ENV = { DFE_PARTNER_NFSE: process.env.DFE_PARTNER_NFSE, DFE_PARTNER_ENV_NFSE: process.env.DFE_PARTNER_ENV_NFSE };
 let user: { id: string; username: string };
@@ -58,7 +60,7 @@ async function enviada(saleId: string, o: NotaOpts = {}) {
   numero += 1;
   return f().getFiscalDocumentRepository().createSent(scope(), {
     kind: 'NFSE', saleId, cTribNac: o.cTribNac ?? '060101', anchorEntryId: 'entry-x', ambiente: o.ambiente ?? 'producao', partner: 'null', serie: 1,
-    numero: BigInt(numero), dCompet: o.dCompet ?? '2026-10-05', vServCents: 10_000n, tpRetISSQN: o.tpRet ?? 2, payloadJson: '{}',
+    numero: BigInt(numero), dCompet: o.dCompet ?? '2026-10-05', vServCents: 10_000n, tpRetISSQN: o.tpRet ?? 2, payloadJson: PAYLOAD,
     ...(o.substitui ? { substitutesDocumentId: o.substitui, substMotivo: '99', saleKey: `subst:${o.substitui}` } : {}),
   });
 }
@@ -332,6 +334,52 @@ describe('repetição, queda e pendência', () => {
     await expect(f().getIssRetidoContabilService().sync(scope(), n)).rejects.toThrow('iss_retido_sem_conta');
     await contasDoPerfil(deducao, tomador);
     expect(await f().getIssRetidoContabilService().sync(scope(), n)).toBe('lancado');
+  });
+});
+
+describe('item 30: a nota comparada com a dedução lançada para ela', () => {
+  const issDaNota = (id: string, vIssCents: bigint) => prisma.fiscalDocument.update({ where: { id }, data: { vIssCents } });
+
+  it('valor da nota diferente do lançado: avisa nos dois sentidos, não corrige, e some quando volta a bater', async () => {
+    const n = await nota(await venda());
+    expect(await avisos(n)).toEqual([]);
+    for (const outro of [501n, 499n]) {
+      await issDaNota(n, outro);
+      expect(await avisos(n)).toEqual(['iss_retido_lancamento_diverge']);
+    }
+    await reconciliar();
+    const [lancado, ...resto] = await lancamentos(n);
+    expect(resto).toEqual([]);
+    const linhas = await prisma.posting.findMany({ where: { entryId: lancado.id } });
+    expect(linhas.map((p) => [p.debitCents, p.creditCents]).sort()).toEqual([[0n, 500n], [500n, 0n]]);
+    await issDaNota(n, 500n);
+    expect(await avisos(n)).toEqual([]);
+  });
+
+  it('relatório de ISS por competência: o lançado ao lado, com aviso, e a soma da nota intacta', async () => {
+    const o = { dCompet: '2026-08-10' };
+    await nota(await venda(), o); // bate: 500 e 500
+    await issDaNota(await nota(await venda(), o), 700n); // nota 700, lançado 500
+    const semLancamento = await venda();
+    const queda = jest.spyOn(f().getPostingService(), 'postEntry').mockRejectedValueOnce(new Error('processo caiu'));
+    await nota(semLancamento, { ...o, iss: 300 }); // nota 300, sem lançamento
+    queda.mockRestore();
+    const paga = await venda();
+    await pagar(paga, ANTES_DA_NOTA);
+    await nota(paga, o); // lançada certo, mas a venda já tinha entrado pelo bruto
+    await nota(await venda(), { ...o, tpRet: 1 }); // ISS do prestador: linha própria, sem comparação
+
+    const res = await request(app).post('/api/accounting/data-exchange/exports').set(authHeader(user))
+      .send({ kind: 'EXPORT_ISS_BY_COMPETENCE', format: 'csv', unitId: UNIT, periodStart: '2026-08-01', periodEnd: '2026-08-31' });
+    expect(res.status).toBe(201);
+    const arquivo = await request(app).get(`/api/accounting/data-exchange/jobs/${res.body.data.id}/download`).query({ unitId: UNIT }).set(authHeader(user));
+    const [meta, colunas, ...linhas] = String(arquivo.text).split(/\r?\n/).filter((l) => l.length > 0);
+    expect(meta).toContain('avisoIssRetido=3 nota(s)');
+    expect(colunas).toMatch(/vIssCents,issRetidoLancadoCents,issRetidoComDiferenca$/);
+    expect(linhas).toEqual([
+      `2026-08,${SP},false,1,0,0,10000,10000,500,0,0`,
+      `2026-08,${SP},true,4,0,0,40000,40000,2000,1500,3`,
+    ]);
   });
 });
 

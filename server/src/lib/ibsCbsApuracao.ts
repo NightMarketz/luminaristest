@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/platform/models/dates';
 import type { RegraVencimentoIbsCbs, TributoConsumo, VencimentoIbsCbs } from '../features/accounting/models/ibsCbsParams';
 import type { MemoriaLinha } from '../features/accounting/models/taxAssessmentCalc';
 import { fimDoMes } from '../features/accounting/models/taxAssessmentCalcAnual';

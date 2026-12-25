@@ -1,7 +1,7 @@
 import type { DpCargo, DpConvencaoColetiva, DpConvencaoParametro, DpJornada, DpLotacao, DpSindicato, Prisma } from 'generated/prisma';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
 import type { z } from 'zod';
 import type {
   CreateCargoInput,
@@ -41,7 +41,7 @@ import {
   type EscalaJornada,
 } from '../models/escala';
 import { regraInt } from '../models/regrasFolha';
-import { scopeToday } from '../../accounting/models/dates';
+import { scopeToday } from '../../platform/public/dates';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { sobrepoe, type Vigencia } from '../models/vigencia';
 import type { IDpPolicy } from '../policies/IDpPolicy';

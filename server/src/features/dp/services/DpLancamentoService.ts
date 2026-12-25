@@ -1,8 +1,8 @@
 import type { DpLancamento, DpOutraRemuneracao, Prisma } from 'generated/prisma';
 import type { Keyring } from '../../../lib/secretBox';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
 import type {
   CreateLancamentoInput,
   CreateOutraRemuneracaoInput,

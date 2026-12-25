@@ -9,8 +9,8 @@ import type { ActiveAccountant } from '../../models/AccountantAssignment.model';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
 import type { IAccountingContactRepository } from '../../repositories/IAccountingContactRepository';
 import type { IUserRepository } from '../../../users/repositories/IUserRepository';
-import type { AuditService } from '../AuditService';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AuditService } from '../../../platform/public/audit';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { ConflictError } from '../../../../lib/errors';
 
 const T0 = new Date('2026-10-03T12:00:00.000Z');

@@ -1,7 +1,7 @@
 import type { DpModuloAtivacao, Prisma } from 'generated/prisma';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
 import type { AtivarModuloInput, EncerrarModuloInput } from '../dtos/DpModuleDto';
 import type { Competencia } from '../models/competencia';
 import { dpConflictError } from '../models/erros';

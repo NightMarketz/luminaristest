@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../../lib/errors';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 import type { PostEntryInput } from '../../dtos/PostingDto';
 import type { AccountingEvent } from '../../ports/AccountingSyncPort';
 import type { IAccountingEventMapper } from './IAccountingEventMapper';

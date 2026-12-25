@@ -10,10 +10,10 @@ import type {
   CreateDepreciationRateData,
   IDepreciationRateRepository,
 } from '@/features/accounting/repositories/IDepreciationRateRepository';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
-import type { AuditService } from '@/features/accounting/services/AuditService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AuditService } from '@/features/platform/public/audit';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { DEPRECIATION_RATE_CREATED, DEPRECIATION_RATE_HIDDEN } from '@/features/accounting/models/FixedAsset.model';
 
 const scope = resolveAccountingScopeInternal({ userId: 'dono-a' }, 'unit-1');

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from './dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { SemLinhaVigenteError } from '../../legalParameters/models/legalParameter';
 import { parametroIbsCbsVigente, type ParametroIbsCbs, type TributoConsumo } from './ibsCbsParams';
 import type { MemoriaLinha } from './taxAssessmentCalc';

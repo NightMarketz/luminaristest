@@ -22,16 +22,16 @@ import {
   type RespInf,
 } from '../../../lib/reinf';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IReinfBatchRepository } from '../repositories/IReinfBatchRepository';
 import type { ITaxWithholdingReadPort } from '../repositories/ITaxWithholdingRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IAccountingContactRepository } from '../repositories/IAccountingContactRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { WithholdingService } from './WithholdingService';
-import { scopeDay } from '../models/dates';
+import { scopeDay } from '../../platform/public/dates';
 import { matrizObrigacoesDe, resolverObrigacoes } from '../models/obrigacoesPorRegime';
 import type { RegimeEmpresa } from '../models/regimeEmpresa';
 import { JCP_STATUS_LANCADO } from '../models/interestOnEquity';

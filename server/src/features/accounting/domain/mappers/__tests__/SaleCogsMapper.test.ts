@@ -1,6 +1,6 @@
 import { SaleCogsMapper } from '../SaleCogsMapper';
 import { ValidationError } from '../../../../../lib/errors';
-import { MAX_CENTS } from '../../../models/money';
+import { MAX_CENTS } from '../../../../platform/public/money';
 import type { AccountingEvent } from '../../../ports/AccountingSyncPort';
 
 /**

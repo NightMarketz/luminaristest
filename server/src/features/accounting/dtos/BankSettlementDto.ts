@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PAYMENT_METHODS } from '../models/Payable.model';
 import { BANK_SETTLEMENT_STATUSES } from '../models/BankSettlement.model';
 import { PROVIDER_BALANCE_METHOD } from '../models/Receivable.model';
-import { MAX_CENTS } from '../models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { SufferedWithholdingSchema } from './ReceivableDto';
 
 /**

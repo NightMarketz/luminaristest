@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * BE-INCR-SIMPLES-PISO-ISS-ANEXO-XI, bloco 1 (nó SIMPLES-PISO-ANEXO-XI; BRIEF §3 item 1, §4; F-PI-1 a): benefício

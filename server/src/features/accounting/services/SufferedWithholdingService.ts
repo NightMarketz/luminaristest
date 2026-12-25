@@ -2,7 +2,8 @@ import type { Account, FiscalProfile, LegalParameter, Prisma, Receivable, Receiv
 import { ConflictError, ValidationError } from '../../../lib/errors';
 import { linhaLegalVigente, parametrosUsados } from '../../legalParameters/public/legalParameter';
 import type { RegisterReceiptInput, SufferedWithholdingInput } from '../dtos/ReceivableDto';
-import { accountingScopeWhere, type AccountingScope } from '../models/AccountingScope';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { WITHHOLDING_KIND, WITHHOLDING_METHOD } from '../models/Payable.model';
 import { NATUREZAS_IRRF_ALIQUOTA } from '../models/retencaoParams';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -10,7 +11,7 @@ import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRep
 import type { IReceivableRepository } from '../repositories/IReceivableRepository';
 import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
 import type { IWithholdingProfileRepository } from '../repositories/IWithholdingProfileRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 
 export const AR_WITHHOLDING_RECORDED = 'ar.withholding.recorded';
 export const AR_WITHHOLDING_REVERSED = 'ar.withholding.reversed';

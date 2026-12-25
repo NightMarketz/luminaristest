@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
-import { MAX_CENTS } from '../models/money';
+import { isValidDateOnly } from '../../platform/public/dates';
+import { MAX_CENTS } from '../../platform/public/money';
 import { FORMAS_JCP, PERIODOS_JCP } from '../models/interestOnEquity';
 
 /**

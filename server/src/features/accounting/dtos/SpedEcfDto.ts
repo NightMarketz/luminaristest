@@ -3,8 +3,8 @@ import { UF_CODES, crcNumberFieldFor, signerCpfOrCnpjSchema } from './SpedEcdDto
 import { CNPJ_REGEX } from '../../../lib/cnpj';
 import { SPED_ECF_QUALIF_ASSINANTE_CODES } from '../models/spedQualifAssinante';
 import { isValidCpf } from '../../../lib/cpf';
-import { isValidDateOnly } from '../models/dates';
-import { MAX_CENTS } from '../models/money';
+import { isValidDateOnly } from '../../platform/public/dates';
+import { MAX_CENTS } from '../../platform/public/money';
 
 /**
  * Zod DTO for SPED ECF generation (ADR-INCR-SPED-ECF, D4 — TRANSIENTE).

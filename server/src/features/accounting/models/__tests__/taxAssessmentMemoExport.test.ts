@@ -8,7 +8,7 @@ import type { LinhaLegal } from '../../../legalParameters/models/legalParameter'
 import { MEMO_COLUMNS, RastreioPersistidoInvalidoError, linhaMeta, linhasDaApuracao, vencimentoQuotaUnica } from '../taxAssessmentMemoExport';
 import type { RastreioApuracao } from '../taxAssessmentRastreio';
 import { naoEhDiaUtilFederal } from '../../../packages/models/validity';
-import { dayNumberFromDateOnly } from '../dates';
+import { dayNumberFromDateOnly } from '../../../platform/public/dates';
 
 const feriado = (mmdd: string): LinhaLegal => ({
   id: `f-${mmdd}`, tabela: 'FERIADO_NACIONAL', chave: mmdd, discriminador: null, valorInt: null, valorTexto: null, valorJson: null,

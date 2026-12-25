@@ -11,7 +11,7 @@ import {
   PHONE_RE,
   UF_CODES,
 } from '../models/AccountingContact.model';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { isValidCpf, stripCpfMask } from '../../../lib/cpf';
 
 /**

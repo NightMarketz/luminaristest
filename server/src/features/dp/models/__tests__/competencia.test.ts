@@ -12,7 +12,7 @@ import {
   ultimoDia,
   type Competencia,
 } from '../competencia';
-import { isValidDateOnly } from '../../../accounting/models/dates';
+import { isValidDateOnly } from '../../../platform/public/dates';
 
 const competenciaArb = fc
   .tuple(fc.integer({ min: 1900, max: 2999 }), fc.integer({ min: 1, max: 12 }))

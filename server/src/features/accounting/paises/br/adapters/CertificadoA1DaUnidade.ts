@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { AppError, NotFoundError } from '../../../../../lib/errors';
 import { SefazSoapClient } from '../../../adapters/dfe/sefaz/SefazSoapClient';
 import { CERTIFICADO_VENCIDO } from '../../../models/FiscalCertificate.model';
-import type { AccountingScope } from '../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
 import type { CertificadoDaUnidade, CertificadoDaUnidadePort } from '../../../ports/CertificadoDaUnidadePort';
 import type { FiscalCertificateService, UnitCnpjResolver } from '../../../services/FiscalCertificateService';
 import { A1Assinador } from './A1Assinador';

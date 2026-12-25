@@ -27,7 +27,7 @@ import prisma from '@/lib/prisma';
 import { AUDIT_EVENT_CATALOG } from '@/lib/factory';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers/db';
 import { PostingService } from '@/features/accounting/services/PostingService';
-import { AuditService } from '@/features/accounting/services/AuditService';
+import { AuditService } from '@/features/platform/public/audit';
 import {
   AccountingAuditReadGuard,
   CounterpartyNamesReader,
@@ -45,8 +45,8 @@ import { LalurAccountDeletionGuard } from '@/features/accounting/paises/br/adapt
 import { AuditRepository } from '@/features/platform/repositories/AuditRepository';
 import { CounterpartyRepository } from '@/features/accounting/repositories/CounterpartyRepository';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const OWNER = 'u-prov-idem';
 const UNIT = 'unit-prov-idem';
