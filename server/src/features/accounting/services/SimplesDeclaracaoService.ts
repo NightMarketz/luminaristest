@@ -9,12 +9,14 @@ import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
+import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';
 import type { ISimplesApuracaoRepository } from '../repositories/ISimplesApuracaoRepository';
 import type { ISimplesDeclaracaoRepository } from '../repositories/ISimplesDeclaracaoRepository';
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { AccountingReportService, IncomeStatementReport } from './AccountingReportService';
+import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { anoDoMarco, anoTerminaAntesDoMarco, dataDoMarco, rotuloDoMarco } from '../models/marcoLegal';
 import { limiteIsencaoDefis } from '../models/simplesDefis';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
@@ -43,6 +45,7 @@ export class SimplesDeclaracaoService {
     private readonly report: Pick<AccountingReportService, 'incomeStatement' | 'balancesAsOf'>,
     private readonly policy: IAccountingPolicy,
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>, // BE-INCR-SIMPLES-DEFIS-MANUAL item 7: PRESUNCAO_IRPJ
+    private readonly postingRepo: Pick<IPostingRepository, 'unitIdsWithMovement'>,
   ) {}
 
   /**
@@ -161,7 +164,22 @@ export class SimplesDeclaracaoService {
     await this.exigirRegime(scope, ano, 'SIMPLES', 'A DEFIS é da ME/EPP optante pelo Simples Nacional (Res. CGSN 140 art. 72).');
     const meses = await this.apuracaoRepo.competenciasConfirmadasDoAno(scope, ano);
     if (meses.length === 0) throw new ValidationError(`Nenhum mês de ${ano} foi apurado aqui (DAS registrado): a DEFIS espelho só cobre anos apurados no sistema.`);
+    await this.recusarMultiunidade(scope, ano);
     return meses;
+  }
+
+  /**
+   * L-20261201-060825-b104 (contenção): lucro e estoques saem só desta unidade, e a DEFIS é uma declaração única da empresa
+   * (LC 123 art. 25). Outra unidade com movimento no ano ⇒ 400 nomeado, como na apuração do Simples (L-976c).
+   */
+  private async recusarMultiunidade(scope: AccountingScope, ano: number): Promise<void> {
+    const movimento = await this.postingRepo.unitIdsWithMovement(scope.ownerUserId, LEDGER_STATUSES, new Date(`${ano}-01-01T00:00:00.000Z`), fimDoDia(`${ano}-12-31`));
+    const outras = movimento.filter((u) => u !== scope.unitId);
+    if (outras.length > 0) {
+      throw new ValidationError(`Outra unidade da empresa teve movimento em ${ano}: a DEFIS é uma só por empresa (LC 123 art. 25), e a que soma todas as unidades ainda não existe.`, {
+        unidadesComMovimento: outras,
+      });
+    }
   }
 
   private async exigirRegime(scope: AccountingScope, ano: number, regime: 'MEI' | 'SIMPLES', mensagem: string): Promise<void> {

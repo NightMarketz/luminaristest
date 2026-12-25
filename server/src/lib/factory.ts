@@ -2647,6 +2647,7 @@ export class ApplicationFactory {
         accountingReportService,
         this.policies.accounting,
         legalParameterService, // BE-INCR-SIMPLES-DEFIS-MANUAL item 7: presunção do IRPJ no limite do art. 145
+        this.repositories.posting, // b104: recusa a DEFIS de empresa com movimento em outra unidade
       ),
       // BE-INCR-SIMPLES-CAIXA PR-3 (nó X14-CAIXA, itens 19–21): registro do Anexo IX e créditos incobráveis.
       simplesRegistroCaixa: new SimplesRegistroCaixaService(

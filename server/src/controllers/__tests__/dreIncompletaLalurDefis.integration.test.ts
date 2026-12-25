@@ -166,6 +166,26 @@ describe('17fd — GET e PUT /api/accounting/simples/defis/:ano com a DRE INVALI
     expect(r.body.data.lucroContabil.valorCents).toBe(VALOR);
   });
 
+  it('lacuna b104: outra unidade da empresa com movimento no ano ⇒ 400 no GET e no PUT, sem gravar; no ano anterior não impede', async () => {
+    const matriz = await optante('defis-multiunidade');
+    const filial: Cenario = { user: matriz.user, unitId: 'unit-defis-multiunidade-filial' };
+    await seedUnit({ userId: matriz.user.id, id: filial.unitId });
+    for (const [year, month] of [[ANO - 1, 6], [ANO, 6]]) {
+      await prisma.accountingPeriod.create({ data: { userId: matriz.user.id, unitId: filial.unitId, year, month, status: 'OPEN', openedAt: new Date() } });
+    }
+    await lancar(matriz, `${ANO}-03-10`, BANCO, RECEITA);
+    await lancar(filial, `${ANO - 1}-06-10`, BANCO, RECEITA);
+    expect((await ler(matriz)).status).toBe(200);
+
+    await lancar(filial, `${ANO}-06-10`, BANCO, RECEITA);
+    for (const r of [await ler(matriz), await gravar(matriz, 3)]) {
+      expect(r.status).toBe(400);
+      expect(r.body.message).toContain('a DEFIS é uma só por empresa');
+      expect(JSON.stringify(r.body)).toContain(filial.unitId);
+    }
+    expect(await linhas(matriz)).toEqual([]);
+  });
+
   it('zero × histórico: 3.7 só no ano anterior e ano sem movimento ⇒ 200, lucro zero', async () => {
     const c = await optante('defis-dre-historico');
     await lancar(c, `${ANO - 1}-06-10`, BANCO, OUTRA_RECEITA);
