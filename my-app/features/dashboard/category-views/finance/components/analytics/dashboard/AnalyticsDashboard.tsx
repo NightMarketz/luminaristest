@@ -281,7 +281,8 @@ export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashb
                     return displayMode === 'card' || displayMode === 'hybrid' || displayMode === undefined;
                 });
                 // Find charts that strictly map to large visual panels
-                const chartKpis = kpis.filter(k => k.type && ['line', 'bar', 'pie', 'donut', 'area'].includes(k.type));
+                // kpiGrid fica de fora: os itens são indicadores diferentes (R$, %, índice) e não cabem num eixo só.
+                const chartKpis = kpis.filter(k => k.options?.layout !== 'kpiGrid' && k.type && ['line', 'bar', 'pie', 'donut', 'area'].includes(k.type));
 
                 if (kpis.length === 0) return null;
 

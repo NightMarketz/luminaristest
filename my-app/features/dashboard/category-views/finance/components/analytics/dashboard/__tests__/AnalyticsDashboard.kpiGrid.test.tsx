@@ -4,7 +4,7 @@ import { render, cleanup, screen } from '@testing-library/react';
 
 vi.mock('next-i18next', () => ({ useTranslation: () => ({ t: (_k: string, d?: string) => d ?? _k }) }));
 vi.mock('@/lib/context/CurrencyContext', () => ({ useFormatCurrency: () => (v: number) => `R$ ${v}` }));
-vi.mock('../DashboardBarComparison', () => ({ default: () => null }));
+vi.mock('../DashboardBarComparison', () => ({ default: () => <div>grafico-de-barras</div> }));
 
 const { hook } = vi.hoisted(() => ({ hook: { value: {} as Record<string, unknown> } }));
 vi.mock('@/features/dashboard/category-views/finance/hooks/analytics/useAnalyticsData', () => ({
@@ -78,6 +78,12 @@ describe('AnalyticsDashboard — cartões de um preset kpiGrid', () => {
     expect(selos[0].className).toContain('text-red-700');
     expect(selos[0].className).not.toContain('emerald');
     expect(selos[1].className).toContain('text-emerald-700');
+  });
+
+  it('preset kpiGrid de tipo bar não vira gráfico de barras misturando R$, % e índice', () => {
+    renderizar([{ name: 'Receita Bruta', value: 180 }, { name: 'Receita Nova (%)', value: 25 }]);
+
+    expect(screen.queryByText('grafico-de-barras')).toBeNull();
   });
 
   it('controle: com previousValue do próprio indicador, mostra a variação dele', () => {
