@@ -3,12 +3,12 @@ id: "AGENDA-FISCAL"
 tipo: "fe"
 dominio: "fiscal"
 titulo: "Calendário fiscal: aba com as obrigações do ano, prazo, pendências e ações, configurações do ciclo e confirmação da apuração"
-estado: "planned"
-estado_detalhe: "24/12: BRIEF com 6 PRs (1 de servidor, 5 de tela); 4 forks ratificados no mesmo dia. Espera as fatias 3a a 4h do CICLO-FISCAL; o PR-4 espera também a correção da lacuna L-20261224-111244-6c11. Sem 'executa'."
+estado: "inflight"
+estado_detalhe: "25/12: em execução. O PR-1 está pronto em `dev/agenda-fiscal-run`, sobre a fatia 4h do CICLO-FISCAL. Os PRs 1 a 4 abrem quando o CICLO-FISCAL chegar à `develop`; o PR-4 espera também o #1888."
 depende_de: ["[[D-2026-12-24-AGENDA-FISCAL]]", "[[CICLO-FISCAL]]", "[[X13]]", "[[X7]]", "[[X8]]"]
-autorizacao: "SÓ PLANEJAMENTO, NÃO HÁ EXECUTA. Dono, chat, 2026-12-24: \"Sim, planejar\", em resposta a \"Escrevo o plano da tela do calendário fiscal?\". Cobre o BRIEF e esta nota; forks ratificados no mesmo dia (D-2026-12-24-AGENDA-FISCAL)"
+autorizacao: "Executa: dono, chat, 2026-12-25, \"Segue implementando o que for possível\", depois de ler que as telas esperavam o executa dele. Plano: dono, chat, 2026-12-24, \"Sim, planejar\"; forks ratificados no mesmo dia (D-2026-12-24-AGENDA-FISCAL)"
 ancora_sdd: "—"
-atualizado: "2026-12-24"
+atualizado: "2026-12-25"
 prs: []
 perfil_previsto: "sonnet-medio"
 perfil_evidencia: "telas sobre rotas prontas e forks ratificados; o PR-1 (servidor), o PR-5 e o PR-6 mexem em apuração: opus-medio e revisor obrigatório"
@@ -17,8 +17,8 @@ registros: ["server/public/openapi.json", "server/src/features/accounting/dtos/_
 ---
 # AGENDA-FISCAL — aba "Calendário fiscal" e configurações do ciclo
 
-**Estado:** `planned` — 24/12: BRIEF com 6 PRs (1 de servidor, 5 de tela); 4 forks ratificados no mesmo dia. Espera as fatias 3a a 4h do CICLO-FISCAL. Sem 'executa'.  
-**Autorização:** frontmatter. Cobre o BRIEF e esta nota; não é `executa`.  
+**Estado:** `inflight` — 25/12: em execução. O PR-1 está pronto em `dev/agenda-fiscal-run`, sobre a fatia 4h do CICLO-FISCAL. Os PRs 1 a 4 abrem quando o CICLO-FISCAL chegar à `develop`; o PR-4 espera também o #1888.  
+**Autorização:** frontmatter. Cobre os 6 PRs do BRIEF.  
 **Depende de:** [[CICLO-FISCAL]] (rotas e campos das fatias 3a a 4h), [[X13]], [[X7]], [[X8]]  
 **Desbloqueia:** ver, configurar e concluir as obrigações do ano pela tela
 

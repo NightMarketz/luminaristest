@@ -31,12 +31,12 @@ Depois: rotina calcula (ou "Atualizar agora")
 PR-5 e no PR-6, que mexem em imposto. O risco principal é a pessoa ler "arquivo gerado" como "entregue": a tela nunca usa essa
 palavra para o que o sistema fez.
 
-**VOCÊ DECIDE:** nenhuma decisão. As quatro perguntas foram respondidas em 24/12/2026 (seção Forks). Falta só o `executa`.
+**VOCÊ DECIDE:** nenhuma decisão. As quatro perguntas foram respondidas em 24/12/2026 (seção Forks), e o `executa` veio em 25/12/2026.
 
 ---
 
 > Nó: [`AGENDA-FISCAL`](../plano/nos/AGENDA-FISCAL.md) (não confundir com `FE-INCR-AGENDA`, a agenda de clientes). Servidor:
-> [`BE-INCR-CICLO-FISCAL`](BE-INCR-CICLO-FISCAL-brief.md). Sessão `sessao-planejamento`, 24/12/2026. **Sem `executa`.**
+> [`BE-INCR-CICLO-FISCAL`](BE-INCR-CICLO-FISCAL-brief.md). Sessão `sessao-planejamento`, 24/12/2026. **Executa:** dono, chat, 25/12/2026.
 
 ## Contexto
 
@@ -62,7 +62,7 @@ Lidos em 24/12/2026 na ponta da pilha do CICLO-FISCAL (`origin/dev/ciclo-fiscal-
 | Três campos ainda não estão na `main`: `informedInput` na leitura (entra na fatia 4c), `complianceTrackingSince` (4b) e `baixaCnpjEm` (4g) | contratos `.gen.ts` de cada fatia |
 | A lista é da empresa inteira; `unitId` só resolve escopo e permissão | `ComplianceCycleService.list` |
 | A situação do prazo e os dias úteis vêm calculados (`dueStatus`, `businessDaysToDue`) | `ComplianceCycleDto.ts` |
-| A rotina passa a cada 6 horas e só com `COMPLIANCE_CYCLE_ENABLED=true`. Não há rota que rode uma empresa inteira | `jobs/ComplianceCycleScheduler.ts:15,63` |
+| A rotina passa a cada 6 horas e só com `COMPLIANCE_CYCLE_ENABLED=true`. Não há rota que rode uma empresa inteira | `jobs/ComplianceCycleScheduler.ts:14,63` |
 | Sem o perfil do ano novo, as obrigações nascem com o prazo do regime anterior e nada é calculado | BRIEF do CICLO-FISCAL, emenda de 23/12, item 14 |
 | Copiar o perfil do ano anterior já existe: `POST /company-fiscal-profile/:ano/copiar-de/:anoAnterior`. Nenhuma tela chama | `routes/accounting.ts:515` |
 | O `PUT` do perfil troca o registro inteiro. As telas do MEI e do Presumido **apagavam 7 campos** que não conhecem, e o MEI no regime de caixa nem salvava (`L-20261224-111244-6c11`, corrigida em `dev/perfil-empresa-put-completo`) | `companyFiscalProfileForm.ts`, `corpoDoPerfil` × `CompanyFiscalProfileDto.ts:149-170` |
@@ -166,7 +166,7 @@ Lidos em 24/12/2026 na ponta da pilha do CICLO-FISCAL (`origin/dev/ciclo-fiscal-
       vitest
 - [ ] **Dado** o período ainda aberto, **quando** a pessoa marca como paga, **então** o 400 `TAX_OBLIGATION_PERIOD_OPEN` aparece no modal,
       que continua aberto com o que ela digitou. — *Verificação:* vitest
-- [ ] **Dado** um perfil com os 40 campos preenchidos, **quando** a pessoa muda só o dia de corte, **então** o corpo enviado é igual ao
+- [ ] **Dado** um perfil com todos os campos preenchidos, **quando** a pessoa muda só o dia de corte, **então** o corpo enviado é igual ao
       perfil lido em todos os outros campos. — *Verificação:* vitest
 - [ ] **Dado** a baixa do CNPJ sem o encerramento, **quando** a pessoa salva, **então** a tela recusa no campo. — *Verificação:* vitest
 - [ ] **Dado** dados de IRPJ já informados, **quando** a pessoa abre "Informar dados", muda uma dedução e salva, **então** as outras deduções
