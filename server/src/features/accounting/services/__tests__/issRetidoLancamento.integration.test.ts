@@ -108,7 +108,10 @@ beforeAll(() => pushTestSchema());
 beforeAll(async () => {
   process.env.DFE_PARTNER_NFSE = 'null';
   process.env.DFE_PARTNER_ENV_NFSE = 'producao';
-  const u = await prisma.user.create({ data: { name: 'issret', username: 'issret', email: 'issret@test.local', password: 'x', role: 'USER' } });
+  await prepararDono('issret', { regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES' });
+});
+async function prepararDono(nome: string, regime: { regimeTributario: string; pisCofinsRegime: string }) {
+  const u = await prisma.user.create({ data: { name: nome, username: nome, email: `${nome}@test.local`, password: 'x', role: 'USER' } });
   user = { id: u.id, username: u.username };
   const created = await request(app).post('/api/dashboard/create').set(authHeader(user)).send({ suiteKey: 'beautySalon', unit: { name: 'Matriz' } });
   expect(created.status).toBe(201);
@@ -126,8 +129,8 @@ beforeAll(async () => {
     (await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code, name: code, nature, acceptsEntries: true } })).id;
   deducao = await conta('3.9.25', 'Revenue');
   tomador = await conta('1.1.25', 'Asset');
-  await prisma.fiscalProfile.create({ data: { userId: user.id, unitId: UNIT, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', issDeducaoAccountId: deducao, issRetidoTomadorAccountId: tomador } });
-});
+  await prisma.fiscalProfile.create({ data: { userId: user.id, unitId: UNIT, ...regime, issDeducaoAccountId: deducao, issRetidoTomadorAccountId: tomador } });
+}
 afterAll(async () => {
   for (const [k, v] of Object.entries(ENV)) {
     if (v === undefined) delete process.env[k];
@@ -431,5 +434,35 @@ describe('conta de dedução do ISS × conferência da receita do Simples', () =
     expect(depois.subrazaoCents - antes.subrazaoCents).toBe(10_000);
     expect(depois.razaoCents - antes.razaoCents).toBe(9_500); // os R$ 5,00 do ISS saíram da receita
     expect(depois).toMatchObject({ ok: false, alerta: { codigo: 'TIEOUT_DIVERGENTE' } });
+  });
+});
+
+// IRPJ/CSLL: o ISS compõe a receita bruta (DL 1.598/1977 art. 12 § 5º; STJ Tema 1.240). A dedução não trava a apuração nem reduz a base.
+describe('ISS retido na conta de dedução × apuração do Presumido', () => {
+  const APURACAO = '/api/accounting/tax-assessments';
+  beforeAll(async () => {
+    await prepararDono('isspres', { regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO' });
+    await prisma.companyFiscalProfile.create({
+      data: { userId: user.id, anoCalendario: 2026, regime: 'PRESUMIDO', ecfIndAliqCsll: '1', ecfIndRecReceita: '2', createdById: user.id, updatedById: user.id },
+    });
+    const s = await venda();
+    await nota(s);
+    expect(await saldos(s)).toMatchObject({ deducao: 500, tomador: -500 });
+  });
+
+  it('IRPJ e CSLL do trimestre: a base é 32% de R$ 100,00, não de R$ 95,00', async () => {
+    const r = await request(app).post(`${APURACAO}/preview`).set(authHeader(user)).send({ unitId: UNIT, anoCalendario: 2026, periodo: 'T04' });
+    expect(r.body.details ?? r.body.error ?? null).toBeNull();
+    expect(r.status).toBe(200);
+    expect(r.body.data.irpj).toMatchObject({ modo: 'PRESUMIDO', baseCents: '3200' });
+    expect(r.body.data.csll).toMatchObject({ baseCents: '3200' });
+  });
+
+  // Só que não trava: se o ISS sai desta base (STF Tema 118) é decisão do dono, pendente. Por isso o valor não é conferido aqui.
+  it('PIS e COFINS do mês: a apuração sai', async () => {
+    const r = await request(app).post(`${APURACAO}/pis-cofins/preview`).set(authHeader(user)).send({ unitId: UNIT, anoCalendario: 2026, periodo: 'M10' });
+    expect(r.body.details ?? r.body.error ?? null).toBeNull();
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ pis: expect.anything(), cofins: expect.anything() });
   });
 });

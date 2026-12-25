@@ -98,12 +98,12 @@ export class PostingRepository implements IPostingRepository {
     return rows.map((r) => r.unitId).sort();
   }
 
-  public async sumRevenueNetByOwner(ownerUserId: string, statuses: string[], from: Date, to: Date, excludeAccountIds: string[]): Promise<bigint | null> {
+  public async sumRevenueNetByOwner(ownerUserId: string, statuses: string[], from: Date, to: Date, excludeAccountIds: string[], codigosMantidos: readonly string[] = []): Promise<bigint | null> {
     const r = await prisma.posting.aggregate({
       where: {
         userId: ownerUserId,
         account: { nature: 'Revenue', acceptsEntries: true },
-        ...(excludeAccountIds.length > 0 ? { accountId: { notIn: excludeAccountIds } } : {}),
+        ...(excludeAccountIds.length > 0 ? { NOT: { accountId: { in: excludeAccountIds }, account: { code: { notIn: [...codigosMantidos] } } } } : {}),
         entry: { status: { in: statuses }, date: { gte: from, lte: to }, sourceType: { not: CLOSING_SOURCE_TYPE } },
       },
       _sum: { debitCents: true, creditCents: true },

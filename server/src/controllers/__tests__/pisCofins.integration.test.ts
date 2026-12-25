@@ -331,6 +331,7 @@ describe('X8 PR-2 — 23 (f): a ECF Presumido de um ano com provisão de PIS/Cof
       { code: '3.1', nature: 'Revenue' },
       { code: '3.6.1', nature: 'Revenue' },
       { code: '3.6.2', nature: 'Revenue' },
+      { code: '3.6.4', nature: 'Revenue' }, // ISS sobre serviços (dedução)
     ]) {
       await prisma.account.create({ data: { userId: DONO, unitId: UNIDADE, name: acc.code, ...acc, acceptsEntries: true } });
     }
@@ -340,6 +341,7 @@ describe('X8 PR-2 — 23 (f): a ECF Presumido de um ano com provisão de PIS/Cof
         userId: DONO, unitId: UNIDADE, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO',
         pisDespesaAccountId: await id('3.6.1'), cofinsDespesaAccountId: await id('3.6.2'),
         pisRecolherAccountId: await id('2.1.9.3'), cofinsRecolherAccountId: await id('2.1.9.4'),
+        issDeducaoAccountId: await id('3.6.4'),
       },
     });
     await prisma.accountingPeriod.create({ data: { userId: DONO, unitId: UNIDADE, year: 2025, month: 10, status: 'OPEN', openedAt: new Date() } });
@@ -349,7 +351,7 @@ describe('X8 PR-2 — 23 (f): a ECF Presumido de um ano com provisão de PIS/Cof
     await prisma.$disconnect();
   });
 
-  it('receita de serviço + D dedução de PIS/Cofins (3.6.x) / C a recolher ⇒ a ECF sai, com o serviço em P200(8) sem a dedução', async () => {
+  it('receita de serviço + D dedução de PIS/Cofins/ISS (3.6.x) ⇒ a ECF sai, com o serviço em P200(8) sem a dedução', async () => {
     const posting = ApplicationFactory.getInstance().getPostingService();
     await posting.postEntry(scope, {
       unitId: UNIDADE, date: '2025-10-15', sourceType: 'manual', description: 'Serviço prestado em outubro',
@@ -367,6 +369,13 @@ describe('X8 PR-2 — 23 (f): a ECF Presumido de um ano com provisão de PIS/Cof
         { accountCode: '2.1.9.4', debitCents: 0, creditCents: 30_000 },
       ],
     });
+    await posting.postEntry(scope, {
+      unitId: UNIDADE, date: '2025-10-15', sourceType: 'manual', description: 'ISS retido na nota de outubro',
+      lines: [
+        { accountCode: '3.6.4', debitCents: 50_000, creditCents: 0 },
+        { accountCode: '1.1.1', debitCents: 0, creditCents: 50_000 },
+      ],
+    });
     const job = await ApplicationFactory.getInstance().getSpedEcfGenerationService().generate(scope, dto);
     const row = await prisma.accountingDataExchangeJob.findUniqueOrThrow({ where: { id: job.id } });
     const text = (await readFile(resolveReadPath(row.storageKey!))).toString('latin1');
@@ -376,13 +385,14 @@ describe('X8 PR-2 — 23 (f): a ECF Presumido de um ano com provisão de PIS/Cof
   it('a mesma dedução, com o perfil sem as contas ⇒ 400 unmappedRevenueAccounts (é o perfil que tira do gate, não o código)', async () => {
     await prisma.fiscalProfile.update({
       where: { userId_unitId: { userId: DONO, unitId: UNIDADE } },
-      data: { pisDespesaAccountId: null, cofinsDespesaAccountId: null },
+      data: { pisDespesaAccountId: null, cofinsDespesaAccountId: null, issDeducaoAccountId: null },
     });
     const err = await ApplicationFactory.getInstance().getSpedEcfGenerationService().generate(scope, dto).catch((e: unknown) => e);
     expect((err as { details?: unknown }).details).toEqual({
       unmappedRevenueAccounts: [
         { code: '3.6.1', name: '3.6.1' },
         { code: '3.6.2', name: '3.6.2' },
+        { code: '3.6.4', name: '3.6.4' },
       ],
     });
   });

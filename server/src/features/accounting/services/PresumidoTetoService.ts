@@ -6,6 +6,8 @@ import type { IPostingRepository } from '../repositories/IPostingRepository';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
 import { mesesAtividadeAnterior, tetoPresumido, type TetoPresumidoResultado } from '../models/presumidoTeto';
+import { contasDeDeducaoDaReceita } from './receitaBrutaPorAtividade';
+import { CONTAS_DO_TIEOUT } from './ReceitaFiscalService';
 
 /**
  * PRESUMIDO-TETO-78MI (BRIEF item 8) — lê os perfis da empresa de Y e Y−1, a receita total de Y−1 no razão (item 4, todas
@@ -17,7 +19,7 @@ export class PresumidoTetoService {
   constructor(
     private readonly companyProfileRepo: Pick<ICompanyFiscalProfileRepository, 'findByYear'>,
     private readonly postingRepo: Pick<IPostingRepository, 'sumRevenueNetByOwner'>,
-    /** F-PCB-1R (a): as contas de dedução de PIS/COFINS de cada unidade saem da soma (item 4). */
+    /** F-PCB-1R (a): as contas de dedução da receita de cada unidade (PIS, COFINS, ISS e DAS) saem da soma (item 4). */
     private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findManyByOwner'>,
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
   ) {}
@@ -30,12 +32,10 @@ export class PresumidoTetoService {
     // Item 7 (Lei 9.718 art. 13 § 2º): Y−1 no Presumido pelo caixa ⇒ o razão não é a medida.
     const razaoValido = !(perfilAnterior?.regime === 'PRESUMIDO' && perfilAnterior.ecfIndRecReceita === '1');
 
-    const deducoes = (await this.fiscalProfileRepo.findManyByOwner(scope.ownerUserId))
-      .flatMap((p) => [p.pisDespesaAccountId, p.cofinsDespesaAccountId])
-      .filter((id): id is string => !!id);
+    const deducoes = (await this.fiscalProfileRepo.findManyByOwner(scope.ownerUserId)).flatMap(contasDeDeducaoDaReceita);
     const from = new Date(Date.UTC(ano - 1, 0, 1, 0, 0, 0, 0));
     const to = new Date(Date.UTC(ano - 1, 11, 31, 23, 59, 59, 999));
-    const receitaRazaoCents = razaoValido ? await this.postingRepo.sumRevenueNetByOwner(scope.ownerUserId, LEDGER_STATUSES, from, to, deducoes) : null;
+    const receitaRazaoCents = razaoValido ? await this.postingRepo.sumRevenueNetByOwner(scope.ownerUserId, LEDGER_STATUSES, from, to, deducoes, CONTAS_DO_TIEOUT) : null;
 
     return tetoPresumido({
       ano,

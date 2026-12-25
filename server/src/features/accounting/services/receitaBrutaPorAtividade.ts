@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../lib/errors';
-import type { Account } from 'generated/prisma';
+import type { Account, FiscalProfile } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
@@ -7,6 +7,7 @@ import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRep
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { CLOSING_SOURCE_TYPE } from '../models/closing';
 import { RECEITA_NAO_USO_CODE } from '../fixtures/ChartOfAccountsFixture';
+import { CONTAS_DO_TIEOUT } from './ReceitaFiscalService';
 
 /**
  * Ledger account codes that map to a presunção activity line (ADR-INCR-SPED-ECF §Emenda FASE 2 ponto 5). These
@@ -33,10 +34,20 @@ export interface ReceitaPorAtividade {
   contas: { accountId: string; code: string; name: string; netCents: number }[];
 }
 
+/**
+ * As contas de dedução da receita bruta que o perfil fiscal nomeia: PIS, COFINS, ISS retido e DAS. Lista única, do gate
+ * abaixo e do teto do Presumido (`PresumidoTetoService`). Quem usa mantém como receita a que estiver em 3.1/3.2/3.3
+ * (`CONTAS_DO_TIEOUT`): perfil antigo pode ter gravado ali, e tratá-la como dedução tiraria a conta inteira.
+ */
+export const contasDeDeducaoDaReceita = (
+  p: Pick<FiscalProfile, 'pisDespesaAccountId' | 'cofinsDespesaAccountId' | 'issDeducaoAccountId' | 'simplesDasDeducaoAccountId'>,
+): string[] =>
+  [p.pisDespesaAccountId, p.cofinsDespesaAccountId, p.issDeducaoAccountId, p.simplesDasDeducaoAccountId].filter((id): id is string => !!id);
+
 interface Deps {
   accountRepo: IAccountRepository;
   postingRepo: IPostingRepository;
-  /** F-PCB-1R (dono 13/10): o perfil fiscal diz quais contas são a dedução de PIS/COFINS — obrigatório, para nenhum
+  /** F-PCB-1R (dono 13/10): o perfil fiscal diz quais contas são a dedução da receita — obrigatório, para nenhum
    *  chamador do gate esquecer a exclusão. */
   fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope'>;
 }
@@ -50,10 +61,10 @@ interface Deps {
  * ⇒ `ValidationError` com `unmappedRevenueAccounts` (receita não mapeada que some da base = subtributação).
  * Receita bruta = crédito líquido (devoluções/descontos entram como débito), ≥ 0.
  *
- * F-PCB-1R (a) (dono 13/10; DL 1.598/77 art. 12 §1º III): as contas de PIS/COFINS sobre o faturamento do perfil
- * fiscal (`pis|cofinsDespesaAccountId`) são DEDUÇÃO da receita bruta (natureza `Revenue`, saldo devedor) e saem do
- * gate — exatamente essas duas, nunca um prefixo: o PIS/COFINS cumulativo não reduz a base presumida (a segregação
- * continua lendo só 3.1/3.3/3.4).
+ * F-PCB-1R (a) (dono 13/10; DL 1.598/77 art. 12 §1º III): as contas de tributo sobre a receita do perfil fiscal
+ * (`contasDeDeducaoDaReceita`) são DEDUÇÃO da receita bruta (natureza `Revenue`, saldo devedor) e saem do gate —
+ * exatamente essas, nunca um prefixo. Sair do gate não reduz a base: a segregação continua lendo só 3.1/3.3/3.4. No
+ * IRPJ e na CSLL é o que a lei pede (DL 1.598/77 art. 12 §§ 4º e 5º; Lei 9.249/95 arts. 15 e 20; no ISS, STJ Tema 1.240).
  */
 export async function receitaBrutaPorAtividade(
   deps: Deps,
@@ -65,14 +76,14 @@ export async function receitaBrutaPorAtividade(
   const accounts = contasJaLidas ?? (await deps.accountRepo.findManyByUnit(scope));
   const netById = await netCreditById(deps.postingRepo, scope, from, to);
   const perfil = await deps.fiscalProfileRepo.findByScope(scope);
-  const deducaoIds = new Set([perfil?.pisDespesaAccountId, perfil?.cofinsDespesaAccountId].filter((id): id is string => !!id));
+  const deducaoIds = new Set(perfil ? contasDeDeducaoDaReceita(perfil) : []);
   const unmapped = accounts
     .filter(
       (a) =>
         a.nature === 'Revenue' &&
         a.acceptsEntries &&
         !PRESUNCAO_ACCOUNT_CODES.has(a.code) &&
-        !deducaoIds.has(a.id) &&
+        (!deducaoIds.has(a.id) || CONTAS_DO_TIEOUT.includes(a.code)) &&
         (netById.get(a.id) ?? 0) !== 0,
     )
     .map((a) => ({ code: a.code, name: a.name }));

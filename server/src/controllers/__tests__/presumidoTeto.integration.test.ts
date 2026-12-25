@@ -90,6 +90,23 @@ describe('PRESUMIDO-TETO-78MI — teto do Lucro Presumido (Lei 9.718/1998 arts. 
     expect(soma).toBe(4_000_000_000n + 50_000n - 20_000n); // > 2³¹ centavos, sem estouro (invariante 9)
   });
 
+  it.each([
+    ['ISS retido na conta própria', 'issDeducaoAccountId', '3.6.4'],
+    ['DAS na conta própria', 'simplesDasDeducaoAccountId', '3.6.5'],
+    ['ISS retido em 3.1 (perfil anterior à recusa): a receita de serviço continua na soma', 'issDeducaoAccountId', '3.1'],
+    ['PIS em 3.1: a receita de serviço continua na soma', 'pisDespesaAccountId', '3.1'],
+  ])('dedução não esconde receita acima do teto — %s (DL 1.598/1977 art. 12 § 5º)', async (_n, campo, code) => {
+    const dono = await novoDono('PRESUMIDO');
+    await lancar(dono, dono.unitId, '2025-04-10', TETO + 1_000);
+    await lancar(dono, dono.unitId, '2025-04-10', -500, code);
+    const deducao = await conta(dono, dono.unitId, code, 'Revenue');
+    await prisma.fiscalProfile.create({ data: { userId: dono.id, unitId: dono.unitId, regimeTributario: 'PRESUMIDO', pisCofinsRegime: 'CUMULATIVO', [campo]: deducao.id } });
+    const spy = jest.spyOn(PostingRepository.prototype, 'sumRevenueNetByOwner');
+    const r = await obrigacoes(dono);
+    expect(r.status).toBe(200);
+    expect(await spy.mock.results[0].value).toBe(BigInt(TETO + 1_000 - (code === '3.1' ? 500 : 0)));
+  });
+
   it('item 9a / invariante 1: PRESUMIDO com receita de 2025 = teto ⇒ sem aviso; +1 centavo ⇒ aviso de EXCEDIDO com artigo; MEI/SIMPLES nunca leem o teto (invariante 8)', async () => {
     const igual = await novoDono('PRESUMIDO');
     await lancar(igual, igual.unitId, '2025-04-10', TETO);

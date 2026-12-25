@@ -87,6 +87,24 @@ describe('item 16 — regime', () => {
     expect(await prisma.taxOptimizationSuggestion.count({ where: { unitId: c.unit } })).toBe(0);
   });
 
+  // A provisão do DAS debita a conta de dedução do perfil: própria, sai do gate da receita; em 3.2 (perfil antigo), segue recusada.
+  it.each([
+    ['conta própria ⇒ simula', '3.6.5', 200, undefined],
+    ['3.2, de devoluções ⇒ 400', '3.2', 400, [{ code: '3.2', name: '3.2' }]],
+  ])('Simples com o DAS lançado na dedução, em %s', async (_n, code, status, unmapped) => {
+    const c = await cena('SIMPLES');
+    const base = { userId: c.dono.id, unitId: c.unit };
+    const conta = (cod: string, nature: string) => prisma.account.create({ data: { ...base, code: cod, name: cod, nature, acceptsEntries: true } });
+    const [servico, deducao, caixa] = [await conta('3.1', 'Revenue'), await conta(code, 'Revenue'), await conta('1.1.1', 'Asset')];
+    await prisma.fiscalProfile.create({ data: { ...base, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id } });
+    const e = await prisma.journalEntry.create({ data: { ...base, date: new Date('2026-03-10T12:00:00Z'), description: 'mar', status: 'Posted' } });
+    for (const [accountId, debitCents, creditCents] of [[caixa.id, 9_400, 0], [deducao.id, 600, 0], [servico.id, 0, 10_000]] as const) {
+      await prisma.posting.create({ data: { ...base, entryId: e.id, accountId, debitCents, creditCents } });
+    }
+    const g = await request(app).get(`${A}/simulacoes/regime`).query({ unitId: c.unit, ano: 2026 }).set(authHeader(c.dono));
+    expect([g.status, g.body.details?.unmappedRevenueAccounts]).toEqual([status, unmapped]);
+  });
+
   it('ano inválido ⇒ 400 do DTO', async () => {
     const c = await cena(null);
     expect((await request(app).get(`${A}/simulacoes/regime`).query({ unitId: c.unit, ano: 'x' }).set(authHeader(c.dono))).status).toBe(400);
