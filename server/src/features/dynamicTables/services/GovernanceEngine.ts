@@ -5,6 +5,20 @@ import { ValidationError } from '../../../lib/errors';
 type Row = Record<string, unknown>;
 
 /**
+ * Valor na forma em que o motor o compara: o formulário reenvia número como texto e data sem hora. Só `undefined` e
+ * `null` são o mesmo "vazio"; limpar um campo preenchido segue sendo mudança.
+ */
+function comparableValue(value: unknown, type: string | undefined): string {
+  if (value === undefined || value === null) return 'null';
+  if (type === 'number' && String(value).trim() !== '' && Number.isFinite(Number(value))) return String(Number(value));
+  if (type === 'date' || type === 'datetime') {
+    const instant = new Date(value as string | number | Date);
+    if (isFinite(instant.getTime())) return instant.toISOString().slice(0, type === 'date' ? 10 : undefined);
+  }
+  return JSON.stringify(value);
+}
+
+/**
  * Declarative governance engine for dynamic tables.
  *
  * Holds the schema-driven rule enforcement: the three update guards (readOnly / immutableAfter /
@@ -34,13 +48,15 @@ export class GovernanceEngine {
   assertImmutableAfter(schema: ITableSchema, currentData: Row, incomingData: Row): void {
     const immutableRules = schema.immutableAfter ?? [];
     if (immutableRules.length === 0) return;
+    const changed = (name: string): boolean => {
+      const type = schema.fields.find(f => f.name === name)?.type;
+      return comparableValue(currentData[name], type) !== comparableValue(incomingData[name], type);
+    };
     for (const rule of immutableRules) {
       if (!this.immutableConditionMet(rule, currentData)) continue;
       const currentFieldValue = currentData[rule.condition.field];
       if (rule.scope === 'all') {
-        const changedFields = Object.keys(incomingData || {}).filter(
-          key => JSON.stringify(currentData[key]) !== JSON.stringify(incomingData[key])
-        );
+        const changedFields = Object.keys(incomingData || {}).filter(changed);
         if (changedFields.length > 0) {
           throw new ValidationError(
             rule.errorMessage ?? `This record cannot be edited in its current state (${rule.condition.field}: ${currentFieldValue}).`
@@ -48,8 +64,7 @@ export class GovernanceEngine {
         }
       } else {
         const blockedAndChanged = rule.scope.filter(
-          fieldName => incomingData?.[fieldName] !== undefined
-            && JSON.stringify(currentData[fieldName]) !== JSON.stringify(incomingData[fieldName])
+          fieldName => incomingData?.[fieldName] !== undefined && changed(fieldName)
         );
         if (blockedAndChanged.length > 0) {
           throw new ValidationError(
