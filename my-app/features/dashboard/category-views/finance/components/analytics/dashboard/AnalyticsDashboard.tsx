@@ -103,9 +103,12 @@ function getGridCards(kpi: ChartPreset, chartData: ChartData, locale: string, fo
     const formats = (kpi.options?.metricFormats || {}) as Record<string, string>;
     const currency = kpi.options?.currency as string | undefined;
     const higherIsBetter = (kpi.options?.metricHigherIsBetter || {}) as Record<string, boolean>;
+    const chartTypes = (kpi.options?.metricChartTypes || {}) as Record<string, string>;
     return (chartData.data || []).map((item) => {
         const name = item.name || item.label || '';
         const format = formats[name] || 'number';
+        // pie/donut: os `records` são categorias, não períodos; uma linha entre elas pareceria tendência.
+        const composicao = chartTypes[name] === 'pie' || chartTypes[name] === 'donut';
         const value = item.value || 0; // razão sem base chega como null no JSON
         const trend = getTrend(value, item.previousValue ?? undefined, higherIsBetter[name] ?? true);
         const card: KpiCardData = {
@@ -116,7 +119,7 @@ function getGridCards(kpi: ChartPreset, chartData: ChartData, locale: string, fo
             details: [],
             isGood: trend?.isGood,
             isCurrency: format === 'currency',
-            sparklineData: item.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
+            sparklineData: composicao ? undefined : item.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
             numericValue: value,
         };
         return card;
