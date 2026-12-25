@@ -44,7 +44,9 @@ async function validateAppointment(ctx: RuleContext, after: Record<string, unkno
   // Restrição de datas: não permitir passado e nem mais de 5 anos no futuro (exceto se for processo de sistema)
   const now = new Date();
   const fiveYearsAhead = new Date(now.getFullYear() + 5, now.getMonth(), now.getDate());
-  if (startAt < now && !ctx.isSystem) {
+  // No update, só o que LEVA o início ao passado: concluir ou editar o que já começou segue livre.
+  const startMoved = !before || comparable(before.startAt) !== comparable(after.startAt);
+  if (startMoved && startAt < now && !ctx.isSystem) {
     throw new ValidationError('Agendamento inválido: não é permitido agendar no passado.');
   }
   if (startAt > fiveYearsAhead) {
