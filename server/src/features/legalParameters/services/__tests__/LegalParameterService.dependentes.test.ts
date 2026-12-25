@@ -141,6 +141,39 @@ describe('item 16 — revoke com dependente', () => {
   });
 });
 
+describe('revogar a substituta confere a linha que volta ao vigor (L-20261216-050735-42dd)', () => {
+  const nova = (over: Partial<LegalParameter> = {}) => grau('grau-novo', { chave: 'grau', valorInt: 2, supersedesId: 'grau', ...over });
+  const grau2 = aliquota({ id: 'aliq-2', chave: 'GRAU_2', valorInt: 200 });
+
+  it('a antiga já não cabe na tabela requerida ⇒ 409 com a saída; a substituta segue PUBLISHED e nada é gravado', async () => {
+    const m = montar([grau2, grau(), nova()]);
+    const e = await m.svc.revoke(ATOR, 'grau-novo').catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ConflictError);
+    expect((e as Error).message).toContain('RAT_GRAU_ESTABELECIMENTO/grau');
+    expect((e as Error).message).toContain('sem RAT_ALIQUOTA/GRAU_3');
+    expect((e as Error).message).toContain('supersedesId');
+    expect(m.status('grau-novo')).toBe('PUBLISHED');
+    m.semEfeito();
+  });
+
+  it('a saída indicada funciona: publicar a linha certa por cima da substituta', async () => {
+    const m = montar([grau2, grau(), nova(), grau('certa', { chave: 'grau', valorInt: 2, status: 'DRAFT', supersedesId: 'grau-novo' })]);
+    await m.svc.publish(ATOR, 'certa');
+    expect(m.status('certa')).toBe('PUBLISHED');
+  });
+
+  it.each([
+    ['a antiga ainda cabe', [grau2, aliquota(), grau(), nova()]],
+    ['a antiga já está revogada (ninguém volta)', [grau2, grau('grau', { status: 'REVOKED' }), nova()]],
+    ['outra linha publicada também substitui a antiga', [grau2, grau(), nova(), grau('irma', { chave: 'grau', valorInt: 2, supersedesId: 'grau', vigenteDesde: '2027-01-01' })]],
+    ['a revogada não substituía ninguém', [grau2, nova({ supersedesId: null })]],
+  ])('controle: %s ⇒ revoga', async (_caso, inicio) => {
+    const m = montar(inicio);
+    await m.svc.revoke(ATOR, 'grau-novo');
+    expect(m.status('grau-novo')).toBe('REVOKED');
+  });
+});
+
 describe('item 17 — publish de linha com dependentes', () => {
   const novo = (over: Partial<LegalParameter>) => teto({ id: 'novo', status: 'DRAFT', publishedAt: null, ...over });
 

@@ -194,6 +194,32 @@ export class LegalParameterService {
   }
 
   /**
+   * L-20261216-050735-42dd — revogar a substituta devolve ao vigor a linha que ela substituía (L-7). Se a tabela requerida
+   * mudou nesse meio-tempo, a antiga pode já não caber nela: 409, e a tx desfaz a revogação. A saída é publicar a linha
+   * certa por cima da substituta, em vez de revogá-la.
+   */
+  private exigirVoltaNoFormato(revogada: LegalParameter, depois: readonly LegalParameter[]): void {
+    if (revogada.supersedesId === null || this.formats.requiredTables(revogada.tabela).length === 0) return;
+    const volta = linhasEmVigor(depois).find((l) => l.id === revogada.supersedesId);
+    if (!volta) return;
+    const erro = this.erroNaVolta(volta, linhasDe(depois));
+    if (!erro) return;
+    throw new ConflictError(
+      `Revogar esta linha traria de volta ${volta.tabela}/${volta.chave} (vigente desde ${volta.vigenteDesde}), que está fora do formato: ${erro} ` +
+        'Publique a linha correta por cima desta (supersedesId) em vez de revogá-la.',
+    );
+  }
+
+  private erroNaVolta(volta: LegalParameter, depois: CrossTableRows): string | null {
+    try {
+      return this.formats.formatError(paraFormato(volta), depois);
+    } catch (e) {
+      if (e instanceof LinhaLegalIlegivelError) return e.message; // JSON corrompido também não pode voltar a valer
+      throw e;
+    }
+  }
+
+  /**
    * F3-2 item 18 — a checagem entre tabelas da linha publicada, no conjunto já escrito. Falhou porque uma tabela requerida
    * mudou DEPOIS da proposta (outro admin revogou ou substituiu) ⇒ 409; sem mudança, o rascunho já era inválido ⇒ 400.
    */
@@ -418,6 +444,7 @@ export class LegalParameterService {
       if (!(await this.repo.markRevoked(id, actor.userId, at, tx))) throw new ConflictError(`Parâmetro legal ${id} não está publicado (${linha.status}).`);
       const depois = await this.relerAposEscrita(linha.tabela, tx);
       this.exigirSemDependenteQuebrado(linha, [...depois, linha], depois);
+      this.exigirVoltaNoFormato(linha, depois);
       await this.auditService.append(tx, PLATFORM_AUDIT_SCOPE, {
         actorUserId: actor.userId,
         eventType: 'legal_parameter.revoked',
