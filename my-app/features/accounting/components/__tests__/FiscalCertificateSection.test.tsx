@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 (globalThis as unknown as { React: typeof React }).React = React;
-import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within, renderHook, act } from '@testing-library/react';
+import { useFiscalCertificate } from '../../hooks/useFiscalCertificate';
 import { FiscalCertificateSection } from '../dfe/FiscalCertificateSection';
 import { fiscalCertificateService, type FiscalCertificateView } from '../../../../lib/services/fiscalCertificate.service';
 
@@ -237,5 +238,35 @@ describe('FiscalCertificateSection', () => {
     resolveUpload(view({ unitId: 'uA' }));
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId('fiscal-certificate-view')).not.toBeInTheDocument();
+  });
+});
+
+/** L-20261223-202449-5bfd: leitura pedida antes do envio e respondida depois não vale. */
+describe('useFiscalCertificate — leitura atrasada depois do envio', () => {
+  beforeEach(() => { vi.resetAllMocks(); });
+
+  const novo = view({ cnpjCertificado: '98765432000100' });
+
+  async function enviarComLeituraEmVoo() {
+    let resolve!: (v: FiscalCertificateView) => void;
+    let reject!: (e: unknown) => void;
+    service.get.mockReturnValue(new Promise((ok, no) => { resolve = ok; reject = no; }));
+    service.upload.mockResolvedValue(novo);
+    const hook = renderHook(() => useFiscalCertificate('u1'));
+    await act(async () => { await hook.result.current.upload(new File(['x'], 'ficticio.pfx'), 'segredo-ficticio'); });
+    expect(hook.result.current.view).toEqual(novo);
+    return { hook, resolve, reject };
+  }
+
+  it('o certificado anterior que chega depois não volta para a tela', async () => {
+    const { hook, resolve } = await enviarComLeituraEmVoo();
+    await act(async () => { resolve(view()); });
+    expect(hook.result.current.view).toEqual(novo);
+  });
+
+  it('a falha da leitura antiga também é descartada', async () => {
+    const { hook, reject } = await enviarComLeituraEmVoo();
+    await act(async () => { reject(httpError(500, 'x', 'falha da leitura antiga')); });
+    expect(hook.result.current.loadError).toBeNull();
   });
 });
