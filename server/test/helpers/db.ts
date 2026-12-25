@@ -261,6 +261,7 @@ export async function resetDb(): Promise<void> {
   await prisma.userRecoveryPhoneHistory.deleteMany();
   await prisma.userRecoveryContact.deleteMany();
   await prisma.emailMessage.deleteMany(); // BE-INCR-RECUPERAR-SENHA PR-1 — sem FK para users
+  await prisma.userSecondFactor.deleteMany(); // BE-INCR-SEGUNDO-FATOR-LOGIN PR-2 — folha do User
   await prisma.user.deleteMany();
 }
 
