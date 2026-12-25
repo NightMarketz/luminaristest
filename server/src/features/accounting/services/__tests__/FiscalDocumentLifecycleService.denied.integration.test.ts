@@ -21,7 +21,7 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { FiscalDocumentRepository } from '@/features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalDocumentLifecycleService } from '@/features/accounting/services/FiscalDocumentLifecycleService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import type { EmissaoResult } from '@/features/accounting/ports/DfeEmissorPort';
 
 const DONO = 'u-dfe-denied';

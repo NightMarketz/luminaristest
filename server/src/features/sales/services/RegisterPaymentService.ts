@@ -5,7 +5,7 @@ import type { DynamicTableService } from '../../dynamicTables/services/DynamicTa
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import { maybeSyncSaleSettled } from '../../accounting/public/saleSettlementBridge';
-import { resolveAccountingScopeInternal } from '../../accounting/public/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { PackageBalanceService } from '../../packages/services/PackageBalanceService';
 import type { RegisterPaymentInput } from '../dtos/RegisterPaymentDto';
 import { describeSale } from './SaleFiscalGuardService';

@@ -25,9 +25,9 @@ import { UNIDADE_SEM_CNPJ } from '../models/FiscalCertificate.model';
 import type { DfeSignerCodigoView, DfeSignerPareamentoBody, DfeSignerPareamentoResposta, DfeSignerView } from '../dtos/DfeSignerDto';
 import type { DfeSignerDeviceWithUnits, IDfeSignerRepository } from '../repositories/IDfeSignerRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { DfeAmbiente } from '../ports/DfeEmissorPort';
 import type { UnitCnpjResolver } from './FiscalCertificateService';
 

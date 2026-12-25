@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { NFE_CHAVE_REGEX } from '../../../lib/cnpj';
 import { ITEM_DESTINATIONS, ITEM_DESTINATION_ORIGINS } from '../models/itemDestination';
 import { FIXED_ASSET_TREATMENTS } from '../models/fixedAssetLimits';

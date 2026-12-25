@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MAX_CENTS } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
+import { MAX_CENTS } from '../../platform/public/money';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { STOCK_ADJUSTMENT_KINDS, STOCK_ADJUSTMENT_STATUSES } from '../models/StockAdjustment.model';
 
 /**

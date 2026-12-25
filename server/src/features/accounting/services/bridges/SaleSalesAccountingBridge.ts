@@ -15,11 +15,11 @@
 
 import { getFactory } from '../../../../lib/factory';
 import logger from '../../../../lib/logger';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { saleDayAsWritten } from '../../models/dates';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import { saleDayAsWritten } from '../../../platform/public/dates';
 import { buildSaleCogsEvent, buildSaleFinalizedEvent, syncSkipErrorCode } from '../../ports/AccountingSyncPort';
 import { loadSaleRevenueLines, loadSalePackageInfo, loadSaleTomadorTipo } from './saleItems';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { ProductLine } from './saleItems';
 
 /** The minimal shape this bridge reads from a DynamicTable data row (create/update result). */

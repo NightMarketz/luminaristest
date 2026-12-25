@@ -1,6 +1,6 @@
 import type { AccountingPolicyVersion, Prisma } from 'generated/prisma';
 import { AccountantRequiredError, ForbiddenError, NotFoundError, PolicyNoAccountantError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { TaxBookAccountLookup } from '../ports/TaxBookAccountLookup';
@@ -20,7 +20,7 @@ import type {
   PolicyVersionView,
   ProposePolicyVersionInput,
 } from '../dtos/AccountingPolicyVersionDto';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { FiscalProfileService } from './FiscalProfileService';
 import type { AccountingScopeSettingsService } from './AccountingScopeSettingsService';
 import { toPolicyJson } from './policyVersionApply';

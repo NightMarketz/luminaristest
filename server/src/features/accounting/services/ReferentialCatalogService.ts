@@ -7,7 +7,7 @@ import {
   CatalogHeaderError,
   type CatalogRowError,
 } from '../../../lib/referentialCatalog';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type {
   IReferentialAccountRepository,

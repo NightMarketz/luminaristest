@@ -14,7 +14,7 @@
  */
 import { FiscalDocumentLifecycleService, AVISO_CANCEL_EM_ANDAMENTO } from '../FiscalDocumentLifecycleService';
 import { NullEmissor } from '../../adapters/dfe/NullEmissor';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { signNfseEventoForTest } from '@test/helpers/nfeSignature';
 import type { DfeCapabilities, DfeEmissorPort } from '../../ports/DfeEmissorPort';
 

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { isValidCpf } from '../../../lib/cpf';
 import { CNPJ_REGEX, CPF_OR_CNPJ_REGEX, isValidCnpj } from '../../../lib/cnpj';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * BE-INCR-IRRF-DISTRIBUICAO PR-1 (BRIEF itens 1–4, §4 `CreatePartnerSchema`; F-IRD-2, F-IRD-14) — sócio beneficiário da

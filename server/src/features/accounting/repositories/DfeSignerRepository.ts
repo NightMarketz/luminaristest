@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { DfeSignerDevice, DfeSignerDeviceUnit, DfeSignerPairingCode, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { DfeSignerDeviceData, DfeSignerDeviceWithUnits, IDfeSignerRepository } from './IDfeSignerRepository';
 
 const LIVE_UNITS = { units: { where: { deletedAt: null }, orderBy: { createdAt: 'asc' as const } } };

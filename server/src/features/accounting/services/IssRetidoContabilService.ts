@@ -17,9 +17,9 @@
  */
 import type { FiscalDocument } from 'generated/prisma';
 import { NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
-import { scopeDay } from '../models/dates';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { scopeDay } from '../../platform/public/dates';
+import { centsFromDb } from '../../platform/public/money';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import type { AccountingEvent } from '../ports/AccountingSyncPort';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -37,6 +37,11 @@ export const ISS_RETIDO_SOURCE_TYPE = 'dfe.iss_retido';
 const SALDO_DE_PACOTE = 'Package Balance';
 
 export type IssRetidoResultado = 'lancado' | 'estornado' | 'nada';
+/** Item 30: o que o razão tem da nota (débito da dedução em vigor, 0 se não há) e os avisos. */
+export interface IssRetidoConferencia {
+  lancadoCents: number;
+  avisos: string[];
+}
 export interface IssRetidoNaLiquidacao {
   cents: number;
   accountCode: string;
@@ -142,20 +147,33 @@ export class IssRetidoContabilService {
     return cents > 0 ? { cents, accountCode: (await this.contas(scope)).tomador } : null;
   }
 
-  /** Avisos na leitura da nota (desenho §4), derivados do razão: nada é gravado. */
+  /** Avisos na leitura da nota (desenho §4): só as notas que têm algum. */
   async pendenciasDe(scope: AccountingScope, docs: readonly Nota[]): Promise<Map<string, string[]>> {
     const out = new Map<string, string[]>();
+    for (const [id, c] of await this.conferir(scope, docs)) if (c.avisos.length > 0) out.set(id, c.avisos);
+    return out;
+  }
+
+  /**
+   * Item 30: o ISS de cada nota retida × a dedução lançada para ela × o que o recebimento da venda descontou. Derivado do
+   * razão: nada é gravado nem corrigido, e o valor da nota não muda.
+   */
+  async conferir(scope: AccountingScope, docs: readonly Nota[]): Promise<Map<string, IssRetidoConferencia>> {
+    const out = new Map<string, IssRetidoConferencia>();
     const vendas = new Map<string, string | null>();
     for (const doc of docs) {
       if (!retida(doc) || !(valida(doc) || doc.status === 'CANCELLED')) continue;
       const avisos: string[] = [];
-      const lancado = vivo(await this.postingService.findEntryStanding(scope, ISS_RETIDO_SOURCE_TYPE, doc.id));
+      const st = await this.postingService.findEntryStanding(scope, ISS_RETIDO_SOURCE_TYPE, doc.id);
+      const lancado = vivo(st);
+      const lancadoCents = lancado ? st.entry.postings.reduce((t, p) => t + centsFromDb(p.debitCents), 0) : 0;
       if (valida(doc) && !lancado) avisos.push('iss_retido_sem_lancamento');
+      if (valida(doc) && lancado && lancadoCents !== centsFromDb(doc.vIssCents ?? 0n)) avisos.push('iss_retido_lancamento_diverge');
       if (!valida(doc) && lancado) avisos.push('iss_retido_sem_estorno');
       if (!vendas.has(doc.saleId)) vendas.set(doc.saleId, await this.diferencaDaVenda(scope, doc.saleId));
       const diferenca = vendas.get(doc.saleId);
       if (diferenca) avisos.push(diferenca);
-      if (avisos.length > 0) out.set(doc.id, avisos);
+      out.set(doc.id, { lancadoCents, avisos });
     }
     return out;
   }

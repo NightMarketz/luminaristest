@@ -14,7 +14,7 @@ import type {
 } from '../dtos/TaxSimulationDto';
 import { tabelaIbsCbsDe, tabelaProvisoriaCbsDe } from '../models/ibsCbsParams';
 import { issAliquotaMaxBp } from '../models/issLimite';
-import { monthBounds } from '../models/dates';
+import { monthBounds } from '../../platform/public/dates';
 import { tabelaPisCofinsDe } from '../models/pisCofinsParams';
 import type { AtividadeInput, MesReceita, NaturezaSimples, TributoSimples } from '../models/simplesCalc';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
@@ -38,7 +38,7 @@ import type { IPartnerRepository } from '../repositories/IPartnerRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';
 import type { ISimplesEntradasRepository } from '../repositories/ISimplesEntradasRepository';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { AccountingReportService } from './AccountingReportService';
 import { formaEfetiva } from './CompanyFiscalProfileService';
 import type { InterestOnEquityService } from './InterestOnEquityService';

@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
 
 export type StockAdjustmentWithLines = Prisma.StockAdjustmentGetPayload<{ include: { lines: true } }>;

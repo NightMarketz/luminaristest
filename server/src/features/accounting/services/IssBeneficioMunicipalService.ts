@@ -1,9 +1,9 @@
 import type { IssBeneficioMunicipal, Prisma } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IIssBeneficioMunicipalRepository, IssBeneficioMunicipalData } from '../repositories/IIssBeneficioMunicipalRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { IssBeneficioMunicipalInput, IssBeneficioTipo } from '../dtos/IssBeneficioMunicipalDto';
 import { sobrepoe, type BeneficioCadastrado } from '../models/issBeneficio';
 import { dataBr, describeServicos } from '../models/rotulosMensagem';

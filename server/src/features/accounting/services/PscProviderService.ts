@@ -5,8 +5,8 @@ import { DFE_PSC_KEYRING, PSC_PROVIDER_REMOVED, PSC_PROVIDER_SET } from '../mode
 import type { CreatePscProviderInput, PscProviderView, UpdatePscProviderInput } from '../dtos/PscCredentialDto';
 import type { IPscProviderRepository, PscProviderData } from '../repositories/IPscProviderRepository';
 import type { PscProviderActor, PscProviderPolicy } from '../policies/PscProviderPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 
 /**

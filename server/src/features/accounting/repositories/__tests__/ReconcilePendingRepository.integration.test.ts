@@ -13,8 +13,8 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers/db';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const UNIT = 'unit-rp';
 const DONO_A = 'u-rp-a';

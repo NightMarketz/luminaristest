@@ -4,10 +4,10 @@ import { AccountingPeriodNotOpenError, AppError, ConflictError, ForbiddenError, 
 import { logger } from '../../../lib/logger';
 import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
 import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { autoConfirmBlock, autoConfirmReach, canProvisionEstimate, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
-import { scopeDay, scopeToday } from '../models/dates';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import { scopeDay, scopeToday } from '../../platform/public/dates';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ObligationCalendarPort } from '../ports/ObligationCalendarPort';
 import type { ConfirmedAssessment, ObligationConfirmationPort, ObligationHandlerPort, ObligationRecordPort, PreviewOutcome } from '../ports/ObligationHandlerPort';
@@ -15,7 +15,7 @@ import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFi
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ITaxObligationOccurrenceRepository, OccurrenceTransitionData } from '../repositories/ITaxObligationOccurrenceRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { ATOR_PLATAFORMA } from './TaxAssessmentRecalcService';
 
 export interface ComplianceCycleSummary {

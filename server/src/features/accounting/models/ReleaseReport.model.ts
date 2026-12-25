@@ -1,5 +1,5 @@
-import { scopeDay } from './dates';
-import type { AccountingScope } from './AccountingScope';
+import { scopeDay } from '../../platform/public/dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * BE-INCR-PAYMENT-PROVIDER PR-3 (nó F5) — relatório de liberações do Mercado Pago → extrato da PaymentAccount → F7.

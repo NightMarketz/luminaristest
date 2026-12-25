@@ -1,7 +1,7 @@
 import type { CompanyFiscalProfile, Partner, SimplesHistoricoMensal } from 'generated/prisma';
 import type { TetoPresumidoResultado } from '../../../../../models/presumidoTeto';
 import type { EntradaElegibilidade } from '../../../models/regimeElegibilidade';
-import type { AccountingScope } from '../../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../../platform/public/accountingScope.types';
 import { elegibilidadeRegimeAno } from '../../../domain/elegibilidadeRegimeAno';
 import { ElegibilidadeEntradaMontador } from '../ElegibilidadeEntradaMontador';
 

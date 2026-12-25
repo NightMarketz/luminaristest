@@ -1,6 +1,6 @@
 import type { Prisma } from 'generated/prisma';
 import type { IUser } from '../../users/public/user.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { TeammateReadSchema, type TeammateCreateInput, type TeammateRead, type TeammateUpdateInput } from '../dtos/TeammatesDto';
 import { TOOL_CLASS, hasProposalFormat } from '../models/ActionClass.model';

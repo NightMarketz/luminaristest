@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { CNPJ_REGEX, CPF_REGEX } from '../../../lib/cnpj';
 import { isValidCpf } from '../../../lib/cpf';
 import {

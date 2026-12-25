@@ -7,7 +7,7 @@
  *  - id inexistente → false; tenant sem tabela `products` → false (nunca explode).
  */
 import { DynamicTableProductRefLookup } from '../ProductRefLookup';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const scope: AccountingScope = {
   ownerUserId: 'u1',
