@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { LLM_CREDENTIAL_KEYRING, type ILlmCredential } from '../models/LlmCredential.model';
 import type { ILlmCredentialRepository } from '../repositories/ILlmCredentialRepository';
 import type { ILlmCredentialPolicy } from '../policies/ILlmCredentialPolicy';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { LLM_CREDENTIAL_CREATED, LLM_CREDENTIAL_DELETED } from '../models/Teammate.model';
 import { teammatesAuditScope } from './teammatesAuditScope';
 

@@ -1,5 +1,5 @@
 import { AccountingReportService } from '../AccountingReportService';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { Account } from 'generated/prisma';
 
 /**

@@ -2,7 +2,7 @@ import { ConflictError, ForbiddenError, NotFoundError, StockNotValuedError, Stoc
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { InventoryItem } from 'generated/prisma';
-import { MAX_CENTS, centsFromDb } from '../models/money';
+import { MAX_CENTS, centsFromDb } from '../../platform/public/money';
 import { divHalfUp } from '../models/retencaoParams';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import { ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE } from '../fixtures/ChartOfAccountsFixture';
@@ -18,10 +18,10 @@ import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { InventoryListView } from '../dtos/InventoryDto';
 import type { IInventoryAdjustmentService, IInventoryService } from './IInventoryService';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /** A receipt of stock (INBOUND). `totalValueCents` is the TOTAL cost of `qty` units (not per-unit)
  *  so the moving average never crosses a float boundary (D5/D6). */

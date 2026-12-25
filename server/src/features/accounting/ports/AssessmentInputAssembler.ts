@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import type { AssembledInput, AssemblyMode } from '../models/assessmentInput';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * Porta do montador de entrada de apuração (centro; BE-INCR-EFICIENCIA-FISCAL-EMENDA-MONTADOR-UNICO §5.3, item 3 do PR-0;

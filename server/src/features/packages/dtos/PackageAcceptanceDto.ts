@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { PACKAGE_VALIDITY_NOTICE_VERSION } from '../models/validityNotice';
 
 /**

@@ -9,8 +9,8 @@ import type { FiscalCertificate } from 'generated/prisma';
 import { FiscalCertificateService } from '../FiscalCertificateService';
 import type { IFiscalCertificateRepository } from '../../repositories/IFiscalCertificateRepository';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
-import type { AuditService } from '../AuditService';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AuditService } from '../../../platform/public/audit';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { makeTestCa, makeTestPfx } from '@test/helpers/fiscalCertificate';
 
 const CNPJ = '11444777000161';

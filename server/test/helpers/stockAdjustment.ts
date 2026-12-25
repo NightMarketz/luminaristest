@@ -9,7 +9,7 @@ import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import type { CreateStockAdjustmentInput } from '@/features/accounting/dtos/StockAdjustmentDto';
 import { authHeader } from './auth';
 import { seedUser } from './seed';

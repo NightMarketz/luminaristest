@@ -29,13 +29,13 @@ import logger from '../../../lib/logger';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { exigirLinhaVigente, parametrosUsados, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 import { anoTerminaAntesDoMarco, dataDoMarco } from '../models/marcoLegal';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IProfitDistributionRepository, TotalPorConta } from '../repositories/IProfitDistributionRepository';
 import type { IPartnerRepository } from '../repositories/IPartnerRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { numeroNoDiario, type EntryStanding, type PostingService } from './PostingService';
 import { cancelFailureResult, type CancelRedriveResult, type ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import type {

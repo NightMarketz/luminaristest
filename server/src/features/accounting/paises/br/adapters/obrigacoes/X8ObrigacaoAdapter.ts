@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';
 import type { PisCofinsAssessmentService } from '../../../../services/PisCofinsAssessmentService';
 import type { ObligationConfirmationPort, ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';

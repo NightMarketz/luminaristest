@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
 import { bp, jsonOk, semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
 import { DEPRECIACAO_ANEXO_III_FONTES, DepreciacaoAnexoJson } from '../../../models/FixedAsset.model';
-import { isValidDateOnly } from '../../../models/dates';
+import { isValidDateOnly } from '../../../../platform/public/dates';
 import { MARCOS_LEGAIS } from '../../../models/marcoLegal';
 import { ObrigacaoRegimeJson, ORDEM_OBRIGACOES } from '../../../models/obrigacoesPorRegime';
 import { REGIMES_EMPRESA } from '../../../models/regimeEmpresa';

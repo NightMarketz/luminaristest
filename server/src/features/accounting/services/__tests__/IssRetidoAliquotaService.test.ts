@@ -1,6 +1,6 @@
 /** RETENCOES-FONTE item 25 (P2) — quando a alíquota do ISS retido para a emissão e quando não para. */
 import { ValidationError } from '@/lib/errors';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { DpsPayload } from '../../dtos/DpsPayloadDto';
 import { ISS_RETIDO_ALIQUOTA_DIVERGENTE, IssRetidoAliquotaService } from '../IssRetidoAliquotaService';
 

@@ -29,7 +29,7 @@ import {
   RECONCILE_WATERMARK_JOB,
   type ReconcileWatermarkDeps,
 } from '../accountingSyncReconcile.job';
-import type { AccountingScope } from '../../features/accounting/models/AccountingScope';
+import type { AccountingScope } from '../../features/platform/public/accountingScope.types';
 import type { AccountingEvent } from '../../features/accounting/ports/AccountingSyncPort';
 import type { WonOpportunityFact } from '../../features/accounting/services/bridges/CrmReceivableBridge';
 import { AccountingPeriodNotOpenError, MaxCentsExceededError, NoMapperForUnitError, UnknownEventKeyError } from '../../lib/errors';

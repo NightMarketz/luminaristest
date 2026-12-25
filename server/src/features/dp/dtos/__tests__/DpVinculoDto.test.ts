@@ -2,7 +2,7 @@
  * BE-INCR-DP-F0-F1 itens 37, 39, 43, 45 e 46 (PR-4) — contrato dos DTOs do trabalhador, do vínculo e das versões:
  * `.strict()`, CPF com DV, `undSalFixo` fechado, teto de centavos e PATCH parcial SEM default.
  */
-import { MAX_CENTS } from '../../../accounting/models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 import {
   CorrigirVersaoSchema,
   CreateTrabalhadorSchema,

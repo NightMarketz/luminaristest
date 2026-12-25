@@ -18,7 +18,7 @@ import { inputNfce } from '@/features/accounting/models/__tests__/nfeMontagem.fi
 import { montarNfe, numerarNfe } from '@/features/accounting/models/nfeMontagem';
 import { NfceContingenciaViewSchema } from '@/features/accounting/dtos/NfceContingenciaDto';
 import { NfceContingenciaRepository } from '@/features/accounting/repositories/NfceContingenciaRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 
 const app = makeApp();

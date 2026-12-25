@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { IConsumptionTaxAssessmentRepository } from '../../../../repositories/IConsumptionTaxAssessmentRepository';
 import type { IbsCbsAssessmentService } from '../../../../services/IbsCbsAssessmentService';
 import type { ObligationConfirmationPort, ObligationHandlerPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';

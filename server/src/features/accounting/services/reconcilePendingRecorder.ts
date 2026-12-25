@@ -18,7 +18,7 @@ import logger from '../../../lib/logger';
 import { sendAlertWebhook, type AlertPayload } from '../../../lib/alertWebhook';
 import { AppError } from '../../../lib/errors';
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../dtos/ReconcilePendingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';

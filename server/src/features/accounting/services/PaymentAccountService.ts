@@ -20,9 +20,9 @@ import {
 import type { IPaymentAccountRepository } from '../repositories/IPaymentAccountRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { Prisma } from 'generated/prisma';
 
 /** Projeção pública — NUNCA carrega ciphertext nem credencial (PP-D7, P1-6/P1-7). */

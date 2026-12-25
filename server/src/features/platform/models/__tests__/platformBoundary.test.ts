@@ -89,7 +89,7 @@ describe('M1 aceita paises/<cc>/public/ como porta, com as cercas de porta (item
 describe('I6 — controller não alcança o resolvedor de escopo sem validação (PR-F2-2, item 7)', () => {
   const i6 = forbidden.find((r) => r.name === 'I6-controller-not-internal-scope')!;
 
-  it.each(['accounting/models', 'accounting/public', 'platform/models', 'platform/public'])('reprova por %s', (pasta) => {
+  it.each(['platform/models', 'platform/public'])('reprova por %s', (pasta) => {
     expect(casa(i6.from, 'src/controllers/payableController.ts')).toBe(true);
     expect(casa(i6.to, `src/features/${pasta}/resolveAccountingScopeInternal.ts`)).toBe(true);
   });
@@ -99,9 +99,9 @@ describe('LP1 — legalParameters importa a pasta comum pela porta, e nada da co
   const lp1 = forbidden.find((r) => r.name === 'LP1-legal-params-platform-not-domain')!;
 
   it.each([
-    'src/features/accounting/models/dates.ts',
-    'src/features/accounting/public/accountingScope.types.ts',
-    'src/features/accounting/services/AuditService.ts',
+    'src/features/accounting/models/closing.ts',
+    'src/features/accounting/public/postingDto.types.ts',
+    'src/features/accounting/services/PostingService.ts',
     'src/features/platform/services/AuditService.ts',
     'src/features/platform/models/dates.ts',
   ])('reprova %s', (alvo) => {
@@ -144,7 +144,8 @@ describe('L6 libera por nome as portas puras (dono, 23/12/2026: "Libera por crit
     'src/features/platform/public/audit.ts',
     'src/features/platform/public/datesService.ts',
     'src/features/platform/paises/br/public/dates.ts',
-    'src/features/accounting/public/dates.ts',
+    'src/features/platform/public/accountingScope.ts',
+    'src/features/platform/public/resolveAccountingScopeInternal.ts',
   ])('model e dto seguem sem importar %s', (porta) => {
     expect(FOLHAS.map((folha) => l6Reprova(folha, porta))).toEqual([true, true]);
   });
