@@ -168,4 +168,19 @@ describe('useY600Vigencias (item 6)', () => {
     expect(result.current.vigencias.map((v) => v.partnerId)).toEqual(['novo']);
     expect(result.current.loading).toBe(false);
   });
+
+  it('reload guardado antes da troca de ano busca o ano em tela', async () => {
+    const { spedService } = await import('../../../../lib/services/sped.service');
+    vi.mocked(spedService.listY600Vigencias).mockImplementation(
+      (_u: string, year: number) => Promise.resolve({ year, vigencias: [{ partnerId: `p${year}` }], somaParticipacaoFimBp: 0 }) as never,
+    );
+    const { result, rerender } = renderHook(({ y }: { y: number }) => useY600Vigencias('u1', y), { initialProps: { y: 2024 } });
+    await act(async () => {});
+    const reloadGuardado = result.current.reload;
+    rerender({ y: 2025 });
+    await act(async () => {});
+    await act(async () => { reloadGuardado(); });
+    expect(spedService.listY600Vigencias).toHaveBeenLastCalledWith('u1', 2025);
+    expect(result.current.vigencias.map((v) => v.partnerId)).toEqual(['p2025']);
+  });
 });

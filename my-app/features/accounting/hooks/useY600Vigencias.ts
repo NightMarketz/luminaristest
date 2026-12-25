@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestCallback } from '../../../lib/hooks/useLatestRequest';
 import { spedService } from '../../../lib/services/sped.service';
 import type { Y600Vigencia } from '../lib/ecfY600';
 
@@ -72,10 +73,11 @@ export function useY600Vigencias(unitId: string, year: number | null): Y600Vigen
     load();
   }, [load]);
 
-  const reload = useCallback(() => {
+  // Quem guardou o `reload` antes da troca de ano recarrega o ano em tela.
+  const reload = useLatestCallback(() => {
     start();
     load();
-  }, [start, load]);
+  });
 
   return { vigencias, somaParticipacaoFimBp: soma, loading, error, reload };
 }
