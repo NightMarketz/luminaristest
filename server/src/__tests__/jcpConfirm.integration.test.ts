@@ -231,12 +231,12 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
     expect((await prisma.journalEntry.findUnique({ where: { id: de2.r.body.data.entryId } }))?.status).toBe('Posted');
   });
 
-  it('item 31 (L13, L16): DARF 5706 por decêndio — crédito em 25/03 vence em 03/04/2026', async () => {
+  it('item 31 (L13, L16): DARF 5706 por decêndio — crédito em 25/03 vence em 06/04/2026 (03/04 = Paixão; L-20261201-140003-580c)', async () => {
     const dono = await cenario();
     const { r } = await confirmar(dono);
     const s = await request(app).get(`${BASE}/irrf`).set(authHeader(dono)).query({ unitId: dono.unitId, competencia: '2026-03' });
     expect(s.status).toBe(200);
-    expect(s.body.data).toEqual({ competencia: '2026-03', codigoReceita: '5706', totalCents: 175_000, darfs: [{ decendio: 3, vencimento: '2026-04-03', totalCents: 175_000, calculos: [r.body.data.id] }] });
+    expect(s.body.data).toEqual({ competencia: '2026-03', codigoReceita: '5706', totalCents: 175_000, darfs: [{ decendio: 3, vencimento: '2026-04-06', totalCents: 175_000, calculos: [r.body.data.id] }] });
   });
 
   // FIX-MENSAGENS-ID-INTERNO lote 3 (FIX-TESTES item 5; F-MSG-1 a, F-MSG-2 a1). Rótulo ratificado pelo dono (chat, 05/11, regra 5:

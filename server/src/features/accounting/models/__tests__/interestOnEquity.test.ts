@@ -81,7 +81,9 @@ describe('item 31 (L13) — vencimento do IRRF do JCP: 3º dia útil depois do d
   it.each([
     ['2026-03-05', '2026-03-13'], // 1º decêndio fecha 10/03 (ter) → qua, qui, sex
     ['2026-03-15', '2026-03-25'], // 2º fecha 20/03 (sex) → seg, ter, qua
-    ['2026-03-25', '2026-04-03'], // 3º fecha 31/03 (ter) → qua, qui, sex
+    // L-20261201-140003-580c — 03/04/2026 é Sexta-feira da Paixão, sem expediente federal (CTN art. 210 p.ú.; Agenda RFB:
+    // IRRF 3º decêndio de mar/2026 em 06/04/2026) → qua 01, qui 02, seg 06
+    ['2026-03-25', '2026-04-06'],
     ['2026-04-15', '2026-04-24'], // 2º fecha 20/04 (seg); 21/04 é feriado nacional → qua, qui, sex
   ])('crédito em %s → %s', (dataCredito, vencimento) => {
     expect(vencimentoIrrfJcp(dataCredito, feriados)).toBe(vencimento);

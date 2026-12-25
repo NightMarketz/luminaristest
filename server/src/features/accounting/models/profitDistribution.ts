@@ -1,4 +1,5 @@
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
+import { dayNumberFromDateOnly } from '../../platform/public/dates';
+import { ultimoDiaUtilAteDia20 } from '../../../lib/vencimentoRetencao';
 import { linhasVigentesDaTabela, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 
 /**
@@ -120,12 +121,9 @@ export function ehDiaUtil(data: string, feriados: readonly LinhaLegal[]): boolea
 
 /**
  * Item 21 (L8) — vencimento do DARF 1841: último dia útil do 2º decêndio do mês seguinte à competência (P&R RFB itens 6
- * e 11 [D08]; Lei 11.196 art. 70 I [D10]). O dia 20 que não é útil recua para o dia útil anterior.
+ * e 11 [D08]; Lei 11.196 art. 70 I [D10]). O dia 20 que não é útil recua para o dia útil anterior — dia útil de prazo
+ * federal (L-20261201-140003-580c: Carnaval, Paixão e Corpus Christi não são úteis), pela régua da retenção (C8).
  */
 export function vencimentoIrrfDividendos(competencia: string, feriados: readonly LinhaLegal[]): string {
-  const [ano, mes] = competencia.split('-').map(Number);
-  const [a2, m2] = mes === 12 ? [ano + 1, 1] : [ano, mes + 1];
-  let n = dayNumberFromDateOnly(`${a2}-${String(m2).padStart(2, '0')}-20`);
-  while (!ehDiaUtil(dateOnlyFromDayNumber(n), feriados)) n -= 1;
-  return dateOnlyFromDayNumber(n);
+  return ultimoDiaUtilAteDia20(competencia, feriados, null);
 }

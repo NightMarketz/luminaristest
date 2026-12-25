@@ -94,6 +94,8 @@ describe('item 21 — vencimento do DARF 1841 (L8)', () => {
     ['2026-05', '2026-06-19'], // 20/06 é sábado → sexta
     ['2026-10', '2026-11-19'], // 20/11 é feriado nacional (Lei 14.759/2023) → quinta
     ['2026-12', '2027-01-20'], // virada do ano
+    // L-20261201-140003-580c — 20/06/2030 é Corpus Christi (Páscoa 21/04/2030 + 60), sem expediente federal → quarta 19
+    ['2030-05', '2030-06-19'],
   ])('competência %s → %s', (competencia, vencimento) => {
     expect(vencimentoIrrfDividendos(competencia, feriados)).toBe(vencimento);
   });

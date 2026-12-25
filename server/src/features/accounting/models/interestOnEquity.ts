@@ -1,5 +1,6 @@
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
-import { aplicarAliquota, ehDiaUtil } from './profitDistribution';
+import { aplicarAliquota } from './profitDistribution';
+import { ehDiaUtilFederal } from '../../../lib/vencimentoRetencao';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 
 /**
@@ -161,7 +162,7 @@ export function decendioDe(dia: string): 1 | 2 | 3 {
 
 /**
  * Item 31 (L13) — vencimento do IRRF do JCP: 3º dia útil subsequente ao decêndio de ocorrência do fato gerador (Lei
- * 11.196 art. 70 I b 1 [D10]). Dia útil = seg–sex fora da tabela `FERIADO_NACIONAL`.
+ * 11.196 art. 70 I b 1 [D10]). Dia útil de prazo federal (`ehDiaUtilFederal`; L-20261201-140003-580c).
  */
 export function vencimentoIrrfJcp(dataCredito: string, feriados: readonly LinhaLegal[]): string {
   const dec = decendioDe(dataCredito);
@@ -170,7 +171,7 @@ export function vencimentoIrrfJcp(dataCredito: string, feriados: readonly LinhaL
   let uteis = 0;
   while (uteis < 3) {
     n += 1;
-    if (ehDiaUtil(dateOnlyFromDayNumber(n), feriados)) uteis += 1;
+    if (ehDiaUtilFederal(dateOnlyFromDayNumber(n), feriados)) uteis += 1;
   }
   return dateOnlyFromDayNumber(n);
 }

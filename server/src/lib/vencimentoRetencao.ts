@@ -28,6 +28,15 @@ export function ultimoDiaUtilAteDia20(competencia: string, feriados: Feriados, c
 }
 
 /**
+ * L-20261201-140003-580c — ponte do núcleo contábil (que não importa `packages/`) para o dia útil de prazo federal:
+ * `naoEhDiaUtilFederal` com feriado nacional e os móveis sem expediente (Carnaval, Paixão, Corpus Christi). Usado pelo
+ * vencimento do IRRF do JCP (`interestOnEquity.ts`).
+ */
+export function ehDiaUtilFederal(dateOnly: string, feriados: Feriados): boolean {
+  return !naoEhDiaUtilFederal(dayNumberFromDateOnly(dateOnly), feriados, null);
+}
+
+/**
  * L-20261201-124235-cafd — último dia útil federal do mês seguinte a `mes` (dezembro ⇒ janeiro do ano seguinte): DARF de
  * IRPJ/CSLL (Lei 9.430/1996 arts. 5º e 6º; `vencimentoQuotaUnica`). Mesma régua de dia útil federal da retenção.
  *
