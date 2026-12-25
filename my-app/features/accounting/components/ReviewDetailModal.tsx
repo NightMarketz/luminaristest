@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLatestRef } from '../../../lib/hooks/useLatestRef';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { Modal } from '../../../components/ui/Modal';
 import {
   REVIEW_REGISTERS,
@@ -103,28 +104,44 @@ export function ReviewDetailModal({ reviewId, unitId, onClose, onChanged, onNavi
   const [action, setAction] = useState<Action | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
 
-  const load = useCallback(
-    (): Promise<void> =>
-      accountingReviewService.get(reviewId, unitId, ownerUserId)
-        .then((found) => {
-          setDetail(found);
-          setError(null);
-        })
-        .catch((err: unknown) => {
-          const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'));
-          if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
-          setError(message);
-        }),
-    [reviewId, unitId, ownerUserId, tRef, assignmentLostRef],
-  );
+  // Outra revisão ou unidade: o detalhe anterior sai da tela já no render.
+  const loadKey = `${reviewId}|${unitId}|${ownerUserId ?? ''}`;
+  const [seenKey, setSeenKey] = useState(loadKey);
+  if (seenKey !== loadKey) {
+    setSeenKey(loadKey);
+    setDetail(null);
+    setError(null);
+  }
+  const beginLoad = useLatestRequest();
+  const load = useCallback((): Promise<void> => {
+    const isCurrent = beginLoad();
+    return accountingReviewService.get(reviewId, unitId, ownerUserId)
+      .then((found) => {
+        if (!isCurrent()) return;
+        setDetail(found);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!isCurrent()) return;
+        const { message, code } = resolveGovernanceError(err, tRef.current, tRef.current('review.error.load', 'Erro ao carregar as revisões.'));
+        if (code === 'ACCOUNTANT_NOT_ASSIGNED') assignmentLostRef.current?.();
+        setError(message);
+      });
+  }, [reviewId, unitId, ownerUserId, tRef, assignmentLostRef, beginLoad]);
+  // Os comandos chamam depois de um await: recarrega o recorte em tela, não o do clique.
+  const reload = useLatestCallback(load);
 
   useEffect(() => { void load(); }, [load]);
+  const beginAccounts = useLatestRequest();
   useEffect(() => {
     // Modo cliente: `getAccounts` não é um dos 9 handlers (resolveria o escopo do contador) e só os modais de
     // resolver/acerto o usam, escondidos aqui.
     if (delegated) return;
-    accountingService.getAccounts(unitId).then((r) => setAccounts(r.accounts)).catch(() => setAccounts([]));
-  }, [unitId, delegated]);
+    const isCurrent = beginAccounts();
+    accountingService.getAccounts(unitId)
+      .then((r) => { if (isCurrent()) setAccounts(r.accounts); })
+      .catch(() => { if (isCurrent()) setAccounts([]); });
+  }, [unitId, delegated, beginAccounts]);
 
   /** Baixar o par em revisão — a leitura que o F-GOV-7 (a+) deu ao contador ("assina o que consegue ler"); nos dois modos. */
   const download = async (jobId: string, fileName: string) => {
@@ -137,7 +154,7 @@ export function ReviewDetailModal({ reviewId, unitId, onClose, onChanged, onNavi
     }
   };
 
-  const done = () => { setAction(null); void load(); onChanged(); };
+  const done = () => { setAction(null); void reload(); onChanged(); };
   const review = detail?.review;
   const isOpen = review?.status === 'OPEN';
   const openBlockers = detail?.findings.filter((f) => f.finding.severity === 'BLOCKER' && !f.finding.resolution).length ?? 0;
