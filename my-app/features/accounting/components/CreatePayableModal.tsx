@@ -64,6 +64,7 @@ export function CreatePayableModal({
   const [inventoryProductRef, setInventoryProductRef] = useState('');
   const [inventoryQtyStr, setInventoryQtyStr] = useState('');
   const [products, setProducts] = useState<ProductOption[] | null>(null);
+  const [productsError, setProductsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [periodError, setPeriodError] = useState(false);
@@ -72,6 +73,7 @@ export function CreatePayableModal({
   const [seenSeed, setSeenSeed] = useState<{ isOpen: boolean; initialInventory: typeof initialInventory } | null>(null);
   if (seenSeed?.isOpen !== isOpen || seenSeed.initialInventory !== initialInventory) {
     setSeenSeed({ isOpen, initialInventory });
+    setProductsError(false); // reabriu: tenta carregar de novo
     if (isOpen && initialInventory) {
       setMode('inventory');
       setExpenseAccountId('');
@@ -82,13 +84,13 @@ export function CreatePayableModal({
 
   // Catálogo de produtos: carregado sob demanda na 1ª entrada no modo estoque.
   useEffect(() => {
-    if (!isOpen || mode !== 'inventory' || products !== null) return;
+    if (!isOpen || mode !== 'inventory' || products !== null || productsError) return;
     let alive = true;
     loadProductOptions()
       .then((opts) => { if (alive) setProducts(opts); })
-      .catch(() => { if (alive) setProducts([]); });
+      .catch(() => { if (alive) setProductsError(true); });
     return () => { alive = false; };
-  }, [isOpen, mode, products]);
+  }, [isOpen, mode, products, productsError]);
 
   const analyticExpense = expenseAccounts.filter(
     (a) => a.nature === 'Expense' && a.acceptsEntries,
@@ -433,7 +435,7 @@ export function CreatePayableModal({
                   className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:border-emerald-500 focus:outline-none"
                 >
                   <option value="">
-                    {products === null
+                    {products === null && !productsError
                       ? t('contasAPagar.createModal.field.loadingProducts', 'Carregando produtos…')
                       : t('contasAPagar.createModal.field.selectProduct', '— selecione o produto —')}
                   </option>
@@ -443,6 +445,14 @@ export function CreatePayableModal({
                     </option>
                   ))}
                 </select>
+                {productsError && (
+                  <p role="alert" className="text-xs text-red-300">
+                    {t('contasAPagar.createModal.productsError', 'Não foi possível carregar os produtos.')}{' '}
+                    <button type="button" onClick={() => setProductsError(false)} className="underline">
+                      {t('contasAPagar.createModal.retry', 'Tentar de novo')}
+                    </button>
+                  </p>
+                )}
                 {products !== null && products.length === 0 && (
                   <p className="text-xs text-amber-400">
                     {t('contasAPagar.createModal.noProducts', 'Nenhum produto no catálogo. Cadastre produtos no módulo de estoque.')}

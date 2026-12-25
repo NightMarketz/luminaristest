@@ -165,3 +165,18 @@ describe('CreatePayableModal — dica do modo estoque nomeia a conta real', () =
     }
   });
 });
+
+/** L-20261223-042023-e518: falha no catálogo não é "nenhum produto". */
+describe('CreatePayableModal — falha ao carregar produtos', () => {
+  it('mostra o erro (sem "nenhum produto" nem "carregando") e recarrega no clique', async () => {
+    vi.mocked(DynamicTableService.getTables).mockRejectedValueOnce(new Error('rede'));
+    renderModal();
+    fireEvent.click(screen.getByRole('radio', { name: 'Compra de estoque' }));
+    expect(await screen.findByText('Não foi possível carregar os produtos.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nenhum produto no catálogo/)).toBeNull();
+    expect(screen.queryByText('Carregando produtos…')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Shampoo Profissional')).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível carregar os produtos.')).toBeNull();
+  });
+});

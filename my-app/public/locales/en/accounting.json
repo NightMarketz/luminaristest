@@ -141,7 +141,9 @@
         "inventory": "Inventory purchase",
         "inventoryHint": "Debits 1.1.3.01 Inventory and values the product at moving average — the amount above is the purchase TOTAL."
       },
-      "noProducts": "No products in the catalog. Register products in the inventory module."
+      "noProducts": "No products in the catalog. Register products in the inventory module.",
+      "productsError": "Could not load the products.",
+      "retry": "Try again"
     },
     "actionModal": {
       "cancel": "Back",
@@ -1498,7 +1500,8 @@
       "dueDate": "Due date (optional)",
       "importing": "Sending…",
       "import": "Import",
-      "ratesLink": "see depreciation rates"
+      "ratesLink": "see depreciation rates",
+      "productsError": "Could not load the products."
     },
     "preview": {
       "emitter": "Emitter",
@@ -1537,7 +1540,8 @@
       "sending": "Sending…",
       "attach": "Attach XML",
       "empty": "No finalized sale in this unit.",
-      "error": "Could not attach the NF-e to the sale."
+      "error": "Could not attach the NF-e to the sale.",
+      "loadError": "Could not load the sales."
     },
     "report": {
       "ok": "Totals match",
@@ -1547,7 +1551,8 @@
       "difference": "Difference",
       "items": "Items in note",
       "sourceDocument": "Source document"
-    }
+    },
+    "retry": "Try again"
   },
   "lalur": {
     "action": {

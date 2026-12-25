@@ -126,6 +126,8 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
   const [preview, setPreview] = useState<NfePreview | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [classes, setClasses] = useState<FixedAssetClass[]>([]);
+  const [productsError, setProductsError] = useState(false);
+  const [listsAttempt, setListsAttempt] = useState(0);
   const [mappings, setMappings] = useState<Record<string, string>>({});
   // Tipo por cProd (ausente = 'produto') e classe escolhida — o mapeamento é por cProd, como o do BE.
   const [kinds, setKinds] = useState<Record<string, ItemKind>>({});
@@ -145,7 +147,17 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
   const listsRef = useRef<Promise<[ProductOption[], Counterparty[]]>>(Promise.resolve([[], []]));
   useEffect(() => {
     let alive = true;
-    const prods = loadProductOptions().catch((): ProductOption[] => []);
+    // A falha vira aviso com "tentar de novo"; o `listsRef` segue resolvendo (o preview espera por ele).
+    const prods = loadProductOptions().then(
+      (opts) => {
+        if (alive) setProductsError(false);
+        return opts;
+      },
+      (): ProductOption[] => {
+        if (alive) setProductsError(true);
+        return [];
+      },
+    );
     const cps = counterpartiesService.listCounterparties({ unitId, type: 'SUPPLIER' }).catch((): Counterparty[] => []);
     const cls = fixedAssetsService.listClasses(unitId).catch((): FixedAssetClass[] => []);
     listsRef.current = Promise.all([prods, cps]);
@@ -155,7 +167,7 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
     return () => {
       alive = false;
     };
-  }, [unitId]);
+  }, [unitId, listsAttempt]);
 
   const costedItems = useMemo(() => (preview?.itens ?? []).filter((it) => it.indTot === '1'), [preview]);
   const costedCProds = useMemo(() => Array.from(new Set(costedItems.map((it) => it.cProd))), [costedItems]);
@@ -301,6 +313,14 @@ function NfePurchaseSection({ unitId, onLedgerChange, onNavigateTab }: NfePanelP
         </button>
       </div>
 
+      {productsError && (
+        <p role="alert" className="text-xs text-red-300" data-testid="nfe-products-error">
+          {t('nfe.purchase.productsError', 'Não foi possível carregar os produtos.')}{' '}
+          <button type="button" onClick={() => { setProductsError(false); setListsAttempt((n) => n + 1); }} className="underline">
+            {t('nfe.retry', 'Tentar de novo')}
+          </button>
+        </p>
+      )}
       {error && (
         <div className="rounded-xl border border-red-800 bg-red-950/40 px-3 py-2 text-sm text-red-200" role="alert">
           {error}
@@ -488,23 +508,26 @@ function NfeSaleSection({ unitId }: NfePanelProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<NfeSaleReconciliationReport | null>(null);
+  const [salesError, setSalesError] = useState(false);
+  const [salesAttempt, setSalesAttempt] = useState(0);
 
   // Unidade nova: a lista anterior sai já no render.
   const [salesUnit, setSalesUnit] = useState(unitId);
   if (salesUnit !== unitId) {
     setSalesUnit(unitId);
     setSales(null);
+    setSalesError(false);
   }
 
   useEffect(() => {
     let alive = true;
     loadFinalizedSales(unitId)
       .then((list) => alive && setSales(list))
-      .catch(() => alive && setSales([]));
+      .catch(() => alive && setSalesError(true));
     return () => {
       alive = false;
     };
-  }, [unitId]);
+  }, [unitId, salesAttempt]);
 
   async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const picked = e.target.files?.[0];
@@ -535,7 +558,7 @@ function NfeSaleSection({ unitId }: NfePanelProps) {
         <label className="text-sm text-neutral-300">
           {t('nfe.sale.pick', 'Venda finalizada')}
           <select value={saleId} onChange={(e) => setSaleId(e.target.value)} className={`${inputClass} mt-1 min-w-[20rem]`} disabled={sales === null || submitting} data-testid="nfe-sale-select">
-            <option value="">{sales === null ? t('nfe.sale.loading', 'Carregando vendas…') : t('nfe.sale.choose', 'Escolher venda…')}</option>
+            <option value="">{sales === null && !salesError ? t('nfe.sale.loading', 'Carregando vendas…') : t('nfe.sale.choose', 'Escolher venda…')}</option>
             {(sales ?? []).map((s) => (
               <option key={s.id} value={s.id}>{s.label}</option>
             ))}
@@ -547,6 +570,14 @@ function NfeSaleSection({ unitId }: NfePanelProps) {
           {submitting ? t('nfe.sale.sending', 'Enviando…') : t('nfe.sale.attach', 'Anexar XML')}
         </button>
       </div>
+      {salesError && (
+        <p role="alert" className="text-xs text-red-300" data-testid="nfe-sales-error">
+          {t('nfe.sale.loadError', 'Não foi possível carregar as vendas.')}{' '}
+          <button type="button" onClick={() => { setSalesError(false); setSalesAttempt((n) => n + 1); }} className="underline">
+            {t('nfe.retry', 'Tentar de novo')}
+          </button>
+        </p>
+      )}
       {sales !== null && sales.length === 0 && (
         <p className="text-xs text-neutral-500">{t('nfe.sale.empty', 'Nenhuma venda finalizada nesta unidade.')}</p>
       )}

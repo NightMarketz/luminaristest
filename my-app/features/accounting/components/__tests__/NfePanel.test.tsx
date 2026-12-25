@@ -328,3 +328,35 @@ describe('NfePanel', () => {
     expect(await loadFinalizedSales('u1')).toEqual([]);
   });
 });
+
+/** L-20261223-042023-e518: falha de carga é erro com "tentar de novo", nunca lista vazia. */
+describe('NfePanel — falha ao carregar', () => {
+  beforeEach(() => {
+    vi.mocked(counterpartiesService.listCounterparties).mockResolvedValue([]);
+    vi.mocked(fixedAssetsService.listClasses).mockResolvedValue([]);
+    vi.mocked(loadProductOptions).mockReset().mockResolvedValue(products);
+    vi.mocked(DynamicTableService.getTables).mockReset().mockResolvedValue({ data: [salesTable] } as never);
+    vi.mocked(DynamicTableService.getTableData).mockReset().mockResolvedValue({ data: salesRows } as never);
+  });
+  afterEach(cleanup);
+
+  it('vendas: mostra o erro (não "nenhuma venda") e recarrega no clique', async () => {
+    vi.mocked(DynamicTableService.getTables).mockRejectedValueOnce(new Error('rede'));
+    render(<NfePanel unitId="u1" />);
+    const erro = await screen.findByTestId('nfe-sales-error');
+    expect(screen.queryByText('Nenhuma venda finalizada nesta unidade.')).toBeNull();
+    expect(screen.queryByText('Carregando vendas…')).toBeNull();
+    fireEvent.click(within(erro).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.getByTestId('nfe-sale-select').querySelectorAll('option').length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('nfe-sales-error')).toBeNull();
+  });
+
+  it('produtos: mostra o erro e recarrega no clique', async () => {
+    vi.mocked(loadProductOptions).mockRejectedValueOnce(new Error('rede'));
+    render(<NfePanel unitId="u1" />);
+    const erro = await screen.findByTestId('nfe-products-error');
+    fireEvent.click(within(erro).getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(screen.queryByTestId('nfe-products-error')).toBeNull());
+    expect(loadProductOptions).toHaveBeenCalledTimes(2);
+  });
+});

@@ -141,7 +141,9 @@
         "inventory": "Compra de estoque",
         "inventoryHint": "Debita 1.1.3.01 Estoques e valora o produto pelo custo médio — o valor acima é o TOTAL da compra."
       },
-      "noProducts": "Nenhum produto no catálogo. Cadastre produtos no módulo de estoque."
+      "noProducts": "Nenhum produto no catálogo. Cadastre produtos no módulo de estoque.",
+      "productsError": "Não foi possível carregar os produtos.",
+      "retry": "Tentar de novo"
     },
     "actionModal": {
       "cancel": "Voltar",
@@ -1498,7 +1500,8 @@
       "dueDate": "Vencimento (opcional)",
       "importing": "Enviando…",
       "import": "Importar",
-      "ratesLink": "ver taxas de depreciação"
+      "ratesLink": "ver taxas de depreciação",
+      "productsError": "Não foi possível carregar os produtos."
     },
     "preview": {
       "emitter": "Emitente",
@@ -1537,7 +1540,8 @@
       "sending": "Enviando…",
       "attach": "Anexar XML",
       "empty": "Nenhuma venda finalizada nesta unidade.",
-      "error": "Não foi possível anexar a NF-e à venda."
+      "error": "Não foi possível anexar a NF-e à venda.",
+      "loadError": "Não foi possível carregar as vendas."
     },
     "report": {
       "ok": "Totais conferem",
@@ -1547,7 +1551,8 @@
       "difference": "Diferença",
       "items": "Itens na nota",
       "sourceDocument": "Documento de origem"
-    }
+    },
+    "retry": "Tentar de novo"
   },
   "lalur": {
     "action": {
