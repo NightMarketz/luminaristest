@@ -757,3 +757,42 @@ describe('Preset installation (installPresetAsSystem)', () => {
     expect(authorField.relation.targetTable).toBe(authors!.id);
   });
 });
+
+// L-20261127-123337-cb9c: par já sobreposto (encaixe gravado pelo repositório, ou regra criada depois) segue editável.
+describe('Governance: noOverlap em linha que já se sobrepõe', () => {
+  const SCHEMA = {
+    fields: [
+      { name: 'room', label: 'Room', type: 'string', required: true },
+      { name: 'startAt', label: 'Start', type: 'datetime', required: true },
+      { name: 'endAt', label: 'End', type: 'datetime', required: true },
+      { name: 'status', label: 'Status', type: 'select', required: true, options: ['Booked', 'Cancelled'] },
+      { name: 'notes', label: 'Notes', type: 'string', required: false },
+    ],
+    noOverlap: [{ startField: 'startAt', endField: 'endAt', scopeFields: ['room'], onlyWhen: { field: 'status', in: ['Booked'] } }],
+  };
+  const SLOT = { room: 'A', startAt: '2027-01-01T10:00:00.000Z', endAt: '2027-01-01T11:00:00.000Z' };
+
+  async function seedPair(secondStatus: string) {
+    await seedUser('userA');
+    const t = await seedTable('userA', 'noov_legacy_tbl', SCHEMA);
+    await create(ctxFor('userA'), t.id, { ...SLOT, status: 'Booked' });
+    const second = await new DynamicTableRepository().createData(t.id, { ...SLOT, status: secondStatus });
+    return second.id;
+  }
+
+  it('aceita mudar a observação e cancelar sem mexer no intervalo', async () => {
+    const id = await seedPair('Booked');
+    await expect(update(ctxFor('userA'), id, { ...SLOT, notes: 'ligar antes' })).resolves.toBeTruthy();
+    await expect(update(ctxFor('userA'), id, { status: 'Cancelled' })).resolves.toBeTruthy();
+  });
+
+  it('reconfere quando a linha volta a contar na regra (Cancelled → Booked)', async () => {
+    const id = await seedPair('Cancelled');
+    await expect(update(ctxFor('userA'), id, { status: 'Booked' })).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('reconfere quando o intervalo muda', async () => {
+    const id = await seedPair('Booked');
+    await expect(update(ctxFor('userA'), id, { endAt: '2027-01-01T11:30:00.000Z' })).rejects.toBeInstanceOf(ValidationError);
+  });
+});
