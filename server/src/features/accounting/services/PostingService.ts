@@ -1171,8 +1171,10 @@ export class PostingService {
       // e quem só confere "não é nulo" seguiria lançando como se ela existisse.
       const usos = await this.accountRepo.findConfigUsages(scope, accountId, tx);
       if (usos.length > 0) {
-        const onde = usos.map((u) => `${u.onde} (${u.campos.join(', ')})`).join('; ');
-        throw new AppError(`Conta em uso e não pode ser excluída: ${onde}. Troque a conta nesses cadastros antes de excluir.`, 409, 'CONFLICT');
+        // Na mensagem, só onde (sem id nem nome de coluna); as colunas vão para o log.
+        logger.warn('account delete refused: account in use', { accountId, usos });
+        const onde = usos.map((u) => u.onde).join('; ');
+        throw new AppError(`Conta em uso e não pode ser excluída: ${onde}. Troque a conta, ou exclua ou cancele esses registros, antes de excluir.`, 409, 'CONFLICT');
       }
       // Conta do usuário no código do plano padrão: o soft-delete libera o código para a canônica nascer no próximo
       // `ensureChartOfAccounts` (lacuna 13dd). A trilha guarda o código original (`payload.code`).

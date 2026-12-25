@@ -452,13 +452,28 @@ describe('conta do ISS retido em uso ou apagada', () => {
 
     const perfil = await apagar(noPerfil);
     expect(perfil.status).toBe(409);
-    expect(perfil.body.message).toContain('perfil fiscal da unidade (issDeducaoAccountId)');
+    expect(perfil.body.message).toContain('perfil fiscal da unidade');
+    expect(perfil.body.message).not.toMatch(/AccountId/);
     const configs = await apagar(nasConfigs);
     expect(configs.status).toBe(409);
-    expect(configs.body.message).toContain('configurações contábeis da unidade (bankChargeExpenseAccountId)');
+    expect(configs.body.message).toContain('configurações contábeis da unidade');
     expect((await apagar(semUso)).status).toBeLessThan(300);
     expect(await prisma.account.count({ where: { id: { in: [noPerfil, nasConfigs] }, deletedAt: null } })).toBe(2);
     await contasDoPerfil(deducao, tomador);
+  });
+
+  it('documento em aberto que ainda vai lançar na conta segura a exclusão; cancelado, libera', async () => {
+    const conta = (await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code: '4.9.34', name: 'a lançar', nature: 'Expense', acceptsEntries: true } })).id;
+    const parte = await prisma.counterparty.create({ data: { userId: user.id, unitId: UNIT, type: 'CUSTOMER', name: 'Devedor', nameNormalized: 'devedor' } });
+    const titulo = await prisma.receivable.create({
+      data: { userId: user.id, unitId: UNIT, customerName: 'Devedor', counterpartyId: parte.id, description: 'título', documentNumber: 'T-1', issueDate: new Date('2026-10-05'), dueDate: new Date('2026-11-05'), amountCents: 100n, revenueAccountId: conta, status: 'OPEN', createdById: user.id },
+    });
+
+    const recusa = await apagar(conta);
+    expect(recusa.status).toBe(409);
+    expect(recusa.body.message).toContain('conta a receber em aberto');
+    await prisma.receivable.update({ where: { id: titulo.id }, data: { status: 'CANCELLED' } });
+    expect((await apagar(conta)).status).toBeLessThan(300);
   });
 
   it('perfil apontando para conta já apagada: prévia e reenvio recusam como conta não configurada, sem tentativa nova', async () => {
