@@ -19,12 +19,15 @@ import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { appendFileSync } from 'node:fs';
 const realSpawn = cp.spawnSync;
+let ups = 0;
 cp.spawnSync = (cmd, args = [], opts = {}) => {
   if (cmd !== 'docker') return realSpawn(cmd, args, opts);
   const line = args.join(' ');
   appendFileSync(process.env.FAKE_DOCKER_LOG, line + '\\n');
   const failOn = process.env.FAKE_DOCKER_FAIL_ON;
-  const status = failOn && line.includes(failOn) ? 1 : 0;
+  let status = failOn && line.includes(failOn) ? 1 : 0;
+  // Status por chamada de up -d, em ordem (ex.: "1,0" = o deploy falha e o rollback sobe).
+  if (line.includes(' up -d')) status = Number((process.env.FAKE_UP_STATUS || '').split(',')[ups++] || status);
   const stdout = line.includes('migrate-deploy.mjs') ? (process.env.FAKE_MIGRATE_OUT ?? '') : '';
   return { status, signal: null, stdout, stderr: '', pid: 0, output: [], error: undefined };
 };
@@ -62,7 +65,7 @@ function fixtures(dir) {
   return { instPath, lockPath, envPath };
 }
 
-function runDeploy({ failOn, extraInstance, migrateOut, health } = {}) {
+function runDeploy({ failOn, extraInstance, migrateOut, health, upStatus } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'luminaris-deploy-migrate-'));
   try {
     const { instPath, lockPath, envPath } = fixtures(dir);
@@ -92,6 +95,7 @@ function runDeploy({ failOn, extraInstance, migrateOut, health } = {}) {
           FAKE_DOCKER_FAIL_ON: failOn ?? '',
           FAKE_MIGRATE_OUT: migrateOut ?? '',
           FAKE_HEALTH: health ?? '',
+          FAKE_UP_STATUS: upStatus ?? '',
         },
       },
     );
@@ -159,7 +163,7 @@ test('deploy: migração que falha não marca a instância', () => {
 });
 
 test('deploy: a marca sobrevive ao rollback (up -d falhou depois de migrar)', () => {
-  const r = runDeploy({ failOn: ' up -d' });
+  const r = runDeploy({ upStatus: '1,0' });
   assert.equal(r.status, 1, `stdout=${r.stdout}`);
   assert.equal(r.instance.release, 'release-20261201-0900');
   assert.equal(r.instance.banco_migrado_em, RELEASE);
@@ -188,7 +192,20 @@ test('rollback sem migração no deploy: não assusta', () => {
 });
 
 test('rollback por falha no up -d também avisa do schema novo', () => {
-  const r = runDeploy({ failOn: ' up -d', migrateOut: MIGRATED });
+  const r = runDeploy({ upStatus: '1,0', migrateOut: MIGRATED });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /banco FICOU no schema novo/);
 });
+
+for (const [caminho, opts] of [
+  ['health ruim', { health: 'error', upStatus: '0,1' }],
+  ['up -d do deploy falhou', { upStatus: '1,1' }],
+]) {
+  test(`rollback que falha (${caminho}): diz que o app NÃO voltou, avisa do banco e sai 3`, () => {
+    const r = runDeploy({ ...opts, migrateOut: MIGRATED });
+    assert.equal(r.status, 3, r.stderr);
+    assert.match(r.stderr, /o app NÃO voltou/);
+    assert.match(r.stderr, /banco FICOU no schema novo/);
+    assert.doesNotMatch(r.stderr, /app revertido|ROLLBACK concluído/);
+  });
+}

@@ -12,6 +12,7 @@
 //   7. Monitora `/health/ready` por `--wait-seconds` (padrão 300s = 5 min), validando HTTP 200 + `release`.
 //   8. Em falha, executa rollback automático para o digest anterior. Volta só o app: o banco fica como a
 //      migração deixou, e a mensagem diz o backup feito antes dela. Restaurar não é automático (apaga dado).
+//      Saída: 1 = falhou e o app anterior está de pé; 3 = o `up` do anterior também falhou; 2 = uso/entrada inválida.
 //
 // Uso:
 //   node scripts/deploy/deploy.mjs --instance <instance.json> --release-lock <release-lock.json>
@@ -102,7 +103,7 @@ function rollbackNote(migration, slug) {
       'sobre /data/dev.db'
     : 'não há backup deste deploy na saída da migração (banco novo ou saída não reconhecida); confira /data/backups/migrate-deploy';
   return (
-    `ATENÇÃO: o banco FICOU no schema novo e a versão anterior do app está rodando sobre ele. ${restore}. ` +
+    `ATENÇÃO: o banco FICOU no schema novo, à frente da versão anterior do app. ${restore}. ` +
     'Não existe `prisma migrate down`; restaurar apaga o que foi gravado depois do backup, então a decisão é do dono.'
   );
 }
@@ -162,6 +163,21 @@ const healthUrl = simulateHealthUrl || `http://127.0.0.1:${target.ports.server}/
 // Preenchido pela saída do migrate-deploy; em simulação nenhuma migração roda.
 const migration = { applied: false, backup: null };
 
+/** Volta o app para a versão anterior. Se o `up` dela falhar, o app NÃO voltou: sai 3 (rollback concluído sai 1). */
+function revert() {
+  atomicWriteJson(instancePath, previous);
+  const status = simulateHealthUrl ? 0 : runCompose(previous, ['up', '-d', '--remove-orphans']);
+  if (status === 0) {
+    console.error(`ROLLBACK concluído: app revertido para ${previous.release}; ${rollbackNote(migration, previous.slug)}.`);
+    process.exit(1);
+  }
+  console.error(
+    `ROLLBACK FALHOU: o app NÃO voltou para ${previous.release} (docker compose up saiu ${status}); a instância pode estar fora do ar. ` +
+    `O instance.json já aponta para a versão anterior; ${rollbackNote(migration, previous.slug)}.`,
+  );
+  process.exit(3);
+}
+
 console.log(
   `DEPLOY slug=${target.slug} ${previous.release} -> ${target.release} ` +
   `mode=${dryRun ? 'dry-run' : (simulateHealthUrl ? 'staging-sim' : 'vps')} wait=${waitSeconds}s`,
@@ -209,22 +225,14 @@ atomicWriteJson(instancePath, target);
 if (!simulateHealthUrl) {
   if (runCompose(target, ['up', '-d', '--remove-orphans']) !== 0) {
     console.error('ERRO docker compose up falhou; iniciando rollback automático...');
-    atomicWriteJson(instancePath, previous);
-    runCompose(previous, ['up', '-d', '--remove-orphans']);
-    console.error(`App revertido para ${previous.release}; ${rollbackNote(migration, previous.slug)}.`);
-    process.exit(1);
+    revert();
   }
 }
 
 const watch = await watchHealth(healthUrl, target.release, waitSeconds, pollInterval);
 if (!watch.ok) {
   console.error(`ROLLBACK disparado: ${watch.reason}`);
-  atomicWriteJson(instancePath, previous);
-  if (!simulateHealthUrl) {
-    runCompose(previous, ['up', '-d', '--remove-orphans']);
-  }
-  console.error(`ROLLBACK concluído: app revertido para ${previous.release}; ${rollbackNote(migration, previous.slug)}.`);
-  process.exit(1);
+  revert();
 }
 
 console.log(`OK deploy ${target.release} estável (${watch.checks} checagens em ${healthUrl}).`);
