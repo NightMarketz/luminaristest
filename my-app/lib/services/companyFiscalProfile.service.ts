@@ -13,7 +13,7 @@ interface Envelope<T> {
   data: T;
 }
 
-// espelha CompanyFiscalProfileView (server/src/features/accounting/services/CompanyFiscalProfileService.ts:40-72).
+// espelha CompanyFiscalProfileView (server/src/features/accounting/services/CompanyFiscalProfileService.ts:48-95).
 // O BE declara os enums como `string`; aqui são as uniões do DTO de entrada, porque o PUT só grava valor que o Zod aceitou.
 export interface CompanyFiscalProfileView {
   ano: number;
@@ -42,6 +42,18 @@ export interface CompanyFiscalProfileView {
   meiTransportadorCargas: boolean | null;
   meiOcupacoes: string[] | null;
   simplesRegimeApuracao: NonNullable<UpsertCompanyFiscalProfileInput['simplesRegimeApuracao']>;
+  simplesExclusaoEfeitosEm: string | null;
+  simplesCaixaPrazoCartaoDebitoDias: number | null;
+  simplesCaixaPrazoCartaoCreditoDias: number | null;
+  jcpBaseContas: NonNullable<UpsertCompanyFiscalProfileInput['jcpBaseContas']> | null;
+  /** Centavos (bigint) como texto; no PUT é número. */
+  receitaTotalAnoAnteriorCents: string | null;
+  reinfClassTrib: NonNullable<UpsertCompanyFiscalProfileInput['reinfClassTrib']> | null;
+  sociedadeEmpresaria: boolean;
+  alvaraSanitarioValidoAte: string | null;
+  alvaraSourceDocumentId: string | null;
+  declaraLocacaoImovelProprio: boolean | null;
+  declaraCessaoMaoDeObraMedica: boolean | null;
   ibsCbsOpcaoS1: NonNullable<UpsertCompanyFiscalProfileInput['ibsCbsOpcaoS1']> | null;
   ibsCbsOpcaoS2: NonNullable<UpsertCompanyFiscalProfileInput['ibsCbsOpcaoS2']> | null;
   updatedAt: string;

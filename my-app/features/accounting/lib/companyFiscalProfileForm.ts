@@ -41,6 +41,12 @@ function toEcf(e: CompanyFiscalProfileView['ecf']): UpsertCompanyFiscalProfileIn
 }
 
 /**
+ * Toda chave do PUT, nenhuma opcional: campo novo no DTO do servidor quebra o `tsc` aqui até alguém decidir o que fazer
+ * com ele. Omitido em silêncio, o servidor gravaria null/false por cima do valor do ano (L-20261224-111244-6c11).
+ */
+type CorpoInteiro = { [K in keyof Required<UpsertCompanyFiscalProfileInput>]: UpsertCompanyFiscalProfileInput[K] };
+
+/**
  * O perfil lido, remontado como corpo do PUT. Recusa (sem enviar) o que o GET não deixa remontar sem perda:
  * ECD/ECF gravados com campo nulo que o PUT exige.
  */
@@ -52,7 +58,7 @@ function corpoDoPerfil(
   if (ecd === undefined) return { ok: false, error: 'ecdIncompleta' };
   const ecf = toEcf(v.ecf);
   if (ecf === undefined) return { ok: false, error: 'ecfIncompleta' };
-  const body: UpsertCompanyFiscalProfileInput = {
+  const body: CorpoInteiro = {
     unitId,
     regime: v.regime,
     grandePorte: v.grandePorte,
@@ -82,6 +88,22 @@ function corpoDoPerfil(
     meiTransportadorCargas: v.meiTransportadorCargas,
     meiOcupacoes: nonEmpty(v.meiOcupacoes ?? []),
     simplesRegimeApuracao: v.simplesRegimeApuracao,
+    simplesExclusaoEfeitosEm: v.simplesExclusaoEfeitosEm,
+    simplesCaixaPrazoCartaoDebitoDias: v.simplesCaixaPrazoCartaoDebitoDias,
+    simplesCaixaPrazoCartaoCreditoDias: v.simplesCaixaPrazoCartaoCreditoDias,
+    jcpBaseContas: v.jcpBaseContas,
+    // O GET devolve o bigint como texto; o teto do DTO é MAX_SAFE_INTEGER, então o número é exato.
+    receitaTotalAnoAnteriorCents: v.receitaTotalAnoAnteriorCents === null ? null : Number(v.receitaTotalAnoAnteriorCents),
+    reinfClassTrib: v.reinfClassTrib,
+    sociedadeEmpresaria: v.sociedadeEmpresaria,
+    alvaraSanitarioValidoAte: v.alvaraSanitarioValidoAte,
+    alvaraSourceDocumentId: v.alvaraSourceDocumentId,
+    declaraLocacaoImovelProprio: v.declaraLocacaoImovelProprio,
+    declaraCessaoMaoDeObraMedica: v.declaraCessaoMaoDeObraMedica,
+    // Política do ciclo de obrigações: ausente no PUT, o servidor mantém a gravada (`CompanyFiscalProfileDto.ts:170-174`).
+    complianceAutoConfirmFamilies: undefined,
+    complianceCutoffBusinessDay: undefined,
+    assessmentUnitId: undefined,
   };
   return { ok: true, body };
 }
