@@ -9,6 +9,7 @@ const { bars, hook } = vi.hoisted(() => ({
   hook: { value: {} as Record<string, unknown> },
 }));
 
+vi.mock('@/lib/context/CurrencyContext', () => ({ useFormatCurrency: () => (v: number) => `R$ ${v}` }));
 vi.mock('../DashboardBarComparison', () => ({
   default: (p: (typeof bars)[number]) => {
     bars.push(p);

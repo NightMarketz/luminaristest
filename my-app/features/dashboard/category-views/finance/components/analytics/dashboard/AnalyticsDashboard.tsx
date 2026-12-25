@@ -10,6 +10,8 @@ import DashboardBarComparison from './DashboardBarComparison';
 import { useAnalyticsData } from '../../../hooks/analytics/useAnalyticsData';
 import type { ChartPreset, ChartData, DatePreset } from '../../../types';
 import { useTranslation } from 'next-i18next';
+import { useFormatCurrency } from '@/lib/context/CurrencyContext';
+import { formatKpiDisplayValue, getTrend } from './kpiUtils';
 
 type TimePeriod = 'year' | 'month' | 'week';
 
@@ -92,11 +94,37 @@ function getCardData(kpi: ChartPreset, chartData: ChartData, locale: string = 'p
 }
 
 /**
+ * `layout: 'kpiGrid'`: cada item de `data` é um indicador diferente, não um período da série (mesma leitura do
+ * MasterDetailDashboard). Um cartão por indicador, no formato de `metricFormats`, comparado só com o próprio `previousValue`.
+ */
+function getGridCards(kpi: ChartPreset, chartData: ChartData, locale: string, formatCurrencyFn: (v: number) => string) {
+    const formats = (kpi.options?.metricFormats || {}) as Record<string, string>;
+    const currency = kpi.options?.currency as string | undefined;
+    return (chartData.data || []).map((item) => {
+        const name = item.name || item.label || '';
+        const format = formats[name] || 'number';
+        const trend = getTrend(item.value, item.previousValue ?? undefined);
+        const card: KpiCardData = {
+            title: name,
+            value: formatKpiDisplayValue(item.value, format, currency, formatCurrencyFn, locale),
+            change: trend ? `${trend.isPositive ? '+' : '-'}${trend.value}%` : '',
+            trend: trend ? (trend.isPositive ? 'up' : 'down') : 'flat',
+            details: [],
+            isCurrency: format === 'currency',
+            sparklineData: item.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
+            numericValue: item.value,
+        };
+        return card;
+    });
+}
+
+/**
  * AnalyticsDashboard - Dynamic dashboard showing all KPIs grouped by category
  */
 export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashboardProps) {
     const { t, i18n } = useTranslation(['common', 'finance_view', 'analytics']);
     const locale = i18n?.language || 'pt-BR';
+    const formatCurrencyFn = useFormatCurrency();
     const { presetGroups, chartData, loading, errors, discoverKPIs, datePreset, setDatePreset } = useAnalyticsData({
         presetKey,
     });
@@ -280,6 +308,11 @@ export default function AnalyticsDashboard({ presetKey, tables }: AnalyticsDashb
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                                 {cardKpis.map(kpi => {
                                     const data = chartData[kpi.key];
+                                    if (kpi.options?.layout === 'kpiGrid' && data?.data?.length) {
+                                        return getGridCards(kpi, data, locale, formatCurrencyFn).map(card => (
+                                            <DashboardKpiCard key={`${kpi.key}::${card.title}`} {...card} title={t(`analytics:kpi.titles.${card.title}`, card.title)} showGraph={Boolean(card.sparklineData?.length)} />
+                                        ));
+                                    }
                                     const cardProps = data ? getCardData(kpi, data, locale) : null;
                                     const displayTitle = t(`analytics:kpi.titles.${kpi.title}`, kpi.title);
                                     if (cardProps) cardProps.title = displayTitle || cardProps.title;
