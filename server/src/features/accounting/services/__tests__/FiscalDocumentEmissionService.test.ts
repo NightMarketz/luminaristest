@@ -889,6 +889,19 @@ describe('FiscalDocumentEmissionService — ISS retido pelo tomador PJ (F-DFE-14
     expect(repo.createSent).not.toHaveBeenCalled();
   });
 
+  // L-20261224-152447-4042: reenvio e substituição remontam por `reassembleGroupForReenvio`; a trava vale ali também.
+  it.each([
+    [{ issDeducaoAccountId: null }, [/ISS sobre serviços/]],
+    [{ issRetidoTomadorAccountId: null }, [/ISS retido a receber do tomador/]],
+    [{ issDeducaoAccountId: null, issRetidoTomadorAccountId: null }, [/ISS sobre serviços/, /ISS retido a receber do tomador/]],
+  ])('item 25: a remontagem (reenvio/substituição) recusa com o papel vazio nomeado: %j', async (vazio, motivos) => {
+    const { service } = daVenda(vazio);
+    const remontar = service.reassembleGroupForReenvio(SCOPE, SALE_ID, 'NFSE', '060101', 'homologacao', SALE_ID);
+    const erro = await remontar.then(() => null, (e: Error) => e);
+    expect(erro?.message).toMatch(/emissao_bloqueada/);
+    for (const motivo of motivos) expect(JSON.stringify(erro)).toMatch(motivo);
+  });
+
   it('item 25: sem retenção (tomador CPF ou perfil desligado) as contas vazias não travam a nota', async () => {
     const semContas = { issDeducaoAccountId: null, issRetidoTomadorAccountId: null };
     expect((await infDaPrevia({ ...semContas, issRetidoTomadorPj: false })).valores.trib.tribMun.tpRetISSQN).toBe(1);
