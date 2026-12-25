@@ -1167,6 +1167,13 @@ export class PostingService {
       // Gate autoritativo DENTRO da tx (item 16): o que mais depende da conta (BR: ajuste vivo do e-Lalur, ECF 3C item 19)
       // vem pela porta AccountDeletionGuard — o núcleo não conhece o fiscal.
       await this.accountDeletionGuard.assertAccountDeletable(scope, accountId, tx);
+      // Cadastro que ainda nomeia a conta (perfil fiscal, configurações, catálogos, vínculos): apagar deixaria o id morto
+      // e quem só confere "não é nulo" seguiria lançando como se ela existisse.
+      const usos = await this.accountRepo.findConfigUsages(scope, accountId, tx);
+      if (usos.length > 0) {
+        const onde = usos.map((u) => `${u.onde} (${u.campos.join(', ')})`).join('; ');
+        throw new AppError(`Conta em uso e não pode ser excluída: ${onde}. Troque a conta nesses cadastros antes de excluir.`, 409, 'CONFLICT');
+      }
       // Conta do usuário no código do plano padrão: o soft-delete libera o código para a canônica nascer no próximo
       // `ensureChartOfAccounts` (lacuna 13dd). A trilha guarda o código original (`payload.code`).
       if (isCodigoDoPlanoPadrao(account.code)) await this.accountRepo.softDeleteReleasingCode(scope, accountId, tx);

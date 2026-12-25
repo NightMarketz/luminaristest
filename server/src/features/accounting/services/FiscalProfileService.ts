@@ -283,11 +283,21 @@ export class FiscalProfileService {
 
   async get(scope: AccountingScope): Promise<FiscalProfileView | null> {
     if (!this.policy.canReadFiscalProfile(scope)) throw new ForbiddenError('Você não tem permissão para ler o perfil fiscal.');
-    return this.resolveForEmission(scope);
+    return this.viewDoEscopo(scope);
   }
 
   /** Só a emissão chama, depois da policy do documento fiscal (EMENDA-1 BAL-56). Nenhum controller expõe. */
   async resolveForEmission(scope: AccountingScope): Promise<FiscalProfileView | null> {
+    const view = await this.viewDoEscopo(scope);
+    if (!view) return null;
+    // Perfil antigo pode nomear conta do ISS retido já apagada: para a emissão ela é "não configurada" (a trava da nota
+    // confere o nulo). O perfil gravado e o GET ficam como estão.
+    const viva = async (id: string | null) => (id && (await this.accountRepo.findById(scope, id)) ? id : null);
+    const [issDeducaoAccountId, issRetidoTomadorAccountId] = await Promise.all([viva(view.issDeducaoAccountId), viva(view.issRetidoTomadorAccountId)]);
+    return { ...view, issDeducaoAccountId, issRetidoTomadorAccountId };
+  }
+
+  private async viewDoEscopo(scope: AccountingScope): Promise<FiscalProfileView | null> {
     const row = await this.repo.findByScope(scope);
     return row ? this.toView(row, await this.regimeEmpresaVigente(scope, row.regimeTributario)) : null;
   }

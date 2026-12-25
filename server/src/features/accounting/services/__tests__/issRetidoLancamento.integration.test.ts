@@ -408,3 +408,69 @@ describe('o que não muda e o que não se enxerga', () => {
     expect(await prisma.journalEntry.count({ where: { sourceType: ISS, sourceId: n } })).toBe(1);
   });
 });
+
+/** Conta nomeada pelo perfil fiscal: não se apaga; e perfil antigo apontando para conta apagada trava a nota retida. */
+describe('conta do ISS retido em uso ou apagada', () => {
+  let cliente: string;
+  const rotaDfe = (caminho: string, corpo: object = {}) => request(app).post(`/api/nfe/dfe/${caminho}`).set(authHeader(user)).send({ unitId: UNIT, ...corpo });
+  const apagar = (id: string) => request(app).delete(`/api/accounting/accounts/${id}`).set(authHeader(user)).query({ unitId: UNIT }).send({ unitId: UNIT });
+  const vendaDoCliente = async () => {
+    const saleId = await venda();
+    const sale = await prisma.dynamicTableData.findUniqueOrThrow({ where: { id: saleId } });
+    await prisma.dynamicTableData.update({ where: { id: saleId }, data: { data: { ...(sale.data as object), customerId: cliente } as never } });
+    return saleId;
+  };
+  const rejeitada = async () => {
+    const doc = await enviada(await vendaDoCliente());
+    await f().getFiscalDocumentRepository().transition(scope(), doc.id, { status: 'REJECTED' });
+    return doc.id;
+  };
+  const tentativas = (id: string) => prisma.fiscalDocumentAttempt.count({ where: { documentId: id } });
+
+  beforeAll(async () => {
+    const customers = await prisma.dynamicTable.findFirstOrThrow({ where: { userId: user.id, internalName: 'customers' } });
+    cliente = (await prisma.dynamicTableData.create({
+      data: {
+        dynamicTableId: customers.id,
+        data: { name: 'Empresa Teste', taxId: '11222333000181', street: 'Rua das Flores', addressNumber: '100', neighborhood: 'Centro', zipCode: '01001-000', city: 'São Paulo', state: 'SP' },
+      },
+    })).id;
+    await prisma.fiscalProfile.updateMany({ where: { userId: user.id, unitId: UNIT }, data: { codMun: SP, pTotTribSNCent: 400, inscricaoMunicipal: '123', issRetidoTomadorPj: true, ibsCbsInformar: false } });
+    await contasDoPerfil(deducao, tomador);
+    await prisma.serviceFiscalProfile.create({ data: { userId: user.id, unitId: UNIT, serviceRef: 'srv-corte', cTribNac: '060101' } });
+  });
+
+  it('apagar conta nomeada no perfil fiscal ou nas configurações responde 409 dizendo onde; sem uso, apaga', async () => {
+    const nova = async (code: string) => (await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code, name: code, nature: 'Expense', acceptsEntries: true } })).id;
+    const [noPerfil, nasConfigs, semUso] = [await nova('4.9.31'), await nova('4.9.32'), await nova('4.9.33')];
+    await contasDoPerfil(noPerfil, tomador);
+    await prisma.accountingScopeSettings.upsert({
+      where: { userId_unitId: { userId: user.id, unitId: UNIT } },
+      create: { userId: user.id, unitId: UNIT, bankChargeExpenseAccountId: nasConfigs, updatedById: user.id },
+      update: { bankChargeExpenseAccountId: nasConfigs },
+    });
+
+    const perfil = await apagar(noPerfil);
+    expect(perfil.status).toBe(409);
+    expect(perfil.body.message).toContain('perfil fiscal da unidade (issDeducaoAccountId)');
+    const configs = await apagar(nasConfigs);
+    expect(configs.status).toBe(409);
+    expect(configs.body.message).toContain('configurações contábeis da unidade (bankChargeExpenseAccountId)');
+    expect((await apagar(semUso)).status).toBeLessThan(300);
+    expect(await prisma.account.count({ where: { id: { in: [noPerfil, nasConfigs] }, deletedAt: null } })).toBe(2);
+    await contasDoPerfil(deducao, tomador);
+  });
+
+  it('perfil apontando para conta já apagada: prévia e reenvio recusam como conta não configurada, sem tentativa nova', async () => {
+    expect((await rotaDfe(`documents/${await rejeitada()}/reenviar`)).status).toBe(200);
+    const [id, saleId] = [await rejeitada(), await vendaDoCliente()];
+    await prisma.account.update({ where: { id: tomador }, data: { deletedAt: new Date() } });
+
+    const reenvio = await rotaDfe(`documents/${id}/reenviar`);
+    expect(reenvio.status).toBe(400);
+    expect(JSON.stringify(reenvio.body)).toContain('ISS retido a receber do tomador');
+    expect(await tentativas(id)).toBe(1);
+    expect(JSON.stringify((await rotaDfe('preview', { saleId, kind: 'NFSE' })).body)).toContain('ISS retido a receber do tomador');
+    await prisma.account.update({ where: { id: tomador }, data: { deletedAt: null } });
+  });
+});

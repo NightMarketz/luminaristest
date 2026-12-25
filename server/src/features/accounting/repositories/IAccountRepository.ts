@@ -11,6 +11,12 @@ export interface CreateAccountInput {
   acceptsEntries: boolean;
 }
 
+/** Cadastro vivo da unidade que nomeia a conta; `campos` = as colunas `*AccountId` que apontam para ela. */
+export interface ContaEmUso {
+  onde: string;
+  campos: string[];
+}
+
 /**
  * Contract for chart-of-accounts data access. First-class Prisma (NOT DynamicTable).
  * Every read is scoped by AccountingScope (ownerUserId + unitId) + deletedAt: null.
@@ -82,6 +88,7 @@ export interface IAccountRepository {
    * is the PK). Only for a user's account holding a code of the standard chart (item 2): the code belongs to the system,
    * which creates the standard account there next. Works on an already soft-deleted row (keeps its `deletedAt`).
    */
+  findConfigUsages(scope: AccountingScope, accountId: string, tx: Prisma.TransactionClient): Promise<ContaEmUso[]>;
   softDeleteReleasingCode(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<Account>;
 
   /**

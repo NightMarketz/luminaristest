@@ -94,6 +94,7 @@ function buildService(over: {
     // null = nenhuma linha apagada segura o código (lacuna ad40).
     findDeletedByCode: jest.fn(async () => null),
     softDeleteReleasingCode: jest.fn(),
+    findConfigUsages: jest.fn(async () => []),
     ...over.accountRepo,
   };
 

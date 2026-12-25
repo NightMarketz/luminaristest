@@ -2,7 +2,7 @@ import prisma from '../../../lib/prisma';
 import type { Account, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
-import type { CreateAccountInput, IAccountRepository } from './IAccountRepository';
+import type { CreateAccountInput, IAccountRepository, ContaEmUso } from './IAccountRepository';
 
 /**
  * Prisma-backed repository for the chart of accounts (`accounts`). Only place with
@@ -72,6 +72,23 @@ export class AccountRepository implements IAccountRepository {
   ): Promise<Account> {
     const { userId, unitId } = accountingScopeWhere(scope);
     return (tx ?? prisma).account.update({ where: { id, userId, unitId, deletedAt: null }, data });
+  }
+
+  /** Varre toda coluna `*AccountId` dos cadastros: coluna nova num deles já entra, sem lista para manter. */
+  public async findConfigUsages(scope: AccountingScope, accountId: string, tx: Prisma.TransactionClient): Promise<ContaEmUso[]> {
+    const daUnidade = accountingScopeWhere(scope);
+    const vivas = { ...daUnidade, deletedAt: null };
+    const cadastros: ReadonlyArray<readonly [string, object[]]> = [
+      ['perfil fiscal da unidade', await tx.fiscalProfile.findMany({ where: vivas })],
+      ['configurações contábeis da unidade', await tx.accountingScopeSettings.findMany({ where: daUnidade })],
+      ['classe de imobilizado', await tx.fixedAssetClass.findMany({ where: vivas })],
+      ['conta de pagamento', await tx.paymentAccount.findMany({ where: vivas })],
+      ['conta por papel do plano', await tx.roleAccountOverride.findMany({ where: vivas })],
+    ];
+    return cadastros.flatMap(([onde, linhas]) => {
+      const campos = linhas.flatMap((linha) => Object.entries(linha).filter(([k, v]) => /accountId$/i.test(k) && v === accountId).map(([k]) => k));
+      return campos.length > 0 ? [{ onde, campos: [...new Set(campos)] }] : [];
+    });
   }
 
   public async softDelete(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<Account> {
