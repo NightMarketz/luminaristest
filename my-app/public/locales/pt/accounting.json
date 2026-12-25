@@ -12,6 +12,7 @@
     "unbalanced": "Desbalanceado — verifique o razão",
     "newEntry": "Novo Lançamento",
     "tabs": {
+      "calendarioFiscal": "Calendário fiscal",
       "balancete": "Balancete",
       "periodos": "Períodos",
       "lancamentos": "Lançamentos",
@@ -4117,6 +4118,23 @@
       "MODO_MENSAL_PRESUMIDO": "Estimativa calculada sobre a receita bruta.",
       "DOCUMENTOS_SEM_GRUPO": "Há documentos sem os valores de IBS e CBS.",
       "SALDO_CREDOR_NAO_INFORMADO": "O saldo credor do mês anterior não foi informado."
-    }
+    },
+    "obligation": {"DAS": "DAS (Simples)", "DARF_IRPJ": "IRPJ (DARF)", "DARF_CSLL": "CSLL (DARF)", "PIS": "PIS", "COFINS": "Cofins", "CBS": "CBS", "IBS": "IBS", "DCTFWEB": "DCTFWeb", "REINF": "EFD-Reinf", "ECD": "ECD", "ECF": "ECF", "DEFIS": "DEFIS", "PGDAS_D_ANUAL": "PGDAS-D (bloco anual)", "DASN_SIMEI": "DASN-SIMEI"},
+    "state": {"EXPECTED": "Prevista", "AWAITING_PREREQUISITE": "Com pendência", "PREVIEW_CALCULATED": "Prévia calculada", "CONFIRMED": "Apuração confirmada", "FILE_GENERATED": "Arquivo gerado, falta entregar", "AWAITING_HUMAN": "Falta o seu passo", "COMPLETED": "Concluída", "WAIVED": "Dispensada"},
+    "family": {"IRPJ_CSLL": "IRPJ e CSLL", "PIS_COFINS": "PIS e Cofins", "IBS_CBS": "IBS e CBS", "SIMPLES": "Simples Nacional"},
+    "dueStatus": {"ON_TIME": "No prazo", "DUE_SOON": "Vence em breve", "OVERDUE": "Vencida"},
+    "done": {"paid": "Pago", "registered": "Guia registrada", "filed": "Entregue"},
+    "period": {"thirteenth": "13º de {{ano}}", "quarter": "{{n}}º trimestre de {{ano}}", "annualAdjustment": "Ajuste anual de {{ano}}", "estimate": "{{mes}}/{{ano}} (estimativa)"},
+    "col": {"obligation": "Obrigação", "period": "Período", "due": "Vencimento", "state": "Situação", "payable": "A pagar", "pendings": "Pendências"},
+    "subtitle": "O que a empresa entrega ou paga no ano, com o prazo e o que falta em cada obrigação.",
+    "year": "Ano",
+    "loading": "Carregando…",
+    "filter": {"label": "Mostrar", "open": "A fazer", "closed": "Concluídas e dispensadas", "all": "Todas"},
+    "count": {"overdue": "Vencidas: {{n}}", "dueSoon": "Vencem em breve: {{n}}"},
+    "run": {"now": "Atualizar agora", "busy": "Atualizando…", "summary": "Atualizado. Novas: {{materialized}}, prévias: {{previews}}, confirmadas: {{confirmed}}, arquivos: {{files}}, concluídas: {{completed}}, aguardando: {{awaiting}}, sem mudança: {{unchanged}}.", "failures": "Falhas: {{n}}. Serão tentadas na próxima passada."},
+    "error": {"load": "Erro ao carregar o calendário.", "run": "Não foi possível atualizar o calendário.", "copy": "Não foi possível copiar o perfil.", "running": "O calendário desta empresa já está sendo atualizado. Aguarde um momento e tente de novo.", "rateLimit": "Muitas atualizações seguidas. Espere alguns minutos e tente de novo.", "forbidden": "Você pode ver o calendário, mas não alterá-lo."},
+    "empty": {"filter": "Nenhuma obrigação neste filtro.", "future": "O calendário de {{ano}} é montado quando o ano começar.", "past": "O sistema não acompanhou as obrigações de {{ano}}.", "noProfile": "Não há perfil fiscal de {{ano}}, e ainda não há obrigações deste ano.", "notBuilt": "O calendário de {{ano}} ainda não foi montado. Use Atualizar agora."},
+    "rollover": {"banner": "Não há perfil fiscal de {{ano}}: os prazos seguem o regime de {{anterior}} e nada é calculado.", "copy": "Copiar o perfil de {{anterior}}", "notCopied": "Não vão junto para {{ano}}:", "item": {"bookNumber": "Número de ordem do livro da ECD", "ecfReceipt": "Recibo e trava da ECF", "priorRevenue": "Receita total do ano anterior", "trackingSince": "Mês de início do acompanhamento"}, "cancel": "Cancelar", "confirm": "Copiar"},
+    "detail": {"source": "Norma do prazo", "goTo": "Ir para {{aba}}", "preview": "Prévia", "tax": "Tributo", "base": "Base", "due": "Devido", "notices": "Avisos", "blocking": "Impede a confirmação automática", "calculatedAt": "Calculado em {{data}}"}
   }
 }

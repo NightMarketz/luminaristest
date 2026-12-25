@@ -15,4 +15,4 @@ export function formatDate(iso: string): string {
   return formatDateNumericBR(iso.slice(0, 10));
 }
 
-export { scopeToday } from '@/features/dashboard/shared/utils/formatters';
+export { formatScopeDateTimeBR, scopeToday } from '@/features/dashboard/shared/utils/formatters';

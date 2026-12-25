@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 (globalThis as unknown as { React: typeof React }).React = React;
 import { render, screen, cleanup, fireEvent } from '@testing-library/react';
-import { AccountingView, PENDENCIAS_TAB, TABS } from '../AccountingView';
+import { AccountingView, DELEGATED_TABS, PENDENCIAS_TAB, TABS } from '../AccountingView';
 
 /**
  * BE-INCR-ONBOARDING-ACTIVATION item 18 (I5 PR-3, F-I5-4 a): a aba `pendencias` entra em `TABS`, e com ela o link
@@ -36,6 +36,9 @@ vi.mock('../components/TrialBalanceTable', () => ({ TrialBalanceTable: () => nul
 vi.mock('../components/ReconcilePendingPanel', () => ({
   ReconcilePendingPanel: (p: { unitId: string }) => <div data-testid="reconcile-pending-panel-mock">{p.unitId}</div>,
 }));
+vi.mock('../components/calendarioFiscal/CalendarioFiscalPanel', () => ({
+  CalendarioFiscalPanel: (p: { unitId: string }) => <div data-testid="calendario-fiscal-mock">{p.unitId}</div>,
+}));
 // A faixa real busca bindings; aqui ela só expõe o link quando recebe o callback — o mesmo contrato da faixa.
 vi.mock('../components/AccountingActivationBanner', () => ({
   AccountingActivationBanner: (p: { unitId: string; onNavigateToPendencias?: () => void }) => (
@@ -58,13 +61,22 @@ describe('AccountingView — aba Pendências (I5 PR-3)', () => {
     expect(PENDENCIAS_TAB).toBe('pendencias');
   });
 
-  it('a barra de abas tem "Pendências" (27ª, depois de Apuração) e clicar nela renderiza o painel da unidade', async () => {
+  it('a barra de abas tem "Pendências" (28ª, depois de Apuração) e clicar nela renderiza o painel da unidade', async () => {
     render(<AccountingView />);
     const tabs = await screen.findAllByRole('tab');
-    expect(tabs).toHaveLength(28); // 28ª = Cobrança (FE-INCR-PAYMENT-PROVIDER)
-    expect(tabs[26]).toHaveTextContent('Pendências');
-    fireEvent.click(tabs[26]);
+    expect(tabs).toHaveLength(29); // 29ª = Cobrança (FE-INCR-PAYMENT-PROVIDER)
+    expect(tabs[27]).toHaveTextContent('Pendências');
+    fireEvent.click(tabs[27]);
     expect(await screen.findByTestId('reconcile-pending-panel-mock')).toHaveTextContent('u1');
+  });
+
+  it('AGENDA-FISCAL 2.1: "Calendário fiscal" fica antes de Apuração, fora do modo cliente, e abre por ?tab=', async () => {
+    const ids = TABS.map((t) => t.id);
+    expect(ids.indexOf('calendario-fiscal')).toBe(ids.indexOf('apuracao') - 1);
+    expect(DELEGATED_TABS).not.toContain('calendario-fiscal');
+    window.history.replaceState(null, '', '/?tab=calendario-fiscal');
+    render(<AccountingView />);
+    expect(await screen.findByTestId('calendario-fiscal-mock')).toHaveTextContent('u1');
   });
 
   // Review independente do #686 (achado A): painel e faixa são irmãos — a mesma `key` deixava a faixa da unidade

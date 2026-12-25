@@ -60,13 +60,18 @@ function isProfileMissing(e: unknown): boolean {
 
 export const companyFiscalProfileService = {
   /** Perfil do ano; `null` quando não cadastrado. Outro erro propaga. */
-  async get(ano: number, unitId: string): Promise<CompanyFiscalProfileView | null> {
+  async get(ano: number, unitId: string, opts?: { silent: boolean }): Promise<CompanyFiscalProfileView | null> {
     try {
-      return (await apiClient.get<Envelope<CompanyFiscalProfileView>>(`/accounting/company-fiscal-profile/${ano}?unitId=${enc(unitId)}`)).data;
+      return (await apiClient.get<Envelope<CompanyFiscalProfileView>>(`/accounting/company-fiscal-profile/${ano}?unitId=${enc(unitId)}`, opts)).data;
     } catch (e) {
       if (isProfileMissing(e)) return null;
       throw e;
     }
+  },
+
+  /** Copia o perfil de `anoAnterior` para `ano` (o BE não leva nº do livro, ECF, receita nem início do acompanhamento). */
+  async copiarDe(ano: number, anoAnterior: number, body: { unitId: string }): Promise<void> {
+    await apiClient.post(`/accounting/company-fiscal-profile/${ano}/copiar-de/${anoAnterior}`, body, { silent: true });
   },
 
   /** Substituição TOTAL do perfil do ano. */

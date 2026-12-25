@@ -54,10 +54,11 @@ import { PolicyVersionsPanel } from './governance/PolicyVersionsPanel';
 import { AccountingActivationBanner } from './components/AccountingActivationBanner';
 import { ReconcilePendingPanel } from './components/ReconcilePendingPanel';
 import { parseInventoryPurchaseSeed, stripInventoryPurchaseParams, type InventoryPurchaseSeed } from './lib/inventoryPurchaseLink';
+import { CalendarioFiscalPanel } from './components/calendarioFiscal/CalendarioFiscalPanel';
 import { AccountingKitTab } from './components/AccountingKitTab';
 import { useUnitKit } from './hooks/useUnitKit';
 
-export type Tab = 'balancete' | 'periodos' | 'lancamentos' | 'aprovacoes' | 'contas-a-pagar' | 'contas-a-receber' | 'aging' | 'fluxo-de-caixa-projetado' | 'contrapartes' | 'razao' | 'plano-de-contas' | 'bp' | 'dre' | 'dfc' | 'comparativo' | 'diario' | 'importacao-exportacao' | 'conciliacao' | 'cobranca' | 'nfe' | 'compliance' | 'dimensoes' | 'imobilizado' | 'perfil-fiscal' | 'parametros-legais' | 'politica' | 'apuracao' | 'pendencias' | 'kit';
+export type Tab = 'balancete' | 'periodos' | 'lancamentos' | 'aprovacoes' | 'contas-a-pagar' | 'contas-a-receber' | 'aging' | 'fluxo-de-caixa-projetado' | 'contrapartes' | 'razao' | 'plano-de-contas' | 'bp' | 'dre' | 'dfc' | 'comparativo' | 'diario' | 'importacao-exportacao' | 'conciliacao' | 'cobranca' | 'nfe' | 'compliance' | 'dimensoes' | 'imobilizado' | 'perfil-fiscal' | 'parametros-legais' | 'politica' | 'calendario-fiscal' | 'apuracao' | 'pendencias' | 'kit';
 
 // label = i18n fallback (current pt-BR); rendered via t(`view.tabs.<id>`, label)
 export const TABS: Array<{ id: Tab; labelKey: string; label: string }> = [
@@ -96,6 +97,8 @@ export const TABS: Array<{ id: Tab; labelKey: string; label: string }> = [
   { id: 'parametros-legais', labelKey: 'view.tabs.parametrosLegais', label: 'Parâmetros legais' },
   // FE-INCR-ACCOUNTING-POLICY-VERSION (F-FE-POL-2 a, dono 06/10): versões da política — o mesmo painel nos dois modos.
   { id: 'politica',       labelKey: 'view.tabs.politica',       label: 'Política contábil' },
+  // FE-INCR-AGENDA-FISCAL PR-2 (F-AF-1 b, dono 24/12): aba própria antes de "Apuração"; fora do `DELEGATED_TABS`.
+  { id: 'calendario-fiscal', labelKey: 'view.tabs.calendarioFiscal', label: 'Calendário fiscal' },
   // FE-INCR-TAX-ASSESSMENT PR-1 (F-1 a, dono 08/10): aba "Apuração" — grade do ano X7 + X8, leitura + aviso.
   { id: 'apuracao',       labelKey: 'view.tabs.apuracao',       label: 'Apuração' },
   // BE-INCR-ONBOARDING-ACTIVATION item 18 (I5 PR-3, F-I5-4 a): pendências do reconcile da unidade, com "Re-varrer".
@@ -672,6 +675,10 @@ export function AccountingView() {
       {/* ── Política contábil (versões, diff, aprovar/rejeitar no modo cliente) — FE-INCR-ACCOUNTING-POLICY-VERSION ── */}
       {activeTab === 'politica' && unitId && (
         <PolicyVersionsPanel key={contextKey} unitId={unitId} governance={governance} onAssignmentLost={leaveClient} />
+      )}
+
+      {activeTab === 'calendario-fiscal' && unitId && (
+        <CalendarioFiscalPanel unitId={unitId} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); setActiveTab(aba); }} />
       )}
 
       {/* ── Apuração (IRPJ/CSLL + PIS/Cofins) tab — FE-INCR-TAX-ASSESSMENT PR-1 ── */}

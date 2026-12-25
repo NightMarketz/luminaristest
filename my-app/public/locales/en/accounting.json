@@ -12,6 +12,7 @@
     "unbalanced": "Unbalanced — check the ledger",
     "newEntry": "New Journal Entry",
     "tabs": {
+      "calendarioFiscal": "Tax calendar",
       "balancete": "Trial Balance",
       "periodos": "Periods",
       "lancamentos": "Journal Entries",
@@ -4117,6 +4118,23 @@
       "MODO_MENSAL_PRESUMIDO": "Monthly estimate calculated on gross revenue.",
       "DOCUMENTOS_SEM_GRUPO": "Some documents lack the IBS and CBS amounts.",
       "SALDO_CREDOR_NAO_INFORMADO": "The previous month's credit balance was not entered."
-    }
+    },
+    "obligation": {"DAS": "DAS (Simples)", "DARF_IRPJ": "IRPJ (DARF)", "DARF_CSLL": "CSLL (DARF)", "PIS": "PIS", "COFINS": "Cofins", "CBS": "CBS", "IBS": "IBS", "DCTFWEB": "DCTFWeb", "REINF": "EFD-Reinf", "ECD": "ECD", "ECF": "ECF", "DEFIS": "DEFIS", "PGDAS_D_ANUAL": "PGDAS-D (annual block)", "DASN_SIMEI": "DASN-SIMEI"},
+    "state": {"EXPECTED": "Expected", "AWAITING_PREREQUISITE": "Blocked by a pending item", "PREVIEW_CALCULATED": "Preview calculated", "CONFIRMED": "Assessment confirmed", "FILE_GENERATED": "File generated, still to be filed", "AWAITING_HUMAN": "Waiting for your step", "COMPLETED": "Done", "WAIVED": "Waived"},
+    "family": {"IRPJ_CSLL": "IRPJ and CSLL", "PIS_COFINS": "PIS and Cofins", "IBS_CBS": "IBS and CBS", "SIMPLES": "Simples Nacional"},
+    "dueStatus": {"ON_TIME": "On time", "DUE_SOON": "Due soon", "OVERDUE": "Overdue"},
+    "done": {"paid": "Paid", "registered": "Payment slip registered", "filed": "Filed"},
+    "period": {"thirteenth": "13th salary {{ano}}", "quarter": "Q{{n}} {{ano}}", "annualAdjustment": "Annual adjustment {{ano}}", "estimate": "{{mes}}/{{ano}} (estimate)"},
+    "col": {"obligation": "Obligation", "period": "Period", "due": "Due date", "state": "Status", "payable": "To pay", "pendings": "Pending items"},
+    "subtitle": "What the company files or pays in the year, with the due date and what each obligation still needs.",
+    "year": "Year",
+    "loading": "Loading…",
+    "filter": {"label": "Show", "open": "To do", "closed": "Done and waived", "all": "All"},
+    "count": {"overdue": "Overdue: {{n}}", "dueSoon": "Due soon: {{n}}"},
+    "run": {"now": "Update now", "busy": "Updating…", "summary": "Updated. New: {{materialized}}, previews: {{previews}}, confirmed: {{confirmed}}, files: {{files}}, done: {{completed}}, waiting: {{awaiting}}, unchanged: {{unchanged}}.", "failures": "Failures: {{n}}. They will be retried on the next pass."},
+    "error": {"load": "Could not load the calendar.", "run": "Could not update the calendar.", "copy": "Could not copy the profile.", "running": "This company calendar is already being updated. Wait a moment and try again.", "rateLimit": "Too many updates in a row. Wait a few minutes and try again.", "forbidden": "You can view the calendar but not change it."},
+    "empty": {"filter": "No obligation in this filter.", "future": "The {{ano}} calendar is built when the year starts.", "past": "The system did not track the {{ano}} obligations.", "noProfile": "There is no tax profile for {{ano}}, and there are no obligations for this year yet.", "notBuilt": "The {{ano}} calendar has not been built yet. Use Update now."},
+    "rollover": {"banner": "There is no tax profile for {{ano}}: due dates follow the {{anterior}} regime and nothing is calculated.", "copy": "Copy the {{anterior}} profile", "notCopied": "Not carried over to {{ano}}:", "item": {"bookNumber": "ECD book sequence number", "ecfReceipt": "ECF receipt and lock", "priorRevenue": "Total revenue of the previous year", "trackingSince": "Month tracking starts"}, "cancel": "Cancel", "confirm": "Copy"},
+    "detail": {"source": "Rule for the due date", "goTo": "Go to {{aba}}", "preview": "Preview", "tax": "Tax", "base": "Base", "due": "Due", "notices": "Notices", "blocking": "Blocks automatic confirmation", "calculatedAt": "Calculated on {{data}}"}
   }
 }
