@@ -84,7 +84,7 @@ export function ExpensesTable({
             ...fieldCols,
             {
                 id: 'actions',
-                label: t('common:actions', 'Actions'),
+                label: t('actionsColumn', 'Actions'),
                 defaultVisible: !isWidgetMode,
                 defaultWidth: 80,
                 minWidth: 50,

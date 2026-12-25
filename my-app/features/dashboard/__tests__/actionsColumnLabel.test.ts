@@ -9,6 +9,7 @@ import { createInstance } from 'i18next';
  * a chave que cada tabela usa no rótulo da coluna.
  */
 const TABLES = [
+  'finance/components/expenses/ExpensesTable.tsx',
   'inventory/components/InventoryTable.tsx',
   'people/components/PeopleTable.tsx',
   'planning/components/PlanningTable.tsx',
