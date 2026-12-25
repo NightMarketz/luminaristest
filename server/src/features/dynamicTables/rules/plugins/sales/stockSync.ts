@@ -1,24 +1,15 @@
 import type { RuleContext } from '../../RuleTypes';
-import type { IDynamicTableData, ISchemaField } from '../../../models/DynamicTable.model';
+import type { IDynamicTableData } from '../../../models/DynamicTable.model';
 import { ValidationError } from '../../../../../lib/errors';
 import { resolveTable } from '../../shared/tableFinder';
+import { findProductUnitsTableId, readProductUnit } from './productUnits';
 import { findSaleById, CLOSED_SALE_STATUSES } from './shared';
+import { assertProductNotExpired } from './expiryGuard';
 
-/** Heuristic shape of a Product Units table (for custom tables without internalName). */
-const PRODUCT_UNITS_MATCH = (fields: ISchemaField[]): boolean => {
-  const names = new Set(fields.map(f => f.name));
-  return names.has('stock') && names.has('productId') && names.has('unitId');
-};
+export { readProductUnit };
 
-/** Resolve the Product Units table id (indexed-first, schema heuristic fallback). */
-async function findProductUnitsTableId(ctx: RuleContext): Promise<string | null> {
-  const t = await resolveTable(ctx, {
-    internalName: 'productUnits',
-    category: 'inventory',
-    schemaMatch: PRODUCT_UNITS_MATCH,
-  });
-  return t?.id ?? null;
-}
+/** Erro da inclusão de item (e da mudança de unidade) quando o produto não tem linha de estoque na unidade da venda. */
+export const NO_STOCK_ROW_MESSAGE = 'Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.';
 
 /**
  * Maintain reservation consistency on item create/update/delete while sale is not finalized.
@@ -38,6 +29,11 @@ export async function adjustReservationForItemChange(ctx: RuleContext, before: R
   if (!hasInventory) return;
 
   const unitId = String(saleData.unitId || '');
+  // Item movido de venda: a reserva dele está na unidade da venda de ORIGEM.
+  const fromSaleId = String(before?.saleId || '');
+  const fromUnitId = fromSaleId && fromSaleId !== saleId
+    ? String(((await findSaleById(ctx, fromSaleId))?.data as Record<string, unknown> | undefined)?.unitId || '')
+    : unitId;
   const beforeIsProduct = !!before?.productId || (before?.type && String(before.type) === 'Product');
   const afterIsProduct = !!after?.productId || (after?.type && String(after.type) === 'Product');
 
@@ -45,6 +41,13 @@ export async function adjustReservationForItemChange(ctx: RuleContext, before: R
   const afterQty = afterIsProduct ? Number(after?.quantity || 0) : 0;
   const beforePid = beforeIsProduct ? String(before?.productId || '') : '';
   const afterPid = afterIsProduct ? String(after?.productId || '') : '';
+
+  // Mudou de unidade: solta tudo na de origem e reserva na de destino como numa inclusão.
+  if (before && fromUnitId !== unitId) {
+    if (beforePid) await applyReservationDelta(ctx, beforePid, fromUnitId, -beforeQty);
+    if (afterPid) await reserveInUnit(ctx, afterPid, unitId, afterQty);
+    return;
+  }
 
   // Se produto mudou, zera antiga e aplica nova
   if (beforePid && beforePid !== afterPid) {
@@ -67,6 +70,39 @@ export async function adjustReservationForItemChange(ctx: RuleContext, before: R
     await ensureReservationAvailability(ctx, pid, unitId, delta);
   }
   await applyReservationDelta(ctx, pid, unitId, delta);
+}
+
+/** Reserva numa unidade com as mesmas recusas da inclusão do item (validade, linha de estoque, disponibilidade). */
+async function reserveInUnit(ctx: RuleContext, productId: string, unitId: string, qty: number) {
+  await assertProductNotExpired(ctx, productId, unitId);
+  const { entry } = await readProductUnit(ctx, productId, unitId);
+  if (!entry) throw new ValidationError(NO_STOCK_ROW_MESSAGE);
+  if (qty > 0) await ensureReservationAvailability(ctx, productId, unitId, qty);
+  await applyReservationDelta(ctx, productId, unitId, qty);
+}
+
+/**
+ * A unidade de uma venda em rascunho mudou: a reserva de cada item de produto vai junto (L-20261223-040740-e5d6).
+ * No mesmo pedido que cancela, o destino só recebe o par que `processSaleStockUpdate` solta em seguida, sem exigir saldo.
+ */
+export async function moveSaleReservations(
+  ctx: RuleContext,
+  items: Array<{ data: Record<string, unknown> }>,
+  fromUnitId: string,
+  toUnitId: string,
+  nextStatus: string,
+) {
+  if (!(await hasInventorySystem(ctx))) return;
+  const releasing = nextStatus === 'Cancelled' || nextStatus === 'Returned';
+  for (const { data } of items) {
+    const isProduct = data?.type ? String(data.type) === 'Product' : !!data?.productId;
+    const productId = String(data?.productId || '');
+    const qty = Number(data?.quantity || 0);
+    if (!isProduct || !productId || !qty) continue;
+    await applyReservationDelta(ctx, productId, fromUnitId, -qty);
+    if (releasing) await applyReservationDelta(ctx, productId, toUnitId, qty);
+    else await reserveInUnit(ctx, productId, toUnitId, qty);
+  }
 }
 
 /** Ensure stock - reserved >= delta before increasing reservation. */
@@ -95,15 +131,6 @@ async function applyReservationDelta(ctx: RuleContext, productId: string, unitId
   const current = Number(d?.reserved ?? 0);
   const next = Math.max(0, current + delta);
   await ctx.repository.updateData(String(entry.id), { ...d, reserved: next });
-}
-
-/** Read the Product Units entry for a (productId, unitId) pair and return row and table id. */
-export async function readProductUnit(ctx: RuleContext, productId: string, unitId: string): Promise<{ entry: IDynamicTableData | null; tableId: string | null }> {
-  const productUnitsTableId = await findProductUnitsTableId(ctx);
-  if (!productUnitsTableId) return { entry: null, tableId: null };
-  const rows = await ctx.repository.findRowsByFieldValue(productUnitsTableId, 'productId', String(productId));
-  const entry = rows.find((e: IDynamicTableData) => String((e.data as Record<string, unknown>)?.unitId || '') === String(unitId)) || null;
-  return { entry, tableId: productUnitsTableId };
 }
 
 /** Validate that a product unit has at least qtyNeeded stock. */

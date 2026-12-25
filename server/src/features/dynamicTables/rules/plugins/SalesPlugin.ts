@@ -35,6 +35,8 @@ import {
   missingStockError,
   ensureSufficientStock,
   adjustReservationForItemChange,
+  moveSaleReservations,
+  NO_STOCK_ROW_MESSAGE,
   processSaleStockUpdate,
   createMovementsForItems,
 } from './sales/stockSync';
@@ -306,7 +308,7 @@ export const SalesPlugin: RulePlugin = {
         const qty = Number(afterItem?.quantity || 0);
         const { entry } = await readProductUnit(ctx, pid, unitId);
         if (!entry) {
-          throw new ValidationError('Produto sem estoque: cadastre o produto no estoque (Product Units) antes de vender.');
+          throw new ValidationError(NO_STOCK_ROW_MESSAGE);
         }
         if (qty > 0) {
           await ensureReservationAvailability(ctx, pid, unitId, qty);
@@ -367,6 +369,12 @@ export const SalesPlugin: RulePlugin = {
     await applyCustomerRevenueSideEffects(ctx, ctx.before ?? {}, merged, prevStatus, nextStatus);
 
     await ctx.repository.updateData(String(ctx.after?.id || ctx.before?.id), merged);
+
+    // Trocar a unidade do rascunho leva a reserva dos itens; antes da baixa/soltura abaixo, que já olha a unidade nova.
+    const prevUnitId = String(ctx.before?.unitId || '');
+    if (!CLOSED_SALE_STATUSES.has(prevStatus) && saleUnitId && saleUnitId !== prevUnitId) {
+      await moveSaleReservations(ctx, items, prevUnitId, saleUnitId, nextStatus);
+    }
 
     // Se status não mudou mas pagamento mudou para Paid, já tratamos auto-finalização em beforeUpdate.
     if (prevStatus === nextStatus) {

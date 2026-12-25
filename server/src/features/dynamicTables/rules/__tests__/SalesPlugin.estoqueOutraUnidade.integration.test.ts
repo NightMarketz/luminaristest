@@ -40,7 +40,12 @@ async function saleAtBranch() {
   const sale = await post(tables.sales, { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });
   const saleId = sale.body.data.id as string;
   expect((await post(tables.saleItems, { saleId, type: 'Product', productId, description: 'Item', quantity: 3, unitPrice: 50 })).status).toBe(201);
+  // A troca de unidade leva a reserva e exige saldo no destino (L-20261223-040740-e5d6): entra o saldo, move, e a
+  // linha da Filial volta a zero para a finalização ser conferida sem saldo.
+  expect((await post(tables.stockMovements, { productId, unitId: filialId, type: 'In', quantity: 3, reason: 'Adjustment' })).status).toBe(201);
   expect((await put(tables.sales, saleId, { unitId: filialId })).status).toBe(200);
+  const filial = (await stockRows(productId)).find((r) => r.data.unitId === filialId)!;
+  await prisma.dynamicTableData.update({ where: { id: filial.id }, data: { data: { ...filial.data, stock: 0 } as object } });
   return { productId, saleId };
 }
 

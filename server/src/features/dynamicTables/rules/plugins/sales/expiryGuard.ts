@@ -11,7 +11,7 @@ import { ValidationError } from '../../../../../lib/errors';
 import { isValidDateOnly } from '../../../../../lib/dateOnly';
 import { localDay } from '../../../../scheduling/public/agenda';
 import { unitTimeZone } from '../../shared/schedulingRows';
-import { readProductUnit } from './stockSync';
+import { readProductUnit } from './productUnits';
 
 export async function assertProductNotExpired(ctx: RuleContext, productId: unknown, saleUnitId: unknown): Promise<void> {
   if (!productId || !saleUnitId) return;
