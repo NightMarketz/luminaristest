@@ -1,11 +1,19 @@
 import type { Prisma } from '@prisma/client';
 import type { StockOriginPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../models/AccountingScope';
+import { classifySaleItem, toNum } from '../../../lib/saleLine';
 
 export interface OriginProduct {
   name: string;
   /** `usageType` Sale, Both or absent; an `Internal Use` product never becomes merchandise. */
   isForSale: boolean;
+}
+
+/** One product line of a sale, with the quantity the COGS posting would take out. */
+export interface SoldProductLine {
+  saleId: string;
+  productRef: string;
+  qty: number;
 }
 
 const dataOf = (row: { data: unknown }) => (row.data ?? {}) as Record<string, unknown>;
@@ -49,5 +57,25 @@ export class StockOriginReader {
       out.set(ref, (out.get(ref) ?? 0) + (Number(d.stock) || 0));
     }
     return out;
+  }
+
+  /** Product lines of the sales among `saleIds` that are still `Finalized` in the unit (a returned sale has no cost to book). */
+  async finalizedProductLines(scope: AccountingScope, saleIds: string[], tx?: Prisma.TransactionClient): Promise<SoldProductLine[]> {
+    if (saleIds.length === 0) return [];
+    const origin = this.at(tx);
+    const [sales, items] = await Promise.all([
+      origin.findTableByInternalName(scope.ownerUserId, 'sales'),
+      origin.findTableByInternalName(scope.ownerUserId, 'saleItems'),
+    ]);
+    if (!sales || !items) return [];
+    const finalized = (await origin.findDataByIds(saleIds))
+      .filter((r) => r.dynamicTableId === sales.id && dataOf(r).status === 'Finalized' && dataOf(r).unitId === scope.unitId)
+      .map((r) => r.id);
+    // Same rule as the COGS bridge (`loadSalePackageInfo`): only a product line with a product reference carries cost.
+    return (await origin.findRowsByFieldValues(items.id, 'saleId', finalized)).flatMap((r) => {
+      const d = dataOf(r);
+      if (classifySaleItem(d) !== 'Product' || !d.productId) return [];
+      return [{ saleId: String(d.saleId), productRef: String(d.productId), qty: toNum(d.quantity) }];
+    });
   }
 }
