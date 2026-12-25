@@ -6,7 +6,8 @@
 //   2. Salva snapshot do estado anterior (para rollback automático).
 //   3. Confere presença do `.env` fora do Git (sem ler/exibir segredos).
 //   4. Faz `docker compose pull` dos digests imutáveis (zero build na VPS).
-//   5. Executa migração em etapa SEPARADA (nunca no boot do container).
+//   5. Executa migração em etapa SEPARADA (nunca no boot do container). Instância que já teve banco
+//      (`banco_migrado_em` no instance.json, gravado aqui) passa `--exigir-banco`: banco ausente falha.
 //   6. Atualiza `instance.json` atomicamente e sobe containers.
 //   7. Monitora `/health/ready` por `--wait-seconds` (padrão 300s = 5 min), validando HTTP 200 + `release`.
 //   8. Em falha, executa rollback automático para o digest anterior (volta só o app; preserva volumes).
@@ -159,10 +160,16 @@ if (!simulateHealthUrl) {
   // Etapa SEPARADA de migração (ADR-M2 §2 decisão 4): executa antes do swap de container, DENTRO da imagem do
   // server, pelo scripts/migrate-deploy.mjs — ele faz backup do banco ANTES de `prisma migrate deploy`
   // (sem backup não há migração). Não chamar `prisma migrate deploy` direto aqui: contorna o backup.
-  if (runCompose(target, ['run', '--rm', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy']) !== 0) {
+  // O `release` do instance.json é obrigatório já no primeiro deploy, então não prova histórico; a marca prova.
+  const exigirBanco = inst.banco_migrado_em ? ['--exigir-banco'] : [];
+  if (runCompose(target, ['run', '--rm', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy', ...exigirBanco]) !== 0) {
     console.error('ERRO migração separada falhou; swap abortado (volumes e app anterior preservados).');
     process.exit(1);
   }
+  // Gravada nos dois: o rollback reescreve `previous` e o banco continua existindo.
+  previous.banco_migrado_em ??= target.release;
+  target.banco_migrado_em ??= target.release;
+  atomicWriteJson(instancePath, previous);
 }
 
 atomicWriteJson(instancePath, target);

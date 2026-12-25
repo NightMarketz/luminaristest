@@ -37,10 +37,12 @@
 //   segundos) em torno do checkpoint antes de desistir.
 //
 // Uso:
-//   node scripts/migrate-deploy.mjs --backup-dir <dir> [--db <caminho .db>]
+//   node scripts/migrate-deploy.mjs --backup-dir <dir> [--db <caminho .db>] [--exigir-banco]
 //     --db          default: resolvido de DATABASE_URL (mesma regra do Prisma: caminho relativo
 //                   é relativo a server/prisma/, onde mora schema.prisma)
 //     --backup-dir  default: <repo>/backups/migrate-deploy
+//     --exigir-banco  a instância já teve banco (o deploy.mjs passa): banco ausente é FALHA, sem criar nada
+//                     (volume trocado ou DATABASE_URL errado). Sem a flag, banco ausente = primeiro deploy.
 //   node scripts/migrate-deploy.mjs --self-check
 //     não toca em nenhum banco do projeto — monta SQLite temporário, roda o fluxo completo
 //     (caminho feliz 2x + 1 caminho de falha forjada) e assere backup/checagens/exit code.
@@ -223,9 +225,18 @@ async function verifyPost(dbPath, preCounts) {
 }
 
 /** Fluxo completo. Lança em qualquer falha; a mensagem já vem com a instrução de restauração. */
-async function run({ dbFlag, backupDir }) {
+async function run({ dbFlag, backupDir, exigirBanco }) {
   const dbPath = resolveDbPath(dbFlag, process.env.DATABASE_URL);
   console.log(`alvo: ${dbPath}`);
+
+  // Antes de tudo: o `migrate deploy` criaria um banco vazio e o app subiria sobre ele com exit 0.
+  if (exigirBanco && !existsSync(dbPath)) {
+    throw new Error(
+      `BANCO AUSENTE em ${dbPath}, mas esta instância já teve deploy — nada foi criado nem migrado.\n` +
+        `  O QUE FAZER: confira se o volume de dados é o certo (nome do projeto compose/slug) e o DATABASE_URL.\n` +
+        `  Se o banco se perdeu, restaure o último backup nesse caminho e rode o deploy de novo.`,
+    );
+  }
 
   let backupResult;
   try {
@@ -372,7 +383,11 @@ if (args.includes('--self-check')) {
   await selfCheck();
 } else {
   try {
-    await run({ dbFlag: flag('--db'), backupDir: flag('--backup-dir') || join(ROOT, 'backups', 'migrate-deploy') });
+    await run({
+      dbFlag: flag('--db'),
+      backupDir: flag('--backup-dir') || join(ROOT, 'backups', 'migrate-deploy'),
+      exigirBanco: args.includes('--exigir-banco'),
+    });
   } catch (e) {
     console.error(`\nerro: ${e.message}`);
     process.exit(1);

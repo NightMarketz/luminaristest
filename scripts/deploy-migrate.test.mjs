@@ -61,10 +61,13 @@ function fixtures(dir) {
   return { instPath, lockPath, envPath };
 }
 
-function runDeploy({ failOn } = {}) {
+function runDeploy({ failOn, extraInstance } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'luminaris-deploy-migrate-'));
   try {
     const { instPath, lockPath, envPath } = fixtures(dir);
+    if (extraInstance) {
+      writeFileSync(instPath, JSON.stringify({ ...JSON.parse(readFileSync(instPath, 'utf8')), ...extraInstance }));
+    }
     const preloadPath = join(dir, 'fake-docker-preload.mjs');
     writeFileSync(preloadPath, PRELOAD);
     const logPath = join(dir, 'docker.log');
@@ -96,7 +99,8 @@ function runDeploy({ failOn } = {}) {
         return [];
       }
     })();
-    return { status: r.status, stdout: r.stdout, stderr: r.stderr, log };
+    const instance = JSON.parse(readFileSync(instPath, 'utf8'));
+    return { status: r.status, stdout: r.stdout, stderr: r.stderr, log, instance };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -128,4 +132,32 @@ test('deploy: falha na migração aborta o swap (sem up -d)', () => {
   assert.equal(r.status, 1, `stdout=${r.stdout} stderr=${r.stderr}`);
   assert.ok(r.log.some((l) => l.includes('migrate-deploy.mjs')), 'a migração precisa ter sido tentada');
   assert.ok(!r.log.some((l) => l.includes(' up -d')), 'up -d não pode rodar com migração falha');
+});
+
+const migrateLine = (r) => r.log.find((l) => l.includes('migrate-deploy.mjs'));
+
+test('deploy: primeiro deploy não exige banco e grava a marca de banco migrado', () => {
+  const r = runDeploy();
+  assert.equal(r.status, 0, `stderr=${r.stderr}`);
+  assert.doesNotMatch(migrateLine(r), /--exigir-banco/);
+  assert.equal(r.instance.banco_migrado_em, RELEASE);
+});
+
+test('deploy: instância que já teve banco passa --exigir-banco e mantém a marca original', () => {
+  const r = runDeploy({ extraInstance: { banco_migrado_em: 'release-20261101-0900' } });
+  assert.equal(r.status, 0, `stderr=${r.stderr}`);
+  assert.match(migrateLine(r), /--exigir-banco/);
+  assert.equal(r.instance.banco_migrado_em, 'release-20261101-0900');
+});
+
+test('deploy: migração que falha não marca a instância', () => {
+  const r = runDeploy({ failOn: 'migrate-deploy.mjs' });
+  assert.equal(r.instance.banco_migrado_em, undefined);
+});
+
+test('deploy: a marca sobrevive ao rollback (up -d falhou depois de migrar)', () => {
+  const r = runDeploy({ failOn: ' up -d' });
+  assert.equal(r.status, 1, `stdout=${r.stdout}`);
+  assert.equal(r.instance.release, 'release-20261201-0900');
+  assert.equal(r.instance.banco_migrado_em, RELEASE);
 });
