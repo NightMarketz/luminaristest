@@ -5,6 +5,7 @@ import type { IDynamicTable, IDynamicTableData } from '../../../components/share
 import { useTableData } from '../../../components/shared/dynamic-tables.client';
 import { useTableRelationLookups } from '../../../shared/hooks/useTableRelationLookups';
 import { DynamicTableService } from '../../../../../lib/services/dynamic-table.service';
+import { listLoadOf } from '../../../shared/utils/listLoad';
 
 const MOVEMENTS_EXCLUDED_RELATION_FIELDS = ['productId', 'unitId'];
 
@@ -22,13 +23,19 @@ export function useInventoryData(tables: IDynamicTable[]) {
 
     // --- Data Fetching ---
     const { records: movementRecords,  isLoading: loadingMovements,  refetch: refetchMovements  } = useTableData(movementsTable?.id    || '');
-    const { records: productsRecords,  isLoading: loadingProducts                               } = useTableData(productsTable?.id     || '');
-    const { records: unitsRecords,     isLoading: loadingUnits                                  } = useTableData(unitsTable?.id        || '');
-    const { records: inventoryRecords, isLoading: loadingInventory,  refetch: refetchInventory  } = useTableData(productUnitsTable?.id  || '');
+    const productsSource  = useTableData(productsTable?.id     || '');
+    const unitsSource     = useTableData(unitsTable?.id        || '');
+    const inventorySource = useTableData(productUnitsTable?.id || '');
+    const { records: productsRecords,  isLoading: loadingProducts                               } = productsSource;
+    const { records: unitsRecords,     isLoading: loadingUnits                                  } = unitsSource;
+    const { records: inventoryRecords, isLoading: loadingInventory,  refetch: refetchInventory  } = inventorySource;
 
     // --- Relation Lookups (auto-resolved from schema relation fields) ---
     const { relationLookups: movementsRelationLookups, isLoadingRelations: isLoadingMovementsRelations } = useTableRelationLookups(movementsTable, tables, MOVEMENTS_EXCLUDED_RELATION_FIELDS);
     const { relationLookups: inventoryRelationLookups, isLoadingRelations: isLoadingInventoryRelations  } = useTableRelationLookups(productUnitsTable, tables);
+
+    // Sem qualquer um dos três o saldo apareceria como zero: a lista não abre.
+    const stockLoad = listLoadOf([productsSource, unitsSource, inventorySource], [], isLoadingInventoryRelations);
 
     // --- Inventory Lookup Map: productId → unitId → IDynamicTableData ---
     const inventoryLookup = useMemo(() => {
@@ -107,6 +114,7 @@ export function useInventoryData(tables: IDynamicTable[]) {
         // Status
         isLoading: loadingProducts || loadingUnits || loadingInventory || loadingMovements
             || isLoadingMovementsRelations || isLoadingInventoryRelations,
+        stockLoad,
 
         // Actions
         refetchInventory,

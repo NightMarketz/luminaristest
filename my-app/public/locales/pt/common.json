@@ -215,6 +215,13 @@
     "collapse_filters": "Recolher filtros",
     "drag_to_resize": "Arraste para redimensionar"
   },
+  "list_load": {
+    "error": "Não deu para carregar a lista.",
+    "error_partial": "Parte dos dados não carregou. O que está na tela pode estar incompleto ou desatualizado.",
+    "forbidden": "Você não tem permissão para ver esta lista.",
+    "forbidden_partial": "Você não tem permissão para ver parte destes dados.",
+    "retry": "Tentar de novo"
+  },
   "products_view": {
     "title": "Produtos",
     "new_product": "Novo Produto",

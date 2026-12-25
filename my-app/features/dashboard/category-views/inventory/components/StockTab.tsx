@@ -1,18 +1,20 @@
 ﻿'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { MdInventory2 } from 'react-icons/md';
 import Link from 'next/link';
 import { useTranslation } from 'next-i18next';
 import { InventoryTable } from './InventoryTable';
 import { StandardPagination } from '../../../shared/components/StandardPagination';
 import { EmptyState } from '../../../shared/components/EmptyState';
+import { ListLoadProblem } from '../../../shared/components/ListLoadProblem';
+import type { ListLoad } from '../../../shared/utils/listLoad';
 import type { IDynamicTable, IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
 import type { SortOption } from '../../shared/SortSelect';
 import type { ExpiryStatus } from '../expiry';
 
 interface StockTabProps {
-    isLoading: boolean;
+    load: ListLoad;
     products: IDynamicTableData[];
     filteredProducts: IDynamicTableData[];
     paginatedProducts: IDynamicTableData[];
@@ -43,7 +45,7 @@ interface StockTabProps {
 }
 
 export function StockTab({
-    isLoading,
+    load,
     products,
     filteredProducts,
     paginatedProducts,
@@ -74,7 +76,11 @@ export function StockTab({
 }: StockTabProps) {
     const { t } = useTranslation(['common', 'inventory_view']);
 
-    if ((!products || products.length === 0) && !isLoading) {
+    const regionRef = useRef<HTMLDivElement>(null);
+    // O botão some enquanto recarrega: o foco vai antes para a lista.
+    const retry = () => { regionRef.current?.focus(); load.retry(); };
+
+    if ((!products || products.length === 0) && !load.isFirstLoad && !load.problem) {
         return (
             <div className="p-8 h-full flex flex-col items-center justify-center bg-gray-50 dark:bg-neutral-900">
                 <MdInventory2 size={64} className="text-gray-300 dark:text-gray-700 mb-4" />
@@ -85,12 +91,16 @@ export function StockTab({
     }
 
     return (
-        <div className="h-full flex flex-col bg-gray-50/20 dark:bg-neutral-950/20 overflow-hidden">
-            {isLoading ? (
+        <div ref={regionRef} tabIndex={-1} role="region" aria-label={t('inventory_view:stock_list', 'Lista de estoque')} className="h-full flex flex-col bg-gray-50/20 dark:bg-neutral-950/20 overflow-hidden">
+            {load.problem && !load.blocked && <ListLoadProblem problem={load.problem} partial onRetry={retry} />}
+            {/* recarga depois de gravar mantém a tabela: trocá-la por "carregando" fecha as linhas e joga o foco no body */}
+            {load.isFirstLoad ? (
                 <div className="flex flex-col items-center justify-center h-full space-y-3">
                     <div className="w-8 h-8 border-2 border-blue-600/30 border-t-blue-600 rounded-full animate-spin font-black"></div>
                     <p className="text-xs font-black text-gray-400 uppercase tracking-widest">{t('inventory_view:syncing_levels', 'Sincronizando níveis...')}</p>
                 </div>
+            ) : load.problem && load.blocked ? (
+                <ListLoadProblem problem={load.problem} onRetry={retry} />
             ) : filteredProducts.length === 0 ? (
                 <div className="h-full flex items-center justify-center p-12">
                     <EmptyState message={t('inventory_view:no_items_found', 'Nenhum item encontrado nos parâmetros atuais.')} />
