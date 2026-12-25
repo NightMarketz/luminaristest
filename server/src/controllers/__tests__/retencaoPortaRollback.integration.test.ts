@@ -138,4 +138,15 @@ describe('PAIS-NA-BORDA F5 P3 — porta que falha dentro da transação', () => 
     expect((await receber()).status).toBe(201);
     expect(await titulo()).toEqual(['RECEIVED', 100_000]);
   }, PRAZO);
+
+  it('sobrescrita com tributo que o país não conhece ⇒ 400 RETENCAO_OVERRIDE_SEM_LINHA e nada gravado; fora do formato ⇒ 400 do DTO', async () => {
+    const antes = await foto();
+    const sobrescrita = (tributo: string) => post('/api/payables', aPagar(cp.irrf, 'NF-4', { withholdings: [{ tributo, amountCents: 0, motivo: 'teste' }] }));
+
+    const desconhecido = await sobrescrita('XPTO');
+    expect([desconhecido.status, JSON.stringify(desconhecido.body).includes('RETENCAO_OVERRIDE_SEM_LINHA')]).toEqual([400, true]);
+    expect((await sobrescrita('irrf')).status).toBe(400);
+
+    expect(await foto()).toEqual(antes);
+  }, PRAZO);
 });

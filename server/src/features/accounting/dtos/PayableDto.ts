@@ -3,7 +3,6 @@ import { MAX_CENTS } from '../../platform/public/money';
 import { isValidDateOnly } from '../../platform/public/dates';
 import { PAYABLE_STATUSES, PAYMENT_METHODS } from '../models/Payable.model';
 import { queryBoolean } from './queryPrimitives';
-import { TRIBUTOS_RETENCAO } from '../models/retencaoParams';
 import { FIXED_ASSET_TREATMENTS } from '../models/fixedAssetLimits';
 
 /**
@@ -215,10 +214,12 @@ const insumoItem = z
 /**
  * BE-INCR-RETENCOES-FONTE PR-2 (item 12, §5.3) — sobrescrita de uma retenção calculada, SÓ PARA MENOS, com motivo (ADR D5).
  * Para mais que o calculado ⇒ 400 no serviço (o cálculo é o que a lei manda; reter a mais exige outro fundamento).
+ * O nome do tributo é do país (PAIS-NA-BORDA F5 P3): aqui só o formato; nome que a retenção não calculou para o título ⇒ 400
+ * `RETENCAO_OVERRIDE_SEM_LINHA`, pela porta `PayableWithholdingPort`.
  */
 export const WithholdingOverrideSchema = z
   .object({
-    tributo: z.enum(TRIBUTOS_RETENCAO),
+    tributo: z.string().regex(/^[A-Z][A-Z0-9_]{1,31}$/, { message: 'tributo: maiúsculas, dígitos e _ (2 a 32)' }),
     amountCents: z.number().int().min(0).max(MAX_CENTS),
     motivo: z.string().trim().min(3).max(140),
   })
