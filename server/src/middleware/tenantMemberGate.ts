@@ -87,6 +87,7 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     'payables',
     'payment-accounts',
     'payment-collection',
+    'product-catalog',
     'proposals',
     'receivables',
     'reconcile-pending',

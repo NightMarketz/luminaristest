@@ -15,6 +15,7 @@ import { useTranslation } from 'next-i18next';
 import { notify } from '@/lib/notifications/notify';
 import { isActiveProduct } from '../../shared/utils/isActiveProduct';
 import { scopeToday } from '../../shared/utils/formatters';
+import type { RecordFormRules } from './recordFormRules';
 
 // `datetime` chega do servidor como ISO UTC ('…Z', z.coerce.date no motor), que o `datetime-local` não aceita:
 // mostra-se a hora local do instante. O que o input devolve é hora de parede sem fuso — sobe como ISO UTC no submit
@@ -40,6 +41,7 @@ interface DynamicFormProps {
   formError?: string | null; // Erro global do formulário
   onChange?: () => void;
   isSubmitting?: boolean;
+  rules?: RecordFormRules;
 }
 
 /**
@@ -186,7 +188,7 @@ const RELATION_FILTERS: Record<string, ((record: { data?: object | null }) => bo
   associatedProducts: isActiveProduct,
 };
 
-function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors = {}, formError, onChange, isSubmitting }: DynamicFormProps) {
+function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors = {}, formError, onChange, isSubmitting, rules }: DynamicFormProps) {
   const { t, i18n } = useTranslation(['database', 'common']);
   // Criação (sem initialData): campo vazio nasce com o `defaultValue` do schema.
   const [formData, setFormData] = useState<Record<string, unknown>>(() => {
@@ -277,6 +279,8 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
       }
     }
 
+    for (const [key, message] of Object.entries(rules?.validate?.(formData, initialData) ?? {})) errors[key] ??= message;
+
     if (Object.keys(errors).length > 0) {
       setLocalErrors(errors);
       notify(t('common:validation_error_message', 'Please fill in all required fields correctly.'), 'warning', t('common:warningLabel', 'Warning'));
@@ -285,7 +289,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
 
     setLocalErrors({});
     onSubmit(payload);
-  }, [schema, formData, initialData, onSubmit, t]);
+  }, [schema, formData, initialData, onSubmit, rules, t]);
 
 
   // Address grouping helpers
@@ -309,6 +313,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
   }
 
   function renderField(field: ISchemaField) {
+    const suggestions = rules?.suggestions?.[field.name];
     const isCurrency = field.type === 'number' && (currencyFieldNames.has(field.name) || /price|amount|total|subtotal|valor|pre(ç|c)o/i.test(field.name));
     const isWorkSchedule = (field.type === 'json' && /workSchedule|schedule|horario/i.test(field.name));
     const isPercentage = field.type === 'number' && (/percent|commission/i.test(field.name));
@@ -325,7 +330,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
             ? (SliderDiscrete as ComponentType<FieldComponentProps>)
             : (isTextarea
               ? (TextareaField as ComponentType<FieldComponentProps>)
-              : (isReportTypeSelect
+              : (isReportTypeSelect || suggestions
                 ? (SelectOrInputField as ComponentType<FieldComponentProps>)
                 : (fieldComponentMap[field.type] || fieldComponentMap[String(field.type).toLowerCase()] || fieldComponentMap.string))))));
     const errorClass = 'border-red-500 focus:border-red-500 focus:ring-red-500';
@@ -345,6 +350,7 @@ function DynamicForm({ schema, onSubmit, onClose, initialData = {}, fieldErrors 
       readOnly: field.readOnly,
       disabled: field.readOnly,
       ...(field.type === 'select' && { options: field.options || [] }),
+      ...(suggestions && { options: suggestions }),
       ...(field.type === 'relation' && {
         targetTable: field.relation?.targetTable || '',
         displayField: (field.relation as { displayField?: string } | undefined)?.displayField || 'name',
