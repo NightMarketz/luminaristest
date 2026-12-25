@@ -162,6 +162,8 @@ export function FixedAssetFormModal({ isOpen, onClose, unitId, classes, editing,
   const [form, setForm] = useState<AssetFormState>(emptyAssetForm);
   const [rates, setRates] = useState<DepreciationRate[]>([]);
   const [ratesLoading, setRatesLoading] = useState(false);
+  const [ratesError, setRatesError] = useState(false);
+  const [ratesAttempt, setRatesAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -181,7 +183,10 @@ export function FixedAssetFormModal({ isOpen, onClose, unitId, classes, editing,
   const [seenRates, setSeenRates] = useState<{ isOpen: boolean; unitId: string } | null>(null);
   if (seenRates?.isOpen !== isOpen || seenRates.unitId !== unitId) {
     setSeenRates({ isOpen, unitId });
-    if (isOpen && unitId) setRatesLoading(true);
+    if (isOpen && unitId) {
+      setRatesLoading(true);
+      setRatesError(false);
+    }
   }
 
   // Catálogo de taxas visíveis (o 1º GET semeia o Anexo III no BE — carregamento normal).
@@ -191,10 +196,14 @@ export function FixedAssetFormModal({ isOpen, onClose, unitId, classes, editing,
     fixedAssetsService
       .listRates(unitId)
       .then((rows) => { if (!cancelled) setRates(rows); })
-      .catch(() => { if (!cancelled) setRates([]); })
+      .catch(() => {
+        if (cancelled) return;
+        setRates([]);
+        setRatesError(true);
+      })
       .finally(() => { if (!cancelled) setRatesLoading(false); });
     return () => { cancelled = true; };
-  }, [isOpen, unitId]);
+  }, [isOpen, unitId, ratesAttempt]);
 
   const rateOptions = useMemo(
     () =>
@@ -288,6 +297,14 @@ export function FixedAssetFormModal({ isOpen, onClose, unitId, classes, editing,
               {t('fixedAssets.asset.rate.explicit', 'Explícita')}
             </label>
           </div>
+          {ratesError && form.rateMode === 'catalog' && (
+            <p role="alert" className="text-xs text-red-300" data-testid="fa-rates-error">
+              {t('fixedAssets.asset.rate.loadError', 'Não foi possível carregar o catálogo de taxas.')}{' '}
+              <button type="button" onClick={() => { setRatesError(false); setRatesLoading(true); setRatesAttempt((n) => n + 1); }} className="underline">
+                {t('fixedAssets.asset.rate.retry', 'Tentar de novo')}
+              </button>
+            </p>
+          )}
           {form.rateMode === 'catalog' ? (
             <CatalogCombobox
               options={rateOptions}

@@ -162,3 +162,18 @@ describe('FixedAssetFormModal', () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 });
+
+/** listRates: a falha não é catálogo vazio. */
+describe('FixedAssetFormModal — falha ao carregar o catálogo de taxas', () => {
+  afterEach(async () => { await new Promise((r) => setTimeout(r, 0)); cleanup(); });
+
+  it('mostra o erro e recarrega no clique', async () => {
+    vi.mocked(fixedAssetsService.listRates).mockReset().mockRejectedValueOnce(new Error('rede')).mockResolvedValue(rates);
+    render(<FixedAssetFormModal isOpen onClose={() => {}} unitId="u1" classes={classes} onSuccess={() => {}} />);
+    const erro = await screen.findByTestId('fa-rates-error');
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(erro).not.toBeInTheDocument());
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Taxa do catálogo' }));
+    expect(await screen.findByRole('option', { name: /Computadores/ })).toBeInTheDocument();
+  });
+});

@@ -2194,7 +2194,9 @@
         "explicit": "Explicit",
         "explicitAria": "Explicit rate (% p.a.)",
         "explicitPlaceholder": "E.g. 10 (% per year)",
-        "search": "Search by NCM or description…"
+        "search": "Search by NCM or description…",
+        "loadError": "Could not load the rate catalogue.",
+        "retry": "Try again"
       }
     },
     "cancel": "Cancel",

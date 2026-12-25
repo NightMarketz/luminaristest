@@ -2194,7 +2194,9 @@
         "explicit": "Explícita",
         "explicitAria": "Taxa explícita (% a.a.)",
         "explicitPlaceholder": "Ex.: 10 (% ao ano)",
-        "search": "Buscar por NCM ou descrição…"
+        "search": "Buscar por NCM ou descrição…",
+        "loadError": "Não foi possível carregar o catálogo de taxas.",
+        "retry": "Tentar de novo"
       }
     },
     "cancel": "Cancelar",
