@@ -401,6 +401,42 @@ describe('PostingService', () => {
         expect(journalEntryRepo.create).not.toHaveBeenCalled();
       });
 
+      describe('lacuna e0b7: o estorno de um ar.*/ap.* também é do subrazão', () => {
+        const cadeia = (origem: string, ...estornos: string[]) => {
+          const porId: Record<string, unknown> = { raiz: { ...original, id: 'raiz', sourceType: origem, sourceId: 'rec-1', status: 'Reversed' } };
+          let anterior = 'raiz';
+          for (const id of estornos) {
+            porId[id] = { ...original, id, sourceType: 'reversal', sourceId: anterior };
+            anterior = id;
+          }
+          return jest.fn(async (_s: AccountingScope, id: string) => porId[id] ?? null);
+        };
+
+        it.each([['1 elo', ['rev-1'], 'rev-1'], ['2 elos', ['rev-1', 'rev-2'], 'rev-2']])(
+          'estorno do estorno pela rota manual (%s) → 409, sem escrever',
+          async (_nome, estornos, alvo) => {
+            const { svc } = buildService({ journalEntryRepo: { findById: cadeia('ar.receipt', ...estornos) } });
+            await expect(
+              svc.reverseEntry(scope, { unitId, lancamentoId: alvo, reversalPostingDate: '2026-06-23', reason: 'motivo de teste' }),
+            ).rejects.toMatchObject({ statusCode: 409, errorCode: 'SUBLEDGER_OWNED_ENTRY' });
+            expect($transaction).not.toHaveBeenCalled();
+          },
+        );
+
+        it('controle: o estorno de um lançamento manual segue estornável', async () => {
+          const { svc } = buildService({ journalEntryRepo: { findById: cadeia('manual', 'rev-1') } });
+          await svc.reverseEntry(scope, { unitId, lancamentoId: 'rev-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' });
+          expect($transaction).toHaveBeenCalledTimes(1);
+        });
+
+        it('cadeia circular (dado corrompido) não prende a chamada', async () => {
+          const laco = { ...original, id: 'rev-1', sourceType: 'reversal', sourceId: 'rev-1' };
+          const { svc } = buildService({ journalEntryRepo: { findById: jest.fn(async () => laco) } });
+          await svc.reverseEntry(scope, { unitId, lancamentoId: 'rev-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' });
+          expect($transaction).toHaveBeenCalledTimes(1);
+        });
+      });
+
       it('o serviço do título (automaticWriter) continua estornando o próprio lançamento ar.receipt', async () => {
         const findById = jest
           .fn()

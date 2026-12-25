@@ -333,6 +333,23 @@ export class PostingService {
     return criou;
   }
 
+  /**
+   * `sourceType` de quem deu origem ao lançamento: o estorno aponta o estornado em `sourceId`, então segue a cadeia até o
+   * primeiro que não é estorno. Elo ausente devolve o último lido (nada a proteger). Cada estorno aponta um lançamento
+   * mais antigo, então a cadeia termina; `vistos` só protege de dado corrompido.
+   */
+  private async sourceTypeDeOrigem(scope: AccountingScope, entry: JournalEntryWithPostings): Promise<string | null> {
+    let atual = entry;
+    const vistos = new Set([entry.id]);
+    while (atual.sourceType === 'reversal' && atual.sourceId && !vistos.has(atual.sourceId)) {
+      vistos.add(atual.sourceId);
+      const anterior = await this.journalEntryRepo.findById(scope, atual.sourceId);
+      if (!anterior) break;
+      atual = anterior;
+    }
+    return atual.sourceType;
+  }
+
   /** Resolve a leaf account by code, asserting it exists and accepts ledger lines. */
   private async resolveLeafAccount(scope: AccountingScope, code: string): Promise<Account> {
     const account = await this.accountRepo.findByCode(scope, code);
@@ -499,6 +516,9 @@ export class PostingService {
         // value) at the cost of mislabeling its entry as DRE-excluded — audited like every post.
         this.assertDimensionGateForLines(sourceType, resolvedLines);
 
+        // Lacuna 082e: as contas foram resolvidas antes da tx; relidas aqui, uma exclusão no meio não deixa partida órfã.
+        await assertContasVivas(this.accountRepo, scope, resolvedLines, tx);
+
         const fiscalYear = fiscalYearOf(input.date);
         const entryNumber = await this.postingRepo.nextEntryNumber(scope, fiscalYear, tx);
 
@@ -516,9 +536,6 @@ export class PostingService {
             createdById: scope.actorUserId,
             postedById: scope.actorUserId,
             fiscalYear,
-        // Lacuna 082e: as contas foram resolvidas antes da tx; relidas aqui, uma exclusão no meio não deixa partida órfã.
-        await assertContasVivas(this.accountRepo, scope, resolvedLines, tx);
-
             entryNumber,
           },
           tx,
@@ -702,9 +719,12 @@ export class PostingService {
     // `automaticWriter` (fora do DTO HTTP, o Zod a descarta). Estorno por fora deixaria o recibo/pagamento ACTIVE com o
     // razão Reversed, que o reconcile leria como crash entre os dois commits. O sourceType de lançamento postado não muda,
     // então a leitura fora da tx é autoritativa.
-    if (!input.automaticWriter && /^(ar|ap)\./.test(original.sourceType ?? '')) {
+    // Lacuna e0b7: o estorno de um ar.*/ap.* nasce com sourceType 'reversal'; quem manda é a origem da cadeia, senão o
+    // estorno do estorno reinstalaria o razão com o recibo/pagamento já cancelado.
+    const origem = input.automaticWriter ? null : await this.sourceTypeDeOrigem(scope, original);
+    if (origem && /^(ar|ap)\./.test(origem)) {
       throw new AppError(
-        `O ${describeLancamento(original)} pertence ao subrazão (${original.sourceType}); estorne pelo título ` +
+        `O ${describeLancamento(original)} pertence ao subrazão (${origem}); estorne pelo título ` +
           '(cancelar recebimento, pagamento ou título).',
         409,
         'SUBLEDGER_OWNED_ENTRY',
