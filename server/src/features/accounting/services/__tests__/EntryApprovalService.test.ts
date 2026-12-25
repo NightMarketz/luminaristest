@@ -123,6 +123,13 @@ const draftDto = {
 };
 
 describe('EntryApprovalService.createDraft', () => {
+  it('lacuna 082e: conta apagada entre a resolução e a tx → 400, nenhuma partida gravada', async () => {
+    const { service, accountRepo, postingRepo } = build();
+    accountRepo.findById.mockResolvedValue(null as never);
+    await expect(service.createDraft(maker, draftDto as never)).rejects.toThrow('foi excluída do plano de contas');
+    expect(postingRepo.create).not.toHaveBeenCalled();
+  });
+
   it('creates a Draft with NO number (ACC-015) and createdById = actor', async () => {
     const { service, journalEntryRepo, auditService } = build();
     await service.createDraft(maker, draftDto as never);

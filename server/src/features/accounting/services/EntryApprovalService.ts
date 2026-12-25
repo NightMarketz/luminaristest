@@ -23,12 +23,14 @@ import type { IAccountingPeriodRepository } from '../repositories/IAccountingPer
 import type { IDimensionRepository } from '../repositories/IDimensionRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from '../../platform/public/audit';
+import { assertContasVivas } from './PostingService';
 import { assertLegDimensions, resolveLineDimensions, type ResolvedDimensionTag } from './dimensionTagging';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 interface ResolvedLine {
   accountId: string;
+  accountCode: string;
   debitCents: number;
   creditCents: number;
   // INCR-DIM-COMPLETENESS SEC-B1-3 — approval must accept+persist dimension tags, else a
@@ -433,7 +435,7 @@ export class EntryApprovalService {
       const dimensions = line.dimensions?.length
         ? await resolveLineDimensions(this.dimensionRepo, scope, line.dimensions)
         : [];
-      resolved.push({ accountId: account.id, debitCents: line.debitCents, creditCents: line.creditCents, dimensions });
+      resolved.push({ accountId: account.id, accountCode: account.code, debitCents: line.debitCents, creditCents: line.creditCents, dimensions });
     }
     return resolved;
   }
@@ -456,6 +458,8 @@ export class EntryApprovalService {
     tx: Prisma.TransactionClient,
   ): Promise<void> {
     const { userId, unitId } = accountingScopeWhere(scope);
+    // Lacuna 082e: mesma janela do postEntry — a conta foi resolvida antes da tx.
+    await assertContasVivas(this.accountRepo, scope, lines, tx);
     for (const line of lines) {
       const posting = await this.postingRepo.create(
         { userId, unitId, entryId, accountId: line.accountId, debitCents: line.debitCents, creditCents: line.creditCents },
