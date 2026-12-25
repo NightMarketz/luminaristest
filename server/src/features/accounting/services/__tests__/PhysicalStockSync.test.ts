@@ -45,8 +45,14 @@ function build(over: {
       if (field === 'detailKey') return rowsByKey[value] ?? [];
       return [];
     }),
+    findRowsByFieldValues: jest.fn(async (tableId: string, _field: string, values: string[]) =>
+      tableId === PU_TABLE.id ? (over.puRows ?? []) : values.flatMap((v) => rowsByKey[v] ?? []),
+    ),
   };
-  const dts = { createTableData: jest.fn(async () => ({ id: 'row-new' })) };
+  const dts = {
+    createTableData: jest.fn(async () => ({ id: 'row-new' })),
+    runInTransaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn('tx')),
+  };
   /* eslint-disable @typescript-eslint/no-explicit-any */
   const writeEffects = { afterDataWrite: jest.fn(), afterStructureWrite: jest.fn() };
   const sync = new DynamicTablePhysicalStockSync(dts as any, repo as any, writeEffects);
@@ -166,5 +172,55 @@ describe('reversePurchaseInbound (F-PS1: contra-movimento, nunca delete)', () =>
       never.sync.reversePurchaseInbound(scope, { payableId: 'pay-9', reversalDate: new Date() }),
     ).resolves.toBe('not-found');
     expect(never.dts.createTableData).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordAdjustmentInbounds (ESTOQUE-COM-VALOR EV-8)', () => {
+  const params = { adjustmentId: 'aj-1', occurredAt: new Date('2026-10-15T00:00:00Z'), lines: [{ productRef: 'prod-1', qty: 4, valueCents: 1_999 }] };
+  const guard = jest.fn(async () => undefined);
+  beforeEach(() => guard.mockClear());
+
+  it('cria a entrada In/Adjustment pela transação da origem, com a chave do ajuste e do produto', async () => {
+    const { sync, dts, writeEffects } = build({ puRows: [PU_ROW] });
+    await sync.recordAdjustmentInbounds(scope, params, guard);
+    expect(dts.createTableData).toHaveBeenCalledTimes(1);
+    const [, tableId, payload, options] = dts.createTableData.mock.calls[0] as unknown[];
+    expect(tableId).toBe(MOVES_TABLE.id);
+    expect((payload as { data: unknown }).data).toEqual({
+      productId: 'prod-1', unitId: 'unit-1', type: 'In', quantity: 4, date: '2026-10-15T00:00:00.000Z', reason: 'Adjustment', cost: 19.99,
+      detailKey: 'ACCOUNTING_ADJUST:aj-1:prod-1',
+    });
+    expect(options).toEqual({ isSystem: true, tx: 'tx' });
+    expect(guard).toHaveBeenCalledWith('tx');
+    expect(writeEffects.afterDataWrite).toHaveBeenCalledWith('owner-1');
+  });
+
+  it('tudo já gravado: nenhuma transação, nenhuma escrita', async () => {
+    const detailKey = 'ACCOUNTING_ADJUST:aj-1:prod-1';
+    const { sync, dts } = build({ puRows: [PU_ROW], rowsByKey: { [detailKey]: [{ id: 'mov-1', data: { detailKey } }] } });
+    await sync.recordAdjustmentInbounds(scope, params, guard);
+    expect(dts.runInTransaction).not.toHaveBeenCalled();
+    expect(dts.createTableData).not.toHaveBeenCalled();
+  });
+
+  it('produto sem linha de estoque na unidade: ela nasce zerada antes do movimento', async () => {
+    const { sync, dts } = build({ puRows: [{ id: 'pu-x', data: { productId: 'prod-1', unitId: 'outra', stock: 9 } }] });
+    await sync.recordAdjustmentInbounds(scope, params, guard);
+    const escritas = dts.createTableData.mock.calls as unknown as Array<[unknown, string, { data: unknown }]>;
+    expect(escritas.map(([, tabela]) => tabela)).toEqual([PU_TABLE.id, MOVES_TABLE.id]);
+    expect(escritas[0][2].data).toEqual({ productId: 'prod-1', unitId: 'unit-1', stock: 0 });
+  });
+
+  it('a guarda da transação lança: nada é gravado', async () => {
+    const { sync, dts, writeEffects } = build({ puRows: [PU_ROW] });
+    guard.mockRejectedValueOnce(new Error('sem a posse'));
+    await expect(sync.recordAdjustmentInbounds(scope, params, guard)).rejects.toThrow('sem a posse');
+    expect(dts.createTableData).not.toHaveBeenCalled();
+    expect(writeEffects.afterDataWrite).not.toHaveBeenCalled();
+  });
+
+  it('sem a tabela de movimentos recusa, em vez de seguir sem o físico', async () => {
+    const { sync } = build({ movesTable: null });
+    await expect(sync.recordAdjustmentInbounds(scope, params, guard)).rejects.toThrow(/não está instalada/);
   });
 });

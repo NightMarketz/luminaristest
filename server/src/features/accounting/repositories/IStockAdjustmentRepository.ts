@@ -1,6 +1,6 @@
 import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import type { StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
+import type { AdjustmentBlockedReason, StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
 
 export type StockAdjustmentWithLines = Prisma.StockAdjustmentGetPayload<{ include: { lines: true } }>;
 
@@ -43,6 +43,21 @@ export interface IStockAdjustmentRepository {
   sumCoveredCents(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<number>;
 
   setCoverage(scope: AccountingScope, id: string, coverage: { coveredCents: number; postCents: number }, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines>;
+
+  /** Takes the possession of an `APPLYING` adjustment nobody holds at `now` and clears its old reason. `false`: held or finished. */
+  claimLease(scope: AccountingScope, id: string, lease: { owner: string; now: Date; until: Date }): Promise<boolean>;
+
+  /**
+   * Extends a possession still held by `owner` and valid past `validPast`. `false`: stop, somebody else may own the steps. With the
+   * `tx` of the write it protects, nobody can take over between the two.
+   */
+  renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }, tx?: Prisma.TransactionClient): Promise<boolean>;
+
+  /** Gives the possession back; `blockedReason` is written only when the steps stopped on a rule. */
+  releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean>;
+
+  /** `APPLYING` → `APPLIED` with the entry id, only by the holder. */
+  markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null): Promise<boolean>;
 
   /** Long enough for the subledger movements of a 500-line document. */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
