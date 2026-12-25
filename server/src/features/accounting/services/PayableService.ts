@@ -1271,6 +1271,8 @@ export class PayableService implements IFixedAssetDraftRedriver {
 
     const settlement = await this.posting.findEntryBySource(scope, AP_PAYMENT_SOURCE_TYPE, paymentId);
     let reversalEntryId: string | null = null;
+    // Uma data só para o conjunto: a do estorno já gravado do pagamento (na repetição, a da 1ª tentativa).
+    let reversalDate = dto.reversalDate;
     if (settlement) {
       const { reversal } = await this.posting.reverseEntry(scope, {
         unitId: scope.unitId,
@@ -1280,9 +1282,10 @@ export class PayableService implements IFixedAssetDraftRedriver {
         automaticWriter: true,
       });
       reversalEntryId = reversal.id;
+      reversalDate = reversal.date.toISOString().slice(0, 10);
     }
     // RETENCOES-FONTE PR-2 (item 21): estorno, no razão, das baixas sem caixa da CSRF desta parcela (idempotente).
-    await this.reverterLancamentosDeRetencao(scope, csrf, dto);
+    await this.reverterLancamentosDeRetencao(scope, csrf, { reversalDate, reason: dto.reason });
 
     // The reversal above runs in PostingService's own tx (commit 1, reverseEntry takes no `tx`); the balance/status change lives in
     // ONE tx (commit 2, shared with the reconcile re-drive), so decrement + recompute never split. A crash in between is converged

@@ -344,6 +344,28 @@ describe('RETENCOES-FONTE PR-2 — retenções feitas no AP', () => {
     expect(baixaCsrf.reversedById).not.toBeNull(); // o razão da CSRF também foi estornado pelo re-drive
   });
 
+  it('L-20261217-011304-1009: estorno do PAYMENT interrompido antes da CSRF e repetido com OUTRA data fica todo na 1ª data', async () => {
+    const t = (await criarTitulo(cp.B, 'NF-B1009', 100_000, '2026-12-05')).body.data.id as string;
+    const p = await pagar(t, 95_350, '2026-12-06');
+    const original = PostingService.prototype.reverseEntry;
+    let chamadas = 0;
+    const spy = jest.spyOn(PostingService.prototype, 'reverseEntry').mockImplementation(function (this: PostingService, ...a) {
+      chamadas += 1;
+      return chamadas === 2 ? Promise.reject(new Error('queda')) : original.apply(this, a); // o pagamento sai, a CSRF não
+    });
+    expect((await cancelarPagamento(t, p.body.data.id, '2026-12-20')).status).toBe(500);
+    spy.mockRestore();
+
+    expect((await cancelarPagamento(t, p.body.data.id, '2027-01-10')).status).toBe(200);
+
+    const tw = (await retencoes(t))[0];
+    const originais = await prisma.journalEntry.findMany({
+      where: { userId: dono.id, OR: [{ sourceType: 'ap.payment', sourceId: p.body.data.id }, { sourceType: 'ap.withholding', sourceId: tw.settlementId! }] },
+    });
+    const estornos = await prisma.journalEntry.findMany({ where: { id: { in: originais.map((e) => e.reversedById!) } } });
+    expect(estornos.map((e) => e.date.toISOString().slice(0, 10))).toEqual(['2026-12-20', '2026-12-20']);
+  }, 180000);
+
   it('item 21: o reconcile refaz o lançamento WITHHOLDING que faltou, idempotente', async () => {
     const real = PostingService.prototype.postEntry;
     const spy = jest.spyOn(PostingService.prototype, 'postEntry').mockImplementation(function (this: PostingService, s, input) {

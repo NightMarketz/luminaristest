@@ -318,6 +318,27 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await saldos()).toEqual(antes);
   }, PRAZO_LONGO);
 
+  it('L-20261217-011304-1009: estorno interrompido e repetido com OUTRA data mantém a data do primeiro estorno gravado', async () => {
+    const id = await criarTitulo(100_000, '2026-12-01');
+    const antes = await saldos();
+    expect((await receber(id, 93_850, '2026-12-15', CHEIA)).status).toBe(201);
+    const rs = await recibos(id);
+    const original = PostingService.prototype.reverseEntry;
+    let chamadas = 0;
+    jest.spyOn(PostingService.prototype, 'reverseEntry').mockImplementation(function (this: PostingService, ...a) {
+      chamadas += 1;
+      return chamadas === 3 ? Promise.reject(new Error('queda')) : original.apply(this, a); // caixa e 1 retenção saem
+    });
+    expect((await estornar(id, rs[0].id, '2026-12-20')).status).toBe(500);
+    jest.restoreAllMocks();
+
+    expect((await estornar(id, rs[0].id, '2027-01-10')).status).toBe(200);
+
+    const estornos = await prisma.journalEntry.findMany({ where: { reverses: { id: { in: rs.map((x) => x.entryId!) } } } });
+    expect(estornos.map((e) => e.date.toISOString().slice(0, 10))).toEqual(Array(5).fill('2026-12-20'));
+    expect(await saldos()).toEqual(antes);
+  }, PRAZO_LONGO);
+
   it('item 27: retenção FEITA e linha de outra unidade ou de outro dono não entram no resumo, nem como recebimento nem como estorno', async () => {
     const [ativo, estornado, falhou] = [await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01'), await criarTitulo(100_000, '2026-12-01')];
     for (const id of [ativo, estornado]) expect((await receber(id, 98_500, '2026-12-10', [ret('IRRF', 1_500)])).status).toBe(201);

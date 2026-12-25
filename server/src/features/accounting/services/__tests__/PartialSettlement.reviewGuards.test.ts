@@ -70,7 +70,7 @@ function buildAp(f: Fakes) {
   };
   const posting = {
     postEntry: jest.fn(async () => { if (f.postRejects) throw new Error('period closed'); return { id: 'entry-1' }; }),
-    reverseEntry: jest.fn(async () => ({ reversal: { id: 'rev-1' }, original: { id: 'set-1' } })),
+    reverseEntry: jest.fn(async () => ({ reversal: { id: 'rev-1', date: new Date('2026-07-14') }, original: { id: 'set-1' } })),
     findEntryBySource: jest.fn(async (_s: unknown, type: string) => (type === AP_PAYMENT_SOURCE_TYPE ? { id: 'set-1' } : null)),
   };
   const audit = { append: jest.fn(async () => undefined) };
@@ -102,7 +102,7 @@ function buildAr(f: Fakes) {
   };
   const posting = {
     postEntry: jest.fn(async () => { if (f.postRejects) throw new Error('period closed'); return { id: 'entry-1' }; }),
-    reverseEntry: jest.fn(async () => ({ reversal: { id: 'rev-1' }, original: { id: 'set-1' } })),
+    reverseEntry: jest.fn(async () => ({ reversal: { id: 'rev-1', date: new Date('2026-07-14') }, original: { id: 'set-1' } })),
     findEntryBySource: jest.fn(async (_s: unknown, type: string) => (type === AR_RECEIPT_SOURCE_TYPE ? { id: 'set-1' } : null)),
   };
   const audit = { append: jest.fn(async () => undefined) };

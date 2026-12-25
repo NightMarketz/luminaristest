@@ -57,8 +57,8 @@ interface Opts {
 function build(opts: Opts = {}) {
   let entrySeq = 0;
   const postEntry = jest.fn(async (_s: unknown, input: PostEntryInput) => ({ id: `entry-${++entrySeq}`, ...input }));
-  const reverseEntry = jest.fn(async (_s: unknown, input: { lancamentoId: string }) => ({
-    reversal: { id: `rev-${input.lancamentoId}` },
+  const reverseEntry = jest.fn(async (_s: unknown, input: { lancamentoId: string; reversalPostingDate: string }) => ({
+    reversal: { id: `rev-${input.lancamentoId}`, date: new Date(input.reversalPostingDate) },
     original: { id: input.lancamentoId },
   }));
   const findEntryBySource = jest.fn(async (_s: unknown, type: string, id: string) =>

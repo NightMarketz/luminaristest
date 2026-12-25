@@ -553,7 +553,8 @@ export class ReceivableService {
         automaticWriter: true,
       });
       reversalEntryId = reversal.id;
-      await this.reverseSufferedEntries(scope, retidas, dto.reversalDate, dto.reason || `Cancelamento do recebimento ${receiptId} da conta a receber ${receivableId}`);
+      // Uma data só para o conjunto: a do estorno já gravado do caixa (`reverseEntry` devolve o que existe na repetição).
+      await this.reverseSufferedEntries(scope, retidas, this.toDateOnly(reversal.date), dto.reason || `Cancelamento do recebimento ${receiptId} da conta a receber ${receivableId}`);
     }
 
     // Reversal in PostingService's own tx (commit 1); balance + status in ONE tx (commit 2, shared with the reconcile re-drive).
