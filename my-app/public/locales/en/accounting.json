@@ -2735,7 +2735,8 @@
       "reenviar": "Resend",
       "rejeicao": "Record rejection",
       "semSubstituto": "No replacement: issue again with the button if the sale still stands.",
-      "xmlNaoGuardado": "Invoice authorized, but the XML was not stored; keep the file — the automatic fix comes with BE-INCR-DFE-ANEXO-PENDENTE."
+      "xmlNaoGuardado": "Invoice authorized, but the XML was not stored; keep the file — the automatic fix comes with BE-INCR-DFE-ANEXO-PENDENTE.",
+      "assinaturaFalhou": "The digital signature failed and this invoice was not fully sent."
     },
     "close": "Close",
     "download": {

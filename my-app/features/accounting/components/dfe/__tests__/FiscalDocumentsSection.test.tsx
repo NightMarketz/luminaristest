@@ -427,3 +427,28 @@ describe('SOT F-18.1 — FiscalDocumentsSection conhece os 9 status do servidor'
     },
   );
 });
+
+/** L-20261219-165720-3713: a falha de assinatura aparece antes de o job desistir. */
+describe('FiscalDocumentsSection — assinatura remota falhou no envio', () => {
+  beforeEach(() => {
+    vi.mocked(dfeService.getStatus).mockResolvedValue({ ambiente: 'homologacao' } as never);
+  });
+  afterEach(cleanup);
+  const enviada = (message: string) =>
+    doc({ kind: 'NFCE', partner: 'sefaz', status: 'SENT', errors: [{ code: 'dfe_emitir_failed', message }] });
+
+  it('diz que a assinatura falhou, sem oferecer Reenviar', async () => {
+    renderSection([enviada('dfe_assinatura_psc_indisponivel: TypeError')]);
+    const aviso = await screen.findByTestId('fiscal-doc-falha-assinatura');
+    expect(aviso).toHaveTextContent('A assinatura digital falhou e o envio desta nota não foi concluído.');
+    expect(aviso).toHaveTextContent('assinatura_psc_indisponivel: TypeError');
+    expect(screen.queryByRole('button', { name: /Reenviar/ })).toBeNull();
+  });
+
+  it('outra falha de envio (timeout) não vira falha de assinatura', async () => {
+    renderSection([enviada('sefaz_timeout: sem resposta')]);
+    await screen.findByTestId('fiscal-doc-d1');
+    expect(screen.queryByTestId('fiscal-doc-falha-assinatura')).toBeNull();
+  });
+});
+

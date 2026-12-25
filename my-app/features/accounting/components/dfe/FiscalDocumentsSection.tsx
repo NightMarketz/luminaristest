@@ -42,6 +42,12 @@ const emVoo = (d: FiscalDocumentView) => d.status === 'SENT' || d.status === 'PR
 const pollParado = (d: FiscalDocumentView) => d.partner !== 'manual' && emVoo(d) && !!d.poll?.gaveUpAt;
 /** Lacuna 92c5: nota em voo adiada porque o assinador local está indisponível. Só enquanto o job não desistiu (153d: estado velho em nota terminal não aparece). */
 const pollAdiado = (d: FiscalDocumentView) => d.partner !== 'manual' && emVoo(d) && !d.poll?.gaveUpAt && !!d.poll?.deferredSince;
+/**
+ * L-20261219-165720-3713: a assinatura remota falhou no envio e a nota segue em voo com o motivo em `errors`. Só o prefixo
+ * `dfe_assinatura_` (`AssinaturaRemotaError` do servidor): o mesmo `code` de envio cobre timeout, em que o fisco pode ter recebido.
+ */
+const falhaDeAssinatura = (d: FiscalDocumentView) =>
+  d.partner !== 'manual' && emVoo(d) && !d.poll?.gaveUpAt ? d.errors.find((e) => e.message.startsWith('dfe_assinatura_')) : undefined;
 const dataLocal = (iso: string) => new Date(iso).toLocaleDateString();
 
 const isAuthorized = (d: FiscalDocumentView) => d.status === 'AUTHORIZED' || d.status === 'AUTHORIZED_DIVERGENT';
@@ -196,6 +202,7 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
         const manual = doc.partner === 'manual';
         const sefaz = doc.partner === 'sefaz';
         const bloqueio = reenvioBloqueado(doc);
+        const semAssinatura = falhaDeAssinatura(doc);
         return (
           <article key={doc.id} data-testid={`fiscal-doc-${doc.id}`} className="space-y-2 rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -240,6 +247,15 @@ export function FiscalDocumentsSection({ unitId, saleId, emitted }: FiscalDocume
                 <button type="button" className={btn} disabled={busy === doc.id} onClick={() => void rearmarPolling(doc)}>
                   <FiRefreshCw size={11} /> {t('dfe.poll.rearm', 'Re-armar consulta')}
                 </button>
+              </div>
+            )}
+            {semAssinatura && (
+              <div role="alert" className={warnBox} data-testid="fiscal-doc-falha-assinatura">
+                <p>{t('dfe.card.assinaturaFalhou', 'A assinatura digital falhou e o envio desta nota não foi concluído.')}</p>
+                <details className="text-xs">
+                  <summary className="cursor-pointer">{t('dfe.poll.erro.detalhe', 'Detalhe técnico')}</summary>
+                  <p className="mt-1 break-words font-mono text-[11px]">{semAssinatura.message.replace(/^dfe_/, '')}</p>
+                </details>
               </div>
             )}
             {pollAdiado(doc) && doc.poll.deferredSince && (

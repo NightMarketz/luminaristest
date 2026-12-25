@@ -2735,7 +2735,8 @@
       "reenviar": "Reenviar",
       "rejeicao": "Registrar rejeição",
       "semSubstituto": "Sem substituta: emita de novo pelo botão, se a venda continuar valendo.",
-      "xmlNaoGuardado": "Nota autorizada, mas o XML não foi guardado; guarde o arquivo — a correção automática vem com o BE-INCR-DFE-ANEXO-PENDENTE."
+      "xmlNaoGuardado": "Nota autorizada, mas o XML não foi guardado; guarde o arquivo — a correção automática vem com o BE-INCR-DFE-ANEXO-PENDENTE.",
+      "assinaturaFalhou": "A assinatura digital falhou e o envio desta nota não foi concluído."
     },
     "close": "Fechar",
     "download": {
