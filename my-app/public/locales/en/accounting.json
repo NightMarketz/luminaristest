@@ -4078,6 +4078,38 @@
     }
   },
   "taxObligations": {
+    "config": {
+      "title": "Year settings",
+      "noProfile": "There is nothing to set up without a {{ano}} tax profile. Copy the {{anterior}} profile from the notice above, when it appears.",
+      "families": "What the system does on its own",
+      "familiesHint": "From the cut-off day on, and only when nothing is pending, the system confirms the assessment and books the provision on its own.",
+      "simplesHint": "For Simples Nacional the system only books an estimated provision. Filing the assessment and recording the DAS stays with you.",
+      "noFamilies": "No obligation of this year has a step the system does on its own.",
+      "since": "In effect since {{data}}.",
+      "onlyNext": "Applies only from the next periods onwards",
+      "cutoff": "Cut-off day",
+      "cutoffHint": "Cut-off day: the business day, counted after the period ends, from which the system acts (for monthly periods, a business day of the following month).",
+      "unit": "Unit that runs the assessment",
+      "noUnit": "Not chosen",
+      "unknownUnit": "Unit not in the list",
+      "trackingSince": "Month tracking starts",
+      "closure": "Business activity end date",
+      "cnpjClosure": "CNPJ deregistration",
+      "save": "Save settings",
+      "saved": "Settings saved.",
+      "savedNotRun": "The settings were saved, but the calendar was not updated.",
+      "closureConfirm": {
+        "title": "Record the end of business activity?",
+        "message": "Obligations after that date leave the calendar.",
+        "confirm": "Save"
+      },
+      "error": {
+        "save": "Could not save the settings.",
+        "closure": "With a CNPJ deregistration, enter the activity end date, on or before it.",
+        "ecdIncompleta": "This year's profile has an ECD with an empty field: fix the ECD before saving.",
+        "ecfIncompleta": "This year's profile has an ECF with an empty field: fix the ECF before saving."
+      }
+    },
     "prerequisite": {
       "NO_PROFILE_FOR_YEAR": "The company has no tax profile for this year.",
       "UNIT_NOT_DEFINED": "Choose the unit that runs the assessment.",

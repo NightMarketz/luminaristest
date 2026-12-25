@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { taxObligationsService } from '../../../lib/services/taxObligations.service';
-import { companyFiscalProfileService } from '../../../lib/services/companyFiscalProfile.service';
+import { companyFiscalProfileService, type CompanyFiscalProfileView, type UpsertCompanyFiscalProfileInput } from '../../../lib/services/companyFiscalProfile.service';
 import type { ComplianceCycleRunResultInput, TaxObligationMarkInput, TaxObligationViewInput } from '@/types/contracts/accounting/ComplianceCycleDto.gen';
 import { resolveError, resolveErrorWithCode } from '../lib/resolveError';
 import { useAccountingT } from '../lib/useAccountingT';
@@ -10,11 +10,12 @@ interface Dados {
   chave: string;
   obrigacoes: TaxObligationViewInput[];
   /** `undefined` = não deu para ler o perfil; `null` = o ano não tem perfil. */
-  semPerfil: boolean | undefined;
+  perfil: CompanyFiscalProfileView | null | undefined;
   temAnterior: boolean;
   erro: string | null;
 }
-export type AvisoAcao = { erro: false; resumo: ComplianceCycleRunResultInput } | { erro: true; texto: string };
+/** `salvo` = a passada veio depois de gravar as configurações. */
+export type AvisoAcao = { erro: false; resumo: ComplianceCycleRunResultInput; salvo?: boolean } | { erro: true; texto: string };
 
 /** 409 de quem chegou depois: a obrigação já não está como a tela mostrava. */
 const MUDOU = ['TAX_OBLIGATION_TRANSITION_CONFLICT', 'TAX_OBLIGATION_INVALID_TRANSITION', 'TAX_OBLIGATION_NOT_MARKED'];
@@ -49,14 +50,14 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
       companyFiscalProfileService.get(ano, unitId, { silent: true }),
     ]);
     if (!atual()) return;
-    const semPerfil = perfil.status === 'fulfilled' ? perfil.value === null : undefined;
-    const temAnterior = semPerfil === true && !!(await companyFiscalProfileService.get(ano - 1, unitId, { silent: true }).catch(() => null));
+    const doAno = perfil.status === 'fulfilled' ? perfil.value : undefined;
+    const temAnterior = doAno === null && !!(await companyFiscalProfileService.get(ano - 1, unitId, { silent: true }).catch(() => null));
     if (!atual()) return;
     const falha = lista.status === 'rejected' ? lista : perfil.status === 'rejected' ? perfil : null;
     setDados({
       chave: `${unitId}:${ano}`,
       obrigacoes: lista.status === 'fulfilled' ? lista.value : [],
-      semPerfil,
+      perfil: doAno,
       temAnterior,
       erro: falha ? resolveError(falha.reason, tRef.current('taxObligations.error.load', 'Erro ao carregar o calendário.')) : null,
     });
@@ -65,7 +66,7 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
   useEffect(() => { void carregar(); }, [carregar]);
   const recarregar = useLatestCallback(carregar);
 
-  function falhou(e: unknown, fallback: string) {
+  function falhou(e: unknown, fallback: string, antes?: string) {
     const status = statusDe(e);
     if (status === 403) setSemEscritaNa(unitId);
     const texto =
@@ -73,14 +74,15 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
         : status === 429 ? tRef.current('taxObligations.error.rateLimit', 'Muitas atualizações seguidas. Espere alguns minutos e tente de novo.')
           : status === 403 ? tRef.current('taxObligations.error.forbidden', 'Você pode ver o calendário, mas não alterá-lo.')
             : resolveError(e, fallback);
-    setAviso({ chave, erro: true, texto });
+    setAviso({ chave, erro: true, texto: antes ? `${antes} ${texto}` : texto });
   }
 
-  async function rodar() {
+  async function rodar(salvo = false) {
     try {
-      setAviso({ chave, erro: false, resumo: await taxObligationsService.run({ unitId }) });
+      setAviso({ chave, erro: false, salvo, resumo: await taxObligationsService.run({ unitId }) });
     } catch (e) {
-      falhou(e, tRef.current('taxObligations.error.run', 'Não foi possível atualizar o calendário.'));
+      falhou(e, tRef.current('taxObligations.error.run', 'Não foi possível atualizar o calendário.'),
+        salvo ? tRef.current('taxObligations.config.savedNotRun', 'As configurações foram salvas, mas o calendário não foi atualizado.') : undefined);
     }
     await recarregar();
   }
@@ -98,7 +100,23 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
     }
   }
 
-  const atualizar = () => comTrava(rodar);
+  const atualizar = () => comTrava(() => rodar());
+
+  /** Grava o perfil do ano e atualiza o calendário, na mesma trava do botão. Devolve o erro da gravação, se houve. */
+  async function salvarConfiguracoes(body: UpsertCompanyFiscalProfileInput) {
+    let erro: string | null = null;
+    await comTrava(async () => {
+      try {
+        await companyFiscalProfileService.put(ano, body);
+      } catch (e) {
+        if (statusDe(e) === 403) setSemEscritaNa(unitId);
+        erro = resolveError(e, tRef.current('taxObligations.config.error.save', 'Não foi possível salvar as configurações.'));
+        return;
+      }
+      await rodar(true);
+    });
+    return erro;
+  }
   const copiarPerfil = () =>
     comTrava(async () => {
       try {
@@ -155,6 +173,7 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
     podeEscrever: semEscritaNa !== unitId,
     ocupado,
     atualizar,
+    salvarConfiguracoes,
     copiarPerfil,
   };
 }

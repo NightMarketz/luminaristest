@@ -56,6 +56,13 @@ export interface CompanyFiscalProfileView {
   declaraCessaoMaoDeObraMedica: boolean | null;
   ibsCbsOpcaoS1: NonNullable<UpsertCompanyFiscalProfileInput['ibsCbsOpcaoS1']> | null;
   ibsCbsOpcaoS2: NonNullable<UpsertCompanyFiscalProfileInput['ibsCbsOpcaoS2']> | null;
+  complianceAutoConfirmFamilies: string[];
+  /** Família → dia (AAAA-MM-DD) em que foi ligada. */
+  complianceAutoConfirmSince: Record<string, string>;
+  complianceCutoffBusinessDay: number;
+  assessmentUnitId: string | null;
+  complianceTrackingSince: string | null;
+  baixaCnpjEm: string | null;
   updatedAt: string;
 }
 

@@ -4078,6 +4078,38 @@
     }
   },
   "taxObligations": {
+    "config": {
+      "title": "Configurações do ano",
+      "noProfile": "Sem perfil fiscal de {{ano}} não há o que configurar. Copie o perfil de {{anterior}} no aviso acima, quando ele aparecer.",
+      "families": "O que o sistema faz sozinho",
+      "familiesHint": "A partir do dia de corte, e só quando não há pendência, o sistema confirma a apuração e lança a provisão sozinho.",
+      "simplesHint": "No Simples o sistema só lança uma provisão estimada. Transmitir a apuração e registrar o DAS continua com você.",
+      "noFamilies": "Nenhuma obrigação deste ano tem etapa que o sistema faça sozinho.",
+      "since": "Vale desde {{data}}.",
+      "onlyNext": "Vale só dos próximos períodos em diante",
+      "cutoff": "Dia de corte",
+      "cutoffHint": "Dia de corte: o dia útil, contado depois do fim do período, a partir do qual o sistema age (no mensal, um dia útil do mês seguinte).",
+      "unit": "Unidade que faz a apuração",
+      "noUnit": "Não escolhida",
+      "unknownUnit": "Unidade que não está na lista",
+      "trackingSince": "Mês em que o acompanhamento começa",
+      "closure": "Encerramento da atividade",
+      "cnpjClosure": "Baixa do CNPJ",
+      "save": "Salvar configurações",
+      "saved": "Configurações salvas.",
+      "savedNotRun": "As configurações foram salvas, mas o calendário não foi atualizado.",
+      "closureConfirm": {
+        "title": "Informar o encerramento da atividade?",
+        "message": "As obrigações de depois dele saem do calendário.",
+        "confirm": "Salvar"
+      },
+      "error": {
+        "save": "Não foi possível salvar as configurações.",
+        "closure": "Com a baixa do CNPJ, informe o encerramento da atividade, igual à baixa ou anterior a ela.",
+        "ecdIncompleta": "O perfil do ano tem a ECD com campo vazio: corrija a ECD antes de salvar.",
+        "ecfIncompleta": "O perfil do ano tem a ECF com campo vazio: corrija a ECF antes de salvar."
+      }
+    },
     "prerequisite": {
       "NO_PROFILE_FOR_YEAR": "Falta o perfil fiscal da empresa para o ano.",
       "UNIT_NOT_DEFINED": "Escolha a unidade que faz a apuração.",

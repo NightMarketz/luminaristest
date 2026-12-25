@@ -7,6 +7,7 @@ import { scopeToday } from '../../lib/formatDate';
 import type { AbaDestino } from '../../lib/paises/br/obrigacoes';
 import { useAccountingT } from '../../lib/useAccountingT';
 import { Field, inputClass } from '../spedFormParts';
+import { ConfiguracoesDoAno } from './ConfiguracoesDoAno';
 import { ObrigacaoAcoes } from './ObrigacaoAcoes';
 import { ObrigacaoDetalhe } from './ObrigacaoDetalhe';
 import { ObrigacoesTabela } from './ObrigacoesTabela';
@@ -41,17 +42,19 @@ function FaixaViradaDoAno({ ano, ocupado, onCopiar }: { ano: number; ocupado: bo
         </button>
       )}
       <Modal isOpen={confirmando} onClose={() => setConfirmando(false)} title={t('taxObligations.rollover.copy', 'Copiar o perfil de {{anterior}}', anos)} subtitle={null}>
-        <p className="mb-2 text-sm text-neutral-300">{t('taxObligations.rollover.notCopied', 'Não vão junto para {{ano}}:', anos)}</p>
-        <ul className="mb-4 list-disc pl-5 text-sm text-neutral-400">
-          {NAO_COPIADOS.map(([chave, texto]) => <li key={chave}>{t(`taxObligations.rollover.item.${chave}`, texto)}</li>)}
-        </ul>
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={() => setConfirmando(false)} className="rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-300">
-            {t('taxObligations.rollover.cancel', 'Cancelar')}
-          </button>
-          <button type="button" onClick={() => { setConfirmando(false); onCopiar?.(); }} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
-            {t('taxObligations.rollover.confirm', 'Copiar')}
-          </button>
+        <div className="p-6">
+          <p className="mb-2 text-sm text-neutral-300">{t('taxObligations.rollover.notCopied', 'Não vão junto para {{ano}}:', anos)}</p>
+          <ul className="mb-4 list-disc pl-5 text-sm text-neutral-400">
+            {NAO_COPIADOS.map(([chave, texto]) => <li key={chave}>{t(`taxObligations.rollover.item.${chave}`, texto)}</li>)}
+          </ul>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setConfirmando(false)} className="rounded-xl border border-neutral-700 px-4 py-2 text-sm text-neutral-300">
+              {t('taxObligations.rollover.cancel', 'Cancelar')}
+            </button>
+            <button type="button" onClick={() => { setConfirmando(false); onCopiar?.(); }} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
+              {t('taxObligations.rollover.confirm', 'Copiar')}
+            </button>
+          </div>
         </div>
       </Modal>
     </div>
@@ -59,14 +62,18 @@ function FaixaViradaDoAno({ ano, ocupado, onCopiar }: { ano: number; ocupado: bo
 }
 
 /** Aba "Calendário fiscal" (FE-INCR-AGENDA-FISCAL PR-2). Não calcula prazo: usa o que o servidor manda. */
-export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; onIrPara: (aba: AbaDestino, ano: number) => void }) {
+export function CalendarioFiscalPanel({ unitId, units, onIrPara }: {
+  unitId: string;
+  units: { id: string; label: string }[];
+  onIrPara: (aba: AbaDestino, ano: number) => void;
+}) {
   const { t } = useAccountingT();
   const [ano, setAno] = useState(() => Number(scopeToday().slice(0, 4)));
   const [anoTexto, setAnoTexto] = useState(() => String(ano));
   const [filtro, setFiltro] = useState<Filtro>('open');
   const [pagina, setPagina] = useState(1);
   const [aberta, setAberta] = useState<string | null>(null);
-  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil, erroAcao, marcar, desfazer, recalcular, limparErro } = useCalendarioFiscal(unitId, ano);
+  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil, erroAcao, salvarConfiguracoes, marcar, desfazer, recalcular, limparErro } = useCalendarioFiscal(unitId, ano);
 
   const ordenadas = useMemo(() => [...(dados?.obrigacoes ?? [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [dados]);
   const filtradas = ordenadas.filter((o) => FILTROS[filtro][1](o.state));
@@ -90,7 +97,7 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
     ? null
     : ordenadas.length > 0
       ? t('taxObligations.empty.filter', 'Nenhuma obrigação neste filtro.')
-      : dados.semPerfil
+      : dados.perfil === null
         ? t('taxObligations.empty.noProfile', 'Não há perfil fiscal de {{ano}}, e ainda não há obrigações deste ano.', { ano: String(ano) })
         : ano > anoAtual
           ? t('taxObligations.empty.future', 'O calendário de {{ano}} é montado quando o ano começar.', { ano: String(ano) })
@@ -133,6 +140,7 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
       {aviso?.erro && <div role="alert" className="mb-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{aviso.texto}</div>}
       {aviso && !aviso.erro && (
         <div role="status" className="mb-3 rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-300">
+          {aviso.salvo && <span className="mr-1 font-semibold">{t('taxObligations.config.saved', 'Configurações salvas.')}</span>}
           {t('taxObligations.run.summary', 'Atualizado. Novas: {{materialized}}, prévias: {{previews}}, confirmadas: {{confirmed}}, arquivos: {{files}}, concluídas: {{completed}}, aguardando: {{awaiting}}, sem mudança: {{unchanged}}.',
             Object.fromEntries(Object.entries(aviso.resumo).map(([k, v]) => [k, String(v)])))}
           {aviso.resumo.failures > 0 && <span className="ml-1 text-amber-300">{t('taxObligations.run.failures', 'Falhas: {{n}}. Serão tentadas na próxima passada.', { n: String(aviso.resumo.failures) })}</span>}
@@ -142,6 +150,20 @@ export function CalendarioFiscalPanel({ unitId, onIrPara }: { unitId: string; on
       {erroAcao && erroAcao.id !== detalhe?.id && <div role="alert" className="mb-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{erroAcao.texto}</div>}
       {dados?.erro && <div role="alert" className="mb-3 rounded-xl border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">{dados.erro}</div>}
       {dados?.temAnterior && <FaixaViradaDoAno ano={ano} ocupado={ocupado} onCopiar={podeEscrever ? () => void copiarPerfil() : undefined} />}
+
+      {dados && dados.perfil !== undefined && (
+        <ConfiguracoesDoAno
+          key={dados.chave}
+          ano={ano}
+          unitId={unitId}
+          perfil={dados.perfil}
+          obrigacoes={dados.obrigacoes}
+          units={units}
+          podeEscrever={podeEscrever}
+          ocupado={ocupado}
+          onSalvar={salvarConfiguracoes}
+        />
+      )}
 
       {!dados && <div className="py-6 text-center text-sm text-neutral-500">{t('taxObligations.loading', 'Carregando…')}</div>}
       {vazio && <div className="py-6 text-center text-sm text-neutral-500">{vazio}</div>}

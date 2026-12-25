@@ -36,6 +36,20 @@ export const OBRIGACOES_UI: Readonly<Record<string, ObrigacaoUi>> = {
 };
 
 /**
+ * Família da confirmação automática de cada obrigação (`family`/`obligations` dos tratadores do servidor). Só as que a
+ * política aceita (`FAMILIAS_POLITICA_BR`): nas demais não há o que o sistema confirme nem lance.
+ */
+export const FAMILIA_DA_OBRIGACAO: Readonly<Record<string, string>> = {
+  DAS: 'SIMPLES',
+  DARF_IRPJ: 'IRPJ_CSLL',
+  DARF_CSLL: 'IRPJ_CSLL',
+  PIS: 'PIS_COFINS',
+  COFINS: 'PIS_COFINS',
+  CBS: 'IBS_CBS',
+  IBS: 'IBS_CBS',
+};
+
+/**
  * Aba onde a pessoa resolve cada pendência. `null` = sem atalho: nenhuma tela resolve (ou a que resolve vem em PR
  * seguinte), e o detalhe do servidor é o que orienta.
  */

@@ -86,6 +86,12 @@ export const perfilAno = (ano: number, extra: Partial<CompanyFiscalProfileView> 
   declaraCessaoMaoDeObraMedica: null,
   ibsCbsOpcaoS1: null,
   ibsCbsOpcaoS2: null,
+  complianceAutoConfirmFamilies: [],
+  complianceAutoConfirmSince: {},
+  complianceCutoffBusinessDay: 5,
+  assessmentUnitId: null,
+  complianceTrackingSince: null,
+  baixaCnpjEm: null,
   updatedAt: '2026-01-02T00:00:00.000Z',
   ...extra,
 });

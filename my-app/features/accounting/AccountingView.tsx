@@ -681,7 +681,7 @@ export function AccountingView() {
       )}
 
       {activeTab === 'calendario-fiscal' && unitId && (
-        <CalendarioFiscalPanel unitId={unitId} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); if (aba === 'apuracao') setApuracaoAno(ano); setActiveTab(aba); }} />
+        <CalendarioFiscalPanel unitId={unitId} units={units} onIrPara={(aba, ano) => { if (aba === 'perfil-fiscal') setMeiAno(ano); if (aba === 'apuracao') setApuracaoAno(ano); setActiveTab(aba); }} />
       )}
 
       {/* ── Apuração (IRPJ/CSLL + PIS/Cofins) tab — FE-INCR-TAX-ASSESSMENT PR-1 ── */}

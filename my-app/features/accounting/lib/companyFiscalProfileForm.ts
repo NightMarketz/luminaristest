@@ -104,8 +104,48 @@ function corpoDoPerfil(
     complianceAutoConfirmFamilies: undefined,
     complianceCutoffBusinessDay: undefined,
     assessmentUnitId: undefined,
+    complianceTrackingSince: undefined,
+    baixaCnpjEm: undefined,
   };
   return { ok: true, body };
+}
+
+/** "Configurações do ano" do calendário fiscal (FE-INCR-AGENDA-FISCAL PR-4). */
+export interface CicloForm {
+  familias: string[];
+  diaDeCorte: number;
+  unidadeApuracaoId: string | null;
+  /** AAAA-MM do ano do perfil. */
+  acompanharDesde: string | null;
+  encerramentoEm: string | null;
+  baixaCnpjEm: string | null;
+}
+
+export const toCicloForm = (v: CompanyFiscalProfileView): CicloForm => ({
+  familias: v.complianceAutoConfirmFamilies,
+  diaDeCorte: v.complianceCutoffBusinessDay,
+  unidadeApuracaoId: v.assessmentUnitId,
+  acompanharDesde: v.complianceTrackingSince,
+  encerramentoEm: v.encerramentoAtividadeEm,
+  baixaCnpjEm: v.baixaCnpjEm,
+});
+
+/** A baixa do CNPJ só é usada no Simples e no MEI (o servidor recusa nos outros). */
+export const regimeComBaixaDoCnpj = (r: CompanyFiscalProfileView['regime']): boolean => r === 'SIMPLES' || r === 'MEI';
+
+export function toUpsertComCiclo(unitId: string, v: CompanyFiscalProfileView, f: CicloForm) {
+  const base = corpoDoPerfil(unitId, v);
+  if (!base.ok) return base;
+  const body: UpsertCompanyFiscalProfileInput = {
+    ...base.body,
+    complianceAutoConfirmFamilies: f.familias,
+    complianceCutoffBusinessDay: f.diaDeCorte,
+    assessmentUnitId: f.unidadeApuracaoId,
+    complianceTrackingSince: f.acompanharDesde,
+    encerramentoAtividadeEm: f.encerramentoEm,
+    baixaCnpjEm: f.baixaCnpjEm,
+  };
+  return { ok: true as const, body };
 }
 
 /** O perfil inteiro de volta, com o enquadramento novo. */
