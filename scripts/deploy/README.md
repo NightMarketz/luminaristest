@@ -3,7 +3,7 @@
 ## Contrato
 - **Build Once, Deploy Many:** o workflow `.github/workflows/release.yml` constrói as imagens uma única vez e publica `release-lock.json` com os digests SHA-256 no GHCR.
 - **Migração separada:** `deploy.mjs` roda a migração antes do swap e nunca no boot do container (ADR-M2 §2 decisão 4).
-- **Observação e rollback:** confere `/health/ready` por 5 minutos (`--wait-seconds 300`, conferindo `status == "ok"` e `release == tag`). Em qualquer falha, reverte `instance.json` e o container para a release anterior preservando `/data`, anexos e logs.
+- **Observação e rollback:** confere `/health/ready` por 5 minutos (`--wait-seconds 300`, conferindo `status == "ok"` e `release == tag`). Em qualquer falha, reverte `instance.json` e o container para a release anterior preservando os volumes. **O banco não volta:** se o deploy aplicou migração, a mensagem diz que ele ficou no schema novo e onde está o backup; restaurar é manual e decisão do dono.
 
 ## Uso
 ```bash

@@ -10,7 +10,8 @@
 //      (`banco_migrado_em` no instance.json, gravado aqui) passa `--exigir-banco`: banco ausente falha.
 //   6. Atualiza `instance.json` atomicamente e sobe containers.
 //   7. Monitora `/health/ready` por `--wait-seconds` (padrão 300s = 5 min), validando HTTP 200 + `release`.
-//   8. Em falha, executa rollback automático para o digest anterior (volta só o app; preserva volumes).
+//   8. Em falha, executa rollback automático para o digest anterior. Volta só o app: o banco fica como a
+//      migração deixou, e a mensagem diz o backup feito antes dela. Restaurar não é automático (apaga dado).
 //
 // Uso:
 //   node scripts/deploy/deploy.mjs --instance <instance.json> --release-lock <release-lock.json>
@@ -74,7 +75,8 @@ function composeEnv(inst) {
   };
 }
 
-function runCompose(inst, composeArgs) {
+// `onStdout` captura a saída (e a repassa ao terminal depois); sem ele, tudo vai direto ao terminal.
+function runCompose(inst, composeArgs, onStdout = null) {
   const cmd = [
     'compose',
     '-p', `luminaris-${inst.slug}`,
@@ -82,8 +84,27 @@ function runCompose(inst, composeArgs) {
     ...(envFile ? ['--env-file', envFile] : []),
     ...composeArgs,
   ];
-  const r = spawnSync('docker', cmd, { env: composeEnv(inst), stdio: 'inherit' });
+  const capture = onStdout ? { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 } : { stdio: 'inherit' };
+  const r = spawnSync('docker', cmd, { env: composeEnv(inst), ...capture });
+  if (onStdout) {
+    process.stdout.write(r.stdout ?? '');
+    onStdout(r.stdout ?? '');
+  }
   return r.status ?? 1;
+}
+
+/** O que dizer do banco quando o app volta atrás: a imagem reverte, o schema migrado não. */
+function rollbackNote(migration, slug) {
+  if (!migration.applied) return 'nenhuma migração foi aplicada neste deploy';
+  const restore = migration.backup
+    ? `backup feito antes da migração: ${migration.backup} (dentro do volume luminaris-${slug}_sqlite_data). ` +
+      'Para voltar o banco: com o app parado, copie esse arquivo (e os sidecars .bak-wal/.bak-shm, se existirem) ' +
+      'sobre /data/dev.db'
+    : 'não há backup deste deploy na saída da migração (banco novo ou saída não reconhecida); confira /data/backups/migrate-deploy';
+  return (
+    `ATENÇÃO: o banco FICOU no schema novo e a versão anterior do app está rodando sobre ele. ${restore}. ` +
+    'Não existe `prisma migrate down`; restaurar apaga o que foi gravado depois do backup, então a decisão é do dono.'
+  );
 }
 
 async function watchHealth(healthUrl, expectedRelease, totalSec, intervalSec) {
@@ -138,6 +159,9 @@ target.images = {
 
 const healthUrl = simulateHealthUrl || `http://127.0.0.1:${target.ports.server}/health/ready`;
 
+// Preenchido pela saída do migrate-deploy; em simulação nenhuma migração roda.
+const migration = { applied: false, backup: null };
+
 console.log(
   `DEPLOY slug=${target.slug} ${previous.release} -> ${target.release} ` +
   `mode=${dryRun ? 'dry-run' : (simulateHealthUrl ? 'staging-sim' : 'vps')} wait=${waitSeconds}s`,
@@ -162,10 +186,18 @@ if (!simulateHealthUrl) {
   // (sem backup não há migração). Não chamar `prisma migrate deploy` direto aqui: contorna o backup.
   // O `release` do instance.json é obrigatório já no primeiro deploy, então não prova histórico; a marca prova.
   const exigirBanco = inst.banco_migrado_em ? ['--exigir-banco'] : [];
-  if (runCompose(target, ['run', '--rm', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy', ...exigirBanco]) !== 0) {
+  let migrateOut = '';
+  const migrateStatus = runCompose(
+    target,
+    ['run', '--rm', '-T', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy', ...exigirBanco],
+    (out) => { migrateOut = out; },
+  );
+  if (migrateStatus !== 0) {
     console.error('ERRO migração separada falhou; swap abortado (volumes e app anterior preservados).');
     process.exit(1);
   }
+  migration.applied = !/^MIGRACAO_APLICADA=nao\s*$/m.test(migrateOut);
+  migration.backup = /^backup ok: (.+?)\s*$/m.exec(migrateOut)?.[1] ?? null;
   // Gravada nos dois: o rollback reescreve `previous` e o banco continua existindo.
   previous.banco_migrado_em ??= target.release;
   target.banco_migrado_em ??= target.release;
@@ -179,6 +211,7 @@ if (!simulateHealthUrl) {
     console.error('ERRO docker compose up falhou; iniciando rollback automático...');
     atomicWriteJson(instancePath, previous);
     runCompose(previous, ['up', '-d', '--remove-orphans']);
+    console.error(`App revertido para ${previous.release}; ${rollbackNote(migration, previous.slug)}.`);
     process.exit(1);
   }
 }
@@ -190,7 +223,7 @@ if (!watch.ok) {
   if (!simulateHealthUrl) {
     runCompose(previous, ['up', '-d', '--remove-orphans']);
   }
-  console.error(`ROLLBACK concluído para ${previous.release} (app revertido; volumes preservados).`);
+  console.error(`ROLLBACK concluído: app revertido para ${previous.release}; ${rollbackNote(migration, previous.slug)}.`);
   process.exit(1);
 }
 

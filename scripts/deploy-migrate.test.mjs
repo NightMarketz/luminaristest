@@ -25,13 +25,14 @@ cp.spawnSync = (cmd, args = [], opts = {}) => {
   appendFileSync(process.env.FAKE_DOCKER_LOG, line + '\\n');
   const failOn = process.env.FAKE_DOCKER_FAIL_ON;
   const status = failOn && line.includes(failOn) ? 1 : 0;
-  return { status, signal: null, stdout: '', stderr: '', pid: 0, output: [], error: undefined };
+  const stdout = line.includes('migrate-deploy.mjs') ? (process.env.FAKE_MIGRATE_OUT ?? '') : '';
+  return { status, signal: null, stdout, stderr: '', pid: 0, output: [], error: undefined };
 };
 syncBuiltinESMExports();
 globalThis.fetch = async () => ({
   ok: true,
   status: 200,
-  json: async () => ({ status: 'ok', release: process.env.FAKE_RELEASE }),
+  json: async () => ({ status: process.env.FAKE_HEALTH || 'ok', release: process.env.FAKE_RELEASE }),
 });
 `;
 
@@ -61,7 +62,7 @@ function fixtures(dir) {
   return { instPath, lockPath, envPath };
 }
 
-function runDeploy({ failOn, extraInstance } = {}) {
+function runDeploy({ failOn, extraInstance, migrateOut, health } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'luminaris-deploy-migrate-'));
   try {
     const { instPath, lockPath, envPath } = fixtures(dir);
@@ -89,6 +90,8 @@ function runDeploy({ failOn, extraInstance } = {}) {
           FAKE_DOCKER_LOG: logPath,
           FAKE_RELEASE: RELEASE,
           FAKE_DOCKER_FAIL_ON: failOn ?? '',
+          FAKE_MIGRATE_OUT: migrateOut ?? '',
+          FAKE_HEALTH: health ?? '',
         },
       },
     );
@@ -160,4 +163,32 @@ test('deploy: a marca sobrevive ao rollback (up -d falhou depois de migrar)', ()
   assert.equal(r.status, 1, `stdout=${r.stdout}`);
   assert.equal(r.instance.release, 'release-20261201-0900');
   assert.equal(r.instance.banco_migrado_em, RELEASE);
+});
+
+const BAK = '/data/backups/migrate-deploy/dev.db.2026-12-25T10-00-00-000Z.bak';
+const MIGRATED = `alvo: /data/dev.db\nbackup do índice vetorial ok: /data/backups/migrate-deploy/vectors.db.x.bak\nbackup ok: ${BAK}\nMIGRACAO_APLICADA=sim\n`;
+
+test('rollback com migração aplicada: diz que o banco ficou no schema novo e onde está o backup', () => {
+  const r = runDeploy({ health: 'error', migrateOut: MIGRATED });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /banco FICOU no schema novo/);
+  assert.ok(r.stderr.includes(BAK), `caminho do backup ausente: ${r.stderr}`);
+  assert.match(r.stderr, /sobre \/data\/dev\.db/);
+  assert.match(r.stderr, /luminaris-teste-cliente_sqlite_data/);
+  assert.doesNotMatch(r.stderr, /preservad/);
+  assert.equal(r.log.filter((l) => l.includes(' up -d')).length, 2, 'sobe o novo e volta o anterior, sem restaurar sozinho');
+  assert.ok(r.stdout.includes(`backup ok: ${BAK}`), 'a saída da migração continua visível');
+});
+
+test('rollback sem migração no deploy: não assusta', () => {
+  const r = runDeploy({ health: 'error', migrateOut: `backup ok: ${BAK}\nMIGRACAO_APLICADA=nao\n` });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /nenhuma migração foi aplicada/);
+  assert.doesNotMatch(r.stderr, /ATENÇÃO|schema novo/);
+});
+
+test('rollback por falha no up -d também avisa do schema novo', () => {
+  const r = runDeploy({ failOn: ' up -d', migrateOut: MIGRATED });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /banco FICOU no schema novo/);
 });

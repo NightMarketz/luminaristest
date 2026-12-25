@@ -250,8 +250,10 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
     );
   }
 
+  let applied;
   try {
     const out = migrateDeploy(dbPath);
+    applied = !out.includes('No pending migrations to apply');
     console.log(out);
   } catch (e) {
     const restore = backupResult.path
@@ -284,6 +286,8 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
   }
 
   console.log(`OK: migração aplicada e verificada em ${dbPath}.`);
+  // Linha lida pelo deploy.mjs. Só a frase exata do Prisma vale "não"; na dúvida, houve migração.
+  console.log(`MIGRACAO_APLICADA=${applied ? 'sim' : 'nao'}`);
 }
 
 // ==================================================================== self-check
