@@ -52,7 +52,7 @@ graph TD
 | Layer | File | Pode fazer | NÃO pode fazer |
 |---|---|---|---|
 | Orchestrator | `views/SalesView.tsx` | Compor hooks, gerenciar `selectedSale` e modal open state | HTTP, lógica de domínio |
-| Data | `hooks/sales/useSalesData.ts` | 3 useTableData, relation lookups, analytics, stock index, updateSale | Filtragem, UI state |
+| Data | `hooks/sales/useSalesData.ts` | 4 useTableData, relation lookups, analytics, stock index, updateSale | Filtragem, UI state |
 | Logic | `hooks/sales/useSalesLogic.ts` | Pure: filter, sort, paginate | HTTP, mutations |
 | Form | `hooks/sales/useSalesCreateForm.ts` | Form state, validation, submit (via FinanceService) | Renderização |
 | Table | `components/sales/SalesTable.tsx` | List rendering, badges, actions inline | Edição inline (delega ao panel/modal) |
@@ -67,7 +67,7 @@ graph TD
 | File | LOC | Responsibility |
 |---|---|---|
 | `views/SalesView.tsx` | ~185 | Orchestrator: data + logic + view layout |
-| `hooks/sales/useSalesData.ts` | ~130 | 3 tables (sales, saleItems, productUnits) + relation lookups + analytics + updateSale |
+| `hooks/sales/useSalesData.ts` | ~130 | 4 tables (sales, saleItems, productUnits, units) + relation lookups + analytics + updateSale |
 | `hooks/sales/useSalesLogic.ts` | ~120 | Filter (query/status/period) + sort by date desc + paginate |
 | `hooks/sales/useSalesCreateForm.ts` | ~280 | Form state com `stateRef` pattern · 11 setters em `useCallback` · subtotal/totalAmount/canSubmit memoizados · submit que recompute totais do snapshot |
 | `components/sales/SalesFilterBar.tsx` | ~125 | Horizontal filter bar com period chips |
@@ -100,7 +100,7 @@ sequenceDiagram
     U->>V: opens Sales tab
     V->>D: useSalesData(tables)
     D->>D: discover sales, saleItems, productUnits tables
-    D->>D: 3× useTableData (parallel)
+    D->>D: 4× useTableData (parallel)
     D->>D: useSalesAnalytics (compute paidTotal, monthly, etc.)
     D->>D: useTableRelationLookups × 2 (sales + items)
     D->>D: build stockIndex (productId|unitId → stock entry)
@@ -136,7 +136,7 @@ sequenceDiagram
 ```
 
 **Pontos-chave:**
-- **3 HTTP requests em paralelo** (sales/items/productUnits) via `useTableData`.
+- **4 HTTP requests em paralelo** (sales/items/productUnits/units) via `useTableData`.
 - **`stockIndex`** é construído em `useSalesData` — flat map `${productId}|${unitId}` → `{ stock, reserved, salePrice, expired }` (`expired` = validade vencida no fuso da unidade). Lookup O(1) durante o modal Nova Venda.
 - **`useSalesCreateForm` usa `stateRef.current`** dentro de `submit()` porque o setter `setState(prev => ...)` é assíncrono. Sem o ref, totals podem ser stale.
 - **Update flow centralizado:** `updateSale` vive em `useSalesData`, recebido por `SalesTable` e `SaleDetailPanel`. **HTTP único, dois callers.**
@@ -347,7 +347,7 @@ Já está implementado! `SalesTable.tsx:152` e `SaleDetailPanel.tsx:115-129` che
 
 - **Modal Nova Venda não suporta edição** — só cria. Editar uma venda existente abre `RowActionsCell` modal (genérico) → não tem o modal Nova Venda de 2 tabs. Aceito (UX de modal Nova Venda só faz sentido na criação inicial).
 - **`SalesCreateModal` é específico de Sales** — Não generalizável para outras views (cada modal de criação tem semântica própria).
-- **`useSalesData` faz 3 HTTP requests sequencialmente no mount** — `useTableData × 3` em paralelo é OK, mas a cadeia de useTableRelationLookups adiciona latência. Aceito (não bloqueia render — apenas marca `isLoading`).
+- **`useSalesData` faz 4 HTTP requests no mount** — `useTableData × 4` em paralelo é OK, mas a cadeia de useTableRelationLookups adiciona latência. Aceito (não bloqueia render — apenas marca `isLoading`).
 - **`stockIndex` é recalculado a cada mudança de `rawProductUnits`** — para 1000+ unidades pode ser lento. Atualmente OK (escala atual).
 - **Sem testes unitários** — `useSalesLogic` (puro) e `useSalesCreateForm` (state machine) são candidatos óbvios. Pendente.
 - **Modal Nova Venda não persiste em rascunho local** — fechar modal antes de submeter perde tudo. Aceito (UX de "preencher e desistir" raramente acontece).

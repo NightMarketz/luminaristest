@@ -12,6 +12,7 @@ import type { IDynamicTableData } from '../../../components/shared/dynamic-table
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 import { isLowStockRow } from '../lowStock';
 import { expiryStatus, todayInUnit, type ExpiryStatus } from '../expiry';
+import { useTodayByUnit } from './useTodayByUnit';
 
 // ─────────────────────────────────────────────────────────────
 // Module-level constants — stable references, never recreated on render
@@ -73,10 +74,7 @@ export function useInventoryLogic({
     );
 
     // "Hoje" de cada unidade, no fuso dela: decide vencido e vencendo (CP-9).
-    const todayByUnit = useMemo(
-        () => Object.fromEntries(units.map(u => [u.id, todayInUnit(u.data.timeZone)])) as Record<string, string>,
-        [units]
-    );
+    const todayByUnit = useTodayByUnit(units);
     const getExpiryStatus = useCallback(
         (unitId: string, inv: IDynamicTableData | undefined) => expiryStatus(inv?.data.nextExpiryDate, todayByUnit[unitId] ?? todayInUnit(undefined)),
         [todayByUnit]

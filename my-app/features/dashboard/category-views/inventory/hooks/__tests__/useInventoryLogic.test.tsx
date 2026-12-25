@@ -103,6 +103,30 @@ describe('useInventoryLogic', () => {
     }
   });
 
+  it('aba aberta na virada do dia: cada unidade vira no seu fuso, sem recarregar nem clicar', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-02-01T02:58:30Z')); // 23:58 de 31/01 em São Paulo, 22:58 em Manaus
+    try {
+      const { result } = setup({
+        units: [rec('u1', { timeZone: 'America/Sao_Paulo' }), rec('u2', { timeZone: 'America/Manaus' })],
+        inventoryLookup: {
+          p1: { u1: rec('a', { stock: 9, nextExpiryDate: '2027-01-31' }) },
+          p2: { u2: rec('b', { stock: 9, nextExpiryDate: '2027-01-31' }) },
+        },
+      });
+      const { filteredProducts } = result.current;
+      expect(result.current.stats).toMatchObject({ expiredItems: 0, expiringItems: 2 });
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(result.current.filteredProducts).toBe(filteredProducts); // o dia não mudou: nada é refeito
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(result.current.stats).toMatchObject({ expiredItems: 1, expiringItems: 1 });
+      act(() => void vi.advanceTimersByTime(60 * 60_000));
+      expect(result.current.stats).toMatchObject({ expiredItems: 2, expiringItems: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('pagina o estoque em 25 e volta à página 1 quando a busca muda', () => {
     const many = Array.from({ length: 30 }, (_, i) => rec(`x${i}`, { name: `Item ${String(i).padStart(2, '0')}` }));
     const { result } = setup({ products: many, inventoryLookup: {} });
