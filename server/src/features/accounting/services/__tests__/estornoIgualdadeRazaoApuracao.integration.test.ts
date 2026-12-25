@@ -28,13 +28,13 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/SaleSalesAccountingBridge';
 import { maybeSyncSaleSettled } from '@/features/accounting/services/bridges/SaleSettlementBridge';
 import { maybeReverseSale } from '@/features/accounting/services/bridges/SaleReversalBridge';
-import { scopeToday } from '@/features/accounting/models/dates';
-import { centsFromDb } from '@/features/accounting/models/money';
+import { scopeToday } from '@/features/platform/public/dates';
+import { centsFromDb } from '@/features/platform/public/money';
 import { LEDGER_STATUSES } from '@/features/accounting/models/ledgerStatus';
 
 const app = makeApp();

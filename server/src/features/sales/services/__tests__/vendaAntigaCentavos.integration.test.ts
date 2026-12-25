@@ -29,7 +29,7 @@ import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
 import type { UserContext } from '@/types/UserContext';
 import { ApplicationFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 
 const app = makeApp();
 let user: { id: string; username: string };

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { inspect } from 'node:util';
 import { AppError, NotFoundError } from '../../../../../../lib/errors';
 import { CERTIFICADO_VENCIDO, type CertificadoParaUso } from '../../../../models/FiscalCertificate.model';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import { makeA1Aberto } from '@test/helpers/fiscalCertificate';
 import { CertificadoA1DaUnidade } from '../CertificadoA1DaUnidade';
 

@@ -1,5 +1,5 @@
 /** BE-INCR-ESTOQUE-COM-VALOR EV-4 — contrato do documento de ajuste (DoR: quantidade, custo, data, linha repetida e 501ª linha). */
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 import { CreateStockAdjustmentSchema } from '../StockAdjustmentDto';
 
 const linha = { productRef: 'p1', qty: 10, unitCostCents: 1_200 };

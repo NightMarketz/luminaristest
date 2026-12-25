@@ -1,4 +1,4 @@
-import type { AccountingScope } from './AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { ExportKind } from './DataExchange.model';
 
 /**

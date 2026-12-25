@@ -6,8 +6,8 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * PeriodService — accounting period state machine.

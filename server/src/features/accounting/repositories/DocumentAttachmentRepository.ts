@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
 import type { DocumentAttachment, Prisma } from 'generated/prisma';
 import { NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { IDocumentAttachmentRepository } from './IDocumentAttachmentRepository';
 import type {
   CreateDocumentAttachmentInput,

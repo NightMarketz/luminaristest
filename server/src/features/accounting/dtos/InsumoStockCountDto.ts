@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
-import { MAX_CENTS } from '../models/money';
+import { isValidDateOnly } from '../../platform/public/dates';
+import { MAX_CENTS } from '../../platform/public/money';
 
 /**
  * BE-INCR-INSUMO-INVENTARIO-PERIODICO (BRIEF item 4 e §2, F-ID-3 c, dono 21/11) — contagem do estoque de insumo do

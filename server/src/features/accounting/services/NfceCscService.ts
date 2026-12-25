@@ -6,9 +6,9 @@ import type { NfceCscView, PutNfceCscInput } from '../dtos/NfceCscDto';
 import { NfceCscViewSchema } from '../dtos/NfceCscDto';
 import type { INfceCscRepository } from '../repositories/INfceCscRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { CscDaUnidade, DfeAmbiente } from '../ports/DfeEmissorPort';
 
 export const NFCE_CSC_SET = 'nfce_csc.set';

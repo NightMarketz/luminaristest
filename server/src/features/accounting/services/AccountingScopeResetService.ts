@@ -1,10 +1,10 @@
 import { ConflictError, ForbiddenError, SystemResetBlockedByAccountingError } from '../../../lib/errors';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { SystemResetBlockedDetailsSchema } from '../dtos/AccountingResetDto';
 import type { AccountingResetOutcome } from '../models/accountingResetClassification';
 import type { IAccountingScopeResetRepository, SetupCounts } from '../repositories/IAccountingScopeResetRepository';
 import type { IAccountingScopeResetPolicy } from '../policies/IAccountingScopeResetPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 
 export const ACCOUNTING_SCOPE_RESET = 'accounting.scope_reset';
 

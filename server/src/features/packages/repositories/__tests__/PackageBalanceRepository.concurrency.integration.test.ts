@@ -9,7 +9,7 @@ import { pushTestSchema, resetDb, disconnectDb } from '@test/helpers';
 import { PackageBalanceRepository } from '../PackageBalanceRepository';
 import { PackageBalancePolicy } from '../../policies/PackageBalancePolicy';
 import { PackageBalanceService } from '../../services/PackageBalanceService';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const scope: AccountingScope = {
   ownerUserId: 'u1',

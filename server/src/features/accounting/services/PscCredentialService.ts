@@ -30,10 +30,10 @@ import type { AuthorizePscInput, PscAuthorizeResult, PscCallbackQuery, PscCreden
 import type { IPscCredentialRepository } from '../repositories/IPscCredentialRepository';
 import type { IPscProviderRepository } from '../repositories/IPscProviderRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { CredencialPscResolvida, TipoDfeAssinado } from '../ports/AssinadorRemotoPort';
 import type { UnitCnpjResolver } from './FiscalCertificateService';
 

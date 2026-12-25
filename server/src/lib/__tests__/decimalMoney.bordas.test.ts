@@ -1,7 +1,7 @@
 import { centsFromReais } from '../../features/accountingBinding/domain/interpreter/money';
 import { MODO_REAIS_PARA_CENTAVOS } from '../decimalMoney';
 import { reaisToCents } from '../saleLine';
-import { MAX_CENTS } from '../../features/accounting/models/money';
+import { MAX_CENTS } from '../../features/platform/models/money';
 
 /**
  * CENTAVOS-EXATOS PR-3 (BRIEF §3 itens 9 e 13) — a virada, provada nas BORDAS REAIS, sem mock: com o modo vigente

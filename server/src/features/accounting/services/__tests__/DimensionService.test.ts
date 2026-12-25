@@ -1,6 +1,6 @@
 import { DimensionService } from '../DimensionService';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import {
   DIMENSION_DEFINITION_ARCHIVED,
   DIMENSION_DEFINITION_CREATED,

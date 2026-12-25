@@ -2,11 +2,11 @@ import { AccountingPeriodNotOpenError, AppError, ConflictError, ForbiddenError, 
 import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { Account, SourceDocument } from 'generated/prisma';
-import { fiscalYearOf } from '../models/dates';
+import { fiscalYearOf } from '../../platform/public/dates';
 import { CANONICAL_ACCOUNTS, ON_DEMAND_ACCOUNTS, isCodigoDoPlanoPadrao, isContaDoPlanoPadrao } from '../fixtures/ChartOfAccountsFixture';
 import type { CanonicalAccount } from '../fixtures/ChartOfAccountsFixture';
 import { CLOSING_SOURCE_TYPE, reversedClosingSourceId } from '../models/closing';
-import { MAX_CENTS, centsFromDb } from '../models/money';
+import { MAX_CENTS, centsFromDb } from '../../platform/public/money';
 import type { CreateAccountInput, PostEntryInput, ReverseEntryInput } from '../dtos/PostingDto';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type {
@@ -23,10 +23,10 @@ import type {
 } from '../repositories/ISourceProvenanceRepository';
 import type { IDimensionRepository } from '../repositories/IDimensionRepository';
 import type { AccountDeletionGuard, ChartStructureRule } from '../ports/LedgerPorts';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { assertLegDimensions, resolveLineDimensions } from './dimensionTagging';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /** FIX-MENSAGENS-ID-INTERNO lote 4 (F-MSG-2 a1; rótulo do dono, chat, 05/11): o lançamento é nº + data + descrição, nunca o cuid. */
 const describeLancamento = (j: { entryNumber: number | null; date: Date; description: string }) => {

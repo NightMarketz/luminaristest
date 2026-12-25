@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import type { ISimplesApuracaoRepository } from '../../../../repositories/ISimplesApuracaoRepository';
 import { BLOQUEANTES, type SimplesApuracaoService } from '../../../../services/SimplesApuracaoService';

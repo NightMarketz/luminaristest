@@ -2,12 +2,12 @@ import { DocumentAttachmentService } from '../DocumentAttachmentService';
 import { ForbiddenError, NotFoundError } from '../../../../lib/errors';
 import { canonicalizeAuditPayload } from '../../../platform/domain/audit/auditCanonical';
 import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { IDocumentAttachmentRepository } from '../../repositories/IDocumentAttachmentRepository';
 import type { IJournalEntryRepository } from '../../repositories/IJournalEntryRepository';
 import type { IFiscalDocumentRepository } from '../../repositories/IFiscalDocumentRepository';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import type { DocumentAttachment, Prisma } from 'generated/prisma';
 import * as storage from '../../../../lib/attachmentStorage';
 

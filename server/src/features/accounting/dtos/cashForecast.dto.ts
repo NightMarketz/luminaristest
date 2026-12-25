@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * cashForecast.dto — contrato de entrada (query) da projeção de fluxo de caixa read-only

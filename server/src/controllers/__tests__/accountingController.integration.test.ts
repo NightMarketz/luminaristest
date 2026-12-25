@@ -25,7 +25,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
-import { MAX_CENTS } from '@/features/accounting/models/money';
+import { MAX_CENTS } from '@/features/platform/public/money';
 
 const app = makeApp();
 

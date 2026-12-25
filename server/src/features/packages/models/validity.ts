@@ -1,4 +1,4 @@
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly, isValidDateOnly } from '../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly, isValidDateOnly } from '../../platform/public/dates';
 import { linhasVigentesDaTabela, type LinhaLegal } from '../../legalParameters/models/legalParameter';
 
 /**

@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma, ServiceCostEvidence, TaxOptimizationPolicy, TaxOptimizationSuggestion } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type {
   ITaxOptimizationRepository,
   ServiceCostEvidenceData,

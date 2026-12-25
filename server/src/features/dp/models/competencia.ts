@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { ValidationError } from '../../../lib/errors';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 export const CompetenciaSchema = z
   .string()

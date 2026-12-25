@@ -6,7 +6,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { SERVICE_REVENUE_ACCOUNT } from '../../domain/mappers/revenueSplit';
 import { A_RECEBER_CODE } from '../../fixtures/ChartOfAccountsFixture';
 import { SIMPLES_DAS_ISS_RETIDO_CONFIRMADO } from '../SimplesIssRetidoService';

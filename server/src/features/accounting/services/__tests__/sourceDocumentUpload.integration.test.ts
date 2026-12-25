@@ -10,7 +10,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import * as storage from '@/lib/attachmentStorage';
-import { AuditService } from '@/features/accounting/services/AuditService';
+import { AuditService } from '@/features/platform/public/audit';
 import { canonicalizeAuditPayload } from '@/features/platform/domain/audit/auditCanonical';
 import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 

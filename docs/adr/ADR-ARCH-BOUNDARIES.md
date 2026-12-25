@@ -38,7 +38,7 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
 | X2 | produção não importa teste | 0 |
 | X3 | sem ciclo de import (ciclo que passa por `lib/factory.ts` é isento) | 16 |
 | D1 | núcleo do DP `features/dp/**` não importa submódulo opcional `features/dp<Nome>/**` (F-DP-10). Emenda 2026-11-03 (§1.1) | **0** (em 03/11) |
-| I6 | `src/controllers/` não importa `features/accounting/models/resolveAccountingScopeInternal.ts` nem a porta `features/accounting/public/resolveAccountingScopeInternal.ts` (até 27/11/2026 o arquivo morava em `scope/`; §8.6), nem os mesmos dois caminhos em `features/platform/`, onde a função mora desde 24/12 (§1.5) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
+| I6 | `src/controllers/` não importa `features/platform/models/resolveAccountingScopeInternal.ts` nem a porta `features/platform/public/resolveAccountingScopeInternal.ts` (até 24/12/2026 a função morava na `accounting`; §1.5 e §8.6) — controller resolve o escopo pelo `AccountingScopeResolver` (F-I6-7; dono, 2026-10-15, [`D-2026-10-15-I6-FORKS`](../plano/decisoes/D-2026-10-15-I6-FORKS.md)) — **exceção nomeada:** `controllers/crmController.ts`, cujo único uso é o hook Won `maybeSyncOpportunityWon` (unitId da oportunidade já gravada → chamador interno, F-I6-1 d; L-I6-3, dono, questionário, 2026-10-16: *"Exceção nomeada"*) | 42 em 16/10 (os controllers ainda não migrados; encolhe nos PR-2…PR-5 do I6 até 0) |
 | M1a | feature não importa `repositories/` de outra feature, nem a interface, nem por `import type`. Emenda 2026-11-24 (§8) | 36 (em 24/11) |
 | M1 | feature só importa outra por `features/<x>/public/` ou, desde 23/12, `features/<x>/paises/<cc>/public/` (§1.5). Controller, route, job e `lib/factory.ts` ficam fora do `from`. Emenda 2026-11-24 (§8) | 385 (em 25/11; 378 em 24/11 — §8); 366 após emenda §8.1 (#1384); 329 depois da §8.2 |
 | M3 | `features/<x>/public/` não importa nem reexporta `repositories/` (F-MBE-3 a). Emenda 2026-11-24 (§8) | **0** |
@@ -219,6 +219,18 @@ lib/factory.ts = composition root (única peça de lib/ que conhece features)
   - **`PORTA_PURA` (`L6`):** entra `platform/public/normalizeName.ts`, pelo critério de 23/12: `accounting/models/Counterparty.model.ts` a
     reexporta. `platform/public/audit.ts` é executável e fica fora: model que a importa reprova na `L6` (plantado).
   - **Baseline:** 267 → 266. Sai `LegalParameterService.ts → accounting/services/AuditService.ts` (`M1`), que deixou de existir.
+- **Emenda 2026-12-24 — quem importa passa a usar a pasta comum (PR-F2-5, itens 16 e 17).** Saem as pontes `accounting/models/{dates,money,
+  resolveAccountingScopeInternal}.ts` e `accounting/services/AuditService.ts`, as duas reexportações de `accounting/models/AccountingScope.ts` e as
+  portas que só repassavam: `accounting/public/{dates,accountingScope,accountingScope.types,resolveAccountingScopeInternal,money.types}.ts`. Troca
+  por script (`scripts/importadores-platform.mjs`), que também prova que os arquivos trocados só mudaram de onde importam.
+  - **`C1`:** `LEDGER_CORE_ALLOWED` troca `accounting/models/{AccountingScope,dates,money}` e `accounting/services/AuditService` pelas portas
+    `platform/public/{accountingScope,accountingScope.types,audit,dates,money}`; `LEDGER_CORE` perde a ponte do `AuditService`.
+  - **`PORTA_PURA` (`L6`):** saem `accountingScope` e `resolveAccountingScopeInternal`, como a emenda do PR-F2-2 previa: sem as pontes, nenhum
+    model ou dto as importa por valor.
+  - **`I6`:** cita só os dois caminhos da `platform`; os da contabilidade deixaram de existir.
+  - **Fila do turno (`queueFence.boundary.test.ts`):** a exceção de `accounting` esvazia. `teammates` e `lib/llm` não importam nada da contabilidade.
+  - **Baseline:** 266 → 237, 0 entrada nova. São 27 `M1` que apontavam para as pontes e portas, e 2 de `DocumentService.ts → IUserRepository.ts`
+    que já não ocorriam.
 
 ## 2. Fronteiras aprovadas — my-app (`my-app/.dependency-cruiser.cjs`)
 
