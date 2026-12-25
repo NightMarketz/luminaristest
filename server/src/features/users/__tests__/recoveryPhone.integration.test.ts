@@ -13,7 +13,7 @@ import * as totp from '@/lib/totp';
 import { RecoveryStateSchema } from '@/features/users/dtos/SecondFactorDto';
 import { EmailMessageRepository } from '@/features/email/repositories/EmailMessageRepository';
 import { RecoveryContactRepository } from '@/features/users/repositories/RecoveryContactRepository';
-import { AuditService } from '@/features/accounting/services/AuditService';
+import { AuditService } from '@/features/platform/public/audit';
 
 const app = makeApp();
 const ORIGEM = () => process.env.ALLOWED_ORIGIN || 'http://localhost:3000';

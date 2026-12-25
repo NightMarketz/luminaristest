@@ -34,8 +34,8 @@ import { Prisma, type StockAdjustment } from 'generated/prisma';
 import { AdjustmentReversalRefusedError, AppError, ConflictError, ForbiddenError, NotFoundError, StockShortageError, ValidationError, type StockShortage } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { centsFromDb } from '../../platform/public/money';
 import { StockAdjustmentMapper } from '../domain/mappers/StockAdjustmentMapper';
 import { guardEntriesToUndo, OPENING_GUARD_SOURCE_TYPES } from '../domain/openingOverlapPlan';
 import {
@@ -73,7 +73,7 @@ import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepos
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { AdjustmentLease, IStockAdjustmentRepository, StockAdjustmentWithLines } from '../repositories/IStockAdjustmentRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { IInventoryAdjustmentService } from './IInventoryService';
 import type { OpeningOverlapService } from './OpeningOverlapService';
 import type { IPhysicalStockAdjustmentSync } from './PhysicalStockSync';

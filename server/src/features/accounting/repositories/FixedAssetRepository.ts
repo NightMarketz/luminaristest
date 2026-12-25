@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
 import type { FixedAsset, FixedAssetClass, Prisma } from 'generated/prisma';
 import type { FixedAssetStatus } from '../models/FixedAsset.model';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type {
   CreateFixedAssetData,
   IFixedAssetRepository,

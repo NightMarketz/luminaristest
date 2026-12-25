@@ -30,10 +30,10 @@ function rowErrorMessage(e: unknown): string {
 }
 import * as storage from '../../../lib/attachmentStorage';
 import { parseTable, type SpreadsheetFormat } from '../../../lib/spreadsheet';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { OpeningOverlapService } from './OpeningOverlapService';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE, type ImportKind, type ValidatedRow } from '../models/DataExchange.model';
 import { validateImport, ImportHeaderError, type AccountLike } from './dataExchangeValidators';

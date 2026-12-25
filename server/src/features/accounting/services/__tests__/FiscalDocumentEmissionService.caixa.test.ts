@@ -17,7 +17,7 @@ jest.mock('../../../../lib/factory', () => ({
 
 import { legalParamsSemente } from '@test/helpers/legalParams';
 import type { Capability, TenantAccess } from '../../../tenantAccess/public/tenantAccess.types';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
 import { DanfeService } from '../DanfeService';
 import { DocumentAttachmentService } from '../DocumentAttachmentService';

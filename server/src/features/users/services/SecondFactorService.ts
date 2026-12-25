@@ -8,7 +8,7 @@ import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
 import type { SecondFactorChallenge } from '../../../lib/jwt';
 import type { UserContext } from '../../../types/UserContext';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { ACCOUNT_SECURITY_UNIT_ID } from '../models/RecoveryContact.model';
 import {

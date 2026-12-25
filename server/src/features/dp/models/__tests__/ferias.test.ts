@@ -3,7 +3,7 @@
  * seguintes [art. 134 caput], véspera do aniversário do contrato; bordas de 29/02 e 31/01; propriedades por fast-check.
  */
 import fc from 'fast-check';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../platform/public/dates';
 import { LEGAL_PARAMS_SEED_FILE_DP_REGRAS, legalParamsSeedRows } from '@test/helpers/legalParams';
 import type { LinhaLegal } from '../../../legalParameters/models/legalParameter';
 import { aniversario, periodosDeFerias as periodosComMeses } from '../ferias';

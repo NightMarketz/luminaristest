@@ -1,6 +1,6 @@
 /** BE-INCR-ESTOQUE-COM-VALOR EV-25: regras de linha da planilha de estoque inicial. */
 import { parseTypedTable, serializeTable } from '../../../../../lib/spreadsheet';
-import { MAX_CENTS } from '../../../../accounting/public/money.types';
+import { MAX_CENTS } from '../../../../platform/public/money';
 import { ValidatedRowSchema } from '../contracts';
 import { buildExistingIndex, type ExistingRecord } from '../existingIndex';
 import { applyOpeningRefusals, stockLineOf, totalCents, validateStockRows, type StockLine } from '../stockRows';

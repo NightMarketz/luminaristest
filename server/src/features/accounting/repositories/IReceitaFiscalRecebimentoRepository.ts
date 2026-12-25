@@ -1,5 +1,5 @@
 import type { Prisma, ReceitaFiscalRecebimento } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 export type OrigemRecebimento = 'SALE_SETTLED' | 'PACKAGE_BALANCE';
 /** ANNULLED (#1680, A2): devolução antes da liquidação — o dinheiro não entrou; a linha sai da base e não volta. */

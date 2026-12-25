@@ -1,11 +1,11 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { htmlToPdf } from '../../../lib/pdf';
 import { renderReceiptHtml, type ReceiptData } from '../../../lib/receiptHtml';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 
 /** Metadata + bytes for streaming a generated receipt. */
 export interface ReceiptArtifact {

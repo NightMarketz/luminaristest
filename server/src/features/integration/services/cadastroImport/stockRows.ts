@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { AccountingDataExchangeRow } from 'generated/prisma';
 import { ValidationError } from '../../../../lib/errors';
 import { cellToCents, type TypedCell, type TypedTable } from '../../../../lib/spreadsheet';
-import { MAX_CENTS } from '../../../accounting/public/money.types';
+import { MAX_CENTS } from '../../../platform/public/money';
 import { StockAdjustmentLineSchema, type OpeningProductRefusal } from '../../../accounting/public/stockAdjustment.types';
 import { mapHeaders, type HeaderMap } from './columns';
 import type { RowIssue, RowWarning, ValidatedRow } from './contracts';

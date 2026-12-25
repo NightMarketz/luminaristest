@@ -1,5 +1,5 @@
 import type { UserContext } from '../../../lib/authUtils';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IDynamicTable } from '../../dynamicTables/public/dynamicTable.types';
 
 /** O que a policy precisa do motor: quem pode gravar na tabela (`DynamicTablePolicy.canManageData`). */

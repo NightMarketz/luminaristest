@@ -7,7 +7,7 @@
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { pushTestSchema, resetDb } from '@test/helpers';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
 import { FiscalProfileRepository } from '@/features/accounting/repositories/FiscalProfileRepository';
 import { PartnerRepository } from '@/features/accounting/repositories/PartnerRepository';

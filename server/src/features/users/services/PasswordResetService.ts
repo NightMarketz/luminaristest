@@ -12,7 +12,7 @@ import { AppError } from '../../../lib/errors';
 import { accountMark, digest } from '../../../lib/authDigest';
 import logger from '../../../lib/logger';
 import { allowedOrigin } from '../../../config/env';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { AccountSecurity, IUserRepository } from '../repositories/IUserRepository';
 import type { IPasswordResetTokenRepository } from '../repositories/IPasswordResetTokenRepository';

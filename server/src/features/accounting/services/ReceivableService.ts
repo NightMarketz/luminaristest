@@ -31,7 +31,7 @@ import logger from '../../../lib/logger';
 import { Prisma } from 'generated/prisma';
 import type { Account, Receivable, ReceivableReceipt, TaxWithholding } from 'generated/prisma';
 import { CLIENTES_A_RECEBER_CODE } from '../fixtures/ChartOfAccountsFixture';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import {
   AR_RECEIVABLE_SOURCE_TYPE,
   AR_RECEIPT_SOURCE_TYPE,
@@ -67,10 +67,10 @@ import {
   type CancelRedriveResult,
   type ReconcilePendingRecorder,
 } from './reconcilePendingRecorder';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, WITHHOLDING_KIND } from '../models/Payable.model';
 import type { SufferedWithholdingService } from './SufferedWithholdingService';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';

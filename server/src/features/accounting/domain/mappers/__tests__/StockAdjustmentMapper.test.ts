@@ -1,5 +1,5 @@
 import { StockAdjustmentMapper } from '../StockAdjustmentMapper';
-import { MAX_CENTS } from '../../../models/money';
+import { MAX_CENTS } from '../../../../platform/public/money';
 import type { OpeningGuardSourceType } from '../../openingOverlapPlan';
 
 const mapper = new StockAdjustmentMapper();

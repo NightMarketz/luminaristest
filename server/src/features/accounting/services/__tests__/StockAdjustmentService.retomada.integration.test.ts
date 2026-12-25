@@ -7,7 +7,7 @@ import { getFactory } from '@/lib/factory';
 import { ConflictError } from '@/lib/errors';
 import { makeApp, pushTestSchema } from '@test/helpers';
 import { abrirSalao, DIA_AJUSTE, type Salao } from '@test/helpers/stockAdjustment';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { DynamicTablePhysicalStockSync } from '@/features/accounting/services/PhysicalStockSync';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { ReconcilePendingService } from '@/features/accounting/services/ReconcilePendingService';

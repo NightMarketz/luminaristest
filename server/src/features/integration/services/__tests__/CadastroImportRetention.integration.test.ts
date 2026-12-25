@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import * as storage from '@/lib/attachmentStorage';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { UserRepository } from '@/features/users/repositories/UserRepository';
 import { CadastroImportRetentionService } from '@/features/integration/services/CadastroImportRetentionService';
 import { decodeRowIssues, encodeRowIssues } from '@/features/integration/dtos/CadastroImportDto';

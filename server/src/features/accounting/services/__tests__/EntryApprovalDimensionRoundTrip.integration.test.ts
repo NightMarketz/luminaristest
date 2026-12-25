@@ -24,8 +24,8 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { getFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const UNIT = 'unit-dim-roundtrip';
 const DONO = 'u-dim-roundtrip';

@@ -1,9 +1,9 @@
 import { ForbiddenError } from '../../../../lib/errors';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { ReconcilePendingItem } from 'generated/prisma';
 import type { IReconcilePendingRepository } from '../../repositories/IReconcilePendingRepository';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 
 // The service calls `retryOneReconcilePendingItem` directly (system-actor job core, reused —
 // not re-injected as a collaborator, mirroring how the job itself instantiates its repos

@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../../lib/errors';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../../models/Inventory.model';
 import { ESTOQUES_CODE, SALDOS_ABERTURA_A_CLASSIFICAR_CODE } from '../../fixtures/ChartOfAccountsFixture';
 import type { PostEntryInput } from '../../dtos/PostingDto';

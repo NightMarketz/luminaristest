@@ -11,7 +11,7 @@ import { DynamicTableService } from '@/features/dynamicTables/services/DynamicTa
 import { SALE_TRANSACTION_TIMEOUT_MS } from '@/features/sales/services/SaleCreationService';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/public/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();

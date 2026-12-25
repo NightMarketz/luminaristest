@@ -1,5 +1,5 @@
 import type { PostEntryInput } from '../../accounting/dtos/PostingDto';
-import { MAX_CENTS } from '../../accounting/models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import type { AccountingEvent } from '../../accounting/ports/AccountingSyncPort';
 import type { IAccountingEventMapper } from '../../accounting/domain/mappers/IAccountingEventMapper';
 import { SalePackageSoldMapper } from '../../accounting/domain/mappers/SalePackageSoldMapper';

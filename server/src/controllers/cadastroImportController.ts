@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { getFactory } from '../lib/factory';
 import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest, type UserContext } from '../lib/authUtils';
-import type { AccountingScope } from '../features/accounting/public/accountingScope.types';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import {
   CadastroImportFileQuerySchema,
   CadastroImportKindSchema,

@@ -7,12 +7,12 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { IssBeneficioMunicipalService } from '../IssBeneficioMunicipalService';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
 import type { IIssBeneficioMunicipalRepository } from '../../repositories/IIssBeneficioMunicipalRepository';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 
 const app = makeApp();
 const B = '/api/accounting/iss-beneficios-municipais';

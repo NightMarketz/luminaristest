@@ -14,7 +14,7 @@ import {
   ListInventoryQuerySchema,
   ReceiveStockSchema,
 } from '../InventoryDto';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 const validReceive = {
   unitId: 'unit-1',

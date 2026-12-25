@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
 import { AccountingScopeResetRepository } from '@/features/accounting/repositories/AccountingScopeResetRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 
 const DONO = 'u-cad-ip5';
 const scope = resolveAccountingScopeInternal({ userId: DONO }, 'unit-cad');

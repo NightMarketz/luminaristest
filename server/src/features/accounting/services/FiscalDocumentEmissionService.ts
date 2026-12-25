@@ -6,13 +6,13 @@ import { ConflictError, ForbiddenError, NotFoundError, PackageExpiryNfsePendingE
 import { getFactory } from '../../../lib/factory';
 import logger from '../../../lib/logger';
 import { classifyTaxId, isValidCnpj, stripCnpjMask } from '../../../lib/cnpj';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { FiscalProfileService, FiscalProfileView } from './FiscalProfileService';
 import type { ServiceFiscalProfileService, ServiceFiscalProfileView } from './ServiceFiscalProfileService';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { attemptRef } from '../repositories/FiscalDocumentRepository';
 import { AUTHORIZED_STATUSES, FISCAL_DOCUMENT_KINDS } from '../repositories/IFiscalDocumentRepository';
 import type {
@@ -57,11 +57,11 @@ import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort, DfeKind
 import { bloqueioDaAssinatura, impressaoDigitalDaAssinatura, type AssinaturaDaUnidade, type DfeAssinaturaResolver } from './DfeAssinaturaResolver';
 import { enviarTentativa, type DfeContingenciaHandler, type DfeResultApplier } from './dfeEnvio';
 import { prazoTransmissao } from '../models/nfceContingencia';
-import { scopeToday } from '../models/dates';
+import { scopeToday } from '../../platform/public/dates';
 import { IND_OP_DEFAULT_SALAO } from '../models/indOp';
 import { RECEITA_NAO_USO_CODE, A_RECEBER_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { expiryCompetence, parseExpiryMovementKey } from '../models/expiryKey';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import { faltanteIbsCbsNfseSimples } from '../models/nfseIbsCbsSimples';
 import { enderecoDoTomador, tpRetIssqn, type TomadorDaNota } from '../models/enderecoTomador';
 import { conferirRegimeHerdado } from '../models/regimeEmpresa';

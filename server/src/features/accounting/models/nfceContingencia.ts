@@ -1,6 +1,6 @@
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import type { NfePayload, NfePayloadSemNumeracao } from '../dtos/NfePayloadDto';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from './dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
 import { ehDiaUtil } from './profitDistribution';
 
 /**

@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { ValidationError } from '../../../lib/errors';
 import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { ADJUSTMENT_PHYSICAL_BATCH } from '../models/StockAdjustment.model';
 import logger from '../../../lib/logger';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';

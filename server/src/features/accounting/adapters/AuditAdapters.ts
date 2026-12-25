@@ -4,7 +4,7 @@
  */
 import type { Prisma } from 'generated/prisma';
 import type { AuditReadGuard, AuditUnitOfWork, PersonNamesReader } from '../../platform/public/audit';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';

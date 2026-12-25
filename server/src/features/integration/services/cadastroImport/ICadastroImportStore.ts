@@ -3,7 +3,7 @@
  * `DataExchangeRepository`, injetado pelo `lib/factory.ts`; aqui só tipos.
  */
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type {
   CadastroImportKind,
   CadastroJobTransition,

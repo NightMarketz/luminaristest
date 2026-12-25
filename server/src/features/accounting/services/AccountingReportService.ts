@@ -5,11 +5,11 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import { CLOSING_SOURCE_TYPE } from '../models/closing';
-import { scopeDay, scopeToday } from '../models/dates';
+import { scopeDay, scopeToday } from '../../platform/public/dates';
 import {
   STATEMENT_MAPPING_VERSION,
   findMappingRule,

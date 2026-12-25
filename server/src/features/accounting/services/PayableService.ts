@@ -38,8 +38,8 @@ import { Prisma } from 'generated/prisma';
 import type { Account, Payable, PayablePayment, TaxWithholding } from 'generated/prisma';
 import { ESTOQUES_CODE, FORNECEDORES_A_PAGAR_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { aggregateInventoryItems, INVENTORY_INBOUND_SOURCE_TYPE } from '../models/Inventory.model';
-import { centsFromDb } from '../models/money';
-import { scopeToday } from '../models/dates';
+import { centsFromDb } from '../../platform/public/money';
+import { scopeToday } from '../../platform/public/dates';
 import {
   AP_PAYABLE_SOURCE_TYPE,
   AP_PAYMENT_SOURCE_TYPE,
@@ -88,7 +88,7 @@ import {
   type CancelRedriveResult,
   type ReconcilePendingRecorder,
 } from './reconcilePendingRecorder';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
 import type { IInventoryService } from './IInventoryService';
 import type { IProductRefLookup } from './ProductRefLookup';
@@ -102,8 +102,8 @@ import {
   type StoredFixedAssetItem,
 } from './IFixedAssetDraftCreator';
 import { FIXED_ASSET_EXPENSE_LIMIT_CENTS, expenseAllowed, unitCostCentsOf } from '../models/fixedAssetLimits';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';
 import type { BaixaRetencao, WithholdingService } from './WithholdingService';
 import type { TributoRetencao as TaxWithholdingTributo } from '../models/retencaoParams';

@@ -7,7 +7,7 @@
 import type { AccountingDataExchangeJob, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
 import { CadastroImportError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CadastroImportKind, CadastroJobStatus } from '../../accounting/public/dataExchange.types';
 import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import type { DynamicRowVersionReader } from '../../dynamicTables/public/DynamicRowVersionReader';

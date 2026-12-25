@@ -1,7 +1,7 @@
 /** Grava UMA linha da prévia dentro da transação de quem chama (IP-12, IP-14). Relê o que pode ter mudado desde a prévia. */
 import type { AccountingDataExchangeRow, Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../../lib/authUtils';
-import type { AccountingScope } from '../../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { CadastroImportKind, UpdateRowInput } from '../../../accounting/public/dataExchange.types';
 import type { DynamicRowVersionReader } from '../../../dynamicTables/public/DynamicRowVersionReader';
 import type { DynamicTableReader } from '../../../dynamicTables/public/DynamicTableReader';

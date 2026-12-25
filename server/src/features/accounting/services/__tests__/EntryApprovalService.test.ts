@@ -1,14 +1,14 @@
 // Lacuna 1fd7: a regra do ano fiscal mora só em `fiscalYearOf`; o mock mantém a real e deixa o teste trocá-la.
-jest.mock('../../models/dates', () => {
-  const actual = jest.requireActual('../../models/dates');
+jest.mock('../../../platform/public/dates', () => {
+  const actual = jest.requireActual('../../../platform/public/dates');
   return { ...actual, fiscalYearOf: jest.fn(actual.fiscalYearOf) };
 });
-import { fiscalYearOf } from '../../models/dates';
+import { fiscalYearOf } from '../../../platform/public/dates';
 import { EntryApprovalService } from '../EntryApprovalService';
 import { AppError, ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { computeEntryContentHash } from '../../models/entryContentHash';
 import type { Account, JournalEntry, Posting } from 'generated/prisma';
 

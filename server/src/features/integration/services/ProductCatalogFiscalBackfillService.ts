@@ -12,9 +12,9 @@ import type { Prisma } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
 import { AppError } from '../../../lib/errors';
 import { isValidGtin } from '../../../lib/gtin';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { itemDoCatalogo } from '../../accounting/public/nfeItemCatalogo';
-import { resolveAccountingScopeInternal } from '../../accounting/public/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from './IDynamicTableWriteEffects';
 

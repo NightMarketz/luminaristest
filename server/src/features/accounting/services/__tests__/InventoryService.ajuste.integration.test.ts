@@ -7,7 +7,7 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema, seedUnit } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { INVENTORY_INBOUND_SOURCE_TYPE } from '@/features/accounting/models/Inventory.model';
 import { InventoryRepository } from '@/features/accounting/repositories/InventoryRepository';
 import type { ApplyAdjustmentParams } from '@/features/accounting/services/InventoryService';

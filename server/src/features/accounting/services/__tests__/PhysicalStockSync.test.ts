@@ -14,7 +14,7 @@
  *  - tenant sem tabela stockMovements → 'skipped' sem explodir.
  */
 import { DynamicTablePhysicalStockSync } from '../PhysicalStockSync';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const scope: AccountingScope = {
   ownerUserId: 'owner-1',

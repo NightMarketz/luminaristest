@@ -4,7 +4,7 @@ import * as storage from '../../../lib/attachmentStorage';
 import type { UserContext } from '../../../lib/authUtils';
 import { AppError, CadastroImportError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { parseTypedTable, type SpreadsheetFormat, type TypedTable } from '../../../lib/spreadsheet';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CreateRowInput } from '../../accounting/public/dataExchange.types';
 import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import { MAX_ADJUSTMENT_LINES } from '../../accounting/public/stockAdjustment.types';

@@ -1,5 +1,5 @@
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow } from 'generated/prisma';
-import type { AccountingScope } from '../../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { CadastroImportKind, CadastroRowCount } from '../../../accounting/public/dataExchange.types';
 import type { OpeningStockLoads } from '../../../accounting/public/openingStock';
 import type { StockAdjustmentHeader } from '../../../accounting/public/stockAdjustment.types';

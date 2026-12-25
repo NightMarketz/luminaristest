@@ -1,14 +1,14 @@
 import type { Prisma } from 'generated/prisma';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import { calendarDayAsWritten } from '../models/dates';
-import type { AccountingScope } from '../models/AccountingScope';
+import { calendarDayAsWritten } from '../../platform/public/dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import { NOTA_VALIDA_STATUSES, type IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';
 import type { IReceitaFiscalRecebimentoRepository } from '../repositories/IReceitaFiscalRecebimentoRepository';
 import type { ISimplesCreditoIncobravelRepository } from '../repositories/ISimplesCreditoIncobravelRepository';
 import type { LinhaAnexoIx, SimplesCreditoIncobravelCreate, SimplesCreditoIncobravelView } from '../dtos/SimplesDto';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 
 /** Item 20 — eventos do catálogo (`accountingBrAuditEvents.ts`), no padrão `tax.simples_*`. */
 export const SIMPLES_INCOBRAVEL_REGISTRADO = 'tax.simples_incobravel.registrado';

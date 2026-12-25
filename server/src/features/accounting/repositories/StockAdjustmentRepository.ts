@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma, StockAdjustment } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { centsFromDb } from '../../platform/public/money';
 import type { CoveringAdjustment } from '../domain/openingOverlapPlan';
 import {
   ADJUSTMENT_INTENT_STATUSES,

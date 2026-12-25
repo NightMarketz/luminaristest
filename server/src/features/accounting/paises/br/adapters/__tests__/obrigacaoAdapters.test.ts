@@ -5,7 +5,7 @@
 import { ConflictError, ValidationError } from '@/lib/errors';
 import { ParametroLegalAusenteError } from '@/features/legalParameters/models/legalParameter';
 import type { OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
-import { resolveAccountingScopeInternal } from '../../../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../../../platform/public/resolveAccountingScopeInternal';
 import { apurarAjusteAnual } from '../../../../models/taxAssessmentCalcAnual';
 import { apurarRealTrimestral } from '../../../../models/taxAssessmentCalc';
 import { IbsCbsObrigacaoAdapter } from '../obrigacoes/IbsCbsObrigacaoAdapter';

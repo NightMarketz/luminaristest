@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { MAX_CENTS } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
+import { MAX_CENTS } from '../../platform/public/money';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { PAYABLE_STATUSES, PAYMENT_METHODS } from '../models/Payable.model';
 import { queryBoolean } from './queryPrimitives';
 import { TRIBUTOS_RETENCAO } from '../models/retencaoParams';

@@ -4,7 +4,7 @@
  */
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE as BALANCO } from '@/features/accounting/models/DataExchange.model';
 import { PostingRepository } from '@/features/accounting/repositories/PostingRepository';
 import { pushTestSchema, seedUnit, seedUser } from '@test/helpers';

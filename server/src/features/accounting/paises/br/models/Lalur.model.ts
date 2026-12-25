@@ -1,5 +1,5 @@
 import catalogJson from '../fixtures/ecf-l12-linhas.json';
-import { monthBounds } from '../../../models/dates';
+import { monthBounds } from '../../../../platform/public/dates';
 
 /**
  * e-Lalur / e-Lacs domain constants (BE-INCR-SPED-ECF-FASE3B, Fork 4→(b); ADR-INCR-SPED-ECF-FASE3

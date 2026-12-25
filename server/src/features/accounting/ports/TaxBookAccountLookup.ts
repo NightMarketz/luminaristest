@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * Porta do CENTRO para "esta conta do livro fiscal existe neste escopo?" (BE-INCR-PAIS-NA-BORDA-F1 A′2, F-PBF1-4 a;

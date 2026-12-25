@@ -1,9 +1,9 @@
 import { DataExchangeImportService, type IAccountReader, type IPeriodReader, type IPoster } from '../DataExchangeImportService';
 import type { IDataExchangeRepository } from '../../repositories/IDataExchangeRepository';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '../../models/AccountingScope';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow } from 'generated/prisma';
 import { ValidationError } from '../../../../lib/errors';
 

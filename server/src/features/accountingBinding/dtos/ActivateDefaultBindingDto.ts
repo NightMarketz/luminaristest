@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidCompetencia } from '../../accounting/models/dates';
+import { isValidCompetencia } from '../../platform/public/dates';
 import { KitRefSchema } from '../../sectorKits/dtos/KitInstallationDto';
 
 /**

@@ -1,6 +1,6 @@
 import prisma from '../../../../../lib/prisma';
 import type { BrProductFiscalProfile, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
 import type { BrProductFiscalProfileData, IBrProductFiscalProfileRepository, ProductFiscalProfileComBr } from './IBrProductFiscalProfileRepository';
 
 /** Prisma-backed `br_product_fiscal_profiles` (EN-21) — escopo sempre pelo registro do centro. */

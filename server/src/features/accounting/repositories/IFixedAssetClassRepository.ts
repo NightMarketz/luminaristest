@@ -1,6 +1,6 @@
 import type { FixedAssetClass, Prisma } from 'generated/prisma';
 import type { FixedAssetClassKind } from '../models/FixedAsset.model';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 export interface CreateFixedAssetClassData {
   userId: string;

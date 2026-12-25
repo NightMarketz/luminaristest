@@ -24,7 +24,7 @@ import {
 import { RECEIPT_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/Receivable.model';
 import { JCP_CANCEL_PENDING_SOURCE_TYPE, JCP_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
 import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
-import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import { RECONCILE_PENDING_TRANSIENT_CODES } from '../features/accounting/dtos/ReconcilePendingDto';
 import { JCP_SOURCE_TYPE } from '../features/accounting/services/InterestOnEquityService';
 import { PROFIT_DISTRIBUTION_SOURCE_TYPE } from '../features/accounting/services/ProfitDistributionService';

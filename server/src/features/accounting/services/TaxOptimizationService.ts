@@ -1,13 +1,13 @@
 import type { Prisma, ServiceCostEvidence, TaxOptimizationPolicy, TaxOptimizationSuggestion } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
 import type { ITaxOptimizationRepository, TaxOptimizationPolicyData } from '../repositories/ITaxOptimizationRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { DecideSuggestionInput, ServiceCostEvidenceInput, SuggestionStatus, UpdateTaxOptimizationPolicyInput } from '../dtos/TaxOptimizationDto';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeToday } from '../models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeToday } from '../../platform/public/dates';
 import { describeSugestao } from '../models/rotulosMensagem';
 import {
   CRITERIO_CARGA_LEGAL_BASIS,

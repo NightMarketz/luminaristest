@@ -10,7 +10,7 @@
  */
 import type { AccountingDataExchangeJob, AccountingDataExchangeRow, Prisma } from 'generated/prisma';
 import { AppError, CadastroImportError, ForbiddenError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CadastroJobStatus } from '../../accounting/public/dataExchange.types';
 import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import { CreateStockAdjustmentSchema, type StockAdjustmentHeader } from '../../accounting/public/stockAdjustment.types';

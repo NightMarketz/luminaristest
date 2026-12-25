@@ -23,7 +23,7 @@ import logger from '../../../lib/logger';
 import { ESTOQUES_CODE } from '../fixtures/ChartOfAccountsFixture';
 import { StockAdjustmentMapper } from '../domain/mappers/StockAdjustmentMapper';
 import { later, OPENING_GUARD_SOURCE_TYPES, planOpeningCoverage, type CoverageStep } from '../domain/openingOverlapPlan';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
 import { INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../models/Inventory.model';
 import type { OpeningGuardSummary } from '../dtos/InventoryDto';

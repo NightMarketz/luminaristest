@@ -4,7 +4,7 @@ import { getFactory } from '../lib/factory';
 import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest } from '../lib/authUtils';
 import { ValidationError } from '../lib/errors';
-import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import { ListInventoryQuerySchema } from '../features/accounting/dtos/InventoryDto';
 import {
   AbortStockAdjustmentSchema,

@@ -3,7 +3,7 @@ import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/err
 import { ultimoDiaUtilAteDia20 } from '../../../lib/vencimentoRetencao';
 import { linhaLegalVigente } from '../../legalParameters/models/legalParameter';
 import type { AccountingLegalTable } from '../models/legalTables';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
@@ -12,11 +12,11 @@ import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRep
 import type { IPayableRepository } from '../repositories/IPayableRepository';
 import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
 import type { IWithholdingProfileRepository } from '../repositories/IWithholdingProfileRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PfDeducoesInput, WithholdingOverrideInput } from '../dtos/PayableDto';
 import type { WithholdingLineView, WithholdingSummary } from '../dtos/WithholdingDto';
-import { centsFromDb } from '../models/money';
-import { scopeToday } from '../models/dates';
+import { centsFromDb } from '../../platform/public/money';
+import { scopeToday } from '../../platform/public/dates';
 import { deletedDocumentNumber, PAYABLE_ORIGIN_WITHHOLDING_TAX, WITHHOLDING_KIND, WITHHOLDING_METHOD } from '../models/Payable.model';
 import { REGIMES_EMPRESA, type RegimeEmpresa } from '../models/regimeEmpresa';
 import { taxIdKindDe, TRIBUTOS_CSRF, type NaturezaServico, type RegimeContraparte, type TributoRetencao } from '../models/retencaoParams';

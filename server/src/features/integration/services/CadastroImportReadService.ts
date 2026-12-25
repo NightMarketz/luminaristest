@@ -1,7 +1,7 @@
 import type { AccountingDataExchangeJob } from 'generated/prisma';
 import type { UserContext } from '../../../lib/authUtils';
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CadastroImportKind } from '../../accounting/public/dataExchange.types';
 import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';

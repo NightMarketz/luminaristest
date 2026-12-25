@@ -9,7 +9,7 @@
 import type { Prisma } from 'generated/prisma';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { SimplesApuracaoRepository } from '@/features/accounting/repositories/SimplesApuracaoRepository';
 import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import { PostingService } from '@/features/accounting/services/PostingService';
