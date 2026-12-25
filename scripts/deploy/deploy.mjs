@@ -208,12 +208,12 @@ if (!simulateHealthUrl) {
     ['run', '--rm', '-T', '--no-deps', 'server', 'node', '/app/scripts/migrate-deploy.mjs', '--backup-dir', '/data/backups/migrate-deploy', ...exigirBanco],
     (out) => { migrateOut = out; },
   );
-  if (migrateStatus !== 0) {
-    console.error('ERRO migração separada falhou; swap abortado (volumes e app anterior preservados).');
-    process.exit(1);
-  }
   migration.applied = !/^MIGRACAO_APLICADA=nao\s*$/m.test(migrateOut);
   migration.backup = /^backup ok: (.+?)\s*$/m.exec(migrateOut)?.[1] ?? null;
+  if (migrateStatus !== 0) {
+    console.error(`ERRO migração separada falhou; swap abortado, o app anterior não foi trocado; ${rollbackNote(migration, previous.slug)}.`);
+    process.exit(1);
+  }
   // Gravada nos dois: o rollback reescreve `previous` e o banco continua existindo.
   previous.banco_migrado_em ??= target.release;
   target.banco_migrado_em ??= target.release;

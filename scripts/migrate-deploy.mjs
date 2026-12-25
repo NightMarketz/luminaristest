@@ -231,6 +231,7 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
 
   // Antes de tudo: o `migrate deploy` criaria um banco vazio e o app subiria sobre ele com exit 0.
   if (exigirBanco && !existsSync(dbPath)) {
+    console.log('MIGRACAO_APLICADA=nao');
     throw new Error(
       `BANCO AUSENTE em ${dbPath}, mas esta instância já teve deploy — nada foi criado nem migrado.\n` +
         `  O QUE FAZER: confira se o volume de dados é o certo (nome do projeto compose/slug) e o DATABASE_URL.\n` +
@@ -242,6 +243,7 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
   try {
     backupResult = await backup(dbPath, backupDir);
   } catch (e) {
+    console.log('MIGRACAO_APLICADA=nao');
     throw new Error(
       `BACKUP FALHOU — migração NÃO foi executada (o backup é o rollback; sem ele não há migração).\n` +
         `  causa: ${e.message}\n` +
@@ -250,11 +252,13 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
     );
   }
 
-  let applied;
   try {
     const out = migrateDeploy(dbPath);
-    applied = !out.includes('No pending migrations to apply');
+    const applied = !out.includes('No pending migrations to apply');
     console.log(out);
+    // Lida pelo deploy.mjs, e sai antes da verificação, que pode falhar com o schema já mudado.
+    // Só a frase exata do Prisma vale "nao"; sem a linha, o deploy trata como aplicada.
+    console.log(`MIGRACAO_APLICADA=${applied ? 'sim' : 'nao'}`);
   } catch (e) {
     const restore = backupResult.path
       ? `restaure o arquivo de ${backupResult.path} (e os sidecars .bak-wal/.bak-shm, se existirem) sobre ${dbPath} — não existe \`prisma migrate down\`.`
@@ -286,8 +290,6 @@ async function run({ dbFlag, backupDir, exigirBanco }) {
   }
 
   console.log(`OK: migração aplicada e verificada em ${dbPath}.`);
-  // Linha lida pelo deploy.mjs. Só a frase exata do Prisma vale "não"; na dúvida, houve migração.
-  console.log(`MIGRACAO_APLICADA=${applied ? 'sim' : 'nao'}`);
 }
 
 // ==================================================================== self-check

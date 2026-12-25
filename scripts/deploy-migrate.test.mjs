@@ -209,3 +209,25 @@ for (const [caminho, opts] of [
     assert.doesNotMatch(r.stderr, /app revertido|ROLLBACK concluído/);
   });
 }
+
+for (const [caso, migrateOut] of [
+  ['verificação falhou depois de migrar', MIGRATED],
+  ['saída sem a linha MIGRACAO_APLICADA', `backup ok: ${BAK}\n`],
+]) {
+  test(`migração que falha (${caso}): avisa do schema novo e do backup, sem dizer que está preservado`, () => {
+    const r = runDeploy({ failOn: 'migrate-deploy.mjs', migrateOut });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /swap abortado/);
+    assert.match(r.stderr, /banco FICOU no schema novo/);
+    assert.ok(r.stderr.includes(BAK), r.stderr);
+    assert.doesNotMatch(r.stderr, /preservad/);
+    assert.ok(!r.log.some((l) => l.includes(' up -d')));
+  });
+}
+
+test('migração que falha antes de migrar: não assusta', () => {
+  const r = runDeploy({ failOn: 'migrate-deploy.mjs', migrateOut: 'MIGRACAO_APLICADA=nao\n' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /nenhuma migração foi aplicada/);
+  assert.doesNotMatch(r.stderr, /ATENÇÃO|preservad/);
+});
