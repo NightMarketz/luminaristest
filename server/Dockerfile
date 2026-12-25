@@ -22,7 +22,8 @@ COPY server/src ./server/src
 # "npm run build" == "npx prisma generate && tsc && tsc-alias" (server/package.json).
 # Os dois artefatos (dist/ e generated/) viajam juntos para o runner abaixo.
 RUN npm run build -w luminaris-server \
-    && npm prune --omit=dev -w luminaris-server --ignore-scripts
+    && npm prune --omit=dev -w luminaris-server --ignore-scripts \
+    && mkdir -p server/node_modules
 
 # ---- runner ----
 FROM node:24-slim AS runner
@@ -38,6 +39,10 @@ WORKDIR /app
 COPY --from=builder --chown=node:node /app/server/dist ./dist
 COPY --from=builder --chown=node:node /app/server/generated ./generated
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
+# Versões que não couberam na raiz do workspace (ex.: @xmldom/xmldom, zod, dotenv) ficam em server/node_modules. Vão
+# para dist/node_modules: o código compilado acha primeiro as fixadas no server/package.json, como no CI, e os pacotes da
+# raiz seguem com as deles. Sem isto a imagem assina NF-e/NFS-e com outra versão do xmldom.
+COPY --from=builder --chown=node:node /app/server/node_modules ./dist/node_modules
 COPY --from=builder --chown=node:node /app/server/package.json ./package.json
 
 # Migração (etapa separada, ADR-M2 §2 decisão 4): `scripts/migrate-deploy.mjs` roda DENTRO desta imagem pelo deploy.mjs
