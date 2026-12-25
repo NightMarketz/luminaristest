@@ -42,6 +42,8 @@ export const CHARGEABLE_RECEIVABLE_STATUSES = ['OPEN', 'PARTIALLY_RECEIVED', 'RE
 // ── Prazos ─────────────────────────────────────────────────────────────────────────────────────────
 /** F3 (a), dono 10/10: CREATING é velha depois de 10 min — o re-drive reenvia com a MESMA chave (P2-3). */
 export const STALE_CREATING_MS = 10 * 60 * 1000;
+/** Lacuna 7eb4: teto de cobranças por tick do job (15 min, uma chamada ao provedor por cobrança); o resto fica para o próximo. */
+export const POLL_BATCH_SIZE = 500;
 /** F-PP-8 (c): janela de 15 dias para o `ts` do webhook (P2-5). */
 export const PAYMENT_WEBHOOK_MAX_AGE_MS = 15 * 86_400_000;
 /** F4 (a), dono 10/10: prazo sempre explícito — boleto = 3 dias úteis; Pix = 24 h. */
@@ -55,10 +57,10 @@ export const CHARGE_RECEIVABLE_NOT_CHARGEABLE = 'CHARGE_RECEIVABLE_NOT_CHARGEABL
 export const CHARGE_LIVE_EXISTS = 'CHARGE_LIVE_EXISTS';
 export const CHARGE_NOT_PENDING = 'CHARGE_NOT_PENDING';
 export const CHARGE_NOTHING_TO_CHARGE = 'CHARGE_NOTHING_TO_CHARGE';
-export const PAYMENT_ACCOUNT_NOT_ACTIVE = 'PAYMENT_ACCOUNT_NOT_ACTIVE';
-export const RECEIVABLE_HAS_LIVE_CHARGE = 'receivable_has_live_charge'; // nome do BRIEF (P2-13)
 export const RECEIVABLE_PAID_AT_PROVIDER = 'RECEIVABLE_PAID_AT_PROVIDER'; // CR-3.2 (PRE-ADR §3.9)
 export const CHARGE_UNKNOWN_AT_PROVIDER = 'CHARGE_UNKNOWN_AT_PROVIDER';
+export const PAYMENT_ACCOUNT_NOT_ACTIVE = 'PAYMENT_ACCOUNT_NOT_ACTIVE';
+export const RECEIVABLE_HAS_LIVE_CHARGE = 'receivable_has_live_charge'; // nome do BRIEF (P2-13)
 export const PROVIDER_CREDENTIAL_INVALID = 'provider_credential_invalid'; // nome do BRIEF (P2-4)
 export const PROVIDER_UNAVAILABLE = 'provider_unavailable';
 export const CHARGE_ADDRESS_REQUIRED = 'charge_address_required';

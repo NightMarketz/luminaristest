@@ -92,17 +92,20 @@ export class CollectionChargeRepository implements ICollectionChargeRepository {
     });
   }
 
-  public async findPollable(staleBefore: Date, now: Date = new Date()): Promise<CollectionCharge[]> {
+  public async findPollable(staleBefore: Date, now: Date, limit: number): Promise<CollectionCharge[]> {
     return prisma.collectionCharge.findMany({
       where: {
         deletedAt: null,
+        // Conta parada não é consultada (P2-4): fora da busca, senão ocuparia para sempre o começo da fila.
+        paymentAccount: { status: 'ACTIVE' },
         // Onda 4 / 4.3: a PENDING em backoff (`nextPollAt` no futuro) fica fora até vencer; a que o job abandonou, até um webhook/ação manual a reabilitar.
         OR: [
           { status: 'PENDING', pollGaveUpAt: null, OR: [{ nextPollAt: null }, { nextPollAt: { lte: now } }] },
           { status: 'CREATING', updatedAt: { lt: staleBefore } },
         ],
       },
-      orderBy: [{ createdAt: 'asc' }],
+      orderBy: [{ nextPollAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+      take: limit,
     });
   }
 

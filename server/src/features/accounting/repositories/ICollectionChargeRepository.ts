@@ -58,8 +58,11 @@ export interface ICollectionChargeRepository {
     params: { status?: string; kind?: string; page: number; limit: number },
   ): Promise<{ items: CollectionChargeWithReceivableNumber[]; total: number }>;
   findLastByCounterparty(scope: AccountingScope, counterpartyId: string): Promise<CollectionCharge | null>;
-  /** PENDING (inclusive vencidas) + CREATING com `updatedAt` anterior a `staleBefore` (P2-3/P2-9). */
-  findPollable(staleBefore: Date, now?: Date): Promise<CollectionCharge[]>;
+  /**
+   * PENDING (inclusive vencidas) + CREATING com `updatedAt` anterior a `staleBefore` (P2-3/P2-9), só de conta ACTIVE. No
+   * máximo `limit`, a há mais tempo sem consulta primeiro (`nextPollAt` nulo = nunca consultada) — lacuna 7eb4.
+   */
+  findPollable(staleBefore: Date, now: Date, limit: number): Promise<CollectionCharge[]>;
   /** CAS: aplica `data` só se o status atual for `from`. Devolve quantas linhas mudaram (0 ou 1). */
   casStatus(id: string, from: string, data: Prisma.CollectionChargeUncheckedUpdateInput, tx?: Prisma.TransactionClient): Promise<number>;
   /** `declarante.nome` do perfil fiscal mais recente da PJ — para a descrição enviada ao MP (F9). */

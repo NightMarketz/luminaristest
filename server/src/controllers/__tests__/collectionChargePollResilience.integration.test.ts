@@ -17,6 +17,7 @@ import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { CollectionChargePollScheduler } from '@/jobs/CollectionChargePollScheduler';
+import { CollectionChargeRepository } from '@/features/accounting/repositories/CollectionChargeRepository';
 
 const app = makeApp();
 const UNIT = 'unit-f5-poll-res';
@@ -394,5 +395,29 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     await prisma.collectionCharge.update({ where: { id: c.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     expect((await cancelar(c.id)).status).toBe(200);
     expect((await row(c.id)).status).toBe('PAID');
+  });
+
+  it('lacuna 7eb4: com mais cobranças que o teto do tick, a fila anda em rodízio; conta parada não ocupa lugar nela', async () => {
+    await prisma.collectionCharge.updateMany({ data: { deletedAt: new Date() } });
+    const cs = [await novaCobranca(), await novaCobranca(), await novaCobranca()];
+    const original = CollectionChargeRepository.prototype.findPollable;
+    const teto = jest
+      .spyOn(CollectionChargeRepository.prototype, 'findPollable')
+      .mockImplementation(function (this: CollectionChargeRepository, antigas: Date, agora: Date) { return original.call(this, antigas, agora, 2); });
+    const consultas = () => cs.map((c) => getsDe(c.providerRef));
+    try {
+      expect((await poll()).scanned).toBe(2);
+      expect(consultas()).toEqual([1, 1, 0]);
+      await poll();
+      expect(consultas()).toEqual([2, 1, 1]); // a nunca consultada primeiro, depois a mais antiga
+      await poll();
+      expect(consultas()).toEqual([2, 2, 2]);
+
+      await prisma.paymentAccount.update({ where: { id: accountId }, data: { status: 'CREDENTIAL_INVALID' } });
+      expect((await poll()).scanned).toBe(0);
+    } finally {
+      teto.mockRestore();
+      await prisma.paymentAccount.update({ where: { id: accountId }, data: { status: 'ACTIVE' } });
+    }
   });
 });

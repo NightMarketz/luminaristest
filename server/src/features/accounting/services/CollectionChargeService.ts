@@ -29,14 +29,15 @@ import {
   describeCharge,
   PAYMENT_ACCOUNT_CREDENTIAL_INVALID,
   PAYMENT_ACCOUNT_NOT_ACTIVE,
+  POLL_BATCH_SIZE,
   PROVIDER_CREDENTIAL_INVALID,
   PROVIDER_UNAVAILABLE,
+  RECEIVABLE_PAID_AT_PROVIDER,
   STALE_CREATING_MS,
   TERMINAL_CHARGE_STATUSES,
-  RECEIVABLE_PAID_AT_PROVIDER,
+  aprovadaSemBaixa,
   mapMercadoPagoStatus,
   type CollectionChargeStatus,
-  aprovadaSemBaixa,
 } from '../models/CollectionCharge.model';
 import { PayerSchema, type CreateChargeInputDto, type ListCollectionChargesQueryDto } from '../dtos/CollectionChargeDto';
 import { writtenDocumentNumber } from '../models/Receivable.model';
@@ -113,11 +114,11 @@ const POLL_BACKOFF_BASE_MS = 600_000;
 const POLL_BACKOFF_MAX_MS = 4 * 3_600_000;
 const POLL_LAST_ERROR_MAX = 500;
 
-/**
- * CollectionChargeService — cobrança por provedor contra um título do AR (BE-INCR-PAYMENT-PROVIDER PR-2, P2-2..P2-15;
 /** Instante no dia da unidade, como a tela mostra (DD/MM/AAAA). */
 const dataBr = (scope: AccountingScope, d: Date): string => scopeDay(scope, d).split('-').reverse().join('/');
 
+/**
+ * CollectionChargeService — cobrança por provedor contra um título do AR (BE-INCR-PAYMENT-PROVIDER PR-2, P2-2..P2-15;
  * ADR-INCR-PAYMENT-PROVIDER-COLLECTION PP-D3/PP-D4/PP-D5; decisões do dono de 10/10 em D-2026-10-10-F5-PR2-FORKS).
  *
  * atomicUntil: este serviço NÃO chama `postEntry` — nenhuma transição gera JournalEntry nem ReceivableReceipt
@@ -181,8 +182,6 @@ export class CollectionChargeService {
       if (balance <= 0) {
         throw new ConflictError(`${CHARGE_NOTHING_TO_CHARGE}: o título não tem saldo em aberto.`, CHARGE_NOTHING_TO_CHARGE);
       }
-      const acct = await this.paymentAccountRepo.findActive(scope, 'MERCADO_PAGO', tx);
-      if (!acct) {
       // Lacuna 3894: PAID não é viva, mas o saldo só cai na conciliação; sem isto o cliente seria cobrado duas vezes.
       const aprovada = aprovadaSemBaixa(await this.repo.findManyByReceivable(scope, receivableId, tx), receivable.receipts);
       if (aprovada) {
@@ -191,6 +190,8 @@ export class CollectionChargeService {
           RECEIVABLE_PAID_AT_PROVIDER,
         );
       }
+      const acct = await this.paymentAccountRepo.findActive(scope, 'MERCADO_PAGO', tx);
+      if (!acct) {
         throw new ConflictError(`${PAYMENT_ACCOUNT_NOT_ACTIVE}: não há conta Mercado Pago ativa nesta unidade.`, PAYMENT_ACCOUNT_NOT_ACTIVE);
       }
       const created = await this.repo.create(
@@ -251,10 +252,10 @@ export class CollectionChargeService {
         const real = await this.callProvider(account, () => port.getCharge(resolved, charge.providerRef!));
         return toView(await this.applyProviderResult(charge.id, real), true);
       }
-      throw await this.translateProviderError(account, error);
       if (error instanceof CollectionProviderError && error.httpStatus === 404) {
         return toView(await this.cancelUnknownAtProvider(scope, charge, account, () => port.getCharge(resolved, charge.providerRef!)), true);
       }
+      throw await this.translateProviderError(account, error);
     }
     const mapped = mapMercadoPagoStatus(result.providerStatus, result.providerStatusDetail);
     if (mapped.status === 'CANCELLED') {
@@ -323,7 +324,7 @@ export class CollectionChargeService {
   /** Job (P2-9): re-consulta as PENDING e reenvia as CREATING com mais de 10 min (P2-3). */
   async pollPending(): Promise<CollectionPollSummary> {
     const summary: CollectionPollSummary = { scanned: 0, redriven: 0, refreshed: 0, failed: 0 };
-    const rows = await this.repo.findPollable(new Date(this.now().getTime() - STALE_CREATING_MS), this.now());
+    const rows = await this.repo.findPollable(new Date(this.now().getTime() - STALE_CREATING_MS), this.now(), POLL_BATCH_SIZE);
     if (rows.length === 0) return summary;
     let keyring: Keyring;
     try {
@@ -359,8 +360,8 @@ export class CollectionChargeService {
         }
             throw await this.translateProviderError(account, error);
           }
-          await this.applyProviderResult(row.id, result);
-          await this.limparPollState(row);
+          const atual = await this.applyProviderResult(row.id, result);
+          await this.limparPollState(row, atual.status === 'PENDING' ? this.now() : null);
           summary.refreshed += 1;
         }
       } catch (error) {
@@ -415,11 +416,14 @@ export class CollectionChargeService {
     }
   }
 
-  /** Re-consulta que deu certo zera a contagem, o backoff e a desistência — só escreve se havia algo a limpar. */
-  private async limparPollState(row: CollectionCharge): Promise<void> {
-    if (!(row.pollAttempts > 0 || row.pollPermanentCount > 0 || row.nextPollAt || row.pollGaveUpAt || row.pollLastError)) return;
+  /**
+   * Re-consulta que deu certo zera a contagem, o backoff e a desistência. `consultadaEm` (job, cobrança que segue PENDING)
+   * vira o `nextPollAt`: já vencido, não atrasa o próximo tick, e põe a cobrança no fim da fila (rodízio, lacuna 7eb4).
+   */
+  private async limparPollState(row: CollectionCharge, consultadaEm: Date | null = null): Promise<void> {
+    if (!(consultadaEm || row.pollAttempts > 0 || row.pollPermanentCount > 0 || row.nextPollAt || row.pollGaveUpAt || row.pollLastError)) return;
     try {
-      await this.repo.updatePollState(row.id, { pollAttempts: 0, pollPermanentCount: 0, nextPollAt: null, pollGaveUpAt: null, pollLastError: null });
+      await this.repo.updatePollState(row.id, { pollAttempts: 0, pollPermanentCount: 0, nextPollAt: consultadaEm, pollGaveUpAt: null, pollLastError: null });
     } catch (error) {
       logger.warn('collection_charge_poll: não limpou o controle de retentativa', {
         collectionChargeId: row.id,
@@ -484,10 +488,6 @@ export class CollectionChargeService {
   }
 
   // ── Internos ───────────────────────────────────────────────────────────────
-  /** CREATING cujo `expiresAt` já passou ⇒ CAS para EXPIRED (+ audit na mesma tx), sem chamar o provedor. */
-  private async expireUnsent(charge: CollectionCharge): Promise<void> {
-    const scope = resolveAccountingScopeInternal({ userId: charge.userId }, charge.unitId);
-    await this.repo.runTransaction(async (tx) => {
   /**
    * Lacuna 8680: o provedor respondeu 404 ao cancelar. Se a consulta acha a cobrança, vale o estado dela. Se também dá 404,
    * nenhum webhook virá e a linha seguraria o título para sempre: cancela aqui, mas só depois do vencimento — até lá o 404
@@ -521,6 +521,10 @@ export class CollectionChargeService {
     return this.requireAny(charge.id, charge);
   }
 
+  /** CREATING cujo `expiresAt` já passou ⇒ CAS para EXPIRED (+ audit na mesma tx), sem chamar o provedor. */
+  private async expireUnsent(charge: CollectionCharge): Promise<void> {
+    const scope = resolveAccountingScopeInternal({ userId: charge.userId }, charge.unitId);
+    await this.repo.runTransaction(async (tx) => {
       const n = await this.repo.casStatus(charge.id, 'CREATING', { status: 'EXPIRED' }, tx);
       if (n === 1) {
         await this.audit(tx, scope, COLLECTION_CHARGE_STATUS_CHANGED, charge.id, { from: 'CREATING', to: 'EXPIRED' });
