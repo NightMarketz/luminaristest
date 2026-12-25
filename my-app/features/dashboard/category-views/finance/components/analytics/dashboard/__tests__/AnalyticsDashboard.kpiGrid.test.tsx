@@ -73,7 +73,7 @@ describe('AnalyticsDashboard — cartões de um preset kpiGrid', () => {
     const custo = { ...chart, options: { ...chart.options, metricHigherIsBetter: { 'Custo Fixo Total': false } } };
     renderizar([{ name: 'Custo Fixo Total', value: 200, previousValue: 100 }, { name: 'Receita Bruta', value: 200, previousValue: 100 }], custo);
 
-    const selos = screen.getAllByText('+100.0%');
+    const selos = screen.getAllByText(/\+100\.0%/);
     expect(selos[0].textContent).toContain('▲');
     expect(selos[0].className).toContain('text-red-700');
     expect(selos[0].className).not.toContain('emerald');
