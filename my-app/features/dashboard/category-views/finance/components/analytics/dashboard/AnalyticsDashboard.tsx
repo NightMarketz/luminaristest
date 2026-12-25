@@ -23,6 +23,8 @@ interface KpiCardData {
     details: { label: string; value: string }[];
     isCurrency: boolean;
     sparklineData?: number[];
+    /** Cor da variação quando o preset diz o sentido bom (`metricHigherIsBetter`); a seta segue a direção. */
+    isGood?: boolean;
     numericValue: number;
 }
 
@@ -100,17 +102,19 @@ function getCardData(kpi: ChartPreset, chartData: ChartData, locale: string = 'p
 function getGridCards(kpi: ChartPreset, chartData: ChartData, locale: string, formatCurrencyFn: (v: number) => string) {
     const formats = (kpi.options?.metricFormats || {}) as Record<string, string>;
     const currency = kpi.options?.currency as string | undefined;
+    const higherIsBetter = (kpi.options?.metricHigherIsBetter || {}) as Record<string, boolean>;
     return (chartData.data || []).map((item) => {
         const name = item.name || item.label || '';
         const format = formats[name] || 'number';
         const value = item.value || 0; // razão sem base chega como null no JSON
-        const trend = getTrend(value, item.previousValue ?? undefined);
+        const trend = getTrend(value, item.previousValue ?? undefined, higherIsBetter[name] ?? true);
         const card: KpiCardData = {
             title: name,
             value: formatKpiDisplayValue(value, format, currency, formatCurrencyFn, locale),
             change: trend ? `${trend.isPositive ? '+' : '-'}${trend.value}%` : '',
             trend: trend ? (trend.isPositive ? 'up' : 'down') : 'flat',
             details: [],
+            isGood: trend?.isGood,
             isCurrency: format === 'currency',
             sparklineData: item.fullRecords?.records?.map((r: { data?: { value?: number } }) => r.data?.value ?? 0),
             numericValue: value,

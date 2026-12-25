@@ -14,6 +14,8 @@ interface DashboardKpiCardProps {
     isCurrency?: boolean;
     sparklineData?: number[];
     showGraph?: boolean;
+    /** Sem valor, subir é bom (verde). A seta segue `trend`; isto só muda a cor. */
+    isGood?: boolean;
 }
 
 /**
@@ -33,15 +35,13 @@ export default function DashboardKpiCard({
     sparklineData,
     showGraph = true,
     trend: trendProp,
+    isGood,
 }: DashboardKpiCardProps) {
     // Os chamadores decidem `trend` pela variação crua e mandam o texto arredondado: −0,001% chega como
     // 'down' + "0.00%". Variação exibida zero é flat — sem seta de queda (nem de alta).
     const shownChange = Number.parseFloat(change.replace(/[^\d.,+-]/g, '').replace(',', '.'));
     const trend = shownChange === 0 ? 'flat' : trendProp;
-    const isPositive = !change.startsWith('-');
-    const trendColor = trend === 'up'
-        ? (isPositive ? 'text-emerald-500' : 'text-red-500')
-        : (isPositive ? 'text-red-500' : 'text-emerald-500');
+    const good = isGood ?? trend === 'up';
 
     return (
         <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-5 shadow-sm hover:shadow-md transition-shadow duration-200 flex flex-col h-full">
@@ -58,7 +58,7 @@ export default function DashboardKpiCard({
                     {value}
                 </span>
                 {change && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${trend === 'up' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : trend === 'down' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-gray-300'} flex items-center gap-0.5`}>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${trend !== 'flat' && good ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400' : trend !== 'flat' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-gray-100 text-gray-600 dark:bg-neutral-800 dark:text-gray-300'} flex items-center gap-0.5`}>
                         {trend === 'up' ? '▲' : trend === 'down' ? '▼' : '▬'}
                         {change}
                     </span>
@@ -72,7 +72,7 @@ export default function DashboardKpiCard({
                         data={sparklineData || []}
                         height={40}
                         showTrend={true}
-                        color={trend === 'up' ? '#10b981' /* lumi-success */ : '#ef4444' /* lumi-danger */}
+                        color={good ? '#10b981' /* lumi-success */ : '#ef4444' /* lumi-danger */}
                     />
                 </div>
             )}

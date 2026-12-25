@@ -34,9 +34,9 @@ describe('AnalyticsDashboard — cartões de um preset kpiGrid', () => {
     },
   };
 
-  const renderizar = (data: { name: string; value: number; previousValue?: number }[]) => {
+  const renderizar = (data: { name: string; value: number; previousValue?: number }[], grafico: object = chart) => {
     hook.value = {
-      presetGroups: [{ key: 'g1', title: 'Receita', charts: [chart] }],
+      presetGroups: [{ key: 'g1', title: 'Receita', charts: [grafico] }],
       chartData: { revenueKpis: { chart, data } },
       loading: false,
       errors: {},
@@ -67,6 +67,17 @@ describe('AnalyticsDashboard — cartões de um preset kpiGrid', () => {
     renderizar([{ name: 'Receita Nova (%)', value: null as unknown as number }]);
 
     expect(valorDe('Receita Nova (%)')).toBe('0.0%');
+  });
+
+  it('metricHigherIsBetter=false: custo subindo não sai em verde, e a seta segue a direção', () => {
+    const custo = { ...chart, options: { ...chart.options, metricHigherIsBetter: { 'Custo Fixo Total': false } } };
+    renderizar([{ name: 'Custo Fixo Total', value: 200, previousValue: 100 }, { name: 'Receita Bruta', value: 200, previousValue: 100 }], custo);
+
+    const selos = screen.getAllByText('+100.0%');
+    expect(selos[0].textContent).toContain('▲');
+    expect(selos[0].className).toContain('text-red-700');
+    expect(selos[0].className).not.toContain('emerald');
+    expect(selos[1].className).toContain('text-emerald-700');
   });
 
   it('controle: com previousValue do próprio indicador, mostra a variação dele', () => {
