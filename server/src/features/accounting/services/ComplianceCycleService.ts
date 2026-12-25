@@ -2,9 +2,9 @@ import { createHash } from 'crypto';
 import type { Prisma, TaxObligationOccurrence } from 'generated/prisma';
 import { AccountingPeriodNotOpenError, AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { logger } from '../../../lib/logger';
-import type { TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
-import { TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { ComplianceCycleRunResult, TaxObligationListQuery, TaxObligationMark, TaxObligationView } from '../dtos/ComplianceCycleDto';
+import { ComplianceCycleRunResultSchema, TaxObligationViewSchema } from '../dtos/ComplianceCycleDto';
 import { assertCatalogued, autoConfirmBlock, autoConfirmReach, canProvisionEstimate, dueStatusOf, hasMovement, isFinal, OCCURRENCE_TRANSITIONS, type AutoConfirmBlock, type AutoConfirmFacts, type ExpectedOccurrence, type OccurrenceState, type Prerequisite } from '../models/complianceCycle';
 import { scopeDay, scopeToday } from '../../platform/public/dates';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
@@ -148,6 +148,9 @@ const reevaluated = (row: TaxObligationOccurrence): boolean => row.sourceId === 
  *   fora da tx — a prévia e a elegibilidade (`autoConfirmBlock`); o serviço dono confere o valor dentro da tx dele.
  */
 export class ComplianceCycleService {
+  /** As empresas com uma passada em curso neste processo. Entre réplicas, quem segura a escrita dupla é a versão da ocorrência. */
+  private readonly running = new Set<string>();
+
   constructor(private readonly deps: Deps) {}
 
   async process(today = scopeToday(PLATFORM_CLOCK)): Promise<ComplianceCycleSummary> {
@@ -156,11 +159,36 @@ export class ComplianceCycleService {
     // Os anos de antes do anterior só voltam por fato novo (`openYear`), e seguem valendo para a ordem entre períodos.
     const older = await this.deps.repo.findTrackedYears(year - this.deps.calendar.reviewableYears, year - 2);
     for (const ownerUserId of await this.companies([year - 1, year], older.keys())) {
-      summary.companies += 1;
+      // Uma pessoa está atualizando esta empresa agora: a passada seguinte a pega.
+      if (await this.processCompany(ownerUserId, [...(older.get(ownerUserId) ?? []), year - 1, year], today, summary)) summary.companies += 1;
+    }
+    return summary;
+  }
+
+  /** Nó AGENDA-FISCAL, PR-1 — a passada só da empresa do escopo, agora, pelo mesmo caminho e com os mesmos filtros da rotina. */
+  async processNow(scope: AccountingScope): Promise<ComplianceCycleRunResult> {
+    this.assertManage(scope);
+    const { ownerUserId } = scope;
+    const today = scopeToday(scope);
+    const year = Number(today.slice(0, 4));
+    const older = await this.deps.repo.findTrackedYears(year - this.deps.calendar.reviewableYears, year - 2, ownerUserId);
+    const summary = emptySummary();
+    if (!(await this.processCompany(ownerUserId, [...(older.get(ownerUserId) ?? []), year - 1, year], today, summary))) {
+      throw new ConflictError('O calendário desta empresa já está sendo atualizado. Aguarde um momento e tente de novo.', 'TAX_OBLIGATION_RUN_IN_PROGRESS');
+    }
+    const { companies: _companies, ...result } = summary; // é sempre uma: a do escopo
+    return ComplianceCycleRunResultSchema.parse(result);
+  }
+
+  /** A passada de uma empresa. `false` = já há outra em curso para ela, e nada foi feito. */
+  private async processCompany(ownerUserId: string, fiscalYears: readonly number[], today: string, summary: ComplianceCycleSummary): Promise<boolean> {
+    if (this.running.has(ownerUserId)) return false;
+    this.running.add(ownerUserId);
+    try {
       const lookedAt = new Date(); // antes de ler: fato gravado durante a passada é visto na seguinte
       const years: FiscalYear[] = [];
       let ok = true;
-      for (const fiscalYear of [...(older.get(ownerUserId) ?? []), year - 1, year]) {
+      for (const fiscalYear of fiscalYears) {
         ok = (await this.attempt({ ownerUserId, fiscalYear }, async () => void years.push(await this.openYear(ownerUserId, fiscalYear, today, summary)))) && ok;
       }
       if (years.some((y) => y.unresolved.size > 0)) ok = false;
@@ -174,8 +202,10 @@ export class ComplianceCycleService {
       // Só o que deu certo se carimba: com falha, a passada seguinte tenta de novo.
       if (ok) for (const y of open.filter((o) => o.woken)) ok = (await this.attempt({ ownerUserId, fiscalYear: y.fiscalYear }, () => this.deps.repo.stampLooked(ownerUserId, y.fiscalYear, lookedAt))) && ok;
       if (!ok) summary.failures += 1;
+      return true;
+    } finally {
+      this.running.delete(ownerUserId);
     }
-    return summary;
   }
 
   /** PR-3 — os arquivos e as declarações do ciclo, com a escrita de estado e o escopo daqui. */

@@ -24,6 +24,29 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *   /api/accounting/tax-obligations/run:
+ *     post:
+ *       summary: Run the scheduled routine now for the whole company (AGENDA-FISCAL PR-1)
+ *       description: >-
+ *         Mesma passada e mesmos filtros da rotina, so para a empresa do escopo e com a rotina ligada ou nao no servidor -
+ *         monta o calendario, calcula as previas, confirma o que a empresa mandou confirmar e gera os arquivos. Sem dado novo
+ *         nada e gravado. failures 1 = alguma etapa falhou e sera refeita na passada seguinte; a resposta continua 200.
+ *         Limite por pessoa de TAX_OBLIGATION_RUN_RATE_LIMIT chamadas (padrao 10) a cada 15 minutos.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, additionalProperties: false, required: [unitId], properties: { unitId: { type: string } } }
+ *       responses:
+ *         '200': { description: 'ComplianceCycleRunResult' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *         '409': { description: 'TAX_OBLIGATION_RUN_IN_PROGRESS' }
+ *         '429': { description: 'Limite de chamadas por pessoa' }
  *   /api/accounting/tax-obligations/{id}/reprocess:
  *     post:
  *       summary: Run one tax obligation through the scheduled routine now (CICLO-FISCAL item 13)

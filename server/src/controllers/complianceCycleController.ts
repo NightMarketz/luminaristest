@@ -18,6 +18,20 @@ export const listTaxObligations = async (req: Request, res: Response) => {
   }
 };
 
+/** POST /api/accounting/tax-obligations/run — a passada da rotina só para a empresa, agora (AGENDA-FISCAL, PR-1). */
+export const runTaxObligations = async (req: Request, res: Response) => {
+  try {
+    const user = getUserContextFromRequest(req);
+    if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const body = TaxObligationScopeSchema.safeParse(req.body);
+    if (!body.success) return res.status(400).json({ success: false, error: body.error.flatten() });
+    const scope = await getFactory().getAccountingScopeResolver().resolve(user, body.data.unitId, { access: 'write' });
+    return res.json({ success: true, data: await getFactory().getComplianceCycleService().processNow(scope) });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
 /** POST /api/accounting/tax-obligations/:id/reprocess — roda só aquela ocorrência agora (CICLO-FISCAL, BRIEF item 13). */
 export const reprocessTaxObligation = async (req: Request, res: Response) => {
   try {

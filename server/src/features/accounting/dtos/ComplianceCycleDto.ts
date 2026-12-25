@@ -56,6 +56,21 @@ export type TaxObligationView = z.infer<typeof TaxObligationViewSchema>;
 /** Item 13 — o corpo de reprocessar e de desfazer a marcação: `unitId` resolve escopo e policy. */
 export const TaxObligationScopeSchema = z.object({ unitId: z.string().min(1) }).strict();
 
+/** Nó AGENDA-FISCAL, PR-1 — o que a passada da empresa fez. `failures` 1 = alguma etapa falhou, e a passada seguinte a refaz. */
+export const ComplianceCycleRunResultSchema = z
+  .object({
+    materialized: z.number().int(),
+    previews: z.number().int(),
+    awaiting: z.number().int(),
+    confirmed: z.number().int(),
+    completed: z.number().int(),
+    files: z.number().int(),
+    unchanged: z.number().int(),
+    failures: z.number().int(),
+  })
+  .strict();
+export type ComplianceCycleRunResult = z.infer<typeof ComplianceCycleRunResultSchema>;
+
 /** Item 14 — a pessoa marca o que cumpriu fora do sistema (entregue ou pago) ou dispensa a obrigação com motivo. */
 export const TaxObligationMarkSchema = z
   .object({

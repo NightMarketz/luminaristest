@@ -67,6 +67,16 @@ informedInput: ({
 export interface TaxObligationScopeInput {
 unitId: string
 }
+export interface ComplianceCycleRunResultInput {
+materialized: number
+previews: number
+awaiting: number
+confirmed: number
+completed: number
+files: number
+unchanged: number
+failures: number
+}
 export interface TaxObligationMarkInput {
 unitId: string
 state: ("COMPLETED" | "WAIVED")

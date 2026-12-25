@@ -8,6 +8,8 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
+import { CompanyFiscalProfileRepository } from '@/features/accounting/repositories/CompanyFiscalProfileRepository';
+import { TaxObligationOccurrenceRepository } from '@/features/accounting/repositories/TaxObligationOccurrenceRepository';
 import type { TaxObligationView } from '@/features/accounting/dtos/ComplianceCycleDto';
 import { authHeader, makeApp, pushTestSchema, seedUnit } from '@test/helpers';
 
@@ -426,4 +428,102 @@ describe('ciclo de obrigações, de ponta a ponta', () => {
     const transmitido = await lote('TRANSMITIDO');
     expect((await reprocessar()).body.data).toMatchObject({ state: 'COMPLETED', sourceType: 'reinf_batch', sourceId: transmitido.id });
   }, 60_000);
+
+  // ------------------------------------------------------------------ AGENDA-FISCAL, PR-1: a passada pedida por uma pessoa
+  const atualizar = (quem: Dono, body: object = { unitId: quem.unitId }) => request(app).post(`${URL}/run`).set(authHeader(quem)).send(body);
+  const linhas = (dono: Dono) => prisma.taxObligationOccurrence.findMany({ where: { userId: dono.id }, orderBy: { id: 'asc' } });
+  const NADA_GRAVADO = { materialized: 0, previews: 0, awaiting: 0, confirmed: 0, completed: 0, files: 0, failures: 0 };
+
+  it('atualizar agora: monta o calendário só da empresa, com a rotina desligada; a 2ª vez sem dado novo não grava; 401, 400, 403 e 404 não mexem em nada', async () => {
+    expect(process.env.COMPLIANCE_CYCLE_ENABLED).not.toBe('true');
+    const [dono, vizinha] = [await novoDono('PRESUMIDO'), await novoDono('PRESUMIDO')];
+    await receita(dono, '2026-11-10', 100_000_00);
+    naData('2026-12-10T15:00:00.000Z');
+
+    expect((await request(app).post(`${URL}/run`).send({ unitId: dono.unitId })).status).toBe(401);
+    for (const corpo of [{}, { unitId: '' }, { unitId: dono.unitId, forcar: true }]) expect([corpo, (await atualizar(dono, corpo)).status]).toEqual([corpo, 400]);
+    expect((await atualizar(dono, { unitId: vizinha.unitId })).status).toBe(404);
+    const soLeitura = jest.spyOn(AccountingPolicy.prototype, 'canManageTaxAssessment').mockReturnValue(false);
+    expect((await atualizar(dono)).status).toBe(403);
+    soLeitura.mockRestore();
+    expect(await linhas(dono)).toEqual([]);
+
+    const lidas = jest.spyOn(CompanyFiscalProfileRepository.prototype, 'findByYear');
+    const primeira = await atualizar(dono);
+    expect(primeira.status).toBe(200);
+    expect(primeira.body.data).toMatchObject({ failures: 0, confirmed: 0 });
+    expect(primeira.body.data).not.toHaveProperty('companies');
+    expect(primeira.body.data.materialized).toBeGreaterThan(24);
+    expect((await ocorrencia(dono, 'PIS', '2026-11')).preview).toMatchObject({ taxes: { PIS: { dueCents: '65000' } } });
+    // A vizinha não foi lida nem gravada.
+    expect(new Set(lidas.mock.calls.map(([alvo]) => alvo.ownerUserId))).toEqual(new Set([dono.id]));
+    expect(await linhas(vizinha)).toEqual([]);
+
+    const antes = await linhas(dono);
+    expect((await atualizar(dono)).body.data).toMatchObject(NADA_GRAVADO);
+    expect(await linhas(dono)).toEqual(antes);
+    // A rotina do servidor chega ao mesmo lugar: nada a fazer onde a pessoa já atualizou.
+    expect(await getFactory().getComplianceCycleService().process('2026-12-10')).toMatchObject({ failures: 0 });
+    expect(await linhas(dono)).toEqual(antes);
+  }, 90_000);
+
+  it('atualizar agora com uma passada em curso: 409 para a mesma empresa, a outra segue, a rotina pula a travada sem contar falha; solta, volta a rodar', async () => {
+    const [dono, outra] = [await novoDono('PRESUMIDO'), await novoDono('PRESUMIDO')];
+    naData('2026-12-10T15:00:00.000Z');
+    let soltar!: () => void;
+    let entrou!: () => void;
+    const portao = new Promise<void>((resolve) => { soltar = resolve; });
+    const dentro = new Promise<void>((resolve) => { entrou = resolve; });
+    const original = CompanyFiscalProfileRepository.prototype.findByYear;
+    const espera = jest.spyOn(CompanyFiscalProfileRepository.prototype, 'findByYear').mockImplementation(async function (this: CompanyFiscalProfileRepository, ...args) {
+      if (args[0].ownerUserId === dono.id) {
+        entrou();
+        await portao;
+      }
+      return original.apply(this, args);
+    });
+
+    const emCurso = atualizar(dono).then((r) => r);
+    await dentro;
+    const segunda = await atualizar(dono);
+    expect([segunda.status, segunda.body.code]).toEqual([409, 'TAX_OBLIGATION_RUN_IN_PROGRESS']);
+    expect((await atualizar(outra)).status).toBe(200);
+    expect((await getFactory().getComplianceCycleService().process('2026-12-10')).failures).toBe(0);
+    expect(await linhas(dono)).toEqual([]);
+    expect((await linhas(outra)).length).toBeGreaterThan(24);
+
+    soltar();
+    expect((await emCurso).body.data.materialized).toBeGreaterThan(24);
+    espera.mockRestore();
+    expect((await atualizar(dono)).body.data).toMatchObject(NADA_GRAVADO);
+  }, 90_000);
+
+  it('atualizar agora com uma etapa que falha: 200 com failures 1, a trava é solta e a passada seguinte refaz', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    naData('2026-12-10T15:00:00.000Z');
+    const falha = jest.spyOn(TaxObligationOccurrenceRepository.prototype, 'create').mockRejectedValue(new Error('banco ocupado'));
+    const primeira = await atualizar(dono);
+    expect([primeira.status, primeira.body.data.failures, primeira.body.data.materialized]).toEqual([200, 1, 0]);
+    falha.mockRestore();
+    expect((await atualizar(dono)).body.data).toMatchObject({ failures: 0 });
+    expect((await linhas(dono)).length).toBeGreaterThan(24);
+  }, 60_000);
+
+  it('atualizar agora tem limite por pessoa: trocar de unidade não rende cota, outra pessoa tem a dela, e valor inválido no ambiente não o desliga', async () => {
+    const [dono, outra, terceira] = [await novoDono(), await novoDono(), await novoDono()];
+    const chamadas = async (quem: Dono, quantas: number) => {
+      const status: number[] = [];
+      for (let i = 0; i < quantas; i += 1) status.push((await atualizar(quem, { unitId: `${quem.unitId}-${i}`, extra: 1 })).status); // corpo ruim: conta antes de rodar
+      return status;
+    };
+    process.env.TAX_OBLIGATION_RUN_RATE_LIMIT = '2';
+    try {
+      expect(await chamadas(dono, 3)).toEqual([400, 400, 429]);
+      expect(await chamadas(outra, 1)).toEqual([400]);
+      process.env.TAX_OBLIGATION_RUN_RATE_LIMIT = 'abc';
+      expect(await chamadas(terceira, 11)).toEqual([...Array<number>(10).fill(400), 429]);
+    } finally {
+      delete process.env.TAX_OBLIGATION_RUN_RATE_LIMIT;
+    }
+  });
 });
