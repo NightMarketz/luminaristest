@@ -482,9 +482,11 @@ export class ProfitDistributionService {
     return row;
   }
 
-  /** Item 20 — gate do cancelamento: POSTED e o último registrado do `taxId` na competência. */
+  /** Item 20 — gate do cancelamento: POSTED, com o valor não reinstalado no razão (lacuna 97c3), e o último registrado do `taxId` na competência. */
   private async assertCancelavel(scope: AccountingScope, row: ProfitDistributionEvent, tx?: Prisma.TransactionClient): Promise<void> {
     if (row.status !== 'POSTED') throw new ConflictError(`Só uma distribuição lançada (POSTED) pode ser cancelada; esta está ${row.status}.`, 'DISTRIBUICAO_NAO_POSTADA');
+    const achado = await this.postingService.findEntryStanding({ ...scope, unitId: row.unitId }, PROFIT_DISTRIBUTION_SOURCE_TYPE, row.id, tx);
+    if (achado?.standing === 'REINSTATED') throw new ConflictError(valorVoltou(await this.describeEvento(scope, row), achado), 'DISTRIBUICAO_NAO_POSTADA');
     await this.assertUltimoRegistrado(scope, row, tx);
   }
 

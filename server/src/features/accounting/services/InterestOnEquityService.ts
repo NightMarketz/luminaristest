@@ -422,9 +422,11 @@ export class InterestOnEquityService {
     return row;
   }
 
-  /** Item 30 — gate do cancelamento: POSTED e não pago (L-IRD-4; emenda do dono de 23/12: estorno de JCP, deste ou de outro, não é baixa). */
+  /** Item 30 — gate do cancelamento: POSTED, com o valor não reinstalado no razão (lacuna 97c3), e não pago (L-IRD-4; emenda do dono de 23/12: estorno de JCP, deste ou de outro, não é baixa). */
   private async assertCancelavel(scope: AccountingScope, row: InterestOnEquityWithAlocacoes, tx?: Prisma.TransactionClient): Promise<void> {
     if (row.status !== 'POSTED') throw new ConflictError(`Só um JCP lançado (POSTED) pode ser cancelado; este está ${row.status}.`, 'JCP_NAO_POSTADO');
+    const achado = await this.postingService.findEntryStanding({ ...scope, unitId: row.unitId }, JCP_SOURCE_TYPE, row.id, tx);
+    if (achado?.standing === 'REINSTATED') throw new ConflictError(valorVoltou(row, achado), 'JCP_NAO_POSTADO');
     await this.assertNaoPago(scope, row, tx);
   }
 

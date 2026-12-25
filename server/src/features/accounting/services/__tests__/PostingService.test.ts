@@ -635,6 +635,30 @@ describe('PostingService', () => {
       expect(journalEntryRepo.create).not.toHaveBeenCalled();
     });
 
+    // Lacuna 97c3: só o fim da cadeia decide. rev-1 estorna o original, rev-2 estorna rev-1 (o valor volta), rev-3 estorna rev-2.
+    it.each([
+      ['pelo vínculo', true],
+      ['pela origem', false],
+    ])('estorno já desfeito não vale como estorno (%s): 409 REVERSAL_UNDONE, e volta a valer quando a volta é estornada', async (_como, peloVinculo) => {
+      const elo = (id: string, sourceId: string, reversedById: string | null, entryNumber: number) =>
+        ({ id, sourceType: 'reversal', sourceId, reversedById, status: reversedById ? 'Reversed' : 'Posted', fiscalYear: 2026, entryNumber, date: new Date('2026-06-22T00:00:00.000Z'), postings: [] });
+      const servico = (cadeia: ReturnType<typeof elo>[]) => {
+        const doRazao = [{ ...original, status: 'Reversed', reversedById: peloVinculo ? 'rev-1' : null }, ...cadeia];
+        return buildService({
+          journalEntryRepo: {
+            findById: jest.fn(async (_s: unknown, id: string) => doRazao.find((e) => e.id === id) ?? null),
+            findBySource: jest.fn(async (_s: unknown, tipo: string, id: string) => cadeia.find((e) => e.sourceType === tipo && e.sourceId === id) ?? null),
+          },
+        }).svc;
+      };
+      const pedido = { unitId, lancamentoId: 'entry-1', reversalPostingDate: '2026-06-23', reason: 'motivo de teste' };
+      const desfeito = servico([elo('rev-1', 'entry-1', 'rev-2', 11), elo('rev-2', 'rev-1', null, 12)]);
+      await expect(desfeito.reverseEntry(scope, pedido)).rejects.toMatchObject({ statusCode: 409, errorCode: 'REVERSAL_UNDONE', message: expect.stringContaining('estorne o lançamento nº 12 ') });
+      const refeito = servico([elo('rev-1', 'entry-1', 'rev-2', 11), elo('rev-2', 'rev-1', 'rev-3', 12), elo('rev-3', 'rev-2', null, 13)]);
+      expect((await refeito.reverseEntry(scope, pedido)).reversal.id).toBe('rev-1');
+      expect($transaction).not.toHaveBeenCalled();
+    });
+
     it('rejects reversing a Posted entry whose legs are unbalanced', async () => {
       const lopsided = {
         ...original,

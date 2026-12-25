@@ -350,6 +350,29 @@ export class PostingService {
     return atual.sourceType;
   }
 
+  /**
+   * Lacuna 97c3: devolver o estorno já existente só é resposta certa se ele ainda vale. Estornado o próprio estorno, o valor
+   * voltou ao razão, e quem usa o retorno como prova gravaria o cancelamento com o valor vivo. Só o fim da cadeia decide.
+   */
+  private async assertEstornoEmVigor(scope: AccountingScope, original: JournalEntryWithPostings, estorno: JournalEntryWithPostings): Promise<void> {
+    let ultimo = estorno;
+    let emVigor = true;
+    const vistos = new Set([estorno.id]);
+    while (ultimo.reversedById && !vistos.has(ultimo.reversedById)) {
+      vistos.add(ultimo.reversedById);
+      const seguinte = await this.journalEntryRepo.findById(scope, ultimo.reversedById);
+      if (!seguinte) break;
+      ultimo = seguinte;
+      emVigor = !emVigor;
+    }
+    if (emVigor) return;
+    throw new ConflictError(
+      `O estorno do ${describeLancamento(original)} foi estornado e o valor voltou ao razão: ` +
+        `estorne o ${describeLancamento(ultimo)}, que o trouxe de volta, e tente de novo.`,
+      'REVERSAL_UNDONE',
+    );
+  }
+
   /** Resolve a leaf account by code, asserting it exists and accepts ledger lines. */
   private async resolveLeafAccount(scope: AccountingScope, code: string): Promise<Account> {
     const account = await this.accountRepo.findByCode(scope, code);
@@ -736,6 +759,7 @@ export class PostingService {
     if (original.reversedById) {
       const existing = await this.journalEntryRepo.findById(scope, original.reversedById);
       if (existing) {
+        await this.assertEstornoEmVigor(scope, original, existing);
         logger.info('Reversal skipped — original already reversed', {
           originalId: original.id,
           reversalId: existing.id,
@@ -745,6 +769,7 @@ export class PostingService {
     }
     const priorReversal = await this.journalEntryRepo.findBySource(scope, 'reversal', original.id);
     if (priorReversal) {
+      await this.assertEstornoEmVigor(scope, original, priorReversal);
       logger.info('Reversal skipped — idempotent hit', {
         originalId: original.id,
         reversalId: priorReversal.id,

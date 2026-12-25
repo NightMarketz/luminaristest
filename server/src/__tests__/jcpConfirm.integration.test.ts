@@ -719,5 +719,18 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
       expect(resposta(await cancelar(dono, id))).toEqual(CANCELADO);
       expect([await razao(dono), (await trilhas(id)).length]).toEqual([2, 2]);
     }, PRAZO);
+
+    it('POSTED com o estorno também estornado ⇒ recusa sem gravar a intenção, e a saída indicada destrava (L-20261223-054301-97c3)', async () => {
+      const dono = await cenario();
+      const { id, entryId } = (await confirmar(dono)).r.body.data;
+      const estorno = await estornarNoRazao(dono, entryId);
+      const voltou = await estornarNoRazao(dono, estorno.id);
+      const c = await cancelar(dono, id);
+      expect([...resposta(c), c.body.message]).toEqual([409, 'JCP_NAO_POSTADO', expect.stringContaining('o valor voltou ao razão')]);
+      expect([await status(id), await razao(dono), (await trilhas(id)).length]).toEqual(['POSTED', 3, 0]);
+      await estornarNoRazao(dono, voltou.id, '2026-06-27');
+      expect(resposta(await cancelar(dono, id))).toEqual(CANCELADO);
+      expect(await razao(dono)).toBe(4);
+    }, PRAZO);
   });
 });
