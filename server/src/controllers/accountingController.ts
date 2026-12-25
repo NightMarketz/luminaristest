@@ -4,7 +4,7 @@ import { handleApiError } from '../lib/apiUtils';
 import { UnauthorizedError, ValidationError } from '../lib/errors';
 import { getFactory } from '../lib/factory';
 import {
-  PostEntrySchema,
+  PostManualEntrySchema,
   ReverseEntrySchema,
   ReportQuerySchema,
   LedgerQuerySchema,
@@ -33,7 +33,7 @@ export const postEntry = async (req: Request, res: Response) => {
   try {
     const user = getUserContextFromRequest(req);
     if (!user) throw new UnauthorizedError();
-    const parsed = PostEntrySchema.safeParse(req.body);
+    const parsed = PostManualEntrySchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ success: false, error: parsed.error.flatten() });
     }

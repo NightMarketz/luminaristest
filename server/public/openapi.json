@@ -2548,7 +2548,11 @@
           },
           "sourceType": {
             "type": "string",
-            "default": "manual"
+            "enum": [
+              "manual"
+            ],
+            "default": "manual",
+            "description": "Só 'manual' pela rota; as demais origens nascem no serviço dono"
           },
           "sourceId": {
             "type": "string"
