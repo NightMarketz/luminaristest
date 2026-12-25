@@ -34,6 +34,30 @@ const describeLancamento = (j: { entryNumber: number | null; date: Date; descrip
   return `${j.entryNumber === null ? 'lançamento sem número' : `lançamento nº ${j.entryNumber}`} de ${dmy} — ${j.description}`;
 };
 
+/**
+ * Lacuna 082e: gate autoritativo da conta, DENTRO da transação que grava as partidas. O código da linha é resolvido
+ * antes da transação; entre os dois a conta pode ser apagada (`deleteAccount` relê as partidas na tx dele e ainda não vê
+ * nenhuma) e a partida nasceria em conta apagada, fora do balancete. É a outra metade da lacuna c1b9: com a releitura
+ * dos dois lados, "conta apagada não tem partida" vale em qualquer ordem.
+ */
+export async function assertContasVivas(
+  accountRepo: Pick<IAccountRepository, 'findById'>,
+  scope: AccountingScope,
+  linhas: ReadonlyArray<{ accountId: string; accountCode: string }>,
+  tx: Prisma.TransactionClient,
+): Promise<void> {
+  const codigoPorId = new Map(linhas.map((l) => [l.accountId, l.accountCode]));
+  for (const [accountId, accountCode] of codigoPorId) {
+    const conta = await accountRepo.findById(scope, accountId, tx);
+    if (!conta) {
+      throw new ValidationError(`Conta '${accountCode}' foi excluída do plano de contas. Escolha outra conta e lance de novo.`);
+    }
+    if (conta.acceptsEntries === false) {
+      throw new ValidationError(`Conta '${accountCode}' é sintética e não aceita partidas (use uma conta analítica).`);
+    }
+  }
+}
+
 /** Número do lançamento como o Diário mostra (exercício/sequência). */
 export const numeroNoDiario = (j: { fiscalYear: number | null; entryNumber: number | null }) =>
   j.fiscalYear != null && j.entryNumber != null ? `${j.fiscalYear}/${String(j.entryNumber).padStart(4, '0')}` : null;
@@ -492,6 +516,9 @@ export class PostingService {
             createdById: scope.actorUserId,
             postedById: scope.actorUserId,
             fiscalYear,
+        // Lacuna 082e: as contas foram resolvidas antes da tx; relidas aqui, uma exclusão no meio não deixa partida órfã.
+        await assertContasVivas(this.accountRepo, scope, resolvedLines, tx);
+
             entryNumber,
           },
           tx,

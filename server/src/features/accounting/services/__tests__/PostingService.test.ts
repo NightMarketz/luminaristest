@@ -1775,3 +1775,31 @@ describe('conta canônica pela identidade, não só pelo código (lacunas 4e1f, 
     expect(accountRepo.create).not.toHaveBeenCalled();
   });
 });
+
+describe('lacuna 082e: conta apagada entre a resolução e a transação', () => {
+  beforeEach(() => jest.clearAllMocks());
+  const input = {
+    unitId, date: '2026-06-15', description: 'x', sourceType: 'manual',
+    lines: [
+      { accountCode: '1.1.1', debitCents: 1000, creditCents: 0 },
+      { accountCode: '3.1', debitCents: 0, creditCents: 1000 },
+    ],
+  };
+
+  it('postEntry relê a conta DENTRO da tx: apagada no meio → 400, sem cabeçalho, número nem partida', async () => {
+    const findById = jest.fn(async (_s: AccountingScope, id: string, tx?: unknown) => (id === 'acc-3.1' && tx === txHandle ? null : { id, acceptsEntries: true }));
+    const { svc, journalEntryRepo, postingRepo } = buildService({ accountRepo: { findById } });
+    await expect(svc.postEntry(scope, input)).rejects.toThrow("Conta '3.1' foi excluída do plano de contas");
+    expect(findById).toHaveBeenCalledWith(scope, 'acc-3.1', txHandle);
+    expect(postingRepo.nextEntryNumber).not.toHaveBeenCalled();
+    expect(journalEntryRepo.create).not.toHaveBeenCalled();
+    expect(postingRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('conta que virou sintética no meio também é recusada', async () => {
+    const findById = jest.fn(async (_s: AccountingScope, id: string) => ({ id, acceptsEntries: id !== 'acc-1.1.1' }));
+    const { svc, postingRepo } = buildService({ accountRepo: { findById } });
+    await expect(svc.postEntry(scope, input)).rejects.toThrow("Conta '1.1.1' é sintética");
+    expect(postingRepo.create).not.toHaveBeenCalled();
+  });
+});
