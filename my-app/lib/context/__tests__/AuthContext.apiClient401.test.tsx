@@ -61,3 +61,33 @@ describe('AuthContext × apiClient — 401 encerra a sessão sem esperar navega�
     await waitFor(() => expect(screen.getByText('deslogado')).toBeTruthy());
   });
 });
+
+/** L-20261223-225245-8af6: a confirmação só encerra a sessão com 401; 5xx não diz nada sobre ela. */
+describe('AuthContext — confirmação da sessão com o /auth/me em 5xx', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it.each([500, 503])('401 numa chamada e /auth/me %i: continua logado', async (status) => {
+    let expired = false;
+    let confirmacoes = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith('/auth/me')) {
+        if (!expired) return new Response(JSON.stringify(ME), { status: 200 });
+        confirmacoes += 1;
+        return new Response('{}', { status });
+      }
+      expired = true;
+      return new Response(JSON.stringify({ message: 'Token expirado' }), { status: 401, statusText: 'Unauthorized' });
+    }));
+
+    render(<AuthProvider><Status /></AuthProvider>);
+    await waitFor(() => expect(screen.getByText('logado')).toBeTruthy());
+    await act(async () => { await SetupService.getPresets().catch(() => undefined); });
+    await waitFor(() => expect(confirmacoes).toBe(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(screen.getByText('logado')).toBeTruthy();
+  });
+});
