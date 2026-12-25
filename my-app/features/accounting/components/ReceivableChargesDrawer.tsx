@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 import { FiXCircle, FiEye } from 'react-icons/fi';
 import { Modal } from '../../../components/ui/Modal';
 import {
@@ -51,33 +52,47 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
     setSeenKey(loadKey);
     setLoading(true);
     setError(null);
+    setDetail(null);
+    setCancelTarget(null);
+    setNotice(null);
   }
-  const load = useCallback(
-    (): Promise<void> =>
-      collectionChargesService.listByReceivable(receivableId, unitId)
-        .then((list) => setCharges(list))
-        .catch((e: unknown) => {
-          setCharges([]);
-          setError(resolveErrorWithCode(e, tRef.current('collectionCharge.error.load', 'Erro ao carregar as cobranças do título.')).message);
-        })
-        .finally(() => setLoading(false)),
-    [receivableId, unitId, tRef],
-  );
+  const beginLoad = useLatestRequest();
+  const beginDetail = useLatestRequest();
+  const load = useCallback((): Promise<void> => {
+    const isCurrent = beginLoad();
+    return collectionChargesService.listByReceivable(receivableId, unitId)
+      .then((list) => {
+        if (isCurrent()) setCharges(list);
+      })
+      .catch((e: unknown) => {
+        if (!isCurrent()) return;
+        setCharges([]);
+        setError(resolveErrorWithCode(e, tRef.current('collectionCharge.error.load', 'Erro ao carregar as cobranças do título.')).message);
+      })
+      .finally(() => {
+        if (isCurrent()) setLoading(false);
+      });
+  }, [receivableId, unitId, tRef, beginLoad]);
 
   useEffect(() => {
+    beginDetail(); // título/unidade novos: o detalhe pedido antes não vale mais
     void load();
-  }, [load]);
-  const reload = (): Promise<void> => {
+  }, [load, beginDetail]);
+  // Depois de um await, recarrega o título em tela, não o do clique.
+  const reload = useLatestCallback((): Promise<void> => {
     setLoading(true);
     setError(null);
     return load();
-  };
+  });
 
   async function openDetail(charge: CollectionChargeView) {
     setError(null);
+    const isCurrent = beginDetail();
     try {
-      setDetail(await collectionChargesService.get(charge.id, unitId));
+      const found = await collectionChargesService.get(charge.id, unitId);
+      if (isCurrent()) setDetail(found);
     } catch (e) {
+      if (!isCurrent()) return;
       setError(resolveErrorWithCode(e, t('collectionCharge.error.detail', 'Erro ao carregar a cobrança.')).message);
     }
   }
