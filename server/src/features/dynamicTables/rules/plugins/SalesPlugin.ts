@@ -152,6 +152,17 @@ export const SalesPlugin: RulePlugin = {
       if (ctx.after) ctx.after['status'] = 'Finalized';
     }
 
+    // Trocar a unidade do rascunho com serviço agendado: a mesma recusa da inclusão do item. Cancelar não é travado.
+    const newUnitId = String(ctx.after?.unitId || '');
+    const unitChanging = !!newUnitId && newUnitId !== String(ctx.before?.unitId || '');
+    if (unitChanging && !CLOSED_SALE_STATUSES.has(prevStatus) && nextStatus !== 'Cancelled' && nextStatus !== 'Returned') {
+      const { items } = await loadSaleItems(ctx);
+      for (const { data } of items) {
+        const isService = data?.type ? String(data.type) === 'Service' : !!data?.serviceId;
+        if (isService && data.appointmentId) await validateServiceAppointmentCoherence(ctx, data, newUnitId);
+      }
+    }
+
     // Recalculate dueDate when paymentTermDays or date changes
     const afterBeforeUpdate = ctx.after ?? {};
     const before = ctx.before ?? {};
