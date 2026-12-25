@@ -59,3 +59,40 @@ describe('ReceivableChargesDrawer: resposta velha', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+/** L-20261225-170216-c713: o aviso ou erro do cancelamento do título anterior não aparece no atual. */
+describe('ReceivableChargesDrawer: cancelamento respondendo depois da troca de título', () => {
+  beforeEach(() => { cleanup(); vi.resetAllMocks(); });
+
+  async function cancelarETrocar() {
+    let resolve!: (v: CollectionChargeView) => void;
+    let reject!: (e: unknown) => void;
+    vi.mocked(collectionChargesService.listByReceivable).mockResolvedValue([charge('c1', '111100')]);
+    vi.mocked(collectionChargesService.cancel).mockReturnValue(new Promise((ok, no) => { resolve = ok; reject = no; }));
+    const view = render(drawer('r1'));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar cobrança' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, cancelar' }));
+    view.rerender(drawer('r2'));
+    await act(async () => {});
+    return { resolve, reject };
+  }
+
+  it.each([
+    ['sucesso', (p: Awaited<ReturnType<typeof cancelarETrocar>>) => p.resolve({ ...charge('c1', '111100'), status: 'CANCELLED' })],
+    ['já não pendente', (p: Awaited<ReturnType<typeof cancelarETrocar>>) => p.reject({ status: 409, code: 'CHARGE_NOT_PENDING', error: 'x' })],
+  ] as const)('%s: não avisa no título atual', async (_nome, responder) => {
+    const pedido = await cancelarETrocar();
+    await act(async () => { responder(pedido); });
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('erro: não aparece no cancelamento aberto no título atual, que segue habilitado', async () => {
+    const pedido = await cancelarETrocar();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar cobrança' }));
+    expect(screen.getByRole('button', { name: 'Sim, cancelar' })).toBeEnabled();
+    await act(async () => { pedido.reject(new Error('falha do anterior')); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+});

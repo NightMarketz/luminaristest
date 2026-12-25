@@ -55,9 +55,12 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
     setDetail(null);
     setCancelTarget(null);
     setNotice(null);
+    setCancelling(false);
+    setCancelError(null);
   }
   const beginLoad = useLatestRequest();
   const beginDetail = useLatestRequest();
+  const beginCancel = useLatestRequest();
   const load = useCallback((): Promise<void> => {
     const isCurrent = beginLoad();
     return collectionChargesService.listByReceivable(receivableId, unitId)
@@ -76,8 +79,9 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
 
   useEffect(() => {
     beginDetail(); // título/unidade novos: o detalhe pedido antes não vale mais
+    beginCancel(); // idem o aviso/erro de um cancelamento em voo
     void load();
-  }, [load, beginDetail]);
+  }, [load, beginDetail, beginCancel]);
   // Depois de um await, recarrega o título em tela, não o do clique.
   const reload = useLatestCallback((): Promise<void> => {
     setLoading(true);
@@ -101,8 +105,10 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
     if (!cancelTarget) return;
     setCancelling(true);
     setCancelError(null);
+    const isCurrent = beginCancel();
     try {
       const after = await collectionChargesService.cancel(cancelTarget.id, { unitId });
+      if (!isCurrent()) return;
       setCancelTarget(null);
       setNotice(
         after.status === 'CANCELLED'
@@ -111,6 +117,7 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
       );
       await reload();
     } catch (e) {
+      if (!isCurrent()) return;
       const { message, code } = resolveErrorWithCode(e, t('collectionCharge.error.cancel', 'Não foi possível cancelar a cobrança.'));
       if (code === 'CHARGE_NOT_PENDING') {
         setCancelTarget(null);
@@ -120,7 +127,7 @@ export function ReceivableChargesDrawer({ unitId, receivableId, receivableOpen, 
         setCancelError(message);
       }
     } finally {
-      setCancelling(false);
+      if (isCurrent()) setCancelling(false);
     }
   }
 
