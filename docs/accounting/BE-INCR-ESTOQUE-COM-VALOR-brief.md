@@ -107,6 +107,11 @@ Cada item vira um commit com o id no título (`EV-1`…).
     origem do custo, que nunca tem entrada.
   - **Efeito:** carga estornada, desistida ou desfeita pela planilha pode ser refeita com o valor certo. Produto comprado
     pelo Contas a Pagar e já esgotado segue recusado: o que chega depois é compra, não abertura.
+  - **"Pode ser refeita" vale quando não há compra viva do produto.** Carga, depois compra pelo Contas a Pagar, depois
+    estorno da carga: a carga nova recusa com `HAS_PHYSICAL_STOCK` (é o físico da compra) e a valoração responde
+    `NOTHING_TO_VALUE` (a compra já tem valor). A regra fica assim. **Saída:** cancelar a compra, refazer a carga e lançar a
+    compra de novo; a mensagem da recusa diz esse caminho. Só aponta "dar valor ao que já existe" quando há unidade sem
+    valor (lacuna `c040`, revisão do #1801).
 - **EV-7** — **Dar valor ao que já existe** (`VALUATION`) e `listUnvalued`. Por produto de venda:
   `sem valor = físico + vendido sem custo − qtyOnHand`, quando maior que zero. **"Vendido sem custo"** = quantidade do
   produto nas vendas da unidade com pendência `sale.cogs` aberta (`reconcile_pending_items`, índice `schema.prisma:2790`),
@@ -132,6 +137,12 @@ Cada item vira um commit com o id no título (`EV-1`…).
   transação troca o estado e grava o `REVERSAL` de todas as linhas ao **valor original**. Estorno de entrada usa o CAS
   por quantidade e valor: faltou, 409 `REVERSAL_NEEDS_STOCK` ou `REVERSAL_NEEDS_VALUE`, com os produtos, e o ajuste
   **continua `APPLIED`**. Depois: contra-linha física, `reverseEntry` do lançamento, fecho.
+  - **Sem resto.** Estorno ou desistência que deixaria um item com 0 unidade e valor diferente de zero é recusado: 409
+    `REVERSAL_LEAVES_VALUE`, com os produtos, e o ajuste não muda de estado. Acontece quando outra entrada, a outro custo,
+    entrou na média e parte já saiu. **Saída:** desfazer antes a venda ou a outra entrada. Decidido pela sessão, por
+    delegação do dono (chat, 22/12/2026: "Decide os outros por mim"); lacuna `a4f2`.
+  - **O físico também responde na transação.** Se a contra-linha deixaria o físico abaixo de zero ou do reservado por venda
+    em aberto, é o mesmo 409 `REVERSAL_NEEDS_STOCK`. Sem isso, o ajuste ficaria preso em `REVERSING` por falta de saldo.
   - **Contra-linha só do que o ajuste gravou no físico.** `VALUATION` não gravou linha (EV-7): estornar não mexe no físico,
     e o produto volta à lista "sem valor". Na desistência (EV-11), só das linhas físicas que já existem.
   - **Pela porta certa:** lançamento de origem `inventory.adjustment`, `inventory.opening_overlap` ou
@@ -139,7 +150,7 @@ Cada item vira um commit com o id no título (`EV-1`…).
     `ar.` e `ap.` (`PostingService.ts:634-645`). Os passos do ajuste passam pela porta interna `automaticWriter`.
 - **EV-11** — **Desistir** (`APPLYING → REVERSING`). É a mesma transação do EV-10, sobre o que já foi feito. Se a
   entrada já foi consumida: 409 `ABORT_NEEDS_STOCK` e o ajuste **continua `APPLYING`**. Nunca fica preso em `REVERSING`
-  por falta de saldo.
+  por falta de saldo. Falta só de valor e resto sem unidade usam os códigos do EV-10.
 - **EV-12** — **Tentar de novo** (`retry`): toma a posse e segue de onde parou. Aceita data nova **só** enquanto o
   lançamento não existe (troca condicional). `REVERSING` bloqueado no razão aceita data nova de estorno pela mesma regra.
   Em `APPLIED`, só há o que tentar quando a compensação do EV-16 está parada; sem ela, devolve o ajuste como está (200).
@@ -253,6 +264,8 @@ Conta provisória escrita como `PROV`. Valores em reais; o banco guarda centavos
 29. **Dado** a primeira carga do critério 3 (coberta em R$ 100,00, lançada em R$ 20,00), **quando** o contador estorna o balanço e a passada roda, **então** existe um lançamento `inventory.opening_uncovered` `D 1.1.3.01 100,00 / C PROV 100,00`, `1.1.3.01` fica em R$ 120,00, igual ao subrazão, e `PROV` credora em R$ 120,00; **e quando** a passada roda mais duas vezes, **então** segue um só; **e quando** o contador importa o balanço refeito com `D 1.1.3.01 60,00`, **então** nasce uma compensação de R$ 60,00, `1.1.3.01` segue em R$ 120,00 e `PROV` fica credora em R$ 60,00; **e quando** o dono estorna a carga, **então** `1.1.3.01` fica em R$ 60,00 (o do contador) e `PROV` em zero — *Verificação:* `*.integration.test.ts`
 30. **Dado** um produto com 10 no físico, sem venda, valorado por `VALUATION` de 10 a R$ 12,00, **quando** o dono estorna a `VALUATION`, **então** o subrazão volta a 0 e 0, `productUnits.stock` continua 10, nenhuma linha física nasce e a lista "sem valor" mostra 10 de novo — *Verificação:* `*.integration.test.ts`
 31. **Dado** o lançamento de uma carga `APPLIED`, **quando** alguém chama `POST /accounting/reverse` com ele, **então** 409 `SUBLEDGER_OWNED_ENTRY`, e o razão, o subrazão e o ajuste não mudam — *Verificação:* `*.integration.test.ts`
+32. **Dado** uma carga de 10 a R$ 12,00, uma compra de 10 a R$ 15,00 do mesmo produto e 10 unidades vendidas (item com 10 e `13500`), **quando** o dono estorna a carga, **então** 409 `REVERSAL_LEAVES_VALUE` com o produto e os `1500` que sobrariam, o ajuste continua `APPLIED` e subrazão, físico e razão não mudam; **e dado** a mesma situação com a carga em `APPLYING`, **quando** o dono desiste, **então** o mesmo código, e o ajuste continua `APPLYING` — *Verificação:* `*.integration.test.ts`
+33. **Dado** uma carga de 10 a R$ 12,00, uma compra de 5 a R$ 15,00 pelo Contas a Pagar e a carga estornada (item com 5 e `7500`), **quando** o dono tenta nova `OPENING`, **então** 400 `OPENING_NOT_ALLOWED` com `HAS_PHYSICAL_STOCK`, e a mensagem manda cancelar a compra, sem oferecer a valoração; **e quando** tenta `VALUATION`, **então** 400 `NOTHING_TO_VALUE`; **e quando** cancela a compra, refaz a carga a R$ 13,00 e lança a compra de novo, **então** o item fica com 15 e `20500`, e o físico com 15 — *Verificação:* `*.integration.test.ts`
 
 - [ ] Quantidade não inteira, zero ou negativa, custo acima de `MAX_CENTS` e data que não é dia de calendário respondem 400 com o campo — *Verificação:* `*.test.ts` (unit, DTO)
 - [ ] O mesmo `productRef` em duas linhas responde 400 `DUPLICATE_PRODUCT_LINE`; a 501ª linha responde 400 e nada entra — *Verificação:* `*.test.ts` (unit, DTO)
@@ -324,10 +337,11 @@ const UnvaluedItem = z.object({
 ```
 
 Modelo (colunas além de `id`, `userId`, `unitId`, datas): `StockAdjustment { clientKey, bodyHash, kind, status,
-occurredOn, reversalDate?, note?, valueCents, coveredCents, postCents, entryId?, reversalEntryId?, blockedReason?,
+occurredOn, reversalDate?, reversalReason?, note?, valueCents, coveredCents, postCents, entryId?, reversalEntryId?, blockedReason?,
 leaseOwner?, leaseUntil?, createdById, reversedById?, @@unique([userId, unitId, clientKey]) }` e
 `StockAdjustmentLine { adjustmentId, productRef, qtyDelta, valueCents, unitCostCents?, @@unique([adjustmentId, productRef]) }`.
-Dinheiro em `BigInt`.
+Dinheiro em `BigInt`. `reversalReason` guarda o `reason` do estorno: o histórico do lançamento pede o motivo (ITG 2000, item 32), e quem
+termina o estorno pode ser a retomada, não a chamada que o recebeu.
 
 Rotas, todas em `routes/accounting.ts`, `unitId` no corpo ou na consulta (molde `insumoStockCountController.ts:7-14`),
 Route → Controller → Service → Repository. Família `accounting`: `só dono` (`tenantMemberGate.ts:63`). **Não abre ao funcionário.**
@@ -489,7 +503,7 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 |---|---|---|---|
 | PR-1 | critério 16 (parte do subrazão) e a pendência `STOCK_NOT_VALUED` | `cd server && npx jest src/features/accounting/services/__tests__/InventoryService --selectProjects unit integration --runInBand` | `Σ StockMovement.valueCentsDelta = InventoryItem.totalValueCents`; `qtyOnHand ≥ 0` e `totalValueCents ≥ 0`; nenhum float na valoração; `recordSaleCogs` segue idempotente por `saleId`; `applyAdjustmentInTx` não abre transação própria |
 | PR-2 | critérios 1 a 6, 9, 11 e 12 | `cd server && npx jest src/features/accounting/services/__tests__/StockAdjustment --selectProjects integration --runInBand` e `npm run check:arch` | intenção e subrazão na mesma transação; recusa não deixa linha gravada; `coveredCents + postCents = valueCents`; `Σ coveredCents` vivos ≤ `I`; `OPENING` nunca soma a físico existente nem a entrada viva no subrazão; só quem tem a posse escreve; nenhum import de `features/accounting` em `features/dynamicTables`; `DynamicTableService.ts` sem diff |
-| PR-3 | critérios 7, 8, 10, 13 a 18, 21, 28, 30 e 31 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
+| PR-3 | critérios 7, 8, 10, 13 a 18, 21, 28 e 30 a 33 | o do PR-2, mais `npx jest src/jobs/__tests__ --selectProjects integration --runInBand` | estorno ao valor original; 409 de estorno ou de desistir não muda o estado; nenhum ajuste em `APPLYING`/`REVERSING` sem pendência legível depois de uma passada; venda não `Finalized` nunca recebe custo pela retomada; erro de negócio nunca é 401 |
 | PR-3b | critérios 19, 25 a 27 e 29 | `cd server && npx jest src/features/accounting/services/__tests__/OpeningOverlap --selectProjects integration --runInBand` | `C ≤ I` depois de toda passada sem ajuste no meio do caminho; a cobertura de cada ajuste fica entre zero e o `valueCents` dele; `1.1.3.01` = `I` + Σ (`valueCents` − cobertura) quando só há balanço e cargas; falha da compensação nunca derruba a importação; unidade sem ajuste importa como hoje |
 | PR-4 | checklist de tela | `cd my-app && npx vitest run features/dashboard/category-views/inventory` e `npx tsc --noEmit` | paridade `pt`/`en`; quatro estados em cada tela; margem só exibição, nada gravado em float |
 | PR-5 | critério 20 e os dois itens de checklist do servidor | `cd server && npx jest src/features/dynamicTables/rules/__tests__ --selectProjects integration --runInBand` | linha com `isSystem` (compra, ajuste) segue passando; a venda segue baixando o físico; produto de uso interno segue manual; a saída manual de produto de venda **ainda passa** |
@@ -529,11 +543,11 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 
 | Campo | Valor |
 |---|---|
-| Branch | `dev/estoque-valor-ciclo` |
+| Branch | quatro, nesta ordem: `dev/estoque-valor-porta` (recusas `REVERSAL_LEAVES_VALUE` e `SUBLEDGER_OWNED_ENTRY`, posse conferida no lançamento e contra-linha física, tudo do EV-10), `dev/estoque-valor-estorno` (EV-10, EV-11), `dev/estoque-valor-retomada` (EV-12 a EV-14) e `dev/estoque-valor-rotas` (EV-15) |
 | Destino | `main` |
 | Sobreposição | PRs que editem `routes/accounting.ts`, `accountingSyncReconcile.job.ts`, `auditCanonical.ts`; correção da `fb39` |
 | Dependências | espera o PR-2 |
-| Tamanho | cerca de 13 arquivos, 700 linhas |
+| Tamanho | passa de 800 linhas com os testes; por isso sai em quatro partes, cada uma até 15 arquivos e 800 linhas |
 | Aprovação | revisor: dinheiro |
 | Depois de pronto | Carga inicial, valoração, estorno e desistir funcionam pela API, só para o dono da conta |
 | Se der errado | `git revert`; ajustes aplicados se desfazem por estorno **antes** do revert |
@@ -689,4 +703,6 @@ PR-7 e PR-8 pedem `executa` próprio, depois da resposta do contador.
 | A3 | Contra-linha só do que o ajuste gravou no físico; estornar `VALUATION` não mexe nele (EV-10, critério 30) |
 | A4 | A data nova da compensação entra pelo `retry` do ajuste e vale na mesma chamada (EV-12, EV-16, critério 27) |
 | M1 `d560` | O lançamento do ajuste só se estorna pelo ajuste (EV-10, critério 31) |
+| `a4f2` | Estorno que deixaria 0 unidade com valor é recusado, `REVERSAL_LEAVES_VALUE` (EV-10, critério 32). Decisão da sessão, por delegação do dono (22/12) |
+| `c040` | A regra da carga refeita fica; o BRIEF diz quando vale e qual é a saída, e a mensagem também (EV-6, critério 33) |
 | Da sessão | Período fechado responde 422, não 409 (critério 13); a conta de abertura nasce só em quem lança carga (EV-9, `40ea`) |

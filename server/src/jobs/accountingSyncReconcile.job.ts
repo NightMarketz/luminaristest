@@ -2506,6 +2506,8 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
 
 export interface ReconcileRetryOutcome {
   outcome: 'resolved' | 'still_pending';
+  /** What stopped it this time, when known: a sale that waited for the value may now be waiting for its month to reopen. */
+  reason?: Pick<ReconcilePendingCaptureItem, 'reasonCode' | 'reasonDetail'>;
 }
 
 /**
@@ -2548,7 +2550,7 @@ export async function retryOneReconcilePendingItem(
 
   // A retry NEVER writes a new pending row on failure and NEVER resolves one on success itself —
   // the CALLER (ReconcilePendingService.rescan) owns that write, inside its own audited tx
-  // (Fork 4). Passing no reporter here is deliberate, not an omission.
+  // (Fork 4). Passing no reporter here is deliberate, not an omission; `sale.cogs` only listens to the reason, to hand it back.
   const resolvedIfAny = (summary: ReconcileSummary): ReconcileRetryOutcome =>
     summary.synced > 0 || summary.idempotentHits > 0
       ? { outcome: 'resolved' }
@@ -2696,6 +2698,7 @@ export async function retryOneReconcilePendingItem(
       return resolvedIfAny(summary);
     }
     case 'sale.cogs': {
+      let reason: ReconcileRetryOutcome['reason'];
       const row = await loadRow('sales');
       if (!row) return { outcome: 'still_pending' };
       const info = await loadSalePackageInfo(scope.ownerUserId, row.id);
@@ -2714,8 +2717,11 @@ export async function retryOneReconcilePendingItem(
         hasExistingEntry,
         recordSaleCogs: (s, params) => factory.getInventoryService().recordSaleCogs(s, params),
         sync: doSync,
+        reportPending: async ({ reasonCode, reasonDetail }) => {
+          reason = { reasonCode, reasonDetail };
+        },
       });
-      return resolvedIfAny(summary);
+      return { ...resolvedIfAny(summary), reason };
     }
     case 'sale.package.sold': {
       const row = await loadRow('sales');

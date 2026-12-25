@@ -299,4 +299,9 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
   // unitId (`CompanyFiscalProfile`): é do nível da empresa e SE REPETE, igual, no evento de cada unidade resetada —
   // nunca some `companyLevel` entre unidades (dono, questionário, 2026-10-16: "Apaga, conta em toda unidade"). Sem PII.
   'accounting.scope_reset': { keys: ['removed', 'companyLevel'] },
+  // ESTOQUE-COM-VALOR (EV-15) — stock adjustment document. Kind, dates, line count and cents as strings; never a product name,
+  // the note or the typed reason. `reversed`/`aborted` are the person's decision (the steps after it may be finished by the job).
+  'inventory.adjustment_applied': { keys: ['kind', 'occurredOn', 'lineCount', 'valueCents', 'coveredCents', 'postCents', 'entryId'] },
+  'inventory.adjustment_reversed': { keys: ['kind', 'reversalDate', 'lineCount', 'valueCents', 'reasonPresent'] },
+  'inventory.adjustment_aborted': { keys: ['kind', 'reversalDate', 'lineCount', 'valueCents'] },
 };

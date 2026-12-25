@@ -1,11 +1,20 @@
 import type { Prisma } from '@prisma/client';
 import type { StockOriginPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { classifySaleItem, toNum } from '../../../lib/saleLine';
+import { adjustmentInboundKey } from './PhysicalStockSync';
 
 export interface OriginProduct {
   name: string;
   /** `usageType` Sale, Both or absent; an `Internal Use` product never becomes merchandise. */
   isForSale: boolean;
+}
+
+/** One product line of a sale, with the quantity the COGS posting would take out. */
+export interface SoldProductLine {
+  saleId: string;
+  productRef: string;
+  qty: number;
 }
 
 const dataOf = (row: { data: unknown }) => (row.data ?? {}) as Record<string, unknown>;
@@ -49,5 +58,49 @@ export class StockOriginReader {
       out.set(ref, (out.get(ref) ?? 0) + (Number(d.stock) || 0));
     }
     return out;
+  }
+
+  /**
+   * Units per product the physical stock lacks to take back what the adjustment wrote in it. Same rule as the origin's own: the
+   * balance never goes below zero nor below what open sales reserved. A product the adjustment did not write lacks nothing.
+   */
+  async adjustmentShortage(scope: AccountingScope, adjustmentId: string, productRefs: string[], tx: Prisma.TransactionClient): Promise<Map<string, number>> {
+    const origin = this.at(tx);
+    const [movements, units] = [
+      await origin.findTableByInternalName(scope.ownerUserId, 'stockMovements'),
+      await origin.findTableByInternalName(scope.ownerUserId, 'productUnits'),
+    ];
+    const out = new Map<string, number>();
+    if (!movements || !units) return out;
+    const written = (await origin.findRowsByFieldValues(movements.id, 'detailKey', productRefs.map((ref) => adjustmentInboundKey(adjustmentId, ref)))).map(dataOf);
+    const balances = new Map((await origin.findRowsByFieldValue(units.id, 'unitId', scope.unitId)).map(dataOf).map((d) => [String(d.productId), d]));
+    for (const line of written) {
+      const productRef = String(line.productId);
+      const balance = balances.get(productRef);
+      const left = (Number(balance?.stock) || 0) - (Number(line.quantity) || 0);
+      const missing = Math.max(0, Number(balance?.reserved) || 0) - left;
+      if (missing > 0) out.set(productRef, missing);
+    }
+    return out;
+  }
+
+  /** Product lines of the sales among `saleIds` that are still `Finalized` in the unit (a returned sale has no cost to book). */
+  async finalizedProductLines(scope: AccountingScope, saleIds: string[], tx?: Prisma.TransactionClient): Promise<SoldProductLine[]> {
+    if (saleIds.length === 0) return [];
+    const origin = this.at(tx);
+    const [sales, items] = await Promise.all([
+      origin.findTableByInternalName(scope.ownerUserId, 'sales'),
+      origin.findTableByInternalName(scope.ownerUserId, 'saleItems'),
+    ]);
+    if (!sales || !items) return [];
+    const finalized = (await origin.findDataByIds(saleIds))
+      .filter((r) => r.dynamicTableId === sales.id && dataOf(r).status === 'Finalized' && dataOf(r).unitId === scope.unitId)
+      .map((r) => r.id);
+    // Same rule as the COGS bridge (`loadSalePackageInfo`): only a product line with a product reference carries cost.
+    return (await origin.findRowsByFieldValues(items.id, 'saleId', finalized)).flatMap((r) => {
+      const d = dataOf(r);
+      if (classifySaleItem(d) !== 'Product' || !d.productId) return [];
+      return [{ saleId: String(d.saleId), productRef: String(d.productId), qty: toNum(d.quantity) }];
+    });
   }
 }

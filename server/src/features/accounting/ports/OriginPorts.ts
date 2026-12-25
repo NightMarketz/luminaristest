@@ -27,6 +27,8 @@ export interface OriginRow {
 export interface StockRowPort {
   findTableByInternalName(ownerUserId: string, internalName: string): Promise<OriginTableRef | null>;
   findRowsByFieldValue(tableId: string, fieldName: string, value: string): Promise<OriginRow[]>;
+  /** The same for many values, in one query. */
+  findRowsByFieldValues(tableId: string, fieldName: string, values: string[]): Promise<OriginRow[]>;
 }
 
 /**
@@ -38,11 +40,13 @@ export interface StockRowWriterPort {
     user: UserContext,
     tableId: string,
     body: { data: Record<string, unknown> },
-    options: { isSystem: true },
+    options: { isSystem: true; tx?: Prisma.TransactionClient },
   ): Promise<unknown>;
+  /** Uma transação da origem: com o `tx` nas opções, a linha e o delta que o plugin aplica entram juntos ou não entram. */
+  runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
 }
 
-/** Leituras do documento de ajuste de estoque (`products`, `productUnits`), sempre pelo `StockOriginReader`. */
+/** Leituras do documento de ajuste de estoque (`products`, `productUnits`, `sales`, `saleItems`), sempre pelo `StockOriginReader`. */
 export interface StockOriginPort extends StockRowPort {
   /** Busca GLOBAL por id, só linhas vivas — quem chama confere `dynamicTableId` (guarda cross-tenant). */
   findDataByIds(rowIds: string[]): Promise<OriginRow[]>;

@@ -1749,12 +1749,27 @@ export class ApplicationFactory {
     const stockRowPort: StockRowPort = this.repositories.dynamicTable;
     const stockRowWriterPort: StockRowWriterPort = dynamicTableService;
     const productRefPort: ProductRefPort = this.repositories.dynamicTable;
+    const physicalStockSync = new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects);
+    // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
+    // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
+    // NOT through this Service — see that file's comment on why (system actor, no Policy check).
+    const reconcilePendingService = new ReconcilePendingService(
+      this.repositories.reconcilePending,
+      this.policies.accounting,
+      auditService,
+    );
     const stockAdjustmentService = new StockAdjustmentService(
       this.repositories.stockAdjustment,
       this.repositories.inventory,
+      this.repositories.reconcilePending,
+      reconcilePendingService,
+      this.repositories.posting,
+      this.repositories.journalEntry,
       inventoryService,
       new StockOriginReader(this.repositories.dynamicTable),
+      physicalStockSync,
       postingService,
+      auditService,
       this.policies.accounting,
     );
     const depreciationRateService = new DepreciationRateService(
@@ -1777,7 +1792,7 @@ export class ApplicationFactory {
       // LAC-E F-E2: existence gate for inventoryProductRef against the DT `products` catalog.
       new DynamicTableProductRefLookup(productRefPort),
       // F-D2=(b): espelho físico da compra (movimento DT via escrita isSystem, best-effort).
-      new DynamicTablePhysicalStockSync(stockRowWriterPort, stockRowPort, dynamicTableWriteEffects),
+      physicalStockSync,
       // BE-INCR-FIXED-ASSETS PR-5 (F-FA12 → a): modo 4 (fixedAssetItems) resolve class.costAccountId
       // via este repo — mesma instância do resto do módulo C8.
       this.repositories.fixedAssetClass,
@@ -2609,14 +2624,7 @@ export class ApplicationFactory {
         this.repositories.productDestinationDefault, // ITEM-DESTINATION PR-2 (item 19): o mesmo resolver do import
         legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia das tabelas legais da NF-e
       ),
-      // BE-INCR-RECONCILE-PENDING (nó C7, Fork 3-b): HTTP-facing half only (list/rescan). The
-      // WRITE path (reportPending/reportResolved) is wired directly in accountingSyncReconcile.job.ts,
-      // NOT through this Service — see that file's comment on why (system actor, no Policy check).
-      reconcilePending: new ReconcilePendingService(
-        this.repositories.reconcilePending,
-        this.policies.accounting,
-        auditService,
-      ),
+      reconcilePending: reconcilePendingService,
       // BE-INCR-SPED-ECF-FASE3B item 11 (Fork 4→b): e-Lalur/e-Lacs store. Lê o repo de contas do
       // plano só para VALIDAR `accountId` (M310.COD_CTA ∈ J050); nunca posta no razão. ECF 3C (Fork
       // F-3C-2 a): LÊ a DRE (`incomeStatement`) para derivar o PF/BC no fechamento do trimestre — leitura,
