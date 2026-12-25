@@ -193,6 +193,9 @@ export function ImportExportPanel({
   }
 
   const committable = job !== null && job.validRows > 0 && job.status !== 'COMMITTED';
+  // Gravação em parte: só as linhas ainda VALID serão tentadas de novo. `validRows` é o total do arquivo, e sem a lista de
+  // linhas (falha ao carregar) é o que há para mostrar.
+  const pendingRows = job === null || rowsFailed || rows.length === 0 ? job?.validRows ?? 0 : rows.filter((r) => r.status === 'VALID').length;
   const previewRows = rowsToShow(rows);
   const notSavedCount = rows.filter(notSaved).length;
 
@@ -327,7 +330,7 @@ export function ImportExportPanel({
               {committing ? <FiRefreshCw className="animate-spin" size={16} /> : <FiCheckCircle size={16} />}
               {committing
                 ? t('importExport.import.committing', 'Confirmando…')
-                : t('importExport.import.confirm', 'Confirmar importação ({{count}})', { count: job.validRows })}
+                : t('importExport.import.confirm', 'Confirmar importação ({{count}})', { count: pendingRows })}
             </button>
           </div>
         )}
