@@ -20,7 +20,7 @@ interface Envelope<T> {
 export type ReconcilePendingReasonCode = ReconcilePendingReasonCodeInput;
 
 /**
- * Os 15 códigos do enum, na ordem do BE. `satisfies` + o teste do painel (todo código tem rótulo) fecham o mapa sobre
+ * Os códigos do enum, na ordem do BE. `satisfies` + o teste do painel (todo código tem rótulo) fecham o mapa sobre
  * o contrato: um código novo no enum quebra o tsc do `REASON_LABELS`.
  */
 export const RECONCILE_PENDING_REASON_CODES = [
@@ -40,6 +40,8 @@ export const RECONCILE_PENDING_REASON_CODES = [
   'JCP_JA_PAGO',
   'CANCEL_REDRIVE_FAILED',
   'STOCK_NOT_VALUED',
+  'PHYSICAL_BLOCKED',
+  'LEDGER_BLOCKED',
 ] as const satisfies readonly ReconcilePendingReasonCode[];
 
 export const reconcilePendingService = {

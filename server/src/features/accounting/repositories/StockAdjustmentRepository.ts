@@ -63,6 +63,14 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id }, date, tx);
   }
 
+  public async findStalled(now: Date, untouchedSince: Date): Promise<Array<{ id: string; userId: string; unitId: string }>> {
+    return prisma.stockAdjustment.findMany({
+      where: { status: { in: [...ADJUSTMENT_INTENT_STATUSES] }, deletedAt: null, updatedAt: { lt: untouchedSince }, ...leaseFree(now) },
+      select: { id: true, userId: true, unitId: true },
+      orderBy: { updatedAt: 'asc' },
+    });
+  }
+
   public async startReversal(
     scope: AccountingScope,
     id: string,
