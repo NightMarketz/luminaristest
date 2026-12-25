@@ -19,7 +19,7 @@ import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFi
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
-import type { IPayableRepository } from '../repositories/IPayableRepository';
+import type { IPayableTaxCreditRepository } from '../paises/br/repositories/IPayableTaxCreditRepository';
 import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
 import type { AuditService } from '../../platform/public/audit';
 import type { PisCofinsConfirmInput, PisCofinsPreviewInput } from '../dtos/PisCofinsDto';
@@ -165,7 +165,7 @@ export class PisCofinsAssessmentService {
     private readonly fiscalProfileRepo: IFiscalProfileRepository,
     private readonly accountRepo: IAccountRepository,
     private readonly postingRepo: IPostingRepository,
-    private readonly payableRepo: Pick<IPayableRepository, 'findPisCofinsCredits'>,
+    private readonly payableRepo: Pick<IPayableTaxCreditRepository, 'findPisCofinsCredits'>,
     private readonly policy: IAccountingPolicy,
     private readonly auditService: AuditService,
     /** PR-3 (item 17): a provisão em 2 commits do X7, reusada — não há 2ª implementação do bridge. */

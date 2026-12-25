@@ -114,6 +114,7 @@ import { FixedAssetRepository } from '../features/accounting/repositories/FixedA
 import { FiscalDocumentRepository } from '../features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/paises/br/repositories/LalurRepository';
+import { PayableTaxCreditRepository } from '../features/accounting/paises/br/repositories/PayableTaxCreditRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
@@ -2094,13 +2095,14 @@ export class ApplicationFactory {
       { families: () => this.services.complianceCycle.families(), units: this.repositories.dynamicTable },
     );
     // Hoisted no LEGAL-PARAMS PR-4: o TaxAssessmentRecalcService também o injeta.
+    const payableTaxCreditRepository = new PayableTaxCreditRepository(); // PAIS-NA-BORDA F5 P3: créditos de PIS/Cofins e de IBS/CBS
     const pisCofinsAssessmentService = new PisCofinsAssessmentService(
       this.repositories.taxAssessment,
       this.repositories.companyFiscalProfile,
       this.repositories.fiscalProfile,
       this.repositories.account,
       this.repositories.posting,
-      this.repositories.payable, // item 6 (PR-1): crédito de PIS/Cofins das NF-e do mês, só leitura
+      payableTaxCreditRepository, // item 6 (PR-1): crédito de PIS/Cofins das NF-e do mês, só leitura
       this.policies.accounting,
       auditService,
       taxAssessmentService, // X8 PR-3 (item 17): a provisão em 2 commits do X7, reusada
@@ -2210,7 +2212,7 @@ export class ApplicationFactory {
       this.repositories.account,
       postingService, // item 12: reclassificação em 2 commits
       buildIbsCbsRevenueAccounts(new AccountingBindingRepository()), // lacuna #826-2: papéis de receita do binding
-      this.repositories.payable, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
+      payableTaxCreditRepository, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
       new IbsCbsPacoteRepository(), // PR-3 itens 17–18: pacote pré-pago (razão + subrazão do saldo)
       this.repositories.bankSettlement, // PR-4 item 20: recibos de split da competência
     );

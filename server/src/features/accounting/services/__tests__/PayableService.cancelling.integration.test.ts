@@ -13,6 +13,7 @@ import { pushTestSchema, seedUnit } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
 import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { PayableTaxCreditRepository } from '@/features/accounting/paises/br/repositories/PayableTaxCreditRepository';
 import { PayableRepository } from '@/features/accounting/repositories/PayableRepository';
 import { BankSettlementRepository } from '@/features/accounting/repositories/BankSettlementRepository';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
@@ -439,7 +440,7 @@ describe('CANCELLING PR-0 — cancelPayable em 2 commits (intenção persistida)
       await gravaIntencao(pay.id, 6);
       const aberto = await repo.findOutstanding(scope());
       expect(aberto.map((p) => p.id)).toContain(pay.id);
-      const creditos = await repo.findPisCofinsCredits(scope(), '2026-06-01', '2026-06-30', { pisBp: 165, cofinsBp: 760 });
+      const creditos = await new PayableTaxCreditRepository().findPisCofinsCredits(scope(), '2026-06-01', '2026-06-30', { pisBp: 165, cofinsBp: 760 });
       expect(creditos.map((c) => c.payableId)).toContain(pay.id);
       const baixaveis = await new BankSettlementRepository().findSettleableTitles(scope(), 'PAYABLE');
       expect(baixaveis.map((b) => b.id)).not.toContain(pay.id);
