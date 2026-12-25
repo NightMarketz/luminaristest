@@ -81,7 +81,8 @@ describe('POST /api/accounting/post — ITG 2000 item 36 em período fechado e r
       const res = await post(lancamento(`sem razão, sourceType ${sourceType}`, '2026-06-22', { sourceType, sourceId: `itg2000-http-${sourceType}` }));
 
       expect(res.status).toBe(400);
-      expect(JSON.stringify(res.body)).toContain('registro extemporâneo');
+      // Desde a lacuna 9882 a rota só aceita a origem manual: a recusa vem antes da razão extemporânea.
+      expect(JSON.stringify(res.body)).toContain('sourceType');
       expect(await contarLancamentos()).toBe(antes);
     },
   );
@@ -89,7 +90,7 @@ describe('POST /api/accounting/post — ITG 2000 item 36 em período fechado e r
   it('o marcador interno de gravador automático enviado no corpo é descartado: continua 400', async () => {
     const antes = await contarLancamentos();
     const res = await post(
-      lancamento('sem razão, marcador forjado', '2026-06-23', { sourceType: 'ap.payment', sourceId: 'itg2000-http-forjado', automaticWriter: true }),
+      lancamento('sem razão, marcador forjado', '2026-06-23', { sourceType: 'manual', sourceId: 'itg2000-http-forjado', automaticWriter: true }),
     );
 
     expect(res.status).toBe(400);
