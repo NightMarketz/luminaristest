@@ -168,6 +168,17 @@ describe('NfeSaleReconciliationService.reconcileSale', () => {
     expect(postingService.postEntry).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['reversedById preenchido', { reversedById: 'rev-1' }],
+    ['status Reversed', { status: 'Reversed' }],
+  ])('lacuna 29f1: venda cancelada (%s) → 409 SALE_ENTRY_REVERSED, nada anexado', async (_nome, estorno) => {
+    const { svc, postingService } = build({ journalEntryRepo: { findBySource: jest.fn(async () => ({ ...anchorEntry(), ...estorno })) } });
+    await expect(svc.reconcileSale(scope, { saleId: 'sale-1', xml: '<xml/>' })).rejects.toMatchObject({
+      statusCode: 409, errorCode: 'SALE_ENTRY_REVERSED',
+    });
+    expect(postingService.attachSourceDocument).not.toHaveBeenCalled();
+  });
+
   it('divergência de total → SINALIZA no relatório, ainda anexa, mas NÃO posta', async () => {
     // NF-e total = 120,00; venda lançada = 100,00 → diferença de 2000 centavos.
     parseNfeMock.mockReturnValue(makeParsedNfe({ vNFCents: 12000 }));

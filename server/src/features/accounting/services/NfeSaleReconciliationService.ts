@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from '../../../lib/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/errors';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import logger from '../../../lib/logger';
 import { parseNfe } from '../../../lib/nfe';
@@ -95,6 +95,15 @@ export class NfeSaleReconciliationService {
       throw new NotFoundError(
         `NF-e de venda órfã: nenhuma venda lançada para saleId '${input.saleId}' ` +
           `(${SALE_SOURCE_TYPE}). Informe a venda correspondente.`,
+      );
+    }
+
+    // Lacuna 29f1: venda cancelada mantém o lançamento (status Reversed, com reversedById). Anexar a nota a ele daria
+    // proveniência a uma receita que já não existe.
+    if (anchor.reversedById || anchor.status === 'Reversed') {
+      throw new ConflictError(
+        `A venda '${input.saleId}' foi cancelada e o lançamento dela está estornado. A NF-e não pode ser vinculada a ela.`,
+        'SALE_ENTRY_REVERSED',
       );
     }
 
