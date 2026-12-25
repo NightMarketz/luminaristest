@@ -41,8 +41,9 @@
 //     --db          default: resolvido de DATABASE_URL (mesma regra do Prisma: caminho relativo
 //                   é relativo a server/prisma/, onde mora schema.prisma)
 //     --backup-dir  default: <repo>/backups/migrate-deploy
-//     --exigir-banco  a instância já teve banco (o deploy.mjs passa): banco ausente é FALHA, sem criar nada
-//                     (volume trocado ou DATABASE_URL errado). Sem a flag, banco ausente = primeiro deploy.
+//     --exigir-banco  a instância já teve banco (o deploy.mjs passa): banco ausente, de 0 byte ou sem a tabela
+//                     _prisma_migrations é FALHA, sem criar nem migrar nada (volume trocado ou DATABASE_URL
+//                     errado). Sem a flag, banco ausente = primeiro deploy.
 //   node scripts/migrate-deploy.mjs --self-check
 //     não toca em nenhum banco do projeto — monta SQLite temporário, roda o fluxo completo
 //     (caminho feliz 2x + 1 caminho de falha forjada) e assere backup/checagens/exit code.
@@ -224,16 +225,35 @@ async function verifyPost(dbPath, preCounts) {
   return problems;
 }
 
+/**
+ * Por que o arquivo não é o banco de uma instância que já teve deploy (`null` = é). Arquivo ilegível devolve `null`:
+ * o backup, que vem em seguida, aborta com o diagnóstico próprio.
+ */
+async function motivoNaoEBanco(dbPath) {
+  if (!existsSync(dbPath)) return 'BANCO AUSENTE';
+  if (statSync(dbPath).size === 0) return 'ARQUIVO DE 0 BYTE';
+  const db = client(dbPath);
+  try {
+    const found = await db.$queryRawUnsafe(`SELECT name FROM sqlite_master WHERE type='table' AND name='_prisma_migrations'`);
+    return found.length ? null : 'BANCO SEM _prisma_migrations';
+  } catch {
+    return null;
+  } finally {
+    await db.$disconnect();
+  }
+}
+
 /** Fluxo completo. Lança em qualquer falha; a mensagem já vem com a instrução de restauração. */
 async function run({ dbFlag, backupDir, exigirBanco }) {
   const dbPath = resolveDbPath(dbFlag, process.env.DATABASE_URL);
   console.log(`alvo: ${dbPath}`);
 
   // Antes de tudo: o `migrate deploy` criaria um banco vazio e o app subiria sobre ele com exit 0.
-  if (exigirBanco && !existsSync(dbPath)) {
+  const motivo = exigirBanco ? await motivoNaoEBanco(dbPath) : null;
+  if (motivo) {
     console.log('MIGRACAO_APLICADA=nao');
     throw new Error(
-      `BANCO AUSENTE em ${dbPath}, mas esta instância já teve deploy — nada foi criado nem migrado.\n` +
+      `${motivo} em ${dbPath}, mas esta instância já teve deploy — nada foi criado nem migrado.\n` +
         `  O QUE FAZER: confira se o volume de dados é o certo (nome do projeto compose/slug) e o DATABASE_URL.\n` +
         `  Se o banco se perdeu, restaure o último backup nesse caminho e rode o deploy de novo.`,
     );

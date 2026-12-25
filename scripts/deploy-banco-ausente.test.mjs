@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -43,6 +43,38 @@ test('migrate-deploy --exigir-banco: banco ausente falha com mensagem clara e n�
     s.cleanup();
   }
 });
+
+for (const [caso, preparar, mensagem] of [
+  ['arquivo de 0 byte', (db) => writeFileSync(db, ''), /ARQUIVO DE 0 BYTE em /],
+  [
+    'SQLite sem _prisma_migrations',
+    (db) => {
+      const Database = require('better-sqlite3');
+      const conn = new Database(db);
+      conn.exec('CREATE TABLE outra(id INTEGER)');
+      conn.close();
+    },
+    /BANCO SEM _prisma_migrations em /,
+  ],
+]) {
+  test(`migrate-deploy --exigir-banco: ${caso} não é o banco da instância`, () => {
+    const s = sandbox();
+    try {
+      mkdirSync(dirname(s.db));
+      preparar(s.db);
+      const antes = readFileSync(s.db);
+      const r = s.migrate(['--exigir-banco']);
+      assert.equal(r.status, 1, r.out);
+      assert.match(r.out, mensagem);
+      assert.match(r.out, /nada foi criado nem migrado/);
+      assert.match(r.out, /^MIGRACAO_APLICADA=nao$/m);
+      assert.deepEqual(readFileSync(s.db), antes, 'o arquivo não pode ser tocado');
+      assert.equal(existsSync(s.backups), false);
+    } finally {
+      s.cleanup();
+    }
+  });
+}
 
 test('migrate-deploy sem a flag: primeiro deploy continua; com o banco presente, a flag não atrapalha', () => {
   const s = sandbox();
