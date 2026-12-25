@@ -191,3 +191,20 @@ describe('useSalesCreateForm — venda atômica', () => {
         expect(new Set(keys()).size).toBe(2);
     });
 });
+
+/** L-20261203-064442-0c81: o corpo real leva TODOS os itens, na ordem. */
+describe('useSalesCreateForm — corpo da venda com vários itens', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        post.mockResolvedValue(created);
+    });
+
+    it('os dois itens vão no mesmo pedido', async () => {
+        const view = open();
+        act(() => view.result.current.addItem());
+        act(() => view.result.current.updateItem(view.result.current.state.items[1].id, { productId: 'p2', unitPrice: 30 }));
+        await submit(view, true);
+        const { items } = post.mock.calls[0][1] as { items: Array<{ productId?: string }> };
+        expect(items.map((i) => i.productId)).toEqual(['p1', 'p2']);
+    });
+});
