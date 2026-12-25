@@ -1,6 +1,7 @@
 import { apiClient } from '../api/api-client';
 import type {
   ComplianceCycleRunResultInput,
+  TaxObligationInputInput,
   TaxObligationListQueryInput,
   TaxObligationMarkInput,
   TaxObligationScopeInput,
@@ -32,6 +33,11 @@ export const taxObligationsService = {
 
   async unmark(id: string, body: TaxObligationScopeInput): Promise<TaxObligationViewInput> {
     return (await apiClient.post<Envelope<TaxObligationViewInput>>(`/accounting/tax-obligations/${id}/unmark`, body, { silent: true })).data;
+  },
+
+  /** O que entra no cálculo. O servidor grava na família inteira do período (IRPJ e CSLL). */
+  async setInput(id: string, body: TaxObligationInputInput): Promise<TaxObligationViewInput> {
+    return (await apiClient.put<Envelope<TaxObligationViewInput>>(`/accounting/tax-obligations/${id}/input`, body, { silent: true })).data;
   },
 
   async reprocess(id: string, body: TaxObligationScopeInput): Promise<TaxObligationViewInput> {

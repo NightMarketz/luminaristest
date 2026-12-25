@@ -43,6 +43,15 @@ export interface TaxAssessment {
   confirmedAt: string;
 }
 
+/** O que os clientes retiveram no período e ainda não foi deduzido. Sugestão: não entra no cálculo nem se grava sozinha. */
+export interface RetencaoSugerida {
+  tributo: 'IRPJ' | 'CSLL';
+  tipo: 'IRRF' | 'CSLL_RETIDA';
+  valorCents: string;
+  jaDeduzidoCents: string;
+  ids: string[];
+}
+
 const enc = encodeURIComponent;
 
 export const taxAssessmentsService = {

@@ -18,7 +18,7 @@ interface Dados {
 export type AvisoAcao = { erro: false; resumo: ComplianceCycleRunResultInput; salvo?: boolean } | { erro: true; texto: string };
 
 /** 409 de quem chegou depois: a obrigação já não está como a tela mostrava. */
-const MUDOU = ['TAX_OBLIGATION_TRANSITION_CONFLICT', 'TAX_OBLIGATION_INVALID_TRANSITION', 'TAX_OBLIGATION_NOT_MARKED'];
+const MUDOU = ['TAX_OBLIGATION_TRANSITION_CONFLICT', 'TAX_OBLIGATION_INVALID_TRANSITION', 'TAX_OBLIGATION_NOT_MARKED', 'TAX_OBLIGATION_INPUT_CLOSED'];
 const TEXTO_DO_CODIGO: Record<string, [string, string]> = {
   TAX_OBLIGATION_PERIOD_OPEN: ['periodOpen', 'O período desta obrigação ainda não acabou: só dá para marcar depois que ele terminar. Se ela não é devida, use "Não é devida".'],
   TAX_OBLIGATION_HAS_OWN_RECORD: ['ownRecord', 'Esta obrigação é concluída pelo registro dela no sistema e não aceita marcação.'],
@@ -160,6 +160,14 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
   const desfazer = (id: string) => agir(id, () => taxObligationsService.unmark(id, { unitId }));
   // O reprocessamento pode ter gravado antes de falhar: recarrega de todo modo.
   const recalcular = (id: string) => agir(id, () => taxObligationsService.reprocess(id, { unitId }), true);
+  /** Grava a entrada e recalcula. `true` = a entrada ficou gravada, mesmo que o recálculo falhe: aí o texto diz as duas coisas. */
+  async function informar(id: string, input: Record<string, unknown>) {
+    if (!(await agir(id, () => taxObligationsService.setInput(id, { unitId, input })))) return false;
+    if (!(await recalcular(id))) {
+      setErroAcao({ chave, id, texto: tRef.current('taxObligations.error.savedNotRecalculated', 'Os dados foram salvos, mas o recálculo falhou. Use "Recalcular esta" para tentar de novo.') });
+    }
+    return true;
+  }
   const limparErro = useCallback(() => setErroAcao(null), []);
 
   return {
@@ -167,6 +175,7 @@ export function useCalendarioFiscal(unitId: string, ano: number) {
     marcar,
     desfazer,
     recalcular,
+    informar,
     limparErro,
     dados: dados?.chave === chave ? dados : null,
     aviso: aviso?.chave === chave ? aviso : null,

@@ -3197,6 +3197,51 @@
     "title": "Política contábil"
   },
   "taxAssessment": {
+    "entrada": {
+      "escolha": "Escolha",
+      "modo": {
+        "titulo": "Como o mês foi apurado",
+        "RECEITA_BRUTA": "Estimativa sobre a receita bruta",
+        "BALANCETE": "Balancete, para suspender ou reduzir o imposto"
+      },
+      "deducoes": {
+        "titulo": "Deduções",
+        "vazio": "Nenhuma dedução informada.",
+        "tipo": "Tipo",
+        "valor": "Valor (R$)",
+        "tributo": "Tributo",
+        "retentor": "Quem reteve",
+        "retentorOpcional": "Quem reteve (opcional)",
+        "documento": "Documento",
+        "documentoOpcional": "Documento (opcional)",
+        "remover": "Remover dedução",
+        "adicionar": "Adicionar dedução",
+        "tipos": {
+          "IRRF": "IRRF retido por cliente",
+          "CSLL_RETIDA": "CSLL retida por cliente",
+          "OUTRA": "Outra dedução"
+        }
+      },
+      "retentores": {
+        "PJ_PRIVADA": "Empresa privada",
+        "ORGAO_FEDERAL": "Órgão federal",
+        "ENTIDADE_ADM_FEDERAL": "Outra entidade da administração federal",
+        "ORGAO_ESTADUAL_MUNICIPAL": "Órgão estadual ou municipal"
+      },
+      "estimativas": {
+        "titulo": "Estimativas pagas no ano",
+        "mes": "Mês",
+        "dica": "Preencha só o mês em que o valor pago foi diferente do confirmado. Em branco, vale o confirmado. Zero quer dizer que o mês não foi pago."
+      },
+      "erro": {
+        "modoObrigatorio": "Escolha como o mês foi apurado.",
+        "deducoesDemais": "São até 50 deduções por período. Junte as do mesmo tipo.",
+        "valorInvalido": "Informe o valor da dedução em reais, maior que zero. Exemplo: 1.234,56.",
+        "documentoObrigatorio": "Esta dedução precisa do número do documento que a comprova.",
+        "retentorObrigatorio": "Escolha quem reteve a CSLL.",
+        "estimativaInvalida": "Informe o valor pago em reais. Exemplo: 1.234,56. Use 0 se o mês não foi pago."
+      }
+    },
     "ibsCbsErro": {
       "IBS_CBS_ANTES_DE_2027": "A apuração de IBS/CBS começa em 01/2027.",
       "IBS_CBS_SIMPLES_MEI": "Optante pelo Simples Nacional ou MEI recolhe IBS/CBS no DAS.",
@@ -4103,7 +4148,7 @@
         "message": "As obrigações de depois dele saem do calendário.",
         "confirm": "Salvar"
       },
-      "error": {
+      "error": {"savedNotRecalculated": "Os dados foram salvos, mas o recálculo falhou. Use \"Recalcular esta\" para tentar de novo.", 
         "save": "Não foi possível salvar as configurações.",
         "closure": "Com a baixa do CNPJ, informe o encerramento da atividade, igual à baixa ou anterior a ela.",
         "ecdIncompleta": "O perfil do ano tem a ECD com campo vazio: corrija a ECD antes de salvar.",
@@ -4167,6 +4212,7 @@
     "error": {"load": "Erro ao carregar o calendário.", "run": "Não foi possível atualizar o calendário.", "copy": "Não foi possível copiar o perfil.", "running": "O calendário desta empresa já está sendo atualizado. Aguarde um momento e tente de novo.", "rateLimit": "Muitas atualizações seguidas. Espere alguns minutos e tente de novo.", "forbidden": "Você pode ver o calendário, mas não alterá-lo.", "periodOpen": "O período desta obrigação ainda não acabou: só dá para marcar depois que ele terminar. Se ela não é devida, use \"Não é devida\".", "ownRecord": "Esta obrigação é concluída pelo registro dela no sistema e não aceita marcação.", "changed": "A obrigação mudou enquanto a tela estava aberta. Confira a situação antes de tentar de novo.", "action": "Não foi possível concluir a ação."},
     "empty": {"filter": "Nenhuma obrigação neste filtro.", "future": "O calendário de {{ano}} é montado quando o ano começar.", "past": "O sistema não acompanhou as obrigações de {{ano}}.", "noProfile": "Não há perfil fiscal de {{ano}}, e ainda não há obrigações deste ano.", "notBuilt": "O calendário de {{ano}} ainda não foi montado. Use Atualizar agora."},
     "rollover": {"banner": "Não há perfil fiscal de {{ano}}: os prazos seguem o regime de {{anterior}} e nada é calculado.", "copy": "Copiar o perfil de {{anterior}}", "notCopied": "Não vão junto para {{ano}}:", "item": {"bookNumber": "Número de ordem do livro da ECD", "ecfReceipt": "Recibo e trava da ECF", "priorRevenue": "Receita total do ano anterior", "trackingSince": "Mês de início do acompanhamento"}, "cancel": "Cancelar", "confirm": "Copiar"},
+    "informar": {"abrir": "Informar dados", "titulo": "Informar dados do IRPJ e da CSLL · {{periodo}}", "dica": "Vale para o IRPJ e para a CSLL do período. Ao salvar, o valor é recalculado; nada é confirmado.", "salvar": "Salvar e recalcular", "salvando": "Salvando…"},
     "mark": {"paid": "Marcar como paga", "filed": "Marcar como entregue", "waive": "Não é devida", "undo": "Desfazer", "recalculate": "Recalcular esta", "registerDas": "Registrar o DAS", "receipt": "Recibo (opcional)", "reason": "Motivo", "reasonRequired": "Informe o motivo.", "save": "Salvar", "cancel": "Cancelar", "undoTitle": "Desfazer a marcação?", "undoMessage": "A obrigação volta a Prevista, e o que a marcação registrou (recibo ou motivo) sai dela.", "undoConfirm": "Sim, desfazer"},
     "detail": {"source": "Norma do prazo", "goTo": "Ir para {{aba}}", "preview": "Prévia", "tax": "Tributo", "base": "Base", "due": "Devido", "notices": "Avisos", "blocking": "Impede a confirmação automática", "calculatedAt": "Calculado em {{data}}"}
   }

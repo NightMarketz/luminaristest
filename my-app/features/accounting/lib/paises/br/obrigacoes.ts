@@ -13,6 +13,8 @@ export interface ObrigacaoUi {
   aceitaMarcacao: boolean;
   /** Onde se faz o registro próprio, para a que não aceita marcação. */
   registrarEm?: { aba: AbaDestino; chave: string; texto: string };
+  /** O cálculo recebe dados que só a pessoa tem (deduções, modo do mês, estimativas pagas). */
+  entrada?: 'IRPJ_CSLL';
 }
 
 const pagamento: ObrigacaoUi = { tipo: 'PAGAMENTO', registroProprio: false, aceitaMarcacao: true };
@@ -20,8 +22,8 @@ const declaracao: ObrigacaoUi = { tipo: 'DECLARACAO', registroProprio: false, ac
 
 export const OBRIGACOES_UI: Readonly<Record<string, ObrigacaoUi>> = {
   DAS: { tipo: 'PAGAMENTO', registroProprio: true, aceitaMarcacao: false, registrarEm: { aba: 'apuracao', chave: 'registerDas', texto: 'Registrar o DAS' } },
-  DARF_IRPJ: pagamento,
-  DARF_CSLL: pagamento,
+  DARF_IRPJ: { ...pagamento, entrada: 'IRPJ_CSLL' },
+  DARF_CSLL: { ...pagamento, entrada: 'IRPJ_CSLL' },
   PIS: pagamento,
   COFINS: pagamento,
   CBS: pagamento,

@@ -73,7 +73,7 @@ export function CalendarioFiscalPanel({ unitId, units, onIrPara }: {
   const [filtro, setFiltro] = useState<Filtro>('open');
   const [pagina, setPagina] = useState(1);
   const [aberta, setAberta] = useState<string | null>(null);
-  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil, erroAcao, salvarConfiguracoes, marcar, desfazer, recalcular, limparErro } = useCalendarioFiscal(unitId, ano);
+  const { dados, aviso, podeEscrever, ocupado, atualizar, copiarPerfil, erroAcao, salvarConfiguracoes, marcar, desfazer, recalcular, informar, limparErro } = useCalendarioFiscal(unitId, ano);
 
   const ordenadas = useMemo(() => [...(dados?.obrigacoes ?? [])].sort((a, b) => a.dueDate.localeCompare(b.dueDate)), [dados]);
   const filtradas = ordenadas.filter((o) => FILTROS[filtro][1](o.state));
@@ -184,6 +184,7 @@ export function CalendarioFiscalPanel({ unitId, units, onIrPara }: {
             onMarcar={(marca) => marcar(detalhe.id, marca)}
             onDesfazer={() => desfazer(detalhe.id)}
             onRecalcular={() => recalcular(detalhe.id)}
+            onInformar={(entrada) => informar(detalhe.id, entrada)}
             onIrPara={(aba) => onIrPara(aba, ano)}
           />
         </ObrigacaoDetalhe>

@@ -40,7 +40,7 @@ export interface DasForm {
 }
 export type DasFormError = 'numeroObrigatorio' | 'valorInvalido' | 'vencimentoInvalido';
 
-const VALOR_BR = /^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/;
+export const VALOR_BR = /^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/;
 
 export function toDasRegistro(unitId: string, f: DasForm): { ok: true; body: SimplesDasRegistroInput } | { ok: false; error: DasFormError } {
   const numero = f.numeroDocumento.trim();
