@@ -53,4 +53,14 @@ describe('PersonCard', () => {
     expect(img.style.display).toBe('none');
     expect(initials.style.display).toBe('flex');
   });
+
+  it('Enter e espaço num botão interno não abrem o registro nem cancelam o botão', () => {
+    const onSelect = vi.fn();
+    render(<PersonCard person={person} onSelect={onSelect} onDeleteClick={vi.fn()} tableId="t" tableSchema={{ fields: [] } as never} />);
+    for (const botao of [screen.getByTitle('Inativar'), screen.getByText('editar')]) {
+      expect(fireEvent.keyDown(botao, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(botao, { key: ' ' })).toBe(true);
+    }
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });
