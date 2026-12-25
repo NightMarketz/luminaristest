@@ -641,3 +641,18 @@ describe('rascunho e exclusão', () => {
       release();
     });
   });
+
+/** L-20261203-065447-482f: a falha da carga da lista é dita na tela. */
+describe('CrmReportBuilder — falha ao carregar a lista', () => {
+  beforeEach(() => {
+    Object.values(svc).forEach((f) => f.mockReset());
+    fieldsOf.mockReset().mockResolvedValue(PROPOSAL_SCHEMA);
+  });
+  afterEach(() => cleanup());
+
+  it('mostra o aviso com o erro do servidor', async () => {
+    svc.list.mockRejectedValue({ success: false, code: 'REPORT_NOT_FOUND', message: 'x', status: 404 });
+    render(<CrmReportBuilder />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Relatório não encontrado.');
+  });
+});
