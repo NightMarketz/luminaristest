@@ -60,12 +60,18 @@ import { SPLIT_ACCOUNT_NOT_CONFIGURED, SPLIT_IBS_CBS_KIND } from '../models/Bank
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
-import type { CancelRedriveResult, ReconcilePendingRecorder } from './reconcilePendingRecorder';
+import {
+  RECEIPT_CANCEL_POISON,
+  cancelFailureResult,
+  settlementFailure,
+  type CancelRedriveResult,
+  type ReconcilePendingRecorder,
+} from './reconcilePendingRecorder';
 import type { AuditService } from './AuditService';
 import type { PostingService } from './PostingService';
 import type { AccountingScope } from '../models/AccountingScope';
 import { accountingScopeWhere } from '../models/AccountingScope';
-import { WITHHOLDING_KIND } from '../models/Payable.model';
+import { SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, WITHHOLDING_KIND } from '../models/Payable.model';
 import type { SufferedWithholdingService } from './SufferedWithholdingService';
 import { resolveOrCreateCounterpartyId } from './counterpartyResolution';
 
@@ -121,14 +127,14 @@ function reconcileBlockedCode(error: unknown): string | null {
   return error instanceof AppError && RECONCILE_BLOCKED_CODES.includes(error.errorCode) ? error.errorCode : null;
 }
 
-/** Contadores do re-drive das baixas; `blockedCode` = o último código determinístico que barrou uma delas. */
+/** Contadores do re-drive das baixas; `falhas` = os erros que as barraram. */
 interface ReceiptTally {
   receiptsPosted: number;
   finalized: number;
   reversalsCompleted: number;
   blocked: number;
   failed: number;
-  blockedCode?: string;
+  falhas: unknown[];
 }
 
 export class ReceivableService {
@@ -619,6 +625,8 @@ export class ReceivableService {
       });
       // CANCELLING PR-0 (0.6, F-AR-1 a): concluir por qualquer caminho fecha a pendência `receipt.cancel` na mesma tx.
       await this.pendingRecorder?.resolve(scope, RECEIPT_CANCEL_PENDING_SOURCE_TYPE, receiptId, tx);
+      // O que prendia o título era este recibo: se ele continuar `RECEIVING`, o job o reencontra como candidato novo.
+      await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, receivableId, tx);
       return { receipt: cancelled, completed: true };
     });
   }
@@ -718,9 +726,11 @@ export class ReceivableService {
     }
     const row = await this.receivableRepo.findByIdWithReceipts(scope, receivableId);
     if (row?.status !== 'RECEIVING') return { outcome: 'completed' };
-    const { blockedCode } = await this.redriveSettlements(scope, row.receipts.filter((r) => r.status === 'ACTIVE'));
+    const { falhas } = await this.redriveSettlements(scope, row.receipts.filter((r) => r.status === 'ACTIVE'));
     if ((await this.receivableRepo.findById(scope, receivableId))?.status !== 'RECEIVING') return { outcome: 'completed' };
-    return blockedCode ? { outcome: 'blocked', code: blockedCode } : { outcome: 'still_pending' };
+    const { error, result } = settlementFailure(falhas);
+    await this.pendingRecorder?.recordSettlementFailure(scope, receivableId, error);
+    return result;
   }
 
   /**
@@ -729,7 +739,7 @@ export class ReceivableService {
    * sobrou em `RECEIVING`. Uma falha não aborta as demais.
    */
   private async redriveSettlements(scope: AccountingScope, receipts: readonly ReceivableReceipt[]): Promise<ReceiptTally> {
-    const tally: ReceiptTally = { receiptsPosted: 0, finalized: 0, reversalsCompleted: 0, blocked: 0, failed: 0 };
+    const tally: ReceiptTally = { receiptsPosted: 0, finalized: 0, reversalsCompleted: 0, blocked: 0, failed: 0, falhas: [] };
     for (const receipt of receipts) {
       if (receipt.kind === WITHHOLDING_KIND) continue; // item 24: anda junto com o recibo do caixa que a trouxe
       try {
@@ -790,15 +800,16 @@ export class ReceivableService {
                   remainingCents: String(centsFromDb(receivable!.amountCents) - receivedCentsAfter),
                 },
               });
+              await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, receipt.receivableId, tx);
               tally.finalized += 1;
             }
           });
         }
       } catch (error) {
+        tally.falhas.push(error);
         const skipCode = reconcileBlockedCode(error);
         if (skipCode) {
           tally.blocked += 1;
-          tally.blockedCode = skipCode;
           logger.warn('AR reconcile: receipt re-drive blocked — deterministic non-retriable code', {
             receiptId: receipt.id, code: skipCode,
           });
@@ -823,6 +834,7 @@ export class ReceivableService {
       try {
         if (await this.settleStrandedReceiving(scope, receivableId)) tally.finalized += 1;
       } catch (error) {
+        tally.falhas.push(error);
         tally.failed += 1;
         logger.warn('AR reconcile: recálculo do título em RECEIVING falhou', { receivableId, error });
       }
@@ -841,16 +853,18 @@ export class ReceivableService {
         logger.warn('AR reconcile: título em RECEIVING com saldo diferente da soma dos recibos ativos — não recalculado', { receivableId });
         return false;
       }
-      return (await this.receivableRepo.finalizeIfReceiving(scope, receivableId, centsFromDb(row.amountCents), tx)) === 1;
+      const saiu = (await this.receivableRepo.finalizeIfReceiving(scope, receivableId, centsFromDb(row.amountCents), tx)) === 1;
+      if (saiu) await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, receivableId, tx);
+      return saiu;
     });
   }
 
   /**
    * Re-drive de UM recebimento ativo cujo lançamento já foi estornado (o que o `retryOneReconcilePendingItem` chama para `receipt.cancel`).
-   * `completed` = concluído agora OU nada a concluir (recibo já cancelado / lançamento não estornado: a pendência é obsoleta). O BLOCKED
-   * determinístico (`RECEIPT_REVERSAL_INVARIANT_CODE`) sobe como erro (o `rescan` o trata como "continua pendente").
+   * `completed` = concluído agora OU nada a concluir (recibo já cancelado / lançamento não estornado: a pendência é obsoleta). A falha é
+   * classificada e gravada, sem lançar.
    */
-  async redriveReceiptCancellation(scope: AccountingScope, receiptId: string): Promise<{ outcome: 'completed' }> {
+  async redriveReceiptCancellation(scope: AccountingScope, receiptId: string): Promise<CancelRedriveResult> {
     if (!this.policy.canManageReceivable(scope)) {
       throw new ForbiddenError('Você não tem permissão para reconciliar contas a receber.');
     }
@@ -858,9 +872,14 @@ export class ReceivableService {
     if (!receipt || receipt.status !== 'ACTIVE') return { outcome: 'completed' };
     const settlement = await this.posting.findEntryBySource(scope, AR_RECEIPT_SOURCE_TYPE, receiptId);
     if (!settlement || !isReversedEntry(settlement)) return { outcome: 'completed' };
-    await this.completeSufferedReversal(scope, receiptId, settlement.id);
-    await this.completeReceiptCancellation(scope, receipt, settlement.reversedById, RECONCILE_REVERSAL_REASON);
-    return { outcome: 'completed' };
+    try {
+      await this.completeSufferedReversal(scope, receiptId, settlement.id);
+      await this.completeReceiptCancellation(scope, receipt, settlement.reversedById, RECONCILE_REVERSAL_REASON);
+      return { outcome: 'completed' };
+    } catch (error) {
+      await this.pendingRecorder?.recordCancelFailure(scope, { sourceType: RECEIPT_CANCEL_PENDING_SOURCE_TYPE, sourceId: receiptId }, error, RECEIPT_CANCEL_POISON);
+      return cancelFailureResult(error, RECEIPT_CANCEL_POISON);
+    }
   }
 
   // ---------------------------------------------------------------------------

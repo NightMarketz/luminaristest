@@ -105,8 +105,10 @@ import { loadPackageValidityDays, loadSaleRevenueLines, loadSalePackageInfo, loa
 import { ledgerDays, reconcileReceitaFiscalRecebimentos, recebimentoSaleFromRow } from '../features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
 import type { PackageCreditCommand } from '../features/packages/services/PackageBalanceService';
 import { saleDayAsWritten } from '../features/accounting/models/dates';
-import { JCP_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
-import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
+import { JCP_CANCEL_PENDING_SOURCE_TYPE, JCP_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
+import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
+import { SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE } from '../features/accounting/models/Payable.model';
+import type { CancelRedriveResult } from '../features/accounting/services/reconcilePendingRecorder';
 import type { ProductLine } from '../features/accounting/services/bridges/saleItems';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../features/accounting/dtos/ReconcilePendingDto';
@@ -2508,6 +2510,8 @@ export interface ReconcileRetryOutcome {
   outcome: 'resolved' | 'still_pending';
 }
 
+const doRedrive = (result: CancelRedriveResult): ReconcileRetryOutcome => ({ outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' });
+
 /**
  * Re-drive ONE previously captured pending item (rescan command/route, Fork 3-b). Reuses the
  * SAME pure `reconcile*` core and production `book`/`sync`/`reverse`/`recordSaleCogs`
@@ -2808,28 +2812,27 @@ export async function retryOneReconcilePendingItem(
       return resolvedIfAny(summary);
     }
     // BE-INCR-CANCELAMENTO-CANCELLING PR-0 (0.10, F-AR-1 a): pendências do cancelamento/estorno do subrazão. O `rescan` (manual) e, no PR-2, o job de
-    // re-drive passam por aqui; o BLOCKED determinístico sobe como erro e o chamador o conta como "continua pendente".
-    case 'payable.cancel': {
-      const result = await factory.getPayableService().redriveCancelling(scope, pending.sourceId);
-      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
-    }
-    case 'payment.cancel': {
-      const result = await factory.getPayableService().redrivePaymentCancellation(scope, pending.sourceId);
-      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
-    }
-    case 'receipt.cancel': {
-      await factory.getReceivableService().redriveReceiptCancellation(scope, pending.sourceId);
-      return { outcome: 'resolved' };
-    }
+    // re-drive passam por aqui; quem classifica e grava a falha é o serviço de cada um.
+    case 'payable.cancel':
+      return doRedrive(await factory.getPayableService().redriveCancelling(scope, pending.sourceId));
+    case 'payment.cancel':
+      return doRedrive(await factory.getPayableService().redrivePaymentCancellation(scope, pending.sourceId));
+    case 'receipt.cancel':
+      return doRedrive(await factory.getReceivableService().redriveReceiptCancellation(scope, pending.sourceId));
     // PR-1 (item 1.8, c4d3): JCP e distribuição de lucros presos em CANCELLING.
-    case JCP_CANCEL_PENDING_SOURCE_TYPE: {
-      const result = await factory.getInterestOnEquityService().redriveCancelling(scope, pending.sourceId);
-      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
+    case JCP_CANCEL_PENDING_SOURCE_TYPE:
+      return doRedrive(await factory.getInterestOnEquityService().redriveCancelling(scope, pending.sourceId));
+    case PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE:
+      return doRedrive(await factory.getProfitDistributionService().redriveCancelling(scope, pending.sourceId));
+    // PR-2: título em trânsito (o id é de um título do AP ou do AR; o serviço que não o tem responde `completed`) e lançamento por fazer.
+    case SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE: {
+      const ap = await factory.getPayableService().redriveSettlement(scope, pending.sourceId);
+      return doRedrive(ap.outcome === 'completed' ? await factory.getReceivableService().redriveSettlement(scope, pending.sourceId) : ap);
     }
-    case PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE: {
-      const result = await factory.getProfitDistributionService().redriveCancelling(scope, pending.sourceId);
-      return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
-    }
+    case JCP_LANCAMENTO_PENDING_SOURCE_TYPE:
+      return doRedrive(await factory.getInterestOnEquityService().redriveLancamento(scope, pending.sourceId));
+    case PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE:
+      return doRedrive(await factory.getProfitDistributionService().redriveLancamento(scope, pending.sourceId));
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes
       // handled above. An unrecognized sourceType (e.g. a row hand-inserted by a future caller)

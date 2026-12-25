@@ -48,6 +48,7 @@ interface Lado {
   /** Baixa SEM caixa de imposto retido (kind WITHHOLDING), já somada ao saldo. */
   reter(id: string, cents: number): Promise<void>;
   titulo(id: string): Promise<{ status: string; saldo: number }>;
+  gravarSaldo(id: string, cents: number): Promise<unknown>;
   lancamento(baixaId: string): Promise<{ id: string; date: Date } | null>;
   reconcile(): Promise<{ finalized: number; reversalsCompleted: number; blocked: number; failed: number }>;
   redriveOne(id: string): Promise<{ outcome: string; code?: string }>;
@@ -96,6 +97,7 @@ const AP: Lado = {
     const r = await prisma.payable.findUniqueOrThrow({ where: { id } });
     return { status: r.status, saldo: Number(r.paidCents) };
   },
+  gravarSaldo: (id, paidCents) => prisma.payable.update({ where: { id }, data: { paidCents } }),
   lancamento: (id) => posting().findEntryBySource(scope(), 'ap.payment', id),
   reconcile: () => ap().reconcilePayables(scope()),
   redriveOne: (id) => ap().redriveSettlement(scope(), id),
@@ -144,6 +146,7 @@ const AR: Lado = {
     const r = await prisma.receivable.findUniqueOrThrow({ where: { id } });
     return { status: r.status, saldo: Number(r.receivedCents) };
   },
+  gravarSaldo: (id, receivedCents) => prisma.receivable.update({ where: { id }, data: { receivedCents } }),
   lancamento: (id) => posting().findEntryBySource(scope(), 'ar.receipt', id),
   reconcile: () => ar().reconcileReceivables(scope()),
   redriveOne: (id) => ar().redriveSettlement(scope(), id),
@@ -287,6 +290,57 @@ describe('CANCELLING PR-2 (a) — re-drive das baixas em duas fases', () => {
       expect(await lado.redriveOne(preso)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
       await periodo(7, 'OPEN');
       expect(await lado.redriveOne(preso)).toEqual({ outcome: 'completed' });
+    });
+
+    // Parte (b): o que o re-drive não conclui vai à bandeja, e quem conclui, por qualquer caminho, fecha.
+    const bandeja = (sourceId: string) => prisma.reconcilePendingItem.findFirst({ where: { userId: DONO, sourceId } });
+
+    it('título que não sai do trânsito: pendência subledger.settlement com o motivo, sem alerta; o /reconcile que o conclui a fecha', async () => {
+      const id = await lado.criar(7);
+      await lado.cairAntes(id, 7, 10000);
+      await periodo(7, 'HARD_CLOSED');
+      await lado.redriveOne(id);
+      expect(await bandeja(id)).toMatchObject({ sourceType: 'subledger.settlement', reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', attempts: 1, alertedAt: null, resolvedAt: null });
+      await periodo(7, 'OPEN');
+      await lado.reconcile();
+      expect((await lado.titulo(id)).status).toBe(lado.parcial);
+      expect((await bandeja(id))?.resolvedAt).not.toBeNull();
+    });
+
+    it('estorno que o razão já fez e o saldo não comporta: motivo permanente nas duas pendências, alerta só na da baixa; o rescan conta uma tentativa', async () => {
+      const id = await lado.criar(6);
+      const baixa = await lado.cairDepois(id, 6, 10000);
+      const entry = await lado.lancamento(baixa);
+      await posting().reverseEntry(scope(), { unitId: UNIT, lancamentoId: entry!.id, reversalPostingDate: mes(6), reason: 'x', automaticWriter: true });
+      await lado.gravarSaldo(id, 1000);
+      const codigo = `${lado.nome === 'AP' ? 'PAYMENT' : 'RECEIPT'}_REVERSAL_INVARIANT_VIOLATED`;
+      expect(await lado.redriveOne(id)).toEqual({ outcome: 'blocked', code: codigo });
+      expect(await bandeja(id)).toMatchObject({ reasonCode: codigo, alertedAt: null });
+      const daBaixa = await bandeja(baixa);
+      expect(daBaixa).toMatchObject({ reasonCode: codigo, attempts: 1, alertedAt: expect.any(Date) });
+
+      const rescan = () => getFactory().getReconcilePendingService().rescan(scope(), { unitId: UNIT, ids: [daBaixa!.id] });
+      expect(await rescan()).toMatchObject({ attempted: 1, stillPending: 1 });
+      expect((await bandeja(baixa))?.attempts).toBe(2);
+      // Corrigido o saldo, concluir a baixa fecha as duas: o que prendia o título era ela.
+      await lado.gravarSaldo(id, 10000);
+      expect(await rescan()).toMatchObject({ resolved: 1 });
+      expect([(await bandeja(baixa))?.resolvedAt, (await bandeja(id))?.resolvedAt]).toEqual([expect.any(Date), expect.any(Date)]);
+    });
+
+    it('uma baixa com motivo permanente ao lado de outra em período fechado: a pendência do título leva o que pode sumir sozinho', async () => {
+      const id = await lado.criar(6);
+      const permanente = await lado.baixar(id, 6, 10000);
+      const emTransito = await lado.cairAntes(id, 7, 10000);
+      const entry = await lado.lancamento(permanente);
+      await posting().reverseEntry(scope(), { unitId: UNIT, lancamentoId: entry!.id, reversalPostingDate: mes(6), reason: 'x', automaticWriter: true });
+      await lado.gravarSaldo(id, 1000);
+      await periodo(7, 'HARD_CLOSED');
+      expect(await lado.redriveOne(id)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+      const codigo = `${lado.nome === 'AP' ? 'PAYMENT' : 'RECEIPT'}_REVERSAL_INVARIANT_VIOLATED`;
+      expect(await bandeja(permanente)).toMatchObject({ reasonCode: codigo, alertedAt: expect.any(Date) });
+      expect(await lado.lancamento(emTransito)).toBeNull();
+      expect(await bandeja(id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', alertedAt: null, resolvedAt: null });
     });
   });
 });

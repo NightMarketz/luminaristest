@@ -51,6 +51,7 @@ import { LUCROS_ACUMULADOS_GRUPO_CODE, RESERVAS_LUCROS_GRUPO_CODE, isCodeUnder }
 import {
   CODIGO_RECEITA_DIVIDENDOS,
   PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE,
+  PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE,
   STATUS_QUE_SOMAM,
   brutoMinimo,
   calcularMes,
@@ -298,6 +299,32 @@ export class ProfitDistributionService {
     }
   }
 
+  /**
+   * CANCELLING PR-2 (2.11, F-RD-3 b; dono, 25/11) — re-drive de UMA distribuição que a queda deixou em `PENDING_POST`: posta o que falta ou
+   * vincula o lançamento vivo. `completed` também quando não há o que o job possa fazer: o lançamento estornado à mão só sai pela ação da
+   * pessoa (`cancel`), então não vira pendência. A falha é classificada e gravada, sem lançar.
+   */
+  async redriveLancamento(scope: AccountingScope, id: string): Promise<CancelRedriveResult> {
+    this.assertManage(scope);
+    const row = await this.repo.findById(scope.ownerUserId, id);
+    if (row?.status !== 'PENDING_POST') return { outcome: 'completed' };
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    try {
+      await this.lancar(scope, row);
+      return { outcome: 'completed' };
+    } catch (error) {
+      const agora = await this.repo.findById(scope.ownerUserId, id);
+      const achado = await this.postingService.findEntryStanding(s, PROFIT_DISTRIBUTION_SOURCE_TYPE, id);
+      // Outra chamada concluiu ou cancelou enquanto esta falhava, ou o lançamento foi estornado à mão: a pendência ficaria sem objeto.
+      if (agora?.status !== 'PENDING_POST' || (achado && achado.standing !== 'LIVE')) {
+        await this.pendingRecorder.resolve(s, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE, id);
+        return { outcome: 'completed' };
+      }
+      await this.pendingRecorder.recordCancelFailure(s, { sourceType: PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE, sourceId: id }, error, []);
+      return cancelFailureResult(error, []);
+    }
+  }
+
   /** Item 21 (L8) — DARF 1841 do mês: total retido na PJ, eventos com retenção e vencimento. */
   async irrfMensal(scope: AccountingScope, query: IrrfMensalQuery): Promise<IrrfMensal> {
     this.assertRead(scope);
@@ -442,8 +469,22 @@ export class ProfitDistributionService {
         lines: await this.linhas(p, row.debitoAccountId, row.brutoCents, row.irrfCents),
       });
     }
-    await this.repo.markPosted(scope.ownerUserId, row.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
+    await this.vincular(s, row, entry.id);
     return (await this.repo.findById(scope.ownerUserId, row.id)) ?? row;
+  }
+
+  /**
+   * O vínculo decide sobre a releitura do razão na MESMA tx que grava: um estorno manual entre a leitura e aqui não pode virar `POSTED`
+   * (CANCELLING PR-2, 2.11). Fecha a pendência do lançamento, se houver.
+   */
+  private async vincular(s: AccountingScope, row: ProfitDistributionEvent, entryId: string): Promise<void> {
+    await this.repo.runTransaction(async (tx) => {
+      if ((await this.repo.findById(s.ownerUserId, row.id, tx))?.status !== 'PENDING_POST') return; // outra chamada vinculou ou cancelou; a releitura mostra
+      const agora = await this.postingService.findEntryStanding(s, PROFIT_DISTRIBUTION_SOURCE_TYPE, row.id, tx);
+      if (agora) await this.assertVinculavel(s, row, agora);
+      await this.repo.markPosted(s.ownerUserId, row.id, entryId, tx);
+      await this.pendingRecorder.resolve(s, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE, row.id, tx);
+    });
   }
 
   /** Item 17 — só o lançamento vivo e não conciliado é vinculado; a recusa diz a saída. */
@@ -534,6 +575,7 @@ export class ProfitDistributionService {
     }
     if (achado.standing === 'REINSTATED') throw new ConflictError(valorVoltou(await this.describeEvento(scope, row), achado), 'DISTRIBUICAO_NAO_POSTADA');
     if (!(await this.repo.markPosted(scope.ownerUserId, id, achado.entry.id, tx))) throw await this.mudouDeStatus(scope, row);
+    await this.pendingRecorder.resolve({ ...scope, unitId: row.unitId }, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE, id, tx);
     await this.iniciarCancelamento(scope, id, motivo, tx, achado.last.date.toISOString().slice(0, 10));
     return this.concluirNaTx(scope, id, tx);
   }
