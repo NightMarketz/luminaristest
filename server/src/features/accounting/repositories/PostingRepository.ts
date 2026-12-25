@@ -59,7 +59,7 @@ export class PostingRepository implements IPostingRepository {
   public async groupByAccount(
     scope: AccountingScope,
     statuses: string[],
-    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
+    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[]; excludeReversalsOfExcluded?: boolean },
   ): Promise<AccountPostingTotals[]> {
     const dateFilter =
       options?.from || options?.to
@@ -72,7 +72,12 @@ export class PostingRepository implements IPostingRepository {
         : {};
     const sourceTypeFilter =
       options?.excludeSourceTypes && options.excludeSourceTypes.length > 0
-        ? { sourceType: { notIn: options.excludeSourceTypes } }
+        ? {
+            sourceType: { notIn: options.excludeSourceTypes },
+            ...(options.excludeReversalsOfExcluded
+              ? { NOT: { reverses: { is: { sourceType: { in: options.excludeSourceTypes } } } } }
+              : {}),
+          }
         : {};
     const grouped = await prisma.posting.groupBy({
       by: ['accountId'],
