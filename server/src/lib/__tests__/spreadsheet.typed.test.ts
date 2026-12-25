@@ -110,6 +110,22 @@ describe('leitor com tipo (IP-3)', () => {
     expect(cellToCents(num(sum))).toBe(cents);
   });
 
+  // As duas partes da folga, cada uma com um valor que só ela aceita (L-20261224-205747-45b4).
+  const excel = (n: number): TypedCell => ({ text: String(n), kind: 'number', number: n });
+
+  it('o teto de 1e-7 aceita a soma longa cujo ruído passa de 4 ulps', () => {
+    let sum = 0;
+    for (let i = 0; i < 10000; i += 1) sum += 0.1;
+    expect(Math.abs(sum - 1000)).toBeGreaterThan(4 * Number.EPSILON * sum);
+    expect(cellToCents(excel(sum))).toBe(100000);
+  });
+
+  it('os 4 ulps aceitam, acima de R$ 112 milhões, a sobra de 1 ulp que passa do teto de 1e-7', () => {
+    const n = 1000000000.01 + 2 ** -23;
+    expect(n - 1000000000.01).toBeGreaterThan(1e-7);
+    expect(cellToCents(excel(n))).toBe(100000000001);
+  });
+
   it('centavos fora do inteiro seguro são recusados, não aproximados', () => {
     expect(cellToCents(str('90071992547409,91'))).toBe(Number.MAX_SAFE_INTEGER);
     expect(cellToCents(str('90071992547409,92'))).toBeNull();
