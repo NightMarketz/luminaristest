@@ -47,3 +47,33 @@ describe('DashboardKpiCard — trend flat', () => {
     expect(up.container.textContent).toContain('▲');
   });
 });
+
+describe('DashboardKpiCard — cor do minigráfico', () => {
+  afterEach(cleanup);
+
+  const VERDE = 'rgb(16, 185, 129)';
+  const VERMELHO = 'rgb(239, 68, 68)';
+  const cores = (props: Partial<React.ComponentProps<typeof DashboardKpiCard>>) => {
+    const { container } = render(<DashboardKpiCard title="Custo" value="R$ 1,0K" details={[]} change="+5.00%" trend="up" {...props} />);
+    const barras = [...container.querySelectorAll<HTMLElement>('[style*="background-color"]')];
+    cleanup();
+    return [...new Set(barras.map((b) => b.style.backgroundColor))];
+  };
+
+  it('custo subindo (isGood falso) sai na cor da pílula, não em verde; custo caindo sai em verde', () => {
+    expect(cores({ isGood: false, sparklineData: [10, 20, 30] })).toEqual([VERMELHO]);
+    expect(cores({ isGood: true, trend: 'down', change: '-5.00%', sparklineData: [30, 20, 10] })).toEqual([VERDE]);
+  });
+
+  it('variação zero não sai em vermelho nem em verde', () => {
+    const [cor, ...resto] = cores({ trend: 'flat', change: '0.00%', sparklineData: [10, 20, 10] });
+    expect(resto).toEqual([]);
+    expect([VERDE, VERMELHO]).not.toContain(cor);
+    expect(cor).toBeTruthy();
+  });
+
+  it('controle: sem o sentido no preset, subir segue verde e cair segue vermelho', () => {
+    expect(cores({ sparklineData: [10, 20, 30] })).toEqual([VERDE]);
+    expect(cores({ trend: 'down', change: '-5.00%', sparklineData: [30, 20, 10] })).toEqual([VERMELHO]);
+  });
+});

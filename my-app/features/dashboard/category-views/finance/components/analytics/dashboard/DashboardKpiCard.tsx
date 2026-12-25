@@ -71,8 +71,9 @@ export default function DashboardKpiCard({
                     <Sparkline
                         data={sparklineData || []}
                         height={40}
-                        showTrend={true}
-                        color={good ? '#10b981' /* lumi-success */ : '#ef4444' /* lumi-danger */}
+                        // Com o sentido bom definido pelo preset, a cor é a do cartão: o Sparkline pinta de verde tudo que sobe.
+                        showTrend={isGood === undefined}
+                        color={trend === 'flat' ? '#9ca3af' /* neutro, como a pílula */ : good ? '#10b981' /* lumi-success */ : '#ef4444' /* lumi-danger */}
                     />
                 </div>
             )}
