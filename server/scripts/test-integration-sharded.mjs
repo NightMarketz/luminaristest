@@ -1,10 +1,10 @@
-// Roda a integração local como o CI: 4 shards em sequência, cada um num processo novo com heap de 8 GB.
+// Roda a integração local como o CI: 6 shards em sequência, cada um num processo novo com heap de 8 GB.
 // Num processo só, o heap estoura por volta do arquivo 110–120 (ts-jest e swc). Args extras vão pro jest.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const SHARDS = Number(process.env.INTEGRATION_SHARDS ?? 4);
+const SHARDS = Number(process.env.INTEGRATION_SHARDS ?? 6);
 // Workspace npm: o jest fica içado no node_modules da raiz; server/node_modules é a junção vazia (worktree-deps.mjs).
 const jestBin = ['../node_modules', '../../node_modules']
   .map((d) => fileURLToPath(new URL(`${d}/jest/bin/jest.js`, import.meta.url)))
@@ -12,10 +12,10 @@ const jestBin = ['../node_modules', '../../node_modules']
 const extra = process.argv.slice(2);
 const failed = [];
 
-// Os 4 shards são a suíte inteira: só no CI ou com FULL_SUITE=1 (scripts/test-scope-guard.cjs; dono, 03/11).
+// Os shards são a suíte inteira: só no CI ou com FULL_SUITE=1 (scripts/test-scope-guard.cjs; dono, 03/11).
 if (!process.env.CI && process.env.FULL_SUITE !== '1') {
   console.error(
-    'Integração inteira (227 suítes, 4 shards de 8 GB) bloqueada fora do CI: pesa o PC (dono, 2026-11-03).\n' +
+    'Integração inteira (384 suítes, 6 shards de 8 GB) bloqueada fora do CI: pesa o PC (dono, 2026-11-03).\n' +
       'Rode um arquivo por vez: npx jest <arquivo> --selectProjects integration --runInBand\n' +
       'A suíte completa roda no CI do PR. Para rodar tudo aqui mesmo assim: FULL_SUITE=1 npm run test:integration',
   );
