@@ -46,6 +46,23 @@ describe('a transação da intenção', () => {
   });
 });
 
+describe('mês fechado e reaberto', () => {
+  it('lança e termina, com a razão automática do registro tardio no histórico (ITG 2000, item 36)', async () => {
+    const p = await s.produto('Mês reaberto');
+    const outubro = { userId: s.user.id, year: 2026, month: 10 };
+    // A reabertura não limpa `closedAt`: aberto com ele preenchido é mês que já foi fechado.
+    await prisma.accountingPeriod.updateMany({ where: { ...outubro, status: 'OPEN' }, data: { closedAt: new Date('2026-11-05T12:00:00Z') } });
+    try {
+      const r = await s.ajustar(s.corpo('OPENING', [[p, 2, 500]]));
+      expect(r).toMatchObject({ status: 'APPLIED', blockedReason: null });
+      const lancamento = await prisma.journalEntry.findFirstOrThrow({ where: { userId: s.user.id, sourceType: 'inventory.adjustment', sourceId: r.id } });
+      expect(lancamento.description).toContain('registro extemporâneo; ocorrência em 15/10/2026');
+    } finally {
+      await prisma.accountingPeriod.updateMany({ where: outubro, data: { closedAt: null } });
+    }
+  });
+});
+
 describe('pré-cheques: recusa antes de gravar a intenção', () => {
   it('período fechado na data: ACCOUNTING_PERIOD_NOT_OPEN (o erro canônico do razão, 422) e nada grava', async () => {
     const p = await s.produto('Mês fechado');
@@ -95,7 +112,7 @@ describe('a mesma chave', () => {
       return nada;
     });
     const r = await s.ajustar(corpo);
-    expect(r).toMatchObject({ id: vencedor });
+    expect(r).toMatchObject({ id: vencedor, status: 'APPLIED' });
     expect(await s.valorado(p)).toEqual({ qty: 4, cents: 1_000, movimentos: 1 });
   });
 
