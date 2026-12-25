@@ -798,6 +798,30 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
           await runSubledgerRedrive();
           expect([(await linha(id)).status, (await noRazao(dono)).length]).toEqual(['CANCELLED', antes]);
         }, PRAZO);
+
+        it('estornado à mão com a pendência já aberta: ela fecha, e a pessoa ainda cancela', async () => {
+          const dono = await cenario();
+          const { id, entryId } = await semVinculo(dono);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda no vínculo'));
+          expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+          expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+          await estornarNoRazao(dono, entryId);
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+          expect((await cancelar(dono, id)).status).toBe(200);
+        }, PRAZO);
+
+        it('outra chamada conclui enquanto esta falha: nada vai à bandeja', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'runTransaction').mockImplementationOnce(async () => {
+            expect((await lancar(dono, id)).status).toBe(200);
+            throw new Error('queda depois que a outra concluiu');
+          });
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+          expect(await linha(id)).toMatchObject({ status: 'POSTED' });
+          expect(await bandeja(dono, id)).toEqual([]);
+        }, PRAZO);
       });
 
       it('200, um lançamento e um estorno antes e depois, vínculo, autor, motivo e uma trilha de cada; período fechado não impede; repetir dá o 409 de sempre', async () => {

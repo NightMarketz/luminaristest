@@ -671,6 +671,89 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
         expect(await bandeja(dono, id)).toMatchObject([{ reasonCode: 'CANCEL_REDRIVE_FAILED', resolvedAt: null }]);
         expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
         expect(await linha(id)).toMatchObject({ status: 'POSTED', lalurEntryIds: [] });
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+      }, PRAZO);
+
+      /** Vínculo feito, Parte A por gravar (com excesso, para haver linhas) e a pendência aberta. */
+      const semParteA = async (dono: Dono) => {
+        const { id, entryId } = await semVinculo(dono, { totalCents: 6_000_000 });
+        jest.spyOn(InterestOnEquityRepository.prototype, 'setLalurEntryIds').mockRejectedValueOnce(new Error('queda na Parte A'));
+        expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+        return { id, entryId };
+      };
+
+      it('a pessoa completa a Parte A pela rota: a pendência fecha; se a Parte A cai de novo, ela continua aberta', async () => {
+        const dono = await cenario();
+        const { id } = await semParteA(dono);
+        jest.spyOn(InterestOnEquityRepository.prototype, 'setLalurEntryIds').mockRejectedValueOnce(new Error('queda na Parte A'));
+        expect((await concluir(dono, id)).status).toBe(500);
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+        expect(resposta(await concluir(dono, id))).toEqual([200, 'POSTED']);
+        expect(await parteA(dono)).not.toHaveLength(0);
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+      }, PRAZO);
+
+      it('a rota vincula e cai na Parte A: a pendência que já estava aberta continua aberta, porque o JCP não está completo', async () => {
+        const dono = await cenario();
+        const { id } = await semVinculo(dono, { totalCents: 6_000_000 });
+        jest.spyOn(InterestOnEquityRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda no vínculo'));
+        expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+        jest.spyOn(InterestOnEquityRepository.prototype, 'setLalurEntryIds').mockRejectedValueOnce(new Error('queda na Parte A'));
+        expect((await concluir(dono, id)).status).toBe(500);
+        expect(await linha(id)).toMatchObject({ status: 'POSTED', lalurEntryIds: null });
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+      }, PRAZO);
+
+      it('sem Parte A e estornado à mão: nem o re-drive nem a rota gravam a Parte A; a pendência fecha e a pessoa cancela', async () => {
+        const dono = await cenario();
+        const { id, entryId } = await semParteA(dono);
+        await estornarNoRazao(dono, entryId);
+        expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+        const l = await concluir(dono, id);
+        expect([l.status, l.body.message]).toEqual([400, expect.stringContaining('foi estornado fora do fluxo: cancele o JCP')]);
+        expect(await linha(id)).toMatchObject({ status: 'POSTED', lalurEntryIds: null });
+        expect(await parteA(dono)).toEqual([]);
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+        expect(resposta(await cancelar(dono, id))).toEqual(CANCELADO);
+      }, PRAZO);
+
+      it('o estorno manual chega entre a leitura e a gravação da Parte A: a releitura na tx recusa', async () => {
+        const dono = await cenario();
+        const { id, entryId } = await semParteA(dono);
+        const real = InterestOnEquityRepository.prototype.runTransaction;
+        jest.spyOn(InterestOnEquityRepository.prototype, 'runTransaction').mockImplementationOnce(async function (this: InterestOnEquityRepository, fn) {
+          await estornarNoRazao(dono, entryId);
+          return real.call(this, fn);
+        } as typeof real);
+        expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+        expect([await parteA(dono), (await linha(id)).lalurEntryIds]).toEqual([[], null]);
+      }, PRAZO);
+
+      it('lançamento conciliado não impede a Parte A: ele vale no razão', async () => {
+        const dono = await cenario();
+        const { id, entryId } = await semParteA(dono);
+        await prisma.journalEntry.update({ where: { id: entryId }, data: { status: 'Reconciled' } });
+        expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+        expect(await parteA(dono)).not.toHaveLength(0);
+      }, PRAZO);
+
+      it('cancelar com a Parte A por gravar fecha a pendência do lançamento: ela não tem mais objeto', async () => {
+        const dono = await cenario();
+        const { id } = await semParteA(dono);
+        expect(resposta(await cancelar(dono, id))).toEqual(CANCELADO);
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+      }, PRAZO);
+
+      it('outra chamada grava a Parte A enquanto esta falha: a pendência não fica órfã', async () => {
+        const dono = await cenario();
+        const { id } = await semParteA(dono);
+        jest.spyOn(InterestOnEquityRepository.prototype, 'runTransaction').mockImplementationOnce(async () => {
+          expect(resposta(await concluir(dono, id))).toEqual([200, 'POSTED']);
+          throw new Error('queda depois que a outra concluiu');
+        });
+        expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
       }, PRAZO);
 
       it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {

@@ -327,5 +327,20 @@ describe('CANCELLING PR-2 (a) — re-drive das baixas em duas fases', () => {
       expect(await rescan()).toMatchObject({ resolved: 1 });
       expect([(await bandeja(baixa))?.resolvedAt, (await bandeja(id))?.resolvedAt]).toEqual([expect.any(Date), expect.any(Date)]);
     });
+
+    it('uma baixa com motivo permanente ao lado de outra em período fechado: a pendência do título leva o que pode sumir sozinho', async () => {
+      const id = await lado.criar(6);
+      const permanente = await lado.baixar(id, 6, 10000);
+      const emTransito = await lado.cairAntes(id, 7, 10000);
+      const entry = await lado.lancamento(permanente);
+      await posting().reverseEntry(scope(), { unitId: UNIT, lancamentoId: entry!.id, reversalPostingDate: mes(6), reason: 'x', automaticWriter: true });
+      await lado.gravarSaldo(id, 1000);
+      await periodo(7, 'HARD_CLOSED');
+      expect(await lado.redriveOne(id)).toEqual({ outcome: 'blocked', code: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+      const codigo = `${lado.nome === 'AP' ? 'PAYMENT' : 'RECEIPT'}_REVERSAL_INVARIANT_VIOLATED`;
+      expect(await bandeja(permanente)).toMatchObject({ reasonCode: codigo, alertedAt: expect.any(Date) });
+      expect(await lado.lancamento(emTransito)).toBeNull();
+      expect(await bandeja(id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', alertedAt: null, resolvedAt: null });
+    });
   });
 });
