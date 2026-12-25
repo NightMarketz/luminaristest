@@ -665,21 +665,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/accounting/services/BankSettlementService.ts",
-    "to": "src/features/legalParameters/services/LegalParameterService.ts",
-    "unresolvedTo": "../../legalParameters/services/LegalParameterService",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/features/accounting/services/CompanyFiscalProfileService.ts",
     "to": "src/features/legalParameters/models/legalParameter.ts",
     "unresolvedTo": "../../legalParameters/models/legalParameter",

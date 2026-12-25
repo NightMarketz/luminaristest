@@ -128,6 +128,7 @@ import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/ob
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
+import { SplitPaymentBr } from '../features/accounting/paises/br/adapters/SplitPaymentBr';
 import { PayableWithholdingBr } from '../features/accounting/paises/br/adapters/PayableWithholdingBr';
 import { ReceivableWithholdingBr } from '../features/accounting/paises/br/adapters/ReceivableWithholdingBr';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
@@ -1818,9 +1819,8 @@ export class ApplicationFactory {
       auditService,
       this.repositories.paymentAccount, // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-9)
       this.repositories.collectionCharge, // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-6)
-      this.repositories.companyFiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): regime da competência do split
-      this.repositories.fiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): contas de IBS/CBS a recolher
-      legalParameterService, // Onda 3.2: fotografia OBRIGACAO_REGIME (início da apuração de IBS/CBS)
+      // IBS-CBS-2027 PR-4 (item 19a): regime da competência e contas de IBS/CBS a recolher (PAIS-NA-BORDA F5 P3).
+      new SplitPaymentBr(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, this.repositories.account, legalParameterService),
     );
     // BE-INCR-PAYMENT-PROVIDER PR-2: o adaptador sai do `provider` da conta — MP é o único da porta hoje (P2-1).
     const collectionChargeService = new CollectionChargeService(

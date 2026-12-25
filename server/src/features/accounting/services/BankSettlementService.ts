@@ -39,12 +39,7 @@ import { mpReleaseFeeCents } from '../../../lib/mpReleaseReport';
 import type { BankStatementLine } from 'generated/prisma';
 import type { IPaymentAccountRepository } from '../repositories/IPaymentAccountRepository';
 import type { ICollectionChargeRepository } from '../repositories/ICollectionChargeRepository';
-import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
-import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
-import { IBS_CBS_ANTES_DE_2027 } from '../dtos/IbsCbsAssessmentDto';
-import { antesDoInicioDaApuracaoIbsCbs } from '../models/ibsCbsParams';
-import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import { IBS_CBS_SIMPLES_MEI } from './IbsCbsAssessmentService';
+import type { SplitPaymentPort } from '../ports/SplitPaymentPort';
 import {
   BANK_CHARGE_SOURCE_TYPE,
   MP_RELEASE_PAYMENT_DESCRIPTION,
@@ -163,11 +158,8 @@ export class BankSettlementService {
     // F5 PR-3 (P3-6/P3-9): leituras da conta de provedor e da cobrança — o F5 continua dono da escrita.
     private readonly paymentAccountRepo: Pick<IPaymentAccountRepository, 'findById'>,
     private readonly collectionChargeRepo: Pick<ICollectionChargeRepository, 'findForReleaseLine'>,
-    // IBS-CBS-2027 PR-4 (item 19a): regime da competência do split e contas de IBS/CBS a recolher (as mesmas do item 12).
-    private readonly companyProfileRepo: Pick<ICompanyFiscalProfileRepository, 'findByYear'>,
-    private readonly fiscalProfileRepo: Pick<IFiscalProfileRepository, 'findByScope'>,
-    // Onda 3.2 (fatia 3): o início da apuração de IBS/CBS é linha (`OBRIGACAO_REGIME/IBS_CBS_APURACAO`), não `2027-01` no DTO.
-    private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
+    // IBS-CBS-2027 PR-4 (item 19a): se o split cabe na competência e as contas a recolher vêm da porta do país.
+    private readonly splitPayment: SplitPaymentPort,
   ) {}
 
   // ── Scan (itens 2, 3, 10) ─────────────────────────────────────────────────────────────────────
@@ -763,33 +755,12 @@ export class BankSettlementService {
       chargeAccountCode = chargeAccount.code;
     }
 
-    // Item 19a: competência ≥ 2027-01 (F-IBS-7 b), regime regular na competência (LC 214 art. 41 § 1º) e as contas a
-    // recolher do perfil fiscal — tudo antes de qualquer efeito; o 1º confirm grava o split na MESMA tx (19b).
+    // Item 19a: a competência, o regime e as contas a recolher são conferidos pela porta do país, antes de qualquer efeito;
+    // o 1º confirm grava o split na MESMA tx (19b).
     let split: SplitCtx | null = null;
     if (splitValues) {
       const competencia = splitValues.competencia ?? competenciaPadraoDoSplit(day);
-      if (antesDoInicioDaApuracaoIbsCbs(await this.legalParams.fotografia(['OBRIGACAO_REGIME']), competencia)) {
-        throw new ValidationError(IBS_CBS_ANTES_DE_2027, null, 'IBS_CBS_ANTES_DE_2027');
-      }
-      const ano = Number(competencia.slice(0, 4));
-      const perfil = await this.companyProfileRepo.findByYear(scope, ano, tx);
-      if (!perfil) throw new ValidationError(`perfil fiscal da empresa de ${ano} ausente — cadastre-o antes de informar o split.`);
-      if (perfil.regime === 'SIMPLES' || perfil.regime === 'MEI') throw new ValidationError(IBS_CBS_SIMPLES_MEI, null, 'IBS_CBS_SIMPLES_MEI');
-      const fp = await this.fiscalProfileRepo.findByScope(scope, tx);
-      const conta = async (cents: number, accountId: string | null | undefined, rotulo: string): Promise<string | null> => {
-        if (cents === 0) return null;
-        const account = accountId ? await this.accountRepo.findById(scope, accountId, tx) : null;
-        if (!account || account.deletedAt) {
-          throw new ValidationError(`${SPLIT_ACCOUNT_NOT_CONFIGURED}: conta de ${rotulo} a recolher não configurada no perfil fiscal da unidade (F-TA-7).`);
-        }
-        return account.id;
-      };
-      split = {
-        ...splitValues,
-        competencia,
-        ibsAccountId: await conta(splitValues.ibsCents, fp?.ibsRecolherAccountId, 'IBS'),
-        cbsAccountId: await conta(splitValues.cbsCents, fp?.cbsRecolherAccountId, 'CBS'),
-      };
+      split = { ...splitValues, competencia, ...(await this.splitPayment.resolverContas(scope, { ...splitValues, competencia }, tx)) };
       if (splitInput) {
         await this.repo.update(
           scope,
