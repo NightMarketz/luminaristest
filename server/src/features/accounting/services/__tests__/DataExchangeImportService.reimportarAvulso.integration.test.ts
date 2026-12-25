@@ -10,7 +10,7 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema, seedUnit } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 
 const SOURCE = 'IMPORT_JOURNAL_ENTRIES';
 const DIA = '2026-07-01';

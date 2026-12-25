@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from './dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import type { MemoriaLinha } from './taxAssessmentCalc';
 
 /**

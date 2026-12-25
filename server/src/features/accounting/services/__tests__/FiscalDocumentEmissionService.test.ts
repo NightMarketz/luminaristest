@@ -23,7 +23,7 @@ import { FiscalDocumentEmissionService } from '../FiscalDocumentEmissionService'
 import { IssRetidoAliquotaService } from '../IssRetidoAliquotaService';
 import { NullEmissor } from '../../adapters/dfe/NullEmissor';
 import { SERVICE_REVENUE_ACCOUNT } from '../../domain/mappers/revenueSplit';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { PackageExpiryNfsePendingError } from '../../../../lib/errors';
 
 import { legalParamsSemente } from '@test/helpers/legalParams';

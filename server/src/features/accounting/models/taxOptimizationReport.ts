@@ -1,5 +1,5 @@
 import { canonicalSha256 } from './taxOptimization';
-import { isValidCompetencia } from './dates';
+import { isValidCompetencia } from '../../platform/public/dates';
 import type { CODIGOS_LINHA_MEDIDA, TaxOptimizationReport, TaxOptimizationReportLinha } from '../dtos/TaxOptimizationDto';
 
 /**

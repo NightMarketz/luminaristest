@@ -8,7 +8,7 @@ import type { Prisma } from 'generated/prisma';
 import { ValidationError } from '../../../../lib/errors';
 import { LalurParteBAccountLookup } from '../../paises/br/adapters/LalurParteBAccountLookup';
 import { AccountingPolicy } from '../../policies/AccountingPolicy';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../../repositories/IAccountingPolicyVersionRepository';
 import type { IAccountRepository } from '../../repositories/IAccountRepository';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * aging.dto — contrato de entrada (query) do relatório de aging / posição por contraparte

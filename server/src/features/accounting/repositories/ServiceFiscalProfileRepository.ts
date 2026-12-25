@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma, ServiceFiscalProfile } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { IServiceFiscalProfileRepository, ServiceFiscalProfileData } from './IServiceFiscalProfileRepository';
 
 export const deletedServiceRef = (id: string, serviceRef: string) => `deleted:${id}:${serviceRef}`;

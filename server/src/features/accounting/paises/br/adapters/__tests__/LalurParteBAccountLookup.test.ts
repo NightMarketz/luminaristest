@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import { LalurParteBAccountLookup } from '../LalurParteBAccountLookup';
 
 const scope = { ownerUserId: 'u1', unitId: 'unit-1', actorUserId: 'u1' } as unknown as AccountingScope;

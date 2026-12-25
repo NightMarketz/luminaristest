@@ -12,7 +12,7 @@ import logger, { type EventLogger } from '../lib/logger';
 import { deliverAlertWebhook, sendAlertWebhook, type AlertDelivery, type AlertPayload } from '../lib/alertWebhook';
 import { confirmarAlertasDePoll, readDfePollAfterMs, runDfePollPending } from './dfePollPending.job';
 import type { AlertaDePoll, PollSummary } from '../features/accounting/services/FiscalDocumentLifecycleService';
-import { scopeDay } from '../features/accounting/models/dates';
+import { scopeDay } from '../features/platform/public/dates';
 import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import type { ContingenciaTickSummary } from '../features/accounting/dtos/NfceContingenciaDto';
 import { readMsEnv } from './readMsEnv';

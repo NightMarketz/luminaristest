@@ -3,7 +3,7 @@
 // fallback pra doc.numero em applyResult(), NENHUM documento chegava a AUTHORIZED por este
 // adaptador, porque NullEmissor.consultar() nunca ecoa numero/nNFSe.
 import { FiscalDocumentLifecycleService } from '../FiscalDocumentLifecycleService';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const SCOPE: AccountingScope = {
   ownerUserId: 'u1',

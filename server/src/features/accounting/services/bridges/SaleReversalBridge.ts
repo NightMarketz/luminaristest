@@ -21,9 +21,9 @@
 
 import { getFactory } from '../../../../lib/factory';
 import logger from '../../../../lib/logger';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { saleDayAsWritten, scopeDay, scopeToday } from '../../models/dates';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import { saleDayAsWritten, scopeDay, scopeToday } from '../../../platform/public/dates';
 import { buildSaleReturnedEvent, syncSkipErrorCode } from '../../ports/AccountingSyncPort';
 import { maybeRecordRecebimento, recebimentoSaleFromRow } from './ReceitaFiscalRecebimentoBridge';
 import { isAllPackageSale } from './saleItems';

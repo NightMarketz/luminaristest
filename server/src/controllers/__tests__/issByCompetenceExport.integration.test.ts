@@ -90,12 +90,12 @@ describe('X7 Fase C PR-2 — EXPORT_ISS_BY_COMPETENCE pelo HTTP', () => {
     expect(job.periodEnd?.toISOString()).toBe('2026-03-31T00:00:00.000Z');
 
     const lines = await baixar(dono, res.body.data.id);
-    expect(lines[0]).toMatch(/^# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=2026-03-01; periodEnd=2026-03-31; documentos=4; documentosSemIss=1; geradoEm=.+; aviso=1 nota/);
+    expect(lines[0]).toMatch(/^# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=2026-03-01; periodEnd=2026-03-31; documentos=4; documentosSemIss=1; geradoEm=.+; aviso=1 nota.+; avisoIssRetido=1 nota/);
     expect(lines.slice(1)).toEqual([
-      'competencia,municipioIbge,retido,documentos,documentosSemIss,divergentes,vServCents,baseIssCents,vIssCents',
-      `2026-03,${RJ},false,1,1,0,10000,0,0`,
-      `2026-03,${SP},false,2,0,1,20000,20000,1000`,
-      `2026-03,${SP},true,1,0,0,10000,10000,300`,
+      'competencia,municipioIbge,retido,documentos,documentosSemIss,divergentes,vServCents,baseIssCents,vIssCents,issRetidoLancadoCents,issRetidoComDiferenca',
+      `2026-03,${RJ},false,1,1,0,10000,0,0,0,0`,
+      `2026-03,${SP},false,2,0,1,20000,20000,1000,0,0`,
+      `2026-03,${SP},true,1,0,0,10000,10000,300,0,1`,
     ]);
   });
 });

@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** BE-INCR-RESET-CONSISTENTE item 11 — quem pode remover a configuração contábil de uma unidade. Só decisão. */
 export interface IAccountingScopeResetPolicy {

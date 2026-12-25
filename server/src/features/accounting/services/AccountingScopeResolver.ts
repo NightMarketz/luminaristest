@@ -1,8 +1,8 @@
 import { UnitDeletedError, UnitNotFoundError } from '../../../lib/errors';
 import type { UnitRowPort } from '../ports/OriginPorts';
 import type { AccountantAssignmentService } from './AccountantAssignmentService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import type { TenantAccess } from '../../tenantAccess/public/tenantAccess.types';
 
 /** O que o resolver lê do `UserContext`. Sem `access` = dono (ou quem não é funcionário). */

@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { NfceCsc, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import type { INfceCscRepository } from './INfceCscRepository';
 
 /** Repositório Prisma de `nfce_cscs` (X10a PR-8). Zero regra de negócio. */

@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { isValidCnpj } from '../../../lib/cnpj';
-import { MAX_CENTS } from '../../accounting/models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { CompetenciaSchema } from '../models/competencia';
 import { OUTRA_REMUNERACAO_CATEGORIAS, OUTRA_REMUNERACAO_ORDENS } from '../models/folha/outrasRemuneracoes';
 

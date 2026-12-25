@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { NATUREZAS_SERVICO } from '../models/retencaoParams';
 
 /**

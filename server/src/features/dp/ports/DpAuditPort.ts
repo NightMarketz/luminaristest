@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** O que o DP usa da trilha; quem atende é o `AuditService` (composição na factory). */
 export interface DpAuditPort {

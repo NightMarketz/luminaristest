@@ -15,7 +15,7 @@ import { ApplicationFactory } from '@/lib/factory';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { signNfseForTest } from '@test/helpers/nfeSignature';
 import { legalParamsSemente } from '@test/helpers/legalParams';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { FiscalDocumentRepository } from '@/features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalDocumentEmissionService } from '@/features/accounting/services/FiscalDocumentEmissionService';
 import { FiscalDocumentLifecycleService } from '@/features/accounting/services/FiscalDocumentLifecycleService';

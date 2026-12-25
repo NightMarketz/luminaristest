@@ -13,8 +13,8 @@ import {
 } from '../../../lib/errors';
 import { htmlToPdf } from '../../../lib/pdf';
 import { packageSaleReceiptHtml } from '../../../lib/packageSaleReceiptHtml';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import { calendarDayAsWritten } from '../../accounting/models/dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { calendarDayAsWritten } from '../../platform/public/dates';
 import { loadPackageValidityDays, loadSalePackageInfo } from '../../accounting/public/saleItems';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IUserRepository } from '../../users/repositories/IUserRepository';

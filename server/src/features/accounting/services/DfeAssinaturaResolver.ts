@@ -1,7 +1,7 @@
 import { X509Certificate } from 'node:crypto';
 import { ValidationError, type AppError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { AssinadorRemotoPort, CredencialPscResolvida } from '../ports/AssinadorRemotoPort';
 import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort } from '../ports/DfeEmissorPort';
 import type { CertificadoDaUnidade, CertificadoDaUnidadePort } from '../ports/CertificadoDaUnidadePort';

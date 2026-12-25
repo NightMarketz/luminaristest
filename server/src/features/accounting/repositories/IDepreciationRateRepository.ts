@@ -1,5 +1,5 @@
 import type { DepreciationRate, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** Dado para criar uma linha CUSTOM (o Anexo III é tabela de plataforma desde BE-INCR-LEGAL-PARAMS PR-3). */
 export interface CreateDepreciationRateData {

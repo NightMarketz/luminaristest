@@ -24,20 +24,20 @@ import { PostingService } from '../PostingService';
 import { AccountingPeriodNotOpenError, ForbiddenError, MaxCentsExceededError, NotFoundError, ValidationError } from '../../../../lib/errors';
 import { CANONICAL_ACCOUNTS } from '../../fixtures/ChartOfAccountsFixture';
 import { ecdChartStructureRule } from '../../paises/br/adapters/EcdChartStructureRule';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 import logger from '../../../../lib/logger';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 // prisma.$transaction runs the callback with a fake tx handle; repos are mocked so the
 // tx is just threaded through (they ignore it here).
 const txHandle = { __tx: true };
 const $transaction = jest.fn(async (fn: (tx: unknown) => unknown) => fn(txHandle));
 // Lacuna 1fd7: a regra do ano fiscal mora só em `fiscalYearOf`; o mock mantém a real e deixa o teste trocá-la.
-jest.mock('../../models/dates', () => {
-  const actual = jest.requireActual('../../models/dates');
+jest.mock('../../../platform/public/dates', () => {
+  const actual = jest.requireActual('../../../platform/public/dates');
   return { ...actual, fiscalYearOf: jest.fn(actual.fiscalYearOf) };
 });
-import { fiscalYearOf } from '../../models/dates';
+import { fiscalYearOf } from '../../../platform/public/dates';
 jest.mock('../../../../lib/prisma', () => ({
   __esModule: true,
   default: { $transaction: (fn: (tx: unknown) => unknown) => $transaction(fn) },

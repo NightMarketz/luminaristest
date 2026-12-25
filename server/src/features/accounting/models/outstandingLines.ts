@@ -22,7 +22,7 @@
  * aging e no caixa projetado só pelo que ainda falta.
  */
 import type { Payable, Receivable } from 'generated/prisma';
-import { centsFromDb } from './money';
+import { centsFromDb } from '../../platform/public/money';
 
 /** Linha normalizada (AP e AR compartilham a mesma forma para agregação read-time). */
 export interface OutstandingLine {

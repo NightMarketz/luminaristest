@@ -20,8 +20,8 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
-import { MAX_CENTS } from '@/features/accounting/models/money';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { MAX_CENTS } from '@/features/platform/public/money';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const app = makeApp();
 const UNIT = 'unit-closing-max-cents';

@@ -1,5 +1,5 @@
 import { ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { DpsPayload } from '../dtos/DpsPayloadDto';
 import type { AliquotasSimples } from './SimplesApuracaoService';
 

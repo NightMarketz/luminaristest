@@ -3,7 +3,7 @@
  * serialize a BigInt` the instant a raw `bigint` reaches it — and after BE-INCR-MONEY-BIGINT
  * (F-W2B-1/F2) every `*Cents` column read straight off Prisma IS a `bigint`. Every accounting
  * service that does arithmetic/comparisons on a `*Cents` value already converts at its own read
- * boundary (`centsFromDb`, `features/accounting/models/money.ts`) — that conversion is what keeps
+ * boundary (`centsFromDb`, `features/platform/models/money.ts`) — that conversion is what keeps
  * business logic correct. This replacer is the LAST-RESORT net at the actual wire boundary: a
  * plain CRUD passthrough (a controller returning a raw `Payable`/`BankStatementLine`/... straight
  * from a repository) has no arithmetic site to hang a conversion off, so without this net it would
