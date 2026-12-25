@@ -43,11 +43,11 @@ const pollParado = (d: FiscalDocumentView) => d.partner !== 'manual' && emVoo(d)
 /** Lacuna 92c5: nota em voo adiada porque o assinador local está indisponível. Só enquanto o job não desistiu (153d: estado velho em nota terminal não aparece). */
 const pollAdiado = (d: FiscalDocumentView) => d.partner !== 'manual' && emVoo(d) && !d.poll?.gaveUpAt && !!d.poll?.deferredSince;
 /**
- * L-20261219-165720-3713: a assinatura remota falhou no envio e a nota segue em voo com o motivo em `errors`. Só o prefixo
+ * L-20261219-165720-3713: a assinatura remota falhou no envio e a nota fica `SENT` com o motivo em `errors`. Só o prefixo
  * `dfe_assinatura_` (`AssinaturaRemotaError` do servidor): o mesmo `code` de envio cobre timeout, em que o fisco pode ter recebido.
  */
 const falhaDeAssinatura = (d: FiscalDocumentView) =>
-  d.partner !== 'manual' && emVoo(d) && !d.poll?.gaveUpAt ? d.errors.find((e) => e.message.startsWith('dfe_assinatura_')) : undefined;
+  d.partner !== 'manual' && d.status === 'SENT' && !d.poll?.gaveUpAt ? d.errors.find((e) => e.message.startsWith('dfe_assinatura_')) : undefined;
 const dataLocal = (iso: string) => new Date(iso).toLocaleDateString();
 
 const isAuthorized = (d: FiscalDocumentView) => d.status === 'AUTHORIZED' || d.status === 'AUTHORIZED_DIVERGENT';

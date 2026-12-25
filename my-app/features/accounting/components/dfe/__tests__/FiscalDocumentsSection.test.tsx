@@ -445,6 +445,12 @@ describe('FiscalDocumentsSection — assinatura remota falhou no envio', () => {
     expect(screen.queryByRole('button', { name: /Reenviar/ })).toBeNull();
   });
 
+  it('em PROCESSING o fisco já está com a nota: não diz que o envio falhou', async () => {
+    renderSection([{ ...enviada('dfe_assinatura_psc_indisponivel: TypeError'), status: 'PROCESSING' }]);
+    await screen.findByTestId('fiscal-doc-d1');
+    expect(screen.queryByTestId('fiscal-doc-falha-assinatura')).toBeNull();
+  });
+
   it('outra falha de envio (timeout) não vira falha de assinatura', async () => {
     renderSection([enviada('sefaz_timeout: sem resposta')]);
     await screen.findByTestId('fiscal-doc-d1');
