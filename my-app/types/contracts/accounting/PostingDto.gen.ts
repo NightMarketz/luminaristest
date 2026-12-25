@@ -40,6 +40,40 @@ creditCents: number
 dimensions?: string[]
 })[]]
 }
+export interface PostManualEntryInput {
+unitId: string
+date: string
+description: string
+sourceType?: "manual"
+sourceId?: string
+sourceDocument?: {
+externalRef?: string
+documentDate?: string
+description?: string
+attachmentId?: string
+rawJson?: string
+}
+extemporaneousReason?: string
+/**
+ * @minItems 2
+ */
+lines: [{
+accountCode: string
+debitCents: number
+creditCents: number
+dimensions?: string[]
+}, {
+accountCode: string
+debitCents: number
+creditCents: number
+dimensions?: string[]
+}, ...({
+accountCode: string
+debitCents: number
+creditCents: number
+dimensions?: string[]
+})[]]
+}
 export interface ReverseEntryInput {
 unitId: string
 lancamentoId: string

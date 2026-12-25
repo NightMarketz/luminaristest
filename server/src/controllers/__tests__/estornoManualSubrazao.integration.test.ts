@@ -42,6 +42,16 @@ const estornoManual = (lancamentoId: string, extra: Record<string, unknown> = {}
   request(app).post('/api/accounting/reverse').set(auth())
     .send({ unitId: UNIT, lancamentoId, reversalPostingDate: DATA, reason: 'estorno manual', ...extra });
 
+const lancar = (extra: Record<string, unknown>) =>
+  request(app).post('/api/accounting/post').set(auth()).send({
+    unitId: UNIT, date: DATA, description: 'lançamento pela rota',
+    lines: [
+      { accountCode: '1.1.1', debitCents: 1000, creditCents: 0 },
+      { accountCode: '3.1', debitCents: 0, creditCents: 1000 },
+    ],
+    ...extra,
+  });
+
 const estornos = (originalId: string) =>
   prisma.journalEntry.count({ where: { userId: dono.id, unitId: UNIT, sourceType: 'reversal', sourceId: originalId } });
 
@@ -101,6 +111,23 @@ describe('lacuna 6449 — estorno manual de lançamento de subrazão', () => {
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('SUBLEDGER_OWNED_ENTRY');
     expect(await estornos(estorno.id)).toBe(0);
+  });
+
+  it.each(['ar.receipt', 'ap.payment', 'closing', 'reversal', 'sale.finalized'])(
+    "lacuna 9882: POST /post com sourceType '%s' → 400, nada gravado",
+    async (sourceType) => {
+      const antes = await prisma.journalEntry.count({ where: { userId: dono.id } });
+      const res = await lancar({ sourceType });
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body.error)).toContain('sourceType');
+      expect(await prisma.journalEntry.count({ where: { userId: dono.id } })).toBe(antes);
+    },
+  );
+
+  it.each([['omitido', {}], ['manual', { sourceType: 'manual' }]])('controle 9882: sourceType %s → 201 e grava manual', async (_nome, extra) => {
+    const res = await lancar(extra);
+    expect(res.status).toBe(201);
+    expect(res.body.data.sourceType).toBe('manual');
   });
 
   it('controle: lançamento manual segue estornável pela rota manual (200)', async () => {

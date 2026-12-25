@@ -31,7 +31,7 @@ import { isValidDateOnly } from '../../platform/public/dates';
  *       properties:
  *         date:        { type: string, description: "Date-only string YYYY-MM-DD (parsed as UTC midnight — no time component)" }
  *         description: { type: string }
- *         sourceType:  { type: string, default: manual }
+ *         sourceType:  { type: string, enum: [manual], default: manual, description: "Só 'manual' pela rota; as demais origens nascem no serviço dono" }
  *         sourceId:    { type: string }
  *         sourceDocument:
  *           type: object
@@ -112,6 +112,15 @@ export const PostEntrySchema = z.object({
   // já fechado e reaberto.
   extemporaneousReason: z.string().trim().min(1).optional(),
   lines: z.array(PostEntryLineSchema).min(2),
+});
+
+/**
+ * Lacuna 9882: corpo da rota POST /accounting/entries. `sourceType` aqui só aceita 'manual' (o default): com valor livre o
+ * cliente postava 'ar.*'/'ap.*', que nenhum título possui e a rota de estorno recusa, ou forjava 'closing', que sai do DRE.
+ * As demais origens nascem no serviço dono, que chama o PostingService direto com `PostEntryInput`.
+ */
+export const PostManualEntrySchema = PostEntrySchema.extend({
+  sourceType: z.literal('manual', "sourceType aceita só 'manual' nesta rota").default('manual'),
 });
 
 /** @openapi
