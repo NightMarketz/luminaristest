@@ -154,6 +154,51 @@ describe('SefazNfeEmissor', () => {
     expect(releituraNfe(xml, p)).toEqual([]);
   });
 
+  // L-20261201-141225-9faa: o dhRecbto do protocolo é a base do prazo de cancelamento; sai como veio, com o fuso da UF.
+  describe('dhProc = protNFe/infProt/dhRecbto', () => {
+    const EM_MANAUS = '2026-10-29T09:00:00-04:00';
+    beforeEach(() => void (sefaz.controle.dhRecbto = EM_MANAUS));
+    afterEach(() => void (sefaz.controle.dhRecbto = '2026-10-29T10:00:00-03:00'));
+
+    it('no envio, na duplicidade (204) e na consulta, com e sem a nota para remontar', async () => {
+      const p = nova();
+      const chave = p.infNFe.Id.slice(3);
+      expect(await emitir(p)).toMatchObject({ status: 'AUTHORIZED', dhProc: EM_MANAUS });
+      const antes = sefaz.controle.chamadas.length;
+      expect(await emitir(p)).toMatchObject({ status: 'AUTHORIZED', dhProc: EM_MANAUS });
+      expect(sefaz.controle.chamadas.slice(antes).map((c) => c.servico)).toEqual(['NFeAutorizacao4', 'NFeConsultaProtocolo4']);
+      expect(await emissor.consultar(chave, { ...ctx, payload: p })).toMatchObject({ status: 'AUTHORIZED', dhProc: EM_MANAUS });
+      const semNota = await emissor.consultar(chave, ctx);
+      expect(semNota).toMatchObject({ status: 'AUTHORIZED', dhProc: EM_MANAUS });
+      expect(semNota.xml).toBeUndefined();
+    });
+
+    it('nota montada diferente da autorizada (digVal) ⇒ sem XML, com o instante do protocolo', async () => {
+      const p = nova();
+      await emitir(p);
+      const outra = { ...p, infNFe: { ...p.infNFe, ide: { ...p.infNFe.ide, natOp: 'OUTRA' } } } as NfePayload;
+      const r = await emissor.consultar(p.infNFe.Id.slice(3), { ...ctx, payload: outra });
+      expect(r).toMatchObject({ status: 'AUTHORIZED', dhProc: EM_MANAUS });
+      expect(r.xml).toBeUndefined();
+    });
+
+    it.each(['', '2026-10-29T09:00:00', 'lixo'])('dhRecbto "%s" (ausente, sem fuso ou inválido) ⇒ autoriza sem dhProc', async (dh) => {
+      sefaz.controle.dhRecbto = dh;
+      const r = await emitir(nova());
+      expect(r.status).toBe('AUTHORIZED');
+      expect(r).not.toHaveProperty('dhProc');
+    });
+
+    it('cancelada no fisco (101) ⇒ sem dhProc: o dhRecbto é o da autorização, não o do cancelamento', async () => {
+      const p = nova();
+      await emitir(p);
+      sefaz.controle.cStatConsulta = '101';
+      const r = await emissor.consultar(p.infNFe.Id.slice(3), { ...ctx, payload: p });
+      expect(r.status).toBe('CANCELLED_AT_FISCO');
+      expect(r).not.toHaveProperty('dhProc');
+    });
+  });
+
   it('E-5: rejeição ⇒ REJECTED com o cStat em errors[].code', async () => {
     sefaz.controle.cStatAutorizacao = '704';
     expect(await emitir(nova())).toMatchObject({ status: 'REJECTED', errors: [{ code: '704' }] });

@@ -86,6 +86,8 @@ export interface FakeSefazControle {
   cStatConsultaDesconhecida: string;
   /** cStat do `infProt` na consulta forçada: undefined = o do topo quando é denegação; null = resposta sem `protNFe`. */
   cStatProtConsulta: string | null | undefined;
+  /** `infProt/dhRecbto` do protocolo, com o fuso da UF. */
+  dhRecbto: string;
   /** Com `cStatConsulta` 101/151 e a nota autorizada na base: a consulta devolve também o `protNFe` da autorização original (cStat 100). */
   protOriginalNaCancelada: boolean;
   /** cStat forçado no evento de cancelamento (ex.: '501'). */
@@ -112,6 +114,7 @@ export class FakeSefaz {
     perderRespostaAutorizacao: false,
     cStatConsulta: null,
     cStatProtConsulta: undefined,
+    dhRecbto: '2026-10-29T10:00:00-03:00',
     protOriginalNaCancelada: false,
     cStatEvento: null,
     cStatInutilizacao: null,
@@ -204,7 +207,7 @@ export class FakeSefaz {
   }
 
   private protNFe(chave: string, cStat: string, xMotivo: string, extra = ''): string {
-    return `<protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><verAplic>FAKE</verAplic><chNFe>${chave}</chNFe><dhRecbto>2026-10-29T10:00:00-03:00</dhRecbto>${extra}<cStat>${cStat}</cStat><xMotivo>${xMotivo}</xMotivo></infProt></protNFe>`;
+    return `<protNFe versao="4.00"><infProt><tpAmb>2</tpAmb><verAplic>FAKE</verAplic><chNFe>${chave}</chNFe><dhRecbto>${this.controle.dhRecbto}</dhRecbto>${extra}<cStat>${cStat}</cStat><xMotivo>${xMotivo}</xMotivo></infProt></protNFe>`;
   }
 
   private responder(servico: string, corpo: string): string | null {

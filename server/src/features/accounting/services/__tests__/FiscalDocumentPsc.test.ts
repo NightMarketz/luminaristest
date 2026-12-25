@@ -246,6 +246,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
     expect(view).toMatchObject({ status: 'AUTHORIZED', numero: '1', partnerRef: expect.stringMatching(/^\d{44}$/) });
     expect(view.chaveOuCodigo).toBe(view.partnerRef);
+    expect(view.janela.cancelarAte).toBe('2026-10-29T10:30:00-03:00'); // dhRecbto do protocolo + 30 min (NFC-e)
     expect(eventos()).toEqual(['dfe.emitted', 'dfe.authorized']);
     expect(pscStub.registrarConsumo).toHaveBeenCalledWith(SCOPE, 1);
     expect(pscStub.resolveForEmission).toHaveBeenCalledWith(SCOPE); // a unidade do documento é a do escopo
@@ -352,6 +353,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
     const antes = sefaz.controle.chamadas.length;
     expect(await lifecycle.pollPendingOnce(new Date())).toMatchObject({ updated: 1, failed: 0 });
     expect(repo.docs.get(view.id)!.status).toBe('AUTHORIZED');
+    expect(repo.docs.get(view.id)!.nfseDhProc).toEqual(new Date('2026-10-29T13:00:00.000Z')); // o instante do protocolo, não o da consulta
     expect(servicosSefaz(antes)).toEqual(['NFeConsultaProtocolo4']);
     const ctx = consultar.mock.calls[0][1]!;
     expect(ctx.assinatura?.credencial.titularCnpj).toBe(CNPJ);

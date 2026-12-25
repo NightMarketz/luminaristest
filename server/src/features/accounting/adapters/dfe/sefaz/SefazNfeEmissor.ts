@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { XMLParser } from 'fast-xml-parser';
+import { z } from 'zod';
 import { logger } from '../../../../../lib/logger';
 import { DUPLICIDADE_OUTRA_CHAVE } from '../../../models/dfeDuplicidade';
 import { NFE_NS, escapeXml, partesDaChave, serializeNfe, CUF_POR_SIGLA } from '../../../../../lib/nfeXml';
@@ -92,6 +93,16 @@ const QR_V3_RECUSADO = '407'; // RV ZX02-220 (D02 p. 11): "QR Code versão 3 e U
 
 type No = Record<string, unknown>;
 const no = (v: unknown): No => (v && typeof v === 'object' ? (v as No) : {});
+
+const DH_COM_FUSO = z.string().datetime({ offset: true });
+/**
+ * O instante da autorização no fisco (`infProt/dhRecbto`), como veio, com o fuso da UF: é a base do prazo de cancelamento
+ * (`janelaEventos`, ramo 55/65). Ausente ou sem fuso fica de fora: a janela segue `null`, nunca com um instante suposto.
+ */
+const dhProcDe = (prot: No): Pick<EmissaoResult, 'dhProc'> => {
+  const dh = DH_COM_FUSO.safeParse(str(prot.dhRecbto));
+  return dh.success ? { dhProc: dh.data } : {};
+};
 
 /** `dhEvento` / `dhRecbto` (TZD) em Brasília (-03:00): o mesmo formato do `dhEmi` da montagem. */
 function dataHoraBrasilia(d: Date): string {
@@ -218,7 +229,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       const payload = ctx?.payload ? NfePayloadSchema.parse(ctx.payload) : null;
       if (!payload || !ctx?.assinatura) {
         // Sem a nota para remontar o nfeProc: autoriza pelo protocolo (o fato), sem XML — a pendência de anexo fica sem bytes.
-        return { status: 'AUTHORIZED', partnerRef, chaveOuCodigo: partnerRef, numero: String(partesDaChave(partnerRef).nNF), errors: [] };
+        return { status: 'AUTHORIZED', partnerRef, chaveOuCodigo: partnerRef, numero: String(partesDaChave(partnerRef).nNF), ...dhProcDe(prot), errors: [] };
       }
       let assinado = await this.assinarNota(payload, modelo === 65 ? 'NFCE' : 'NFE', ctx);
       // O infNFeSupl não é assinado e a versão aceita pela UF não volta no protocolo: o serviço traz o fato gravado (407 visto ⇒ v2).
@@ -416,7 +427,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
     if (digVal && digVal !== digestValueDe(assinado)) {
       // O protocolo é o fato (E-10): a nota autorizada não é a que montamos agora — alerta, sem anexar XML trocado.
       logger.error('dfe_sefaz_releitura: digVal do protocolo difere da nota montada — ação humana', { chave });
-      return { status: 'AUTHORIZED', partnerRef: chave, chaveOuCodigo: chave, numero: String(payload.infNFe.ide.nNF), errors: [] };
+      return { status: 'AUTHORIZED', partnerRef: chave, chaveOuCodigo: chave, numero: String(payload.infNFe.ide.nNF), ...dhProcDe(prot), errors: [] };
     }
     const nfeProc = `<nfeProc xmlns="${NFE_NS}" versao="4.00">${assinado}${protXml ?? ''}</nfeProc>`;
     const divergencias = releituraNfe(nfeProc, payload);
@@ -430,6 +441,7 @@ export class SefazNfeEmissor implements DfeEmissorPort {
       numero: String(payload.infNFe.ide.nNF),
       serie: String(payload.infNFe.ide.serie),
       xml: Buffer.from(nfeProc, 'utf8'),
+      ...dhProcDe(prot),
       errors: [],
     };
   }
