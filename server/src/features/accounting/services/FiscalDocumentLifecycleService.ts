@@ -27,6 +27,7 @@ import {
   PendingAttachmentResultSchema,
   type PendingAttachmentDrainSummary,
 } from '../dtos/FiscalDocumentPendingAttachmentDto';
+import { NFE_CHAVE_REGEX } from '../../../lib/cnpj';
 import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
 import { parseNfseAutorizada, type ParsedNfse } from '../../../lib/nfse';
 import { parseEventoNfseManual, type EventoNfseManual } from '../../../lib/nfseEvento';
@@ -135,11 +136,11 @@ export const NAO_CONSTA_ANTES_DA_CONTINGENCIA = 2;
 export const CONSULTA_FALHANDO_ATE_CONTINGENCIA_MS = 5 * 60_000;
 const NAO_CONSTA_CODES = new Set(['217']);
 
-/** A chave de 44 dígitos do `infNFe/@Id` ("NFe" + chave) do payload da tentativa; `null` na DPS ou sem numeração. */
+/** A chave de 44 posições do `infNFe/@Id` ("NFe" + chave) do payload da tentativa; `null` na DPS ou sem numeração. */
 function chaveDaTentativa(payloadJson: string): string | null {
   try {
     const id = (JSON.parse(payloadJson) as { infNFe?: { Id?: unknown } }).infNFe?.Id;
-    return typeof id === 'string' && /^NFe\d{44}$/.test(id) ? id.slice(3) : null;
+    return typeof id === 'string' && id.startsWith('NFe') && NFE_CHAVE_REGEX.test(id.slice(3)) ? id.slice(3) : null;
   } catch {
     return null;
   }

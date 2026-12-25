@@ -17,7 +17,7 @@ jest.mock('../../adapters/dfe/resolveEmissor', () => ({ __esModule: true, resolv
 import { X509Certificate, createHash, generateKeyPairSync } from 'node:crypto';
 import logger from '../../../../lib/logger';
 import { FakeSefaz, makeTlsPki } from '../../../../../test/helpers/fakeSefaz';
-import { nfeChaveCheckDigit } from '../../../../lib/cnpj';
+import { NFE_CHAVE_REGEX, nfeChaveCheckDigit } from '../../../../lib/cnpj';
 import { makeTestCert } from '../../../../../test/helpers/nfeSignature';
 import { legalParamsSemente } from '@test/helpers/legalParams';
 import { FakePscServer } from '../../adapters/dfe/psc/FakePscServer';
@@ -41,7 +41,6 @@ import type { EmissaoResult } from '../../ports/DfeEmissorPort';
  * falsa (HTTPS + mTLS local) e o PSC falso; repositório em memória com a mesma guarda `whenStatusIn` do real.
  */
 const SCOPE: AccountingScope = { ownerUserId: 'u1', actorUserId: 'u1', unitId: 'unit-1', ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };
-const CNPJ = '11222333000181';
 const TABLES: Record<string, { id: string }> = {
   sales: { id: 'tbl-sales' },
   customers: { id: 'tbl-customers' },
@@ -113,9 +112,13 @@ class MemRepo {
 
 const pki = makeTlsPki();
 const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
-const certPem = makeTestCert({ cnpj: CNPJ }, key);
 
-describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inutilização', () => {
+// L-20261219-172841-13a7: com CNPJ alfanumérico a chave leva letras nas posições do emitente; o ciclo tem de ser o mesmo.
+describe.each([
+  ['CNPJ numérico', '11222333000181'],
+  ['CNPJ alfanumérico', '12ABC34501DE35'],
+])('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inutilização — %s', (_rotulo, CNPJ) => {
+  const certPem = makeTestCert({ cnpj: CNPJ }, key);
   const OLD_ENV = process.env;
   const sefaz = new FakeSefaz(pki);
   const psc = new FakePscServer({ key, certPem, titularCnpj: CNPJ });
@@ -244,7 +247,7 @@ describe('X10a PR-7 — credencial do PSC nos serviços de emissão, ciclo e inu
 
   it('F-ADN-5 a: cStat 100 no envio síncrono ⇒ AUTHORIZED na criação, pelo applyResult (chave, dfe.authorized); a assinatura soma no contador', async () => {
     const [view] = await emission.emit(SCOPE, 'sale-1', 'NFCE');
-    expect(view).toMatchObject({ status: 'AUTHORIZED', numero: '1', partnerRef: expect.stringMatching(/^\d{44}$/) });
+    expect(view).toMatchObject({ status: 'AUTHORIZED', numero: '1', partnerRef: expect.stringMatching(NFE_CHAVE_REGEX) });
     expect(view.chaveOuCodigo).toBe(view.partnerRef);
     expect(eventos()).toEqual(['dfe.emitted', 'dfe.authorized']);
     expect(pscStub.registrarConsumo).toHaveBeenCalledWith(SCOPE, 1);
