@@ -6,17 +6,17 @@ import { logger } from '../../../lib/logger';
 import { sendAlertWebhook } from '../../../lib/alertWebhook';
 import { metrics } from '../../../lib/monitoring';
 import { serializeTable, type OutTable } from '../../../lib/spreadsheet';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { CandidatePosting, MatchedLineForExport } from '../models/Reconciliation.model';
 import { describeExportJob } from '../models/AccountingDelivery.model';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { ExportRequestDto } from '../dtos/DataExchangeDto';
 import { DATA_EXCHANGE_PROCESSING_STALE_MS, type ImportKind, type StaleFailedJob } from '../models/DataExchange.model';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import { sampleEntries, type SampleableLeg } from '../models/entrySample';
 import { anosDaJanela, linhaMeta, linhasDaApuracao, MEMO_COLUMNS, selecionarApuracoes } from '../models/taxAssessmentMemoExport';
 import { ECONOMIA_COLUMNS, competenciasDaJanela, linhaMetaEconomia, linhasExportEconomia } from '../models/taxOptimizationReport';
@@ -24,6 +24,7 @@ import { RETENCOES_COLUMNS, linhaMetaRetencoes, linhasExportRetencoes, type Rete
 import type { WithholdingLineView, WithholdingSummary } from '../dtos/WithholdingDto';
 import type { TaxOptimizationReport } from '../dtos/TaxOptimizationDto';
 import { IBS_CBS_MEMO_COLUMNS, linhaMetaIbsCbs, linhasDaApuracaoIbsCbs, selecionarApuracoesIbsCbs } from '../models/ibsCbsMemoExport';
+import type { IssRetidoConferencia } from './IssRetidoContabilService';
 import { agregarIssPorCompetencia, ISS_COLUMNS, municipioDeIncidencia, type IssDocInput } from '../models/issCompetencia';
 import { listaLc116De, type ListaLc116 } from '../models/lc116ListaNacional';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
@@ -114,8 +115,8 @@ export interface IRetencoesReader {
   resumo(scope: AccountingScope, competencia: string): Promise<WithholdingSummary>;
 }
 
-/** Leitura que `EXPORT_ISS_BY_COMPETENCE` precisa (X7 Fase C PR-2, BRIEF C item 14) — satisfeita
- *  estruturalmente por `IFiscalDocumentRepository`. */
+/** Leituras que `EXPORT_ISS_BY_COMPETENCE` precisa: as notas (X7 Fase C PR-2, BRIEF C item 14, `IFiscalDocumentRepository`)
+ *  e o que o razão tem do ISS retido delas (RETENCOES-FONTE item 30, `IssRetidoContabilService`). */
 export interface IIssDocumentReader {
   findForIssReport(
     scope: AccountingScope,
@@ -123,6 +124,7 @@ export interface IIssDocumentReader {
     to: string,
     statuses: readonly FiscalDocumentStatus[],
   ): Promise<Array<FiscalDocument & { cLocPrestacao: string | null; cLocEmi: string | null }>>;
+  conferirIssRetido(scope: AccountingScope, docs: readonly FiscalDocument[]): Promise<Map<string, IssRetidoConferencia>>;
 }
 
 /**
@@ -504,6 +506,7 @@ export class DataExchangeExportService {
         const periodStart = dto.periodStart as string;
         const periodEnd = dto.periodEnd as string;
         const docs = await this.issDocuments.findForIssReport(scope, periodStart, periodEnd, ISS_STATUSES);
+        const conferencia = await this.issDocuments.conferirIssRetido(scope, docs);
         const legais = await this.legalParams.fotografia(['LC116_SERVICO']);
         const listas = new Map<string, ListaLc116>(); // lista vigente na competência de cada nota
         const inputs: IssDocInput[] = docs.map((d) => {
@@ -517,6 +520,8 @@ export class DataExchangeExportService {
             dCompet: d.dCompet, municipioIbge, tpRetISSQN: d.tpRetISSQN === 2 ? 2 : 1,
             vServCents: d.vServCents, baseIssCents: d.baseIssCents, vIssCents: d.vIssCents,
             divergente: statusDeAutorizacao(d) === 'AUTHORIZED_DIVERGENT',
+            issRetidoLancadoCents: BigInt(conferencia.get(d.id)?.lancadoCents ?? 0),
+            issRetidoComDiferenca: (conferencia.get(d.id)?.avisos.length ?? 0) > 0,
           };
         });
         const linhas = agregarIssPorCompetencia(inputs);
@@ -524,10 +529,15 @@ export class DataExchangeExportService {
         // Item 17: linha-meta no topo (mesmo precedente do EXPORT_ENTRY_SAMPLE); item 16 (F-TC-2 a): aviso quando há
         // nota autorizada sem vIss.
         const aviso = semIss > 0 ? `; aviso=${semIss} nota(s) autorizada(s) sem valor de ISS no retorno somam 0` : '';
-        const metaLine = `# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=${periodStart}; periodEnd=${periodEnd}; documentos=${inputs.length}; documentosSemIss=${semIss}; geradoEm=${new Date().toISOString()}${aviso}`;
+        // RETENCOES-FONTE item 30: só avisa; o ISS da nota (`vIssCents`) fica como está.
+        const comDiferenca = linhas.reduce((n, l) => n + l.issRetidoComDiferenca, 0);
+        const avisoRetido = comDiferenca > 0
+          ? `; avisoIssRetido=${comDiferenca} nota(s) com ISS retido diferente do lançado ou do descontado no recebimento (o aviso está em cada nota)`
+          : '';
+        const metaLine = `# kind=EXPORT_ISS_BY_COMPETENCE; periodStart=${periodStart}; periodEnd=${periodEnd}; documentos=${inputs.length}; documentosSemIss=${semIss}; geradoEm=${new Date().toISOString()}${aviso}${avisoRetido}`;
         const dataRows: OutTable['rows'] = linhas.map((l) => [
           l.competencia, l.municipioIbge, l.retido ? 'true' : 'false', l.documentos, l.documentosSemIss, l.divergentes,
-          l.vServCents, l.baseIssCents, l.vIssCents,
+          l.vServCents, l.baseIssCents, l.vIssCents, l.issRetidoLancadoCents, l.issRetidoComDiferenca,
         ]);
         const table: OutTable = { headers: [metaLine], rows: [[...ISS_COLUMNS], ...dataRows] };
         return { table, period: periodColumns(periodStart, periodEnd) };

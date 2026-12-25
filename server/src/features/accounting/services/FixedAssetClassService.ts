@@ -5,8 +5,8 @@ import type { IFixedAssetClassRepository } from '../repositories/IFixedAssetClas
 import type { IFixedAssetRepository } from '../repositories/IFixedAssetRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { leaseholdClassIssues, type FixedAssetClassKind } from '../models/FixedAsset.model';
 
 /**

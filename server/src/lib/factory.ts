@@ -308,7 +308,7 @@ import { FiscalDocumentEmissionService } from '../features/accounting/services/F
 import { FiscalDocumentLifecycleService } from '../features/accounting/services/FiscalDocumentLifecycleService';
 import { IssRetidoAliquotaService } from '../features/accounting/services/IssRetidoAliquotaService';
 import { IssRetidoContabilService } from '../features/accounting/services/IssRetidoContabilService';
-import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
 import { FiscalNumberVoidService } from '../features/accounting/services/FiscalNumberVoidService';
 import { LalurService } from '../features/accounting/paises/br/services/LalurService';
 import { PackageBalanceService } from '../features/packages/services/PackageBalanceService';
@@ -465,7 +465,7 @@ import type { ITeammatePolicy } from '../features/teammates/policies/ITeammatePo
 import type { ISystemProvisioningPolicy } from '../features/onboarding/policies/ISystemProvisioningPolicy';
 import type { IAccountingEventMapper } from '../features/accounting/domain/mappers/IAccountingEventMapper';
 import type { PostEntryInput } from '../features/accounting/dtos/PostingDto';
-import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import type { IAccountingBindingRepository } from '../features/accountingBinding/repositories/IAccountingBindingRepository';
 import type { BindingScope } from '../features/accountingBinding/public/bindingScope.types';
 import { AccountingBindingV1Schema } from '../features/accountingBinding/dtos/AccountingBindingDto';
@@ -2453,8 +2453,11 @@ export class ApplicationFactory {
         this.repositories.account,
         // X7 Fase C PR-1: ITaxAssessmentReader (findConfirmedByYear existente) para a memória no pacote.
         this.repositories.taxAssessment,
-        // X7 Fase C PR-2: IIssDocumentReader (findForIssReport) para o ISS por competência.
-        this.repositories.fiscalDocument,
+        // X7 Fase C PR-2 e RETENCOES-FONTE item 30: as notas e o ISS retido delas no razão, para o ISS por competência.
+        {
+          findForIssReport: (scope, from, to, statuses) => this.repositories.fiscalDocument.findForIssReport(scope, from, to, statuses),
+          conferirIssRetido: (scope, docs) => issRetidoContabilService.conferir(scope, docs),
+        },
         legalParameterService, // fotografia LC116_SERVICO: município do ISS pelo li (LC 116 art. 3º)
         this.repositories.consumptionTaxAssessment, // IBS-CBS-2027 PR-5 (item 24): EXPORT_IBS_CBS_MEMO
         // EFICIENCIA-FISCAL PR-4 (item 23): EXPORT_ECONOMIA_FISCAL. Leitura tardia: o serviço do relatório depende da

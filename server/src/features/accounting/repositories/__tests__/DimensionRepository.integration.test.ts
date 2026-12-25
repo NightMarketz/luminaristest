@@ -23,8 +23,8 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { getFactory } from '@/lib/factory';
 import { DimensionRepository } from '@/features/accounting/repositories/DimensionRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import {
   DIMENSION_DEFINITION_ARCHIVED,
   DIMENSION_DEFINITION_CREATED,

@@ -1,6 +1,6 @@
 import type { ConsumptionTaxAssessment } from 'generated/prisma';
 import { splitExtinto } from '../../../../../../lib/ibsCbsApuracao';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { OccurrencePreview } from '../../../../models/complianceCycle';
 import type { MemoriaLinha } from '../../../../models/taxAssessmentCalc';
 import type { ConfirmedAssessment, MarkedObligation, ObligationConfirmationPort, OccurrenceRef, PreviewOutcome } from '../../../../ports/ObligationHandlerPort';

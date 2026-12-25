@@ -17,7 +17,7 @@ import { FiscalNumberVoidService } from '../FiscalNumberVoidService';
 import { ACCOUNTING_BR_AUDIT_EVENTS } from '../../paises/br/domain/audit/accountingBrAuditEvents';
 import { VoidNumberRangeSchema } from '../../dtos/FiscalDocumentDto';
 import { NFCE_PRESUNCAO } from '../../models/inutilizacao';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { legalParamsSemente } from '@test/helpers/legalParams';
 
 /**

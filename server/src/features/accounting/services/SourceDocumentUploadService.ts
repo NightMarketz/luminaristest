@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ForbiddenError } from '../../../lib/errors';
 import * as storage from '../../../lib/attachmentStorage';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDocumentAttachmentRepository } from '../repositories/IDocumentAttachmentRepository';
 import type { ISourceProvenanceRepository } from '../repositories/ISourceProvenanceRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { DocumentoRef, SourceDocumentUploadType, SourceDocumentUploadView } from '../dtos/SourceDocumentUploadDto';
 
 /** Evento de auditoria do upload (F-SD-7 → a) — só ids, hash, MIME e tamanho; nunca o nome do arquivo (texto livre). */

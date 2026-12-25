@@ -30,13 +30,13 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import logger from '../../../lib/logger';
 import type { InterestOnEquityWithAlocacoes } from '../repositories/IInterestOnEquityRepository';
 import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { numeroNoDiario, type EntryStanding, type PostingService } from './PostingService';
 import { cancelFailureResult, type CancelRedriveResult, type ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import { deletedLalurCodigo } from '../paises/br/services/LalurService';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import { exigirLinhaVigente, parametrosUsados, type LinhaLegal, type ParametrosUsados } from '../../legalParameters/models/legalParameter';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IInterestOnEquityRepository, MovimentoDiario } from '../repositories/IInterestOnEquityRepository';
 import type { IPartnerRepository } from '../repositories/IPartnerRepository';

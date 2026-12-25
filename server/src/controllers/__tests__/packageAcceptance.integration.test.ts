@@ -7,7 +7,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { buildValidityNotice } from '@/features/packages/models/validityNotice';
-import { scopeToday } from '@/features/accounting/models/dates';
+import { scopeToday } from '@/features/platform/public/dates';
 
 import { FERIADOS_SEMENTE } from '@test/helpers/legalParams';
 jest.mock('@/lib/pdf', () => ({ htmlToPdf: jest.fn(async (html: string) => Buffer.from(`%PDF-stub ${html}`)) }));

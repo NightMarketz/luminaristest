@@ -33,7 +33,7 @@ import {
   POLL_MAX_ATTEMPTS,
   POLL_REARME_INTERVALO_MS,
 } from '@/features/accounting/services/FiscalDocumentLifecycleService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { DfeTransporteError, DfeTransporteIndisponivelError, type EmissaoResult } from '@/features/accounting/ports/DfeEmissorPort';
 import { ForbiddenError, ValidationError } from '@/lib/errors';
 import { enviarTentativa } from '@/features/accounting/services/dfeEnvio';

@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema, seedUnit, seedUser } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
 import { AccountingPeriodNotOpenError } from '@/lib/errors';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { reconcileSaleCogs, type SaleCogsReconcileDeps } from '@/jobs/accountingSyncReconcile.job';
 import { ReconcilePendingRepository } from '@/features/accounting/repositories/ReconcilePendingRepository';
 

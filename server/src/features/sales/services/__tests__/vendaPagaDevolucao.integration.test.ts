@@ -14,7 +14,7 @@ import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
 import { ApplicationFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { AccountingSyncService } from '@/features/accounting/services/AccountingSyncService';
 import { ReceitaFiscalRecebimentoService } from '@/features/accounting/services/ReceitaFiscalRecebimentoService';
 import { backfillRecebimentos } from '@/features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';

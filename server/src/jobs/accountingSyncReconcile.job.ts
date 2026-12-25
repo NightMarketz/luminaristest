@@ -70,10 +70,10 @@ import prisma from '../lib/prisma';
 import { ISS_RETIDO_SOURCE_TYPE, type IssRetidoResultado } from '../features/accounting/services/IssRetidoContabilService';
 import { logger } from '../lib/logger';
 import { getFactory } from '../lib/factory';
-import { resolveAccountingScopeInternal } from '../features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '../features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '../features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import { LEDGER_STATUSES } from '../features/accounting/models/ledgerStatus';
-import { centsFromDb } from '../features/accounting/models/money';
+import { centsFromDb } from '../features/platform/public/money';
 import {
   buildSaleFinalizedEvent,
   buildSaleCogsEvent,
@@ -84,7 +84,7 @@ import {
 } from '../features/accounting/ports/AccountingSyncPort';
 import { AppError, AccountingPeriodNotOpenError, NoMapperForUnitError, PackageConsumptionPendingError, PackageOriginReversedError } from '../lib/errors';
 import { AccountingPeriodRepository } from '../features/accounting/repositories/AccountingPeriodRepository';
-import { scopeToday } from '../features/accounting/models/dates';
+import { scopeToday } from '../features/platform/public/dates';
 import type { ExpireDueResult } from '../features/packages/services/PackageBalanceService';
 import {
   expiresOnFromDb,
@@ -104,7 +104,7 @@ import { PackageBalanceRepository } from '../features/packages/repositories/Pack
 import { loadPackageValidityDays, loadSaleRevenueLines, loadSalePackageInfo, loadSaleTomadorTipo } from '../features/accounting/services/bridges/saleItems';
 import { ledgerDays, reconcileReceitaFiscalRecebimentos, recebimentoSaleFromRow } from '../features/accounting/services/bridges/ReceitaFiscalRecebimentoBridge';
 import type { PackageCreditCommand } from '../features/packages/services/PackageBalanceService';
-import { saleDayAsWritten } from '../features/accounting/models/dates';
+import { saleDayAsWritten } from '../features/platform/public/dates';
 import { JCP_CANCEL_PENDING_SOURCE_TYPE, JCP_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/interestOnEquity';
 import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE, PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE } from '../features/accounting/models/profitDistribution';
 import { SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE } from '../features/accounting/models/Payable.model';

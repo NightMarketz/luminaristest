@@ -1,5 +1,5 @@
 import { CreatePayableSchema, ListPayablesQuerySchema, RegisterPaymentSchema } from '../PayableDto';
-import { MAX_CENTS } from '../../models/money';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 const validCreate = {
   unitId: 'unit-1', supplierName: 'ACME', documentNumber: 'NF-1', description: 'x',

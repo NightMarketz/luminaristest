@@ -1,6 +1,6 @@
 import type { AccountantAssignment, FiscalDocument, TaxAssessment, TaxOptimizationSuggestion } from 'generated/prisma';
-import type { AccountingScope } from './AccountingScope';
-import { scopeDay } from './dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { scopeDay } from '../../platform/public/dates';
 import type { NaturezaServico } from './retencaoParams';
 import type { TaxPractice } from './taxOptimization';
 

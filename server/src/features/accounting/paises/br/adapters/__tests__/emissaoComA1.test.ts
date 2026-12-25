@@ -5,7 +5,7 @@ import { AppError } from '../../../../../../lib/errors';
 import logger from '../../../../../../lib/logger';
 import { PscAssinador } from '../../../../adapters/dfe/psc/PscAssinador';
 import { SefazNfeEmissor } from '../../../../adapters/dfe/sefaz/SefazNfeEmissor';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import { inputNfce } from '../../../../models/__tests__/nfeMontagem.fixture';
 import { emContingencia } from '../../../../models/nfceContingencia';
 import { montarNfe, numerarNfe } from '../../../../models/nfeMontagem';

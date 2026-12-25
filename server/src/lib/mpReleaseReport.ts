@@ -1,6 +1,6 @@
 import { ValidationError } from './errors';
 import type { InTable } from './spreadsheet';
-import { scopeDay } from '../features/accounting/models/dates';
+import { scopeDay } from '../features/platform/models/dates';
 
 /**
  * Parser PURO do relatório de liberações do Mercado Pago ("released money") — BE-INCR-PAYMENT-PROVIDER PR-3

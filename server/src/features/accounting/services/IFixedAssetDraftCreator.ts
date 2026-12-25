@@ -1,5 +1,5 @@
 import type { Payable } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * One CFOP 1551/2551 item of a multi-item NF-e purchase, resolved (class + account + TAXA) at

@@ -21,8 +21,8 @@
 import { AgingReportService, AGING_BUCKETS, NO_COUNTERPARTY_LABEL } from '../AgingReportService';
 import type { AgingBucketId } from '../AgingReportService';
 import { ForbiddenError } from '../../../../lib/errors';
-import type { AccountingScope } from '../../models/AccountingScope';
-import { scopeToday } from '../../models/dates';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
+import { scopeToday } from '../../../platform/public/dates';
 
 const scope: AccountingScope = {
   ownerUserId: 'u1',

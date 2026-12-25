@@ -7,7 +7,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { ProfitDistributionRepository } from '@/features/accounting/repositories/ProfitDistributionRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
 import { calcularMes, STATUS_LANCADO, type EventoDoMes } from '@/features/accounting/models/profitDistribution';
 import { PostingService } from '@/features/accounting/services/PostingService';

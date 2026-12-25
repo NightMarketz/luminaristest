@@ -14,7 +14,7 @@ import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolic
 import { InterestOnEquityRepository } from '@/features/accounting/repositories/InterestOnEquityRepository';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();

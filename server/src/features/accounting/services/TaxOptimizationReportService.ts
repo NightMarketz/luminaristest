@@ -1,12 +1,12 @@
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
 import { ParametroLegalAusenteError } from '../../legalParameters/models/legalParameter';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ITaxOptimizationRepository } from '../repositories/ITaxOptimizationRepository';
 import type { IReceitaFiscalRepository } from '../repositories/IReceitaFiscalRepository';
 import type { TaxOptimizationReport } from '../dtos/TaxOptimizationDto';
 import type { SimplesApuracaoService } from './SimplesApuracaoService';
-import { scopeDay } from '../models/dates';
+import { scopeDay } from '../../platform/public/dates';
 import { montarRelatorio, saleIdDoAssunto, type MedidaDoSimples } from '../models/taxOptimizationReport';
 
 /** Leitura do desconto incondicional das vendas (DynamicTable `sales`, só leitura pela ponte `saleItems`). */

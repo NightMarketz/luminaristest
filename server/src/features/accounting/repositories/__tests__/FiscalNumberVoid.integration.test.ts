@@ -12,8 +12,8 @@ import { legalParamsSemente } from '@test/helpers/legalParams';
 import { FiscalDocumentRepository } from '@/features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '@/features/accounting/repositories/FiscalNumberVoidRepository';
 import { FiscalNumberVoidService } from '@/features/accounting/services/FiscalNumberVoidService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import type { CreateSentFiscalDocumentData } from '@/features/accounting/repositories/IFiscalDocumentRepository';
 
 /**

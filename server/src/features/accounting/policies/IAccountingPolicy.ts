@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { PolicyTarget } from '../models/AccountingPolicyVersion.model';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { IMPORT_KINDS, ROW_STATUSES } from '../models/DataExchange.model';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * Zod DTOs for the accounting Data Exchange (BE-INCR-6). Validation happens at the

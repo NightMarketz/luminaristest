@@ -19,7 +19,7 @@ import { UpsertCompanyFiscalProfileSchema } from '../../dtos/CompanyFiscalProfil
 import { tabelaIbsCbsDe } from '../../models/ibsCbsParams';
 import { dataDoMarco } from '../../models/marcoLegal';
 import { aliquotasIbsCbsVigentes } from '../../models/nfeIbsCbsMontagem';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { CompanyFiscalProfileService, ibsCbsNoDas } from '../CompanyFiscalProfileService';
 
 // PAIS-NA-BORDA-F3 item 8: a mesma regra de antes, agora declarada pela borda (contabilidade BR + DP BR).

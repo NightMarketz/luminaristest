@@ -58,10 +58,10 @@ import type { IAccountRepository } from '../../../repositories/IAccountRepositor
 import type { ICompanyFiscalProfileRepository } from '../../../repositories/ICompanyFiscalProfileRepository';
 import { formaEfetiva } from '../../../services/CompanyFiscalProfileService';
 import type { IAccountingPolicy } from '../../../policies/IAccountingPolicy';
-import type { AuditService } from '../../../services/AuditService';
+import type { AuditService } from '../../../../platform/public/audit';
 import type { AccountingReportService } from '../../../services/AccountingReportService';
-import type { AccountingScope } from '../../../models/AccountingScope';
-import { accountingScopeWhere } from '../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../../../platform/public/accountingScope';
 import { natureToCodNat } from '../../../services/SpedGenerationService';
 import { quarterWindows } from '../../../services/SpedEcfGenerationService';
 import {

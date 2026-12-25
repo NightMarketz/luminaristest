@@ -1,5 +1,5 @@
 import type { AppError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { DfeCallContext, DfeTransporte } from './DfeEmissorPort';
 
 /** EN-9 — o que falta para a unidade assinar e transmitir. `indisponivel`: a falha é da instância (ex.: sem chaveiro ⇒ 503), não do cadastro. */

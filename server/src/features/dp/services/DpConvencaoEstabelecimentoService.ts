@@ -1,7 +1,7 @@
 import type { DpConvencaoColetiva, DpEstabelecimentoConvencao, DpRepisCertificado, Prisma } from 'generated/prisma';
 import type { z } from 'zod';
 import { ForbiddenError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { DpAuditPort } from '../ports/DpAuditPort';
 import type { DpListQuery } from '../dtos/DpCadastrosDto';
 import type {
