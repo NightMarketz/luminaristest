@@ -213,6 +213,38 @@ describe('Onda 4 / 4.3 — pollPending: 4xx definitivo não reenfileira para sem
     expect(fim.pollAttempts).toBe(0);
   });
 
+  // L-20261201-231540-067d: entre o alerta entregue e a confirmação a cobrança pode voltar a responder, ser encerrada ou já
+  // ter sido confirmada; o `where` de `markPollGaveUp` não pode marcar (nem remarcar) desistência nesses casos.
+  it('confirmação atrasada não marca cobrança reabilitada ou já encerrada, nem remarca a já desistida', async () => {
+    const abandonar = async () => {
+      const c = await novaCobranca();
+      mp.orders.get(c.providerRef)!.getMode = 404;
+      for (let i = 1; i <= 3; i += 1) {
+        await poll();
+        if (i < 3) await vencerBackoff(c.id);
+      }
+      expect(await row(c.id)).toMatchObject({ status: 'PENDING', pollPermanentCount: 3, pollGaveUpAt: null });
+      return c;
+    };
+    const confirmar = (id: string) => getFactory().getCollectionChargeService().confirmarDesistenciaDePoll([id]);
+
+    const reabilitada = await abandonar();
+    await prisma.collectionCharge.update({ where: { id: reabilitada.id }, data: { pollPermanentCount: 0 } });
+    await confirmar(reabilitada.id);
+    expect((await row(reabilitada.id)).pollGaveUpAt).toBeNull();
+
+    const encerrada = await abandonar();
+    await prisma.collectionCharge.update({ where: { id: encerrada.id }, data: { status: 'PAID' } });
+    await confirmar(encerrada.id);
+    expect((await row(encerrada.id)).pollGaveUpAt).toBeNull();
+
+    const desistida = await abandonar();
+    const antes = new Date('2026-01-01T00:00:00.000Z');
+    await prisma.collectionCharge.update({ where: { id: desistida.id }, data: { pollGaveUpAt: antes } });
+    await confirmar(desistida.id);
+    expect((await row(desistida.id)).pollGaveUpAt).toEqual(antes);
+  });
+
   it('5xx, 5xx e depois 404: o abandono conta só 4xx definitivo — 5xx não soma, então NÃO abandona (guarda do 1º 404)', async () => {
     const c = await novaCobranca();
     const o = mp.orders.get(c.providerRef)!;
