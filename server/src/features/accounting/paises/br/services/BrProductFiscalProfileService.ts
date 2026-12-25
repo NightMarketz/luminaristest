@@ -1,7 +1,7 @@
 import { ForbiddenError, NotFoundError } from '../../../../../lib/errors';
-import type { AccountingScope } from '../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../../../policies/IAccountingPolicy';
-import type { AuditService } from '../../../services/AuditService';
+import type { AuditService } from '../../../../platform/public/audit';
 import type { UpsertBrProductFiscalProfileInput } from '../dtos/BrProductFiscalProfileDto';
 import type { IBrProductFiscalProfileRepository } from '../repositories/IBrProductFiscalProfileRepository';
 

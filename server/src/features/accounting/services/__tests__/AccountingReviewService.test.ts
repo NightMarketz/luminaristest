@@ -21,9 +21,9 @@ import type { IAccountantAssignmentRepository } from '../../repositories/IAccoun
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
 import type { ActiveAccountant } from '@/features/accounting/models/AccountantAssignment.model';
 import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolicy';
-import type { AuditService } from '@/features/accounting/services/AuditService';
+import type { AuditService } from '@/features/platform/public/audit';
 import type { PostingService } from '@/features/accounting/services/PostingService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { REVIEW_ADJUSTMENT_SOURCE_TYPE, staleFindings } from '@/features/accounting/models/AccountingReview.model';
 import { AdjustmentEntrySchema } from '@/features/accounting/dtos/AccountingReviewDto';
 

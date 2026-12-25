@@ -1,5 +1,5 @@
 import type { TaxObligationOccurrence } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { OccurrencePreview, Prerequisite } from '../models/complianceCycle';
 
 export type OccurrenceRef = Pick<TaxObligationOccurrence, 'id' | 'obligation' | 'period' | 'fiscalYear' | 'dueDate' | 'informedInput'>;

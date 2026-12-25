@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * IBS-CBS-2027 PR-2 (BRIEF `docs/accounting/BE-INCR-IBS-CBS-2027-brief.md` §4.2, itens 9, 10, 13) — `.strict()`.

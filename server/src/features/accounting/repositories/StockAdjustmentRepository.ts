@@ -1,8 +1,8 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
-import { centsFromDb } from '../models/money';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { centsFromDb } from '../../platform/public/money';
 import { COVERING_ADJUSTMENT_STATUSES } from '../models/StockAdjustment.model';
 import type { CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
 

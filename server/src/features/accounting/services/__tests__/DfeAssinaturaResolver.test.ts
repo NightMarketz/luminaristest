@@ -1,5 +1,5 @@
 import { PscAssinador } from '../../adapters/dfe/psc/PscAssinador';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import { DfeAssinaturaResolver } from '../DfeAssinaturaResolver';
 
 const scope: AccountingScope = { ownerUserId: 'dono', actorUserId: 'dono', unitId: 'u1', ledgerCode: 'DEFAULT', baseCurrencyCode: 'BRL', timeZone: 'America/Sao_Paulo' };

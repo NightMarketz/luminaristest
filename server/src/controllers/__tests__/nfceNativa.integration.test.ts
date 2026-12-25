@@ -20,7 +20,7 @@ import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { verifyNfeSignature } from '@/lib/nfeSignature';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import { maybeSyncSaleFinalized } from '@/features/accounting/services/bridges/SaleSalesAccountingBridge';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { FakeSefaz, makeTlsPki } from '@test/helpers/fakeSefaz';

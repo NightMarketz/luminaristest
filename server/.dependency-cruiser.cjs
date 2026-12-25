@@ -17,11 +17,9 @@ const PUBLIC_EXEC = `^src/features/[^/]+/${PUBLIC_DIR}(?!.*\\.types\\.ts$)`;
 // ADR-ARCH-BOUNDARIES §1.5 (dono, 23/12/2026: "Sim, libera" e "Libera por critério"): portas que model e dto podem importar
 // por valor (L6). Critério: a porta só reexporta `models/` da própria feature, que a L6 já mantém longe de serviço e banco.
 // Porta nova entra pelo nome, no PR que a cria, nunca por curinga; `platformBoundary.test.ts` confere todas as da lista.
-// As duas do escopo entram no PR-F2-2 pelo mesmo critério: as pontes `accounting/models/{AccountingScope,
-// resolveAccountingScopeInternal}.ts` as reexportam por valor. Sem as pontes, nenhum model ou dto as usa, e elas saem daqui.
 // `normalizeName` entra no PR-F2-3: `accounting/models/Counterparty.model.ts` a reexporta como `normalizeCounterpartyName`.
 const PORTA_PURA =
-  '^src/features/platform/public/(accountingScope|dates|money|normalizeName|resolveAccountingScopeInternal)\\.ts$';
+  '^src/features/platform/public/(dates|money|normalizeName)\\.ts$';
 // ADR-MODULE-BOUNDARIES §10, F-MB-1 (b) e F-MB-3 (c): pasta de camada de uma feature. A M2 entrou por feature
 // (F-MBE-2 c): M2_FEATURES cresceu a cada PR de renome e, com a `accounting` (27/11/2026), fechou em `[^/]+` — vale
 // para toda feature, inclusive as que ainda vão nascer.
@@ -67,11 +65,10 @@ const FISCAL_LIB =
   '^src/lib/(sped|ecf|ecfReal|nfe|nfeCost|nfeSignature|nfse|nfseEvento|nfseReadback|nfseSignature|mit|cnab|ofx|cnpj|cpf|referentialCatalog)\\.ts$';
 
 // Onda 1.2 (ADR-ARCH-BOUNDARIES §1.2) — NÚCLEO DO RAZÃO: os serviços que escrevem/guardam o razão e os repositórios dele.
-// A trilha de auditoria mora em `features/platform` desde o PR-F2-3 (ADR-PAIS-NA-BORDA §5) e segue no núcleo. O
-// `accounting/services/AuditService` é a ponte dela: fica na lista até o PR-F2-5, porque o razão ainda importa por ali.
+// A trilha de auditoria mora em `features/platform` desde o PR-F2-3 (ADR-PAIS-NA-BORDA §5) e segue no núcleo.
 const LEDGER_CORE =
   '^src/features/(' +
-  'accounting/services/(PostingService|PeriodService|AuditService|ExerciseClosingService|ReconciliationService)' +
+  'accounting/services/(PostingService|PeriodService|ExerciseClosingService|ReconciliationService)' +
   '|accounting/repositories/I?(JournalEntry|Posting|Account|AccountingPeriod|Reconciliation|SourceProvenance)Repository' +
   '|platform/services/AuditService' +
   '|platform/repositories/I?AuditRepository' +
@@ -86,16 +83,16 @@ const LEDGER_CORE_ALLOWED =
   '|fixtures/ChartOfAccountsFixture\\.ts' +
   // `AccountantAssignment.model`: contador responsável por escopo (GOV-CONTADOR) é núcleo, não fiscal; `ActiveAccountant` mora aqui desde
   // o PR-1a do MODULE-BOUNDARIES (#1375), de onde o `PeriodService` o importa (antes vinha de `policies/IAccountingPolicy`).
-  // `AccountingScope` (tipo e where-builder do escopo) veio de `scope/` no renome da accounting (27/11/2026): a entrada
-  // `scope/` desta lista virou este arquivo, o único da pasta que o núcleo importa.
-  '|models/(AccountantAssignment\\.model|AccountingScope|Reconciliation\\.model|closing|dates|ledgerStatus|money)\\.ts' +
+  '|models/(AccountantAssignment\\.model|Reconciliation\\.model|closing|ledgerStatus)\\.ts' +
   '|policies/IAccountingPolicy\\.ts' +
   '|ports/LedgerPorts\\.ts' +
   '|repositories/I?(Account|AccountantAssignment|AccountingPeriod|Dimension|JournalEntry|Posting|Reconciliation|SourceProvenance)Repository\\.ts' +
-  '|services/(AuditService|PostingService|dimensionTagging)\\.ts' +
+  '|services/(PostingService|dimensionTagging)\\.ts' +
   ')' +
-  // PR-F2-3: o que a trilha de auditoria importa dentro da `platform`, e a porta por onde o razão a usa.
-  '|^src/features/platform/(domain/audit/|(models/AccountingScope|ports/AuditPorts|public/audit|repositories/I?AuditRepository)\\.ts$)' +
+  // F2 do PAIS-NA-BORDA: o que a trilha de auditoria importa dentro da `platform`, e as portas por onde o razão usa a trilha, o escopo,
+  // as datas e o dinheiro (PR-F2-5).
+  '|^src/features/platform/(domain/audit/|(models/AccountingScope|ports/AuditPorts|repositories/I?AuditRepository)\\.ts$)' +
+  '|^src/features/platform/public/(accountingScope(\\.types)?|audit|dates|money)\\.ts$' +
   '|^src/lib/(errors|logger|prisma|spreadsheet)\\.ts$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -177,8 +174,8 @@ module.exports = {
       from: { path: '^src/controllers/', pathNot: `(${TEST}|^src/controllers/crmController\.ts$)` },
       // Renome da accounting (27/11/2026): a função foi de `scope/` para `models/` e sai para outras features pela porta
       // `public/resolveAccountingScopeInternal.ts`. A regra cita os dois caminhos: controller não a alcança nem pela porta.
-      // PAIS-NA-BORDA F2 (item 7): a função mora em `platform/`; os caminhos da contabilidade são ponte. Os quatro reprovam.
-      to: { path: '^src/features/(accounting|platform)/(models|public)/resolveAccountingScopeInternal\\.ts$' },
+      // PAIS-NA-BORDA F2 (item 7): a função mora em `platform/`; os caminhos da contabilidade saíram no PR-F2-5.
+      to: { path: '^src/features/platform/(models|public)/resolveAccountingScopeInternal\\.ts$' },
     },
     // ---- PES-4, Departamento Pessoal (BE-INCR-DP-F0-F1 item 6) ----
     {

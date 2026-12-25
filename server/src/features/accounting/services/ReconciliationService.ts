@@ -6,10 +6,10 @@ import type { StatementParser } from '../ports/LedgerPorts';
 import type { IReconciliationRepository } from '../repositories/IReconciliationRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AccountingScope } from '../models/AccountingScope';
-import type { AuditService } from './AuditService';
-import { MAX_CENTS, centsFromDb } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
+import { MAX_CENTS, centsFromDb } from '../../platform/public/money';
+import { isValidDateOnly } from '../../platform/public/dates';
 import type {
   CandidatePosting,
   CreateBankStatementLineInput,

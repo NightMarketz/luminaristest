@@ -24,10 +24,10 @@ import type { ImportBankStatementDto } from '../dtos/ReconciliationDto';
 import type { IPaymentAccountRepository } from '../repositories/IPaymentAccountRepository';
 import type { IReconciliationRepository } from '../repositories/IReconciliationRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { ReconciliationService } from './ReconciliationService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 
 export interface ReleaseReportFetchSummary {
   accounts: number;

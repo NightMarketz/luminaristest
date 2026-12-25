@@ -7,7 +7,7 @@
  *
  * Datas date-only (`YYYY-MM-DD`), contadas no número de dia UTC (memória date-only-rendering-utc-shift).
  */
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 import { isHoliday, weekdayOf } from '../../packages/models/validity';
 import { primeiroDia, ultimoDia, type Competencia } from './competencia';

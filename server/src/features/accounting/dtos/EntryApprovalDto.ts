@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { PostEntryLineSchema } from './PostingDto';
 
 /**

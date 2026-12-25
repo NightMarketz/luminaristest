@@ -1,9 +1,9 @@
 import { ForbiddenError, NotFoundError } from '../../../lib/errors';
 import type { ProductFiscalProfile } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IProductFiscalProfileRepository } from '../repositories/IProductFiscalProfileRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { UpsertProductFiscalProfileInput } from '../dtos/ProductFiscalProfileDto';
 
 export const PRODUCT_FISCAL_PROFILE_UPDATED = 'product_fiscal_profile.updated';

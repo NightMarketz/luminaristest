@@ -1,5 +1,5 @@
 import type { Prisma, TaxWithholding } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { WithholdingLineForReinf } from '../dtos/WithholdingDto';
 import type { TaxWithholdingComOrigem } from '../models/withholdingView';
 

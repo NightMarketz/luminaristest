@@ -7,8 +7,8 @@ import { ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { AccountingContactService } from '@/features/accounting/services/AccountingContactService';
 import type { IAccountingContactRepository } from '@/features/accounting/repositories/IAccountingContactRepository';
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
-import type { AuditService } from '@/features/accounting/services/AuditService';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import type { AuditService } from '@/features/platform/public/audit';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import {
   ACCOUNTING_CONTACT_ARCHIVED,
   ACCOUNTING_CONTACT_REGISTERED,

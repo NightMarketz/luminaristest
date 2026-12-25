@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { DUE_STATUSES, OCCURRENCE_STATES } from '../models/complianceCycle';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * BE-INCR-CICLO-FISCAL PR-1 (nó CICLO-FISCAL, BRIEF item 11) — a leitura do calendário de obrigações da PJ. Chaves em inglês

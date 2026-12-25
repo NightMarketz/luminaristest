@@ -1,7 +1,7 @@
 import type { SalaoParceriaContrato, SimplesHistoricoMensal } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { janelaRbt12 } from '../models/simplesCalc';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ISimplesEntradasRepository, ParceriaData } from '../repositories/ISimplesEntradasRepository';
 import {

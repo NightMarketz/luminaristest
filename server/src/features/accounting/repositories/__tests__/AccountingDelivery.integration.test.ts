@@ -16,8 +16,8 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { AccountingContactRepository } from '@/features/accounting/repositories/AccountingContactRepository';
 import { AccountingDeliveryRepository } from '@/features/accounting/repositories/AccountingDeliveryRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const UNIT = 'unit-cd';
 const DONO_A = 'u-cd-a';

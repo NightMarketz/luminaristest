@@ -1,8 +1,8 @@
 import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanySignerRepository } from '../repositories/ICompanySignerRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { CreateCompanySignerInput } from '../dtos/CompanySignerDto';
 import type { CompanySigner } from 'generated/prisma';
 

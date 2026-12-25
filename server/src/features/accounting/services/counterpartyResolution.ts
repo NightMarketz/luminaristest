@@ -8,9 +8,9 @@ import {
 } from '../models/Counterparty.model';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 /**
  * Shared counterparty resolution for the AP/AR create paths (BE-INCR-COUNTERPARTY-NOTNULL, SEC-A1-5,

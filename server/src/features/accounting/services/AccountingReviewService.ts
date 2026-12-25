@@ -65,10 +65,10 @@ import type { AuditTrailReader } from '../../platform/public/audit';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ActiveAccountant } from '../models/AccountantAssignment.model';
 import type { IAccountantAssignmentRepository } from '../repositories/IAccountantAssignmentRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { accountingScopeWhere } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
 const ECD_JOB_KIND = 'EXPORT_SPED_ECD';
 const ECF_JOB_KINDS = ['EXPORT_SPED_ECF', 'EXPORT_SPED_ECF_REAL'];

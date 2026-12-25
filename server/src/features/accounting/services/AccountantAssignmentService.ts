@@ -17,9 +17,9 @@ import {
   ACCOUNTANT_ASSIGNMENT_INVITED,
   ASSIGNMENT_SUPERSEDED_REASON,
 } from '../models/AccountantAssignment.model';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { describeAtribuicao } from '../models/rotulosMensagem';
 
 /** Linha → resposta da API (§4.1): sem slots, ids de autoria nem `deletedAt`. */

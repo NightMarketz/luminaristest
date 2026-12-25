@@ -11,12 +11,12 @@ import { UpsertServiceFiscalProfileSchema } from '../../dtos/ServiceFiscalProfil
 import { canonicalizeAuditPayload } from '../../../platform/domain/audit/auditCanonical';
 import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { IFiscalProfileRepository, FiscalProfileData } from '../../repositories/IFiscalProfileRepository';
 import type { IServiceFiscalProfileRepository, ServiceFiscalProfileData } from '../../repositories/IServiceFiscalProfileRepository';
 import type { IAccountRepository } from '../../repositories/IAccountRepository';
 import type { IAccountingPolicy } from '../../policies/IAccountingPolicy';
-import type { AuditService } from '../AuditService';
+import type { AuditService } from '../../../platform/public/audit';
 import type { IAccountantAssignmentRepository } from '../../repositories/IAccountantAssignmentRepository';
 import type { IAccountingPolicyVersionRepository } from '../../repositories/IAccountingPolicyVersionRepository';
 import type { FiscalProfile, Prisma, ServiceFiscalProfile } from 'generated/prisma';

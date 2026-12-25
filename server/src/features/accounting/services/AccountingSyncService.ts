@@ -16,7 +16,7 @@ import { Prisma } from 'generated/prisma';
 import { AccountingEventMapperCollisionError, NoMapperForUnitError, UnknownEventKeyError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import type { PostingService } from './PostingService';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { EVENT_KEY_PATTERN, type AccountingEvent, type AccountingSyncPort, type SyncResult } from '../ports/AccountingSyncPort';
 import type { IAccountingEventMapper } from '../domain/mappers/IAccountingEventMapper';
 import { dividirLiquidacao, type IssRetidoContabilService } from './IssRetidoContabilService';

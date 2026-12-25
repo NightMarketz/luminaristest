@@ -3,7 +3,7 @@
  * O cálculo do teto é do PresumidoTetoService (testado lá); aqui ele é falso.
  */
 import { CompanyFiscalProfileService } from '../CompanyFiscalProfileService';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { TetoPresumidoResultado } from '../../models/presumidoTeto';
 import { legalParamsSemente } from '@test/helpers/legalParams';
 

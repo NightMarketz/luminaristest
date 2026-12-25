@@ -1,4 +1,4 @@
-import { MAX_CENTS } from '../../features/accounting/models/money';
+import { MAX_CENTS } from '../../features/platform/models/money';
 import { multiplyToCentsHalfUp } from '../decimalMoney';
 import { ValidationError } from '../errors';
 import { saleLineCents, saleTotalsCents } from '../saleLine';

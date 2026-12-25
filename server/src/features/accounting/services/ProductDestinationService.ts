@@ -1,10 +1,10 @@
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import type { ProductDestinationDefault } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IProductDestinationDefaultRepository } from '../repositories/IProductDestinationDefaultRepository';
 import type { IProductRefLookup } from './ProductRefLookup';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { ProductDestinationViewSchema, type ProductDestinationView, type UpsertProductDestinationInput } from '../dtos/ProductDestinationDto';
 
 export const PRODUCT_DESTINATION_SET = 'product_destination.set';
