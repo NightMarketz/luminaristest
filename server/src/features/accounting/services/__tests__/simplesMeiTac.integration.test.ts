@@ -35,7 +35,7 @@ const TAC = { meiContribuinteIcms: true, meiContribuinteIss: true, meiTransporta
 
 /** Contas do DAS e período aberto — o registro provisiona pelo valor oficial (BRIEF item 8, inalterado). */
 const prepararRegistro = async (c: Cenario) => {
-  const deducao = await prisma.account.create({ data: { userId: c.user.id, unitId: c.unit, code: '3.9', name: 'DAS', nature: 'Revenue', acceptsEntries: true } });
+  const deducao = await prisma.account.create({ data: { userId: c.user.id, unitId: c.unit, code: '3.6.3', name: 'DAS', nature: 'Revenue', acceptsEntries: true } });
   const recolher = await prisma.account.create({ data: { userId: c.user.id, unitId: c.unit, code: '2.1.9', name: 'DAS a recolher', nature: 'Liability', acceptsEntries: true } });
   await prisma.fiscalProfile.create({
     data: { userId: c.user.id, unitId: c.unit, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },

@@ -150,7 +150,7 @@ describe('A1 — PUT repetido do mesmo DAS com a PJ já multiunidade recusa SEM 
     await prepararUnidade(FILIAL);
     await venda(FILIAL, '2026-06-12', 30_000);
     // (3) A Matriz configura as contas da provisão.
-    const deducao = await conta('3.9', 'Revenue');
+    const deducao = await conta('3.6.3', 'Revenue');
     const recolher = await conta('2.1.9', 'Liability');
     await prisma.fiscalProfile.create({
       data: { userId: user.id, unitId: MATRIZ, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },

@@ -8,6 +8,7 @@ import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRep
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import { avisoRegimeHerdado, conferirRegimeHerdado, regimeUnidadeEsperado } from '../models/regimeEmpresa';
 import type { RegimeEmpresa, RegimeHerdado } from '../models/regimeEmpresa';
+import { recusaContaDoDas } from '../models/contaDoDas';
 import { scopeToday } from '../../platform/public/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
 import { isLc116Codigo, listaLc116De } from '../models/lc116ListaNacional';
@@ -389,7 +390,7 @@ export class FiscalProfileService {
       const { unitId: _unitId, d1fConfirmado, emissao: _emissao, updatedAt: _updatedAt, ...current } = this.toView(row, SEM_REGIME);
       const payload = FiscalProfilePolicyPayloadSchema.parse({ ...current, ...patch });
       await applyDirectInTx(this.policyVersionRepo, scope, 'FISCAL_PROFILE', payload, tx, (policyVersionId) =>
-        this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado }),
+        this.applyInTx(scope, payload, tx, policyVersionId, { d1fConfirmado, deducoesMantidas: true }),
       );
       return fields;
     });
@@ -397,12 +398,14 @@ export class FiscalProfileService {
 
   /**
    * Asserções do perfil (contas do escopo + regime da empresa), só leitura. A proposta usa sem `tx` (item 7.3, erro
-   * rápido para o dono); `applyInTx` reusa dentro da tx.
+   * rápido para o dono); `applyInTx` reusa dentro da tx. `deducoesMantidas`: o kit regrava o perfil inteiro sem mexer na conta
+   * de dedução do DAS, então a já gravada não barra a instalação.
    */
   async validate(
     scope: AccountingScope,
     input: FiscalProfilePolicyPayload,
     tx?: Prisma.TransactionClient,
+    opts: { deducoesMantidas?: boolean } = {},
   ): Promise<void> {
     await this.assertParametrosLegais(input);
     if (input.icmsRecuperavelAccountId) await this.assertAssetAccount(scope, input.icmsRecuperavelAccountId, 'ICMS a recuperar', tx);
@@ -428,7 +431,11 @@ export class FiscalProfileService {
     if (input.pisCofinsRetidoCompensarAccountId) await this.assertAssetAccount(scope, input.pisCofinsRetidoCompensarAccountId, 'PIS/COFINS retido a compensar', tx);
     if (input.pisCofinsRetencaoConciliarAccountId) await this.assertAssetAccount(scope, input.pisCofinsRetencaoConciliarAccountId, 'retenções de PIS/COFINS a conciliar com clientes', tx);
     // X14 PR-3 item 21: o DAS é dedução da receita (folha de natureza Revenue, saldo devedor) / passivo a recolher.
-    if (input.simplesDasDeducaoAccountId) await this.assertRevenueAccount(scope, input.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita', tx);
+    if (input.simplesDasDeducaoAccountId) {
+      const conta = await this.assertRevenueAccount(scope, input.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita', tx);
+      const recusa = opts.deducoesMantidas ? null : recusaContaDoDas(conta.code);
+      if (recusa) throw new ValidationError(recusa);
+    }
     if (input.simplesRecolherAccountId) await this.assertLiabilityAccount(scope, input.simplesRecolherAccountId, 'Simples Nacional a recolher', tx);
     // X7 Fase B item 16 (F-TB-3 a): o ajuste anual negativo debita o saldo negativo a compensar — ativo (Asset).
     if (input.irpjSaldoNegativoAccountId) await this.assertAssetAccount(scope, input.irpjSaldoNegativoAccountId, 'saldo negativo de IRPJ a compensar', tx);
@@ -499,9 +506,9 @@ export class FiscalProfileService {
     tx: Prisma.TransactionClient,
     policyVersionId: string,
     /** BE-INCR-KIT-SETOR PR-2: o kit preenche contas sem o operador ver os defaults D1f, então não os confirma. */
-    opts: { d1fConfirmado?: boolean } = {},
+    opts: { d1fConfirmado?: boolean; deducoesMantidas?: boolean } = {},
   ): Promise<FiscalProfileView> {
-    await this.validate(scope, input, tx);
+    await this.validate(scope, input, tx, opts);
     const { ibsCbsInformar, ...rest } = input;
     const data = {
       ...rest,
@@ -627,13 +634,14 @@ export class FiscalProfileService {
 
   /** X14 PR-3 item 21 / F-PCB-1R: a dedução da receita (DAS; PIS/COFINS) é folha de natureza Revenue com saldo devedor,
    *  como 3.2 Devoluções. */
-  private async assertRevenueAccount(scope: AccountingScope, id: string, label: string, tx?: Prisma.TransactionClient): Promise<void> {
+  private async assertRevenueAccount(scope: AccountingScope, id: string, label: string, tx?: Prisma.TransactionClient): Promise<{ code: string }> {
     const account = await this.accountRepo.findById(scope, id, tx);
     if (!account || account.deletedAt) throw new ValidationError(`Conta de ${label} '${id}' não existe neste escopo.`);
     if (!account.acceptsEntries) throw new ValidationError(`Conta de ${label} '${account.code}' não aceita lançamentos (não é folha).`);
     if (account.nature !== 'Revenue') {
       throw new ValidationError(`Conta de ${label} '${account.code}' tem natureza ${account.nature}; esperado Revenue (dedução da receita bruta — BRIEF X14 item 21 / F-PCB-1R).`);
     }
+    return account;
   }
 
   /** X7 item 3 (F-TA-6 a): análogo ao `assertAssetAccount` — o imposto a recolher é passivo (`nature = Liability`). */

@@ -60,6 +60,7 @@ import type { IJournalEntryRepository, JournalEntryWithPostings } from '../repos
 import type { PostEntryInput } from '../dtos/PostingDto';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
 import type { OutraParticipacao } from '../dtos/PartnerDto';
+import { recusaContaDoDas } from '../models/contaDoDas';
 import { alertasDeParceria, type ContratoParceria, type SocioComParticipacoes } from '../models/taxOptimizationAlertas';
 import { limitesDoSimples } from '../paises/br/domain/limitesDoSimples';
 import type { IIssBeneficioMunicipalRepository } from '../repositories/IIssBeneficioMunicipalRepository';
@@ -1460,8 +1461,12 @@ export class SimplesApuracaoService {
 
   private async contasDaProvisao(scope: AccountingScope): Promise<ContasDaProvisao> {
     const fp = await this.fiscalProfileRepo.findByScope(scope);
+    const deducao = await this.conta(scope, fp?.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita');
+    // O perfil gravado antes da regra passa pela leitura e pelo kit; o lançamento novo, não.
+    const recusa = recusaContaDoDas(deducao);
+    if (recusa) throw new ValidationError(recusa);
     return {
-      deducao: await this.conta(scope, fp?.simplesDasDeducaoAccountId, 'Simples Nacional (DAS) — dedução da receita'),
+      deducao,
       recolher: await this.conta(scope, fp?.simplesRecolherAccountId, 'Simples Nacional a recolher'),
     };
   }

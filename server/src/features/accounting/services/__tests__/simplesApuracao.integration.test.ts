@@ -141,12 +141,30 @@ describe('itens 19–21 — registro do DAS, provisão, substituição', () => {
     expect(await prisma.taxObligationOccurrence.findFirst({ where: { userId: user.id, obligation: 'DAS', period: '2026-07' } })).toMatchObject({ state: 'EXPECTED', preview: null });
   }, 60_000);
 
-  it('item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova', async () => {
-    const deducao = await conta('3.6.3', 'Revenue'); // 3.6.x = tributos sobre a receita; fora da estrutura da DRE (3.9) a DEFIS recusa
+  const perfil = (simplesDasDeducaoAccountId: string) =>
+    request(app)
+      .put('/api/accounting/fiscal-profile')
+      .set(authHeader(user))
+      .send({ unitId: UNIT, regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId });
+
+  it('L-20261225-170229-964a: perfil antigo com a dedução em 3.9 ⇒ o DAS fica registrado e a provisão, pendente; o PUT só aceita o grupo 3.6', async () => {
+    const antiga = await conta('3.9', 'Revenue');
     const recolher = await conta('2.1.9', 'Liability');
     await prisma.fiscalProfile.create({
-      data: { userId: user.id, unitId: UNIT, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },
+      data: { userId: user.id, unitId: UNIT, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: antiga.id, simplesRecolherAccountId: recolher.id },
     });
+    const r = await das('2026-06', { numeroDocumento: '07202617000000001', valorCents: 528_010 });
+    expect(r.status).toBe(200);
+    expect(r.body.data.dasOficial.provisaoPendente).toBe(true);
+    expect(await provisoesVivas()).toHaveLength(0);
+    const recusa = await perfil(antiga.id);
+    expect(recusa.status).toBe(400);
+    expect(JSON.stringify(recusa.body)).toContain("A conta '3.9' não pode ser a dedução do DAS");
+  });
+
+  it('item 21 (reconcile): repetir o PUT com o mesmo DAS completa a provisão sem linha nova', async () => {
+    const deducao = await conta('3.6.3', 'Revenue');
+    expect((await perfil(deducao.id)).status).toBe(200);
     const r = await das('2026-06', { numeroDocumento: '07202617000000001', valorCents: 528_010 });
     expect(r.body.data.dasOficial.provisaoPendente).toBe(false);
     expect(await prisma.simplesApuracao.count({ where: { userId: user.id } })).toBe(1);

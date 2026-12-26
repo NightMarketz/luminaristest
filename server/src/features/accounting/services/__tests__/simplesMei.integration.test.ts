@@ -70,7 +70,7 @@ describe('item 25 — SIMEI pela rota de apuração', () => {
   });
 
   it('registro do DAS do MEI: linha regime MEI, provisão pelo valor oficial', async () => {
-    const deducao = await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code: '3.9', name: 'DAS', nature: 'Revenue', acceptsEntries: true } });
+    const deducao = await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code: '3.6.3', name: 'DAS', nature: 'Revenue', acceptsEntries: true } });
     const recolher = await prisma.account.create({ data: { userId: user.id, unitId: UNIT, code: '2.1.9', name: 'DAS a recolher', nature: 'Liability', acceptsEntries: true } });
     await prisma.fiscalProfile.create({
       data: { userId: user.id, unitId: UNIT, regimeTributario: 'SIMPLES', pisCofinsRegime: 'SIMPLES', simplesDasDeducaoAccountId: deducao.id, simplesRecolherAccountId: recolher.id },

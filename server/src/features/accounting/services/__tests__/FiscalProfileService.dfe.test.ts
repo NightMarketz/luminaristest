@@ -439,3 +439,39 @@ describe('FiscalProfileService.upsert — insumoExpenseAccountId (ITEM-DESTINATI
     expect(view.insumoExpenseAccountId).toBe('acc-1');
   });
 });
+
+// L-20261225-170229-964a (dono, 25/12/2026, "Exigir o grupo 3.6"): fora dele a DRE não mostra o DAS como dedução da receita bruta.
+describe('FiscalProfileService — a dedução do DAS é do grupo 3.6', () => {
+  const base = UpsertFiscalProfileSchema.parse({ unitId: 'unit-1', regimeTributario: 'SIMPLES', icmsContribuinte: false, pisCofinsRegime: 'SIMPLES' });
+  const comContas = (existing?: FiscalProfile) => {
+    const b = build({ existing });
+    (b.accounts.findById as jest.Mock).mockImplementation(async (_s: unknown, id: string) => {
+      const code = id.replace('acc-', '');
+      return { id, code, name: `Conta ${code}`, nature: code.startsWith('2') ? 'Liability' : 'Revenue', acceptsEntries: true, deletedAt: null };
+    });
+    return b;
+  };
+
+  it.each(['3.1.1', '3.2', '3.4', '3.5.1', '3.9', '3.60'])('%s ⇒ 400 no PUT e na proposta do contador, dizendo o grupo a usar; nada gravado', async (code) => {
+    const { svc, repo } = comContas();
+    const input = { ...base, simplesDasDeducaoAccountId: `acc-${code}` };
+    const { unitId: _u, ...payload } = input;
+    await expect(svc.upsert(scope, input)).rejects.toThrow(ValidationError);
+    await expect(svc.validate(scope, payload)).rejects.toThrow(new RegExp(`'${code.replace(/\./g, '\\.')}'.*dedução do DAS.*grupo 3\\.6`));
+    expect(repo.upsert).not.toHaveBeenCalled();
+  });
+
+  it('3.6.3 ⇒ gravada; PIS, COFINS e ISS seguem com a regra deles', async () => {
+    const { svc } = comContas();
+    const view = await svc.upsert(scope, { ...base, simplesDasDeducaoAccountId: 'acc-3.6.3', issDeducaoAccountId: 'acc-3.9' });
+    expect(view).toMatchObject({ simplesDasDeducaoAccountId: 'acc-3.6.3', issDeducaoAccountId: 'acc-3.9' });
+  });
+
+  it('perfil já gravado com 3.9 ⇒ a leitura segue, o PUT sem o campo e o kit gravam o resto; só reenviar a 3.9 é recusado', async () => {
+    const { svc } = comContas(rowFrom({ regimeTributario: 'SIMPLES', simplesDasDeducaoAccountId: 'acc-3.9' }));
+    expect((await svc.get(scope))?.simplesDasDeducaoAccountId).toBe('acc-3.9');
+    expect((await svc.upsert(scope, base)).simplesDasDeducaoAccountId).toBe('acc-3.9');
+    expect(await svc.fillNullAccounts(scope, { irpjRecolherAccountId: 'acc-2.1.3' })).toEqual(['irpjRecolherAccountId']);
+    await expect(svc.upsert(scope, { ...base, simplesDasDeducaoAccountId: 'acc-3.9' })).rejects.toThrow('dedução do DAS');
+  });
+});
