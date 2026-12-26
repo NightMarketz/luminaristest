@@ -231,6 +231,20 @@ describe('posse exclusiva', () => {
     expect(await linha(parado.id)).toMatchObject({ status: 'APPLIED' });
   });
 
+  it('quem para entre a conta e o lançamento perde a posse e não lança: a posse é conferida dentro da transação do razão', async () => {
+    const p = await novo();
+    const real = PostingService.prototype.ensureOnDemandAccounts;
+    jest.spyOn(PostingService.prototype, 'ensureOnDemandAccounts').mockImplementationOnce(async function (this: PostingService, ...args) {
+      const out = await real.apply(this, args);
+      await prisma.stockAdjustment.update({ where: { id: (await ultimo()).id }, data: { leaseOwner: 'outro' } });
+      return out;
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toMatchObject({ errorCode: 'ADJUSTMENT_BUSY' });
+    const { id } = await ultimo();
+    expect(await s.lancamentos('inventory.adjustment', id)).toEqual([]);
+    expect(await linha(id)).toMatchObject({ status: 'APPLYING', leaseOwner: 'outro' });
+  });
+
   it('posse de outro ainda válida: 409 ADJUSTMENT_BUSY sem executar passo; vencida: toma e termina', async () => {
     const p = await novo();
     const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[p, 2, 500]]));

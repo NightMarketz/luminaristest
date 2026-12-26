@@ -174,7 +174,8 @@ export class StockAdjustmentService {
 
   /**
    * Nothing to post when the imported opening balance covers the whole value. `postEntry` is idempotent by the source, but checks
-   * the period first: the entry already made is read here, so a month closed after it does not hold the adjustment.
+   * the period first: the entry already made is read here, so a month closed after it does not hold the adjustment. The lease is
+   * renewed inside the entry's transaction: a holder that stalled cannot post after somebody else took over (or gave up on the load).
    */
   private async ledgerStep(scope: AccountingScope, adjustment: StockAdjustmentWithLines, owner: string): Promise<string | null> {
     const postCents = centsFromDb(adjustment.postCents);
@@ -182,11 +183,11 @@ export class StockAdjustmentService {
     const { id, unitId, occurredOn } = adjustment;
     const posted = await this.journalEntryRepo.findBySource(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id);
     if (posted) return posted.id;
-    await this.renewLease(scope, id, owner);
     // The unit only gets the account when the entry is going in: a closed period stops here, before creating it.
     await this.postingService.assertPeriodOpenFor(scope, occurredOn);
     await this.postingService.ensureOnDemandAccounts(scope);
-    return (await this.postingService.postEntry(scope, this.mapper.map({ id, unitId, occurredOn, postCents }))).id;
+    const guardInTx = (tx: Prisma.TransactionClient) => this.renewLease(scope, id, owner, tx);
+    return (await this.postingService.postEntry(scope, this.mapper.map({ id, unitId, occurredOn, postCents }), { guardInTx })).id;
   }
 
   private async renewLease(scope: AccountingScope, id: string, owner: string, tx?: Prisma.TransactionClient): Promise<void> {
