@@ -88,6 +88,28 @@ describe('applyAdjustmentInTx: entrada, saída pelo custo médio e estorno ao va
     });
     expect(await saldo('barato')).toEqual({ qty: 10, cents: 9_000, movimentos: 3 });
   });
+
+  it('critério 32: tirar as 10 un. que restam deixando 1500 sem unidade é 409 REVERSAL_LEAVES_VALUE; com unidade sobrando, passa', async () => {
+    await ajustar({ productRef: 'resto', kind: 'INBOUND', qtyDelta: 10, valueCents: 12_000, sourceId: 'aj-r' });
+    await comprar('resto', 'compra-r', 10, 15_000);
+    await vender('resto', 'venda-r', 10); // média 1350: sobram 10 un. e 13500
+    await expect(ajustar({ productRef: 'resto', kind: 'REVERSAL', qtyDelta: -10, valueCents: 12_000, sourceId: 'aj-r:reversal' })).rejects.toMatchObject({
+      statusCode: 409,
+      errorCode: 'REVERSAL_LEAVES_VALUE',
+      shortage: { productRef: 'resto', missingQty: 0, missingValueCents: 0, leftValueCents: 1_500 },
+    });
+    expect(await saldo('resto')).toEqual({ qty: 10, cents: 13_500, movimentos: 3 });
+
+    await comprar('resto', 'compra-r2', 1, 1_000); // sobra 1 un.: o que resta de valor é dela
+    await ajustar({ productRef: 'resto', kind: 'REVERSAL', qtyDelta: -10, valueCents: 12_000, sourceId: 'aj-r:reversal' });
+    expect(await saldo('resto')).toEqual({ qty: 1, cents: 2_500, movimentos: 5 });
+  });
+
+  it('a saída pelo custo médio zera quantidade e valor juntos: a regra do resto não a alcança', async () => {
+    await ajustar({ productRef: 'tudo', kind: 'INBOUND', qtyDelta: 3, valueCents: 1_000, sourceId: 'aj-t1' });
+    await ajustar({ productRef: 'tudo', kind: 'ADJUSTMENT', qtyDelta: -3, sourceId: 'aj-t2' });
+    expect(await saldo('tudo')).toEqual({ qty: 0, cents: 0, movimentos: 2 });
+  });
 });
 
 describe('applyAdjustmentInTx vive na transação de quem chama', () => {
