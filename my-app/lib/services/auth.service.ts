@@ -1,6 +1,7 @@
 import { apiClient } from '../api/api-client';
 import { IUser } from '../../types/User';
 import type { CreateUserInput, LoginInput } from '@/types/contracts/users/UserDto.gen';
+import type { SecondFactorChallengeResponseInput } from '@/types/contracts/users/SecondFactorDto.gen';
 
 /**
  * Authentication Service (Client-side).
@@ -10,10 +11,10 @@ import type { CreateUserInput, LoginInput } from '@/types/contracts/users/UserDt
 export const AuthService = {
   /**
    * Performs user login.
-   * Returns the user object and the JWT token.
+   * Returns the user object and the JWT token; with the second factor on, only `secondFactorRequired`.
    */
-  async login(formData: LoginInput): Promise<{ data: { user: IUser; token: string } }> {
-    return apiClient.post<{ data: { user: IUser; token: string } }>('/auth/login', formData);
+  async login(formData: LoginInput): Promise<{ data: { user: IUser; token: string } | SecondFactorChallengeResponseInput }> {
+    return apiClient.post<{ data: { user: IUser; token: string } | SecondFactorChallengeResponseInput }>('/auth/login', formData);
   },
 
   /**

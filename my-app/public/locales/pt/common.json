@@ -810,5 +810,23 @@
   "fileName": "Nome do arquivo",
   "fileSize": "Tamanho do arquivo",
   "uploading": "Enviando...",
-  "submitDocument": "Enviar documento"
+  "submitDocument": "Enviar documento",
+  "secondFactor": {
+    "stepTitle": "Confirme que é você",
+    "stepSubtitle": "Sua conta está protegida pelo segundo fator.",
+    "codeLabel": "Código de 6 dígitos",
+    "codeHint": "Abra o aplicativo autenticador e digite o código do Luminaris.",
+    "phraseLabel": "Frase de recuperação",
+    "phraseHint": "Digite as 12 palavras, separadas por espaço. A frase vale uma vez e desliga o segundo fator.",
+    "usePhrase": "Usar a frase de recuperação",
+    "useCode": "Usar o código do aplicativo",
+    "back": "Voltar",
+    "verify": "Conferir",
+    "challengeExpired": "O login expirou: entre de novo com a senha.",
+    "invalidCode": "Código ou frase inválidos.",
+    "locked": "Muitas tentativas. Tente de novo em {{time}}.",
+    "tooMany": "Muitas tentativas. Espere um pouco e tente de novo.",
+    "unavailable": "Recurso indisponível, fale com o suporte.",
+    "recoveryNotice": "Você entrou com a frase de recuperação e o segundo fator foi desligado. Cadastre o aparelho novo."
+  }
 }
