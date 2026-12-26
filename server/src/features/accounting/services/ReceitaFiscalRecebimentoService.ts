@@ -1,12 +1,10 @@
 import { ValidationError } from '../../../lib/errors';
-import { reaisToCents } from '../../../lib/saleLine';
+import { MEIO_PACOTE, reaisToCents } from '../../../lib/saleLine';
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IReceitaFiscalRecebimentoRepository, OrigemRecebimento } from '../repositories/IReceitaFiscalRecebimentoRepository';
 
-/** Meio de pagamento que consome o adiantamento de pacote (SelectPresets.paymentMethod). */
-export const MEIO_PACOTE = 'Package Balance';
 const MEIOS_CARTAO = { 'Debit Card': 'simplesCaixaPrazoCartaoDebitoDias', 'Credit Card': 'simplesCaixaPrazoCartaoCreditoDias' } as const;
 
 export interface RecebimentoDaVenda {

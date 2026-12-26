@@ -15,7 +15,7 @@
 
 import { ValidationError } from '../../../../lib/errors';
 import type { UserContext } from '../../../../lib/authUtils';
-import { MEIO_PACOTE } from '../ReceitaFiscalRecebimentoService';
+import { MEIO_PACOTE } from '../../../../lib/saleLine';
 import { loadSalePackageInfo } from './saleItems';
 
 export const MSG_DEVOLUCAO_PACOTE =
