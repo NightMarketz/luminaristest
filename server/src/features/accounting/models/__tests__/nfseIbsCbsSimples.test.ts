@@ -1,4 +1,4 @@
-import { AVISO_NFSE_SIMPLES_IBSCBS, AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO, AVISO_NFSE_UNIDADE_AINDA_SIMPLES, avisosIbsCbsNfseSimples, faltanteIbsCbsNfseSimples } from '../nfseIbsCbsSimples';
+import { AVISO_NFSE_SIMPLES_IBSCBS, AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO, avisosIbsCbsNfseSimples, faltanteIbsCbsNfseSimples } from '../nfseIbsCbsSimples';
 
 const simples = { regimeTributario: 'SIMPLES', ibsCbsInformar: false };
 
@@ -31,9 +31,9 @@ describe('NFS-e do Simples sem IBS/CBS (Ato Conjunto RFB/CGIBS 4/2026 art. 1º �
     expect(faltanteIbsCbsNfseSimples(simples, null, '060101', '2027-06-01')).toBeNull();
   });
 
-  it.each(['PRESUMIDO', 'REAL'] as const)('empresa já %s com a unidade ainda SIMPLES: sem a recusa do Simples, com aviso da unidade', (empresa) => {
+  it.each(['PRESUMIDO', 'REAL'] as const)('empresa já %s com a unidade ainda SIMPLES: sem a recusa nem o aviso do IBS/CBS (quem barra a nota é o regime)', (empresa) => {
     for (const dCompet of ['2026-12-31', '2027-06-01']) expect(faltanteIbsCbsNfseSimples(simples, empresa, '060101', dCompet)).toBeNull();
-    expect(avisosIbsCbsNfseSimples(simples, empresa)).toEqual([AVISO_NFSE_UNIDADE_AINDA_SIMPLES]);
+    expect(avisosIbsCbsNfseSimples(simples, empresa)).toEqual([]);
     expect(avisosIbsCbsNfseSimples({ ...simples, regimeTributario: empresa }, empresa)).toEqual([]);
   });
 

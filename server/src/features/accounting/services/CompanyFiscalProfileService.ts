@@ -14,7 +14,7 @@ import type { ILalurRepository } from '../paises/br/repositories/ILalurRepositor
 import { LALUR_MESES, LALUR_QUARTERS } from '../paises/br/models/Lalur.model';
 import { formaEfetiva } from '../paises/br/models/periodosEsperados';
 import { scopeToday } from '../../platform/public/dates';
-import { regimeUnidadeEsperado } from '../models/regimeEmpresa';
+import { unidadeDivergeDaEmpresa } from '../models/regimeEmpresa';
 import type { PerfilParaPrefill } from '../models/spedPerfilPrefill';
 import type { CompanyDeclarante, IBS_CBS_OPCOES, JcpBaseContas, SIMPLES_REGIMES_APURACAO, UpsertCompanyFiscalProfileInput } from '../dtos/CompanyFiscalProfileDto';
 import { JCP_BASE_GRUPOS } from '../dtos/CompanyFiscalProfileDto';
@@ -238,10 +238,9 @@ export class CompanyFiscalProfileService {
       const gravar = atual ? data : { ...data, ...politicaPadrao };
       const row = await this.repo.upsert(scope, ano, { ...gravar, ...(await this.confirmaDesde(scope, ano, gravar, atual, tx)) }, tx);
       await this.auditUpdated(tx, scope, row);
-      const esperado = regimeUnidadeEsperado(data.regime as RegimeEmpresa);
       const unidadesDivergentes =
         ano === anoCorrente(scope)
-          ? (await this.fiscalProfileRepo.findManyByOwner(scope.ownerUserId, tx)).filter((u) => u.regimeTributario !== esperado).map((u) => u.unitId)
+          ? (await this.fiscalProfileRepo.findManyByOwner(scope.ownerUserId, tx)).filter((u) => unidadeDivergeDaEmpresa(row, u.regimeTributario, scopeToday(scope))).map((u) => u.unitId)
           : [];
       return { ...toView(row), unidadesDivergentes };
     });

@@ -25,11 +25,6 @@ export const AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO =
   'Cadastre o perfil fiscal da empresa: sem ele não dá para saber se ela é MEI ou ME/EPP. A ME/EPP precisa informar IBS/CBS na NFS-e ' +
   'de serviço prestado desde 01/01/2027 (01/03/2027 nos subitens 1.03, 1.05, 1.09 e 16.01); o MEI não.';
 
-/** A empresa já tem perfil de regime normal e a unidade ficou no Simples: a exigência do Simples não é dela, mas a nota sai como Simples. */
-export const AVISO_NFSE_UNIDADE_AINDA_SIMPLES =
-  'A empresa está no regime normal (Lucro Presumido ou Real), mas esta unidade ainda está como Simples Nacional, e a NFS-e sai como Simples. ' +
-  'Atualize o regime no perfil fiscal da unidade antes de emitir.';
-
 interface PerfilNfse {
   regimeTributario: string;
   ibsCbsInformar: boolean;
@@ -38,8 +33,8 @@ interface PerfilNfse {
 /**
  * Optante ME/EPP com o grupo desligado: é quem será recusado na data. `regimeEmpresa` é o regime vigente da
  * EMPRESA (o do perfil mais recente); `null` = a empresa nunca teve perfil aplicável — pode ser MEI, então não recusa: ausência
- * de dado não é ME/EPP. Empresa já no regime normal com a unidade ainda no Simples também não é ME/EPP. Os dois casos têm aviso
- * próprio em `avisosIbsCbsNfseSimples`.
+ * de dado não é ME/EPP. Empresa já no regime normal com a unidade ainda no Simples também não é ME/EPP: o primeiro
+ * caso tem aviso próprio em `avisosIbsCbsNfseSimples`; o segundo recusa a nota pelo regime (`faltanteUnidadeForaDoSimples`).
  */
 export function simplesSemIbsCbs(fp: PerfilNfse, regimeEmpresa: RegimeEmpresa | null): boolean {
   return fp.regimeTributario === 'SIMPLES' && regimeEmpresa === 'SIMPLES' && !fp.ibsCbsInformar;
@@ -48,7 +43,6 @@ export function simplesSemIbsCbs(fp: PerfilNfse, regimeEmpresa: RegimeEmpresa | 
 /** Avisos do perfil: o que falta para a NFS-e do Simples levar IBS/CBS, ou o cadastro que falta para saber se precisa. */
 export function avisosIbsCbsNfseSimples(fp: PerfilNfse, regimeEmpresa: RegimeEmpresa | null): string[] {
   if (simplesSemIbsCbs(fp, regimeEmpresa)) return [AVISO_NFSE_SIMPLES_IBSCBS];
-  if (fp.regimeTributario === 'SIMPLES' && (regimeEmpresa === 'PRESUMIDO' || regimeEmpresa === 'REAL')) return [AVISO_NFSE_UNIDADE_AINDA_SIMPLES];
   return fp.regimeTributario === 'SIMPLES' && !regimeEmpresa && !fp.ibsCbsInformar ? [AVISO_NFSE_SIMPLES_REGIME_INDEFINIDO] : [];
 }
 

@@ -110,13 +110,13 @@ describe('fiscalProfileEmissaoStatus (BRIEF item 7 — função pura)', () => {
 });
 
 /** `emissao` do GET com o relógio em `agora` e os perfis da empresa por ano; a unidade é SIMPLES sem IBS/CBS por padrão. */
-async function emissaoEm(agora: string, perfis: Record<number, string>, unidade: Partial<FiscalProfileData> = {}) {
+async function emissaoEm(agora: string, perfis: Record<number, string>, unidade: Partial<FiscalProfileData> = {}, exclusaoEm: string | null = null) {
   jest.useFakeTimers({ now: new Date(agora), doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
   try {
     const { svc, companyRepo } = build({ existing: rowFrom({ regimeTributario: 'SIMPLES', codMun: '3550308', ibsCbsInformar: false, ...unidade }) });
     (companyRepo.findLatestUpToYear as jest.Mock).mockImplementation(async (_s: unknown, ano: number) => {
       const ultimo = Math.max(...Object.keys(perfis).map(Number).filter((a) => a <= ano));
-      return perfis[ultimo] ? { regime: perfis[ultimo], anoCalendario: ultimo } : null;
+      return perfis[ultimo] ? { regime: perfis[ultimo], anoCalendario: ultimo, simplesExclusaoEfeitosEm: exclusaoEm } : null;
     });
     return (await svc.get(scope))?.emissao;
   } finally {
@@ -151,7 +151,7 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     ['MEI', 'SIMPLES', '2026-12-20T15:00:00Z', 'MEI', 2, []],
     ['MEI', 'SIMPLES', '2027-01-02T15:00:00Z', 'MEI', 2, ['(MEI) veio do perfil de 2026']],
     ['PRESUMIDO', 'PRESUMIDO', '2027-01-02T15:00:00Z', 'PRESUMIDO', 1, ['(Lucro Presumido) veio do perfil de 2026']],
-    ['PRESUMIDO', 'SIMPLES', '2027-01-02T15:00:00Z', null, 3, ['Cadastre o perfil fiscal da empresa']],
+    ['PRESUMIDO', 'SIMPLES', '2027-01-02T15:00:00Z', null, 3, []], // recusada: o cadastro da empresa é uma das saídas do faltante
     ['MEI', 'PRESUMIDO', '2027-01-02T15:00:00Z', null, 1, []],
   ])('empresa %s só com perfil de 2026, unidade %s, relógio %s → regime %s, opSimpNac %s', async (empresa, unidade, agora, regime, opSimpNac, avisos) => {
     const emissao = await emissaoEm(agora, { [2026]: empresa }, { regimeTributario: unidade });
@@ -186,10 +186,48 @@ describe('FiscalProfileService — BE-INCR-DFE (itens 6/7/9)', () => {
     });
   });
 
-  it.each(['PRESUMIDO', 'REAL'])('empresa %s no ano com a unidade ainda SIMPLES: avisa para atualizar a unidade, sem pedir os códigos do Simples', async (empresa) => {
-    for (const [agora, ano] of [['2026-12-20T15:00:00Z', 2026], ['2027-01-02T15:00:00Z', 2027]] as const) {
-      expect((await emissaoEm(agora, { [ano]: empresa }))?.avisos).toEqual([expect.stringContaining('Atualize o regime no perfil fiscal da unidade')]);
-    }
+  // L-20261225-172540-8174 e L-20261225-172558-9823 (dono, questionário, 25/12/2026: "Recusar a nota").
+  describe('unidade ainda no Simples com a empresa fora dele: a NFS-e é recusada até trocar o regime', () => {
+    const pronta = { pTotTribSNCent: 600 }; // sem a recusa, este perfil estaria completo
+
+    it.each(['PRESUMIDO', 'REAL'])('empresa %s no ano: falta trocar o regime, e nenhum campo do Simples é pedido', async (empresa) => {
+      for (const [agora, ano] of [['2026-12-20T15:00:00Z', 2026], ['2027-01-02T15:00:00Z', 2027]] as const) {
+        const e = await emissaoEm(agora, { [ano]: empresa });
+        expect(e).toMatchObject({ completo: false, avisos: [], regimeEmpresa: empresa });
+        expect(e?.faltantes).toEqual([expect.stringMatching(/^regimeTributario — .*troque o regime da unidade/)]);
+        expect(e?.faltantes[0]).not.toContain('cadastre o perfil da empresa'); // o perfil do ano já existe
+      }
+    });
+
+    it('empresa no Presumido só no perfil de 2026, em 2027: recusa e diz as duas saídas', async () => {
+      const e = await emissaoEm('2027-01-02T15:00:00Z', { 2026: 'PRESUMIDO' }, pronta);
+      expect(e).toMatchObject({ completo: false, avisos: [] });
+      expect(e?.faltantes).toEqual([expect.stringMatching(/perfil de 2026.*troque o regime da unidade.*cadastre o perfil da empresa de 2027/)]);
+    });
+
+    it('exclusão do Simples: recusa a partir do dia dos efeitos, não antes', async () => {
+      const em = (agora: string) => emissaoEm(agora, { 2026: 'SIMPLES' }, { ...pronta, ibsCbsInformar: true, ibsCbsCst: '000', ibsCbsClassTrib: '000001' }, '2026-10-01');
+      expect(await em('2026-09-30T15:00:00Z')).toMatchObject({ completo: true, faltantes: [], opSimpNac: 3 });
+      const noDia = await em('2026-10-01T15:00:00Z');
+      expect(noDia).toMatchObject({ completo: false, regimeEmpresa: null });
+      expect(noDia?.faltantes).toEqual([expect.stringMatching(/^regimeTributario — .*01\/10\/2026.*LC 123\/2006, art\. 32.*troque o regime da unidade/)]);
+    });
+
+    it('o dia dos efeitos é o do fuso da unidade: 01/10 às 01:00 UTC ainda é 30/09 em São Paulo', async () => {
+      expect((await emissaoEm('2026-10-01T01:00:00Z', { 2026: 'SIMPLES' }, pronta, '2026-10-01'))?.completo).toBe(true);
+    });
+
+    it('exclusão que vale desde 01/01 do ano seguinte: recusa no ano novo sem perfil e aponta o cadastro da empresa', async () => {
+      expect((await emissaoEm('2026-12-20T15:00:00Z', { 2026: 'SIMPLES' }, pronta, '2027-01-01'))?.completo).toBe(true);
+      const e = await emissaoEm('2027-01-02T15:00:00Z', { 2026: 'SIMPLES' }, pronta, '2027-01-01');
+      expect(e?.faltantes).toEqual([expect.stringMatching(/01\/01\/2027.*cadastre o perfil da empresa de 2027/)]);
+    });
+
+    it('unidade já fora do Simples: a exclusão em efeito não cobra nada, e a nota sai como não optante', async () => {
+      const completa = { regimeTributario: 'PRESUMIDO' as const, pTotTribFedCent: 1, pTotTribEstCent: 1, pTotTribMunCent: 1 };
+      const e = await emissaoEm('2026-10-02T15:00:00Z', { 2026: 'SIMPLES' }, completa, '2026-10-01');
+      expect(e).toMatchObject({ completo: true, faltantes: [], avisos: [], regimeEmpresa: null, opSimpNac: 1 });
+    });
   });
 
   it('audit fiscal_profile.updated leva os campos DFE como string, sem IM/CNAE (texto livre) — e a allowlist os mantém', async () => {

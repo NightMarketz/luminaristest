@@ -15,6 +15,23 @@ export function regimeUnidadeEsperado(regime: RegimeEmpresa): (typeof REGIMES_TR
   return regime === 'MEI' ? 'SIMPLES' : regime;
 }
 
+/** O que a unidade lê do perfil da empresa para saber se segue no Simples. */
+export interface PerfilRegimeEmpresa {
+  anoCalendario: number;
+  regime: string;
+  simplesExclusaoEfeitosEm: string | null;
+}
+
+/** A exclusão do Simples já produz efeitos em `hoje` (AAAA-MM-DD no fuso do escopo): vale o regime das demais empresas (LC 123/2006, art. 32). */
+export function excluidaDoSimples(p: Pick<PerfilRegimeEmpresa, 'regime' | 'simplesExclusaoEfeitosEm'>, hoje: string): boolean {
+  return p.regime === 'SIMPLES' && !!p.simplesExclusaoEfeitosEm && p.simplesExclusaoEfeitosEm <= hoje;
+}
+
+/** A unidade está fora do regime que a empresa tem em `hoje`. Com a exclusão em efeito, divergente é a que ficou no Simples. */
+export function unidadeDivergeDaEmpresa(p: Pick<PerfilRegimeEmpresa, 'regime' | 'simplesExclusaoEfeitosEm'>, regimeUnidade: string, hoje: string): boolean {
+  return excluidaDoSimples(p, hoje) ? regimeUnidade === 'SIMPLES' : regimeUnidadeEsperado(p.regime as RegimeEmpresa) !== regimeUnidade;
+}
+
 /** O regime usado na emissão veio de um perfil de ano anterior: não há perfil da empresa no ano da emissão. */
 export interface RegimeHerdado {
   anoPerfil: number;
@@ -35,4 +52,19 @@ export function conferirRegimeHerdado(regime: RegimeEmpresa, h: RegimeHerdado | 
   return h
     ? ` — antes, confira: ${NOME_REGIME[regime]} veio do perfil de ${h.anoPerfil}; se a empresa mudou de regime, cadastre o perfil da empresa de ${h.anoEmissao} em vez de mexer aqui`
     : '';
+}
+
+/**
+ * L-20261225-172540-8174 e L-20261225-172558-9823 (dono, questionário, 25/12/2026: "Recusar a nota") — unidade ainda no Simples com a
+ * empresa fora dele: a NFS-e sairia como optante. Devolve o faltante que barra a emissão até a troca do regime, ou `null`. O perfil
+ * pode ser de ano anterior, e aí a empresa pode ter entrado no Simples depois: a frase dá também a saída de cadastrar o perfil do ano.
+ */
+export function faltanteUnidadeForaDoSimples(p: PerfilRegimeEmpresa, regimeUnidade: string, hoje: string): string | null {
+  if (regimeUnidade !== 'SIMPLES' || !unidadeDivergeDaEmpresa(p, regimeUnidade, hoje)) return null;
+  const ano = Number(hoje.slice(0, 4));
+  const motivo = excluidaDoSimples(p, hoje)
+    ? `a exclusão da empresa do Simples Nacional vale desde ${(p.simplesExclusaoEfeitosEm as string).split('-').reverse().join('/')} (LC 123/2006, art. 32)`
+    : `a empresa está no ${NOME_REGIME[p.regime as RegimeEmpresa]} (perfil de ${p.anoCalendario})`;
+  const outraSaida = p.anoCalendario === ano ? '' : `; se ela está no Simples em ${ano}, cadastre o perfil da empresa de ${ano}`;
+  return `regimeTributario — ${motivo} e esta unidade ainda está no Simples: troque o regime da unidade antes de emitir a NFS-e${outraSaida}`;
 }

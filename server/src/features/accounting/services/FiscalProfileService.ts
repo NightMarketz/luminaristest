@@ -6,7 +6,7 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
-import { avisoRegimeHerdado, conferirRegimeHerdado, regimeUnidadeEsperado } from '../models/regimeEmpresa';
+import { avisoRegimeHerdado, conferirRegimeHerdado, excluidaDoSimples, faltanteUnidadeForaDoSimples, regimeUnidadeEsperado, unidadeDivergeDaEmpresa } from '../models/regimeEmpresa';
 import type { RegimeEmpresa, RegimeHerdado } from '../models/regimeEmpresa';
 import { scopeToday } from '../../platform/public/dates';
 import { issAliquotaMaxBp } from '../models/issLimite';
@@ -183,8 +183,10 @@ export interface FiscalProfileView extends CostRegime {
 interface RegimeVigente {
   regime: RegimeEmpresa | null;
   herdado: RegimeHerdado | null;
+  /** Faltante que barra a NFS-e: a unidade ficou no Simples e a empresa saiu dele. */
+  foraDoSimples: string | null;
 }
-const SEM_REGIME: RegimeVigente = { regime: null, herdado: null };
+const SEM_REGIME: RegimeVigente = { regime: null, herdado: null, foraDoSimples: null };
 
 /**
  * Função pura (BRIEF item 7): o que falta no perfil da UNIDADE para emitir NFS-e. Cada linha cita o leiaute
@@ -194,8 +196,9 @@ export function fiscalProfileEmissaoStatus(
   row: Pick<FiscalProfile, 'regimeTributario' | 'codMun' | 'ibsCbsInformar' | 'ibsCbsCst' | 'ibsCbsClassTrib' | 'pTotTribFedCent' | 'pTotTribEstCent' | 'pTotTribMunCent' | 'pTotTribSNCent' | 'd1fConfirmado' | 'regEspTrib' | 'issRetidoTomadorPj' | 'regApTribSN' | 'issAliquotaBp'>,
   regimeEmpresa: RegimeEmpresa | null = null,
   regimeHerdado: RegimeHerdado | null = null,
+  foraDoSimples: string | null = null,
 ): FiscalProfileEmissaoStatus {
-  const faltantes: string[] = [];
+  const faltantes: string[] = foraDoSimples ? [foraDoSimples] : [];
   const isMei = regimeEmpresa === 'MEI';
   const conferir = regimeEmpresa ? conferirRegimeHerdado(regimeEmpresa, regimeHerdado) : '';
   if (!row.codMun) faltantes.push('codMun'); // cLocEmi [112] 1-1
@@ -213,7 +216,8 @@ export function fiscalProfileEmissaoStatus(
     if (row.issAliquotaBp != null) faltantes.push('issAliquotaBp — MEI não informa alíquota de ISS (E0600): limpe no perfil' + conferir);
     if (row.pTotTribSNCent != null) faltantes.push('pTotTribSNCent — MEI não informa pTotTribSN (E0710): limpe no perfil' + conferir);
   } else if (row.regimeTributario === 'SIMPLES') {
-    if (row.pTotTribSNCent == null) faltantes.push('pTotTribSNCent' + conferir); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
+    // Unidade que precisa sair do Simples não é mandada preencher o percentual dele.
+    if (row.pTotTribSNCent == null && !foraDoSimples) faltantes.push('pTotTribSNCent' + conferir); // totTrib [325] 1-1; ME/EPP => pTotTribSN (RN E0712)
   } else {
     // totTrib [325] 1-1 e indTotTrib PROIBIDO para não-optante (RN E0713) => pTotTrib{Fed,Est,Mun}
     if (row.pTotTribFedCent == null) faltantes.push('pTotTribFedCent');
@@ -228,7 +232,7 @@ export function fiscalProfileEmissaoStatus(
     completo: faltantes.length === 0,
     faltantes,
     pendingExternalValidation: row.d1fConfirmado ? [] : [...D1F_FIELDS],
-    avisos: [...(regimeEmpresa && regimeHerdado ? [avisoRegimeHerdado(regimeEmpresa, regimeHerdado)] : []), ...avisosIbsCbsNfseSimples(row, regimeEmpresa)],
+    avisos: [...(regimeEmpresa && regimeHerdado ? [avisoRegimeHerdado(regimeEmpresa, regimeHerdado)] : []), ...(foraDoSimples ? [] : avisosIbsCbsNfseSimples(row, regimeEmpresa))],
     regimeEmpresa,
     regimeHerdado,
     opSimpNac: isMei ? 2 : row.regimeTributario === 'SIMPLES' ? 3 : 1,
@@ -260,25 +264,27 @@ export class FiscalProfileService {
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
   ) {}
 
-  /** Regime da empresa no ano corrente (fuso do escopo), ou `null` sem perfil da empresa naquele ano. */
-  private async regimeEmpresaHoje(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<RegimeEmpresa | null> {
-    const row = await this.companyRepo.findByYear(scope, Number(scopeToday(scope).slice(0, 4)), tx);
-    return (row?.regime as RegimeEmpresa | undefined) ?? null;
-  }
-
   /**
    * Regime da empresa para a EMISSÃO: o do perfil mais recente até o ano corrente. Nada cria a linha do ano novo, e em 01/01 a
    * ausência dela apagaria o aviso e a trava de IBS/CBS da ME/EPP e faria o MEI sair com opSimpNac = 3. O regime herdado que
    * contradiz o da unidade (empresa que mudou de regime na virada) não vale: `null`. Entre MEI e ME/EPP a unidade é SIMPLES nos dois e a
    * mudança não se vê: `herdado` leva o aviso para conferir o cadastro. A consistência do PUT segue pelo ano exato.
+   * Unidade que ficou no Simples com a empresa fora dele (outro regime ou exclusão em efeito) leva `foraDoSimples`, que barra a NFS-e;
+   * o contrário (unidade já trocada, perfil da empresa ainda no Simples) é a virada em andamento e não barra.
    */
   private async regimeEmpresaVigente(scope: AccountingScope, regimeUnidade: string, tx?: Prisma.TransactionClient): Promise<RegimeVigente> {
-    const ano = Number(scopeToday(scope).slice(0, 4));
+    const hoje = scopeToday(scope);
+    const ano = Number(hoje.slice(0, 4));
     const row = await this.companyRepo.findLatestUpToYear(scope, ano, tx);
     if (!row) return SEM_REGIME;
+    const foraDoSimples = faltanteUnidadeForaDoSimples(row, regimeUnidade, hoje);
+    // Excluída, a empresa não é mais do Simples, e o perfil não diz se foi para o Presumido ou para o Real.
+    if (excluidaDoSimples(row, hoje)) return { ...SEM_REGIME, foraDoSimples };
     const regime = row.regime as RegimeEmpresa;
-    if (row.anoCalendario === ano) return { regime, herdado: null };
-    return regimeUnidadeEsperado(regime) === regimeUnidade ? { regime, herdado: { anoPerfil: row.anoCalendario, anoEmissao: ano } } : SEM_REGIME;
+    if (row.anoCalendario === ano) return { regime, herdado: null, foraDoSimples };
+    return regimeUnidadeEsperado(regime) === regimeUnidade
+      ? { regime, herdado: { anoPerfil: row.anoCalendario, anoEmissao: ano }, foraDoSimples }
+      : { ...SEM_REGIME, foraDoSimples };
   }
 
   async get(scope: AccountingScope): Promise<FiscalProfileView | null> {
@@ -456,10 +462,13 @@ export class FiscalProfileService {
     if (input.issDeducaoAccountId) await this.assertRevenueAccount(scope, input.issDeducaoAccountId, 'ISS sobre serviços — dedução da receita', tx);
     if (input.issRetidoTomadorAccountId) await this.assertAssetAccount(scope, input.issRetidoTomadorAccountId, 'ISS retido a receber do tomador', tx);
     // X13 PR-2 item 15 (F-OBP-1 a): a unidade segue o regime da EMPRESA no ano corrente (MEI/SIMPLES → SIMPLES).
-    const regimeEmpresa = await this.regimeEmpresaHoje(scope, tx);
-    if (regimeEmpresa && regimeUnidadeEsperado(regimeEmpresa) !== input.regimeTributario) {
+    // Com a exclusão do Simples em efeito o perfil da empresa segue SIMPLES até o fim do ano (é onde a data mora), e a unidade tem de
+    // poder sair: é a troca que a recusa da NFS-e pede. A que ficou no Simples ainda grava os outros campos; a nota é que não sai.
+    const hoje = scopeToday(scope);
+    const empresa = await this.companyRepo.findByYear(scope, Number(hoje.slice(0, 4)), tx);
+    if (empresa && !excluidaDoSimples(empresa, hoje) && unidadeDivergeDaEmpresa(empresa, input.regimeTributario, hoje)) {
       throw new ValidationError(
-        `regime_divergente_da_empresa: a empresa está em ${regimeEmpresa} no ano corrente — a unidade deve ser ${regimeUnidadeEsperado(regimeEmpresa)}, não ${input.regimeTributario}.`,
+        `regime_divergente_da_empresa: a empresa está em ${empresa.regime} no ano corrente — a unidade deve ser ${regimeUnidadeEsperado(empresa.regime as RegimeEmpresa)}, não ${input.regimeTributario}.`,
       );
     }
   }
@@ -729,7 +738,7 @@ export class FiscalProfileService {
       nfeCancelPrazoHoras: row.nfeCancelPrazoHoras,
       nfceCancelPrazoMinutos: row.nfceCancelPrazoMinutos,
       d1fConfirmado: row.d1fConfirmado,
-      emissao: fiscalProfileEmissaoStatus(row, vigente.regime, vigente.herdado),
+      emissao: fiscalProfileEmissaoStatus(row, vigente.regime, vigente.herdado, vigente.foraDoSimples),
       updatedAt: row.updatedAt.toISOString(),
     };
   }

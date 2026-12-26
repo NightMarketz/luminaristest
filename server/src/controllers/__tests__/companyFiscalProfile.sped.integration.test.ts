@@ -150,6 +150,37 @@ describe('X13 PR-2 — geração SPED lê o perfil da empresa', () => {
     expect(ok.status).toBe(200);
   });
 
+  // L-20261225-172540-8174 (dono, 25/12/2026: "Recusar a nota"): a recusa manda trocar o regime da unidade; a troca tem de passar.
+  it('exclusão do Simples em efeito no meio do ano: NFS-e recusada, a unidade troca para o Presumido e fica como não optante', async () => {
+    const unidade = (regimeTributario: string, extra: Record<string, unknown> = {}) =>
+      request(app)
+        .put('/api/accounting/fiscal-profile')
+        .set(authHeader(dono))
+        .send({ unitId: UNIT, regimeTributario, icmsContribuinte: false, pisCofinsRegime: regimeTributario === 'SIMPLES' ? 'SIMPLES' : 'CUMULATIVO', codMun: '3550308', ibsCbsInformar: false, ...extra });
+    const emissao = async () => (await request(app).get('/api/accounting/fiscal-profile').set(authHeader(dono)).query({ unitId: UNIT })).body.data.emissao;
+    expect((await putPerfil(HOJE, { regime: 'SIMPLES' })).status).toBe(200);
+    expect((await unidade('SIMPLES', { pTotTribSNCent: 600 })).status).toBe(200);
+    expect(await emissao()).toMatchObject({ completo: true, opSimpNac: 3 });
+    // sem exclusão, a unidade não sai do Simples sozinha
+    expect((await unidade('PRESUMIDO')).status).toBe(400);
+
+    const empresa = await putPerfil(HOJE, { regime: 'SIMPLES', simplesExclusaoEfeitosEm: `${HOJE}-01-01` });
+    expect(empresa.status).toBe(200);
+    expect(empresa.body.data.unidadesDivergentes).toEqual([UNIT]);
+    const recusada = await emissao();
+    expect(recusada.completo).toBe(false);
+    expect(recusada.faltantes).toEqual([expect.stringMatching(/^regimeTributario — .*LC 123\/2006, art\. 32/)]);
+
+    expect((await unidade('PRESUMIDO', { pTotTribFedCent: 1, pTotTribEstCent: 1, pTotTribMunCent: 1 })).status).toBe(200);
+    expect(await emissao()).toMatchObject({ completo: true, faltantes: [], opSimpNac: 1 });
+    const depois = await putPerfil(HOJE, { regime: 'SIMPLES', simplesExclusaoEfeitosEm: `${HOJE}-01-01` });
+    expect(depois.body.data.unidadesDivergentes).toEqual([]);
+
+    // devolve o estado que os testes seguintes esperam
+    expect((await putPerfil(HOJE, { regime: 'SIMPLES' })).status).toBe(200);
+    expect((await unidade('SIMPLES')).status).toBe(200);
+  });
+
   it('item 17 (F-XP-4 → b, dono 29/10): empresa MEI no ano corrente → GET da unidade lê opSimpNac=2 do regime da empresa', async () => {
     await prisma.companyFiscalProfile.update({ where: { userId_anoCalendario: { userId: dono.id, anoCalendario: HOJE } }, data: { regime: 'MEI' } });
     const g = await request(app).get('/api/accounting/fiscal-profile').set(authHeader(dono)).query({ unitId: UNIT });
