@@ -31,7 +31,7 @@ vi.mock('@/lib/context/CurrencyContext', () => ({ useFormatCurrency: () => (v: n
 afterEach(() => cleanup());
 
 const nada = () => {};
-const schema = { fields: [{ name: 'name', label: 'Name', type: 'string' }, { name: 'brand', label: 'Brand', type: 'string' }, { name: 'nextExpiryDate', label: 'Next Expiry Date', type: 'date' }, { name: 'campoDoDono', label: 'Tom do frasco', type: 'string' }] };
+const schema = { fields: [{ name: 'name', label: 'Name', type: 'string' }, { name: 'brand', label: 'Brand', type: 'string' }, { name: 'variantGroup', label: 'Variant Group', type: 'string' }, { name: 'campoDoDono', label: 'Tom do frasco', type: 'string' }] };
 const linha = [{ id: '1', data: { name: 'A', category: 'Cabelo', brand: 'X' } }];
 const contas = { eventCounts: { scheduled: 0, completed: 0, noShow: 0, cancelled: 0 }, totalEvents: 0, stats: { total: 0, active: 0, inactive: 0, done: 0, inProgress: 0 }, periodLabels: {}, totalRecords: 0, totalAmount: 0 };
 const unidade = [{ id: 'u1', data: { name: 'Centro' } }];
@@ -77,6 +77,6 @@ describe('ordenar por', () => {
     '%s: os nomes dos campos saem no idioma do app, como no cabeçalho da tabela', (_nome, Barra) => {
       render(<Barra isOpen query="" setQuery={nada} setSortConfig={nada} sortConfig={null} {...contas} products={linha} services={linha} records={linha} categories={[]} brands={[]} schema={schema} />);
       const nomes = within(screen.getByRole('combobox', { name: 'Sort by' })).getAllByRole('option').map((o) => o.textContent);
-      expect(nomes.slice(1)).toEqual(['Nome', 'Marca', 'Próximo vencimento', 'Tom do frasco']);
+      expect(nomes.slice(1)).toEqual(['Nome', 'Marca', 'Grupo de variação', 'Tom do frasco']);
     });
 });
