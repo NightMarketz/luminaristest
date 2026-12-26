@@ -25,6 +25,7 @@ import {
   IoCashOutline,
 } from 'react-icons/io5';
 import { SUPPORTED_CURRENCIES } from '../../lib/context/CurrencyContext';
+import { SecondFactorSection } from '../../features/users/security/SecondFactorSection';
 
 export const getServerSideProps: GetServerSideProps = async ({ locale }) => ({
   props: {
@@ -632,6 +633,7 @@ function UserProfilePage(props: InferGetServerSidePropsType<typeof getServerSide
                 </button>
               </div>
             </form>
+            {actor && <SecondFactorSection key={actor.id} />}
           </div>
         </div>
       </div>

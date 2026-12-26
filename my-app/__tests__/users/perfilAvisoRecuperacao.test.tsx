@@ -22,6 +22,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('next/router', () => ({ useRouter: () => router }));
 vi.mock('next-i18next', () => ({ useTranslation: () => ({ t: tPt, i18n: { language: 'pt' } }) }));
 vi.mock('next-i18next/serverSideTranslations', () => ({ serverSideTranslations: vi.fn() }));
+vi.mock('@/lib/services/secondFactor.service', () => import('./segundoFatorServicoFalso'));
 vi.mock('@/lib/context/AuthContext', () => ({
   useAuth: () => ({ user: auth.user, isAuthenticated: true, isLoading: false, login: vi.fn(), logout: vi.fn() }),
 }));

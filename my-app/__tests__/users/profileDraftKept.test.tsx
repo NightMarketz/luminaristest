@@ -22,6 +22,7 @@ vi.mock('next-i18next', () => ({
 }));
 vi.mock('next-i18next/serverSideTranslations', () => ({ serverSideTranslations: vi.fn() }));
 vi.mock('cookies-next', () => ({ getCookie: () => 'h.p.s', setCookie: vi.fn(), deleteCookie: vi.fn() }));
+vi.mock('@/lib/services/secondFactor.service', () => import('./segundoFatorServicoFalso'));
 vi.mock('@/lib/context/AuthContext', () => ({
   useAuth: () => ({ user: auth.user, isAuthenticated: true, isLoading: false, login: vi.fn(), logout: vi.fn() }),
 }));
