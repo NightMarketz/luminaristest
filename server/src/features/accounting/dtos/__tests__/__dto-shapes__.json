@@ -10801,6 +10801,49 @@
       ],
       "additionalProperties": false
     },
+    "ListStockAdjustmentsQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "page": {
+          "default": 1,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "RetryStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
     "ReverseStockAdjustmentSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10846,6 +10889,186 @@
         "productRef",
         "qty",
         "unitCostCents"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentListItemSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "OPENING",
+            "VALUATION"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "APPLYING",
+            "APPLIED",
+            "REVERSING",
+            "REVERSED"
+          ]
+        },
+        "occurredOn": {
+          "type": "string"
+        },
+        "valueCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "coveredCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "postCents": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "entryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reversalEntryId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blockedReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lineCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "occurredOn",
+        "valueCents",
+        "coveredCents",
+        "postCents",
+        "entryId",
+        "reversalEntryId",
+        "blockedReason",
+        "lineCount"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentListViewSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "OPENING",
+                  "VALUATION"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "APPLYING",
+                  "APPLIED",
+                  "REVERSING",
+                  "REVERSED"
+                ]
+              },
+              "occurredOn": {
+                "type": "string"
+              },
+              "valueCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "coveredCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "postCents": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "entryId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reversalEntryId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "blockedReason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lineCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "status",
+              "occurredOn",
+              "valueCents",
+              "coveredCents",
+              "postCents",
+              "entryId",
+              "reversalEntryId",
+              "blockedReason",
+              "lineCount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "items",
+        "total"
       ],
       "additionalProperties": false
     },
@@ -10949,6 +11172,20 @@
         "reversalEntryId",
         "blockedReason",
         "lines"
+      ],
+      "additionalProperties": false
+    },
+    "StockAdjustmentUnitQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId"
       ],
       "additionalProperties": false
     },

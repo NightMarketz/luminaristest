@@ -9,7 +9,7 @@ import {
   type AdjustmentBlockedReason,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
-import type { AdjustmentLease, CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
+import type { AdjustmentLease, CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLineCount, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
 
 const withLines = { lines: { orderBy: { productRef: 'asc' } } } as const;
 /** Nobody holds the possession at `now`: never taken, given back, or past its time. */
@@ -36,6 +36,15 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
   /** Without the `deletedAt` filter on purpose: the unique index covers soft-deleted rows, so the key stays taken. */
   public async findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null> {
     return (tx ?? prisma).stockAdjustment.findFirst({ where: { ...accountingScopeWhere(scope), clientKey }, include: withLines });
+  }
+
+  public async findManyByUnit(scope: AccountingScope, { skip, limit }: { skip: number; limit: number }): Promise<{ items: StockAdjustmentWithLineCount[]; total: number }> {
+    const where = { ...accountingScopeWhere(scope), deletedAt: null };
+    const [items, total] = await Promise.all([
+      prisma.stockAdjustment.findMany({ where, include: { _count: { select: { lines: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip, take: limit }),
+      prisma.stockAdjustment.count({ where }),
+    ]);
+    return { items, total };
   }
 
   public async sumCoveredCents(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<number> {

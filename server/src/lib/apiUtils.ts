@@ -1,6 +1,6 @@
 import type { Response } from 'express';
 import { ZodError, ZodIssue } from 'zod';
-import { AppError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
+import { AdjustmentReversalRefusedError, AppError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
 import { logger } from './logger';
 import { LlmProviderError, type LlmProviderErrorKind } from './llm/LlmProvider';
 
@@ -58,7 +58,7 @@ export function handleApiError(error: unknown, res: Response): void {
       code: error.errorCode,
       message: error.message,
     };
-    if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError) && error.details) {
+    if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError || error instanceof AdjustmentReversalRefusedError) && error.details) {
       responseBody.details = error.details;
     }
     // PAIS-NA-BORDA-F3 §R3: o corpo deste 409 tem a lista no primeiro nível, não em `details`.
