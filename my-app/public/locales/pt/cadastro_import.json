@@ -1,9 +1,11 @@
 {
   "button": "Importar",
+  "button_stock": "Importar estoque inicial",
   "title": {
     "IMPORT_CUSTOMERS": "Importar clientes",
     "IMPORT_PRODUCTS": "Importar produtos",
-    "IMPORT_SERVICES": "Importar serviços"
+    "IMPORT_SERVICES": "Importar serviços",
+    "IMPORT_STOCK": "Importar estoque inicial"
   },
   "step": "Passo {{number}} de 3: {{name}}",
   "steps": { "upload": "enviar a planilha", "preview": "conferir", "result": "resultado" },
@@ -14,7 +16,8 @@
     "undo": "Desfazer",
     "close": "Fechar",
     "previous": "Anterior",
-    "next": "Próxima"
+    "next": "Próxima",
+    "go_adjustments": "Ir para os ajustes"
   },
   "upload": {
     "unit_label": "Vai entrar na unidade",
@@ -28,7 +31,9 @@
     "file_label": "Arquivo (CSV ou XLSX)",
     "create_only": "Só criar: não mudar o que já existe",
     "send": "Enviar e conferir",
-    "sending": "Enviando..."
+    "sending": "Enviando...",
+    "date_label": "Data do estoque",
+    "date_required": "Informe a data."
   },
   "duplicate": {
     "message": "Este arquivo já foi importado em {{date}}.",
@@ -47,7 +52,8 @@
       "COMMITTED": "concluída",
       "PARTIAL": "concluída com linhas de fora",
       "FAILED": "falhou",
-      "UNDONE": "desfeita"
+      "UNDONE": "desfeita",
+      "STOPPED": "parada no meio"
     }
   },
   "preview": {
@@ -65,7 +71,14 @@
     "errors_csv": "Baixar erros (CSV)",
     "errors_xlsx": "Baixar erros (XLSX)",
     "import": "Importar {{count}} linhas",
-    "import_one": "Importar {{count}} linha"
+    "import_one": "Importar {{count}} linha",
+    "stock_products": "Produtos que entram",
+    "stock_total": "Total",
+    "stock_day": "Dia do estoque",
+    "left_out": "{{count}} linhas ficam de fora.",
+    "left_out_one": "{{count}} linha fica de fora.",
+    "stock_confirm": "Colocar {{count}} produtos no estoque",
+    "stock_confirm_one": "Colocar {{count}} produto no estoque"
   },
   "rows": {
     "line": "Linha {{number}}",
@@ -91,7 +104,16 @@
     "kept_title": "Linhas que ficaram",
     "undo_this": "Desfazer esta importação",
     "undoing": "Desfazendo: {{count}} voltaram, {{kept}} ficaram.",
-    "undone": "Desfazer: {{count}} voltaram, {{kept}} ficaram."
+    "undone": "Desfazer: {{count}} voltaram, {{kept}} ficaram.",
+    "stock_running": "Colocando no estoque...",
+    "stock_done": "{{count}} produtos entraram no estoque: {{total}}, no dia {{date}}.",
+    "stock_done_one": "{{count}} produto entrou no estoque: {{total}}, no dia {{date}}.",
+    "stock_left_out": "{{count}} linhas ficaram de fora.",
+    "stock_left_out_one": "{{count}} linha ficou de fora.",
+    "stock_none": "Nada entrou no estoque.",
+    "stock_stopped": "O ajuste de estoque parou no meio e não terminou. Retome ou desista na aba Ajustes.",
+    "stock_undone": "Importação desfeita: {{count}} produtos saíram do estoque e o lançamento foi estornado.",
+    "stock_undone_one": "Importação desfeita: {{count}} produto saiu do estoque e o lançamento foi estornado."
   },
   "close": {
     "title": "Fechar a importação?",
@@ -100,7 +122,8 @@
   "undo": {
     "title": "Desfazer esta importação?",
     "message": "O que a importação criou é desativado e o que ela mudou volta ao que era. O que já foi usado ou editado depois fica.",
-    "confirm": "Desfazer"
+    "confirm": "Desfazer",
+    "nothing_changed": "Nada mudou: a importação e o estoque continuam como estavam."
   },
   "errors": {
     "network": "Sem resposta do servidor. Confira a conexão.",

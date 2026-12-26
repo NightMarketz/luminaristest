@@ -6,7 +6,7 @@ import type { CadastroImportRow } from '../../../../lib/services/cadastroImport.
 const PAGE = 100;
 
 /** Lista (e não tabela): a 375 px não há o que rolar na horizontal. */
-export function RowList({ rows }: { rows: CadastroImportRow[] }) {
+export function RowList({ rows, showAction = true }: { rows: CadastroImportRow[]; showAction?: boolean }) {
   const { t } = useTranslation('cadastro_import');
   const [page, setPage] = useState(0);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -22,7 +22,7 @@ export function RowList({ rows }: { rows: CadastroImportRow[] }) {
               {row.externalCode ? ` · ${t('rows.code', { code: row.externalCode })}` : ''}
               {' · '}
               {t(`rows.status.${row.status}`)}
-              {row.action && row.status === 'VALID' ? ` · ${t(`rows.action.${row.action}`)}` : ''}
+              {showAction && row.action && row.status === 'VALID' ? ` · ${t(`rows.action.${row.action}`)}` : ''}
             </p>
             {row.errors.map((e, i) => (
               <p key={`e${i}`} className="text-red-700 dark:text-red-300">{e.field ? `${e.field}: ` : ''}{e.message}</p>

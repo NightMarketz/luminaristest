@@ -8,6 +8,7 @@ import type {
   CadastroImportFormat, CadastroImportJob, CadastroImportKind, CadastroImportMode, CadastroImportPage,
   CadastroImportRow, CadastroImportRowStatus, CadastroImportUploadResult,
 } from './cadastroImport.types';
+import type { UndoCadastroImportInput } from '../../types/contracts/integration/CadastroImportDto.gen';
 
 interface Envelope<T> {
   success: boolean;
@@ -26,12 +27,14 @@ export const cadastroImportService = {
     return multipartStreamDownload(`${base(unitId)}/templates/${kind}?format=${format}`, fileName);
   },
 
-  upload(unitId: string, file: File, kind: CadastroImportKind, mode: CadastroImportMode, force: boolean) {
+  upload(unitId: string, file: File, kind: CadastroImportKind, mode: CadastroImportMode, force: boolean, date?: string) {
     const form = new FormData();
     form.append('file', file);
     form.append('kind', kind);
     form.append('mode', mode);
     form.append('force', String(force));
+    // Dia do estoque: só o `IMPORT_STOCK` manda (os outros tipos recusam o campo).
+    if (date) form.append('date', date);
     return postMultipart<CadastroImportUploadResult>(base(unitId), form);
   },
 
@@ -66,7 +69,9 @@ export const cadastroImportService = {
     return (await apiClient.post<Envelope<CadastroImportJob>>(`${jobPath(unitId, jobId)}/commit`, {}, SILENT)).data;
   },
 
-  async undo(unitId: string, jobId: string) {
-    return (await apiClient.post<Envelope<CadastroImportJob>>(`${jobPath(unitId, jobId)}/undo`, {}, SILENT)).data;
+  /** `reversalDate`: dia do estorno, quando há ajuste de estoque a estornar. */
+  async undo(unitId: string, jobId: string, reversalDate?: string) {
+    const body: UndoCadastroImportInput = reversalDate ? { reversalDate } : {};
+    return (await apiClient.post<Envelope<CadastroImportJob>>(`${jobPath(unitId, jobId)}/undo`, body, SILENT)).data;
   },
 };

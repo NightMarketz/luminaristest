@@ -29,6 +29,15 @@ vi.mock('../../../shared/hooks/useRenderTypedValue', () => {
   return { useRenderTypedValue: () => render };
 });
 vi.mock('../../../components/shared/GenericDataSidebar', () => ({ default: () => null }));
+// O botão é o de verdade; o assistente tem os testes dele, e aqui só importa com o que a tela o abre.
+vi.mock('../../../components/import/ImportAssistant', () => ({
+  ImportAssistant: (p: { kind: string; unitId?: string; onDataChanged: () => void; onGoToAdjustments?: (unitId: string) => void }) => (
+    <div role="dialog" aria-label={`assistente ${p.kind} ${p.unitId}`}>
+      <button onClick={p.onDataChanged}>gravou</button>
+      <button onClick={() => p.onGoToAdjustments?.(p.unitId ?? '')}>aos-ajustes</button>
+    </div>
+  ),
+}));
 vi.mock('../components/InventoryFilterBar', () => ({
   InventoryFilterBar: (p: { setUnitFilter: (v: string) => void }) => (
     <><button onClick={() => p.setUnitFilter('u1')}>filtrar-u1</button><button onClick={() => p.setUnitFilter('u2')}>filtrar-u2</button></>
@@ -313,5 +322,33 @@ describe('gravar o ajuste (EV-18, EV-19)', () => {
     fill(dialog, '1', '1');
     await submit(dialog, 1);
     expect(dialog.getByRole('alert').textContent).toBe('Sem permissão para ajustar o estoque.');
+  });
+});
+
+describe('importar estoque inicial (EV-25)', () => {
+  const name = 'button_stock';
+
+  it('só aparece onde o Estoque inicial aparece (com permissão de gravar)', async () => {
+    h.api.capabilities.mockResolvedValue(['accounting.read']);
+    show();
+    await ready();
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
+  it('abre na unidade da tela, relê estoque e valor ao gravar, e leva à aba de ajustes', async () => {
+    h.data.units = [{ id: 'u1', data: { name: 'Matriz' } }, { id: 'u2', data: { name: 'Praia' } }];
+    Element.prototype.scrollTo = () => {};
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'filtrar-u2' }));
+    fireEvent.click(await screen.findByRole('button', { name }));
+    expect(screen.getByRole('dialog', { name: 'assistente IMPORT_STOCK u2' })).toBeTruthy();
+    const reads = h.api.listAll.mock.calls.length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'gravou' })); });
+    expect(h.api.listAll.mock.calls.length).toBe(reads + 1);
+    expect(h.refetchInventory).toHaveBeenCalledOnce();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'aos-ajustes' })); });
+    await waitFor(() => expect(h.api.listAdjustments).toHaveBeenCalledWith('u2', 1, 20));
+    // o botão que levou até lá saiu da tela: o foco vai para o conteúdo da aba, não para o body
+    expect(document.activeElement).not.toBe(document.body);
   });
 });
