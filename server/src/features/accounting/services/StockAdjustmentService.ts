@@ -47,6 +47,7 @@ import {
   OPENING_REFUSAL_REASONS,
   REVERSAL_REFUSALS,
   type AdjustmentBlockedReason,
+  type OpeningProductRefusal,
   type OpeningRefusalReason,
   type ReversalRefusal,
   type StalledStockAdjustment,
@@ -62,6 +63,7 @@ import type {
   ListStockAdjustmentsQueryInput,
   RetryStockAdjustmentInput,
   ReverseStockAdjustmentInput,
+  StockAdjustmentHeader,
   StockAdjustmentListView,
   StockAdjustmentResponse,
   UnvaluedItem,
@@ -137,6 +139,43 @@ export class StockAdjustmentService {
   async getById(scope: AccountingScope, id: string): Promise<StockAdjustmentResponse> {
     this.assertCanRead(scope);
     return this.toResponse(await this.get(scope, id));
+  }
+
+  /** The adjustments created with these keys, by key: who created one finds out whether it exists, whatever its own record says. */
+  async findByClientKeys(scope: AccountingScope, clientKeys: string[]): Promise<Map<string, StockAdjustmentHeader>> {
+    this.assertCanRead(scope);
+    return new Map((await this.adjustmentRepo.findManyByClientKeys(scope, clientKeys)).map((a) => [a.clientKey, this.toHeader(a)]));
+  }
+
+  /** Who may load stock, and the open month: what refuses an opening load before any product is known. */
+  async assertOpeningAllowed(scope: AccountingScope, occurredOn: string): Promise<void> {
+    this.assertCanManage(scope);
+    await this.postingService.assertPeriodOpenFor(scope, occurredOn);
+  }
+
+  /**
+   * The rule of `create` that stops each product of an opening load, the first one of each, writing nothing. A preview: `create`
+   * reads everything again.
+   */
+  async findOpeningRefusals(scope: AccountingScope, productRefs: string[]): Promise<OpeningProductRefusal[]> {
+    this.assertCanManage(scope);
+    const facts = await this.readOrigin(scope, productRefs);
+    const unvalued = new Set((await this.computeUnvalued(scope, facts)).map((i) => i.productRef));
+    const physical = this.withPhysicalStock(productRefs, facts);
+    const ledger = await this.openingStopsInLedger(scope, productRefs, facts);
+    const rules: Array<[OpeningProductRefusal['code'], string[], string]> = [
+      ['PRODUCT_UNIT_MISSING', this.withoutUnitRow(productRefs, facts), 'não tem linha de estoque nesta unidade'],
+      ['NOT_A_SALE_PRODUCT', this.notForSale(productRefs, facts), 'é de uso interno: só produto de venda entra no estoque com valor'],
+      ['HAS_PHYSICAL_STOCK', physical.filter((ref) => unvalued.has(ref)), OPENING_REFUSAL_REASONS.HAS_PHYSICAL_STOCK],
+      ['HAS_PHYSICAL_STOCK', physical, OPENING_REFUSAL_ALREADY_VALUED],
+      ['HAS_STOCK_MOVEMENT', ledger.HAS_STOCK_MOVEMENT, OPENING_REFUSAL_REASONS.HAS_STOCK_MOVEMENT],
+      ['HAS_SALES_WITHOUT_COST', ledger.HAS_SALES_WITHOUT_COST, OPENING_REFUSAL_REASONS.HAS_SALES_WITHOUT_COST],
+    ];
+    const first = new Map<string, OpeningProductRefusal>();
+    for (const [code, refs, text] of rules) {
+      for (const productRef of refs) if (!first.has(productRef)) first.set(productRef, { productRef, code, text });
+    }
+    return [...first.values()];
   }
 
   /**
@@ -537,27 +576,49 @@ export class StockAdjustmentService {
    * answer counts (a sale or a manual movement may land in between).
    */
   private async assertOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
-    const facts = await this.readOrigin(scope, input, tx);
+    const facts = await this.readOrigin(scope, input.lines.map((l) => l.productRef), tx);
     this.assertProducts(input, facts);
     if (input.kind === 'OPENING') await this.assertNoPhysicalStock(scope, input, facts, tx);
     return facts;
   }
 
-  private async readOrigin(scope: AccountingScope, input: CreateStockAdjustmentInput, tx?: Prisma.TransactionClient): Promise<OriginFacts> {
+  private async readOrigin(scope: AccountingScope, productRefs: string[], tx?: Prisma.TransactionClient): Promise<OriginFacts> {
     const [products, physical, pendingSaleLines] = await Promise.all([
-      this.origin.findProducts(scope, input.lines.map((l) => l.productRef), tx),
+      this.origin.findProducts(scope, productRefs, tx),
       this.origin.physicalByProduct(scope, tx),
       this.readPendingSaleLines(scope, tx),
     ]);
     return { products, physical, pendingSaleLines };
   }
 
+  // The rules an opening load is refused by, each as the products it stops: `create` and the preview read the same ones.
+  private withoutUnitRow(productRefs: string[], facts: OriginFacts): string[] {
+    return productRefs.filter((ref) => !facts.physical.has(ref));
+  }
+
+  private notForSale(productRefs: string[], facts: OriginFacts): string[] {
+    return productRefs.filter((ref) => !facts.products.get(ref)?.isForSale);
+  }
+
+  private withPhysicalStock(productRefs: string[], facts: OriginFacts): string[] {
+    return productRefs.filter((ref) => facts.physical.get(ref) !== 0);
+  }
+
+  private async openingStopsInLedger(scope: AccountingScope, productRefs: string[], facts: OriginFacts, tx?: Prisma.TransactionClient) {
+    const sold = await this.soldWithoutCost(scope, facts.pendingSaleLines, tx);
+    return {
+      HAS_STOCK_MOVEMENT: await this.inventoryRepo.findProductRefsWithLiveInbound(scope, productRefs, tx),
+      HAS_SALES_WITHOUT_COST: productRefs.filter((ref) => (sold.get(ref) ?? 0) > 0),
+    };
+  }
+
   private assertProducts(input: CreateStockAdjustmentInput, facts: OriginFacts): void {
-    const missing = input.lines.filter((l) => !facts.physical.has(l.productRef)).map((l) => ({ productRef: l.productRef }));
+    const productRefs = input.lines.map((l) => l.productRef);
+    const missing = this.withoutUnitRow(productRefs, facts).map((productRef) => ({ productRef }));
     if (missing.length > 0) {
       throw this.refusal('PRODUCT_UNIT_MISSING', 'Produto sem linha de estoque nesta unidade', missing, facts);
     }
-    const notForSale = input.lines.filter((l) => !facts.products.get(l.productRef)?.isForSale).map((l) => ({ productRef: l.productRef }));
+    const notForSale = this.notForSale(productRefs, facts).map((productRef) => ({ productRef }));
     if (notForSale.length > 0) {
       throw this.refusal('NOT_A_SALE_PRODUCT', 'Só produto de venda entra no estoque valorado', notForSale, facts);
     }
@@ -568,7 +629,7 @@ export class StockAdjustmentService {
    * offers the valuation to a product that has units to value; the others have to undo the entry that holds them.
    */
   private async assertNoPhysicalStock(scope: AccountingScope, input: CreateStockAdjustmentInput, facts: OriginFacts, tx?: Prisma.TransactionClient): Promise<void> {
-    const refused = input.lines.map((l) => l.productRef).filter((ref) => facts.physical.get(ref) !== 0);
+    const refused = this.withPhysicalStock(input.lines.map((l) => l.productRef), facts);
     if (refused.length === 0) return;
     const unvalued = new Set((await this.computeUnvalued(scope, facts, tx)).map((i) => i.productRef));
     const namesOf = (refs: string[]) => this.shortList(refs.map((ref) => facts.products.get(ref)?.name ?? ref));
@@ -691,9 +752,9 @@ export class StockAdjustmentService {
   private async assertKindInTx(scope: AccountingScope, tx: Prisma.TransactionClient, input: CreateStockAdjustmentInput, facts: OriginFacts): Promise<void> {
     const productRefs = input.lines.map((l) => l.productRef);
     if (input.kind === 'OPENING') {
-      this.refuseOpening(await this.inventoryRepo.findProductRefsWithLiveInbound(scope, productRefs, tx), 'HAS_STOCK_MOVEMENT', facts);
-      const sold = await this.soldWithoutCost(scope, facts.pendingSaleLines, tx);
-      this.refuseOpening(productRefs.filter((ref) => (sold.get(ref) ?? 0) > 0), 'HAS_SALES_WITHOUT_COST', facts);
+      const stops = await this.openingStopsInLedger(scope, productRefs, facts, tx);
+      this.refuseOpening(stops.HAS_STOCK_MOVEMENT, 'HAS_STOCK_MOVEMENT', facts);
+      this.refuseOpening(stops.HAS_SALES_WITHOUT_COST, 'HAS_SALES_WITHOUT_COST', facts);
       return;
     }
     const unvalued = new Map((await this.computeUnvalued(scope, facts, tx)).map((i) => [i.productRef, i.unvaluedQty]));
@@ -788,7 +849,7 @@ export class StockAdjustmentService {
     };
   }
 
-  private toHeader(a: StockAdjustment): Omit<StockAdjustmentResponse, 'lines'> {
+  private toHeader(a: StockAdjustment): StockAdjustmentHeader {
     return {
       id: a.id,
       kind: a.kind as StockAdjustmentKind,

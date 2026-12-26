@@ -622,7 +622,7 @@ const CADASTRO_IMPORT_ERRORS: Record<CadastroImportErrorBody['code'], { status: 
   JOB_BUSY: { status: 409, message: 'Esta importação já está sendo gravada. Espere terminar.' },
   INVALID_STATE: { status: 409, message: 'Esta importação não permite esta ação.' },
   PREVIEW_EXPIRED: { status: 409, message: 'A prévia venceu. Envie o arquivo de novo.' },
-  IMPORT_TOO_MANY_ROWS: { status: 400, message: 'O arquivo tem linhas demais. Divida em arquivos menores.' },
+  IMPORT_TOO_MANY_ROWS: { status: 400, message: 'O arquivo tem linhas demais' },
 };
 
 /** BE-INCR-IMPORTACAO-PLANILHA IP-20: erro de negócio da importação de cadastro; `handleApiError` expõe `details`. */
@@ -631,7 +631,8 @@ export class CadastroImportError extends AppError {
 
   constructor(body: CadastroImportErrorBody) {
     const { status, message } = CADASTRO_IMPORT_ERRORS[body.code];
-    super(message, status, body.code);
+    const { max } = body.details as { max?: number }; // o limite muda com o tipo da planilha
+    super(max === undefined ? message : `${message}: o limite é ${max}. Divida em arquivos menores.`, status, body.code);
     this.details = body.details;
     Object.setPrototypeOf(this, CadastroImportError.prototype);
   }

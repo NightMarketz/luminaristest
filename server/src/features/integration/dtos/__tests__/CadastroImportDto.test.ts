@@ -54,4 +54,8 @@ describe('IP-20: contrato da importação de cadastro', () => {
     expect(res.status).toHaveBeenCalledWith(status);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ ...body, message: expect.any(String) }));
   });
+
+  it('linhas demais: a mensagem diz o limite daquele tipo', () => {
+    expect(new CadastroImportError({ code: 'IMPORT_TOO_MANY_ROWS', details: { rows: 501, max: 500 } }).message).toMatch(/o limite é 500\./);
+  });
 });

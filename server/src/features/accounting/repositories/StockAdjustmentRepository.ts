@@ -1,5 +1,5 @@
 import prisma from '../../../lib/prisma';
-import type { Prisma } from 'generated/prisma';
+import type { Prisma, StockAdjustment } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { centsFromDb } from '../../platform/public/money';
@@ -37,6 +37,10 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
   /** Without the `deletedAt` filter on purpose: the unique index covers soft-deleted rows, so the key stays taken. */
   public async findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null> {
     return (tx ?? prisma).stockAdjustment.findFirst({ where: { ...accountingScopeWhere(scope), clientKey }, include: withLines });
+  }
+
+  public async findManyByClientKeys(scope: AccountingScope, clientKeys: string[]): Promise<StockAdjustment[]> {
+    return prisma.stockAdjustment.findMany({ where: { ...accountingScopeWhere(scope), clientKey: { in: clientKeys } } });
   }
 
   public async findManyByUnit(scope: AccountingScope, { skip, limit }: { skip: number; limit: number }): Promise<{ items: StockAdjustmentWithLineCount[]; total: number }> {

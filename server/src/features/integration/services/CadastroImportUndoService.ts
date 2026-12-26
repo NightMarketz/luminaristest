@@ -68,7 +68,7 @@ export class CadastroImportUndoService {
     };
     let processed = 0;
     try {
-      await turn((tx) => this.store.skipPendingCadastroRows(scope, jobId, tx));
+      await turn((tx) => this.store.updateCadastroRows(scope, jobId, ['VALID'], { status: 'SKIPPED' }, tx));
       release = 'PARTIAL';
       const committed = await this.store.findRowsByJob(scope, jobId, { status: 'COMMITTED' });
       // Do fim para o começo, na ordem inversa da gravação.

@@ -8,6 +8,7 @@ import type {
   CadastroImportKind,
   CadastroJobTransition,
   CadastroRowCount,
+  CadastroRowStatus,
   CreateJobInput,
   CreateRowInput,
   UpdateRowInput,
@@ -38,8 +39,14 @@ export interface ICadastroImportStore extends ICadastroJobCounters {
   ): Promise<Page<AccountingDataExchangeRow>>;
   /** Todas as linhas do job, na ordem do arquivo. */
   findRowsByJob(scope: AccountingScope, jobId: string, opts?: { status?: string }): Promise<AccountingDataExchangeRow[]>;
-  /** As linhas ainda por gravar viram `SKIPPED` (desfazer uma importação pela metade). */
-  skipPendingCadastroRows(scope: AccountingScope, jobId: string, tx: Prisma.TransactionClient): Promise<void>;
+  /** O mesmo fim para todas as linhas do job que estão num destes estados. */
+  updateCadastroRows(
+    scope: AccountingScope,
+    jobId: string,
+    from: readonly CadastroRowStatus[],
+    data: UpdateRowInput,
+    tx: Prisma.TransactionClient,
+  ): Promise<void>;
   createJob(data: CreateJobInput, tx?: Prisma.TransactionClient): Promise<AccountingDataExchangeJob>;
   createRows(rows: CreateRowInput[], tx?: Prisma.TransactionClient): Promise<number>;
   findPriorCadastroJob(
