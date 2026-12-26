@@ -6,7 +6,7 @@ import { SeedPeople } from './modules/SeedPeople';
 import { SeedCatalog } from './modules/SeedCatalog';
 import { SeedFinancials } from './modules/SeedFinancials';
 import { SeedStrategy } from './modules/SeedStrategy';
-import { SeedInventory } from './modules/SeedInventory';
+import { SeedInventory, type SeedOpeningDeps } from './modules/SeedInventory';
 import { SeedSales } from './modules/SeedSales';
 import { SeedAppointments } from './modules/SeedAppointments';
 import { IDynamicTable } from '../../dashboard/components/shared/dynamic-tables.client';
@@ -27,7 +27,7 @@ export class SeedService {
     private sales: SeedSales;
     private appointments: SeedAppointments;
 
-    constructor(tables: IDynamicTable[], setMsg: (m: string) => void) {
+    constructor(tables: IDynamicTable[], setMsg: (m: string) => void, deps: SeedOpeningDeps) {
         this.api = new ApiClient();
         this.gen = new DataGenerator(Date.now());
         this.tables = tables;
@@ -39,7 +39,7 @@ export class SeedService {
         this.catalog = new SeedCatalog(this.api, this.gen);
         this.financials = new SeedFinancials(this.api, this.gen);
         this.strategy = new SeedStrategy(this.api, this.gen);
-        this.inventory = new SeedInventory(this.api, this.gen);
+        this.inventory = new SeedInventory(this.api, this.gen, deps);
         this.sales = new SeedSales(this.api, this.gen);
         this.appointments = new SeedAppointments(this.api, this.gen);
     }
@@ -79,9 +79,10 @@ export class SeedService {
         const puId = this.t('Product Units');
         await this.inventory.seedProductUnits(puId, prodIds, unitIds);
 
-        const stockProducts = prodIds.map(p => ({
+        const stockProducts = prodIds.map((p, i) => ({
             id: p.id,
-            initialStock: this.gen.randomInt(300, 1000), // Boosted for high volume
+            usageType: (p as { usageType?: string }).usageType,
+            initialStock: 500 + i * 50, // fixo: a carga inicial repete o mesmo documento ao rodar de novo
             salePrice: this.gen.randomInt(80, 450)
         }));
         await this.inventory.seedStockMovements(this.t('Stock Movements'), puId, stockProducts, unitIds, suppIds[0] ?? undefined);

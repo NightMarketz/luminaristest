@@ -641,6 +641,7 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
 
     if (!isEntry && item.qtyOnHand < qty) throw this.shortageError(params, item, params.valueCents);
     const valueCents = params.valueCents ?? this.valueAtAverageCost(item, qty);
+    if (kind === 'REVERSAL' && !isEntry) this.assertNoValueLeft(params, item, valueCents);
 
     if (isEntry) {
       const applied = await this.inventoryRepo.incrementForInbound(scope, item.id, qty, valueCents, tx);
@@ -733,6 +734,20 @@ export class InventoryService implements IInventoryService, IInventoryAdjustment
   /** Moving-average cost of `qty` units (HALF_UP, BigInt). Callers guarantee `qtyOnHand >= qty > 0`. */
   private valueAtAverageCost(item: InventoryItem, qty: number): number {
     return Number(divHalfUp(BigInt(centsFromDb(item.totalValueCents)) * BigInt(qty), BigInt(item.qtyOnHand)));
+  }
+
+  /**
+   * EV-10: a reversal at the original value can take the last units and leave part of the money behind, when another entry at
+   * another cost went into the average. Zero units with value would cost the next entry wrong, so it is refused.
+   */
+  private assertNoValueLeft(params: ApplyAdjustmentParams, item: InventoryItem, valueCents: number): void {
+    const leftValueCents = centsFromDb(item.totalValueCents) - valueCents;
+    if (item.qtyOnHand !== Math.abs(params.qtyDelta) || leftValueCents <= 0) return;
+    throw new StockShortageError(
+      `O estorno deixaria o produto '${item.description || params.productRef}' com valor em estoque e nenhuma unidade.`,
+      'REVERSAL_LEAVES_VALUE',
+      { productRef: params.productRef, missingQty: 0, missingValueCents: 0, leftValueCents },
+    );
   }
 
   /** What the valued stock (`item`, or null when the product has none) lacks to cover an exit of `valueCents`. */

@@ -2,7 +2,8 @@
   "title": "Inventory",
   "tabs": {
     "stock": "Stock",
-    "movements": "Movements"
+    "movements": "Movements",
+    "adjustments": "Adjustments"
   },
   "syncing_levels": "Syncing levels...",
   "no_items_found": "No items found with current filters.",
@@ -15,7 +16,10 @@
     "unit_value": "Unit Value",
     "physical_balance": "Physical Balance",
     "reserved": "Reserved",
-    "available": "Available"
+    "available": "Available",
+    "average_cost": "Average cost",
+    "total_value": "Total value",
+    "margin": "Margin"
   },
   "tooltips": {
     "physical_balance": "Total quantity in physical stock, including items reserved for orders.",
@@ -97,7 +101,8 @@
     "error_generic": "Error registering movement.",
     "purchase_blocked_title": "Purchases go through Accounts Payable",
     "purchase_blocked_message": "Register the purchase in Accounting → Accounts Payable (\"Inventory purchase\" type): it books the supplier bill, values the product at moving average and records the physical inbound automatically.",
-    "purchase_blocked_link": "Open Accounts Payable"
+    "purchase_blocked_link": "Open Accounts Payable",
+    "sale_entry_hint": "Entries for sale products are not recorded here: the first load is the Opening stock, and purchases go through Accounts Payable."
   },
   "reasons": {
     "Purchase": "Purchase",
@@ -111,5 +116,100 @@
   "actions": {
     "register_movement": "Register Movement",
     "save_price": "Save (Enter)"
+  },
+  "valued": {
+    "choose_unit": "Pick a unit to see stock cost and value.",
+    "unit_placeholder": "Unit...",
+    "loading": "Loading stock value...",
+    "forbidden": "You do not have permission to see stock value.",
+    "load_error": "Could not load stock value.",
+    "retry": "Try again",
+    "to_classify": "Waiting for the accountant to classify: {{value}}",
+    "unvalued": "Products without value: {{count}}",
+    "inform_cost": "Enter cost",
+    "no_cost": "no cost",
+    "empty": "No product in stock has a value yet.",
+    "opening_stock": "Opening stock",
+    "compensated": "Offset against the opening balance sheet: {{value}}",
+    "uncovered": "Stock the balance sheet no longer covers: {{value}}",
+    "guard_entry": "Entry of {{date}}: {{value}}",
+    "guard_stopped": "Stopped, see the Adjustments tab."
+  },
+  "entry": {
+    "opening_title": "Opening stock",
+    "valuation_title": "Enter cost",
+    "date": "Date",
+    "product": "Product",
+    "product_placeholder": "Choose...",
+    "qty": "Quantity",
+    "unit_cost": "Unit cost (R$)",
+    "add_line": "Add product",
+    "remove": "Remove",
+    "remove_line": "Remove line {{n}}",
+    "nothing_unvalued": "No product is without value.",
+    "save": "Save",
+    "saving": "Saving...",
+    "close": "Close",
+    "saved": "Stock recorded.",
+    "stopped": "The adjustment was recorded but did not finish.",
+    "go_to_valuation": "Enter the cost of what already exists",
+    "invalid_empty": "Enter the cost of at least one product.",
+    "invalid_too_many": "At most {{max}} products at a time.",
+    "invalid_product": "Choose the product on each line.",
+    "invalid_qty": "Quantity is a whole number above zero.",
+    "invalid_cost": "Unit cost is above zero, with up to 2 decimals. E.g. 12,50",
+    "invalid_duplicate": "The same product is on two lines.",
+    "invalid_date": "Enter the date.",
+    "errors": {
+      "NO_RESPONSE": "No response from the server. Try again right here without changing anything: it will not be recorded twice.",
+      "FORBIDDEN": "You do not have permission to adjust stock.",
+      "UNKNOWN": "Could not save. Check the data and try again.",
+      "ADJUSTMENT_BUSY": "This adjustment is already running. Try again in a moment.",
+      "ADJUSTMENT_KEY_REUSED": "This form was already used by another adjustment. Close it and open it again.",
+      "ACCOUNTING_PERIOD_NOT_OPEN": "The month of this date is closed: reopen it or use another date.",
+      "PRODUCT_UNIT_MISSING": "Product has no stock row in this unit.",
+      "NOT_A_SALE_PRODUCT": "Only products for sale go into valued stock.",
+      "NOTHING_TO_VALUE": "The quantity is larger than what has no value.",
+      "OPENING_NOT_ALLOWED": "These products already have stock or movements and cannot be entered as opening stock.",
+      "REVERSAL_NEEDS_STOCK": "Some units already left the stock or are reserved. Undo the sale or exit that took them first.",
+      "ABORT_NEEDS_STOCK": "Some units already left the stock. Undo the sale or exit that took them first.",
+      "REVERSAL_NEEDS_VALUE": "The stock value does not cover the recorded value. Undo the sale or entry that changed the average cost first.",
+      "REVERSAL_LEAVES_VALUE": "Value would remain in stock with no units. Undo the sale or the other entry of the product first."
+    }
+  },
+  "blocked": {
+    "PHYSICAL_BLOCKED": "Physical stock refused the movement: check balance and reservations and try again.",
+    "ACCOUNTING_PERIOD_NOT_OPEN": "The posting month is closed: reopen it or use another date.",
+    "LEDGER_BLOCKED": "The ledger entry was refused: check the unit chart of accounts and try again.",
+    "UNKNOWN": "The steps have not finished yet. Try again in a few minutes."
+  },
+  "adjustments": {
+    "loading": "Loading adjustments...",
+    "forbidden": "You do not have permission to see stock adjustments.",
+    "load_error": "Could not load adjustments.",
+    "empty": "No stock adjustment in this unit.",
+    "reverse": "Reverse",
+    "abort": "Give up",
+    "redate": "Change date",
+    "reason": "Reason (optional)",
+    "redate_help": "The adjustment is tried again with the entry on this date.",
+    "undo_help": "The entry and the stock of this adjustment are undone on this date.",
+    "done": "Done.",
+    "still_stopped": "The adjustment is still stopped.",
+    "products": "Products: {{count}}",
+    "missing_qty": "{{count}} units missing",
+    "missing_value": "{{value}} missing",
+    "kind": {
+      "OPENING": "Opening stock",
+      "VALUATION": "Cost entered"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "APPLYING": "Application stopped",
+      "APPLIED": "Applied",
+      "REVERSING": "Reversal stopped",
+      "REVERSED": "Reversed",
+      "UNKNOWN": "In progress"
+    }
   }
 }

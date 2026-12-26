@@ -9,6 +9,9 @@
  *   reconcile — commit() de novo: só re-tenta linhas ainda VALID; postEntry deduplica por sourceId (também entre jobs do mesmo arquivo)
  *              teste: DataExchangeImportService.test.ts › "derives a stable sourceId across re-imports of the same file (cross-job idempotency)" (estabilidade do sourceId; dedup = PostingService)
  *              retry de job PARTIAL (só linhas VALID): [sem teste — GAP-MAP]
+ *   depois — saldos iniciais: a guarda do dobro do estoque (EV-16, `OpeningOverlapService.settleUnit`), em transações próprias. Nunca
+ *              lança: a importação já está feita, e o que parar fica na bandeja para a passada do reconcile
+ *              teste: OpeningOverlapService.integration.test.ts › "critério 27: importa, nada é lançado e fica a pendência com o motivo; com data em mês aberto lança uma vez e a pendência fecha"
  *   fora da tx — arquivo-fonte salvo no storage antes do tx do upload (compensação TX-001 apaga o órfão)
  *              teste: [sem teste — GAP-MAP]
  */
@@ -31,6 +34,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { AuditService } from '../../platform/public/audit';
+import type { OpeningOverlapService } from './OpeningOverlapService';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE, type ImportKind, type ValidatedRow } from '../models/DataExchange.model';
 import { validateImport, ImportHeaderError, type AccountLike } from './dataExchangeValidators';
 import {
@@ -105,6 +109,7 @@ export class DataExchangeImportService {
     private readonly accounts: IAccountReader,
     private readonly poster: IPoster,
     private readonly periods: IPeriodReader,
+    private readonly openingOverlap: Pick<OpeningOverlapService, 'settleUnit'>,
   ) {}
 
   /** Job summary (scoped). */
@@ -282,7 +287,9 @@ export class DataExchangeImportService {
       });
       return j;
     });
-    return toJobResponse(updated);
+    const openingGuard =
+      kind === 'IMPORT_OPENING_BALANCES' && committed > 0 ? (await this.openingOverlap.settleUnit(scope)).guard : undefined;
+    return { ...toJobResponse(updated), ...(openingGuard && { openingGuard }) };
   }
 
   /**

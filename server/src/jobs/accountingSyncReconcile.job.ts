@@ -110,6 +110,10 @@ import { PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE } from '../features/acco
 import type { ProductLine } from '../features/accounting/services/bridges/saleItems';
 import { ReconcilePendingRepository } from '../features/accounting/repositories/ReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../features/accounting/dtos/ReconcilePendingDto';
+import { INVENTORY_ADJUSTMENT_SOURCE_TYPE, INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../features/accounting/models/Inventory.model';
+import { ADJUSTMENT_BLOCKED_DETAILS, ADJUSTMENT_INTENT_STATUSES, type AdjustmentBlockedReason, type StalledStockAdjustment } from '../features/accounting/models/StockAdjustment.model';
+import type { StockAdjustmentResponse } from '../features/accounting/dtos/StockAdjustmentDto';
+import type { OpeningOverlapService } from '../features/accounting/services/OpeningOverlapService';
 import { PACOTES_PRE_PAGOS_CODE } from '../features/accounting/fixtures/ChartOfAccountsFixture';
 import { roundReaisToCents } from '../lib/decimalMoney';
 
@@ -1738,6 +1742,72 @@ export async function reconcilePackageExpiry(deps: PackageExpiryReconcileDeps): 
   return summary;
 }
 
+export interface StockAdjustmentReconcileDeps extends ReconcileOutcomeReporter {
+  /** Intents that stopped: old enough and held by nobody. By state, not by the watermark. */
+  listStalled: () => Promise<StalledStockAdjustment[]>;
+  resume: (scope: AccountingScope, adjustmentId: string) => Promise<Pick<StockAdjustmentResponse, 'status' | 'blockedReason'>>;
+}
+
+const isStockAdjustmentOpen = (status: string) => (ADJUSTMENT_INTENT_STATUSES as readonly string[]).includes(status);
+const blockedPending = (blockedReason: string) => {
+  const reasonCode = blockedReason as AdjustmentBlockedReason;
+  return { reasonCode, reasonDetail: ADJUSTMENT_BLOCKED_DETAILS[reasonCode] };
+};
+
+/**
+ * BE-INCR-ESTOQUE-COM-VALOR EV-13 — finishes every stock adjustment (applying or reversing) whose steps stopped. A rule that still
+ * stops it becomes an `inventory.adjustment` pending item with the reason; the close of the adjustment resolves the item. Somebody
+ * else running it meanwhile is not a failure. Fault-isolated per adjustment.
+ */
+export async function reconcileStockAdjustments(deps: StockAdjustmentReconcileDeps): Promise<ReconcileSummary> {
+  const stalled = await deps.listStalled();
+  const summary: ReconcileSummary = { total: stalled.length, synced: 0, idempotentHits: 0, failed: 0, blocked: 0 };
+  for (const { ownerUserId, unitId, adjustmentId } of stalled) {
+    const report = (reasonCode: ReconcilePendingReasonCodeValue, reasonDetail: string) =>
+      reportPendingSafely(deps.reportPending, summary, { ownerUserId, unitId, sourceType: INVENTORY_ADJUSTMENT_SOURCE_TYPE, sourceId: adjustmentId, reasonCode, reasonDetail });
+    try {
+      const { status, blockedReason } = await deps.resume(resolveAccountingScopeInternal({ userId: ownerUserId }, unitId), adjustmentId);
+      if (!isStockAdjustmentOpen(status)) {
+        summary.synced++;
+      } else if (blockedReason) {
+        summary.blocked = (summary.blocked ?? 0) + 1;
+        const { reasonCode, reasonDetail } = blockedPending(blockedReason);
+        await report(reasonCode, reasonDetail);
+      } else {
+        summary.idempotentHits++; // somebody else took it over right after this run let it go
+      }
+    } catch (error) {
+      if (error instanceof AppError && error.errorCode === 'ADJUSTMENT_BUSY') {
+        summary.idempotentHits++;
+        continue;
+      }
+      summary.failed++;
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.error('Reconcile failed for stock adjustment — continuing', { adjustmentId, error: reason });
+      await report('FAILED', reason);
+    }
+  }
+  if (stalled.length > 0) logger.info('Stock adjustment reconcile complete', { ...summary });
+  return summary;
+}
+
+/**
+ * BE-INCR-ESTOQUE-COM-VALOR EV-16 — keeps the stock of the applied adjustments and the imported opening balance from adding up twice,
+ * in every unit that has one, by state: it also finds the balance the accountant reversed. The service records what stopped it.
+ */
+export async function reconcileOpeningOverlaps(service: Pick<OpeningOverlapService, 'listUnits' | 'settleUnit'>): Promise<ReconcileSummary> {
+  const units = await service.listUnits();
+  const summary: ReconcileSummary = { total: units.length, synced: 0, idempotentHits: 0, failed: 0, blocked: 0 };
+  for (const { ownerUserId, unitId } of units) {
+    const { settled, blocked, failed } = await service.settleUnit(resolveAccountingScopeInternal({ userId: ownerUserId }, unitId));
+    summary.synced += settled;
+    summary.blocked = (summary.blocked ?? 0) + blocked;
+    summary.failed += failed;
+  }
+  if (summary.synced + summary.failed + (summary.blocked ?? 0) > 0) logger.info('Opening overlap reconcile complete', { ...summary });
+  return summary;
+}
+
 /** One `expiry` movement (the subledger fact) with its owning tenant. */
 export interface PackageExpiryMovement {
   ownerUserId: string;
@@ -2485,6 +2555,25 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
       });
     }
 
+    // BE-INCR-ESTOQUE-COM-VALOR EV-13: depois da passada do CMV (a pendência de venda sem custo já está escrita) e, como as de cima,
+    // fora do reduce do summary: um ajuste parado não segura a marca d'água das passadas por janela.
+    try {
+      const adjustments = factory.getStockAdjustmentService();
+      await reconcileStockAdjustments({
+        listStalled: () => adjustments.listStalled(),
+        resume: (scope, adjustmentId) => adjustments.resume(scope, adjustmentId),
+        reportPending,
+      });
+    } catch (error) {
+      logger.error('Stock adjustment pass aborted — continuing', { error: error instanceof Error ? error.message : String(error) });
+    }
+    // EV-16: depois dela, com os ajustes já terminados, e pela mesma razão fora do reduce.
+    try {
+      await reconcileOpeningOverlaps(factory.getOpeningOverlapService());
+    } catch (error) {
+      logger.error('Opening overlap pass aborted — continuing', { error: error instanceof Error ? error.message : String(error) });
+    }
+
     return [crm, sale, cancellations, returns, issRetido, settlements, cogs, receitaFiscal, receitaFiscalEstornos, receitaFiscalRecebimentos, packageOrigin, packageConsumption].reduce(
       mergeSummaries,
     );
@@ -2506,6 +2595,8 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
 
 export interface ReconcileRetryOutcome {
   outcome: 'resolved' | 'still_pending';
+  /** What stopped it this time, when known: a sale that waited for the value may now be waiting for its month to reopen. */
+  reason?: Pick<ReconcilePendingCaptureItem, 'reasonCode' | 'reasonDetail'>;
 }
 
 /**
@@ -2548,7 +2639,7 @@ export async function retryOneReconcilePendingItem(
 
   // A retry NEVER writes a new pending row on failure and NEVER resolves one on success itself —
   // the CALLER (ReconcilePendingService.rescan) owns that write, inside its own audited tx
-  // (Fork 4). Passing no reporter here is deliberate, not an omission.
+  // (Fork 4). Passing no reporter here is deliberate, not an omission; `sale.cogs` only listens to the reason, to hand it back.
   const resolvedIfAny = (summary: ReconcileSummary): ReconcileRetryOutcome =>
     summary.synced > 0 || summary.idempotentHits > 0
       ? { outcome: 'resolved' }
@@ -2696,6 +2787,7 @@ export async function retryOneReconcilePendingItem(
       return resolvedIfAny(summary);
     }
     case 'sale.cogs': {
+      let reason: ReconcileRetryOutcome['reason'];
       const row = await loadRow('sales');
       if (!row) return { outcome: 'still_pending' };
       const info = await loadSalePackageInfo(scope.ownerUserId, row.id);
@@ -2714,8 +2806,11 @@ export async function retryOneReconcilePendingItem(
         hasExistingEntry,
         recordSaleCogs: (s, params) => factory.getInventoryService().recordSaleCogs(s, params),
         sync: doSync,
+        reportPending: async ({ reasonCode, reasonDetail }) => {
+          reason = { reasonCode, reasonDetail };
+        },
       });
-      return resolvedIfAny(summary);
+      return { ...resolvedIfAny(summary), reason };
     }
     case 'sale.package.sold': {
       const row = await loadRow('sales');
@@ -2829,6 +2924,16 @@ export async function retryOneReconcilePendingItem(
     case PROFIT_DISTRIBUTION_CANCEL_PENDING_SOURCE_TYPE: {
       const result = await factory.getProfitDistributionService().redriveCancelling(scope, pending.sourceId);
       return { outcome: result.outcome === 'completed' ? 'resolved' : 'still_pending' };
+    }
+    case INVENTORY_ADJUSTMENT_SOURCE_TYPE: {
+      const { status, blockedReason } = await factory.getStockAdjustmentService().resume(scope, pending.sourceId);
+      if (!isStockAdjustmentOpen(status)) return { outcome: 'resolved' };
+      return { outcome: 'still_pending', reason: blockedReason ? blockedPending(blockedReason) : undefined };
+    }
+    // EV-16: sem data, repete com a da regra; a data nova só entra pelo "tentar de novo" do ajuste.
+    case INVENTORY_OPENING_OVERLAP_SOURCE_TYPE: {
+      const blockedReason = await factory.getOpeningOverlapService().settleOne(scope, pending.sourceId);
+      return blockedReason ? { outcome: 'still_pending', reason: blockedPending(blockedReason) } : { outcome: 'resolved' };
     }
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes

@@ -9,6 +9,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -47,7 +48,7 @@ beforeAll(async () => {
   tables = { products: await byName('products'), stockMovements: await byName('stockMovements'), sales: await byName('sales'), saleItems: await byName('saleItems') };
   const product = await post(tables.products, { name: 'Shampoo 300ml', usageType: 'Sale' });
   productId = product.body.data.id;
-  expect((await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 50, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 50 });
   // Custo médio do subrazão de estoque (o que o guard lê): R$ 300 / 10 = R$ 30,00 por unidade.
   await prisma.inventoryItem.create({ data: { userId: user.id, unitId, productRef: productId, qtyOnHand: 10, totalValueCents: 30_000n } });
 }, 120000);

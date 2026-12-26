@@ -4,6 +4,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 let user: { id: string; username: string };
@@ -50,7 +51,7 @@ afterAll(async () => {
 describe('CP-4 — inativar e reativar', () => {
   it('com 2 vendas e saldo 7, inativa sem mudar venda, saldo nem linha de estoque; reativar volta igual (critérios 1 e 6)', async () => {
     const productId = await newProduct();
-    await created('stockMovements', { productId, unitId, type: 'In', quantity: 9, reason: 'Adjustment' });
+    await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 9 });
     for (let i = 0; i < 2; i += 1) {
       const saleId = await created('sales', { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana' });
       await created('saleItems', { saleId, type: 'Product', productId, description: 'Item', quantity: 1, unitPrice: 50 });

@@ -262,6 +262,8 @@ export type PostEntryInput = z.infer<typeof PostEntrySchema> & {
 export type ReverseEntryInput = z.infer<typeof ReverseEntrySchema> & {
   /** INTERNO — o mesmo marcador de `PostEntryInput.automaticWriter`, para o estorno de um gravador interno. */
   automaticWriter?: boolean;
+  /** INTERNO — o par do `PostEntryInput.auditDescription`: vai à trilha no lugar de um `reason` digitado; o histórico fica com o `reason`. */
+  auditReason?: string;
 };
 export type ReportQueryInput = z.infer<typeof ReportQuerySchema>;
 export type ListAccountsQueryInput = z.infer<typeof ListAccountsQuerySchema>;

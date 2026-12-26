@@ -2,7 +2,8 @@
   "title": "Estoque",
   "tabs": {
     "stock": "Estoque",
-    "movements": "Movimentações"
+    "movements": "Movimentações",
+    "adjustments": "Ajustes"
   },
   "syncing_levels": "Sincronizando níveis...",
   "no_items_found": "Nenhum item encontrado nos parâmetros atuais.",
@@ -15,7 +16,10 @@
     "unit_value": "Valor Unit.",
     "physical_balance": "Saldo Físico",
     "reserved": "Reserva",
-    "available": "Disponível"
+    "available": "Disponível",
+    "average_cost": "Custo médio",
+    "total_value": "Valor total",
+    "margin": "Margem"
   },
   "tooltips": {
     "physical_balance": "Quantidade total em estoque físico, incluindo itens reservados para pedidos.",
@@ -97,7 +101,8 @@
     "error_generic": "Erro ao registrar movimentação.",
     "purchase_blocked_title": "Compra entra por Contas a Pagar",
     "purchase_blocked_message": "Registre a compra em Contabilidade → Contas a Pagar (tipo \"Compra de estoque\"): ela lança o título do fornecedor, valora o produto pelo custo médio e dá a entrada física automaticamente.",
-    "purchase_blocked_link": "Abrir Contas a Pagar"
+    "purchase_blocked_link": "Abrir Contas a Pagar",
+    "sale_entry_hint": "Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar."
   },
   "reasons": {
     "Purchase": "Compra",
@@ -111,5 +116,100 @@
   "actions": {
     "register_movement": "Registrar Movimentação",
     "save_price": "Salvar (Enter)"
+  },
+  "valued": {
+    "choose_unit": "Escolha uma unidade para ver custo e valor do estoque.",
+    "unit_placeholder": "Unidade...",
+    "loading": "Carregando o valor do estoque...",
+    "forbidden": "Sem permissão para ver o valor do estoque.",
+    "load_error": "Não deu para carregar o valor do estoque.",
+    "retry": "Tentar de novo",
+    "to_classify": "Falta o contador classificar: {{value}}",
+    "unvalued": "Produtos sem valor: {{count}}",
+    "inform_cost": "Informar o custo",
+    "no_cost": "sem custo",
+    "empty": "Nenhum produto com valor no estoque ainda.",
+    "opening_stock": "Estoque inicial",
+    "compensated": "Compensado contra o balanço de abertura: {{value}}",
+    "uncovered": "Estoque que o balanço deixou de cobrir: {{value}}",
+    "guard_entry": "Lançamento de {{date}}: {{value}}",
+    "guard_stopped": "Parado, veja a aba Ajustes."
+  },
+  "entry": {
+    "opening_title": "Estoque inicial",
+    "valuation_title": "Informar o custo",
+    "date": "Data",
+    "product": "Produto",
+    "product_placeholder": "Escolha...",
+    "qty": "Quantidade",
+    "unit_cost": "Custo unitário (R$)",
+    "add_line": "Adicionar produto",
+    "remove": "Remover",
+    "remove_line": "Remover linha {{n}}",
+    "nothing_unvalued": "Nenhum produto está sem valor.",
+    "save": "Gravar",
+    "saving": "Gravando...",
+    "close": "Fechar",
+    "saved": "Estoque lançado.",
+    "stopped": "O ajuste foi registrado, mas não terminou.",
+    "go_to_valuation": "Informar o custo do que já existe",
+    "invalid_empty": "Informe o custo de pelo menos um produto.",
+    "invalid_too_many": "No máximo {{max}} produtos por vez.",
+    "invalid_product": "Escolha o produto de cada linha.",
+    "invalid_qty": "A quantidade é um número inteiro maior que zero.",
+    "invalid_cost": "O custo unitário é maior que zero, com até 2 casas. Ex.: 12,50",
+    "invalid_duplicate": "O mesmo produto está em duas linhas.",
+    "invalid_date": "Informe a data.",
+    "errors": {
+      "NO_RESPONSE": "Sem resposta do servidor. Tente de novo aqui mesmo, sem mudar nada: não sai em dobro.",
+      "FORBIDDEN": "Sem permissão para ajustar o estoque.",
+      "UNKNOWN": "Não deu para gravar. Confira os dados e tente de novo.",
+      "ADJUSTMENT_BUSY": "Este ajuste já está em andamento. Tente de novo em alguns instantes.",
+      "ADJUSTMENT_KEY_REUSED": "Este formulário já foi usado por outro ajuste. Feche e abra de novo.",
+      "ACCOUNTING_PERIOD_NOT_OPEN": "O mês desta data está fechado: reabra o mês ou use outra data.",
+      "PRODUCT_UNIT_MISSING": "Produto sem linha de estoque nesta unidade.",
+      "NOT_A_SALE_PRODUCT": "Só produto de venda entra no estoque com valor.",
+      "NOTHING_TO_VALUE": "A quantidade passa do que está sem valor.",
+      "OPENING_NOT_ALLOWED": "Estes produtos já têm estoque ou movimento e não entram como estoque inicial.",
+      "REVERSAL_NEEDS_STOCK": "Parte das unidades já saiu do estoque ou está reservada. Desfaça antes a venda ou a saída que as levou.",
+      "ABORT_NEEDS_STOCK": "Parte das unidades já saiu do estoque. Desfaça antes a venda ou a saída que as levou.",
+      "REVERSAL_NEEDS_VALUE": "O valor em estoque não cobre o valor lançado. Desfaça antes a venda ou a entrada que mudou o custo médio.",
+      "REVERSAL_LEAVES_VALUE": "Sobraria valor em estoque sem nenhuma unidade. Desfaça antes a venda ou a outra entrada do produto."
+    }
+  },
+  "blocked": {
+    "PHYSICAL_BLOCKED": "O estoque físico recusou o movimento: confira o saldo e as reservas e tente de novo.",
+    "ACCOUNTING_PERIOD_NOT_OPEN": "O mês do lançamento está fechado: reabra o mês ou use outra data.",
+    "LEDGER_BLOCKED": "O lançamento foi recusado: confira o plano de contas da unidade e tente de novo.",
+    "UNKNOWN": "Os passos ainda não terminaram. Tente de novo em alguns minutos."
+  },
+  "adjustments": {
+    "loading": "Carregando os ajustes...",
+    "forbidden": "Sem permissão para ver os ajustes de estoque.",
+    "load_error": "Não deu para carregar os ajustes.",
+    "empty": "Nenhum ajuste de estoque nesta unidade.",
+    "reverse": "Estornar",
+    "abort": "Desistir",
+    "redate": "Trocar a data",
+    "reason": "Motivo (opcional)",
+    "redate_help": "O ajuste é tentado de novo com o lançamento nesta data.",
+    "undo_help": "O lançamento e o estoque deste ajuste são desfeitos nesta data.",
+    "done": "Feito.",
+    "still_stopped": "O ajuste continua parado.",
+    "products": "Produtos: {{count}}",
+    "missing_qty": "faltam {{count}} un.",
+    "missing_value": "faltam {{value}}",
+    "kind": {
+      "OPENING": "Estoque inicial",
+      "VALUATION": "Custo informado"
+    },
+    "status": {
+      "DRAFT": "Rascunho",
+      "APPLYING": "Aplicação parada",
+      "APPLIED": "Aplicado",
+      "REVERSING": "Estorno parado",
+      "REVERSED": "Estornado",
+      "UNKNOWN": "Em andamento"
+    }
   }
 }

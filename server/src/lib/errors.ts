@@ -250,20 +250,34 @@ export interface StockShortage {
   /** Units / cents the valued stock lacks to cover the line; 0 = that side covers it. */
   missingQty: number;
   missingValueCents: number;
+  /** `REVERSAL_LEAVES_VALUE` only: the cents that would stay on zero units. */
+  leftValueCents?: number;
 }
 
 /**
- * 409 (ADR-INCR-INVENTORY-AJUSTE D8): the valued stock does not cover an adjustment line. The caller's transaction must
- * roll back; `shortage` names what is missing.
+ * 409 (ADR-INCR-INVENTORY-AJUSTE D8): the valued stock does not cover an adjustment line, or its reversal would leave value
+ * on zero units (EV-10). The caller's transaction must roll back; `shortage` names what is missing or left.
  */
 export class StockShortageError extends ConflictError {
   constructor(
     message: string,
-    errorCode: 'REVERSAL_NEEDS_STOCK' | 'REVERSAL_NEEDS_VALUE' | 'ADJUSTMENT_NEEDS_STOCK' | 'ADJUSTMENT_NEEDS_VALUE',
+    errorCode: 'REVERSAL_NEEDS_STOCK' | 'REVERSAL_NEEDS_VALUE' | 'REVERSAL_LEAVES_VALUE' | 'ADJUSTMENT_NEEDS_STOCK' | 'ADJUSTMENT_NEEDS_VALUE',
     public readonly shortage: StockShortage,
   ) {
     super(message, errorCode);
     Object.setPrototypeOf(this, StockShortageError.prototype);
+  }
+}
+
+/** 409 (EV-10/EV-11): the reversal of a stock adjustment was refused and changed nothing; `details` lists every line that stops it. */
+export class AdjustmentReversalRefusedError extends ConflictError {
+  constructor(
+    message: string,
+    errorCode: string,
+    public readonly details: { products: Array<StockShortage & { name: string; reason: string }> },
+  ) {
+    super(message, errorCode);
+    Object.setPrototypeOf(this, AdjustmentReversalRefusedError.prototype);
   }
 }
 

@@ -31,7 +31,21 @@ import type { ExpiryStatus } from '../expiry';
 import { ExpiryBadge } from './ExpiryBadge';
 
 import { sortableThProps } from '../../shared/hooks/a11yProps';
+import { formatBRL } from '../../../shared/utils/formatters';
+import type { InventoryListItemInput } from '../../../../../types/contracts/accounting/InventoryDto.gen';
+import type { UnvaluedItemInput } from '../../../../../types/contracts/accounting/StockAdjustmentDto.gen';
+import { marginRatio } from '../lib/valuedStock';
 const STRUCTURAL = new Set(['productId', 'unitId', 'stock', 'reserved', 'salePrice']);
+
+export interface ValuedCells {
+    unitId: string | null;
+    items: Map<string, InventoryListItemInput>;
+    unvalued: Map<string, UnvaluedItemInput>;
+    canWrite: boolean;
+    onInformCost: (productRef: string) => void;
+}
+
+const VALUE_COLUMNS = ['avgCost', 'totalValue', 'margin'];
 
 interface InventoryTableProps {
     filteredProducts: IDynamicTableData[];
@@ -42,6 +56,9 @@ interface InventoryTableProps {
     hasRowFilter: boolean;
     matchesRowFilter: (product: IDynamicTableData, unitId: string, inventory: IDynamicTableData | undefined) => boolean;
     getExpiryStatus: (unitId: string, inventory: IDynamicTableData | undefined) => ExpiryStatus | null;
+
+    /** Estoque valorado da unidade `unitId` (EV-17). Outra unidade, ou ainda carregando: "—". */
+    valued?: ValuedCells;
 
     // Inline Edit Props
     editingPriceId: string | null;
@@ -71,9 +88,13 @@ export function InventoryTable({
     activeUnits,
     inventoryLookup,
     unitFilter,
+<<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
     hasRowFilter,
     matchesRowFilter,
     getExpiryStatus,
+=======
+    valued,
+>>>>>>> dev/ensaio-estoque
     editingPriceId,
     editingPriceValue,
     isSavingPrice,
@@ -144,9 +165,40 @@ export function InventoryTable({
         { id: 'location', label: t('inventory_view:table.location', 'Localização (Unidade)'),           type: 'string', defaultVisible: true, defaultWidth: 200, minWidth: 30 },
         { id: 'price',    label: t('inventory_view:table.unit_value', 'Valor Unit.'),                   type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
         { id: 'balance',  label: t('inventory_view:table.physical_balance', 'Saldo Físico'),            type: 'number', defaultVisible: true, defaultWidth: 140, minWidth: 30 },
+        { id: 'avgCost',    label: t('inventory_view:table.average_cost', 'Custo médio'), type: 'actions', defaultVisible: true, defaultWidth: 140, minWidth: 90 },
+        { id: 'totalValue', label: t('inventory_view:table.total_value', 'Valor total'),  type: 'actions', defaultVisible: true, defaultWidth: 130, minWidth: 90 },
+        { id: 'margin',     label: t('inventory_view:table.margin', 'Margem'),            type: 'actions', defaultVisible: true, defaultWidth: 100, minWidth: 70 },
         { id: 'actions',  label: t('actionsColumn', 'Ações'),                                                 type: 'actions', defaultVisible: !isWidgetMode, defaultWidth: 100, minWidth: 40 },
         ...extraColumns,
     ], [t, isWidgetMode, extraColumns]);
+
+    /** Custo médio, valor total e margem de um produto na unidade do estoque valorado. */
+    const valueCell = (colId: string, productRef: string, unitId: string, salePrice: number) => {
+        const item = valued?.unitId === unitId ? valued.items.get(productRef) : undefined;
+        const missing = valued?.unitId === unitId ? valued.unvalued.get(productRef) : undefined;
+        const average = item?.averageCostCents ?? null;
+        let content: React.ReactNode = '—';
+        if (colId === 'avgCost') {
+            content = (
+                <span className="flex flex-col items-end gap-0.5">
+                    {average !== null && <span>{formatBRL(average / 100)}</span>}
+                    {missing && (valued?.canWrite ? (
+                        <button type="button" onClick={(e) => { e.stopPropagation(); valued.onInformCost(productRef); }}
+                            className="rounded-md text-[11px] font-black text-amber-600 underline focus-visible:ring-2 focus-visible:ring-amber-400">
+                            {t('inventory_view:valued.no_cost', 'sem custo')}
+                        </button>
+                    ) : <span className="text-[11px] font-black text-amber-600">{t('inventory_view:valued.no_cost', 'sem custo')}</span>)}
+                    {average === null && !missing && '—'}
+                </span>
+            );
+        } else if (colId === 'totalValue') {
+            if (item) content = formatBRL(item.totalValueCents / 100);
+        } else {
+            const margin = marginRatio(salePrice, average);
+            if (margin !== null) content = margin.toLocaleString(activeLocale, { style: 'percent', maximumFractionDigits: 1 });
+        }
+        return <td key={colId} className="px-2 py-3 text-right text-[13px] font-semibold text-gray-700 dark:text-neutral-200">{content}</td>;
+    };
 
     const {
         columns,
@@ -159,7 +211,7 @@ export function InventoryTable({
         activeResizingColId,
         moveColumn,
         resetColumns
-    } = useTableColumnControls(initialColumns, 'lum-inventory-grid-config');
+    } = useTableColumnControls(initialColumns, 'lum-inventory-grid-config-v2');
 
     // Expand/Collapse state
     const [expandedProducts, setExpandedProducts] = useState<Set<string>>(new Set());
@@ -331,6 +383,10 @@ export function InventoryTable({
                                                     </td>
                                                 );
                                             }
+                                            if (VALUE_COLUMNS.includes(col.id) && valued?.unitId) {
+                                                const price = Number(productUnits[valued.unitId]?.data?.salePrice || 0);
+                                                return valueCell(col.id, pid, valued.unitId, price);
+                                            }
                                             return <td key={col.id} className="px-2 py-3"></td>;
                                         })}
                                         {/* Filler cell to absorb remaining grid space */}
@@ -392,6 +448,7 @@ export function InventoryTable({
                                                             </td>
                                                         );
                                                     }
+                                                    if (VALUE_COLUMNS.includes(col.id)) return valueCell(col.id, pid, uid, salePrice);
                                                     if (col.id === 'balance') {
                                                         return (
                                                             <td key={col.id} className="px-2 py-3 text-right">
