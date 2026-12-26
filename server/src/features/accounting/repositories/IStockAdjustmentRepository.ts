@@ -1,7 +1,8 @@
-import type { Prisma } from 'generated/prisma';
+import type { Prisma, StockAdjustment } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { AdjustmentBlockedReason, StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
 
+export type StockAdjustmentWithLineCount = StockAdjustment & { _count: { lines: number } };
 export type StockAdjustmentWithLines = Prisma.StockAdjustmentGetPayload<{ include: { lines: true } }>;
 
 /** Exclusive possession of the steps: who runs them and until when. */
@@ -45,6 +46,9 @@ export interface IStockAdjustmentRepository {
   findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
 
   findByClientKey(scope: AccountingScope, clientKey: string, tx?: Prisma.TransactionClient): Promise<StockAdjustmentWithLines | null>;
+
+  /** One page, the newest first, without the lines: only how many each document has. */
+  findManyByUnit(scope: AccountingScope, page: { skip: number; limit: number }): Promise<{ items: StockAdjustmentWithLineCount[]; total: number }>;
 
   /** Σ `coveredCents` of the adjustments that hold the imported opening balance: every one with a live intent or effect. */
   sumCoveredCents(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<number>;
