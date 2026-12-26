@@ -65,10 +65,10 @@ export default function FloatingAddWidgetButton({ onAddWidget, onClearLayout }: 
     }
 
     return (
-        <div className="fixed bottom-8 right-8 z-50 flex flex-col items-end" ref={menuRef}>
+        <div className="fixed bottom-8 right-8 z-50 flex flex-col items-end pointer-events-none" ref={menuRef}>
             {/* Popover Menu */}
             <div
-                className={`mb-3 w-72 origin-bottom-right transition-all duration-200 ease-out transform ${isOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-95 opacity-0 translate-y-2 pointer-events-none'
+                className={`mb-3 w-72 origin-bottom-right transition-all duration-200 ease-out transform ${isOpen ? 'scale-100 opacity-100 translate-y-0 pointer-events-auto' : 'scale-95 opacity-0 translate-y-2 pointer-events-none'
                     }`}
             >
                 <div className="bg-white/95 dark:bg-neutral-900/95 backdrop-blur-xl border border-gray-200/60 dark:border-gray-800/60 rounded-lg shadow-2xl overflow-hidden p-1">
@@ -126,7 +126,7 @@ export default function FloatingAddWidgetButton({ onAddWidget, onClearLayout }: 
             {/* Main Floating Button */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
-                className={`flex items-center justify-center w-12 h-12 rounded-lg shadow-lg active:scale-95 transition-all duration-300 ${isOpen
+                className={`pointer-events-auto flex items-center justify-center w-12 h-12 rounded-lg shadow-lg active:scale-95 transition-all duration-300 ${isOpen
                     ? 'bg-red-500 rotate-45 text-white shadow-red-500/20'
                     : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-600/20'
                     }`}
