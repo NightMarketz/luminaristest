@@ -3,6 +3,9 @@
 export interface PasswordResetRequestInput {
 loginId: string
 }
+export interface PasswordReleaseCancelInput {
+currentPassword: string
+}
 export interface PasswordResetConfirmInput {
 token: string
 newPassword: string

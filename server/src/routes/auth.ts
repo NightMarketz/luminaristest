@@ -13,7 +13,7 @@ import {
   setupSecondFactor,
 } from '@/controllers/secondFactorController';
 import { requestPasswordReset, confirmPasswordReset } from '@/controllers/passwordResetController';
-import { getRecoveryState, setFirstRecoveryPhone } from '@/controllers/recoveryController';
+import { cancelPasswordRelease, getRecoveryState, setFirstRecoveryPhone } from '@/controllers/recoveryController';
 
 const router = Router();
 
@@ -81,6 +81,8 @@ router.post('/recovery-phone', wrongPasswordLimiter, changeRecoveryPhone);
 // Quem já tem conta sem número: a mesma instância do limite, para a senha errada somar.
 router.post('/recovery-phone/first', wrongPasswordLimiter, setFirstRecoveryPhone);
 router.get('/recovery-state', getRecoveryState);
+// Com sessão (não é público): quem está na conta cancela o pedido de liberação da senha.
+router.post('/password-reset/release/cancel', wrongPasswordLimiter, cancelPasswordRelease);
 
 export default router;
 

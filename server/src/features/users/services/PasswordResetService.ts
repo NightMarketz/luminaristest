@@ -67,12 +67,19 @@ export interface AccountAuditPort {
   ): Promise<void>;
 }
 
+/** O que o fluxo usa do pedido de liberação; quem atende é a `PasswordReleaseService`. */
+export interface PasswordReleasePort {
+  closeByLogin(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<void>;
+  closeByReset(tx: Prisma.TransactionClient, userId: string, origin: string, now: Date): Promise<void>;
+}
+
 export interface PasswordResetDeps {
   users: IUserRepository;
   tokens: IPasswordResetTokenRepository;
   throttle: AuthThrottleService;
   mail: AccountMailPort;
   audit: AccountAuditPort;
+  releases: PasswordReleasePort;
   renderEmail: (templateKey: string, locale: 'pt' | 'en', vars: Record<string, string>) => MailBody;
   now?: () => Date;
 }
@@ -128,6 +135,7 @@ export class PasswordResetService {
       const account = await users.findAccountSecurity(link.userId, tx);
       if (!account || accountMark(account.password, account.email) !== link.accountMark) throw invalidLink();
       if (!(await users.replacePasswordIfUnchanged(account.id, account, passwordHash, tx))) throw invalidLink();
+      await this.deps.releases.closeByReset(tx, account.id, link.origin, now);
 
       const owner = ownerOf(account);
       // Link da equipe pode ser de conta cujo e-mail não recebe: a troca vale, sem aviso.
@@ -144,9 +152,16 @@ export class PasswordResetService {
     });
   }
 
-  /** Ao abrir sessão: os links ainda abertos da conta deixam de valer. */
-  public async invalidateLinks(userId: string): Promise<void> {
-    await this.deps.tokens.supersedeOpen(userId, this.now());
+  /**
+   * Sessão emitida por senha: os links ainda abertos deixam de valer (item 21) e o pedido de liberação é cancelado
+   * (item 42), numa transação só.
+   */
+  public async closeOnPasswordSession(userId: string): Promise<void> {
+    const now = this.now();
+    await this.deps.users.runTransaction(async (tx) => {
+      await this.deps.tokens.supersedeOpen(userId, now, tx);
+      await this.deps.releases.closeByLogin(tx, userId, now);
+    });
   }
 
   private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {

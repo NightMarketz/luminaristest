@@ -20,4 +20,11 @@ export const USERS_AUDIT_EVENTS: AuditEventCatalog = {
   'second_factor.reset_requested': { keys: ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'] },
   'second_factor.reset_cancelled': { keys: ['userId', 'requestId', 'via', 'operator'] },
   'second_factor.reset_expired': { keys: ['userId', 'requestId'] },
+  // BE-INCR-RECUPERAR-SENHA item 43: pedido de liberação da senha. Abrir e emitir link são do PR-7b (ator SYSTEM).
+  // Nunca telefone, e-mail, número de documento ou CNPJ.
+  'password.release_requested': { keys: ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'] },
+  'password.release_link_issued': { keys: ['userId', 'requestId', 'operator'] },
+  'password.release_cancelled': { keys: ['userId', 'requestId', 'via', 'operator'] },
+  'password.release_used': { keys: ['userId', 'requestId'] },
+  'password.release_expired': { keys: ['userId', 'requestId'] },
 };

@@ -29,6 +29,7 @@ const service = () => {
     throttle: new AuthThrottleService(new AuthThrottleRepository()),
     mail: new EmailDeliveryService(new EmailMessageRepository(), transport, { now }),
     audit: getFactory().getAuditService(),
+    releases: getFactory().getPasswordReleaseService(),
     renderEmail,
     now,
   });

@@ -33,6 +33,7 @@ const deps = (over: Partial<PasswordResetDeps> = {}): PasswordResetDeps => ({
   throttle: new AuthThrottleService(new AuthThrottleRepository()),
   mail: new EmailDeliveryService(new EmailMessageRepository(), transport),
   audit: getFactory().getAuditService(),
+  releases: getFactory().getPasswordReleaseService(),
   renderEmail,
   ...over,
 });

@@ -52,6 +52,15 @@ export const register = async (req: Request, res: Response) => {
 };
 
 /**
+ * Único ponto que entrega sessão a quem provou a senha, com ou sem o segundo passo. Antes da resposta morrem os links de
+ * troca abertos e o pedido de liberação (RECUPERAR-SENHA, itens 21 e 42).
+ */
+async function setPasswordSession(res: Response, userId: string, token: string): Promise<void> {
+  await getFactory().getPasswordResetService().closeOnPasswordSession(userId);
+  setSessionCookie(res, token, verifyToken(token).exp as number);
+}
+
+/**
  * POST /api/auth/login.
  * Verifies credentials via UserService.authenticate (no Prisma in the controller) and issues a JWT.
  * Response contract: { success, data: { user, token } }.
@@ -74,10 +83,8 @@ export const login = async (req: Request, res: Response) => {
       return res.json({ success: true, data: { secondFactorRequired: true } });
     }
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
-    // Quem abre sessão sabe a senha: os links de troca abertos morrem antes da resposta (RECUPERAR-SENHA, item 21).
-    await getFactory().getPasswordResetService().invalidateLinks(user.id);
 
-    setSessionCookie(res, token, verifyToken(token).exp as number);
+    await setPasswordSession(res, user.id, token);
     return res.json({ success: true, data: { user, token } });
   } catch (error) {
     return handleApiError(error, res);
@@ -105,7 +112,7 @@ export const loginSecondFactor = async (req: Request, res: Response) => {
         : await service.loginWithPhrase(challenge, recoveryPhrase as string);
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
-    setSessionCookie(res, token, verifyToken(token).exp as number);
+    await setPasswordSession(res, user.id, token);
     clearChallengeCookie(res);
     const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
     return res.json({ success: true, data });
