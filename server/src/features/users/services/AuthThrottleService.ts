@@ -17,6 +17,14 @@ export class AuthThrottleService {
     return (await this.repository.increment(key, windowStart)) <= limit;
   }
 
+  /**
+   * Tentativas nas 24 janelas de hora mais recentes, contando a atual: é o que a purga preserva. Ler depois do `hit`,
+   * para que pedidos em paralelo errem para menos, nunca para mais.
+   */
+  public async countLastDay(key: string, now: Date): Promise<number> {
+    return this.repository.sumAfter(key, new Date(now.getTime() - RETENTION_MS));
+  }
+
   /** Apaga as janelas começadas há mais de 24 h. Devolve quantas. */
   public async purge(now: Date): Promise<number> {
     return this.repository.deleteBefore(new Date(now.getTime() - RETENTION_MS));
