@@ -114,10 +114,10 @@ describe('useInventoryLogic', () => {
           p2: { u2: rec('b', { stock: 9, nextExpiryDate: '2027-01-31' }) },
         },
       });
-      const { filteredProducts } = result.current;
-      expect(result.current.stats).toMatchObject({ expiredItems: 0, expiringItems: 2 });
+      const { stats } = result.current;
+      expect(stats).toMatchObject({ expiredItems: 0, expiringItems: 2 });
       act(() => void vi.advanceTimersByTime(60_000));
-      expect(result.current.filteredProducts).toBe(filteredProducts); // o dia não mudou: nada é refeito
+      expect(result.current.stats).toBe(stats); // o dia não mudou: nada é refeito
       act(() => void vi.advanceTimersByTime(60_000));
       expect(result.current.stats).toMatchObject({ expiredItems: 1, expiringItems: 1 });
       act(() => void vi.advanceTimersByTime(60 * 60_000));
