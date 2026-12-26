@@ -44,6 +44,18 @@ describe('aviso geral com janela aberta', () => {
     view.rerender(app(false));
     expect(rule('top-6')).toBe(false);
     expect(rule('bottom-auto')).toBe(false);
-    expect(document.getElementById('global-toast-container')).toHaveClass('bottom-6');
+    expect(document.getElementById('global-toast-container')).toHaveClass('sm:bottom-6');
+  });
+});
+
+// L-20261224-143656-635e: sem janela, o aviso de erro embaixo cobria o botão de enviar a 375 px.
+describe('aviso geral em tela estreita', () => {
+  it('fica no topo, abaixo da barra, e só volta para baixo a partir de sm', () => {
+    render(<ToastProvider><p>página</p></ToastProvider>);
+    const classes = (document.getElementById('global-toast-container') as HTMLElement).classList;
+    expect(classes).toContain('top-20');
+    expect(classes).toContain('sm:top-auto');
+    expect(classes).toContain('sm:bottom-6');
+    expect(classes).not.toContain('bottom-6');
   });
 });
