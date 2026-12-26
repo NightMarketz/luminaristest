@@ -33,7 +33,8 @@ export const customerModule = {
     fields: [
       { ...mainUnitId, label: 'Main Unit' },
       { ...name, label: 'Full Name' },
-      email,
+      // IP-21: cliente pode não ter e-mail; `unique` fica. Funcionário e fornecedor seguem com o obrigatório.
+      { ...email, required: false },
       phone,
       // Fiscal identifiers
       taxId,

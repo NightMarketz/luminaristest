@@ -638,7 +638,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -4075,7 +4075,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -7374,7 +7374,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -10798,7 +10798,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -14017,7 +14017,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -17579,7 +17579,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -21024,7 +21024,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -24331,7 +24331,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -27763,7 +27763,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
@@ -30990,7 +30990,7 @@
                   "format": "email",
                   "label": "Email",
                   "name": "email",
-                  "required": true,
+                  "required": false,
                   "type": "string",
                   "unique": true
                 },
