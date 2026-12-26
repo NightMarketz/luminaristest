@@ -8,7 +8,8 @@
  * `SaleFinalizedMapper` (razão): 1,005 → 101 nos dois lados, e é isso que mantém o tie-out do subrazão em dia.
  */
 import { ratearReceita, ReceitaFiscalService, type VendaReconhecida } from '../ReceitaFiscalService';
-import { ReceitaFiscalRecebimentoService, MEIO_PACOTE } from '../ReceitaFiscalRecebimentoService';
+import { ReceitaFiscalRecebimentoService } from '../ReceitaFiscalRecebimentoService';
+import { MEIO_PACOTE } from '../../../../lib/saleLine';
 import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { MAX_CENTS } from '../../../platform/public/money';
 import type { SaleRevenueLine } from '../bridges/saleItems';

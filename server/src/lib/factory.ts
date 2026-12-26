@@ -372,6 +372,9 @@ import { RegisterPaymentService } from '../features/sales/services/RegisterPayme
 import { SALE_TRANSACTION_TIMEOUT_MS, SaleCreationService } from '../features/sales/services/SaleCreationService';
 import { SaleFiscalGuardService } from '../features/sales/services/SaleFiscalGuardService'; // EFICIENCIA-FISCAL PR-1
 import { TaxOptimizationService } from '../features/accounting/services/TaxOptimizationService'; // EFICIENCIA-FISCAL PR-1
+import { SaleTaxPolicyBr } from '../features/accounting/paises/br/adapters/SaleTaxPolicyBr'; // PAIS-NA-BORDA F5 P4
+import { saleReceiptTaxBr } from '../features/accounting/paises/br/adapters/SaleReceiptTaxBr'; // PAIS-NA-BORDA F5 P4
+import type { SaleReceiptTaxPort } from '../features/accounting/ports/SaleReceiptTaxPort';
 import { TaxSimulationService } from '../features/accounting/services/TaxSimulationService'; // EFICIENCIA-FISCAL PR-3
 import { TaxOptimizationReportService } from '../features/accounting/services/TaxOptimizationReportService'; // EFICIENCIA-FISCAL PR-4
 import { loadUnconditionalDiscountCents } from '../features/accounting/services/bridges/saleItems'; // EFICIENCIA-FISCAL PR-4
@@ -1885,7 +1888,7 @@ export class ApplicationFactory {
       dynamicTableReader,
       dynamicTableWriteEffects,
       this.repositories.inventory,
-      taxOptimizationService,
+      new SaleTaxPolicyBr(taxOptimizationService), // PAIS-NA-BORDA F5 P4
     );
     // X10a PR-7 (EMENDA-PSC): credencial OAuth do PSC por unidade. Const própria porque a emissão, o ciclo e a
     // inutilização resolvem por ela o `ctx.assinatura` (E-12); o gancho `onAuthorized` é ligado abaixo, ao ciclo.
@@ -3187,6 +3190,7 @@ export class ApplicationFactory {
   public getSimplesEntradasService = (): SimplesEntradasService => this.services.simplesEntradas;
   public getReceitaFiscalService = (): ReceitaFiscalService => this.services.receitaFiscal;
   public getReceitaFiscalRecebimentoService = (): ReceitaFiscalRecebimentoService => this.services.receitaFiscalRecebimento;
+  public getSaleReceiptTaxPort = (): SaleReceiptTaxPort => saleReceiptTaxBr; // PAIS-NA-BORDA F5 P4
   public getSimplesIssRetidoService = (): SimplesIssRetidoService => this.services.simplesIssRetido;
   public getSimplesApuracaoService = (): SimplesApuracaoService => this.services.simplesApuracao;
   public getSimplesDeclaracaoService = (): SimplesDeclaracaoService => this.services.simplesDeclaracao;

@@ -2586,37 +2586,8 @@
   {
     "type": "dependency",
     "from": "src/features/sales/services/SaleFiscalGuardService.ts",
-    "to": "src/features/accounting/models/taxOptimization.ts",
-    "unresolvedTo": "../../accounting/models/taxOptimization",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SaleFiscalGuardService.ts",
     "to": "src/features/accounting/repositories/IInventoryRepository.ts",
     "unresolvedTo": "../../accounting/repositories/IInventoryRepository",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "M1-cross-feature-via-public"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/features/sales/services/SaleFiscalGuardService.ts",
-    "to": "src/features/accounting/services/TaxOptimizationService.ts",
-    "unresolvedTo": "../../accounting/services/TaxOptimizationService",
     "dependencyTypes": [
       "local",
       "type-only",

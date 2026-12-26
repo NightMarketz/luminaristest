@@ -7,6 +7,7 @@ jest.mock('../../../../lib/logger', () => ({ __esModule: true, default: { info: 
 import { SaleFiscalGuardService } from '../SaleFiscalGuardService';
 import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { POLITICA_PADRAO } from '../../../accounting/models/taxOptimization';
+import { SaleTaxPolicyBr } from '../../../accounting/paises/br/adapters/SaleTaxPolicyBr';
 import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const scope = { ownerUserId: 'u1', actorUserId: 'u1', unitId: 'unit-1', timeZone: 'America/Sao_Paulo' } as unknown as AccountingScope;
@@ -57,7 +58,7 @@ function build(opts: {
     new DynamicTableReaderService(repository as never),
     writeEffects,
     inventoryRepo,
-    tax,
+    new SaleTaxPolicyBr(tax), // a porta real do BR: as asserções sobre `tax` provam o que chega ao serviço de política
     carga ? (i) => carga[i.productRef ?? i.serviceRef ?? ''] ?? null : undefined,
   );
   return { svc, dynamicTableService, tax, writeEffects, repository, rows };
@@ -231,6 +232,23 @@ describe('item 8 — sugestão CRITERIO_CARGA por unidade', () => {
 });
 
 describe('item 10 — kit', () => {
+  // PAIS-NA-BORDA F5 P4: quem decide se o acessório segue o principal é a porta do país, com o aceite do kit e o dia da venda.
+  it.each([
+    ['aceito e venda de 2027: o produto segue o serviço principal e deixa de ter o custo como piso', true, '2027-01-10', null],
+    ['aceito, mas venda de 2026: o produto mantém o próprio piso', true, '2026-12-31', 6_000n],
+    ['sem aceite: o produto mantém o próprio piso', false, '2027-01-10', 6_000n],
+  ])('acessório do kit %s', async (_nome, aceito, date, piso) => {
+    const { svc, tax } = build({
+      sale: { date },
+      items: [{ ...combo[0], kitRef: 'kit-1', principalItem: true }, { ...combo[1], kitRef: 'kit-1' }],
+      inventory: { 'prod-1': { qtyOnHand: 10, totalValueCents: 60_000n } },
+    });
+    tax.aceita.mockResolvedValue(aceito);
+    const r = await svc.check(scope, 'sale-1');
+    expect(tax.aceita).toHaveBeenCalledWith(scope, { practice: 'PRINCIPAL_ACESSORIO', subjectType: 'SALE_KIT', subjectId: 'sale-1:kit-1' });
+    expect(r.alocacao.find((x) => x.itemRef === 'b')?.pisoCents).toBe(piso);
+  });
+
   it('kit com naturezas diferentes sem principal ⇒ KIT_SEM_PRINCIPAL (WARN)', async () => {
     const { svc } = build({ items: combo.map((c) => ({ ...c, kitRef: 'kit-1' })) });
     const r = await svc.check(scope, 'sale-1');

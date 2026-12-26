@@ -7,8 +7,7 @@ import type { DynamicTableReader, TableRef } from '../../dynamicTables/public/Dy
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import type { IInventoryRepository } from '../../accounting/repositories/IInventoryRepository';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import type { TaxOptimizationService } from '../../accounting/services/TaxOptimizationService';
-import { CRITERIO_CARGA_LEGAL_BASIS, naturezaDoItemDoKit } from '../../accounting/models/taxOptimization';
+import type { SaleTaxPolicyPort } from '../../accounting/public/saleTaxPolicy';
 import { saleDayAsWritten } from '../../platform/public/dates';
 import { alocarDescontoFiscal, economiaPotencialCents, type ItemParaAlocacao } from '../models/discountAllocation';
 import {
@@ -123,10 +122,7 @@ export class SaleFiscalGuardService {
     private readonly tables: Pick<DynamicTableReader, 'tableOf' | 'rowIn' | 'rowsByField'>,
     private readonly writeEffects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findByProductRef'>,
-    private readonly taxOptimization: Pick<
-      TaxOptimizationService,
-      'politicaVigente' | 'custosDeServicoVigentes' | 'hasActiveAccountant' | 'proposeSystem' | 'aceita' | 'auditGuardBlocked' | 'assertCanCheckSale'
-    >,
+    private readonly taxOptimization: SaleTaxPolicyPort,
     /**
      * Carga tributária do item na data (bp). O PR-1 não tem a fonte (`cargaTributariaDoItem` depende da NCM do X10a —
      * lacuna registrada): o padrão devolve null para todo item ⇒ ORDEM_DE_CARGA_INDETERMINADA (D5).
@@ -224,7 +220,6 @@ export class SaleFiscalGuardService {
           practice: 'CRITERIO_CARGA',
           subjectType: 'UNIT',
           subjectId: scope.unitId,
-          legalBasis: CRITERIO_CARGA_LEGAL_BASIS,
           estimatedSavingCents: economia,
           calc: { origem: 'fiscal-check', saleId, economiaPotencialCents: economia, carga: carga.porItem, proporcional: prop.porItem },
         });
@@ -337,7 +332,7 @@ export class SaleFiscalGuardService {
       const principal = membros.find((m) => m.principalItem) ?? null;
       if (!principal) continue;
       const aceita = await this.taxOptimization.aceita(scope, { practice: 'PRINCIPAL_ACESSORIO', subjectType: 'SALE_KIT', subjectId: `${saleId}:${kit}` });
-      for (const m of membros) m.natureza = naturezaDoItemDoKit(m.natureza, principal.natureza, aceita, dia);
+      for (const m of membros) m.natureza = this.taxOptimization.naturezaDoItemDoKit(m.natureza, principal.natureza, aceita, dia);
     }
   }
 }

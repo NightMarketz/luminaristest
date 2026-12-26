@@ -20,6 +20,9 @@ import { MAX_CENTS } from '../features/platform/models/money';
 
 export type SaleLineKind = 'Product' | 'Service' | 'Package' | 'Unknown';
 
+/** Meio de pagamento que consome o adiantamento de pacote (`SelectPresets.paymentMethod`). */
+export const MEIO_PACOTE = 'Package Balance';
+
 /** Coerção numérica que nunca propaga NaN para o dinheiro (ausente/lixo → 0). */
 export function toNum(v: unknown): number {
   const n = Number(v);
