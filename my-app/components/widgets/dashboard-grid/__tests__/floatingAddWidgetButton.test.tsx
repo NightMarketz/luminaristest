@@ -22,9 +22,11 @@ describe('botão flutuante de adicionar widget', () => {
     expect(conteiner.classList).toContain('pointer-events-none');
     expect(botao.classList).toContain('pointer-events-auto');
     expect(menu.classList).toContain('pointer-events-none');
+    expect(menu.classList).toContain('invisible'); // fora também do Tab e do leitor de tela
 
     fireEvent.click(botao);
     expect(menu.classList).toContain('pointer-events-auto');
     expect(menu.classList).not.toContain('pointer-events-none');
+    expect(menu.classList).not.toContain('invisible');
   });
 });
