@@ -767,6 +767,21 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
         expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
       }, PRAZO);
 
+      it('o job: já concluído por outra via com a pendência ainda aberta — um ciclo a fecha, sem tocar no razão', async () => {
+        const dono = await cenario();
+        const { id } = await semVinculo(dono);
+        jest.spyOn(InterestOnEquityRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda no vínculo'));
+        expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+        expect((await concluir(dono, id)).status).toBe(200);
+        await prisma.reconcilePendingItem.updateMany({ where: { sourceId: id }, data: { resolvedAt: null, lastSeenAt: new Date(Date.now() - 10 * 60_000) } });
+        const antes = await noRazao(dono);
+        expect(await redrive(dono, id)).toEqual({ outcome: 'completed' }); // a saída antecipada não olha a bandeja: quem fecha é o rescan, por onde o job passa
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+        expect(await runSubledgerRedrive()).toMatchObject({ scanned: 1, resolved: 1, stillPending: 0 });
+        expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+        expect([(await linha(id)).status, await noRazao(dono)]).toEqual(['POSTED', antes]);
+      }, PRAZO);
+
       it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {
         const dono = await cenario();
         const vivo = await semVinculo(dono);
