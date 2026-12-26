@@ -42,6 +42,10 @@ interface MovementModalProps {
     onClose: () => void;
     onCreateMovement: (body: Record<string, unknown>) => Promise<void>;
     onSuccess: () => void;
+    /** Produto de venda (ou sem `usageType`): a entrada manual é recusada pelo servidor (EV-22). */
+    saleProduct?: boolean;
+    /** Abre o "Estoque inicial" deste produto; ausente = quem está logado não grava. */
+    onOpenOpeningStock?: () => void;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -55,6 +59,8 @@ export function MovementModal({
     onClose,
     onCreateMovement,
     onSuccess,
+    saleProduct = false,
+    onOpenOpeningStock,
 }: MovementModalProps) {
     const { t } = useTranslation(['inventory_view', 'common']);
     const { currency } = useCurrency();
@@ -71,8 +77,8 @@ export function MovementModal({
         });
     }, [activeLocale]);
     // Modal State
-    const [movementType, setMovementType] = useState<MovementType>('In');
-    const [movementReason, setMovementReason] = useState<MovementReason>('Purchase');
+    const [movementType, setMovementType] = useState<MovementType>(saleProduct ? 'Out' : 'In');
+    const [movementReason, setMovementReason] = useState<MovementReason>(saleProduct ? 'Sale' : 'Purchase');
     const [movementQty, setMovementQty] = useState<number>(0);
     const [movementCost, setMovementCost] = useState<string>('');
     const [movementSupplier, setMovementSupplier] = useState<string>('');
@@ -194,7 +200,7 @@ export function MovementModal({
                                 data-own-style
                                 className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                             >
-                                <option value="In">{t('inventory_view:movements.in', 'Entrada')} (+)</option>
+                                {!saleProduct && <option value="In">{t('inventory_view:movements.in', 'Entrada')} (+)</option>}
                                 <option value="Out">{t('inventory_view:movements.out', 'Saída')} (-)</option>
                             </select>
                         </div>
@@ -206,7 +212,7 @@ export function MovementModal({
                                 data-own-style
                                 className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                             >
-                                <option value="Purchase">{t('inventory_view:reasons.Purchase', 'Compra')}</option>
+                                {!saleProduct && <option value="Purchase">{t('inventory_view:reasons.Purchase', 'Compra')}</option>}
                                 <option value="Sale">{t('inventory_view:reasons.Sale', 'Venda')}</option>
                                 <option value="Internal Use">{t('inventory_view:reasons.Internal Use', 'Uso Interno')}</option>
                                 <option value="Return">{t('inventory_view:reasons.Return', 'Devolução')}</option>
@@ -214,6 +220,24 @@ export function MovementModal({
                             </select>
                         </div>
                     </div>
+
+                    {saleProduct && (
+                        <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-left space-y-2">
+                            <p className="text-xs text-sky-800 dark:text-sky-200">
+                                {t('inventory_view:modal.sale_entry_hint', 'Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar.')}
+                            </p>
+                            <div className="flex flex-wrap gap-3 text-xs font-black">
+                                {onOpenOpeningStock && (
+                                    <button type="button" onClick={onOpenOpeningStock} className="text-blue-600 dark:text-blue-400 underline">
+                                        {t('inventory_view:valued.opening_stock', 'Estoque inicial')}
+                                    </button>
+                                )}
+                                <a href={purchaseHref} className="text-blue-600 dark:text-blue-400 underline">
+                                    {t('inventory_view:modal.purchase_blocked_link', 'Abrir Contas a Pagar')}
+                                </a>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Quantity */}
                     <div className="space-y-1.5 text-left">

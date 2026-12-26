@@ -92,7 +92,8 @@
     "error_generic": "Erro ao registrar movimentação.",
     "purchase_blocked_title": "Compra entra por Contas a Pagar",
     "purchase_blocked_message": "Registre a compra em Contabilidade → Contas a Pagar (tipo \"Compra de estoque\"): ela lança o título do fornecedor, valora o produto pelo custo médio e dá a entrada física automaticamente.",
-    "purchase_blocked_link": "Abrir Contas a Pagar"
+    "purchase_blocked_link": "Abrir Contas a Pagar",
+    "sale_entry_hint": "Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar."
   },
   "reasons": {
     "Purchase": "Compra",
