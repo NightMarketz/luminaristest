@@ -19,7 +19,7 @@ vi.mock('../../../../lib/services/fixedAssets.service', async (importOriginal) =
     ...actual,
     fixedAssetsService: {
       listAssets: vi.fn(), runDepreciation: vi.fn(), reconcile: vi.fn(), activateAsset: vi.fn(),
-      disposeAsset: vi.fn(), deleteAsset: vi.fn(), listRates: vi.fn(), createAsset: vi.fn(), updateAsset: vi.fn(),
+      disposeAsset: vi.fn(), undoDepreciation: vi.fn(), deleteAsset: vi.fn(), listRates: vi.fn(), createAsset: vi.fn(), updateAsset: vi.fn(),
     },
   };
 });
@@ -74,22 +74,24 @@ describe('FixedAssetsSection', () => {
     expect(fixedAssetsService.listAssets).toHaveBeenCalledWith({ unitId: 'u1', status: undefined, classId: undefined });
   });
 
-  it('editar/remover/ativar/baixar aparecem só nos status que o BE aceita', async () => {
+  it('editar/remover/ativar/baixar/desfazer cota aparecem só nos status que o BE aceita', async () => {
     vi.mocked(fixedAssetsService.listAssets).mockResolvedValue([
       asset({ id: '1', code: 'P-PEND', status: 'PENDING_ACTIVATION' }),
       asset({ id: '2', code: 'P-ATIVO0', status: 'ACTIVE', accumulatedDepreciationCents: 0 }),
       asset({ id: '3', code: 'P-ATIVOQ', status: 'ACTIVE', accumulatedDepreciationCents: 1000 }),
       asset({ id: '4', code: 'P-TOTAL', status: 'FULLY_DEPRECIATED', accumulatedDepreciationCents: 500000 }),
-      asset({ id: '5', code: 'P-BAIXA', status: 'DISPOSED' }),
+      asset({ id: '5', code: 'P-BAIXA', status: 'DISPOSED', accumulatedDepreciationCents: 1000 }),
+      asset({ id: '6', code: 'P-ABERTURA', status: 'ACTIVE', openingAccumulatedCents: 1000, accumulatedDepreciationCents: 1000 }),
     ]);
     renderSection();
     await screen.findByText('P-PEND');
     const btns = (code: string) => within(row(code)).queryAllByRole('button').map((b) => b.textContent?.trim());
     expect(btns('P-PEND')).toEqual(['Ativar', 'Editar', 'Remover']);
     expect(btns('P-ATIVO0')).toEqual(['Baixar', 'Remover']);
-    expect(btns('P-ATIVOQ')).toEqual(['Baixar']);
-    expect(btns('P-TOTAL')).toEqual([]);
+    expect(btns('P-ATIVOQ')).toEqual(['Baixar', 'Desfazer cota']);
+    expect(btns('P-TOTAL')).toEqual(['Desfazer cota']);
     expect(btns('P-BAIXA')).toEqual([]);
+    expect(btns('P-ABERTURA')).toEqual(['Baixar']); // só o saldo de abertura: não há cota a desfazer
   });
 
   it('filtro de status vai ao servidor; paginação é do cliente (25 por página)', async () => {
@@ -170,6 +172,37 @@ describe('FixedAssetsSection', () => {
     const body = JSON.parse(JSON.stringify(vi.mocked(fixedAssetsService.disposeAsset).mock.calls[0][1]));
     expect(body.proceedsCents).toBe(0);
     expect(body).not.toHaveProperty('counterpartAccountId');
+  });
+
+  it('desfazer cota: exige motivo, envia mês, data e motivo, recarrega e avisa o razão; o 409 do BE aparece no modal', async () => {
+    vi.mocked(fixedAssetsService.listAssets).mockResolvedValue([asset({ id: 'fa7', code: 'PC-07', status: 'ACTIVE', accumulatedDepreciationCents: 1000 })]);
+    vi.mocked(fixedAssetsService.undoDepreciation)
+      .mockRejectedValueOnce(Object.assign(new Error('Só a última cota do bem pode ser desfeita.'), { status: 409 }))
+      .mockResolvedValueOnce(asset({ status: 'ACTIVE' }));
+    const props = renderSection();
+    await screen.findByText('PC-07');
+    fireEvent.click(within(row('PC-07')).getByRole('button', { name: 'Desfazer cota' }));
+    const enviar = () => fireEvent.click(within(dialog()).getByRole('button', { name: 'Desfazer' }));
+
+    enviar();
+    expect(await within(dialog()).findByRole('alert')).toHaveTextContent('Informe o mês da cota, a data do estorno e o motivo.');
+    expect(fixedAssetsService.undoDepreciation).not.toHaveBeenCalled();
+
+    // A cota de 10/2026 é de 31/10, depois de hoje (03/10): a data sugerida acompanha.
+    fireEvent.change(within(dialog()).getByLabelText('Mês da cota'), { target: { value: '2026-10' } });
+    expect(within(dialog()).getByLabelText('Data do estorno')).toHaveValue('2026-10-31');
+    fireEvent.change(within(dialog()).getByLabelText('Mês da cota'), { target: { value: '2026-09' } });
+    fireEvent.change(within(dialog()).getByLabelText('Motivo'), { target: { value: ' Taxa errada ' } });
+    enviar();
+    await waitFor(() => expect(within(dialog()).getByRole('alert')).toHaveTextContent('Só a última cota do bem pode ser desfeita.'));
+    expect(props.onLedgerChange).not.toHaveBeenCalled();
+
+    enviar();
+    await waitFor(() => expect(props.onLedgerChange).toHaveBeenCalledTimes(1));
+    expect(fixedAssetsService.undoDepreciation).toHaveBeenLastCalledWith('fa7', {
+      unitId: 'u1', assetId: 'fa7', yearMonth: '2026-09', reversalPostingDate: '2026-10-03', reason: 'Taxa errada',
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('remover: confirmação; o 400 do BE aparece na própria confirmação', async () => {

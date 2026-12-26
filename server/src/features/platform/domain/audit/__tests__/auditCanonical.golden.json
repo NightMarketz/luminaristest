@@ -46,6 +46,7 @@
     "delivery.package_built": "{\"deliveryId\":\"valor:deliveryId\",\"ecdJobId\":\"valor:ecdJobId\",\"ecfJobId\":\"valor:ecfJobId\",\"itemCount\":\"valor:itemCount\",\"kinds\":\"valor:kinds\",\"periodEnd\":\"valor:periodEnd\",\"periodStart\":\"valor:periodStart\",\"sha256Ecd\":\"valor:sha256Ecd\",\"sha256Ecf\":\"valor:sha256Ecf\"}",
     "delivery.sent": "{\"attemptCount\":\"valor:attemptCount\",\"contactId\":\"valor:contactId\",\"deliveryId\":\"valor:deliveryId\"}",
     "depreciation.posted": "{\"assetId\":\"valor:assetId\",\"entryId\":\"valor:entryId\",\"quotaCents\":\"valor:quotaCents\",\"yearMonth\":\"valor:yearMonth\"}",
+    "depreciation.undone": "{\"assetId\":\"valor:assetId\",\"entryId\":\"valor:entryId\",\"quotaCents\":\"valor:quotaCents\",\"reversalId\":\"valor:reversalId\",\"yearMonth\":\"valor:yearMonth\"}",
     "depreciation_rate.created": "{\"annualRateBp\":\"valor:annualRateBp\",\"lifeYears\":\"valor:lifeYears\",\"ncm\":\"valor:ncm\",\"rateId\":\"valor:rateId\",\"source\":\"valor:source\"}",
     "depreciation_rate.hidden": "{\"rateId\":\"valor:rateId\",\"source\":\"valor:source\"}",
     "dfe.authorized": "{\"chaveOuCodigo\":\"valor:chaveOuCodigo\",\"documentId\":\"valor:documentId\",\"nNFSe\":\"valor:nNFSe\",\"partnerRef\":\"valor:partnerRef\",\"sourceDocumentId\":\"valor:sourceDocumentId\"}",

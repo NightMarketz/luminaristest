@@ -13,7 +13,7 @@ import type {
   DeleteFixedAssetClassInput,
 } from '@/types/contracts/accounting/FixedAssetClassDto.gen';
 import type { UpsertDepreciationRateInput, HideDepreciationRateInput } from '@/types/contracts/accounting/DepreciationRateDto.gen';
-import type { RunDepreciationInput, ReconcileFixedAssetsInput } from '@/types/contracts/accounting/DepreciationDto.gen';
+import type { RunDepreciationInput, ReconcileFixedAssetsInput, UndoDepreciationInput } from '@/types/contracts/accounting/DepreciationDto.gen';
 
 /**
  * Imobilizado (C8) service — thin typed client over `/api/accounting/{fixed-assets,fixed-asset-classes,
@@ -181,6 +181,13 @@ export const fixedAssetsService = {
   async disposeAsset(id: string, input: DisposeFixedAssetInput): Promise<FixedAsset> {
     const res = await apiClient.post<ApiEnvelope<FixedAsset>>(`/accounting/fixed-assets/${enc(id)}/dispose`, input);
     notify('Bem baixado.', 'success', CTX);
+    return res.data;
+  },
+
+  /** Estorna a última cota lançada do bem e recompõe a acumulada. */
+  async undoDepreciation(id: string, input: UndoDepreciationInput): Promise<FixedAsset> {
+    const res = await apiClient.post<ApiEnvelope<FixedAsset>>(`/accounting/fixed-assets/${enc(id)}/depreciation/undo`, input);
+    notify('Cota desfeita.', 'success', CTX);
     return res.data;
   },
 

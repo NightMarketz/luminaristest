@@ -684,6 +684,24 @@ export class PostingService {
       );
     }
 
+    // Lacuna f16e (dono, 25/12/2026): a cota de depreciação é do bem, que corrige razão e acumulado juntos
+    // (`DepreciationService.undoQuota`). O estorno da cota também: estorná-lo aqui devolveria o valor sem o bem saber.
+    // `sourceType` literal, como o `ar.`/`ap.` acima: o núcleo do razão não importa o imobilizado (C1).
+    if (!input.automaticWriter) {
+      const daCota =
+        original.sourceType === 'reversal' && original.sourceId ? await this.journalEntryRepo.findById(scope, original.sourceId) : original;
+      if (daCota?.sourceType === 'fixed_asset.depreciation') {
+        throw new AppError(
+          `O ${describeLancamento(original)} é da depreciação de um bem e não se estorna pelo diário. ` +
+            (daCota === original
+              ? 'Em Imobilizado, use "Desfazer cota" no bem: o lançamento e o acumulado são corrigidos juntos.'
+              : 'Em Imobilizado, rode a depreciação do mês para lançar a cota de novo.'),
+          409,
+          'SUBLEDGER_OWNED_ENTRY',
+        );
+      }
+    }
+
     // IDEMPOTENCY — must come BEFORE the status gate: a reversed entry has status 'Reversed',
     // so checking status first would throw instead of returning the prior reversal.
     if (original.reversedById) {

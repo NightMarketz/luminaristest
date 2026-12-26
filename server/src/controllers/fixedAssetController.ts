@@ -12,7 +12,7 @@ import {
   ListFixedAssetsQuerySchema,
   UpdateFixedAssetSchema,
 } from '../features/accounting/dtos/FixedAssetDto';
-import { ReconcileFixedAssetsSchema, RunDepreciationSchema } from '../features/accounting/dtos/DepreciationDto';
+import { ReconcileFixedAssetsSchema, RunDepreciationSchema, UndoDepreciationSchema } from '../features/accounting/dtos/DepreciationDto';
 
 /** BE-INCR-FIXED-ASSETS (nó C8, Blocos B+D) — /fixed-assets CRUD + comandos activate/dispose. */
 export const listFixedAssets = async (req: Request, res: Response) => {
@@ -134,6 +134,24 @@ export const runDepreciation = async (req: Request, res: Response) => {
     if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
     const scope = await getFactory().getAccountingScopeResolver().resolve(user, parsed.data.unitId, { access: 'write' });
     const data = await getFactory().getDepreciationService().runMonth(scope, parsed.data);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
+/** Desfazer a última cota do bem (dono, 25/12/2026) — POST /fixed-assets/:id/depreciation/undo. */
+export const undoDepreciation = async (req: Request, res: Response) => {
+  try {
+    const user = getUserContextFromRequest(req);
+    if (!user) return res.status(401).json({ success: false, error: 'Unauthorized' });
+    const parsed = UndoDepreciationSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
+    if (parsed.data.assetId !== req.params.id) {
+      return res.status(400).json({ success: false, error: `assetId do corpo (${parsed.data.assetId}) diverge do :id (${req.params.id}).` });
+    }
+    const scope = await getFactory().getAccountingScopeResolver().resolve(user, parsed.data.unitId, { access: 'write' });
+    const data = await getFactory().getDepreciationService().undoQuota(scope, req.params.id, parsed.data);
     return res.json({ success: true, data });
   } catch (error) {
     return handleApiError(error, res);

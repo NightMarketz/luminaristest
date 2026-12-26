@@ -95,7 +95,8 @@ export interface IPostingRepository {
    * `sourceIdPrefix` (BE-INCR-FIXED-ASSETS, nó C8, item 14 — tie-out do `reconcile`). Cada quota
    * mensal credita a conta de depreciação acumulada da classe com `sourceId =
    * '${assetId}:${yearMonth}'`; somar todos os créditos com prefixo `'${assetId}:'` reconstrói o
-   * total depreciado desde a ativação, direto do razão, independente de qual conta recebeu.
+   * total depreciado desde a ativação, direto do razão, independente de qual conta recebeu. Cota
+   * estornada fica fora: desfeita pelo bem, não conta mais.
    */
   sumCreditsBySourcePrefix(
     scope: AccountingScope,

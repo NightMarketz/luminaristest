@@ -18,7 +18,7 @@ import { formatCents } from '../lib/formatCents';
 import { formatDate, scopeToday } from '../lib/formatDate';
 import { inputClass } from './SpedGenerationPanel';
 import { FixedAssetFormModal } from './FixedAssetFormModal';
-import { ActivateAssetModal, DisposeAssetModal } from './FixedAssetCommandModals';
+import { ActivateAssetModal, DisposeAssetModal, UndoDepreciationModal } from './FixedAssetCommandModals';
 import { useLatestCallback, useLatestRequest } from '../../../lib/hooks/useLatestRequest';
 
 const ASSETS_PER_PAGE = 25;
@@ -42,6 +42,10 @@ export const canEditAsset = (a: FixedAsset) => a.status === 'PENDING_ACTIVATION'
 /** Item 11 — `deleteAsset`: `PENDING_ACTIVATION`, ou `ACTIVE` sem quota postada. O BE é a autoridade. */
 export const canDeleteAsset = (a: FixedAsset) =>
   a.status === 'PENDING_ACTIVATION' || (a.status === 'ACTIVE' && a.accumulatedDepreciationCents === 0);
+
+/** Há cota lançada além da abertura, e o bem não foi baixado (a baixa já usou a acumulada). Qual é a última, o BE diz. */
+export const canUndoQuota = (a: FixedAsset) =>
+  (a.status === 'ACTIVE' || a.status === 'FULLY_DEPRECIATED') && a.accumulatedDepreciationCents > a.openingAccumulatedCents;
 
 export interface FixedAssetsSectionProps {
   unitId: string;
@@ -74,6 +78,7 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
   const [formModal, setFormModal] = useState<{ open: boolean; editing: FixedAsset | null }>({ open: false, editing: null });
   const [toActivate, setToActivate] = useState<FixedAsset | null>(null);
   const [toDispose, setToDispose] = useState<FixedAsset | null>(null);
+  const [toUndo, setToUndo] = useState<FixedAsset | null>(null);
   const [toDelete, setToDelete] = useState<FixedAsset | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -362,6 +367,9 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
                         {a.status === 'ACTIVE' && (
                           <button type="button" onClick={() => setToDispose(a)} className={`${smallBtn} hover:border-amber-700 hover:text-amber-300`}>{t('fixedAssets.action.dispose', 'Baixar')}</button>
                         )}
+                        {canUndoQuota(a) && (
+                          <button type="button" onClick={() => setToUndo(a)} className={`${smallBtn} hover:border-amber-700 hover:text-amber-300`}>{t('fixedAssets.action.undoQuota', 'Desfazer cota')}</button>
+                        )}
                         {canEditAsset(a) && (
                           <button type="button" onClick={() => setFormModal({ open: true, editing: a })} className={smallBtn}>
                             <FiEdit2 size={11} /> {t('fixedAssets.action.edit', 'Editar')}
@@ -412,6 +420,14 @@ export function FixedAssetsSection({ unitId, classes, accounts, onLedgerChange, 
         onClose={() => setToDispose(null)}
         onDone={() => { setToDispose(null); afterLedgerChange(); }}
         onConflict={onConflict}
+      />
+
+      <UndoDepreciationModal
+        asset={toUndo}
+        unitId={unitId}
+        defaultMonth={runMonth}
+        onClose={() => setToUndo(null)}
+        onDone={() => { setToUndo(null); afterLedgerChange(); }}
       />
 
       {/* Remoção — confirmação; o BE é a autoridade (item 11) */}

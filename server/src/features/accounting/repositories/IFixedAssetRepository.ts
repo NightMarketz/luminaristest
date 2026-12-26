@@ -162,6 +162,7 @@ export interface IFixedAssetRepository {
     scope: AccountingScope,
     id: string,
     accumulatedDepreciationCents: bigint,
+    nextStatus?: FixedAssetStatus,
     tx?: Prisma.TransactionClient,
   ): Promise<void>;
 

@@ -122,7 +122,7 @@ export class PostingRepository implements IPostingRepository {
     const result = await (tx ?? prisma).posting.aggregate({
       where: {
         ...accountingScopeWhere(scope),
-        entry: { sourceType, sourceId: { startsWith: sourceIdPrefix } },
+        entry: { sourceType, sourceId: { startsWith: sourceIdPrefix }, status: { in: ['Posted', 'Reconciled'] } },
       },
       _sum: { creditCents: true },
     });

@@ -85,6 +85,9 @@ describe('fixedAssetsService', () => {
     expect(lastCall().url).toMatch(/\/fixed-assets\/a1\/activate$/);
     expect(JSON.parse(lastCall().init.body as string)).toEqual({ unitId: 'u1', assetId: 'a1', activatedAt: '2026-01-01', version: 3 });
 
+    await fixedAssetsService.undoDepreciation('a1', { unitId: 'u1', assetId: 'a1', yearMonth: '2026-09', reversalPostingDate: '2026-10-03', reason: 'x' });
+    expect(lastCall().url).toMatch(/\/fixed-assets\/a1\/depreciation\/undo$/);
+
     await fixedAssetsService.runDepreciation({ unitId: 'u1', yearMonth: '2026-09' });
     expect(lastCall().url).toMatch(/\/fixed-assets\/depreciation\/run$/);
 

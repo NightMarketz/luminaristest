@@ -218,3 +218,99 @@ export function DisposeAssetModal({ asset, unitId, accounts, onClose, onDone, on
     </Modal>
   );
 }
+
+/** Último dia do mês AAAA-MM: a data da cota, e por isso a primeira aceita no estorno dela. */
+const lastDayOf = (yearMonth: string) => {
+  const [year, month] = yearMonth.split('-').map(Number);
+  return `${yearMonth}-${String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0')}`;
+};
+/** Hoje, ou a data da cota quando ela ainda está por vir. */
+const reversalDateFor = (yearMonth: string) => {
+  const today = scopeToday();
+  const quotaDate = yearMonth ? lastDayOf(yearMonth) : today;
+  return today < quotaDate ? quotaDate : today;
+};
+
+interface UndoDepreciationModalProps extends Omit<CommandModalProps, 'onConflict'> {
+  /** Mês sugerido (AAAA-MM). */
+  defaultMonth: string;
+}
+
+/**
+ * UndoDepreciationModal — `POST /fixed-assets/:id/depreciation/undo`. O diário não estorna a cota (409); é aqui que razão e
+ * acumulada caem juntos. O 409 daqui é regra de negócio (não é a última cota, bem baixado): a mensagem do servidor aparece no modal.
+ */
+export function UndoDepreciationModal({ asset, unitId, defaultMonth, onClose, onDone }: UndoDepreciationModalProps) {
+  const { t, tRef } = useAccountingT();
+  const [yearMonth, setYearMonth] = useState(defaultMonth);
+  const [reversalDate, setReversalDate] = useState(() => reversalDateFor(defaultMonth));
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Bem novo no modal: campos zerados já no render.
+  const [seenAsset, setSeenAsset] = useState<FixedAsset | null>(null);
+  if (seenAsset !== asset) {
+    setSeenAsset(asset);
+    if (asset) {
+      setYearMonth(defaultMonth);
+      setReversalDate(reversalDateFor(defaultMonth));
+      setReason('');
+      setError(null);
+      setBusy(false);
+    }
+  }
+
+  async function submit() {
+    if (!asset) return;
+    if (!yearMonth || !reversalDate || !reason.trim()) {
+      setError(tRef.current('fixedAssets.undo.error.required', 'Informe o mês da cota, a data do estorno e o motivo.'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await fixedAssetsService.undoDepreciation(asset.id, { unitId, assetId: asset.id, yearMonth, reversalPostingDate: reversalDate, reason: reason.trim() });
+      onDone();
+    } catch (err: unknown) {
+      setError(resolveError(err, tRef.current('fixedAssets.undo.error.generic', 'Não foi possível desfazer a cota.')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      isOpen={!!asset}
+      onClose={() => { if (!busy) onClose(); }}
+      title={t('fixedAssets.undo.title', 'Desfazer cota de depreciação')}
+      themeColor="bg-emerald-600"
+      maxWidth="max-w-lg"
+      footer={
+        <>
+          <button onClick={onClose} disabled={busy} className={cancelBtn}>{t('fixedAssets.cancel', 'Cancelar')}</button>
+          <button onClick={() => void submit()} disabled={busy} className={confirmBtn}>
+            {busy ? t('fixedAssets.undo.undoing', 'Desfazendo…') : t('fixedAssets.undo.confirm', 'Desfazer')}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4 px-6 py-5 text-sm text-neutral-300">
+        {asset && <p><span className="font-mono font-semibold text-neutral-100">{asset.code}</span> — {asset.description}</p>}
+        <p className="text-xs text-neutral-500">
+          {t('fixedAssets.undo.help', 'Só a última cota lançada pode ser desfeita. O lançamento é estornado e a depreciação acumulada volta ao valor anterior.')}
+        </p>
+        <Field label={t('fixedAssets.undo.field.month', 'Mês da cota')}>
+          <input type="month" value={yearMonth} onChange={(e) => { setYearMonth(e.target.value); setReversalDate(reversalDateFor(e.target.value)); }} className={`w-full ${inputClass}`} />
+        </Field>
+        <Field label={t('fixedAssets.undo.field.date', 'Data do estorno')}>
+          <input type="date" min={yearMonth ? lastDayOf(yearMonth) : undefined} value={reversalDate} onChange={(e) => setReversalDate(e.target.value)} className={`w-full ${inputClass}`} />
+        </Field>
+        <Field label={t('fixedAssets.undo.field.reason', 'Motivo')}>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} className={`w-full ${inputClass}`} />
+        </Field>
+        {error && <div role="alert" className="rounded-xl border border-red-900/50 bg-red-950/30 px-3 py-2 text-xs text-red-300">{error}</div>}
+      </div>
+    </Modal>
+  );
+}

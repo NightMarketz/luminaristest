@@ -6,16 +6,20 @@
  *              teste: (genérico — PostingService) PostingService.test.ts › "postEntry TOCTOU: preflight passes (OPEN) but authoritative tx-gate fails (period closed between checks) — no write"
  *   commit 2 — subrazão: CAS addAccumulated (+ FULLY_DEPRECIATED ao esgotar a base) + auditoria, runTransaction próprio
  *              teste: DepreciationService.test.ts › "CAS: addAccumulated devolve null (conflito de version) → ConflictError propaga e aborta (nunca vira failed[])"
+ *   desfazer (undoQuota) — commit 1: reverseEntry da cota; commit 2: acumulado := saldo inicial + cotas vivas no razão, status,
+ *              chave `${assetId}:${yearMonth}` liberada e auditoria. A chave só sai no commit 2: cota Reversed que ainda a tem é
+ *              desfazer pela metade, e repetir o comando ou rodar o mês o completa sem segundo estorno
+ *              teste: depreciationUndo.integration.test.ts › "repetir o desfazer completa o bem, sem segundo estorno"
  *   reconcile — runMonth() de novo completa SÓ o commit 2; reconcile() recompõe o acumulado pela soma do razão
  *              teste: DepreciationService.test.ts › "drift (accumulated diverge da soma do razão) → repara 1×; 2ª chamada não repara mais nada"
  *   fora da tx — re-drive best-effort de rascunhos (redriveMissingDrafts) dentro do reconcile
  *              teste: [sem teste — GAP-MAP] (falha do redriveMissingDrafts não é exercitada)
  */
-import type { FixedAsset, FixedAssetClass } from 'generated/prisma';
+import type { FixedAsset, FixedAssetClass, Prisma } from 'generated/prisma';
 import logger from '../../../lib/logger';
 import { AccountingPeriodNotOpenError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { amortizationTerms, quotaCumulativa, quotaCumulativaLinear } from '../models/FixedAsset.model';
-import type { RunDepreciationFailure, RunDepreciationInput, RunDepreciationResult, ReconcileFixedAssetsInput, ReconcileFixedAssetsResult } from '../dtos/DepreciationDto';
+import type { RunDepreciationFailure, RunDepreciationInput, RunDepreciationResult, ReconcileFixedAssetsInput, ReconcileFixedAssetsResult, UndoDepreciationInput } from '../dtos/DepreciationDto';
 import type { IFixedAssetRepository } from '../repositories/IFixedAssetRepository';
 import type { IFixedAssetClassRepository } from '../repositories/IFixedAssetClassRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
@@ -29,6 +33,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import type { IFixedAssetDraftRedriver } from './IFixedAssetDraftCreator';
 
 export const DEPRECIATION_POSTED = 'depreciation.posted';
+export const DEPRECIATION_UNDONE = 'depreciation.undone';
 
 /** `sourceType` das quotas mensais — chave de idempotência é `${assetId}:${yearMonth}` (item 13). */
 export const DEPRECIATION_SOURCE_TYPE = 'fixed_asset.depreciation';
@@ -82,6 +87,12 @@ function lastDayOfMonthUTC(year: number, month: number): Date {
 function yearMonthOf(dateOnly: string): string {
   return dateOnly.slice(0, 7);
 }
+
+const mesAno = (yearMonth: string) => yearMonth.split('-').reverse().join('/');
+
+/** Bem esgotado que perdeu cota volta a depreciar; os outros status não mudam. */
+const statusComAcumulado = (asset: FixedAsset, acumulado: bigint) =>
+  asset.status === 'FULLY_DEPRECIATED' && acumulado < asset.costCents - asset.residualValueCents ? ('ACTIVE' as const) : undefined;
 
 /**
  * DepreciationService — depreciação mensal + reconcile (BE-INCR-FIXED-ASSETS, nó C8, PR-3, Bloco
@@ -188,7 +199,7 @@ export class DepreciationService {
     if (!this.policy.canManageFixedAssets(scope)) {
       throw new ForbiddenError('Você não tem permissão para rodar a depreciação mensal.');
     }
-    const asset = await this.assetRepo.findById(scope, assetId);
+    let asset = await this.assetRepo.findById(scope, assetId);
     if (!asset) throw new NotFoundError(`Ativo '${assetId}' não foi encontrado.`);
     const klass = await this.classRepo.findById(scope, asset.classId);
     if (!klass) throw new NotFoundError(`Classe de bem do ativo '${rotuloAtivo(asset)}' não foi encontrada.`);
@@ -203,7 +214,95 @@ export class DepreciationService {
     }
     const yearMonth = yearMonthOf(disposedAtDateOnly);
     const [year, month] = yearMonth.split('-').map(Number);
+    // A baixa tira do razão o acumulado do bem: um desfazer que caiu no meio, em outro mês, a faria tirar a cota já estornada.
+    if (await this.alinharAoRazao(scope, asset)) asset = (await this.assetRepo.findById(scope, assetId)) ?? asset;
     await this.postQuotaStep(scope, asset, klass, settings, yearMonth, lastDayOfMonthUTC(year, month));
+  }
+
+  /**
+   * POST /fixed-assets/:id/depreciation/undo (dono, 25/12/2026: "Desfazer pelo bem"). Estorna a ÚLTIMA cota do bem e
+   * recompõe o acumulado. Bem baixado não desfaz: a baixa já usou o acumulado no ganho ou na perda.
+   */
+  async undoQuota(scope: AccountingScope, assetId: string, dto: UndoDepreciationInput): Promise<FixedAsset> {
+    if (!this.policy.canManageFixedAssets(scope)) {
+      throw new ForbiddenError('Você não tem permissão para desfazer a depreciação.');
+    }
+    const asset = await this.assetRepo.findById(scope, assetId);
+    if (!asset) throw new NotFoundError(`Ativo '${assetId}' não foi encontrado.`);
+    if (asset.status === 'DISPOSED') {
+      throw new ConflictError(`O bem '${rotuloAtivo(asset)}' já foi baixado, e a baixa usou a depreciação acumulada: a cota não pode ser desfeita.`);
+    }
+    const cota = await this.journalEntryRepo.findBySource(scope, DEPRECIATION_SOURCE_TYPE, `${asset.id}:${dto.yearMonth}`);
+    if (cota?.status === 'Reversed') return this.concluirDesfazer(scope, asset, dto.yearMonth);
+
+    const vivas = await this.journalEntryRepo.findDebitsBySourcePrefix(scope, DEPRECIATION_SOURCE_TYPE, `${asset.id}:`, ['Posted', 'Reconciled'], new Date('9999-12-31'));
+    const ultima = vivas.at(-1);
+    if (!cota || ultima?.id !== cota.id) {
+      const qual = ultima ? `A última cota lançada é a de ${mesAno(ultima.sourceId.slice(asset.id.length + 1))}.` : 'O bem não tem cota lançada.';
+      throw new ConflictError(
+        cota
+          ? `Só a última cota do bem '${rotuloAtivo(asset)}' pode ser desfeita. ${qual} Desfaça da mais nova para a mais antiga.`
+          : `O bem '${rotuloAtivo(asset)}' não tem cota lançada em ${mesAno(dto.yearMonth)}. ${qual}`,
+      );
+    }
+    const diaDaCota = cota.date.toISOString().slice(0, 10);
+    if (dto.reversalPostingDate < diaDaCota) {
+      const dia = diaDaCota.split('-').reverse().join('/');
+      throw new ValidationError(`O estorno não pode ter data anterior à da cota, que é de ${dia}. A primeira data aceita é ${dia}.`);
+    }
+    await this.postingService.reverseEntry(scope, {
+      unitId: scope.unitId,
+      lancamentoId: cota.id,
+      reversalPostingDate: dto.reversalPostingDate,
+      reason: dto.reason,
+      // Quem desfaz é uma pessoa: num período reaberto vale o motivo dela, não o texto do gravador automático (item 36).
+      extemporaneousReason: dto.reason,
+      automaticWriter: true,
+    });
+    return this.concluirDesfazer(scope, asset, dto.yearMonth);
+  }
+
+  /** Commit 2 do desfazer: o acumulado vem da soma viva do razão, então repetir dá o mesmo valor. */
+  private async concluirDesfazer(scope: AccountingScope, asset: FixedAsset, yearMonth: string): Promise<FixedAsset> {
+    return this.assetRepo.runTransaction(async (tx) => {
+      const atual = await this.assetRepo.findById(scope, asset.id, tx);
+      const cota = await this.journalEntryRepo.findBySource(scope, DEPRECIATION_SOURCE_TYPE, `${asset.id}:${yearMonth}`, tx);
+      if (atual && cota?.status !== 'Reversed') return atual; // outra chamada já concluiu este desfazer
+      const acumulado = await this.acumuladoDoRazao(scope, asset, tx);
+      const recomposto =
+        atual &&
+        (await this.assetRepo.addAccumulated(scope, atual.id, acumulado - atual.accumulatedDepreciationCents, atual, statusComAcumulado(atual, acumulado), tx));
+      if (!recomposto || !cota) {
+        throw new ConflictError(`Ativo '${rotuloAtivo(asset)}' foi alterado por outra operação ao desfazer a cota — releia e tente de novo.`);
+      }
+      await this.journalEntryRepo.setSourceId(scope, cota.id, `${asset.id}:${yearMonth}:undone:${cota.id}`, tx);
+      const quotaCents = cota.postings.reduce((soma, p) => soma + p.debitCents, 0n);
+      await this.auditService.append(tx, scope, {
+        actorUserId: scope.actorUserId,
+        eventType: DEPRECIATION_UNDONE,
+        targetType: 'fixed_asset',
+        targetId: asset.id,
+        payload: { assetId: asset.id, yearMonth, quotaCents: quotaCents.toString(), entryId: cota.id, reversalId: cota.reversedById },
+      });
+      return recomposto;
+    });
+  }
+
+  private async acumuladoDoRazao(scope: AccountingScope, asset: FixedAsset, tx?: Prisma.TransactionClient): Promise<bigint> {
+    return asset.openingAccumulatedCents + BigInt(await this.postingRepo.sumCreditsBySourcePrefix(scope, DEPRECIATION_SOURCE_TYPE, `${asset.id}:`, tx));
+  }
+
+  /** Acumulado do bem := razão, quando divergem (queda entre os dois commits de lançar ou de desfazer). */
+  private async alinharAoRazao(scope: AccountingScope, asset: FixedAsset): Promise<boolean> {
+    const expected = await this.acumuladoDoRazao(scope, asset);
+    if (expected === asset.accumulatedDepreciationCents) return false;
+    await this.assetRepo.reconcileAccumulated(scope, asset.id, expected, statusComAcumulado(asset, expected));
+    logger.warn('Fixed asset reconcile: accumulated drift repaired from ledger', {
+      assetId: asset.id,
+      was: asset.accumulatedDepreciationCents.toString(),
+      expected: expected.toString(),
+    });
+    return true;
   }
 
   /**
@@ -213,20 +312,24 @@ export class DepreciationService {
    */
   private async postQuotaStep(
     scope: AccountingScope,
-    asset: FixedAsset,
+    lido: FixedAsset,
     klass: FixedAssetClass,
     settings: AccountingScopeSettingsView,
     yearMonth: string,
     endOfMonth: Date,
   ): Promise<{ asset: FixedAsset; outcome: 'posted' | 'skipped' }> {
-    const sourceId = `${asset.id}:${yearMonth}`;
+    const sourceId = `${lido.id}:${yearMonth}`;
+    const achado = await this.journalEntryRepo.findBySource(scope, DEPRECIATION_SOURCE_TYPE, sourceId);
+    // Cota estornada que ainda tem a chave: desfazer que caiu no meio. Completa e segue para lançar o mês de novo.
+    const pendente = achado?.status === 'Reversed';
+    const asset = pendente ? await this.concluirDesfazer(scope, lido, yearMonth) : lido;
+    const existing = pendente ? null : achado;
     const base = asset.costCents - asset.residualValueCents;
     const k = monthsBetweenInclusive(asset.activatedAt!, endOfMonth);
     const cumulativeAt = cumulativeSeries(asset, klass, base);
     const cumK = cumulativeAt(k);
     const isAmortization = klass.kind === 'AMORTIZATION_LEASEHOLD';
 
-    const existing = await this.journalEntryRepo.findBySource(scope, DEPRECIATION_SOURCE_TYPE, sourceId);
     if (existing) {
       // [D3] predicado barato — sem somar o razão: o que falta para bater com a cumulativa
       // esperada até este mês. `cumK` já é o alvo TOTAL (o `activate()` semeia
@@ -319,17 +422,7 @@ export class DepreciationService {
     for (const asset of assets) {
       checked += 1;
       try {
-        const creditedCents = await this.postingRepo.sumCreditsBySourcePrefix(scope, DEPRECIATION_SOURCE_TYPE, `${asset.id}:`);
-        const expected = asset.openingAccumulatedCents + BigInt(creditedCents);
-        if (expected !== asset.accumulatedDepreciationCents) {
-          await this.assetRepo.reconcileAccumulated(scope, asset.id, expected);
-          repaired += 1;
-          logger.warn('Fixed asset reconcile: accumulated drift repaired from ledger', {
-            assetId: asset.id,
-            was: asset.accumulatedDepreciationCents.toString(),
-            expected: expected.toString(),
-          });
-        }
+        if (await this.alinharAoRazao(scope, asset)) repaired += 1;
       } catch (error) {
         logger.warn('Fixed asset reconcile: item re-drive failed', { assetId: asset.id, error });
       }

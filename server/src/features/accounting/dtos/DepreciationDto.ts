@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * DepreciationDto — comandos de depreciação mensal (BE-INCR-FIXED-ASSETS, nó C8, PR-3, Bloco C
@@ -26,6 +27,30 @@ export const RunDepreciationSchema = z
   })
   .strict();
 export type RunDepreciationInput = z.infer<typeof RunDepreciationSchema>;
+
+/** @openapi
+ * components:
+ *   schemas:
+ *     UndoDepreciationInput:
+ *       type: object
+ *       required: [unitId, assetId, yearMonth, reversalPostingDate, reason]
+ *       properties:
+ *         unitId:              { type: string }
+ *         assetId:             { type: string }
+ *         yearMonth:           { type: string, description: 'AAAA-MM — mês da última cota lançada do bem' }
+ *         reversalPostingDate: { type: string, description: 'YYYY-MM-DD — data do estorno; nunca antes da data da cota' }
+ *         reason:              { type: string, description: 'Motivo da retificação (ITG 2000, item 32); também é a razão do registro extemporâneo (item 36)' }
+ */
+export const UndoDepreciationSchema = z
+  .object({
+    unitId: z.string().min(1),
+    assetId: z.string().min(1),
+    yearMonth: z.string().regex(YEAR_MONTH_RE, { message: 'yearMonth deve ser AAAA-MM.' }),
+    reversalPostingDate: z.string().refine(isValidDateOnly, 'reversalPostingDate deve ser uma data real YYYY-MM-DD'),
+    reason: z.string().trim().min(1, 'Informe o motivo do estorno'),
+  })
+  .strict();
+export type UndoDepreciationInput = z.infer<typeof UndoDepreciationSchema>;
 
 /** @openapi
  * components:

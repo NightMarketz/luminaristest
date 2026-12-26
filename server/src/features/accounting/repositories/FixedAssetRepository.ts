@@ -203,12 +203,13 @@ export class FixedAssetRepository implements IFixedAssetRepository {
     scope: AccountingScope,
     id: string,
     accumulatedDepreciationCents: bigint,
+    nextStatus?: FixedAssetStatus,
     tx?: Prisma.TransactionClient,
   ): Promise<void> {
     const { userId, unitId } = accountingScopeWhere(scope);
     await (tx ?? prisma).fixedAsset.updateMany({
       where: { id, userId, unitId },
-      data: { accumulatedDepreciationCents },
+      data: { accumulatedDepreciationCents, ...(nextStatus !== undefined ? { status: nextStatus } : {}) },
     });
   }
 

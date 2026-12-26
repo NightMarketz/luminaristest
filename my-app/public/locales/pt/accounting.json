@@ -2124,7 +2124,8 @@
       "activate": "Ativar",
       "delete": "Remover",
       "dispose": "Baixar",
-      "edit": "Editar"
+      "edit": "Editar",
+      "undoQuota": "Desfazer cota"
     },
     "activate": {
       "activating": "Ativando…",
@@ -2335,6 +2336,21 @@
     },
     "subtitle": "Bens, classes, taxas de depreciação e as contas que a depreciação mensal e a baixa usam.",
     "title": "Imobilizado",
+    "undo": {
+      "confirm": "Desfazer",
+      "error": {
+        "generic": "Não foi possível desfazer a cota.",
+        "required": "Informe o mês da cota, a data do estorno e o motivo."
+      },
+      "field": {
+        "date": "Data do estorno",
+        "month": "Mês da cota",
+        "reason": "Motivo"
+      },
+      "help": "Só a última cota lançada pode ser desfeita. O lançamento é estornado e a depreciação acumulada volta ao valor anterior.",
+      "title": "Desfazer cota de depreciação",
+      "undoing": "Desfazendo…"
+    },
     "yes": "Sim"
   },
   "governance": {

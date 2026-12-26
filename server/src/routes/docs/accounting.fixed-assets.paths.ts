@@ -172,6 +172,31 @@
  *         '404': { $ref: '#/components/responses/UnitNotFound' }
  *         '409': { $ref: '#/components/responses/UnitDeleted' }
  *
+ *   /api/accounting/fixed-assets/{id}/depreciation/undo:
+ *     post:
+ *       summary: Undo the last posted depreciation quota of an asset
+ *       description: >-
+ *         Reverses the quota entry (tx1) and rebuilds accumulatedDepreciationCents from the live
+ *         ledger quotas, frees the month and returns a FULLY_DEPRECIATED asset to ACTIVE (tx2).
+ *         Only the last live quota; a DISPOSED asset is refused (409). The journal refuses to
+ *         reverse a depreciation entry (409 SUBLEDGER_OWNED_ENTRY): this is the only way.
+ *       tags: [Accounting]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - { in: path, name: id, required: true, schema: { type: string } }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/UndoDepreciationInput' }
+ *       responses:
+ *         '200': { description: 'FixedAsset' }
+ *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/UnitNotFound' }
+ *         '409': { description: 'Not the last quota, no quota that month, asset disposed, or unit deleted' }
+ *
  *   /api/accounting/fixed-assets/reconcile:
  *     post:
  *       summary: Reconcile accumulatedDepreciationCents against the ledger (BE-INCR-FIXED-ASSETS, nó C8, PR-3, item 13/14)

@@ -4847,6 +4847,39 @@
       ],
       "additionalProperties": false
     },
+    "UndoDepreciationSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "yearMonth": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "reversalPostingDate": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "unitId",
+        "assetId",
+        "yearMonth",
+        "reversalPostingDate",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
     "ReconcileFixedAssetsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

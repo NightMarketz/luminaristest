@@ -4,6 +4,13 @@ export interface RunDepreciationInput {
 unitId: string
 yearMonth: string
 }
+export interface UndoDepreciationInput {
+unitId: string
+assetId: string
+yearMonth: string
+reversalPostingDate: string
+reason: string
+}
 export interface ReconcileFixedAssetsInput {
 unitId: string
 }

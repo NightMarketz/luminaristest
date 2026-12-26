@@ -291,6 +291,8 @@ export const ACCOUNTING_AUDIT_EVENTS: AuditEventCatalog = {
   'fixed_asset.disposed':  { keys: ['assetId', 'entryId', 'gainLossCents'] },
   // BE-INCR-FIXED-ASSETS PR-3 (nó C8, item 17). Nenhum texto livre no payload.
   'depreciation.posted':   { keys: ['assetId', 'yearMonth', 'quotaCents', 'entryId'] },
+  // `reason` fica no histórico do estorno, no razão: texto livre não entra na trilha.
+  'depreciation.undone':   { keys: ['assetId', 'yearMonth', 'quotaCents', 'entryId', 'reversalId'] },
   // I1b (ADR-INCR-UNIT-REKEY item 12, F-RK-6 b) — âncora genesis na cadeia da unidade nova, ligando-a à cadeia selada
   // do unitId legado. Ids/hash/contagens só (sem PII); `tables` é o JSON estável das contagens por tabela.
   'unit.rekeyed': { keys: ['fromUnitId', 'fromHeadHash', 'fromNextSeq', 'tables'] },

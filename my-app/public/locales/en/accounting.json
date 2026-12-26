@@ -2124,7 +2124,8 @@
       "activate": "Activate",
       "delete": "Remove",
       "dispose": "Dispose",
-      "edit": "Edit"
+      "edit": "Edit",
+      "undoQuota": "Undo charge"
     },
     "activate": {
       "activating": "Activating…",
@@ -2335,6 +2336,21 @@
     },
     "subtitle": "Assets, classes, depreciation rates and the accounts that monthly depreciation and disposal use.",
     "title": "Fixed assets",
+    "undo": {
+      "confirm": "Undo",
+      "error": {
+        "generic": "Could not undo the depreciation charge.",
+        "required": "Enter the month of the charge, the reversal date and the reason."
+      },
+      "field": {
+        "date": "Reversal date",
+        "month": "Month of the charge",
+        "reason": "Reason"
+      },
+      "help": "Only the last posted charge can be undone. The entry is reversed and the accumulated depreciation returns to its previous amount.",
+      "title": "Undo depreciation charge",
+      "undoing": "Undoing…"
+    },
     "yes": "Yes"
   },
   "governance": {
