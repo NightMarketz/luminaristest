@@ -50,16 +50,16 @@ export interface IReconcilePendingRepository {
   markAlerted(scope: AccountingScope, sourceType: string, sourceId: string, tx?: Prisma.TransactionClient): Promise<number>;
 
   /**
-   * Bumps `attempts` on a still-unresolved row without changing `reasonCode`/`reasonDetail`
-   * (checklist item 6/7: a rescan that STILL fails — e.g. a poison `MAX_CENTS_EXCEEDED` retried
-   * again — must show the attempt happened, without the retry path re-describing the failure
-   * itself; `retryOneReconcilePendingItem` deliberately returns only resolved/still_pending, not
-   * a reason string). No-op (count 0) if the row was resolved concurrently.
+   * Bumps `attempts` on a still-unresolved row (checklist item 6/7: a rescan that STILL fails —
+   * e.g. a poison `MAX_CENTS_EXCEEDED` retried again — must show the attempt happened). Without
+   * `reason` the row keeps the one it has; with it, the row says what stopped the retry now.
+   * No-op (count 0) if the row was resolved concurrently.
    */
   bumpAttempts(
     scope: AccountingScope,
     sourceType: string,
     sourceId: string,
+    reason?: Pick<ReconcilePendingCapture, 'reasonCode' | 'reasonDetail'>,
     tx?: Prisma.TransactionClient,
   ): Promise<number>;
 
