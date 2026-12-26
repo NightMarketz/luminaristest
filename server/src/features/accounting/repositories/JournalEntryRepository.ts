@@ -3,7 +3,9 @@ import type { JournalEntry, Prisma } from 'generated/prisma';
 import { ConflictError, NotFoundError } from '../../../lib/errors';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
+import { centsFromDb } from '../../platform/public/money';
 import type {
+  AccountEffectEntry,
   CreateJournalEntryInput,
   IJournalEntryRepository,
   JournalEntryCasData,
@@ -120,6 +122,37 @@ export class JournalEntryRepository implements IJournalEntryRepository {
         debitAccountIds: [...new Set(debits.map((p) => p.accountId))],
       };
     });
+  }
+
+  public async findAccountEffectBySource(
+    scope: AccountingScope,
+    sourceTypes: readonly string[],
+    accountCode: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<AccountEffectEntry[]> {
+    const rows = await (tx ?? prisma).journalEntry.findMany({
+      where: { ...accountingScopeWhere(scope), sourceType: { in: [...sourceTypes] } },
+      select: {
+        id: true,
+        sourceType: true,
+        sourceId: true,
+        date: true,
+        status: true,
+        reversedBy: { select: { date: true } },
+        postings: { where: { account: { code: accountCode } }, select: { debitCents: true, creditCents: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    const day = (date: Date) => date.toISOString().slice(0, 10);
+    return rows.map((r) => ({
+      id: r.id,
+      sourceType: r.sourceType ?? '',
+      sourceId: r.sourceId ?? '',
+      date: day(r.date),
+      netCents: centsFromDb(r.postings.reduce((net, p) => net + p.debitCents - p.creditCents, 0n)),
+      live: r.status === 'Posted' || r.status === 'Reconciled',
+      reversedOn: r.reversedBy ? day(r.reversedBy.date) : null,
+    }));
   }
 
   public async setStatus(

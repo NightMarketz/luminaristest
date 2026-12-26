@@ -1,5 +1,6 @@
 import type { Prisma, StockAdjustment } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { CoveringAdjustment } from '../domain/openingOverlapPlan';
 import type { AdjustmentBlockedReason, StockAdjustmentKind, StockAdjustmentStatus } from '../models/StockAdjustment.model';
 
 export type StockAdjustmentWithLineCount = StockAdjustment & { _count: { lines: number } };
@@ -52,6 +53,15 @@ export interface IStockAdjustmentRepository {
 
   /** Σ `coveredCents` of the adjustments that hold the imported opening balance: every one with a live intent or effect. */
   sumCoveredCents(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<number>;
+
+  /** The adjustments `sumCoveredCents` adds up, the oldest first, with the reason that stops the opening-balance guard, if any. */
+  findCovering(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<Array<CoveringAdjustment & { blockedReason: string | null }>>;
+
+  /** Every tenant's units with an applied adjustment. For the reconcile. */
+  findUnitsWithApplied(): Promise<Array<{ userId: string; unitId: string }>>;
+
+  /** The reason the opening-balance guard of an `APPLIED` adjustment stopped; `null` clears it. `false`: it is not applied any more. */
+  setBlockedReason(scope: AccountingScope, id: string, blockedReason: AdjustmentBlockedReason | null, tx?: Prisma.TransactionClient): Promise<boolean>;
 
   setCoverage(scope: AccountingScope, id: string, coverage: { coveredCents: number; postCents: number }, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines>;
 

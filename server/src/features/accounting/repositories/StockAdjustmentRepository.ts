@@ -3,6 +3,7 @@ import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { centsFromDb } from '../../platform/public/money';
+import type { CoveringAdjustment } from '../domain/openingOverlapPlan';
 import {
   ADJUSTMENT_INTENT_STATUSES,
   COVERING_ADJUSTMENT_STATUSES,
@@ -53,6 +54,24 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
       _sum: { coveredCents: true },
     });
     return centsFromDb(_sum.coveredCents ?? 0n);
+  }
+
+  public async findCovering(scope: AccountingScope, tx?: Prisma.TransactionClient): Promise<Array<CoveringAdjustment & { blockedReason: string | null }>> {
+    const rows = await (tx ?? prisma).stockAdjustment.findMany({
+      where: { ...accountingScopeWhere(scope), status: { in: [...COVERING_ADJUSTMENT_STATUSES] }, deletedAt: null },
+      select: { id: true, status: true, occurredOn: true, valueCents: true, coveredCents: true, blockedReason: true },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ status, valueCents, coveredCents, ...a }) => ({ ...a, applied: status === 'APPLIED', valueCents: centsFromDb(valueCents), coveredCents: centsFromDb(coveredCents) }));
+  }
+
+  public async findUnitsWithApplied(): Promise<Array<{ userId: string; unitId: string }>> {
+    const units = await prisma.stockAdjustment.groupBy({ by: ['userId', 'unitId'], where: { status: 'APPLIED', deletedAt: null }, orderBy: [{ userId: 'asc' }, { unitId: 'asc' }] });
+    return units.map(({ userId, unitId }) => ({ userId, unitId }));
+  }
+
+  public async setBlockedReason(scope: AccountingScope, id: string, blockedReason: AdjustmentBlockedReason | null, tx?: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateIn(['APPLIED'], scope, { id }, { blockedReason }, tx);
   }
 
   public async setCoverage(
