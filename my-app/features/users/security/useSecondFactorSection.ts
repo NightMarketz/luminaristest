@@ -37,6 +37,8 @@ export function useSecondFactorSection() {
     void load();
   };
 
-  const { disable, changePhrase, confirmPhrase, changePhone } = SecondFactorService;
-  return { state, reload: load, retry, actions: { disable, changePhrase, confirmPhrase, changePhone } };
+  const { setup, confirm, disable, changePhrase, confirmPhrase, changePhone } = SecondFactorService;
+  return { state, reload: load, retry, actions: { setup, confirm, disable, changePhrase, confirmPhrase, changePhone } };
 }
+
+export type SecondFactorActions = ReturnType<typeof useSecondFactorSection>['actions'];

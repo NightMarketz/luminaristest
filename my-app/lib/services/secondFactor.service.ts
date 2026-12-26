@@ -6,7 +6,10 @@ import type {
   RecoveryPhraseChangeInput,
   RecoveryPhraseChangeResponseInput,
   RecoveryPhraseConfirmInput,
+  SecondFactorConfirmInput,
   SecondFactorDisableInput,
+  SecondFactorSetupInput,
+  SecondFactorSetupResponseInput,
   SecondFactorStatusInput,
 } from '@/types/contracts/users/SecondFactorDto.gen';
 import type { TenantMeResponseInput } from '@/types/contracts/tenantAccess/TenantAccessDto.gen';
@@ -29,6 +32,8 @@ export const SecondFactorService = {
   status: () => read<SecondFactorStatusInput>(BASE),
   /** Funcionário não tem telefone de recuperação, e a resposta do estado não diz quem é funcionário. */
   actorKind: async () => (await read<TenantMeResponseInput>('/tenant/me')).actorKind,
+  setup: (body: SecondFactorSetupInput) => send<SecondFactorSetupResponseInput>(`${BASE}/setup`, body),
+  confirm: (body: SecondFactorConfirmInput) => send<unknown>(`${BASE}/confirm`, body),
   disable: (body: SecondFactorDisableInput) => send(`${BASE}/disable`, body),
   changePhrase: (body: RecoveryPhraseChangeInput) =>
     send<RecoveryPhraseChangeResponseInput>(`${BASE}/recovery-phrase`, body),
