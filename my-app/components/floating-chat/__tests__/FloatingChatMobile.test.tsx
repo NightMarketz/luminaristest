@@ -43,4 +43,20 @@ describe('Chat flutuante em tela estreita', () => {
     const { container } = render(<FloatingChatBubble />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  // L-20261224-153316-44f5: a bolha ficava por cima dos botões do rodapé das janelas. O jsdom não aplica o CSS: o teste
+  // confere que a regra de esconder casa com a bolha só enquanto há um diálogo modal na página.
+  it('a bolha some enquanto há janela modal aberta', () => {
+    state.isOpen = false;
+    render(<FloatingChatBubble />);
+    const bolha = screen.getByRole('button', { name: 'floatingChat.open' });
+    const regra = [...bolha.classList].find((c) => c.startsWith('[') && c.endsWith(':hidden'));
+    expect(regra).toBeDefined();
+    const seletor = regra!.slice(1, regra!.lastIndexOf(']:')).replace(/_/g, ' ').replace('&', 'button');
+    expect(bolha.matches(seletor)).toBe(false);
+    const janela = document.body.appendChild(document.createElement('div'));
+    janela.setAttribute('aria-modal', 'true');
+    expect(bolha.matches(seletor)).toBe(true);
+    janela.remove();
+  });
 });
