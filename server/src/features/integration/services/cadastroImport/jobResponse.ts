@@ -41,7 +41,9 @@ function toJobResponse(
     toSkip: byAction('SKIP'),
     committedRows: job.committedRows,
     failedRows: byStatus('FAILED'),
-    remaining: byStatus('VALID'),
+    // Desfazendo (já há linha voltada ou mantida), o que falta são as ainda gravadas.
+    remaining:
+      byStatus('UNDONE') + byStatus('KEPT') === 0 ? byStatus('VALID') : job.status === 'UNDONE' ? 0 : byStatus('COMMITTED'),
     originalName: job.originalName,
     createdAt: job.createdAt.toISOString(),
     committedAt: job.committedAt?.toISOString() ?? null,

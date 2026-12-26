@@ -7,6 +7,7 @@ import {
   getCadastroImportTemplate,
   listCadastroImportJobs,
   listCadastroImportRows,
+  undoCadastroImport,
 } from '@/controllers/cadastroImportController';
 import { dataExchangeImportUpload } from '@/controllers/dataExchangeController';
 
@@ -21,5 +22,6 @@ router.get('/:unitId/jobs/:jobId', getCadastroImportJob);
 router.get('/:unitId/jobs/:jobId/rows', listCadastroImportRows);
 router.get('/:unitId/jobs/:jobId/errors', getCadastroImportErrors);
 router.post('/:unitId/jobs/:jobId/commit', commitCadastroImport);
+router.post('/:unitId/jobs/:jobId/undo', undoCadastroImport);
 
 export default router;

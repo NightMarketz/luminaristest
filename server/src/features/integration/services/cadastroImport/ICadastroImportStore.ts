@@ -20,7 +20,7 @@ export interface Page<T> {
 
 /** O que as respostas de job precisam além da própria linha do job. */
 export interface ICadastroJobCounters {
-  countCadastroRows(scope: AccountingScope, jobIds: string[]): Promise<CadastroRowCount[]>;
+  countCadastroRows(scope: AccountingScope, jobIds: string[], tx?: Prisma.TransactionClient): Promise<CadastroRowCount[]>;
   /** Dos jobs dados, os que ainda guardam dado pessoal nas linhas (a limpeza de 30 dias os esvazia). */
   listCadastroJobIdsWithPersonalData(scope: AccountingScope, jobIds: string[]): Promise<Set<string>>;
 }
@@ -37,7 +37,9 @@ export interface ICadastroImportStore extends ICadastroJobCounters {
     filter: { status?: string; page: number; limit: number },
   ): Promise<Page<AccountingDataExchangeRow>>;
   /** Todas as linhas do job, na ordem do arquivo. */
-  findRowsByJob(scope: AccountingScope, jobId: string): Promise<AccountingDataExchangeRow[]>;
+  findRowsByJob(scope: AccountingScope, jobId: string, opts?: { status?: string }): Promise<AccountingDataExchangeRow[]>;
+  /** As linhas ainda por gravar viram `SKIPPED` (desfazer uma importação pela metade). */
+  skipPendingCadastroRows(scope: AccountingScope, jobId: string, tx: Prisma.TransactionClient): Promise<void>;
   createJob(data: CreateJobInput, tx?: Prisma.TransactionClient): Promise<AccountingDataExchangeJob>;
   createRows(rows: CreateRowInput[], tx?: Prisma.TransactionClient): Promise<number>;
   findPriorCadastroJob(
