@@ -770,6 +770,17 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
           expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
         }, PRAZO);
 
+        it('a releitura depois da falha também cai: a pendência sai com o erro original', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockImplementationOnce(async () => {
+            jest.spyOn(ProfitDistributionRepository.prototype, 'findById').mockRejectedValueOnce(new Error('banco fora na releitura'));
+            throw new Error('queda no vínculo');
+          });
+          expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+          expect(await bandeja(dono, id)).toMatchObject([{ reasonDetail: expect.stringContaining('queda no vínculo'), resolvedAt: null }]);
+        }, PRAZO);
+
         it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {
           const dono = await cenario();
           const vivo = await semVinculo(dono);

@@ -705,6 +705,17 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
         expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
       }, PRAZO);
 
+      it('a releitura depois da falha também cai: a pendência sai com o erro original', async () => {
+        const dono = await cenario();
+        const { id } = await semVinculo(dono);
+        jest.spyOn(InterestOnEquityRepository.prototype, 'setLalurEntryIds').mockImplementationOnce(async () => {
+          jest.spyOn(InterestOnEquityRepository.prototype, 'findById').mockRejectedValueOnce(new Error('banco fora na releitura'));
+          throw new Error('queda na Parte A');
+        });
+        expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+        expect(await bandeja(dono, id)).toMatchObject([{ reasonDetail: expect.stringContaining('queda na Parte A'), resolvedAt: null }]);
+      }, PRAZO);
+
       it('sem Parte A e estornado à mão: nem o re-drive nem a rota gravam a Parte A; a pendência fecha e a pessoa cancela', async () => {
         const dono = await cenario();
         const { id, entryId } = await semParteA(dono);
