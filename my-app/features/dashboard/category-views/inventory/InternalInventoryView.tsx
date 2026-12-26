@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useCallback, useMemo } from 'react';
-import { MdInventory2, MdHistory } from 'react-icons/md';
+import { MdInventory2, MdHistory, MdPlaylistAddCheck } from 'react-icons/md';
 import type { IDynamicTable, IDynamicTableData } from '../../components/shared/dynamic-tables.client';
 import { InventoryFilterBar } from './components/InventoryFilterBar';
 import MovementModal from './components/MovementModal';
@@ -14,6 +14,7 @@ import { useTranslation } from 'next-i18next';
 
 import { ValuedStockPanel } from './components/ValuedStockPanel';
 import { StockEntryModal, type StockEntryKind } from './components/StockEntryModal';
+import { AdjustmentsTab } from './components/AdjustmentsTab';
 import { useValuedStock } from './hooks/useValuedStock';
 
 // Tab Components
@@ -27,7 +28,7 @@ interface InternalInventoryViewProps {
 
 export default function InternalInventoryView({ tables, isWidgetMode = false }: InternalInventoryViewProps) {
     const { t } = useTranslation(['common', 'inventory_view']);
-    const [activeTab, setActiveTab] = useState<'stock' | 'movements'>('stock');
+    const [activeTab, setActiveTab] = useState<'stock' | 'movements' | 'adjustments'>('stock');
 
     // --- Data Hook ---
     const {
@@ -105,6 +106,10 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
             .map((p) => ({ id: String(p.id), name: String(p.data?.name ?? p.id) })),
         [products]
     );
+    const handleStockChanged = useCallback(
+        () => { void valuedStock.reload(); void refetchInventory(); },
+        [valuedStock.reload, refetchInventory]
+    );
     const unvaluedList = useMemo(() => Array.from(valuedStock.unvalued.values()), [valuedStock.unvalued]);
 
     // --- Filter Persistence ---
@@ -113,7 +118,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
 
     // --- Stable callbacks ---
     const handleTabChange = useCallback(
-        (id: string) => setActiveTab(id as 'stock' | 'movements'),
+        (id: string) => setActiveTab(id as 'stock' | 'movements' | 'adjustments'),
         []
     );
 
@@ -133,8 +138,10 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         <div className="flex h-full bg-gray-50 dark:bg-black overflow-hidden relative font-sans flex-col">
             {!isWidgetMode && (
                 <CategoryHeader
-                    title={activeTab === 'stock' ? t('inventory_view:title', 'Estoque') : t('inventory_view:history.title', 'Histórico de Movimentações')}
-                    icon={activeTab === 'stock' ? <MdInventory2 size={20} /> : <MdHistory size={20} />}
+                    title={activeTab === 'stock' ? t('inventory_view:title', 'Estoque')
+                        : activeTab === 'adjustments' ? t('inventory_view:tabs.adjustments', 'Ajustes')
+                            : t('inventory_view:history.title', 'Histórico de Movimentações')}
+                    icon={activeTab === 'stock' ? <MdInventory2 size={20} /> : activeTab === 'adjustments' ? <MdPlaylistAddCheck size={20} /> : <MdHistory size={20} />}
                     iconBgClass="bg-blue-600 shadow-blue-500/20"
                     isWidgetMode={isWidgetMode}
                     portalId="inventory-table-actions-portal"
@@ -147,8 +154,9 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
             )}
 
             <InventoryFilterBar
+                // Nos ajustes o único recorte é a unidade, que o filtro de estoque já guarda.
                 isOpen={isFilterOpen}
-                activeTab={activeTab}
+                activeTab={activeTab === 'movements' ? 'movements' : 'stock'}
                 // Stock props
                 query={query}
                 setQuery={setQuery}
@@ -174,7 +182,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     <CategoryTabs
                         tabs={[
                             { id: 'stock',     label: t('inventory_view:tabs.stock',     'Estoque'),        icon: MdInventory2 },
-                            { id: 'movements', label: t('inventory_view:tabs.movements', 'Movimentações'),  icon: MdHistory    }
+                            { id: 'movements', label: t('inventory_view:tabs.movements', 'Movimentações'),  icon: MdHistory    },
+                            { id: 'adjustments', label: t('inventory_view:tabs.adjustments', 'Ajustes'),     icon: MdPlaylistAddCheck }
                         ]}
                         activeTabId={activeTab}
                         onTabChange={handleTabChange}
@@ -236,6 +245,25 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                         />
                         </div>
                         </div>
+                    ) : activeTab === 'adjustments' ? (
+                        valuedUnitId ? (
+                            <AdjustmentsTab key={valuedUnitId} unitId={valuedUnitId} onChanged={handleStockChanged} />
+                        ) : (
+                            <div className="p-3">
+                                <ValuedStockPanel
+                                    status="no-unit"
+                                    units={unitOptions}
+                                    onSelectUnit={setUnitFilter}
+                                    onRetry={handleStockChanged}
+                                    openingToClassifyCents={0}
+                                    unvaluedCount={0}
+                                    valuedCount={0}
+                                    canWrite={false}
+                                    onOpeningStock={() => openEntry('OPENING')}
+                                    onInformCost={() => openEntry('VALUATION')}
+                                />
+                            </div>
+                        )
                     ) : (
                         <MovementsTab
                             isLoading={isLoading}
@@ -274,7 +302,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                     unvalued={unvaluedList}
                     only={entry.only}
                     onClose={() => setEntry(null)}
-                    onSaved={() => { void valuedStock.reload(); void refetchInventory(); }}
+                    onSaved={handleStockChanged}
                     onSwitchToValuation={(only) => setEntry({ kind: 'VALUATION', unitId: entry.unitId, only })}
                 />
             )}
