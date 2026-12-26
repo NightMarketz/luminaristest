@@ -10,7 +10,7 @@ import type { DynamicTableService } from '../../../dynamicTables/public/dynamicT
 import type { ICadastroImportStore } from './ICadastroImportStore';
 import { RowRefusal } from './rowRefusal';
 
-/** Outra linha que a linha da planilha mudou (o preço em `productUnits`): é o que o desfazer precisa. Sem dado pessoal. */
+/** Outra linha que a linha da planilha mudou (preço e estoque mínimo em `productUnits`): é o que o desfazer precisa. Sem dado pessoal. */
 export interface RelatedWrite {
   tableId: string;
   rowId: string;
@@ -87,7 +87,7 @@ export async function writeRow(
     }
   }
 
-  const relatedWrites = hasKeys(prepared.unitData) ? [await writePrice(deps, target, targetId, prepared, tx)] : [];
+  const relatedWrites = hasKeys(prepared.unitData) ? [await writeUnitData(deps, target, targetId, prepared, tx)] : [];
   return {
     status: 'COMMITTED',
     targetType: 'DT_ROW',
@@ -98,8 +98,11 @@ export async function writeRow(
   };
 }
 
-/** O preço mora na linha `productUnits` da unidade. Sem ela, a linha inteira é recusada: não dizer que gravou o que não gravou. */
-async function writePrice(
+/**
+ * Preço e estoque mínimo moram na linha `productUnits` da unidade, numa escrita só. Sem ela, a linha inteira é recusada: não
+ * dizer que gravou o que não gravou.
+ */
+async function writeUnitData(
   deps: RowWriterDeps,
   target: RowWriteTarget,
   productId: string,
@@ -110,9 +113,10 @@ async function writePrice(
   const stockRows = table ? await deps.reader.inTx(tx).rowsByField(table, 'productId', productId) : [];
   const stockRow = stockRows.find((r) => r.data.unitId === unitId);
   if (!table || !stockRow) {
+    const column = 'salePrice' in unitData ? 'preco_venda' : 'estoque_minimo';
     const message =
-      'O produto não tem linha de estoque nesta unidade, então o preço não pode ser gravado. Nada desta linha foi gravado.';
-    throw new RowRefusal('PRICE_NOT_WRITTEN', 'preco_venda', message);
+      `O produto não tem linha de estoque nesta unidade, então a coluna "${column}" não pode ser gravada. Nada desta linha foi gravado.`;
+    throw new RowRefusal('PRICE_NOT_WRITTEN', column, message);
   }
   const previousVersion = (await deps.versions.latestVersion(tx, stockRow.id)) ?? 1;
   await deps.records.updateTableData(target.user, stockRow.id, { data: unitData }, { tx });
