@@ -31,9 +31,9 @@ interface MailScope {
   ownerUserId: string;
   requestedBy: string;
 }
-interface AccountMail {
+export interface AccountMail {
   sender: 'PLATFORM';
-  purpose: 'PASSWORD_RESET' | 'PASSWORD_CHANGED_NOTICE';
+  purpose: 'PASSWORD_RESET' | 'PASSWORD_CHANGED_NOTICE' | 'PASSWORD_RELEASE_NOTICE';
   idempotencyKey: string;
   to: string[];
   templateKey: string;
@@ -41,7 +41,7 @@ interface AccountMail {
   vars: Record<string, string>;
   attachmentJobIds: string[];
 }
-interface MailBody {
+export interface MailBody {
   subject: string;
   text: string;
   html: string;
@@ -60,7 +60,9 @@ export interface AccountAuditPort {
     tx: Prisma.TransactionClient,
     scope: AccountingScope,
     input: {
-      actorUserId: string;
+      /** `null` com `actorType: 'SYSTEM'`: quem agiu foi a equipe, pelo comando. */
+      actorUserId: string | null;
+      actorType?: 'SYSTEM';
       eventType: string;
       targetType: string;
       targetId: string;
@@ -87,6 +89,22 @@ export interface PasswordResetDeps {
   devices?: Pick<ISecondFactorRepository, 'revokeTrustedDevices'>;
 }
 
+/**
+ * Cria um link de troca de senha: o segredo só sai daqui dentro do endereço, e o banco guarda o resumo. Quem chama
+ * anula antes os links abertos, na mesma transação. O segredo vai no fragmento: não chega ao servidor nem ao registro
+ * de acesso, e abrir a página não gasta o link.
+ */
+export async function createResetLink(
+  tokens: Pick<IPasswordResetTokenRepository, 'create'>,
+  input: { userId: string; origin: 'EMAIL' | 'TEAM'; accountMark: string; now: Date },
+  tx: Prisma.TransactionClient,
+): Promise<{ id: string; url: string }> {
+  const { now, ...data } = input;
+  const secret = randomBytes(32).toString('base64url');
+  const { id } = await tokens.create({ ...data, secret, expiresAt: new Date(now.getTime() + LINK_TTL_MS) }, tx);
+  return { id, url: `${allowedOrigin()}/users/reset-password#t=${secret}` };
+}
+
 /** Cadeia da segurança da conta: a do dono dos dados (o funcionário entra na cadeia do tenant). */
 export function accountSecurityScope(ownerUserId: string, actorUserId: string): AccountingScope {
   return { ...resolveAccountingScopeInternal({ userId: ownerUserId }, 'conta-seguranca'), actorUserId };
@@ -94,9 +112,22 @@ export function accountSecurityScope(ownerUserId: string, actorUserId: string): 
 
 export const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
 const ownerOf = (account: AccountSecurity) => account.membership?.tenantUserId ?? account.id;
-const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.locale === 'pt' ? 'pt' : 'en');
+export const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.locale === 'pt' ? 'pt' : 'en');
 /** O mesmo formato que a porta de e-mail aceita: endereço fora dele faria o envio estourar. */
-const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse(account.email).success;
+export const hasValidEmail = (account: AccountSecurity) => z.string().email().safeParse(account.email).success;
+
+/** Data e hora como vão escritas num e-mail da conta. */
+export function mailDateTime(date: Date, locale: 'pt' | 'en', timeZone: string): string {
+  return new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+    timeZoneName: 'short',
+  }).format(date);
+}
 
 export class PasswordResetService {
   private readonly now: () => Date;
@@ -172,15 +203,6 @@ export class PasswordResetService {
 
   private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {
     const locale = localeOf(account);
-    const when = new Intl.DateTimeFormat(locale === 'pt' ? 'pt-BR' : 'en-US', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: accountSecurityScope(ownerOf(account), account.id).timeZone,
-      timeZoneName: 'short',
-    });
     return {
       sender: 'PLATFORM',
       purpose: 'PASSWORD_CHANGED_NOTICE',
@@ -188,7 +210,7 @@ export class PasswordResetService {
       to: [account.email],
       templateKey: 'password-changed-notice',
       locale,
-      vars: { changedAt: when.format(changedAt) },
+      vars: { changedAt: mailDateTime(changedAt, locale, accountSecurityScope(ownerOf(account), account.id).timeZone) },
       attachmentJobIds: [],
     };
   }
@@ -214,23 +236,14 @@ export class PasswordResetService {
       return;
     }
 
-    const secret = randomBytes(32).toString('base64url');
     const owner = ownerOf(account);
-    const messageId = await users.runTransaction(async (tx) => {
+    const { messageId, url } = await users.runTransaction(async (tx) => {
       await tokens.supersedeOpen(account.id, now, tx);
-      const link = await tokens.create(
-        {
-          userId: account.id,
-          secret,
-          origin: 'EMAIL',
-          accountMark: accountMark(account.password, account.email),
-          expiresAt: new Date(now.getTime() + LINK_TTL_MS),
-        },
-        tx,
-      );
+      const mark = accountMark(account.password, account.email);
+      const link = await createResetLink(tokens, { userId: account.id, origin: 'EMAIL', accountMark: mark, now }, tx);
       const message = await mail.reserveTransient(
         { ownerUserId: owner, requestedBy: 'SYSTEM' },
-        this.linkMail(account, link.id, secret),
+        this.linkMail(account, link.id, link.url),
         tx,
       );
       await audit.append(tx, accountSecurityScope(owner, account.id), {
@@ -240,15 +253,14 @@ export class PasswordResetService {
         targetId: account.id,
         payload: { userId: account.id, origin: 'EMAIL' },
       });
-      return message.messageId;
+      return { messageId: message.messageId, url: link.url };
     });
 
-    const { templateKey, locale, vars } = this.linkMail(account, messageId, secret);
+    const { templateKey, locale, vars } = this.linkMail(account, messageId, url);
     await mail.sendNow(messageId, renderEmail(templateKey, locale, vars));
   }
 
-  /** O segredo vai no fragmento: não chega ao servidor nem ao registro de acesso, e abrir a página não gasta o link. */
-  private linkMail(account: AccountSecurity, linkId: string, secret: string): AccountMail {
+  private linkMail(account: AccountSecurity, linkId: string, url: string): AccountMail {
     return {
       sender: 'PLATFORM',
       purpose: 'PASSWORD_RESET',
@@ -256,7 +268,7 @@ export class PasswordResetService {
       to: [account.email],
       templateKey: 'password-reset',
       locale: localeOf(account),
-      vars: { link: `${allowedOrigin()}/users/reset-password#t=${secret}` },
+      vars: { link: url },
       attachmentJobIds: [],
     };
   }

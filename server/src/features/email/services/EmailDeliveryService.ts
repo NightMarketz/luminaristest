@@ -94,6 +94,15 @@ export class EmailDeliveryService {
     return this.insert({ ...data, transient: true, body: null }, tx);
   }
 
+  /** Situação de uma mensagem pela chave, para quem precisa saber se o aviso saiu antes de gravar o que o motivou. */
+  public async findByKey(
+    ownerUserId: string,
+    idempotencyKey: string,
+  ): Promise<{ messageId: string; status: string; createdAt: Date } | null> {
+    const found = await this.messages.findByKey(ownerUserId, idempotencyKey);
+    return found && { messageId: found.id, status: found.status, createdAt: found.createdAt };
+  }
+
   /** Uma tentativa, com o corpo só na memória. `DUPLICATE`: a linha não estava `QUEUED`, e nada foi enviado. */
   public async sendNow(messageId: string, body: EmailBody): Promise<SendEmailResult> {
     const message = await this.messages.findById(messageId);

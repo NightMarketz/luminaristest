@@ -2260,6 +2260,9 @@ export class ApplicationFactory {
       users: this.repositories.user,
       tokens: this.repositories.passwordResetToken,
       audit: auditService,
+      contacts: recoveryContactService,
+      mail: emailDeliveryService,
+      renderEmail,
     });
     this.services = {
       passwordRelease: passwordReleaseService,
@@ -3355,6 +3358,7 @@ export class ApplicationFactory {
   public getAuthThrottleService = (): AuthThrottleService => this.services.authThrottle;
   public getPasswordResetService = (): PasswordResetService => this.services.passwordReset;
   public getPasswordReleaseService = (): PasswordReleaseService => this.services.passwordRelease;
+  public getPasswordReleaseRepository = (): IPasswordReleaseRepository => this.repositories.passwordRelease;
   public getPasswordResetTokenRepository = (): IPasswordResetTokenRepository => this.repositories.passwordResetToken;
   public getCrmReportService = (): CrmReportService => this.services.crmReport; // PR-2 (item 11)
   public getPresetSyncService = (): PresetSyncService => this.services.presetSync;
