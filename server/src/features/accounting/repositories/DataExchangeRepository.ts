@@ -62,6 +62,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   ): Promise<AccountingDataExchangeJob> {
     return (tx ?? prisma).accountingDataExchangeJob.create({
       data: {
+        ...(data.id ? { id: data.id } : {}),
         userId: data.userId,
         unitId: data.unitId,
         direction: data.direction,
@@ -415,7 +416,10 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     return new Set(rows.map((r) => r.jobId));
   }
 
-  public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return prisma.$transaction(fn);
+  public async runTransaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    options?: { timeout: number },
+  ): Promise<T> {
+    return prisma.$transaction(fn, options);
   }
 }

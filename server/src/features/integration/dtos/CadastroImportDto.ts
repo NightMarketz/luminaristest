@@ -88,6 +88,12 @@ export const CadastroImportRowListResponseSchema = z.object({
   limit: count,
 });
 
+/** `POST /cadastro-imports/:unitId`: o job e os avisos do arquivo inteiro (ex.: coluna desconhecida ignorada). */
+export const CadastroImportUploadResponseSchema = z.object({
+  job: CadastroImportJobResponseSchema,
+  warnings: z.array(CadastroImportRowWarningSchema),
+});
+
 /** Erros de negócio: `code` → `details`. A classe é `CadastroImportError` (`lib/errors.ts`). */
 export const CadastroImportErrorSchema = z.discriminatedUnion('code', [
   z.object({
@@ -109,6 +115,7 @@ export type CadastroImportRowError = z.infer<typeof CadastroImportRowErrorSchema
 export type CadastroImportRowWarning = z.infer<typeof CadastroImportRowWarningSchema>;
 export type CadastroImportRowResponse = z.infer<typeof CadastroImportRowResponseSchema>;
 export type CadastroImportRowListResponse = z.infer<typeof CadastroImportRowListResponseSchema>;
+export type CadastroImportUploadResponse = z.infer<typeof CadastroImportUploadResponseSchema>;
 export type CadastroImportErrorBody = z.infer<typeof CadastroImportErrorSchema>;
 
 /**

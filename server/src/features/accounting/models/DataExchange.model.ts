@@ -122,6 +122,8 @@ export interface ExportFilters {
 
 /** Row shape accepted by the repository create (mirrors the Prisma model, tenancy pre-resolved). */
 export interface CreateJobInput {
+  /** Só quando o id precisa existir antes do job (o arquivo é guardado sob ele). */
+  id?: string;
   userId: string;
   unitId: string;
   direction: DataExchangeDirection;

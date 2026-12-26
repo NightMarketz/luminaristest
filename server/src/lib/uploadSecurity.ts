@@ -61,6 +61,7 @@ const MIME_LABEL: Record<string, string> = {
   'application/msword': 'DOC',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
   'text/csv': 'CSV',
+  'application/vnd.ms-excel': 'CSV',
   'text/plain': 'TXT',
   'text/xml': 'XML',
   'application/xml': 'XML',
@@ -91,6 +92,8 @@ export function makeUploadMiddleware(
 ) {
   const instance = multer({
     storage: multer.memoryStorage(),
+    // O navegador manda o nome do arquivo em UTF-8; o padrão do multer (latin1) embaralha os acentos.
+    defParamCharset: 'utf8',
     limits: {
       fileSize: maxFileSizeBytes,
       files: 1,
@@ -174,6 +177,8 @@ export function makeUploadFieldsMiddleware(
   const byName = new Map(fields.map((f) => [f.name, f.allowedTypes]));
   const instance = multer({
     storage: multer.memoryStorage(),
+    // O navegador manda o nome do arquivo em UTF-8; o padrão do multer (latin1) embaralha os acentos.
+    defParamCharset: 'utf8',
     limits: { fileSize: maxFileSizeBytes, files: fields.length, fields: 10 },
     fileFilter: (_req, file, cb) => {
       if (byName.get(file.fieldname)?.has(file.mimetype)) cb(null, true);

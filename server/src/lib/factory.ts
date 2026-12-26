@@ -49,6 +49,7 @@ import { ReconciliationRepository } from '../features/accounting/repositories/Re
 import { DataExchangeRepository } from '../features/accounting/repositories/DataExchangeRepository';
 import { CadastroImportPolicy } from '../features/integration/policies/CadastroImportPolicy';
 import { CadastroImportReadService } from '../features/integration/services/CadastroImportReadService';
+import { CadastroImportUploadService } from '../features/integration/services/CadastroImportUploadService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
 import { ReferentialMappingRepository } from '../features/accounting/repositories/ReferentialMappingRepository';
 import { ReferentialAccountRepository } from '../features/accounting/repositories/ReferentialAccountRepository';
@@ -193,6 +194,7 @@ import { ACCOUNTING_BINDING_AUDIT_EVENTS } from '../features/accountingBinding/d
 import { DP_AUDIT_EVENTS } from '../features/dp/domain/audit/dpAuditEvents';
 import { DP_BR_AUDIT_EVENTS } from '../features/dp/paises/br/domain/audit/dpBrAuditEvents';
 import { LEGAL_PARAMETERS_AUDIT_EVENTS } from '../features/legalParameters/domain/audit/legalParametersAuditEvents';
+import { INTEGRATION_AUDIT_EVENTS } from '../features/integration/domain/audit/integrationAuditEvents';
 import { SECTOR_KITS_AUDIT_EVENTS } from '../features/sectorKits/domain/audit/sectorKitsAuditEvents';
 import { TEAMMATES_AUDIT_EVENTS } from '../features/teammates/domain/audit/teammatesAuditEvents';
 import { TENANT_ACCESS_AUDIT_EVENTS } from '../features/tenantAccess/domain/audit/tenantAccessAuditEvents';
@@ -905,6 +907,7 @@ export const AUDIT_EVENT_CATALOG = composeAuditCatalog([
   { owner: 'accountingBinding', events: ACCOUNTING_BINDING_AUDIT_EVENTS },
   { owner: 'dp', events: DP_AUDIT_EVENTS },
   { owner: 'dp/paises/br', events: DP_BR_AUDIT_EVENTS },
+  { owner: 'integration', events: INTEGRATION_AUDIT_EVENTS },
   { owner: 'legalParameters', events: LEGAL_PARAMETERS_AUDIT_EVENTS },
   { owner: 'sectorKits', events: SECTOR_KITS_AUDIT_EVENTS },
   { owner: 'teammates', events: TEAMMATES_AUDIT_EVENTS },
@@ -1179,6 +1182,7 @@ export class ApplicationFactory {
     dataExchangeExport: DataExchangeExportService;
     dataExchangeImport: DataExchangeImportService;
     cadastroImportRead: CadastroImportReadService;
+    cadastroImportUpload: CadastroImportUploadService;
     receipt: ReceiptService;
     danfe: DanfeService; // NFE-DANFE-IBSCBS PR-3 (item 20)
     sped: SpedGenerationService;
@@ -2474,6 +2478,13 @@ export class ApplicationFactory {
         dynamicTableReader,
         new CadastroImportPolicy(this.policies.dynamicTable),
       ),
+      cadastroImportUpload: new CadastroImportUploadService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+      ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
         this.policies.accounting,
@@ -3164,6 +3175,7 @@ export class ApplicationFactory {
   public getDataExchangeExportService = (): DataExchangeExportService => this.services.dataExchangeExport;
   public getDataExchangeImportService = (): DataExchangeImportService => this.services.dataExchangeImport;
   public getCadastroImportReadService = (): CadastroImportReadService => this.services.cadastroImportRead;
+  public getCadastroImportUploadService = (): CadastroImportUploadService => this.services.cadastroImportUpload;
   public getReceiptService = (): ReceiptService => this.services.receipt;
   public getDanfeService = (): DanfeService => this.services.danfe;
   public getSpedGenerationService = (): SpedGenerationService => this.services.sped;

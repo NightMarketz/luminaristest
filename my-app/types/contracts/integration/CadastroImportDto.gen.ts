@@ -121,6 +121,33 @@ export interface CadastroImportRowWarningInput {
 code: string
 message: string
 }
+export interface CadastroImportUploadResponseInput {
+job: {
+id: string
+kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
+status: ("VALIDATED" | "COMMITTING" | "COMMITTED" | "PARTIAL" | "FAILED" | "UNDONE")
+totalRows: number
+validRows: number
+invalidRows: number
+toCreate: number
+toUpdate: number
+toSkip: number
+committedRows: number
+failedRows: number
+remaining: number
+originalName: (string | null)
+createdAt: string
+committedAt: (string | null)
+undoneRows: number
+keptRows: number
+previewExpiresAt: string
+personalDataPurged: boolean
+}
+warnings: {
+code: string
+message: string
+}[]
+}
 export interface CreateCadastroImportInput {
 kind: ("IMPORT_CUSTOMERS" | "IMPORT_PRODUCTS" | "IMPORT_SERVICES")
 mode?: ("CREATE_AND_UPDATE" | "CREATE_ONLY")

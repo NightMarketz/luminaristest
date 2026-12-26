@@ -5,6 +5,7 @@ import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest, type UserContext } from '../lib/authUtils';
 import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import {
+  CreateCadastroImportSchema,
   ListCadastroImportJobsQuerySchema,
   ListCadastroImportRowsQuerySchema,
 } from '../features/integration/dtos/CadastroImportDto';
@@ -39,4 +40,12 @@ export const listCadastroImportRows = inUnit('read', async (user, scope, req, re
   const query = ListCadastroImportRowsQuerySchema.parse(req.query);
   const data = await getFactory().getCadastroImportReadService().listRows(user, scope, req.params.jobId, query);
   return res.json({ success: true, data });
+});
+
+export const createCadastroImport = inUnit('write', async (user, scope, req, res) => {
+  const file = req.file;
+  if (!file) return res.status(400).json({ success: false, error: 'Envie o arquivo no campo "file".' });
+  const dto = CreateCadastroImportSchema.parse(req.body);
+  const data = await getFactory().getCadastroImportUploadService().upload(user, scope, file, dto);
+  return res.status(201).json({ success: true, data });
 });
