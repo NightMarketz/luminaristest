@@ -1,15 +1,15 @@
 import type { LegalParameter, Prisma, WithholdingProfile } from 'generated/prisma';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
-import type { IWithholdingProfileRepository } from '../repositories/IWithholdingProfileRepository';
-import type { ILegalParameterRepository } from '../../legalParameters/repositories/ILegalParameterRepository';
-import type { AuditService } from '../../platform/public/audit';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../../../lib/errors';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
+import type { IAccountingPolicy } from '../../../policies/IAccountingPolicy';
+import type { ICounterpartyRepository } from '../../../repositories/ICounterpartyRepository';
+import type { IWithholdingProfileRepository } from '../../../repositories/IWithholdingProfileRepository';
+import type { ILegalParameterRepository } from '../../../../legalParameters/repositories/ILegalParameterRepository';
+import type { AuditService } from '../../../../platform/public/audit';
 import type { CreateWithholdingProfileInput, UpdateWithholdingProfileInput } from '../dtos/WithholdingProfileDto';
 import { AVISO_PERFIL_RETENCAO, erroDoPerfilRetencao, vigenciasDoPerfilSeSobrepoem, type PerfilRetencaoDados } from '../models/withholdingProfile';
-import { naturezaRendimentoVigente } from '../models/retencaoParams';
-import { describeVigencia, NATUREZA_SERVICO_PT } from '../models/rotulosMensagem';
+import { naturezaRendimentoVigente } from '../../../models/retencaoParams';
+import { describeVigencia, NATUREZA_SERVICO_PT } from '../../../models/rotulosMensagem';
 
 export const WITHHOLDING_PROFILE_CREATED = 'withholding_profile.created';
 export const WITHHOLDING_PROFILE_UPDATED = 'withholding_profile.updated';

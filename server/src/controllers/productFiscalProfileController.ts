@@ -6,7 +6,7 @@ import {
   ProductFiscalProfileParamsSchema,
   ProductFiscalProfileScopeQuerySchema,
   UpsertProductFiscalProfileSchema,
-} from '../features/accounting/dtos/ProductFiscalProfileDto';
+} from '../features/accounting/paises/br/dtos/ProductFiscalProfileDto';
 
 /** BE-INCR-NFCE (nó X10a, item 30) — GET/PUT/DELETE /api/accounting/product-fiscal-profiles[/:productRef]. */
 export const listProductFiscalProfiles = async (req: Request, res: Response) => {

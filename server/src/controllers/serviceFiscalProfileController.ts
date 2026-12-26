@@ -6,7 +6,7 @@ import {
   ServiceFiscalProfileParamsSchema,
   ServiceFiscalProfileScopeQuerySchema,
   UpsertServiceFiscalProfileSchema,
-} from '../features/accounting/dtos/ServiceFiscalProfileDto';
+} from '../features/accounting/paises/br/dtos/ServiceFiscalProfileDto';
 
 /** BE-INCR-DFE (nó X10b, BRIEF item 8) — GET/PUT/DELETE /api/accounting/service-fiscal-profiles[/:serviceRef]. */
 export const listServiceFiscalProfiles = async (req: Request, res: Response) => {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../../platform/public/dates';
-import { NATUREZAS_SERVICO } from '../models/retencaoParams';
+import { isValidDateOnly } from '../../../../platform/public/dates';
+import { NATUREZAS_SERVICO } from '../../../models/retencaoParams';
 
 /**
  * BE-INCR-RETENCOES-FONTE PR-1 (BRIEF item 6, §5.3 `WithholdingProfileCreateSchema`) — perfil de retenção por contraparte ×

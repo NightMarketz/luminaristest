@@ -8,7 +8,7 @@ import {
   UpdateWithholdingProfileSchema,
   WithholdingProfileIdParamSchema,
   WithholdingProfileScopeSchema,
-} from '../features/accounting/dtos/WithholdingProfileDto';
+} from '../features/accounting/paises/br/dtos/WithholdingProfileDto';
 
 /** BE-INCR-RETENCOES-FONTE PR-1 (BRIEF item 6) — perfil de retenção por contraparte × natureza do serviço. */
 const bad = (res: Response, error: unknown) => res.status(400).json({ success: false, error });

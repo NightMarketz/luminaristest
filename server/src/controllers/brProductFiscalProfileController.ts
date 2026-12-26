@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { getFactory } from '../lib/factory';
 import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest } from '../lib/authUtils';
-import { ProductFiscalProfileParamsSchema, ProductFiscalProfileScopeQuerySchema } from '../features/accounting/dtos/ProductFiscalProfileDto';
+import { ProductFiscalProfileParamsSchema, ProductFiscalProfileScopeQuerySchema } from '../features/accounting/paises/br/dtos/ProductFiscalProfileDto';
 import { UpsertBrProductFiscalProfileSchema } from '../features/accounting/paises/br/dtos/BrProductFiscalProfileDto';
 
 /** EMISSAO-NATIVA EN-21 (F-PBA-4 a) — GET/PUT /api/accounting/product-fiscal-profiles/:productRef/br. */

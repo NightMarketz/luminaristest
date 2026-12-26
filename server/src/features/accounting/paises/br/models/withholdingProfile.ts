@@ -1,4 +1,4 @@
-import type { NaturezaServico } from './retencaoParams';
+import type { NaturezaServico } from '../../../models/retencaoParams';
 
 /**
  * BE-INCR-RETENCOES-FONTE PR-1 (BRIEF item 6, §5.1) — regras PURAS do perfil de retenção. O serviço lê a contraparte e a

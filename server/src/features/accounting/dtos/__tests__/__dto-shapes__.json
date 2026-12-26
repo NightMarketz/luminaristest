@@ -14760,7 +14760,7 @@
       "additionalProperties": false
     }
   },
-  "ProductFiscalProfileDto.ts": {
+  "paises/br/ProductFiscalProfileDto.ts": {
     "ProductFiscalProfileParamsSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -16780,7 +16780,7 @@
       "additionalProperties": false
     }
   },
-  "ServiceFiscalProfileDto.ts": {
+  "paises/br/ServiceFiscalProfileDto.ts": {
     "ServiceFiscalProfileScopeQuerySchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -22443,7 +22443,7 @@
       "additionalProperties": false
     }
   },
-  "WithholdingProfileDto.ts": {
+  "paises/br/WithholdingProfileDto.ts": {
     "WithholdingProfileScopeSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

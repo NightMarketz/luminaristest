@@ -1,6 +1,6 @@
 import { apiClient } from '../api/api-client';
 import { notify } from '../notifications/notify';
-import type { UpsertProductFiscalProfileInput } from '@/types/contracts/accounting/ProductFiscalProfileDto.gen';
+import type { UpsertProductFiscalProfileInput } from '@/types/contracts/accounting/paises/br/ProductFiscalProfileDto.gen';
 import type { UpsertBrProductFiscalProfileInput } from '@/types/contracts/accounting/paises/br/BrProductFiscalProfileDto.gen';
 
 /**
