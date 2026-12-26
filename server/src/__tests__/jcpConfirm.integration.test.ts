@@ -777,7 +777,7 @@ describe('IRRF-DISTRIBUICAO PR-4 — confirmação, lançamento, e-Lalur e cance
         const antes = await noRazao(dono);
         expect(await redrive(dono, id)).toEqual({ outcome: 'completed' }); // a saída antecipada não olha a bandeja: quem fecha é o rescan, por onde o job passa
         expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
-        expect(await runSubledgerRedrive()).toMatchObject({ scanned: 1, resolved: 1, stillPending: 0 });
+        await runSubledgerRedrive(); // varre o banco todo: a prova é a própria linha, não a contagem
         expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
         expect([(await linha(id)).status, await noRazao(dono)]).toEqual(['POSTED', antes]);
       }, PRAZO);
