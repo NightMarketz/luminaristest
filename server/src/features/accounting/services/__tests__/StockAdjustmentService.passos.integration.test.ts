@@ -175,6 +175,17 @@ describe('retomada do ponto em que parou', () => {
     expect(await fisicoDe(s, ids)).toEqual({ linhas: ids.length, chaves: ids.length, saldo: 2 * ids.length });
   }, 30_000);
 
+  it('disco parado por mais de 5 s no meio de um lote: o ajuste espera e termina, sem parar no caminho', async () => {
+    const p = await novo();
+    const real = DynamicTableRepository.prototype.createData;
+    jest.spyOn(DynamicTableRepository.prototype, 'createData').mockImplementationOnce(async function (this: DynamicTableRepository, ...args) {
+      await new Promise((ok) => { setTimeout(ok, 5_200); });
+      return real.apply(this, args);
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez((await ultimo()).id, [p], 2, 1_000);
+  }, 30_000);
+
   it('retomada linha a linha: a que já tem linha física fica como está, onde quer que ela caia no lote', async () => {
     const [a, b, c] = [await novo(), await novo(), await novo()];
     const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[a, 2, 500], [b, 2, 500], [c, 2, 500]]));

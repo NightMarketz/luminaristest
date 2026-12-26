@@ -4,7 +4,7 @@ import { ValidationError } from '../../../lib/errors';
 import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import { ADJUSTMENT_PHYSICAL_BATCH } from '../models/StockAdjustment.model';
+import { ADJUSTMENT_PHYSICAL_BATCH, ADJUSTMENT_PHYSICAL_TIMEOUT_MS } from '../models/StockAdjustment.model';
 import logger from '../../../lib/logger';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 
@@ -275,7 +275,7 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysi
         for (const data of rows.slice(i, i + ADJUSTMENT_PHYSICAL_BATCH)) {
           await this.dynamicTableService.createTableData(this.ownerContext(scope), tableId, { data }, { isSystem: true, tx });
         }
-      });
+      }, { timeout: ADJUSTMENT_PHYSICAL_TIMEOUT_MS });
       this.writeEffects.afterDataWrite(scope.ownerUserId);
     }
   }

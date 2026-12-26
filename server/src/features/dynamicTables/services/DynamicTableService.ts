@@ -654,8 +654,8 @@ export class DynamicTableService {
    * Without `options.tx`, validations run against committed state via
    * `this.repository` (unchanged default behavior).
    */
-  public async runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return this.repository.runInTransaction((_repo, tx) => fn(tx));
+  public async runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options?: { timeout?: number }): Promise<T> {
+    return this.repository.runInTransaction((_repo, tx) => fn(tx), options);
   }
 
   public async getTableData(user: UserContext, tableId: string, page: number = 1, limit: number = 50): Promise<{ data: IDynamicTableData[]; total: number; page: number; limit: number; totalPages: number }> {
