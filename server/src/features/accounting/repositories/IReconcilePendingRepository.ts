@@ -70,6 +70,16 @@ export interface IReconcilePendingRepository {
    */
   registerStuck(scope: AccountingScope, item: ReconcilePendingCapture, now: Date): Promise<ReconcilePendingItem>;
 
+  /**
+   * CANCELLING PR-2 (2.5) — CAS do alerta por IDADE: pendência aberta, sem alerta desde `alertedBefore`, e intocada desde a leitura. Regrava
+   * `lastSeenAt` com o próprio valor: é `@updatedAt`, e alertar não pode adiar a próxima tentativa. 1 = esta chamada é quem alerta.
+   */
+  markAgedAlerted(
+    scope: AccountingScope,
+    item: Pick<ReconcilePendingItem, 'id' | 'lastSeenAt'>,
+    marks: { now: Date; alertedBefore: Date },
+  ): Promise<number>;
+
   /** Read a single pending item by id, scoped. */
   findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<ReconcilePendingItem | null>;
 

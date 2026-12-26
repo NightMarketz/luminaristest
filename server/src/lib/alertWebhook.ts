@@ -87,6 +87,8 @@ export const ALERT_EVENTS = [
   'job_failed',
   'uncaught_exception',
   'blocked_permanent',
+  // CANCELLING PR-2 (2.5): pendência transitória do subrazão parada além do limite de idade.
+  'stuck_item_aged',
 ] as const;
 
 export type AlertSource = (typeof ALERT_SOURCES)[number];

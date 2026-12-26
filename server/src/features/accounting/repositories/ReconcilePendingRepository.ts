@@ -105,6 +105,24 @@ export class ReconcilePendingRepository implements IReconcilePendingRepository {
     });
   }
 
+  public async markAgedAlerted(
+    scope: AccountingScope,
+    item: Pick<ReconcilePendingItem, 'id' | 'lastSeenAt'>,
+    marks: { now: Date; alertedBefore: Date },
+  ): Promise<number> {
+    const result = await prisma.reconcilePendingItem.updateMany({
+      where: {
+        ...accountingScopeWhere(scope),
+        id: item.id,
+        lastSeenAt: item.lastSeenAt,
+        resolvedAt: null,
+        OR: [{ alertedAt: null }, { alertedAt: { lt: marks.alertedBefore } }],
+      },
+      data: { alertedAt: marks.now, lastSeenAt: item.lastSeenAt },
+    });
+    return result.count;
+  }
+
   public async findById(
     scope: AccountingScope,
     id: string,
