@@ -2,6 +2,15 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { register, login } from '../controllers/authController';
 import { me, logout } from '@/controllers/authUtilityController';
+import {
+  changeRecoveryPhone,
+  changeRecoveryPhrase,
+  confirmRecoveryPhrase,
+  confirmSecondFactor,
+  disableSecondFactor,
+  getSecondFactor,
+  setupSecondFactor,
+} from '@/controllers/secondFactorController';
 
 const router = Router();
 
@@ -24,10 +33,33 @@ const registerLimiter = rateLimit({
   message: { error: 'Too many sign-up attempts. Please wait 1 minute before trying again.' },
 });
 
+// Segundo fator, escolha 15 b: senha errada nas rotas que pedem senha, 5 por conta em 1 h, somadas. Conta antes de
+// conferir (rajada em paralelo não passa de 5) e devolve o que não foi senha errada. Em memória: quem ainda não ligou
+// não tem linha onde contar, e o deploy roda um processo. A conferência de código e de frase conta no banco.
+const wrongPasswordLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => String(req.headers['x-user-id']), // posto pelo `authMiddleware`; o do cliente é apagado
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => !res.locals.wrongPassword,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { code: 'TOO_MANY_ATTEMPTS', message: 'Too many wrong password attempts. Please try again later.' },
+});
+
 router.post('/register', registerLimiter, register);
 router.post('/login', loginLimiter, login);
 router.get('/me', me);
 router.post('/logout', logout);
+
+router.get('/second-factor', getSecondFactor);
+router.post('/second-factor/setup', wrongPasswordLimiter, setupSecondFactor);
+router.post('/second-factor/confirm', confirmSecondFactor);
+router.post('/second-factor/disable', wrongPasswordLimiter, disableSecondFactor);
+router.post('/second-factor/recovery-phrase', wrongPasswordLimiter, changeRecoveryPhrase);
+router.post('/second-factor/recovery-phrase/confirm', confirmRecoveryPhrase);
+// Fora do prefixo do fator: vale sem ele, e o funcionário não alcança (o gate abre só `second-factor`).
+router.post('/recovery-phone', wrongPasswordLimiter, changeRecoveryPhone);
 
 export default router;
 

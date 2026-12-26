@@ -1,0 +1,93 @@
+// GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
+// Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export interface RecoveryPhoneInput {
+phone: string
+code?: string
+currentPassword?: string
+}
+export interface RecoveryPhraseChangeResponseInput {
+/**
+ * @minItems 12
+ * @maxItems 12
+ */
+recoveryPhrase: [string, string, string, string, string, string, string, string, string, string, string, string, ...(string)[]]
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+confirmPositions: [number, number, number, ...(number)[]]
+}
+export interface RecoveryPhraseChangeInput {
+currentPassword: string
+code: string
+}
+export interface RecoveryPhraseConfirmInput {
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+words: [{
+position: number
+word: string
+}, {
+position: number
+word: string
+}, {
+position: number
+word: string
+}, ...({
+position: number
+word: string
+})[]]
+}
+export interface SecondFactorConfirmResponseInput {
+enabledAt: string
+}
+export interface SecondFactorConfirmInput {
+code: string
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+words: [{
+position: number
+word: string
+}, {
+position: number
+word: string
+}, {
+position: number
+word: string
+}, ...({
+position: number
+word: string
+})[]]
+}
+export interface SecondFactorDisableInput {
+currentPassword: string
+}
+export interface SecondFactorSetupResponseInput {
+secret: string
+otpauthUri: string
+/**
+ * @minItems 12
+ * @maxItems 12
+ */
+recoveryPhrase: [string, string, string, string, string, string, string, string, string, string, string, string, ...(string)[]]
+/**
+ * @minItems 3
+ * @maxItems 3
+ */
+confirmPositions: [number, number, number, ...(number)[]]
+}
+export interface SecondFactorSetupInput {
+currentPassword: string
+phone?: string
+}
+export interface SecondFactorStatusInput {
+enabled: boolean
+enabledAt: (string | null)
+recoveryPhraseCreatedAt: (string | null)
+setupPending: boolean
+phoneLast4: (string | null)
+}

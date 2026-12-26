@@ -22923,6 +22923,367 @@
         }
       }
     },
+    "/api/auth/second-factor": {
+      "get": {
+        "summary": "Estado do segundo fator da própria conta",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "enabled, enabledAt, recoveryPhraseCreatedAt, setupPending, phoneLast4"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          }
+        }
+      }
+    },
+    "/api/auth/second-factor/setup": {
+      "post": {
+        "summary": "Gera o segredo e a frase de 12 palavras",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "secret, otpauthUri, recoveryPhrase, confirmPositions"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          },
+          "503": {
+            "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
+    "/api/auth/second-factor/confirm": {
+      "post": {
+        "summary": "Liga o fator e reemite a sessão deste aparelho",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "words"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "position": {
+                          "type": "integer"
+                        },
+                        "word": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "enabledAt; cookie de sessão novo"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "503": {
+            "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
+    "/api/auth/second-factor/disable": {
+      "post": {
+        "summary": "Desliga o fator e reemite a sessão deste aparelho",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cookie de sessão novo"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          }
+        }
+      }
+    },
+    "/api/auth/second-factor/recovery-phrase": {
+      "post": {
+        "summary": "Gera uma frase nova, pendente até a confirmação",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "code"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "recoveryPhrase, confirmPositions"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          },
+          "503": {
+            "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
+    "/api/auth/second-factor/recovery-phrase/confirm": {
+      "post": {
+        "summary": "Passa a valer a frase nova",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "words"
+                ],
+                "properties": {
+                  "words": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "position": {
+                          "type": "integer"
+                        },
+                        "word": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Frase trocada"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "503": {
+            "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
+    "/api/auth/recovery-phone": {
+      "post": {
+        "summary": "Troca o telefone de recuperação (só o dono da conta)",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone"
+                ],
+                "description": "Com o fator ligado, code; sem ele, currentPassword",
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "currentPassword": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Telefone trocado"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, VALIDATION_ERROR ou erro de negócio (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "description": "MEMBER_ROUTE_NOT_ENABLED"
+          },
+          "409": {
+            "description": "Estado não permite a operação"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          },
+          "503": {
+            "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
     "/api/analytics/presets": {
       "get": {
         "summary": "List all analytics preset groups for the current user",

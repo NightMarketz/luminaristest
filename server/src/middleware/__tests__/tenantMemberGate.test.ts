@@ -80,6 +80,9 @@ describe('tenantMemberGate', () => {
       ['PUT', '/api/users/me'],
       ['PATCH', '/api/users/me/preferences'],
       ['GET', '/api/tenant/me'],
+      ['GET', '/api/auth/second-factor'],
+      ['POST', '/api/auth/second-factor/setup'],
+      ['POST', '/api/auth/second-factor/recovery-phrase/confirm'],
     ])('%s %s → passa pelo gate', async (method, path) => {
       const res = await asMember(request(app)[method.toLowerCase() as 'get'](path));
       expect(res.status).toBe(200);
@@ -88,6 +91,18 @@ describe('tenantMemberGate', () => {
 
     it('HEAD dobra para GET também nas rotas abertas', async () => {
       expect((await asMember(request(app).head('/api/auth/me'))).status).toBe(200);
+    });
+  });
+
+  describe('segundo fator (BRIEF item 19): o prefixo abre GET e POST, nada mais', () => {
+    it.each([
+      ['POST', '/api/auth/recovery-phone'],
+      ['GET', '/api/auth/second-factorx'],
+      ['DELETE', '/api/auth/second-factor/trusted-devices/x'],
+      ['PUT', '/api/auth/second-factor'],
+    ])('%s %s → 403', async (method, path) => {
+      const res = await asMember(request(app)[method.toLowerCase() as 'get'](path));
+      expect([res.status, res.body.code]).toEqual([403, 'MEMBER_ROUTE_NOT_ENABLED']);
     });
   });
 
