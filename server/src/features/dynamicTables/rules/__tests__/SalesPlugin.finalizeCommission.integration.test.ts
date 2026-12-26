@@ -15,6 +15,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -58,7 +59,7 @@ describe('SalesPlugin × comissões — Finalized materializa a comissão COM a 
     const product = await post(tables.products, { name: 'Shampoo 300ml', usageType: 'Sale' });
     expect(product.status).toBe(201);
     productId = product.body.data.id;
-    expect((await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+    await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
 
     const sale = await post(tables.sales, { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });
     expect(sale.status).toBe(201);
