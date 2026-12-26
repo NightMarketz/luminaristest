@@ -68,7 +68,7 @@ export default function FloatingAddWidgetButton({ onAddWidget, onClearLayout }: 
         <div className="fixed bottom-8 right-8 z-50 flex flex-col items-end pointer-events-none" ref={menuRef}>
             {/* Popover Menu */}
             <div
-                className={`mb-3 w-72 origin-bottom-right transition-all duration-200 ease-out transform ${isOpen ? 'scale-100 opacity-100 translate-y-0 pointer-events-auto' : 'scale-95 opacity-0 translate-y-2 pointer-events-none'
+                className={`mb-3 w-72 origin-bottom-right transition-all duration-200 ease-out transform ${isOpen ? 'scale-100 opacity-100 translate-y-0 pointer-events-auto' : 'scale-95 opacity-0 translate-y-2 pointer-events-none invisible'
                     }`}
             >
                 <div className="bg-white/95 dark:bg-neutral-900/95 backdrop-blur-xl border border-gray-200/60 dark:border-gray-800/60 rounded-lg shadow-2xl overflow-hidden p-1">
