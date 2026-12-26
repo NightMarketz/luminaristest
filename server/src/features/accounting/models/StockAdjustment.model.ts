@@ -28,6 +28,22 @@ export const ADJUSTMENT_PHYSICAL_BATCH = 25;
 /** Why the steps of an intent stopped on a rule (not on a crash). `ACCOUNTING_PERIOD_NOT_OPEN` is the ledger's own code. */
 export const ADJUSTMENT_BLOCKED_REASONS = ['PHYSICAL_BLOCKED', 'ACCOUNTING_PERIOD_NOT_OPEN', 'LEDGER_BLOCKED'] as const;
 export type AdjustmentBlockedReason = (typeof ADJUSTMENT_BLOCKED_REASONS)[number];
+/** The detail of the pending item: what stopped and what to do about it. No product name: the item is not the document. */
+export const ADJUSTMENT_BLOCKED_DETAILS: Record<AdjustmentBlockedReason, string> = {
+  PHYSICAL_BLOCKED: 'O estoque físico recusou o movimento do ajuste: confira o saldo e as reservas dos produtos e tente de novo.',
+  ACCOUNTING_PERIOD_NOT_OPEN: 'O mês do lançamento está fechado: reabra o mês ou tente de novo com outra data.',
+  LEDGER_BLOCKED: 'O lançamento do ajuste foi recusado: confira o plano de contas da unidade e tente de novo.',
+};
+
+/** An intent this old, with nobody holding it, stopped: the reconcile takes it (EV-13). A blocked one is tried again at the same pace. */
+export const ADJUSTMENT_STALLED_MS = 5 * 60_000;
+
+/** An intent whose steps stopped, with its owning tenant. */
+export interface StalledStockAdjustment {
+  ownerUserId: string;
+  unitId: string;
+  adjustmentId: string;
+}
 
 /** Statuses whose `coveredCents` still occupies the imported opening balance; a reversed adjustment gives it back. */
 export const COVERING_ADJUSTMENT_STATUSES = ['APPLYING', 'APPLIED', 'REVERSING'] as const satisfies readonly StockAdjustmentStatus[];

@@ -7,10 +7,12 @@
  *              teste: StockAdjustmentService.passos.integration.test.ts › "período fecha entre a transação e o lançamento: APPLYING com ACCOUNTING_PERIOD_NOT_OPEN; reaberto, termina"
  *   commit 2 — fecho: CAS APPLYING → APPLIED + entryId, only by the lease holder, with the audit event
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o razão e o fecho: a retomada acha o lançamento que já existe e grava o entryId dele"
- *   reconcile — resume(): reruns the steps left, each idempotent by its own key; `create` with the same key goes through it. A new
+ *   reconcile — resume(): reruns the steps left, each idempotent by its own key; `create` with the same key goes through it, and so
+ *              does the reconcile pass over every intent older than 5 minutes that nobody holds (`reconcileStockAdjustments`). A new
  *              date is taken together with the lease, and only while the entry does not exist
  *              teste: StockAdjustmentService.passos.integration.test.ts › "queda entre o físico e o razão: repetir o pedido com a mesma chave retoma, sem segunda linha física"
  *              teste: StockAdjustmentService.retomada.integration.test.ts › "lançamento que já existe: data nova é 409 e não muda nada; sem data, ou com a mesma, termina"
+ *              teste: StockAdjustmentService.retomada.integration.test.ts › "termina o que parou há mais de 5 minutos, indo ou voltando; não toca no recente nem no que alguém está fazendo"
  *   fora da tx — the intent, its lines and the subledger movements commit BEFORE, in one transaction of their own; then the
  *              physical rows, one commit per batch, read by `detailKey` before the write; the on-demand accounts are ensured
  *              before `postEntry`, create-if-missing
@@ -37,12 +39,14 @@ import {
   ADJUSTMENT_INTENT_STATUSES,
   ADJUSTMENT_LEASE_MS,
   ADJUSTMENT_LEASE_SLACK_MS,
+  ADJUSTMENT_STALLED_MS,
   OPENING_REFUSAL_ALREADY_VALUED,
   OPENING_REFUSAL_REASONS,
   REVERSAL_REFUSALS,
   type AdjustmentBlockedReason,
   type OpeningRefusalReason,
   type ReversalRefusal,
+  type StalledStockAdjustment,
   type StockAdjustmentKind,
   type StockAdjustmentStatus,
 } from '../models/StockAdjustment.model';
@@ -103,7 +107,7 @@ export class StockAdjustmentService {
   constructor(
     private readonly adjustmentRepo: IStockAdjustmentRepository,
     private readonly inventoryRepo: Pick<IInventoryRepository, 'findAllActive' | 'findProductRefsWithLiveInbound' | 'findSaleProductsWithCogs'>,
-    private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved'>,
+    private readonly pendingRepo: Pick<IReconcilePendingRepository, 'findUnresolved' | 'resolvePending'>,
     private readonly pendingService: Pick<ReconcilePendingService, 'rescan'>,
     private readonly postingRepo: Pick<IPostingRepository, 'sumLiveBalanceBySource'>,
     private readonly journalEntryRepo: Pick<IJournalEntryRepository, 'findBySource'>,
@@ -173,6 +177,12 @@ export class StockAdjustmentService {
     if (won) return this.runSteps(scope, adjustment, lease.owner);
     if (this.isIntent(adjustment)) throw new AdjustmentBusyError();
     return this.toResponse(adjustment);
+  }
+
+  /** Every tenant's intents that stopped (EV-13). Only the reconcile calls it: no person asks, so there is no policy to check. */
+  async listStalled(now = new Date()): Promise<StalledStockAdjustment[]> {
+    const rows = await this.adjustmentRepo.findStalled(now, new Date(now.getTime() - ADJUSTMENT_STALLED_MS));
+    return rows.map(({ id, userId, unitId }) => ({ ownerUserId: userId, unitId, adjustmentId: id }));
   }
 
   /** Once the entry exists its day is settled: the document and the ledger say the same one. The stock keeps the day it moved. */
@@ -254,6 +264,7 @@ export class StockAdjustmentService {
         ? await this.adjustmentRepo.markReversed(scope, id, owner, entryId, tx)
         : await this.adjustmentRepo.markApplied(scope, id, owner, entryId, tx);
       if (!closed) throw new AdjustmentBusyError();
+      await this.pendingRepo.resolvePending(scope, INVENTORY_ADJUSTMENT_SOURCE_TYPE, id, tx);
       if (adjustment.status === 'REVERSING') return;
       await this.audit(scope, tx, 'inventory.adjustment_applied', adjustment, {
         occurredOn: adjustment.occurredOn,
