@@ -2,8 +2,7 @@ import prisma from '../../../lib/prisma';
 import type { Prisma, WithholdingProfile } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
-import type { PerfilRetencaoDados } from '../models/withholdingProfile';
-import type { IWithholdingProfileRepository } from './IWithholdingProfileRepository';
+import type { IWithholdingProfileRepository, WithholdingProfileData } from './IWithholdingProfileRepository';
 
 /** Prisma-backed `withholding_profiles` (RETENCOES-FONTE PR-1, item 6). Soft-delete; linha viva = `deletedAt: null`. */
 export class WithholdingProfileRepository implements IWithholdingProfileRepository {
@@ -31,13 +30,13 @@ export class WithholdingProfileRepository implements IWithholdingProfileReposito
     return this.db(tx).withholdingProfile.findMany({ where: { ...accountingScopeWhere(scope), counterpartyId, naturezaServico, deletedAt: null } });
   }
 
-  public async create(scope: AccountingScope, counterpartyId: string, data: PerfilRetencaoDados, tx?: Prisma.TransactionClient): Promise<WithholdingProfile> {
+  public async create(scope: AccountingScope, counterpartyId: string, data: WithholdingProfileData, tx?: Prisma.TransactionClient): Promise<WithholdingProfile> {
     return this.db(tx).withholdingProfile.create({
       data: { ...accountingScopeWhere(scope), counterpartyId, ...data, createdById: scope.actorUserId, updatedById: scope.actorUserId },
     });
   }
 
-  public async update(scope: AccountingScope, id: string, data: PerfilRetencaoDados, tx?: Prisma.TransactionClient): Promise<WithholdingProfile> {
+  public async update(scope: AccountingScope, id: string, data: WithholdingProfileData, tx?: Prisma.TransactionClient): Promise<WithholdingProfile> {
     return this.db(tx).withholdingProfile.update({ where: { id, ...accountingScopeWhere(scope) }, data: { ...data, updatedById: scope.actorUserId } });
   }
 
