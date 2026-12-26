@@ -44,7 +44,7 @@ export const duplicateOf = (error: ImportError | null): CadastroImportDuplicate 
   error?.code === 'FILE_ALREADY_IMPORTED' ? (error.details as CadastroImportDuplicate) : null;
 
 export type ImportStep = 'upload' | 'preview' | 'result';
-export type ImportWork = 'upload' | 'open' | 'commit' | 'undo';
+export type ImportWork = 'upload' | 'open' | 'commit' | 'undo' | 'discard';
 
 interface History {
   items: CadastroImportJob[];
@@ -219,6 +219,13 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
       setStep('preview');
     }), [run, unitId]);
 
+  /** Prévia que não gravou nada: sai das pendentes sem data de estorno e sem recarregar as listas da tela. */
+  const discard = useCallback((target: CadastroImportJob) =>
+    run('discard', async (alive) => {
+      const next = await service.undo(unitId, target.id);
+      if (alive()) setHistory((h) => ({ ...h, items: h.items.map((j) => (j.id === next.id ? next : j)) }));
+    }), [run, unitId]);
+
   /** Chama `step` até `done`; para sozinho se o servidor deixar de avançar. */
   const loop = useCallback(async (
     start: CadastroImportJob,
@@ -318,7 +325,7 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
     unitsError: unitsSource.failed,
     retryUnits: unitsSource.retry,
     step, work, action, error, job, rows, fileWarnings, history,
-    loadHistory, reset, upload, openPrevious, commit, undo, undoStock, undoFailure, clearUndoFailure, download,
+    loadHistory, reset, upload, openPrevious, discard, commit, undo, undoStock, undoFailure, clearUndoFailure, download,
   };
 }
 

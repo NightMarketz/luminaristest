@@ -65,6 +65,9 @@ export function ImportAssistant({ kind, onClose, onDataChanged, unitId, onGoToAd
     } else ask(t('undo.title'), t('undo.message'), t('undo.confirm'), () => void state.undo(target));
   };
 
+  const askDiscard = (job: CadastroImportJob) =>
+    ask(t('discard.title'), t('discard.message'), t('discard.confirm'), () => void state.discard(job));
+
   // O diálogo da data sai quando o estorno é aceito (o passo vira resultado); na recusa ele fica, com o motivo.
   const reversalOpen = !!reversing && !(state.step === 'result' && state.action === 'undo' && state.job?.id === reversing.id);
 
@@ -91,7 +94,7 @@ export function ImportAssistant({ kind, onClose, onDataChanged, unitId, onGoToAd
         ) : noUnit ? (
           <p className="text-sm font-semibold">{t('upload.no_units')}</p>
         ) : state.step === 'upload' ? (
-          <UploadStep key={state.unitId} kind={kind} state={state} onUndo={askUndo} onGoToAdjustments={goToAdjustments} />
+          <UploadStep key={state.unitId} kind={kind} state={state} onUndo={askUndo} onDiscard={askDiscard} onGoToAdjustments={goToAdjustments} />
         ) : state.step === 'preview' ? (
           <PreviewStep state={state} />
         ) : (
