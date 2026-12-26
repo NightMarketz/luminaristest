@@ -1022,10 +1022,17 @@ model AccountingDataExchangeRow {
   field          String? // offending column, when applicable
   targetType     String? // ACCOUNT | JOURNAL_ENTRY (set after commit)
   targetId       String? // created entity id (plain string, not a FK)
+  // BE-INCR-IMPORTACAO-PLANILHA IP-6: só as linhas de cadastro preenchem; as contábeis ficam nulas.
+  action         String? // CREATE | UPDATE | SKIP
+  externalCode   String? // coluna `codigo` da planilha; casa o registro numa importação futura
+  relatedWrites  String? // JSON [{ tableId, rowId, previousVersion, writtenVersion }] das outras linhas mudadas, sem dado pessoal
+  writtenVersion Int? // versão do registro que a importação gravou
+  previousVersion Int? // versão anterior (só UPDATE), para o desfazer
   createdAt      DateTime                  @default(now())
 
   @@index([userId, unitId, jobId])
   @@index([userId, unitId, groupKey])
+  @@index([userId, externalCode])
   @@map("accounting_data_exchange_rows")
 }
 

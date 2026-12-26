@@ -10,7 +10,18 @@ import type {
   CreateRowInput,
   UpdateRowInput,
   StaleFailedJob,
+  CadastroImportKind,
+  CadastroJobTransition,
+  CadastroRowCount,
 } from '../models/DataExchange.model';
+import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
+
+const CODES_PER_QUERY = 500;
+
+const SO_CADASTRO = { kind: { in: [...CADASTRO_IMPORT_KINDS] } };
+
+/** IP-5: todo método contábil que lê ou escreve job passa por aqui; job de cadastro fica fora (404 / não entra). */
+const SEM_CADASTRO = { kind: { notIn: [...CADASTRO_IMPORT_KINDS] } };
 
 /**
  * Prisma-backed repository for the Data Exchange staging tables. The only place touching
@@ -20,7 +31,7 @@ import type {
 export class DataExchangeRepository implements IDataExchangeRepository {
   public async failStaleProcessing(olderThan: Date): Promise<StaleFailedJob[]> {
     const candidatos = await prisma.accountingDataExchangeJob.findMany({
-      where: { status: 'PROCESSING', updatedAt: { lt: olderThan } },
+      where: { status: 'PROCESSING', updatedAt: { lt: olderThan }, ...SEM_CADASTRO },
       select: { id: true, userId: true, unitId: true, kind: true },
     });
     const vencidos: StaleFailedJob[] = [];
@@ -102,6 +113,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       ...(filter.direction ? { direction: filter.direction } : {}),
       ...(filter.kind ? { kind: filter.kind } : {}),
       ...(filter.status ? { status: filter.status } : {}),
+      AND: [SEM_CADASTRO], // `AND`: o filtro `kind` do chamador não pode sobrescrever a exclusão
       ...(filter.year
         ? {
             periodStart: { gte: new Date(Date.UTC(filter.year, 0, 1)) },
@@ -128,7 +140,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<AccountingDataExchangeJob | null> {
     return (tx ?? prisma).accountingDataExchangeJob.findFirst({
-      where: { id, ...accountingScopeWhere(scope) },
+      where: { id, ...accountingScopeWhere(scope), ...SEM_CADASTRO },
     });
   }
 
@@ -139,7 +151,7 @@ export class DataExchangeRepository implements IDataExchangeRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<AccountingDataExchangeJob> {
     const { count } = await (tx ?? prisma).accountingDataExchangeJob.updateMany({
-      where: { id, ...accountingScopeWhere(scope) },
+      where: { id, ...accountingScopeWhere(scope), ...SEM_CADASTRO },
       data,
     });
     if (count === 0) {
@@ -168,6 +180,8 @@ export class DataExchangeRepository implements IDataExchangeRepository {
         errorCode: r.errorCode ?? null,
         errorMessage: r.errorMessage ?? null,
         field: r.field ?? null,
+        action: r.action ?? null,
+        externalCode: r.externalCode ?? null,
       })),
     });
     return count;
@@ -234,6 +248,160 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       if (s.supersedesJobId) map.set(s.supersedesJobId, s.id);
     }
     return map;
+  }
+
+  // ── Importação de cadastro (BE-INCR-IMPORTACAO-PLANILHA). Só enxergam kind de cadastro, por dono e unidade. ──
+
+  public async findCadastroJob(
+    scope: AccountingScope,
+    id: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<AccountingDataExchangeJob | null> {
+    return (tx ?? prisma).accountingDataExchangeJob.findFirst({
+      where: { id, ...accountingScopeWhere(scope), ...SO_CADASTRO },
+    });
+  }
+
+  public async listCadastroJobs(
+    scope: AccountingScope,
+    filter: { kind?: CadastroImportKind; page: number; limit: number },
+  ): Promise<{ items: AccountingDataExchangeJob[]; total: number }> {
+    const where = { ...accountingScopeWhere(scope), ...(filter.kind ? { kind: filter.kind } : SO_CADASTRO) };
+    const [items, total] = await Promise.all([
+      prisma.accountingDataExchangeJob.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      }),
+      prisma.accountingDataExchangeJob.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  public async listCadastroRows(
+    scope: AccountingScope,
+    jobId: string,
+    filter: { status?: string; page: number; limit: number },
+  ): Promise<{ items: AccountingDataExchangeRow[]; total: number }> {
+    const where = {
+      ...accountingScopeWhere(scope),
+      jobId,
+      job: SO_CADASTRO,
+      ...(filter.status ? { status: filter.status } : {}),
+    };
+    const [items, total] = await Promise.all([
+      prisma.accountingDataExchangeRow.findMany({
+        where,
+        orderBy: { rowNumber: 'asc' },
+        skip: (filter.page - 1) * filter.limit,
+        take: filter.limit,
+      }),
+      prisma.accountingDataExchangeRow.count({ where }),
+    ]);
+    return { items, total };
+  }
+
+  /** Vários jobs numa consulta só (a lista de importações não faz uma por item). */
+  public async countCadastroRows(
+    scope: AccountingScope,
+    jobIds: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<CadastroRowCount[]> {
+    const groups = await (tx ?? prisma).accountingDataExchangeRow.groupBy({
+      by: ['jobId', 'status', 'action'],
+      where: { ...accountingScopeWhere(scope), jobId: { in: jobIds }, job: SO_CADASTRO },
+      _count: { _all: true },
+    });
+    return groups.map((g) => ({ jobId: g.jobId, status: g.status, action: g.action, count: g._count._all }));
+  }
+
+  /** As próximas `limit` linhas ainda não gravadas, na ordem do arquivo. */
+  public async findNextValidRows(
+    scope: AccountingScope,
+    jobId: string,
+    limit: number,
+    tx?: Prisma.TransactionClient,
+  ): Promise<AccountingDataExchangeRow[]> {
+    return (tx ?? prisma).accountingDataExchangeRow.findMany({
+      where: { ...accountingScopeWhere(scope), jobId, job: SO_CADASTRO, status: 'VALID' },
+      orderBy: { rowNumber: 'asc' },
+      take: limit,
+    });
+  }
+
+  /** `false` = outra chamada venceu (ou o job não está num estado que permite). O `updateMany` renova `updatedAt`. */
+  public async transitionCadastroJob(
+    scope: AccountingScope,
+    id: string,
+    transition: CadastroJobTransition,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { from, to, staleBefore, data } = transition;
+    const { count } = await (tx ?? prisma).accountingDataExchangeJob.updateMany({
+      where: {
+        id,
+        ...accountingScopeWhere(scope),
+        ...SO_CADASTRO,
+        OR: [{ status: { in: [...from] } }, ...(staleBefore ? [{ status: to, updatedAt: { lt: staleBefore } }] : [])],
+      },
+      data: { ...data, status: to },
+    });
+    return count === 1;
+  }
+
+  /**
+   * O job anterior do mesmo arquivo que impede o reenvio sem `force`: concluído, ou parado no meio com linha gravada, e não
+   * desfeito. O mais novo primeiro.
+   */
+  public async findPriorCadastroJob(
+    scope: AccountingScope,
+    kind: CadastroImportKind,
+    sha256: string,
+    tx?: Prisma.TransactionClient,
+  ): Promise<AccountingDataExchangeJob | null> {
+    return (tx ?? prisma).accountingDataExchangeJob.findFirst({
+      where: {
+        ...accountingScopeWhere(scope),
+        kind,
+        sha256,
+        status: { not: 'UNDONE' },
+        OR: [{ status: { in: ['COMMITTED', 'PARTIAL'] } }, { committedRows: { gt: 0 } }],
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * `externalCode → targetId` de várias chaves de uma vez, só de linha `COMMITTED` do mesmo dono e tipo (todas as unidades).
+   * Os ids de cada código vêm do mais novo para o mais velho: quem chama usa o primeiro que ainda existe.
+   */
+  public async findExternalCodeTargets(
+    ownerUserId: string,
+    kind: CadastroImportKind,
+    codes: string[],
+    tx?: Prisma.TransactionClient,
+  ): Promise<Map<string, string[]>> {
+    // Fatiado aqui: deixar o Prisma fatiar um `in` de milhares de códigos com `orderBy` derruba o motor no SQLite
+    // (limite de parâmetros). Cada código cai numa fatia só, então a ordem por código se mantém.
+    const unicos = [...new Set(codes)];
+    const rows: Array<{ externalCode: string | null; targetId: string | null }> = [];
+    for (let i = 0; i < unicos.length; i += CODES_PER_QUERY) {
+      rows.push(
+        ...(await (tx ?? prisma).accountingDataExchangeRow.findMany({
+          where: { userId: ownerUserId, externalCode: { in: unicos.slice(i, i + CODES_PER_QUERY) }, status: 'COMMITTED', job: { kind } },
+          select: { externalCode: true, targetId: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        })),
+      );
+    }
+    const targets = new Map<string, string[]>();
+    for (const { externalCode, targetId } of rows) {
+      if (!externalCode || !targetId) continue;
+      const ids = targets.get(externalCode) ?? [];
+      if (!ids.includes(targetId)) targets.set(externalCode, [...ids, targetId]);
+    }
+    return targets;
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
