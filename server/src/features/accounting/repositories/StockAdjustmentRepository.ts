@@ -3,10 +3,18 @@ import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 import { centsFromDb } from '../../platform/public/money';
-import { COVERING_ADJUSTMENT_STATUSES, type AdjustmentBlockedReason } from '../models/StockAdjustment.model';
-import type { CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
+import {
+  ADJUSTMENT_INTENT_STATUSES,
+  COVERING_ADJUSTMENT_STATUSES,
+  type AdjustmentBlockedReason,
+  type StockAdjustmentStatus,
+} from '../models/StockAdjustment.model';
+import type { AdjustmentLease, CreateStockAdjustmentData, IStockAdjustmentRepository, StockAdjustmentWithLines } from './IStockAdjustmentRepository';
 
 const withLines = { lines: { orderBy: { productRef: 'asc' } } } as const;
+/** Nobody holds the possession at `now`: never taken, given back, or past its time. */
+const leaseFree = (now: Date): Prisma.StockAdjustmentWhereInput => ({ OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }] });
+const LEASE_CLEARED = { blockedReason: null, leaseOwner: null, leaseUntil: null } as const;
 
 /**
  * Prisma-backed stock adjustment document (see the contract). No business rule here. The possession and the final status move
@@ -47,33 +55,46 @@ export class StockAdjustmentRepository implements IStockAdjustmentRepository {
     return tx.stockAdjustment.update({ where: { id, ...accountingScopeWhere(scope) }, data: coverage, include: withLines });
   }
 
-  public async claimLease(scope: AccountingScope, id: string, lease: { owner: string; now: Date; until: Date }): Promise<boolean> {
-    return this.updateApplying(
-      scope,
-      { id, OR: [{ leaseUntil: null }, { leaseUntil: { lt: lease.now } }] },
-      { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null },
-    );
+  public async claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease): Promise<boolean> {
+    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id, ...leaseFree(lease.now) }, { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null });
+  }
+
+  public async startReversal(
+    scope: AccountingScope,
+    id: string,
+    from: Extract<StockAdjustmentStatus, 'APPLIED' | 'APPLYING'>,
+    { reversalDate, reversalReason, lease }: { reversalDate: string; reversalReason: string | null; lease: AdjustmentLease },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const possession = { leaseOwner: lease.owner, leaseUntil: lease.until, blockedReason: null };
+    const data = { status: 'REVERSING', reversalDate, reversalReason, reversedById: scope.actorUserId, ...possession };
+    return this.updateIn([from], scope, { id, ...leaseFree(lease.now) }, data, tx);
   }
 
   public async renewLease(scope: AccountingScope, id: string, lease: { owner: string; validPast: Date; until: Date }, tx?: Prisma.TransactionClient): Promise<boolean> {
-    return this.updateApplying(scope, { id, leaseOwner: lease.owner, leaseUntil: { gt: lease.validPast } }, { leaseUntil: lease.until }, tx);
+    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id, leaseOwner: lease.owner, leaseUntil: { gt: lease.validPast } }, { leaseUntil: lease.until }, tx);
   }
 
   public async releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean> {
-    return this.updateApplying(scope, { id, leaseOwner: owner }, { leaseOwner: null, leaseUntil: null, blockedReason });
+    return this.updateIn(ADJUSTMENT_INTENT_STATUSES, scope, { id, leaseOwner: owner }, { leaseOwner: null, leaseUntil: null, blockedReason });
   }
 
-  public async markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null): Promise<boolean> {
-    return this.updateApplying(scope, { id, leaseOwner: owner }, { status: 'APPLIED', entryId, blockedReason: null, leaseOwner: null, leaseUntil: null });
+  public async markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null, tx: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateIn(['APPLYING'], scope, { id, leaseOwner: owner }, { status: 'APPLIED', entryId, ...LEASE_CLEARED }, tx);
   }
 
-  private async updateApplying(
+  public async markReversed(scope: AccountingScope, id: string, owner: string, reversalEntryId: string | null, tx: Prisma.TransactionClient): Promise<boolean> {
+    return this.updateIn(['REVERSING'], scope, { id, leaseOwner: owner }, { status: 'REVERSED', reversalEntryId, ...LEASE_CLEARED }, tx);
+  }
+
+  private async updateIn(
+    statuses: readonly StockAdjustmentStatus[],
     scope: AccountingScope,
     where: Prisma.StockAdjustmentWhereInput,
     data: Prisma.StockAdjustmentUpdateManyMutationInput,
     tx?: Prisma.TransactionClient,
   ): Promise<boolean> {
-    const { count } = await (tx ?? prisma).stockAdjustment.updateMany({ where: { ...where, ...accountingScopeWhere(scope), status: 'APPLYING', deletedAt: null }, data });
+    const { count } = await (tx ?? prisma).stockAdjustment.updateMany({ where: { ...where, ...accountingScopeWhere(scope), status: { in: [...statuses] }, deletedAt: null }, data });
     return count === 1;
   }
 

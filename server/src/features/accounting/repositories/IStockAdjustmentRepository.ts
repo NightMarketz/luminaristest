@@ -4,6 +4,13 @@ import type { AdjustmentBlockedReason, StockAdjustmentKind, StockAdjustmentStatu
 
 export type StockAdjustmentWithLines = Prisma.StockAdjustmentGetPayload<{ include: { lines: true } }>;
 
+/** Exclusive possession of the steps: who runs them and until when. */
+export interface AdjustmentLease {
+  owner: string;
+  now: Date;
+  until: Date;
+}
+
 export interface CreateStockAdjustmentLineData {
   productRef: string;
   qtyDelta: number;
@@ -44,8 +51,20 @@ export interface IStockAdjustmentRepository {
 
   setCoverage(scope: AccountingScope, id: string, coverage: { coveredCents: number; postCents: number }, tx: Prisma.TransactionClient): Promise<StockAdjustmentWithLines>;
 
-  /** Takes the possession of an `APPLYING` adjustment nobody holds at `now` and clears its old reason. `false`: held or finished. */
-  claimLease(scope: AccountingScope, id: string, lease: { owner: string; now: Date; until: Date }): Promise<boolean>;
+  /** Takes the possession of an intent (`APPLYING` or `REVERSING`) nobody holds at `now` and clears its old reason. `false`: held or finished. */
+  claimLease(scope: AccountingScope, id: string, lease: AdjustmentLease): Promise<boolean>;
+
+  /**
+   * `from` → `REVERSING` together with the possession, when nobody holds it at `now`. In the same transaction as the subledger
+   * movements of the reversal: if one of them is refused, the state does not move either. `false`: held, or in another state.
+   */
+  startReversal(
+    scope: AccountingScope,
+    id: string,
+    from: Extract<StockAdjustmentStatus, 'APPLIED' | 'APPLYING'>,
+    data: { reversalDate: string; reversalReason: string | null; lease: AdjustmentLease },
+    tx: Prisma.TransactionClient,
+  ): Promise<boolean>;
 
   /**
    * Extends a possession still held by `owner` and valid past `validPast`. `false`: stop, somebody else may own the steps. With the
@@ -57,7 +76,10 @@ export interface IStockAdjustmentRepository {
   releaseLease(scope: AccountingScope, id: string, owner: string, blockedReason?: AdjustmentBlockedReason): Promise<boolean>;
 
   /** `APPLYING` → `APPLIED` with the entry id, only by the holder. */
-  markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null): Promise<boolean>;
+  markApplied(scope: AccountingScope, id: string, owner: string, entryId: string | null, tx: Prisma.TransactionClient): Promise<boolean>;
+
+  /** `REVERSING` → `REVERSED` with the id of the reversal entry (null when nothing had been posted), only by the holder. */
+  markReversed(scope: AccountingScope, id: string, owner: string, reversalEntryId: string | null, tx: Prisma.TransactionClient): Promise<boolean>;
 
   /** Long enough for the subledger movements of a 500-line document. */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
