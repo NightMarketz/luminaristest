@@ -87,6 +87,11 @@ function asInputClass(className: string | undefined): string {
   return className ?? '';
 }
 
+/** Sem isto o campo com erro não diz que é inválido nem lê a mensagem quando recebe o foco. */
+function ariaErrorProps(props: FieldComponentProps) {
+  return { 'aria-invalid': props['aria-invalid'], 'aria-describedby': props['aria-describedby'] };
+}
+
 const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
   string: (props) => {
     const n = String(props.name || '').toLowerCase();
@@ -117,6 +122,7 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
       readOnly: props.readOnly,
       disabled: props.disabled,
       label: props.label,
+      ...ariaErrorProps(props),
     };
 
     if (format === 'email' || n.includes('email')) return <InputField {...inputBase} type="email" />;
@@ -135,6 +141,7 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
       readOnly={props.readOnly}
       disabled={props.disabled}
       label={props.label}
+      {...ariaErrorProps(props)}
       type="number"
     />
   ),
@@ -148,6 +155,7 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
       readOnly={props.readOnly}
       disabled={props.disabled}
       label={props.label}
+      {...ariaErrorProps(props)}
       type="date"
     />
   ),
@@ -161,6 +169,7 @@ const fieldComponentMap: Record<string, ComponentType<FieldComponentProps>> = {
       readOnly={props.readOnly}
       disabled={props.disabled}
       label={props.label}
+      {...ariaErrorProps(props)}
       type="datetime-local"
     />
   ),

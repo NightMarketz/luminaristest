@@ -1,4 +1,4 @@
-import React, { ReactNode, useState, useCallback } from 'react';
+import React, { ReactNode, useState, useCallback, useRef } from 'react';
 import { useTranslation } from 'next-i18next';
 import dynamic from 'next/dynamic';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
@@ -13,6 +13,7 @@ const DynamicForm = dynamic(
 );
 
 import { Modal } from '@/components/ui/Modal';
+import { useFocusOnRefusal } from '@/lib/hooks/useFocusOnRefusal';
 
 /**
  * Shape of API error responses surfaced by DynamicTableService.
@@ -68,6 +69,13 @@ export function FloatingActionButton({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  // Primeiro o campo marcado; sem ele, a mensagem geral.
+  const refused = useFocusOnRefusal(
+    () => bodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? errorRef.current ?? bodyRef.current,
+  );
+
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
     setIsDirty(false);
@@ -96,10 +104,12 @@ export function FloatingActionButton({
       return false;
     }
 
+    let saved = false;
     try {
       await DynamicTableService.createRecord(tableId, { data: formData }, { silent: true });
       setIsModalOpen(false);
       if (onSuccess) onSuccess();
+      saved = true;
       return true;
     } catch (err: unknown) {
       const explained = await rules?.explainRefusal?.(err, formData);
@@ -125,8 +135,9 @@ export function FloatingActionButton({
       return false;
     } finally {
       setIsSubmitting(false);
+      if (!saved) refused();
     }
-  }, [tableId, tableSchema, onSuccess, rules, t]);
+  }, [tableId, tableSchema, onSuccess, rules, t, refused]);
 
   return (
     <>
@@ -159,9 +170,9 @@ export function FloatingActionButton({
           isDirty={isDirty}
           themeColor={themeColor || 'bg-blue-600'}
         >
-          <div className="p-5">
+          <div ref={bodyRef} tabIndex={-1} className="p-5">
             {error && (
-              <div className="mb-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 px-3 py-2 text-sm">
+              <div ref={errorRef} role="alert" tabIndex={-1} className="mb-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 px-3 py-2 text-sm">
                 {error}
               </div>
             )}
