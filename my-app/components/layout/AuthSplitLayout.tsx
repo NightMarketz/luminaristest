@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
 import { useTranslation } from 'next-i18next';
 import { useRouter } from 'next/router';
@@ -20,6 +20,7 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({ children, titl
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
+  const langButtonRef = useRef<HTMLButtonElement>(null);
 
   const languages = [
     { code: 'pt', label: 'Português (BR)', flag: '🇧🇷' },
@@ -30,6 +31,7 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({ children, titl
 
   const changeLanguage = (locale: string) => {
     setIsLangDropdownOpen(false);
+    langButtonRef.current?.focus(); // o item escolhido some junto com o menu
     router.push(router.pathname, router.asPath, { locale });
   };
 
@@ -39,6 +41,7 @@ export const AuthSplitLayout: React.FC<AuthSplitLayoutProps> = ({ children, titl
       <div className="absolute top-6 right-6 z-50 flex items-center gap-3 animate-in fade-in duration-1000">
         <div className="relative">
           <button
+            ref={langButtonRef}
             onClick={() => setIsLangDropdownOpen(!isLangDropdownOpen)}
             className="h-10 px-4 flex items-center gap-2 text-xs font-bold rounded-2xl bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 transition-all duration-200 border border-slate-200 dark:border-white/10"
             aria-label="Change language"
