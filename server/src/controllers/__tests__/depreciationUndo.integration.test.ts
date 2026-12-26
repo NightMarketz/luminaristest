@@ -200,6 +200,43 @@ describe('desfazer a cota de depreciação pelo bem', () => {
     expect(await bem(id)).toMatchObject({ status: 'FULLY_DEPRECIATED', accumulatedDepreciationCents: 120_000n });
   });
 
+  describe('mês sem cota antes de um mês já lançado', () => {
+    /** Janeiro e março no razão; fevereiro foi desfeito e não voltou. */
+    async function comFevereiroSemCota(code: string): Promise<string> {
+      const id = await bemAtivo(code);
+      await rodar('2026-01', '2026-02');
+      expect((await desfazer(id, '2026-02')).status).toBe(200);
+      await rodar('2026-03');
+      expect((await bem(id)).accumulatedDepreciationCents).toBe(20_000n);
+      return id;
+    }
+
+    it('rodar março de novo não soma ao bem a cota de fevereiro, que não está no razão', async () => {
+      const id = await comFevereiroSemCota('D-17');
+
+      const denovo = await post('/fixed-assets/depreciation/run', { yearMonth: '2026-03' });
+
+      expect(denovo.body.data).toMatchObject({ posted: 0, skipped: 1 });
+      expect((await bem(id)).accumulatedDepreciationCents).toBe(20_000n);
+      expect(await acumuladoNoRazao(id)).toBe(20_000n);
+      // Rodar fevereiro é o que traz a cota de volta, com lançamento.
+      await rodar('2026-02');
+      expect((await bem(id)).accumulatedDepreciationCents).toBe(30_000n);
+      expect(await acumuladoNoRazao(id)).toBe(30_000n);
+    });
+
+    it('baixar o bem em março tira do razão só o que está nele', async () => {
+      const id = await comFevereiroSemCota('D-18');
+
+      const { version } = await bem(id);
+      const baixa = await post(`/fixed-assets/${id}/dispose`, { assetId: id, disposedAt: '2026-03-20', proceedsCents: 0, version });
+
+      expect(baixa.status).toBe(200);
+      const saida = await prisma.posting.findFirstOrThrow({ where: { account: { code: '1.2.9.1' }, entry: { sourceType: 'fixed_asset.disposal', sourceId: id } } });
+      expect(saida.debitCents).toBe(20_000n);
+    });
+  });
+
   describe('queda entre o estorno no razão e a correção do bem', () => {
     async function comQueda(id: string, yearMonth: string) {
       const queda = jest.spyOn(FixedAssetRepository.prototype, 'addAccumulated').mockRejectedValueOnce(new Error('queda simulada'));

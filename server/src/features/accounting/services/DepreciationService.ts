@@ -307,8 +307,8 @@ export class DepreciationService {
 
   /**
    * Um ativo, um mês (item 12/13). Read-first decide `posted` vs `skipped`; dentro do ramo
-   * `skipped` (entry já existe), o predicado barato [D3] completa a tx2 sozinho se ela ficou
-   * pendente de um crash anterior — sem repostar tx1.
+   * `skipped` (entry já existe), completa a tx2 sozinho se ela ficou pendente de um crash
+   * anterior, sem repostar tx1 e só até o que o razão tem.
    */
   private async postQuotaStep(
     scope: AccountingScope,
@@ -331,14 +331,14 @@ export class DepreciationService {
     const isAmortization = klass.kind === 'AMORTIZATION_LEASEHOLD';
 
     if (existing) {
-      // [D3] predicado barato — sem somar o razão: o que falta para bater com a cumulativa
-      // esperada até este mês. `cumK` já é o alvo TOTAL (o `activate()` semeia
-      // `accumulatedDepreciationCents := openingAccumulatedCents`, e cada quota soma em cima —
-      // `opening` NÃO entra de novo aqui, senão dobra a base de um ativo com ativação retroativa
-      // (achado do review independente: fórmula anterior somava `opening` a mais no reparo).
-      const owed = cumK - asset.accumulatedDepreciationCents;
+      // [D3] predicado barato, sem somar o razão: o acumulado já alcança a cumulativa esperada até este mês (`cumK` é o alvo
+      // TOTAL, já com `opening`). Abaixo dela há duas causas, e só o razão as separa: tx2 que não rodou (o crédito está lá, falta
+      // no bem) ou mês anterior sem cota (não está lá, e rodar aquele mês é o que o lança). Só a primeira se completa aqui.
+      if (cumK <= asset.accumulatedDepreciationCents) return { asset, outcome: 'skipped' };
+      const acumulado = await this.acumuladoDoRazao(scope, asset);
+      const owed = acumulado - asset.accumulatedDepreciationCents;
       if (owed <= 0n) return { asset, outcome: 'skipped' };
-      const nextStatus = cumK === base ? ('FULLY_DEPRECIATED' as const) : undefined;
+      const nextStatus = acumulado === base ? ('FULLY_DEPRECIATED' as const) : undefined;
       const repaired = await this.completeTx2(scope, asset, owed, nextStatus, yearMonth, existing.id);
       return { asset: repaired, outcome: 'skipped' };
     }

@@ -203,10 +203,11 @@ describe('DepreciationService.runMonth — idempotência (2ª chamada, memória 
 
 describe('DepreciationService.runMonth — predicado barato [D3]: tx2 pendente de um crash anterior', () => {
   it('entry já existe (tx1 feita) mas accumulated não reflete → completa SÓ a tx2, sem repostar', async () => {
-    const { service, assetState, postedEntries, postEntry, addAccumulated, auditAppend } = makeHarness();
+    const { service, assetState, postedEntries, creditsByAssetPrefix, postEntry, addAccumulated, auditAppend } = makeHarness();
     // Simula uma chamada anterior que crashou entre tx1 (postEntry, já gravou a entry) e tx2
     // (addAccumulated, nunca rodou — accumulated continua 0).
     postedEntries.set('asset-1:2026-01', { id: 'entry-crash' });
+    creditsByAssetPrefix.set('asset-1:', 833); // o crédito que a tx1 deixou no razão
 
     const result = await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-01' });
     expect(result).toEqual({ yearMonth: '2026-01', posted: 0, skipped: 1, failed: [] });
@@ -226,8 +227,9 @@ describe('DepreciationService.runMonth — predicado barato [D3]: tx2 pendente d
       openingAccumulatedCents: 40_000n,
       accumulatedDepreciationCents: 40_000n,
     });
-    const { service, assetState, addAccumulated, postedEntries } = makeHarness({ asset });
+    const { service, assetState, addAccumulated, postedEntries, creditsByAssetPrefix } = makeHarness({ asset });
     postedEntries.set('asset-1:2026-01', { id: 'entry-crash' });
+    creditsByAssetPrefix.set('asset-1:', 833); // o crédito que a tx1 deixou no razão
 
     const result = await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-01' });
     expect(result).toEqual({ yearMonth: '2026-01', posted: 0, skipped: 1, failed: [] });
@@ -240,6 +242,46 @@ describe('DepreciationService.runMonth — predicado barato [D3]: tx2 pendente d
       { tx: true },
     );
     expect(assetState.accumulatedDepreciationCents).toBe(40_833n); // NÃO 80_833n
+  });
+
+  it('mês pulado não é tx2 pendente: bem de janeiro com a 1ª rodada em março, rodar março de novo não soma nada', async () => {
+    const { service, assetState, addAccumulated, auditAppend } = makeHarness();
+    await runMonths(service, 2026, 3, 1);
+    expect(assetState.accumulatedDepreciationCents).toBe(834n); // só a cota de março
+
+    const denovo = await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-03' });
+
+    expect(denovo).toMatchObject({ posted: 0, skipped: 1 });
+    expect(assetState.accumulatedDepreciationCents).toBe(834n);
+    expect(addAccumulated).toHaveBeenCalledTimes(1);
+    expect(auditAppend).toHaveBeenCalledTimes(1);
+  });
+
+  it('queda na tx2 de março com fevereiro pulado: completa só a cota de março', async () => {
+    const { service, assetState, postEntry, addAccumulated } = makeHarness();
+    await runMonths(service, 2026, 1, 1);
+    addAccumulated.mockRejectedValueOnce(new Error('queda simulada'));
+    await expect(service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-03' })).rejects.toThrow('queda simulada');
+    expect(assetState.accumulatedDepreciationCents).toBe(833n);
+
+    await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-03' });
+
+    expect(assetState.accumulatedDepreciationCents).toBe(833n + 834n);
+    expect(postEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it('último mês rodado de novo com um mês pulado: o bem só fica FULLY_DEPRECIATED quando o mês que falta é lançado', async () => {
+    const { service, assetState, creditsByAssetPrefix } = makeHarness({ asset: makeAssetState({ annualRateBp: 10_000 }) });
+    await runMonths(service, 2026, 1, 1);
+    await runMonths(service, 2026, 3, 10);
+
+    await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-12' });
+    expect(assetState.status).toBe('ACTIVE');
+    expect(assetState.accumulatedDepreciationCents).toBe(BigInt(creditsByAssetPrefix.get('asset-1:')!));
+
+    await service.runMonth(scope, { unitId: 'unit-1', yearMonth: '2026-02' });
+    expect(assetState).toMatchObject({ status: 'FULLY_DEPRECIATED', accumulatedDepreciationCents: 100_000n });
+    expect(creditsByAssetPrefix.get('asset-1:')).toBe(100_000);
   });
 });
 
