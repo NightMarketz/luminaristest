@@ -15,7 +15,7 @@ interface Envelope<T> {
 const CTX = 'Perfil fiscal';
 const BASE = '/accounting/product-fiscal-profiles';
 
-// espelha server/src/features/accounting/services/ProductFiscalProfileService.ts (ProductFiscalProfileView)
+// espelha server/src/features/accounting/paises/br/services/ProductFiscalProfileService.ts (ProductFiscalProfileView)
 export interface ProductFiscalProfileView {
   productRef: string;
   ncm: string;

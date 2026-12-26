@@ -80,7 +80,7 @@ export interface FiscalProfileView {
   updatedAt: string;
 }
 
-// espelha server/src/features/accounting/services/ServiceFiscalProfileService.ts:13-24
+// espelha server/src/features/accounting/paises/br/services/ServiceFiscalProfileService.ts:13-24
 export interface ServiceFiscalProfileView {
   serviceRef: string;
   cTribNac: string;
