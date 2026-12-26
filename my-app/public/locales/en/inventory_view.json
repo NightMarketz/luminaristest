@@ -92,7 +92,8 @@
     "error_generic": "Error registering movement.",
     "purchase_blocked_title": "Purchases go through Accounts Payable",
     "purchase_blocked_message": "Register the purchase in Accounting → Accounts Payable (\"Inventory purchase\" type): it books the supplier bill, values the product at moving average and records the physical inbound automatically.",
-    "purchase_blocked_link": "Open Accounts Payable"
+    "purchase_blocked_link": "Open Accounts Payable",
+    "sale_entry_hint": "Entries for sale products are not recorded here: the first load is the Opening stock, and purchases go through Accounts Payable."
   },
   "reasons": {
     "Purchase": "Purchase",
