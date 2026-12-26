@@ -79,6 +79,8 @@ export const ALERT_SOURCES = [
   // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
   'document_processing',
   'document_maintenance',
+  // BE-INCR-IMPORTACAO-PLANILHA IP-18: limpeza do arquivo e dos dados pessoais da importação de cadastro.
+  'cadastro_import_retention',
 ] as const;
 
 export const ALERT_EVENTS = [

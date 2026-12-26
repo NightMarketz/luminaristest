@@ -10,6 +10,7 @@ import request from 'supertest';
 import { pushTestSchema, resetDb, disconnectDb, seedUnit } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
 import { DynamicTableWriteEffects } from '@/features/integration/services/DynamicTableWriteEffects';
+import * as attachmentStorage from '@/lib/attachmentStorage';
 import { DataExchangeRepository } from '@/features/accounting/repositories/DataExchangeRepository';
 import {
   app, commit, csv, jobUrl, liveData, rowsOf, setupOwner, staged, tableId, upload, UNIT,
@@ -35,6 +36,33 @@ const serviceFile = (n: number) =>
   csv('nome;categoria;preco;duracao_min', ...Array.from({ length: n }, (_, i) => `Servico ${i};Cabelo;10,00;30`));
 
 const services = () => getFactory().getDynamicTableService();
+
+describe('arquivo bruto (critério 19, primeira parte)', () => {
+  it('sai do disco ao fim da confirmação', async () => {
+    const { auth } = await setupOwner();
+    const jobId = await staged(auth, CUSTOMERS, csv('nome', 'Ana'));
+    const { storageKey } = await jobOf(jobId);
+    expect(await attachmentStorage.fileExists(storageKey as string)).toBe(true);
+
+    expect((await commit(auth, jobId)).body.data.status).toBe('COMMITTED');
+    expect(await attachmentStorage.fileExists(storageKey as string)).toBe(false);
+    expect((await jobOf(jobId)).storageKey).toBeNull();
+  });
+
+  it('se não sair, a confirmação vale do mesmo jeito e a chave fica para a rotina', async () => {
+    const { owner, auth } = await setupOwner();
+    const jobId = await staged(auth, CUSTOMERS, csv('nome', 'Ana'));
+    jest.spyOn(DataExchangeRepository.prototype, 'clearCadastroStorageKey').mockRejectedValueOnce(new Error('disco preso'));
+
+    const res = await commit(auth, jobId);
+    expect([res.status, res.body.data.status]).toEqual([200, 'COMMITTED']);
+    expect(await liveData(owner.id, 'customers')).toHaveLength(1);
+    expect((await jobOf(jobId)).storageKey).not.toBeNull();
+
+    await getFactory().getCadastroImportRetentionService().run();
+    expect((await jobOf(jobId)).storageKey).toBeNull();
+  });
+});
 
 describe('gravar (critérios 1, 2, 3, 9, 11, 12)', () => {
   it('CSV em Windows-1252 cria os clientes com acento e CPF no formato da tela; reenvio bloqueia e, forçado, atualiza', async () => {

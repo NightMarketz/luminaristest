@@ -18,6 +18,10 @@ import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
 
 const CODES_PER_QUERY = 500;
 const COM_DADO_PESSOAL = { OR: [{ rawJson: { not: '' } }, { normalizedJson: { not: null } }] };
+const RETENCAO = { id: true, status: true, storageKey: true, createdAt: true, updatedAt: true } as const;
+/** `aliveSince` ausente não poupa nada ("Resetar sistema"). */
+const semConfirmacaoViva = (aliveSince?: Date) =>
+  aliveSince ? { NOT: { status: 'COMMITTING', updatedAt: { gte: aliveSince } } } : {};
 
 const SO_CADASTRO = { kind: { in: [...CADASTRO_IMPORT_KINDS] } };
 
@@ -437,6 +441,62 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       if (!ids.includes(targetId)) targets.set(externalCode, [...ids, targetId]);
     }
     return targets;
+  }
+
+  // ── IP-18: guarda e limpeza. A rotina varre todos os donos; só enxerga kind de cadastro. ──
+
+  /** Jobs com arquivo a apagar (vencido ou confirmado) ou com linha a limpar; confirmação viva fica de fora. */
+  public async listCadastroRetentionJobs(cut: { fileBefore: Date; rowsBefore: Date; aliveSince: Date }) {
+    return prisma.accountingDataExchangeJob.findMany({
+      where: {
+        ...SO_CADASTRO,
+        ...semConfirmacaoViva(cut.aliveSince),
+        OR: [
+          {
+            storageKey: { not: null },
+            OR: [{ createdAt: { lt: cut.fileBefore } }, { status: { in: ['COMMITTED', 'PARTIAL', 'FAILED', 'UNDONE'] } }],
+          },
+          { createdAt: { lt: cut.rowsBefore }, rows: { some: COM_DADO_PESSOAL } },
+        ],
+      },
+      select: RETENCAO,
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  public async listCadastroJobsOfOwner(ownerUserId: string) {
+    return prisma.accountingDataExchangeJob.findMany({ where: { userId: ownerUserId, ...SO_CADASTRO }, select: RETENCAO });
+  }
+
+  public async listCadastroRowsWithPersonalData(jobId: string, take: number, aliveSince?: Date) {
+    return prisma.accountingDataExchangeRow.findMany({
+      where: { jobId, job: { ...SO_CADASTRO, ...semConfirmacaoViva(aliveSince) }, ...COM_DADO_PESSOAL },
+      select: { id: true, errorCode: true, field: true, errorMessage: true },
+      orderBy: { rowNumber: 'asc' },
+      take,
+    });
+  }
+
+  /** A condição da confirmação viva é relida no próprio `UPDATE`: quem confirmar no meio não perde as linhas. */
+  public async purgeCadastroRows(ids: string[], errorMessage: string | null, aliveSince?: Date): Promise<number> {
+    const { count } = await prisma.accountingDataExchangeRow.updateMany({
+      where: { id: { in: ids }, job: { ...SO_CADASTRO, ...semConfirmacaoViva(aliveSince) } },
+      data: { rawJson: '', normalizedJson: null, errorMessage },
+    });
+    return count;
+  }
+
+  /** `updatedAt` é o sinal de vida da confirmação: não muda, e se já mudou a chave fica para o próximo ciclo. */
+  public async clearCadastroStorageKey(job: { id: string; updatedAt: Date }): Promise<void> {
+    await prisma.accountingDataExchangeJob.updateMany({
+      where: { id: job.id, updatedAt: job.updatedAt, ...SO_CADASTRO },
+      data: { storageKey: null, updatedAt: job.updatedAt },
+    });
+  }
+
+  /** As linhas saem em cascata. */
+  public async deleteCadastroJob(ownerUserId: string, jobId: string): Promise<void> {
+    await prisma.accountingDataExchangeJob.deleteMany({ where: { id: jobId, userId: ownerUserId, ...SO_CADASTRO } });
   }
 
   /** De quais destes jobs ainda há dado pessoal guardado (o contrário é o `personalDataPurged` do contrato). */

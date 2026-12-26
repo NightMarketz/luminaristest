@@ -125,6 +125,9 @@ describe('desfazer criação', () => {
     expect(res.body.data).toMatchObject({ status: 'UNDONE', undoneRows: 1, keptRows: 2 });
     expect((await liveData(owner.id, 'customers')).map((c) => c.data.name)).toEqual(['Deve', 'Agendado']);
     expect(await reasons(auth, jobId)).toEqual([['UNDONE', null], ['KEPT', 'IN_USE'], ['KEPT', 'IN_USE']]);
+    // O motivo diz qual tabela segura, em português.
+    const last = await prisma.accountingDataExchangeRow.findFirstOrThrow({ where: { jobId }, orderBy: { rowNumber: 'desc' } });
+    expect(last.errorMessage).toContain('O cadastro está em uso em \\"Agenda\\": foi mantido.');
   });
 
   it('produto: apaga com a linha de estoque; com saldo ou com preço posto depois em outra unidade, fica', async () => {
