@@ -48,3 +48,19 @@ describe('FloatingActionButton — erro de criação aparece uma vez', () => {
     expect({ toasts, banners }).not.toEqual({ toasts: 1, banners: 1 });
   });
 });
+
+describe('FloatingActionButton — recusa de regra', () => {
+  it('`details` só com `code` mostra a mensagem do servidor, em vez de não dizer nada', async () => {
+    const MSG = 'O estoque mínimo precisa ser um número inteiro.';
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false, status: 400, statusText: 'Bad Request',
+      text: async () => JSON.stringify({ code: 'REORDER_POINT_INVALID', message: MSG, details: { code: 'REORDER_POINT_INVALID' } }),
+    } as unknown as Response);
+    const schema = { fields: [{ name: 'name', label: 'Name', type: 'string' }] } as unknown as ITableSchema;
+
+    render(<FloatingActionButton tableId="t1" tableSchema={schema}>Novo</FloatingActionButton>);
+    fireEvent.click(screen.getByRole('button', { name: /Novo/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByText(MSG)).toBeInTheDocument();
+  });
+});

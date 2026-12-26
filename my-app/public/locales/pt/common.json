@@ -240,6 +240,14 @@
       "inactive": "Inativos",
       "all": "Todos"
     },
+    "form": {
+      "barcode_invalid": "Código de barras inválido. Confira os números ou deixe em branco.",
+      "unit_too_long": "Use até 6 caracteres na unidade.",
+      "code_taken": "Este código já é do produto \"{{name}}\".",
+      "unit_change_title": "Trocar a unidade para {{to}}?",
+      "unit_change_message": "O saldo continua {{stock}}; agora são {{stock}} {{to}}. Nada é convertido.",
+      "unit_change_confirm": "Trocar unidade"
+    },
     "inactivate": "Inativar",
     "reactivate": "Reativar",
     "delete": "Apagar",

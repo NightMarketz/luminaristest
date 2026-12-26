@@ -240,6 +240,14 @@
       "inactive": "Inactive",
       "all": "All"
     },
+    "form": {
+      "barcode_invalid": "Invalid barcode. Check the digits or leave it blank.",
+      "unit_too_long": "Use up to 6 characters for the unit.",
+      "code_taken": "This code already belongs to the product \"{{name}}\".",
+      "unit_change_title": "Change the unit to {{to}}?",
+      "unit_change_message": "The balance stays {{stock}}; it is now {{stock}} {{to}}. Nothing is converted.",
+      "unit_change_confirm": "Change unit"
+    },
     "inactivate": "Deactivate",
     "reactivate": "Reactivate",
     "delete": "Delete",
