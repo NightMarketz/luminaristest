@@ -11,7 +11,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
-import { MdBlock, MdCheckCircle, MdInfo, MdKeyboardArrowRight } from 'react-icons/md';
+import { MdBlock, MdCheckCircle, MdInfo, MdKeyboardArrowRight, MdLibraryAdd } from 'react-icons/md';
 import { isTableSchema, type ITableSchema } from '../../../components/shared/dynamic-tables.client';
 import { UnitStockRow } from './UnitStockRow';
 import { RelationCell } from '../../shared/components/RelationCell';
@@ -22,6 +22,7 @@ import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
 import { unitOfMeasureOf } from '../../../shared/utils/unitOfMeasure';
 import type { RecordFormRules } from '../../../components/forms/recordFormRules';
 import { InactiveBadge } from '../../shared/components/InactiveBadge';
+import { variantGroupOf } from '../utils/variantGroups';
 import type {
     DynamicRecord,
     ProductData,
@@ -69,6 +70,8 @@ interface ProductRowProps {
     onDeleteClick?: (product: DynamicRecord<ProductData>) => void;
     /** Inativar (produto ativo) ou reativar (inativo) */
     onToggleActive?: (product: DynamicRecord<ProductData>) => void;
+    /** Criar variações; ausente quando a conta ainda não tem os campos. A ação é do produto de origem. */
+    onCreateVariants?: (product: DynamicRecord<ProductData>) => void;
     formRules?: RecordFormRules;
     /** Module capabilities */
     hasInventory?: boolean;
@@ -99,6 +102,7 @@ export function ProductRow({
     orderedCols,
     onDeleteClick,
     onToggleActive,
+    onCreateVariants,
     formRules,
     hasInventory = true,
     hasUnits = true,
@@ -118,6 +122,7 @@ export function ProductRow({
 
     const isActive = isActiveProduct(product);
     const unitOfMeasure = unitOfMeasureOf(product);
+    const canCreateVariants = onCreateVariants !== undefined && [null, product.id].includes(variantGroupOf(product));
     const toggleLabel = isActive ? t('products_view.inactivate', 'Inativar') : t('products_view.reactivate', 'Reativar');
     const d = product.data || {};
     const name = String(d.name || d.productName || '—');
@@ -225,8 +230,19 @@ export function ProductRow({
                                     editRules={formRules}
                                     onDeleteClick={onDeleteClick ? () => onDeleteClick(product) : undefined}
                                     deleteTitle={t('products_view.delete', 'Apagar')}
-                                    extraActions={onToggleActive && (
-                                        <button
+                                    extraActions={<>
+                                        {canCreateVariants && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onCreateVariants?.(product)}
+                                                title={t('products_view.variants.action')}
+                                                aria-label={`${t('products_view.variants.action')}: ${name}`}
+                                                className="p-2 rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors"
+                                            >
+                                                <MdLibraryAdd className="h-5 w-5" />
+                                            </button>
+                                        )}
+                                        {onToggleActive && (<button
                                             type="button"
                                             onClick={() => onToggleActive(product)}
                                             title={toggleLabel}
@@ -234,8 +250,8 @@ export function ProductRow({
                                             className="p-2 rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors"
                                         >
                                             {isActive ? <MdBlock className="h-5 w-5" /> : <MdCheckCircle className="h-5 w-5" />}
-                                        </button>
-                                    )}
+                                        </button>)}
+                                    </>}
                                     isWidgetMode={isWidgetMode}
                                     stopPropagation
                                 />
