@@ -4670,7 +4670,7 @@ model SecondFactorResetRequest {
   expiresAt    DateTime // availableAt + 168 h
   closedAt     DateTime?
   closedBy     String? // operador, "SESSION" ou "LOGIN"
-  closeReason  String? // só no cancelamento pela equipe; não vai à trilha
+  closeReason  String? // motivo da equipe, ou SESSION|LOGIN|DISABLED; fora da trilha
   createdAt    DateTime  @default(now())
 
   @@unique([userId, slot])

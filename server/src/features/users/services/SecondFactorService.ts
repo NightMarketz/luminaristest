@@ -111,11 +111,14 @@ export class SecondFactorService {
   }
 
   private async checkLoginCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
-    const { login, row } = await this.challenged(challenge);
+    const { login, row, tenantUserId } = await this.challenged(challenge);
     const keyring = this.keyring(); // sem chave: 503 antes de contar a tentativa
     await this.countAttempt(row.id);
     const counter = this.matchCode(row, code, keyring);
-    await this.repo.runTransaction((tx) => this.consume(row.id, counter, tx));
+    await this.repo.runTransaction(async (tx) => {
+      await this.consume(row.id, counter, tx);
+      await this.closeOpenReset(tx, { userId: login.user.id, tenantUserId }, login.user.id, 'LOGIN');
+    });
     return login;
   }
 
@@ -139,6 +142,7 @@ export class SecondFactorService {
       const version = await this.users.incrementTokenVersion(userId, tx);
       if (version !== login.tokenVersion + 1) throw challengeExpired();
       await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_PHRASE_USED);
+      await this.closeOpenReset(tx, { userId, tenantUserId }, userId, 'LOGIN');
       return version;
     });
     return { ...login, tokenVersion };
@@ -173,6 +177,8 @@ export class SecondFactorService {
         userId: targetUserId,
         via: 'ADMIN',
       });
+      const scope = { userId: actor.userId, tenantUserId: membership!.tenantUserId };
+      await this.closeOpenReset(tx, scope, targetUserId, 'DISABLED');
     });
   }
 
@@ -269,6 +275,37 @@ export class SecondFactorService {
     });
   }
 
+  /** Cancelamento por quem está na conta (item 49): só o pedido da própria conta, com a senha atual. */
+  public async cancelResetByOwner(actor: UserContext, currentPassword: string): Promise<void> {
+    this.authorize(actor);
+    await this.checkPassword(actor, currentPassword);
+    await this.repo.runTransaction(async (tx) => {
+      await this.repo.touchActive(actor.userId, tx); // toma o lock antes de ler o pedido (corrida com `efetivar`)
+      if (!(await this.closeOpenReset(tx, actor, actor.userId, 'SESSION'))) {
+        throw new ConflictError('Não há pedido de liberação aberto.', 'SECOND_FACTOR_RESET_REQUEST_NOT_FOUND');
+      }
+    });
+  }
+
+  /**
+   * Fecha o pedido aberto e não vencido de `accountId`, com a trilha, na transação de quem chama. Vale para quem cancela
+   * pela conta, entra com código ou frase, ou desliga o fator por outro caminho: um pedido antigo nunca desliga um fator
+   * ligado depois (item 50). `scope` é o dono da trilha; `userId` dele é quem age.
+   */
+  private async closeOpenReset(
+    tx: Tx,
+    scope: { userId: string; tenantUserId: string },
+    accountId: string,
+    via: 'SESSION' | 'LOGIN' | 'DISABLED',
+  ): Promise<boolean> {
+    const open = await this.repo.findOpenReset(accountId, tx);
+    const by = { closedBy: scope.userId, closeReason: via };
+    if (!open || !(await this.repo.cancelReset(open.id, by, new Date(), tx))) return false;
+    const payload = { userId: accountId, requestId: open.id, via };
+    await this.record(tx, scope, SECOND_FACTOR_RESET_CANCELLED, payload);
+    return true;
+  }
+
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
     this.authorize(actor);
     const keyring = this.keyring(); // antes de qualquer escrita: sem chave, nada é gravado
@@ -355,6 +392,7 @@ export class SecondFactorService {
       if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
       const version = await this.users.incrementTokenVersion(actor.userId, tx);
       await this.record(tx, actor, SECOND_FACTOR_DISABLED);
+      await this.closeOpenReset(tx, actor, actor.userId, 'DISABLED');
       return version;
     });
     return { tokenVersion };
@@ -433,12 +471,15 @@ export class SecondFactorService {
     const enabled = Boolean(row?.enabledAt);
     const pending = row ? await this.hasFreshPhrase(row) : false;
     const contact = actor.actorKind === 'OWNER' ? await this.recoveryContact.read(actor.userId) : null;
+    const reset = await this.repo.findOpenReset(actor.userId);
+    const open = reset && reset.expiresAt > new Date() ? reset : null;
     return {
       enabled,
       enabledAt: row?.enabledAt?.toISOString() ?? null,
       recoveryPhraseCreatedAt: row?.recoveryCreatedAt?.toISOString() ?? null,
       setupPending: !enabled && pending,
       phoneLast4: contact ? contact.phone.slice(-4) : null,
+      resetRequest: open && { requestedAt: open.createdAt.toISOString(), availableAt: open.availableAt.toISOString() },
     };
   }
 
