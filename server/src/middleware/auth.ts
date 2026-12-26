@@ -51,7 +51,6 @@ const publicApiRoutes: PublicRule[] = [
   // debaixo do mesmo caminho nasce rota que exige sessão.
   { path: '/api/auth/password-reset/request', method: 'POST', match: 'exact' },
   { path: '/api/auth/password-reset/confirm', method: 'POST', match: 'exact' },
-  { path: '/api/users', method: 'POST', match: 'exact' }, // public user registration
   { path: '/api/docs', method: 'GET', match: 'prefix' }, // swagger UI + openapi.json + static
   // BE-INCR-DFE (nó X10b, item 28, F-DFE-12) — o parceiro não tem credencial de sessão; a
   // verificação é `porta.verifyWebhook` (assinatura), não JWT. POST apenas — HEAD deriva de GET

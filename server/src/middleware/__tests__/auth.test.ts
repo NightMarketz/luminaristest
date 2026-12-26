@@ -376,7 +376,6 @@ describe('authMiddleware', () => {
       ['/api', 'GET'],
       ['/api/auth/login', 'POST'],
       ['/api/auth/register', 'POST'],
-      ['/api/users', 'POST'],
       ['/api/docs', 'GET'],
       ['/api/docs/openapi.json', 'GET'],
     ])('calls next() without a token for %s %s', async (path, method) => {
@@ -398,6 +397,13 @@ describe('authMiddleware', () => {
 
     it('does not let HEAD reach a protected route without a token', async () => {
       const { ctx, next } = await run(makeReq('/api/accounting/post', 'HEAD'));
+
+      expect(next).not.toHaveBeenCalled();
+      expect(ctx.statusCode).toBe(401);
+    });
+
+    it('POST /api/users exige sessão: o cadastro público é só /api/auth/register', async () => {
+      const { ctx, next } = await run(makeReq('/api/users', 'POST'));
 
       expect(next).not.toHaveBeenCalled();
       expect(ctx.statusCode).toBe(401);

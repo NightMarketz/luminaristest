@@ -264,7 +264,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 
 32. **Cadastro:** `RegisterSchema = CreateUserSchema.extend({ recoveryPhone })`, criado neste PR em `UserDto.ts`. O telefone é validado antes de criar a
     conta. Cria a conta e grava o telefone; se cair entre os dois, a conta nasce sem telefone e cai no item 34. Servidor
-    e tela do cadastro mudam no mesmo PR: um sem o outro quebra o cadastro.
+    e tela do cadastro mudam no mesmo PR: um sem o outro quebra o cadastro. `POST /api/users` deixa de aceitar cadastro
+    sem sessão e fica só para o `ADMIN`: duas portas públicas deixariam criar conta sem telefone (decidido pela sessão,
+    por delegação do dono, 22/12/2026).
 36. **Telas:** campo no cadastro (`signup.tsx`), com o texto "usado só para avisar você se alguém pedir a recuperação
     da conta"; página `/users/recovery-phone` para onde `withAuth` leva quem tem `phoneRequired`; carregando, erro com
     "tentar de novo", 375 px, teclado, pt e en. Build de produção (usa `withAuth`).

@@ -48,8 +48,9 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '500': { $ref: '#/components/responses/InternalServerError' }
  *     post:
- *       summary: Create a new user (admin or public signup)
+ *       summary: Create a new user (admin only; public signup is POST /api/auth/register)
  *       tags: [Users]
+ *       security: [{ bearerAuth: [] }]
  *       requestBody:
  *         required: true
  *         content:
@@ -66,6 +67,8 @@
  *       responses:
  *         '201': { description: User created successfully }
  *         '400': { $ref: '#/components/responses/BadRequestError' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '409': { description: Username or email already exists }
  *         '500': { $ref: '#/components/responses/InternalServerError' }
  *
