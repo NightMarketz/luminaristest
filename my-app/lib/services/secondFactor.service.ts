@@ -8,6 +8,7 @@ import type {
   RecoveryPhraseConfirmInput,
   SecondFactorConfirmInput,
   SecondFactorDisableInput,
+  SecondFactorResetCancelInput,
   SecondFactorResetInput,
   SecondFactorSetupInput,
   SecondFactorSetupResponseInput,
@@ -20,6 +21,9 @@ import type { TenantMeResponseInput } from '@/types/contracts/tenantAccess/Tenan
  * campo. Nada daqui guarda resposta: segredo e frase vivem só no estado de quem chamou.
  */
 type Envelope<T> = { success: boolean; data: T };
+
+/** Evento de `window`: esta aba mudou o segundo fator, e a faixa do pedido de liberação precisa reler o estado. */
+export const SECOND_FACTOR_CHANGED = 'luminaris:second-factor-changed';
 
 const SILENT = { silent: true };
 const BASE = '/auth/second-factor';
@@ -35,7 +39,12 @@ export const SecondFactorService = {
   actorKind: async () => (await read<TenantMeResponseInput>('/tenant/me')).actorKind,
   setup: (body: SecondFactorSetupInput) => send<SecondFactorSetupResponseInput>(`${BASE}/setup`, body),
   confirm: (body: SecondFactorConfirmInput) => send<unknown>(`${BASE}/confirm`, body),
-  disable: (body: SecondFactorDisableInput) => send(`${BASE}/disable`, body),
+  /** Desligar fecha o pedido de liberação aberto (item 50), então quem o mostra relê. */
+  disable: async (body: SecondFactorDisableInput) => {
+    await send(`${BASE}/disable`, body);
+    window.dispatchEvent(new Event(SECOND_FACTOR_CHANGED));
+  },
+  cancelReset: (body: SecondFactorResetCancelInput) => send(`${BASE}/reset-request/cancel`, body),
   changePhrase: (body: RecoveryPhraseChangeInput) =>
     send<RecoveryPhraseChangeResponseInput>(`${BASE}/recovery-phrase`, body),
   confirmPhrase: (body: RecoveryPhraseConfirmInput) => send(`${BASE}/recovery-phrase/confirm`, body),

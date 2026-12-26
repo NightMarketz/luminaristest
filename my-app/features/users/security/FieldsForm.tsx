@@ -16,6 +16,9 @@ interface Props {
   onSubmit: (values: Record<string, string>) => Promise<void>;
   onCancel: () => void;
   initialError?: unknown;
+  /** Prefixo dos ids, quando há outro formulário destes na mesma página. */
+  idPrefix?: string;
+  cancelLabel?: string;
   children?: React.ReactNode;
 }
 
@@ -34,7 +37,16 @@ const FIELD_PROPS = {
 } as const;
 
 /** Formulário de um passo: foco no primeiro campo, Enter envia, Esc cancela, um pedido por vez. */
-export function FieldsForm({ fields, submitLabel, onSubmit, onCancel, initialError, children }: Props) {
+export function FieldsForm({
+  fields,
+  submitLabel,
+  onSubmit,
+  onCancel,
+  initialError,
+  idPrefix = 'secondFactor',
+  cancelLabel,
+  children,
+}: Props) {
   const { t } = useTranslation('common');
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>(initialError ?? null);
@@ -91,7 +103,7 @@ export function FieldsForm({ fields, submitLabel, onSubmit, onCancel, initialErr
     >
       {children}
       {fields.map((field, index) => {
-        const id = `secondFactor-${field.name}`;
+        const id = `${idPrefix}-${field.name}`;
         return (
           <div key={field.name}>
             <label htmlFor={id} className="block text-sm font-bold text-gray-700 dark:text-gray-300 mb-1">
@@ -107,7 +119,7 @@ export function FieldsForm({ fields, submitLabel, onSubmit, onCancel, initialErr
               autoCapitalize="none"
               spellCheck={false}
               readOnly={loading}
-              aria-describedby={error ? 'secondFactor-error' : undefined}
+              aria-describedby={error ? `${idPrefix}-error` : undefined}
               value={values[field.name] ?? ''}
               onChange={(e) => {
                 const value = field.type === 'code' ? e.target.value.replace(/\D/g, '') : e.target.value;
@@ -119,7 +131,7 @@ export function FieldsForm({ fields, submitLabel, onSubmit, onCancel, initialErr
         );
       })}
       {error ? (
-        <p id="secondFactor-error" role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
+        <p id={`${idPrefix}-error`} role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">
           {secondFactorErrorMessage(error, t)}
         </p>
       ) : null}
@@ -128,7 +140,7 @@ export function FieldsForm({ fields, submitLabel, onSubmit, onCancel, initialErr
           {loading ? t('secondFactor.saving') : submitLabel}
         </button>
         <button type="button" className={SECONDARY} disabled={loading} onClick={onCancel}>
-          {t('secondFactor.cancel')}
+          {cancelLabel ?? t('secondFactor.cancel')}
         </button>
       </div>
     </form>
