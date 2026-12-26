@@ -304,15 +304,27 @@ export class InterestOnEquityService {
       await this.lancar(scope, row);
       return { outcome: 'completed' };
     } catch (error) {
-      const agora = await this.repo.findById(scope.ownerUserId, id);
-      const achado = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, id);
-      // Outra chamada concluiu ou cancelou enquanto esta falhava, ou o lançamento foi estornado à mão: a pendência ficaria sem objeto.
-      if (!agora || !faltaLancar(agora) || (achado && achado.standing !== 'LIVE')) {
+      if (!(await this.aindaFaltaLancar(s, id))) {
         await this.pendingRecorder.resolve(s, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, id);
         return { outcome: 'completed' };
       }
       await this.pendingRecorder.recordCancelFailure(s, { sourceType: JCP_LANCAMENTO_PENDING_SOURCE_TYPE, sourceId: id }, error, []);
       return cancelFailureResult(error, []);
+    }
+  }
+
+  /**
+   * Relido depois de uma falha: se outra chamada concluiu ou cancelou, ou se o lançamento foi estornado à mão, a pendência ficaria sem objeto.
+   * Quando nem a releitura responde, ainda falta, e a pendência sai com o erro original.
+   */
+  private async aindaFaltaLancar(s: AccountingScope, id: string): Promise<boolean> {
+    try {
+      const agora = await this.repo.findById(s.ownerUserId, id);
+      const achado = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, id);
+      return !!agora && faltaLancar(agora) && (!achado || achado.standing === 'LIVE');
+    } catch (releitura) {
+      logger.warn('JCP: não deu para reler o registro depois da falha do lançamento (a pendência é gravada)', { id, error: releitura });
+      return true;
     }
   }
 
