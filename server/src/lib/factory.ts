@@ -126,6 +126,8 @@ import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapte
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
+import { PartnerDistributionBr } from '../features/accounting/paises/br/adapters/PartnerDistributionBr'; // PAIS-NA-BORDA F5 P5
+import { ReferentialMappingLookupBr } from '../features/accounting/paises/br/adapters/ReferentialMappingLookupBr'; // PAIS-NA-BORDA F5 P5
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
@@ -1580,7 +1582,7 @@ export class ApplicationFactory {
       this.repositories.accountingReview,
       this.repositories.dataExchange,
       this.repositories.account,
-      this.repositories.referentialMapping,
+      new ReferentialMappingLookupBr(this.repositories.referentialMapping), // PAIS-NA-BORDA F5 P5
       this.repositories.counterparty,
       this.repositories.journalEntry,
       this.repositories.audit,
@@ -2276,8 +2278,7 @@ export class ApplicationFactory {
         this.repositories.partner,
         this.policies.accounting,
         auditService,
-        this.repositories.profitDistribution,
-        this.repositories.interestOnEquity,
+        new PartnerDistributionBr(this.repositories.profitDistribution, this.repositories.interestOnEquity), // PAIS-NA-BORDA F5 P5
       ),
       dpModule: dpModuleService, // BE-INCR-DP-F0-F1 PR-1
       dpPortResolver: new DpPortResolver(dpPortImplementations, (owner, c) => dpModuleService.modulosAtivosEm(owner, c)),

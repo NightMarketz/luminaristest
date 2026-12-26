@@ -1,9 +1,11 @@
 /**
  * D-2026-10-28-LACUNAS-EXECUTA-27-28 item 1 ("Bloquear remoção") — `PartnerService.remove`: sócio com distribuição de
- * lucros ou JCP → 409 `SOCIO_COM_DISTRIBUICAO` sem soft-delete; a checagem lê com a MESMA tx do soft-delete.
+ * lucros ou JCP → 409 `SOCIO_COM_DISTRIBUICAO` sem soft-delete; a checagem lê com a MESMA tx do soft-delete. Quais são as
+ * formas de distribuir é do país (`PartnerDistributionPort`, PAIS-NA-BORDA F5 P5); aqui vale com o adaptador do BR.
  */
 import { ConflictError, NotFoundError } from '../../../../lib/errors';
 import { PartnerService, PARTNER_DELETED } from '../PartnerService';
+import { PartnerDistributionBr } from '../../paises/br/adapters/PartnerDistributionBr';
 import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const scope = { ownerUserId: 'owner-1', unitId: 'unit-1', actorUserId: 'actor-1' } as unknown as AccountingScope;
@@ -20,7 +22,7 @@ function build(opts: { row?: typeof ROW | null; dividendo?: boolean; jcp?: boole
   const audit = { append: jest.fn(async () => undefined) };
   const distribuicoes = { existsDoSocio: jest.fn(async () => opts.dividendo ?? false) };
   const jcp = { existsAlocacaoDoSocio: jest.fn(async () => opts.jcp ?? false) };
-  const service = new PartnerService(repo as never, policy as never, audit as never, distribuicoes, jcp);
+  const service = new PartnerService(repo as never, policy as never, audit as never, new PartnerDistributionBr(distribuicoes, jcp));
   return { service, repo, audit, distribuicoes, jcp };
 }
 
@@ -43,6 +45,14 @@ describe('PartnerService.remove — gate de distribuição (D-2026-10-28 item 1)
     await expect(service.remove(scope, 'p-1')).rejects.toBeInstanceOf(ConflictError);
     expect(distribuicoes.existsDoSocio).toHaveBeenCalledWith('owner-1', 'p-1', TX);
     expect(jcp.existsAlocacaoDoSocio).toHaveBeenCalledWith('owner-1', 'p-1', TX);
+  });
+
+  it('porta que falha → o erro sobe, sem soft-delete nem auditoria', async () => {
+    const { service, repo, audit, distribuicoes } = build();
+    distribuicoes.existsDoSocio.mockRejectedValueOnce(new Error('porta caiu'));
+    await expect(service.remove(scope, 'p-1')).rejects.toThrow('porta caiu');
+    expect(repo.softDelete).not.toHaveBeenCalled();
+    expect(audit.append).not.toHaveBeenCalled();
   });
 
   it('sem distribuição → soft-delete + partner.deleted na mesma tx', async () => {
