@@ -42,9 +42,9 @@ export function PlanningFilterBar({
     const fieldLabels = useMemo<Record<string, string>>(() => {
         if (!schema?.fields || !Array.isArray(schema.fields)) return {};
         return Object.fromEntries(
-            schema.fields.map(f => [f.name, f.label || f.name])
+            schema.fields.map(f => [f.name, String(t(`database:fields.${f.name}`, f.label || f.name))])
         );
-    }, [schema]);
+    }, [schema, t]);
 
     const allowedFields = useMemo(
         () => getSchemaAllowedSortFields(schema),

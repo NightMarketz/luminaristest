@@ -82,6 +82,8 @@
         "tax": "Impostos",
         "total": "Total",
         "stock": "Estoque",
+        "nextExpiryDate": "Próximo vencimento",
+        "variantGroup": "Grupo de variação",
         "brand": "Marca",
         "sku": "SKU",
         "budget": "Orçamento",
