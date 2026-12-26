@@ -1,0 +1,112 @@
+{
+  "button": "Import",
+  "title": {
+    "IMPORT_CUSTOMERS": "Import customers",
+    "IMPORT_PRODUCTS": "Import products",
+    "IMPORT_SERVICES": "Import services"
+  },
+  "step": "Step {{number}} of 3: {{name}}",
+  "steps": { "upload": "send the spreadsheet", "preview": "review", "result": "result" },
+  "actions": {
+    "retry": "Try again",
+    "back": "Back",
+    "continue": "Continue",
+    "undo": "Undo",
+    "close": "Close",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "upload": {
+    "unit_label": "Records will go to unit",
+    "unit_fixed": "Records will go to unit {{unit}}",
+    "loading_units": "Loading units...",
+    "no_units": "Create a unit before importing.",
+    "template_intro": "Download the template, fill it in Excel and send it as CSV or XLSX.",
+    "template_csv": "Download CSV template",
+    "template_xlsx": "Download XLSX template",
+    "personal_data": "The spreadsheet has personal data. Send only what you use to serve your customers.",
+    "file_label": "File (CSV or XLSX)",
+    "create_only": "Create only: do not change what already exists",
+    "send": "Send and review",
+    "sending": "Sending..."
+  },
+  "duplicate": {
+    "message": "This file was already imported on {{date}}.",
+    "resume": "Continue the previous one ({{count}} left)",
+    "force": "Import anyway"
+  },
+  "history": {
+    "title": "Previous imports",
+    "empty": "No imports in this unit.",
+    "loading": "Loading imports...",
+    "more": "Show older",
+    "counts": "{{committed}} of {{total}} rows saved",
+    "status": {
+      "VALIDATED": "reviewed",
+      "COMMITTING": "saving",
+      "COMMITTED": "done",
+      "PARTIAL": "done with rows left out",
+      "FAILED": "failed",
+      "UNDONE": "undone"
+    }
+  },
+  "preview": {
+    "create": "Create",
+    "update": "Update",
+    "skip": "Skip",
+    "error": "With errors",
+    "tax_id_padded": "{{count}} row(s) had zeros added to the tax ID. Check them: it may be another document in the wrong column.",
+    "filter": "Filter rows",
+    "filter_all": "All ({{count}})",
+    "filter_errors": "Errors only ({{count}})",
+    "filter_warnings": "Warnings only ({{count}})",
+    "nothing": "There is no row to save. Fix the spreadsheet and send it again.",
+    "other_file": "Send another file",
+    "errors_csv": "Download errors (CSV)",
+    "errors_xlsx": "Download errors (XLSX)",
+    "import": "Import {{count}} rows",
+    "import_one": "Import {{count}} row"
+  },
+  "rows": {
+    "line": "Row {{number}}",
+    "code": "code {{code}}",
+    "page": "Page {{page}} of {{pages}}",
+    "empty": "No rows in this filter.",
+    "status": {
+      "VALID": "ready",
+      "INVALID": "with errors",
+      "COMMITTED": "saved",
+      "FAILED": "not saved",
+      "SKIPPED": "skipped",
+      "UNDONE": "undone",
+      "KEPT": "kept"
+    },
+    "action": { "CREATE": "will create", "UPDATE": "will update", "SKIP": "will skip" }
+  },
+  "result": {
+    "progress": "Saving progress",
+    "summary": "{{committed}} saved, {{failed}} not saved, {{remaining}} left.",
+    "keep_open": "You can close and continue later in \"Previous imports\".",
+    "failed_title": "Rows not saved",
+    "kept_title": "Rows that stayed",
+    "undo_this": "Undo this import",
+    "undoing": "Undoing: {{count}} reverted, {{kept}} stayed.",
+    "undone": "Undo: {{count}} reverted, {{kept}} stayed."
+  },
+  "close": {
+    "title": "Close the import?",
+    "message": "What was already done stays. You can continue later in \"Previous imports\"."
+  },
+  "undo": {
+    "title": "Undo this import?",
+    "message": "What the import created is deactivated and what it changed goes back. What was used or edited later stays.",
+    "confirm": "Undo"
+  },
+  "errors": {
+    "network": "No answer from the server. Check your connection.",
+    "forbidden": "You do not have permission for this import.",
+    "job_busy": "This import is already being saved. Wait a moment and try again.",
+    "preview_expired": "The preview expired. Send the file again.",
+    "stalled": "The server made no progress. Try to continue in a moment."
+  }
+}

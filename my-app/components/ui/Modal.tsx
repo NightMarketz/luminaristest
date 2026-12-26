@@ -76,7 +76,9 @@ export function Modal({
     };
 
     const handleEscapeKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // O Esc dado dentro de um diálogo aberto por cima (a confirmação, num portal no <body>) é dele.
+      const target = event.target as HTMLElement;
+      if (event.key === 'Escape' && !target.closest?.('[role="dialog"][data-modal-portal="true"]')) {
         handleClose();
       }
     };

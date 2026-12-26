@@ -1,0 +1,112 @@
+{
+  "button": "Importar",
+  "title": {
+    "IMPORT_CUSTOMERS": "Importar clientes",
+    "IMPORT_PRODUCTS": "Importar produtos",
+    "IMPORT_SERVICES": "Importar serviços"
+  },
+  "step": "Passo {{number}} de 3: {{name}}",
+  "steps": { "upload": "enviar a planilha", "preview": "conferir", "result": "resultado" },
+  "actions": {
+    "retry": "Tentar de novo",
+    "back": "Voltar",
+    "continue": "Continuar",
+    "undo": "Desfazer",
+    "close": "Fechar",
+    "previous": "Anterior",
+    "next": "Próxima"
+  },
+  "upload": {
+    "unit_label": "Vai entrar na unidade",
+    "unit_fixed": "Vai entrar na unidade {{unit}}",
+    "loading_units": "Carregando unidades...",
+    "no_units": "Cadastre uma unidade antes de importar.",
+    "template_intro": "Baixe o modelo, preencha no Excel e envie em CSV ou XLSX.",
+    "template_csv": "Baixar modelo CSV",
+    "template_xlsx": "Baixar modelo XLSX",
+    "personal_data": "A planilha tem dados pessoais. Envie só o que você usa para atender.",
+    "file_label": "Arquivo (CSV ou XLSX)",
+    "create_only": "Só criar: não mudar o que já existe",
+    "send": "Enviar e conferir",
+    "sending": "Enviando..."
+  },
+  "duplicate": {
+    "message": "Este arquivo já foi importado em {{date}}.",
+    "resume": "Continuar a anterior ({{count}} por gravar)",
+    "force": "Importar mesmo assim"
+  },
+  "history": {
+    "title": "Importações anteriores",
+    "empty": "Nenhuma importação nesta unidade.",
+    "loading": "Carregando importações...",
+    "more": "Ver mais antigas",
+    "counts": "{{committed}} de {{total}} linhas gravadas",
+    "status": {
+      "VALIDATED": "conferida",
+      "COMMITTING": "gravando",
+      "COMMITTED": "concluída",
+      "PARTIAL": "concluída com linhas de fora",
+      "FAILED": "falhou",
+      "UNDONE": "desfeita"
+    }
+  },
+  "preview": {
+    "create": "Criar",
+    "update": "Atualizar",
+    "skip": "Pular",
+    "error": "Com erro",
+    "tax_id_padded": "{{count}} linha(s) com CPF/CNPJ completado com zeros. Confira: pode ser um RG na coluna errada.",
+    "filter": "Filtrar linhas",
+    "filter_all": "Todas ({{count}})",
+    "filter_errors": "Só erros ({{count}})",
+    "filter_warnings": "Só avisos ({{count}})",
+    "nothing": "Não há linha para gravar. Corrija a planilha e envie de novo.",
+    "other_file": "Enviar outro arquivo",
+    "errors_csv": "Baixar erros (CSV)",
+    "errors_xlsx": "Baixar erros (XLSX)",
+    "import": "Importar {{count}} linhas",
+    "import_one": "Importar {{count}} linha"
+  },
+  "rows": {
+    "line": "Linha {{number}}",
+    "code": "código {{code}}",
+    "page": "Página {{page}} de {{pages}}",
+    "empty": "Nenhuma linha neste filtro.",
+    "status": {
+      "VALID": "pronta",
+      "INVALID": "com erro",
+      "COMMITTED": "gravada",
+      "FAILED": "não gravou",
+      "SKIPPED": "pulada",
+      "UNDONE": "desfeita",
+      "KEPT": "ficou"
+    },
+    "action": { "CREATE": "vai criar", "UPDATE": "vai atualizar", "SKIP": "vai pular" }
+  },
+  "result": {
+    "progress": "Progresso da gravação",
+    "summary": "{{committed}} gravadas, {{failed}} não gravaram, {{remaining}} faltam.",
+    "keep_open": "Pode fechar e continuar depois em \"Importações anteriores\".",
+    "failed_title": "Linhas que não gravaram",
+    "kept_title": "Linhas que ficaram",
+    "undo_this": "Desfazer esta importação",
+    "undoing": "Desfazendo: {{count}} voltaram, {{kept}} ficaram.",
+    "undone": "Desfazer: {{count}} voltaram, {{kept}} ficaram."
+  },
+  "close": {
+    "title": "Fechar a importação?",
+    "message": "O que já foi feito fica. Dá para continuar depois em \"Importações anteriores\"."
+  },
+  "undo": {
+    "title": "Desfazer esta importação?",
+    "message": "O que a importação criou é desativado e o que ela mudou volta ao que era. O que já foi usado ou editado depois fica.",
+    "confirm": "Desfazer"
+  },
+  "errors": {
+    "network": "Sem resposta do servidor. Confira a conexão.",
+    "forbidden": "Sem permissão para esta importação.",
+    "job_busy": "Esta importação já está sendo gravada. Espere um pouco e tente de novo.",
+    "preview_expired": "A prévia venceu. Envie o arquivo de novo.",
+    "stalled": "O servidor não avançou. Tente continuar daqui a pouco."
+  }
+}

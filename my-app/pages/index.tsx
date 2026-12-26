@@ -17,6 +17,7 @@ export const getServerSideProps: GetServerSideProps = async ({ locale }) => {
         'finance_view',
         'analytics',
         'chatMessages',
+        'cadastro_import', // botão Importar das listas (widget do ERP)
         'crm' // widget "Relatório do CRM" (FE-INCR-CRM-REPORT-BUILDER item 20)
       ])),
     },
