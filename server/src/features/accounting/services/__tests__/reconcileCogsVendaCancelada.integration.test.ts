@@ -74,6 +74,9 @@ describe.each(['Cancelled', 'Returned'])('venda %s com custo pendente', (status)
     await prisma.reconcilePendingItem.updateMany({ where: { sourceId: saleId }, data: { resolvedAt: null } });
     expect(await rescan()).toMatchObject({ resolved: 1 });
     expect(await saldo(productRef)).toEqual([10, 5_000n]);
+    // O estorno do cancelamento/devolução (BRIEF E1-DEVOLUCAO-PRODUTO) usa a mesma chave: não devolve de novo.
+    await estoque().reverseStockForSale(scope(), { saleId, reversalEventId: `sale.reversed:${saleId}`, reversalDate: new Date(DIA) });
+    expect(await saldo(productRef)).toEqual([10, 5_000n]);
   });
 });
 

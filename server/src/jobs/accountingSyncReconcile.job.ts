@@ -2706,7 +2706,8 @@ export async function retryOneReconcilePendingItem(
       if (data.status !== 'Finalized' && !(await hasExistingEntry(scope, 'sale.cogs', row.id))) {
         await factory.getInventoryService().reverseStockForSale(scope, {
           saleId: row.id,
-          reversalEventId: `cogs-nao-lancado:${row.id}`,
+          // Chave do BRIEF E1-DEVOLUCAO-PRODUTO (§4, itens 1 e 2): a mesma baixa não volta duas vezes.
+          reversalEventId: `sale.reversed:${row.id}`,
           reversalDate: new Date(scopeToday(scope)),
         });
         return { outcome: 'resolved', closedReason: 'Venda cancelada ou devolvida: custo não lançado.' };
