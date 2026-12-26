@@ -4,7 +4,7 @@
  * linha do leiaute / RN que sustenta a regra.
  */
 import { UpsertFiscalProfileSchema } from '../FiscalProfileDto';
-import { UpsertServiceFiscalProfileSchema } from '../ServiceFiscalProfileDto';
+import { UpsertServiceFiscalProfileSchema } from '../../paises/br/dtos/ServiceFiscalProfileDto';
 
 const normal = {
   unitId: 'u1',

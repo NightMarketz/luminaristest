@@ -1079,9 +1079,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/accounting/services/ServiceFiscalProfileService.ts",
+    "from": "src/features/accounting/paises/br/services/ServiceFiscalProfileService.ts",
     "to": "src/features/legalParameters/services/LegalParameterService.ts",
-    "unresolvedTo": "../../legalParameters/services/LegalParameterService",
+    "unresolvedTo": "../../../../legalParameters/services/LegalParameterService",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -1315,9 +1315,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/accounting/services/WithholdingProfileService.ts",
+    "from": "src/features/accounting/paises/br/services/WithholdingProfileService.ts",
     "to": "src/features/legalParameters/repositories/ILegalParameterRepository.ts",
-    "unresolvedTo": "../../legalParameters/repositories/ILegalParameterRepository",
+    "unresolvedTo": "../../../../legalParameters/repositories/ILegalParameterRepository",
     "dependencyTypes": [
       "local",
       "type-only",
@@ -3102,9 +3102,9 @@
   },
   {
     "type": "dependency",
-    "from": "src/features/accounting/services/WithholdingProfileService.ts",
+    "from": "src/features/accounting/paises/br/services/WithholdingProfileService.ts",
     "to": "src/features/legalParameters/repositories/ILegalParameterRepository.ts",
-    "unresolvedTo": "../../legalParameters/repositories/ILegalParameterRepository",
+    "unresolvedTo": "../../../../legalParameters/repositories/ILegalParameterRepository",
     "dependencyTypes": [
       "local",
       "type-only",

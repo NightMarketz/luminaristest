@@ -1,6 +1,6 @@
 import { apiClient } from '../api/api-client';
 import { notify } from '../notifications/notify';
-import type { UpsertProductFiscalProfileInput } from '@/types/contracts/accounting/ProductFiscalProfileDto.gen';
+import type { UpsertProductFiscalProfileInput } from '@/types/contracts/accounting/paises/br/ProductFiscalProfileDto.gen';
 import type { UpsertBrProductFiscalProfileInput } from '@/types/contracts/accounting/paises/br/BrProductFiscalProfileDto.gen';
 
 /**
@@ -15,7 +15,7 @@ interface Envelope<T> {
 const CTX = 'Perfil fiscal';
 const BASE = '/accounting/product-fiscal-profiles';
 
-// espelha server/src/features/accounting/services/ProductFiscalProfileService.ts (ProductFiscalProfileView)
+// espelha server/src/features/accounting/paises/br/services/ProductFiscalProfileService.ts (ProductFiscalProfileView)
 export interface ProductFiscalProfileView {
   productRef: string;
   ncm: string;

@@ -25,8 +25,8 @@ import { FiscalDocumentEmissionService } from '../FiscalDocumentEmissionService'
 import { FiscalNumberVoidService } from '../FiscalNumberVoidService';
 import { FiscalProfileService } from '../FiscalProfileService';
 import { NfceContingenciaService } from '../NfceContingenciaService';
-import { ProductFiscalProfileService } from '../ProductFiscalProfileService';
-import { ServiceFiscalProfileService } from '../ServiceFiscalProfileService';
+import { ProductFiscalProfileService } from '../../paises/br/services/ProductFiscalProfileService';
+import { ServiceFiscalProfileService } from '../../paises/br/services/ServiceFiscalProfileService';
 
 /**
  * FE-INCR-NFCE EMENDA-1, BAL-54/56/57/58: o caixa (`sales.operate` + `fiscal.issue`) no nível do serviço, com a policy e os

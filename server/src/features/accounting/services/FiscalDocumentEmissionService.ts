@@ -11,7 +11,7 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { FiscalProfileService, FiscalProfileView } from './FiscalProfileService';
-import type { ServiceFiscalProfileService, ServiceFiscalProfileView } from './ServiceFiscalProfileService';
+import type { ServiceFiscalProfileService, ServiceFiscalProfileView } from '../paises/br/services/ServiceFiscalProfileService';
 import type { AuditService } from '../../platform/public/audit';
 import { attemptRef } from '../repositories/FiscalDocumentRepository';
 import { AUTHORIZED_STATUSES, FISCAL_DOCUMENT_KINDS } from '../repositories/IFiscalDocumentRepository';
@@ -49,7 +49,7 @@ import {
   ufDoCodMun,
   type ItemParaMontagem,
 } from '../models/nfeMontagem';
-import type { ProductFiscalProfileService } from './ProductFiscalProfileService';
+import type { ProductFiscalProfileService } from '../paises/br/services/ProductFiscalProfileService';
 import { selectDfeEmissor, type DfeSelection } from '../adapters/dfe/selectDfeEmissor';
 import { assertTpAmb, tpAmbFor } from '../ports/DfeEmissorPort';
 import type { CscDaUnidade, DfeAmbiente, DfeCallContext, DfeEmissorPort, DfeKind, EmitirInput, NfceSupl } from '../ports/DfeEmissorPort';

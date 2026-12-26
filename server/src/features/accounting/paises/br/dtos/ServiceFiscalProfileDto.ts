@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isIndOp, IND_OP_DEFAULT_SALAO } from '../models/indOp';
+import { isIndOp, IND_OP_DEFAULT_SALAO } from '../../../models/indOp';
 
 /**
  * BE-INCR-DFE (nó X10b, BRIEF item 8) — perfil fiscal DO SERVIÇO (F-DFE-6 a). `.strict()`.

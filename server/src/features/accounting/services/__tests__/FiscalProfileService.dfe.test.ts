@@ -5,9 +5,9 @@
  */
 import { FiscalProfileService, fiscalProfileEmissaoStatus, D1F_FIELDS } from '../FiscalProfileService';
 import type { ICompanyFiscalProfileRepository } from '../../repositories/ICompanyFiscalProfileRepository';
-import { ServiceFiscalProfileService } from '../ServiceFiscalProfileService';
+import { ServiceFiscalProfileService } from '../../paises/br/services/ServiceFiscalProfileService';
 import { UpsertFiscalProfileSchema } from '../../dtos/FiscalProfileDto';
-import { UpsertServiceFiscalProfileSchema } from '../../dtos/ServiceFiscalProfileDto';
+import { UpsertServiceFiscalProfileSchema } from '../../paises/br/dtos/ServiceFiscalProfileDto';
 import { canonicalizeAuditPayload } from '../../../platform/domain/audit/auditCanonical';
 import { ACCOUNTING_AUDIT_EVENTS } from '../../domain/audit/accountingAuditEvents';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../../lib/errors';

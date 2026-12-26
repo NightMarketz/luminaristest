@@ -1,7 +1,7 @@
 import { apiClient } from '../api/api-client';
 import { notify } from '../notifications/notify';
 import type { UpsertFiscalProfileInput } from '@/types/contracts/accounting/FiscalProfileDto.gen';
-import type { UpsertServiceFiscalProfileInput } from '@/types/contracts/accounting/ServiceFiscalProfileDto.gen';
+import type { UpsertServiceFiscalProfileInput } from '@/types/contracts/accounting/paises/br/ServiceFiscalProfileDto.gen';
 
 /**
  * Perfil fiscal da unidade e dos serviços (`/api/accounting/fiscal-profile`, `/service-fiscal-profiles` — nó X10b;
@@ -80,7 +80,7 @@ export interface FiscalProfileView {
   updatedAt: string;
 }
 
-// espelha server/src/features/accounting/services/ServiceFiscalProfileService.ts:13-24
+// espelha server/src/features/accounting/paises/br/services/ServiceFiscalProfileService.ts:13-24
 export interface ServiceFiscalProfileView {
   serviceRef: string;
   cTribNac: string;

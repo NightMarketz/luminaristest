@@ -13,7 +13,7 @@ type Csosn = NonNullable<UpsertProductFiscalProfileInput['csosn']>;
 type CstIcms = NonNullable<UpsertProductFiscalProfileInput['cstIcms']>;
 export type CAtivSN = NonNullable<UpsertBrProductFiscalProfileInput['cAtivSN']>;
 
-// Domínios do contrato: server/src/features/accounting/dtos/ProductFiscalProfileDto.ts
+// Domínios do contrato: server/src/features/accounting/paises/br/dtos/ProductFiscalProfileDto.ts
 export const CSOSN_OPTIONS: readonly Csosn[] = ['102', '103', '300', '400', '500'];
 export const CST_ICMS_OPTIONS: readonly CstIcms[] = ['00'];
 export const CST_PIS_COFINS_OPTIONS: readonly CstPisCofins[] = [
