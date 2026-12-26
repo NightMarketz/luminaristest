@@ -32,6 +32,7 @@ import { NfePayloadSchema, NfePayloadSemNumeracaoSchema } from '../dtos/NfePaylo
 import { issuesIbsCbs } from '../dtos/NfeIbsCbsDto';
 import type { NfePayload, NfePayloadSemNumeracao } from '../dtos/NfePayloadDto';
 import { crtDoRegime, faltantesDosItens } from '../models/nfePrecondicoes';
+import { itemDoCatalogo } from '../models/nfeItemCatalogo';
 import { CRT3_ICMS_SEM_SPEC, ibsCbsDoProduto } from '../models/nfeIbsCbsMontagem';
 import { TABELAS_IBS_CBS, tabelasIbsCbsDe } from '../models/ibsCbsTabelas';
 import {
@@ -1154,6 +1155,20 @@ export class FiscalDocumentEmissionService {
       }
     }
 
+    // CP-19: nome, código de barras e unidade do cadastro; código e unidade só valem onde o perfil fiscal os deixou vazios.
+    const productsTable = productLines.length ? await dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'products') : null;
+    const doCatalogo = new Map<string, { name: string; cEan: string; uCom: string }>();
+    for (const ref of new Set(productLines.map((l) => l.productRef))) {
+      const row = productsTable ? await dynamicTableRepo.findDataById(ref) : null;
+      const cadastro = (row?.data ?? {}) as Record<string, unknown>;
+      const name = String(cadastro.name ?? ref);
+      const perfil = perfilPorRef.get(ref);
+      if (!perfil) continue; // já nomeado por `faltantesDosItens`
+      const { cEan, uCom } = itemDoCatalogo(perfil, cadastro);
+      if (uCom === null) faltantes.push(`produto '${name}': unidade de medida ausente ou com mais de 6 caracteres (cadastro do produto ou perfil fiscal)`);
+      else doCatalogo.set(ref, { name, cEan, uCom });
+    }
+
     // Item 18: forma de pagamento → tPag.
     const pag = validSale ? tPagDoMetodo(saleData.paymentMethod) : null;
     if (pag && 'faltante' in pag) faltantes.push(pag.faltante);
@@ -1218,15 +1233,10 @@ export class FiscalDocumentEmissionService {
       dest = r.dest;
     }
 
-    const productsTable = await dynamicTableRepo.findTableByInternalName(scope.ownerUserId, 'products');
-    const nomes = new Map<string, string>();
-    for (const ref of new Set(productLines.map((l) => l.productRef))) {
-      const row = productsTable ? await dynamicTableRepo.findDataById(ref) : null;
-      nomes.set(ref, String((row?.data as Record<string, unknown> | undefined)?.name ?? ref));
-    }
     const itens: ItemParaMontagem[] = productLines.map((l, i) => {
       const perfil = perfilPorRef.get(l.productRef)!;
-      return { productRef: l.productRef, xProd: perfil.xProd ?? nomes.get(l.productRef)!, qty: l.quantity, vProdCents: shares[i], perfil };
+      const { name, cEan, uCom } = doCatalogo.get(l.productRef)!;
+      return { productRef: l.productRef, xProd: perfil.xProd ?? name, qty: l.quantity, vProdCents: shares[i], perfil: { ...perfil, cEan, uCom } };
     });
 
     const serie = kind === 'NFCE' ? profile.nfceSerie : profile.nfeSerie;
