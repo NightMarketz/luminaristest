@@ -1,5 +1,5 @@
 /**
- * CANCELLING PR-2, parte (b) (itens 2.2 a 2.6 e 2.9, lacuna 72d3): o job acha o que uma queda deixou preso e conclui sem rota.
+ * CANCELLING PR-2 (itens 2.2 a 2.7 e 2.9, lacunas 72d3 e aaf4): o job acha o que uma queda deixou preso, ou a bandeja guardou, e conclui sem rota.
  *
  * SEM MOCK de regra: job, factory, serviços e SQLite reais. A queda é injetada na escrita em que o processo morreria. O tempo passa de verdade
  * para trás: `passar(ms)` envelhece as datas do que está preso, em vez de mover o relógio do job. JCP e distribuição têm o ciclo do job provado
@@ -16,7 +16,8 @@ import { PayableService } from '@/features/accounting/services/PayableService';
 import { ReceivableService } from '@/features/accounting/services/ReceivableService';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { ReconcilePendingService } from '@/features/accounting/services/ReconcilePendingService';
-import { redriveDue, runSubledgerRedrive, type SubledgerRedriveDeps } from '@/jobs/subledgerRedrive.job';
+import { runAccountingSyncReconcile } from '@/jobs/accountingSyncReconcile.job';
+import { FAILED_MAX_ATTEMPTS, redriveDue, runSubledgerRedrive, type SubledgerRedriveDeps } from '@/jobs/subledgerRedrive.job';
 
 jest.setTimeout(30_000);
 
@@ -328,6 +329,74 @@ describe('CANCELLING PR-2 (b) — job de re-drive do subrazão', () => {
     await passar(DIA + MIN);
     await ciclo();
     expect(alertas).toHaveLength(2);
+  });
+
+  describe('aaf4 — transitórios da bandeja (2.7)', () => {
+    /** Oportunidade ganha no CRM, que a varredura contábil transforma em título a receber. Sem `amount`, ela falha sempre (`FAILED`). */
+    async function oportunidade(dono: string, amount?: number): Promise<string> {
+      const where = { userId: dono, internalName: 'crmOpportunities' };
+      const tabela = (await prisma.dynamicTable.findFirst({ where })) ?? (await prisma.dynamicTable.create({ data: { ...where, name: 'Oportunidades', category: 'sales', schema: {} } }));
+      seq += 1;
+      return (await prisma.dynamicTableData.create({ data: { dynamicTableId: tabela.id, data: { unitId: unidade(dono), amount, closedAt: DATA, name: `Op ${seq}`, status: 'Won' } } })).id;
+    }
+    const titulosDe = (id: string) => prisma.receivable.findMany({ where: { documentNumber: { contains: id } } });
+    /** A linha já saiu da janela da varredura contábil: só a bandeja sabe dela. */
+    const naBandeja = (dono: string, sourceId: string, reasonCode: string, sourceType = 'crm.opportunity.won') =>
+      prisma.reconcilePendingItem.create({ data: { userId: dono, unitId: unidade(dono), sourceType, sourceId, reasonCode, reasonDetail: 'capturado pela varredura' } });
+
+    afterEach(async () => {
+      await prisma.dynamicTable.deleteMany();
+    });
+
+    it('período fechado, capturado pela varredura contábil: reaberto, o ciclo seguinte resolve sem rescan manual, e uma vez só', async () => {
+      const id = await oportunidade(A, 1000);
+      await prisma.accountingPeriod.updateMany({ data: { status: 'HARD_CLOSED' } });
+      await runAccountingSyncReconcile();
+      expect(await pendencia(id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', attempts: 1, resolvedAt: null });
+      await prisma.accountingPeriod.updateMany({ data: { status: 'OPEN' } });
+      await passar(5 * MIN);
+      const resumo = await ciclo();
+      expect([resumo.byDriver.pending_transient, resumo.resolved]).toEqual([1, 1]);
+      expect((await pendencia(id)).resolvedAt).not.toBeNull();
+      expect(await titulosDe(id)).toMatchObject([{ status: 'OPEN', amountCents: 100000n, userId: A }]);
+      await passar(DIA);
+      expect((await ciclo()).scanned).toBe(0);
+    });
+
+    it('FAILED: tentado até o limite e depois só visível na bandeja; os outros transitórios não têm limite', async () => {
+      const [falha, fechado] = [await oportunidade(A), await oportunidade(A, 1000)];
+      await naBandeja(A, falha, 'FAILED');
+      await naBandeja(A, fechado, 'ACCOUNTING_PERIOD_NOT_OPEN');
+      await prisma.accountingPeriod.updateMany({ data: { status: 'HARD_CLOSED' } });
+      for (let i = 0; i < FAILED_MAX_ATTEMPTS + 3; i++) {
+        await passar(DIA);
+        await ciclo();
+      }
+      expect([(await pendencia(falha)).attempts, (await pendencia(fechado)).attempts]).toEqual([FAILED_MAX_ATTEMPTS, FAILED_MAX_ATTEMPTS + 4]);
+      const { items } = await getFactory().getReconcilePendingService().list(escopo(A), { unitId: unidade(A), includeResolved: false, limit: 50 });
+      expect(items.map((x) => x.sourceId)).toEqual(expect.arrayContaining([falha, fechado]));
+      expect(await getFactory().getReconcilePendingService().rescan(escopo(A), { unitId: unidade(A) })).toMatchObject({ attempted: 2 });
+    });
+
+    it('motivo permanente: zero tentativas, mesmo com a causa corrigida; aparece no resumo', async () => {
+      const id = await oportunidade(A, 1000);
+      await naBandeja(A, id, 'MAX_CENTS_EXCEEDED');
+      await passar(DIA);
+      expect(await ciclo()).toMatchObject({ scanned: 0, skippedPermanent: 1 });
+      expect([(await pendencia(id)).attempts, await titulosDe(id)]).toEqual([1, []]);
+    });
+
+    it('bandeja maior que o teto: duas passadas tentam todos, dono a dono, e ela não toma a vez do título preso', async () => {
+      const ids: string[] = [];
+      for (let i = 0; i < 6; i++) ids.push(await oportunidade(i % 2 ? A : B, 1000));
+      for (const [i, id] of ids.entries()) await naBandeja(i % 2 ? A : B, id, 'ACCOUNTING_PERIOD_NOT_OPEN');
+      await presos(1);
+      await passar(5 * MIN);
+      const primeira = await ciclo({}, 4);
+      expect([primeira.byDriver.pending_transient, primeira.byDriver.settlement_in_transit, primeira.resolved]).toEqual([4, 1, 4]);
+      expect(await ciclo({}, 4)).toMatchObject({ scanned: 2, resolved: 2 });
+      expect((await prisma.receivable.findMany({ where: { documentNumber: { not: null } }, select: { userId: true, documentNumber: true } })).filter((r) => ids.some((id) => r.documentNumber?.includes(id)))).toHaveLength(6);
+    });
   });
 
   describe('isolamento e parada', () => {
