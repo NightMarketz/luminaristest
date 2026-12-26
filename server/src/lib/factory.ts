@@ -120,6 +120,14 @@ import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccou
 import { CertificadoA1DaUnidade } from '../features/accounting/paises/br/adapters/CertificadoA1DaUnidade';
 import { ecdChartStructureRule } from '../features/accounting/paises/br/adapters/EcdChartStructureRule';
 import { CalendarioObrigacoesBrAdapter } from '../features/accounting/paises/br/adapters/CalendarioObrigacoesBrAdapter';
+import { EconomiaFiscalExportGenerator } from '../features/accounting/paises/br/adapters/exportacao/EconomiaFiscalExportGenerator';
+import { IssPorCompetenciaExportGenerator } from '../features/accounting/paises/br/adapters/exportacao/IssPorCompetenciaExportGenerator';
+import { MemoriaDeTributosExportGenerator } from '../features/accounting/paises/br/adapters/exportacao/MemoriaDeTributosExportGenerator';
+import { MemoriaIbsCbsExportGenerator } from '../features/accounting/paises/br/adapters/exportacao/MemoriaIbsCbsExportGenerator';
+import { RetencoesExportGenerator } from '../features/accounting/paises/br/adapters/exportacao/RetencoesExportGenerator';
+import { FiscalDocumentLookupBr } from '../features/accounting/paises/br/adapters/FiscalDocumentLookupBr';
+import type { ExportGenerator } from '../features/accounting/ports/ExportGeneratorRegistry';
+import type { ExportKind } from '../features/accounting/models/DataExchange.model';
 import { IbsCbsObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/IbsCbsObrigacaoAdapter';
 import { ReinfRegistroProprioAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/ReinfRegistroProprioAdapter';
 import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/SimplesObrigacaoAdapter';
@@ -1928,7 +1936,7 @@ export class ApplicationFactory {
       this.policies.accounting,
       auditService,
       this.repositories.journalEntry,
-      this.repositories.fiscalDocument, // F-DFE-19 b: gate do alvo por targetType
+      new FiscalDocumentLookupBr(this.repositories.fiscalDocument), // F-DFE-19 b: gate do alvo por targetType
       this.repositories.sourceProvenance, // BE-INCR-SOURCE-DOCUMENT-UPLOAD F-SD-2 a: alvo SOURCE_DOCUMENT
     );
     // BE-INCR-DFE (nó X10b, PR-3): ciclo de vida pós-SENT (Fase D — transição, proveniência,
@@ -2451,19 +2459,25 @@ export class ApplicationFactory {
         // Review #338 F1: IAccountReader — resolve o código da conta bancária via o plano de
         // contas ATIVO (findManyByUnit), nunca via trialBalance (só cobre conta com movimento).
         this.repositories.account,
-        // X7 Fase C PR-1: ITaxAssessmentReader (findConfirmedByYear existente) para a memória no pacote.
-        this.repositories.taxAssessment,
-        // X7 Fase C PR-2 e RETENCOES-FONTE item 30: as notas e o ISS retido delas no razão, para o ISS por competência.
-        {
-          findForIssReport: (scope, from, to, statuses) => this.repositories.fiscalDocument.findForIssReport(scope, from, to, statuses),
-          conferirIssRetido: (scope, docs) => issRetidoContabilService.conferir(scope, docs),
-        },
-        legalParameterService, // fotografia LC116_SERVICO: município do ISS pelo li (LC 116 art. 3º)
-        this.repositories.consumptionTaxAssessment, // IBS-CBS-2027 PR-5 (item 24): EXPORT_IBS_CBS_MEMO
-        // EFICIENCIA-FISCAL PR-4 (item 23): EXPORT_ECONOMIA_FISCAL. Leitura tardia: o serviço do relatório depende da
-        // apuração do Simples, montada mais abaixo neste mesmo literal.
-        { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
-        withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
+        // PAIS-NA-BORDA F5 P2: as exportações do BR, uma por tipo.
+        new Map(([
+          new MemoriaDeTributosExportGenerator(this.policies.accounting, this.repositories.taxAssessment, legalParameterService),
+          new MemoriaIbsCbsExportGenerator(this.policies.accounting, this.repositories.consumptionTaxAssessment),
+          // Leitura tardia: o serviço do relatório depende da apuração do Simples, montada mais abaixo neste mesmo literal.
+          new EconomiaFiscalExportGenerator({
+            relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia),
+          }),
+          new RetencoesExportGenerator(withholdingService),
+          // As notas (X7 Fase C PR-2) e o ISS retido delas no razão (RETENCOES-FONTE item 30).
+          new IssPorCompetenciaExportGenerator(
+            this.policies.accounting,
+            {
+              findForIssReport: (scope, from, to, statuses) => this.repositories.fiscalDocument.findForIssReport(scope, from, to, statuses),
+              conferirIssRetido: (scope, docs) => issRetidoContabilService.conferir(scope, docs),
+            },
+            legalParameterService,
+          ),
+        ] satisfies ExportGenerator[]).map((g): [ExportKind, ExportGenerator] => [g.kind, g])),
       ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
