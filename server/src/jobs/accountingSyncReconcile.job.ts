@@ -2506,6 +2506,8 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
 
 export interface ReconcileRetryOutcome {
   outcome: 'resolved' | 'still_pending';
+  /** Pendência encerrada sem lançar nada: o motivo que fica gravado nela. */
+  closedReason?: string;
 }
 
 /**
@@ -2698,8 +2700,18 @@ export async function retryOneReconcilePendingItem(
     case 'sale.cogs': {
       const row = await loadRow('sales');
       if (!row) return { outcome: 'still_pending' };
-      const info = await loadSalePackageInfo(scope.ownerUserId, row.id);
       const data = row.data;
+      // Venda cancelada ou devolvida não recebe custo (dono, 25/12/2026). A baixa é gravada antes do lançamento:
+      // se só ela passou, é desfeita aqui. Com lançamento já no razão, o estorno é de quem cancela.
+      if (data.status !== 'Finalized' && !(await hasExistingEntry(scope, 'sale.cogs', row.id))) {
+        await factory.getInventoryService().reverseStockForSale(scope, {
+          saleId: row.id,
+          reversalEventId: `cogs-nao-lancado:${row.id}`,
+          reversalDate: new Date(scopeToday(scope)),
+        });
+        return { outcome: 'resolved', closedReason: 'Venda cancelada ou devolvida: custo não lançado.' };
+      }
+      const info = await loadSalePackageInfo(scope.ownerUserId, row.id);
       const summary = await reconcileSaleCogs({
         listCogsSales: async () => [
           {

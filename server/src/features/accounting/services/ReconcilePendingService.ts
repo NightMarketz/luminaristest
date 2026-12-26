@@ -85,8 +85,9 @@ export class ReconcilePendingService {
           // Fork 4: audits ONLY because Fork 3 = (b) HTTP route — a human actor is behind this
           // call (unlike the bulk job, a system actor with no AuditService today). Same tx as
           // the resolve write (ACC-019/020 in-tx pattern).
+          const motivo: [] | [string] = outcome.closedReason ? [outcome.closedReason] : [];
           await this.repo.runTransaction(async (tx) => {
-            await this.repo.resolvePending(scope, item.sourceType, item.sourceId, tx);
+            await this.repo.resolvePending(scope, item.sourceType, item.sourceId, tx, ...motivo);
             await this.auditService.append(tx, scope, {
               actorUserId: scope.actorUserId,
               eventType: 'reconcile_pending.rescanned',

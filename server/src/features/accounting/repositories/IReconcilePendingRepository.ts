@@ -40,6 +40,7 @@ export interface IReconcilePendingRepository {
     sourceType: string,
     sourceId: string,
     tx?: Prisma.TransactionClient,
+    reasonDetail?: string,
   ): Promise<number>;
 
   /**

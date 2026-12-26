@@ -56,11 +56,12 @@ export class ReconcilePendingRepository implements IReconcilePendingRepository {
     sourceType: string,
     sourceId: string,
     tx?: Prisma.TransactionClient,
+    reasonDetail?: string,
   ): Promise<number> {
     const result = await (tx ?? prisma).reconcilePendingItem.updateMany({
       where: { ...accountingScopeWhere(scope), sourceType, sourceId, resolvedAt: null },
       // alertedAt volta a null: um reaparecimento depois de resolvido é um BLOCKED novo e alerta de novo (CANCELLING PR-0, 0.9).
-      data: { resolvedAt: new Date(), alertedAt: null },
+      data: { resolvedAt: new Date(), alertedAt: null, ...(reasonDetail ? { reasonDetail } : {}) },
     });
     return result.count;
   }
