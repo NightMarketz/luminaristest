@@ -82,7 +82,7 @@ export function accountSecurityScope(ownerUserId: string, actorUserId: string): 
   return { ...resolveAccountingScopeInternal({ userId: ownerUserId }, 'conta-seguranca'), actorUserId };
 }
 
-const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
+export const invalidLink = () => new AppError('O link de troca de senha não vale mais.', 400, 'password_reset_invalid');
 const ownerOf = (account: AccountSecurity) => account.membership?.tenantUserId ?? account.id;
 const localeOf = (account: AccountSecurity): 'pt' | 'en' => (account.locale === 'pt' ? 'pt' : 'en');
 /** O mesmo formato que a porta de e-mail aceita: endereço fora dele faria o envio estourar. */
@@ -142,6 +142,11 @@ export class PasswordResetService {
         payload: { userId: account.id, origin: link.origin },
       });
     });
+  }
+
+  /** Ao abrir sessão: os links ainda abertos da conta deixam de valer. */
+  public async invalidateLinks(userId: string): Promise<void> {
+    await this.deps.tokens.supersedeOpen(userId, this.now());
   }
 
   private changedNotice(account: AccountSecurity, linkId: string, changedAt: Date): AccountMail {
