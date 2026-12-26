@@ -1,10 +1,12 @@
+import type { DataExchangeJobResponse } from '../dataExchangeMappers';
 /**
  * BE-INCR-ESTOQUE-COM-VALOR EV-16: guarda do dobro, sentido 2. O balanço de abertura importado, estornado ou refeito DEPOIS da carga
  * de estoque não soma o mesmo estoque duas vezes nem deixa de contar (critérios 19, 25, 26, 27 e 29).
  */
+import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
-import { makeApp, pushTestSchema } from '@test/helpers';
+import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { abrirSalao, DIA_AJUSTE, type Salao } from '@test/helpers/stockAdjustment';
 import { JournalEntryRepository } from '@/features/accounting/repositories/JournalEntryRepository';
 import { StockAdjustmentRepository } from '@/features/accounting/repositories/StockAdjustmentRepository';
@@ -35,12 +37,14 @@ const posting = () => getFactory().getPostingService();
 const carregar = async (s: Salao, qty = 10, custo = 1_200, occurredOn = DIA_AJUSTE) => s.ajustar(s.corpo('OPENING', [[await s.produto(`P${(n += 1)}`), qty, custo]], { occurredOn }));
 const estornarCarga = (s: Salao, id: string) => getFactory().getStockAdjustmentService().reverse(s.scope(), id, { unitId: s.unitId, reversalDate: DIA_ESTORNO });
 const tentar = (s: Salao, id: string, date?: string) => getFactory().getStockAdjustmentService().resume(s.scope(), id, { date });
+let respostaDoCommit: DataExchangeJobResponse;
 /** A planilha do balanço pela importação de verdade; devolve o lançamento que ela fez. */
 const importar = async (s: Salao, cents: number, { date = DIA_AJUSTE, conta = '1.1.3.01' } = {}) => {
   const csv = `accountCode,postingDate,description,debitCents,creditCents\n${conta},${date},Balanço ${(n += 1)},${cents},0\n2.3.2.01,${date},Capital,0,${cents}\n`;
   const servico = getFactory().getDataExchangeImportService();
   const job = await servico.uploadAndValidate(s.scope(), 'IMPORT_OPENING_BALANCES', { buffer: Buffer.from(csv), originalname: 'balanco.csv', mimetype: 'text/csv' });
-  expect(await servico.commit(s.scope(), job.id)).toMatchObject({ status: 'COMMITTED', committedRows: 2 });
+  respostaDoCommit = await servico.commit(s.scope(), job.id);
+  expect(respostaDoCommit).toMatchObject({ status: 'COMMITTED', committedRows: 2 });
   return prisma.journalEntry.findFirstOrThrow({ where: { userId: s.user.id, unitId: s.unitId, sourceType: 'ACCOUNTING_OPENING_BALANCE_IMPORT' }, orderBy: { createdAt: 'desc' } });
 };
 /** A compensação cai logo depois da importação, que não falha por isso (`importar` confere): o balanço fica no razão à espera da passada. */
@@ -99,6 +103,15 @@ describe('balanço importado depois da carga', () => {
     const entry = await prisma.journalEntry.findFirstOrThrow({ where: { sourceId: `${id}:1` } });
     expect(entry.description).toBe('Ajuste do sistema: estoque já contado na carga inicial');
     expect(await saldos(s)).toEqual([12_000, 2_000]);
+    expect(respostaDoCommit.openingGuard).toEqual({
+      compensatedCents: 10_000,
+      uncoveredCents: 0,
+      entries: [{ entryId: entry.id, kind: 'compensation', date: DIA_AJUSTE, cents: 10_000 }],
+      stopped: [],
+    });
+    // A faixa da conta provisória lê a mesma coisa pela lista do estoque.
+    const lista = await request(app).get('/api/accounting/inventory').query({ unitId: s.unitId }).set(authHeader(s.user));
+    expect(lista.body.data.openingGuard).toEqual(respostaDoCommit.openingGuard);
     await passarSemEscrever(s);
     expect(await carregar(s, 5, 1_000)).toMatchObject({ coveredCents: 0, postCents: 5_000 });
     expect(await saldos(s)).toEqual([17_000, 7_000]);
@@ -158,6 +171,7 @@ describe('balanço importado depois da carga', () => {
     await runAccountingSyncReconcile();
     const doSalao = (espia: jest.SpyInstance) => espia.mock.calls.filter(([scope]) => scope.ownerUserId === s.user.id).length;
     expect([doSalao(semAjuste), doSalao(leitura)]).toEqual([1, 0]);
+    expect('openingGuard' in respostaDoCommit).toBe(false);
     expect([await s.saldo('1.1.3.01'), await prisma.account.count({ where: { userId: s.user.id, code: '2.3.4.01' } })]).toEqual([10_000, 0]);
   }, 90_000);
 });
@@ -221,6 +235,7 @@ describe('mês fechado', () => {
     expect([await guardas(s, id), await saldos(s)]).toEqual([[], [22_000, 12_000]]);
     expect(await pendencia(s, id)).toMatchObject({ reasonCode: 'ACCOUNTING_PERIOD_NOT_OPEN', reasonDetail: expect.stringContaining('fechado'), resolvedAt: null, attempts: 1 });
     expect(await linha(id)).toMatchObject({ status: 'APPLIED', blockedReason: 'ACCOUNTING_PERIOD_NOT_OPEN' });
+    expect(respostaDoCommit.openingGuard).toEqual({ compensatedCents: 0, uncoveredCents: 0, entries: [], stopped: [{ adjustmentId: id, reason: 'ACCOUNTING_PERIOD_NOT_OPEN' }] });
 
     // Recusado de novo: a pendência continua. Mês fechado é 422; antes da carga ou do balanço, 400.
     await expect(tentar(s, id)).resolves.toMatchObject({ status: 'APPLIED', blockedReason: 'ACCOUNTING_PERIOD_NOT_OPEN' });
