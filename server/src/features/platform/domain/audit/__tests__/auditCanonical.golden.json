@@ -171,6 +171,8 @@
     "partner.created": "{\"entradaEm\":\"valor:entradaEm\",\"participacaoBp\":\"valor:participacaoBp\",\"partnerId\":\"valor:partnerId\",\"residenteBrasil\":\"valor:residenteBrasil\",\"saidaEm\":\"valor:saidaEm\",\"tipoPessoa\":\"valor:tipoPessoa\"}",
     "partner.deleted": "{\"partnerId\":\"valor:partnerId\"}",
     "partner.updated": "{\"entradaEm\":\"valor:entradaEm\",\"participacaoBp\":\"valor:participacaoBp\",\"partnerId\":\"valor:partnerId\",\"residenteBrasil\":\"valor:residenteBrasil\",\"saidaEm\":\"valor:saidaEm\",\"tipoPessoa\":\"valor:tipoPessoa\"}",
+    "password.reset_completed": "{\"origin\":\"valor:origin\",\"userId\":\"valor:userId\"}",
+    "password.reset_requested": "{\"origin\":\"valor:origin\",\"userId\":\"valor:userId\"}",
     "payable.cancel_requested": "{\"payableId\":\"valor:payableId\",\"reasonPresent\":\"valor:reasonPresent\",\"reversalDate\":\"valor:reversalDate\"}",
     "payable.cancelled": "{\"payableId\":\"valor:payableId\",\"reason\":\"valor:reason\",\"reversalEntryId\":\"valor:reversalEntryId\"}",
     "payable.created": "{\"amountCents\":\"valor:amountCents\",\"dueDate\":\"valor:dueDate\",\"expenseAccountCode\":\"valor:expenseAccountCode\",\"expensedFixedAssetItems\":\"valor:expensedFixedAssetItems\",\"insumoCents\":\"valor:insumoCents\",\"payableId\":\"valor:payableId\",\"recoverableIbsCbsCents\":\"valor:recoverableIbsCbsCents\",\"recoverableIcmsCents\":\"valor:recoverableIcmsCents\",\"recoverablePisCofinsCents\":\"valor:recoverablePisCofinsCents\",\"supplierRef\":\"valor:supplierRef\"}",

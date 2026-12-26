@@ -18,6 +18,9 @@
  *     (BE-INCR-INTERVIEW-SESSION item 9, F-W4-5 b: minimização LGPD — o `state` guarda texto livre do negócio).
  *   - UserSecondFactor — 90 dias; e a frase pendente vencida (900 s) que ninguém voltou a tocar é apagada da linha
  *   - UserRecoveryPhoneHistory — 30 dias desde a troca (sem `deletedAt`; BE-INCR-SEGUNDO-FATOR-LOGIN item 3b)
+ *
+ * Fora da allowlist (model sem `deletedAt`, BE-INCR-RECUPERAR-SENHA): AuthThrottle, janela começada há mais de 24 h, e
+ * PasswordResetToken, vencido há mais de 24 h.
  */
 
 import prisma from '../lib/prisma';
@@ -120,6 +123,9 @@ const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 /** F-W4-5 b (dono, questionário, 2026-10-16): sessão da entrevista expirada ou apagada some em 7 dias. */
 export const INTERVIEW_SESSION_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** Link de troca de senha vencido há mais que isto é apagado (BE-INCR-RECUPERAR-SENHA item 24). */
+const RESET_TOKEN_RETENTION_MS = 24 * 60 * 60 * 1000;
+
 const JOB = 'PurgeDeletedRecords';
 
 export interface PurgeDeps {
@@ -199,5 +205,16 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
     }
     const crmAttachmentResult = await prisma.crmAttachment.deleteMany({ where: { id: { in: removedIds } } });
     logger.info(`[PurgeJob] CrmAttachment: purged ${crmAttachmentResult.count} record(s) and binaries`);
+  });
+
+  // BE-INCR-RECUPERAR-SENHA itens 18 e 24: sem `deletedAt` (fora da `PURGE_CLASS`), prazo de 24 h.
+  await step('AuthThrottle', async () => {
+    const purged = await getFactory().getAuthThrottleService().purge(new Date());
+    logger.info(`[PurgeJob] AuthThrottle: purged ${purged} window(s)`);
+  });
+
+  await step('PasswordResetToken', async () => {
+    const purged = await getFactory().getPasswordResetTokenRepository().deleteExpired(new Date(Date.now() - RESET_TOKEN_RETENTION_MS));
+    logger.info(`[PurgeJob] PasswordResetToken: purged ${purged} expired link(s)`);
   });
 }
