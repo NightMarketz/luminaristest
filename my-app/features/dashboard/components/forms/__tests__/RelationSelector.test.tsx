@@ -137,4 +137,10 @@ describe('RelationSelector', () => {
       expect(screen.getByRole('button')).toBeInTheDocument();
     });
   });
+
+  it('com rótulo por perto, o botão se chama pelo rótulo e pelo que está escolhido', async () => {
+    vi.mocked(fetchRelatedTableData).mockResolvedValue([{ id: 'r1', data: { name: 'Distribuidora Sol' } }] as never);
+    render(<><span id="rotulo">Fornecedor</span><RelationSelector name="supplier" value="r1" onChange={() => {}} targetTable="tbl-sup" labelledBy="rotulo" /></>);
+    expect(await screen.findByRole('button', { name: 'Fornecedor Distribuidora Sol' })).toBeTruthy();
+  });
 });

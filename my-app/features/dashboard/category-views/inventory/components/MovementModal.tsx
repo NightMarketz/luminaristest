@@ -8,7 +8,7 @@
  * Gerencia entradas e saídas de estoque com suporte a fornecedores.
  */
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useId } from 'react';
 import { Modal } from '@/components/ui/Modal';
 import { useTranslation } from 'next-i18next';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
@@ -62,6 +62,7 @@ export function MovementModal({
     onOpenOpeningStock,
 }: MovementModalProps) {
     const { t } = useTranslation(['inventory_view', 'common']);
+    const fieldId = useId();
     const { currency } = useCurrency();
     const currencyInfo = SUPPORTED_CURRENCIES.find(c => c.code === currency) ?? SUPPORTED_CURRENCIES[0];
     const activeLocale = currencyInfo.locale;
@@ -213,8 +214,9 @@ export function MovementModal({
 
                 <div className="grid grid-cols-2 gap-4 text-left">
                     <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.flow_type', 'Tipo de Fluxo')}</label>
+                        <label htmlFor={`${fieldId}-flow`} className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.flow_type', 'Tipo de Fluxo')}</label>
                         <select
+                            id={`${fieldId}-flow`}
                             value={movementType}
                             onChange={(e) => setMovementType(e.target.value as MovementType)}
                             data-own-style
@@ -225,8 +227,9 @@ export function MovementModal({
                         </select>
                     </div>
                     <div className="space-y-1.5">
-                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.reason', 'Motivação')}</label>
+                        <label htmlFor={`${fieldId}-reason`} className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.reason', 'Motivação')}</label>
                         <select
+                            id={`${fieldId}-reason`}
                             value={movementReason}
                             onChange={(e) => setMovementReason(e.target.value as MovementReason)}
                             data-own-style
@@ -261,7 +264,7 @@ export function MovementModal({
 
                 {/* Quantity */}
                 <div className="space-y-1.5 text-left">
-                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.quantity', 'Quantidade')}</label>
+                    <label htmlFor={`${fieldId}-quantity`} className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.quantity', 'Quantidade')}</label>
                     <div className="flex items-center gap-2">
                         <button
                             type="button"
@@ -273,6 +276,7 @@ export function MovementModal({
                             <MdRemove size={20} />
                         </button>
                         <input
+                            id={`${fieldId}-quantity`}
                             type="text"
                             inputMode="numeric"
                             value={movementQty || ''}
@@ -309,7 +313,7 @@ export function MovementModal({
                     <div className="space-y-5 pt-4 border-t border-gray-100 dark:border-gray-800 animate-in slide-in-from-top-4">
                         <div className="space-y-1.5 text-left">
                             <div className="flex items-center gap-2 pl-1">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('inventory_view:modal.total_cost', 'Preço de Custo Total')}</label>
+                                <label htmlFor={`${fieldId}-cost`} className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('inventory_view:modal.total_cost', 'Preço de Custo Total')}</label>
                                 <div className="group relative" title={`${t('inventory_view:modal.total_cost', 'Custo Total')}: ${t('inventory_view:modal.total_cost_tooltip', 'Valor total pago nesta compra (quantidade × preço unitário).')}`}>
                                     <MdInfo size={12} className="text-gray-300 hover:text-blue-500 cursor-help transition-colors" />
                                 </div>
@@ -317,6 +321,7 @@ export function MovementModal({
                             <div className="relative">
                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400 pointer-events-none select-none">{activeCurrency}</div>
                                 <input
+                                    id={`${fieldId}-cost`}
                                     type="text"
                                     inputMode="decimal"
                                     value={movementCost}
@@ -328,9 +333,10 @@ export function MovementModal({
                             </div>
                         </div>
                         <div className="space-y-1.5 text-left">
-                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.supplier', 'Fornecedor')}</label>
+                            <span id={`${fieldId}-supplier`} className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.supplier', 'Fornecedor')}</span>
                             <RelationSelector
                                 name="supplier"
+                                labelledBy={`${fieldId}-supplier`}
                                 value={movementSupplier}
                                 onChange={(_, v) => setMovementSupplier(String(v))}
                                 targetTable={suppliersTableId || ''}

@@ -21,7 +21,7 @@ vi.mock('@/lib/context/CurrencyContext', () => ({
 // nao se aplicava, e o RelationSelector real montava e fazia fetch -> setState apos o teardown
 // do jsdom ('window is not defined' apos o teste, derrubando a run inteira de forma nao-deterministica).
 vi.mock('../../../../components/forms/RelationSelector', () => ({
-  default: () => <div data-testid="relation-selector" />,
+  default: (p: { labelledBy?: string }) => <button data-testid="relation-selector" aria-labelledby={p.labelledBy} />,
 }));
 
 const row = {
@@ -111,5 +111,16 @@ describe('MovementModal — produto de venda não tem entrada manual (EV-24)', (
   it('sem permissão de gravar o estoque valorado, não mostra o botão', () => {
     renderSale();
     expect(screen.queryByRole('button', { name: 'Estoque inicial' })).toBeNull();
+  });
+});
+
+describe('MovementModal: todo campo tem o nome do rótulo', () => {
+  it('fluxo, motivo, quantidade, custo e fornecedor', () => {
+    renderModal();
+    expect(screen.getByRole('combobox', { name: 'Tipo de Fluxo' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Motivação' }), { target: { value: 'Adjustment' } });
+    expect(screen.getByRole('textbox', { name: 'Quantidade' })).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Preço de Custo Total' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Fornecedor' })).toBeTruthy();
   });
 });

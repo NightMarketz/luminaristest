@@ -20,7 +20,9 @@
     "average_cost": "Average cost",
     "total_value": "Total value",
     "margin": "Margin",
-    "toggle_units": "Units of {{name}}"
+    "toggle_units": "Units of {{name}}",
+    "price_of": "Price of {{name}} at {{unit}}",
+    "save_price": "Save price"
   },
   "tooltips": {
     "physical_balance": "Total quantity in physical stock, including items reserved for orders.",
