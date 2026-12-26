@@ -9,6 +9,7 @@ const findEntryBySource = jest.fn();
 const findRowsByFieldValue = jest.fn(async () => []);
 const reverseEntry = jest.fn();
 const sync = jest.fn();
+const espelhar = jest.fn();
 const loggerWarn = jest.fn();
 const loggerError = jest.fn();
 
@@ -18,6 +19,7 @@ jest.mock('../../../../../lib/factory', () => ({
     getDynamicTableRepository: () => ({ findTableByInternalName, findRowsByFieldValue }),
     getPostingService: () => ({ findEntryBySource, reverseEntry }),
     getAccountingSyncService: () => ({ sync }),
+    getSaleReceiptTaxPort: () => ({ espelhar }),
   }),
 }));
 jest.mock('../../../../../lib/logger', () => ({
@@ -123,6 +125,28 @@ describe('SaleReversalBridge.maybeReverseSale', () => {
       expect(reverseEntry.mock.calls.map((c) => c[1].lancamentoId)).toEqual(['entry-1', 'settle-1']);
     });
 
+    it('PAIS-NA-BORDA F5 P4: com liquidação, a porta do recebimento recebe a venda depois do estorno dela; sem liquidação, não é chamada', async () => {
+      findEntryBySource.mockImplementation(async (_s: AccountingScope, type: string) => (type === 'sale.finalized' ? { id: 'entry-1' } : null));
+      await maybeReverseSale(actor, SALES_TABLE_ID, cancelledRow());
+      expect(espelhar).not.toHaveBeenCalled();
+
+      findEntryBySource.mockImplementation(async (_s: AccountingScope, type: string) => (type === 'sale.settled' ? { id: 'settle-1' } : null));
+      const venda = cancelledRow();
+      await maybeReverseSale(actor, SALES_TABLE_ID, venda);
+      expect(espelhar.mock.calls).toEqual([[expect.objectContaining({ ownerUserId: 'u1', unitId: 'unit-1' }), venda, false]]);
+      expect(espelhar.mock.invocationCallOrder[0]).toBeGreaterThan(reverseEntry.mock.invocationCallOrder[1]);
+    });
+
+    it('PAIS-NA-BORDA F5 P4: a porta falha e o estorno do CMV, que vem depois dela, acontece assim mesmo', async () => {
+      findEntryBySource.mockImplementation(async (_s: AccountingScope, type: string) =>
+        type === 'sale.settled' ? { id: 'settle-1' } : type === 'sale.cogs' ? { id: 'cogs-1' } : null,
+      );
+      espelhar.mockRejectedValueOnce(new Error('fiscal fora do ar'));
+      await maybeReverseSale(actor, SALES_TABLE_ID, cancelledRow());
+      expect(reverseEntry.mock.calls.map((c) => c[1].lancamentoId)).toEqual(['settle-1', 'cogs-1']);
+      expect(loggerError).toHaveBeenCalledWith(expect.stringContaining('recebimento da venda'), expect.objectContaining({ saleId: 'sale-1', error: 'fiscal fora do ar' }));
+    });
+
     it('no finalized entry yet → no reverse, no throw (left for reconciliation)', async () => {
       findEntryBySource.mockResolvedValue(null);
       await maybeReverseSale(actor, SALES_TABLE_ID, cancelledRow());
@@ -166,6 +190,16 @@ describe('SaleReversalBridge.maybeReverseSale', () => {
         unitId: 'unit-1',
         amount: 250,
       });
+    });
+
+    it('PAIS-NA-BORDA F5 P4: a devolução da venda PAGA passa pela porta do recebimento; a da não paga, não', async () => {
+      findEntryBySource.mockImplementation(async (_s: unknown, sourceType: string) => (sourceType === 'sale.finalized' ? { id: 'entry-1' } : null));
+      await maybeReverseSale(actor, SALES_TABLE_ID, returnedRow());
+      expect(espelhar).not.toHaveBeenCalled();
+
+      const paga = returnedRow({ paymentStatus: 'Paid' });
+      await maybeReverseSale(actor, SALES_TABLE_ID, paga);
+      expect(espelhar.mock.calls).toEqual([[expect.objectContaining({ ownerUserId: 'u1', unitId: 'unit-1' }), paga, false]]);
     });
 
     it('INV F-42.1: sem a receita (sale.finalized) lançada, a devolução não lança — fica para o reconcile', async () => {

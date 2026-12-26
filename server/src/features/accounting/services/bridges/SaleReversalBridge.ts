@@ -25,8 +25,8 @@ import type { AccountingScope } from '../../../platform/public/accountingScope.t
 import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
 import { saleDayAsWritten, scopeDay, scopeToday } from '../../../platform/public/dates';
 import { buildSaleReturnedEvent, syncSkipErrorCode } from '../../ports/AccountingSyncPort';
-import { maybeRecordRecebimento, recebimentoSaleFromRow } from './ReceitaFiscalRecebimentoBridge';
 import { isAllPackageSale } from './saleItems';
+import { espelharRecebimento } from './saleReceiptTax';
 
 /** The minimal shape this bridge reads from a DynamicTable data row (update result). */
 interface SaleRow {
@@ -107,7 +107,7 @@ export async function maybeReverseSale(
           automaticWriter: true,
         });
         // X14-CAIXA PR-1 item 5: o recebimento da venda vira REVERTED no dia do estorno — commit 2, não fatal.
-        await maybeRecordRecebimento(scope, recebimentoSaleFromRow(scope.ownerUserId, { id: row.id, data }, await isAllPackageSale(scope.ownerUserId, row.id)));
+        await espelharRecebimento(scope, { id: row.id, data }, await isAllPackageSale(scope.ownerUserId, row.id));
       }
 
       // E-1 / GAP-MAP N5 (CMV): the cost-of-goods of the sale's product lines.
@@ -170,7 +170,7 @@ export async function maybeReverseSale(
     await maybeRecordEstornoFiscal(scope, row.id, 'DEVOLUCAO', () => returnDay);
     // #1680 (A2): venda paga devolvida antes do crédito da adquirente — o recebimento é anulado (commit 2, não fatal).
     if (data.paymentStatus === 'Paid') {
-      await maybeRecordRecebimento(scope, recebimentoSaleFromRow(scope.ownerUserId, { id: row.id, data }, await isAllPackageSale(scope.ownerUserId, row.id)));
+      await espelharRecebimento(scope, { id: row.id, data }, await isAllPackageSale(scope.ownerUserId, row.id));
     }
   } catch (reversalError) {
     // Skip ONLY on the shared specific-code list (period-closed / MAX_CENTS poison) — never on a

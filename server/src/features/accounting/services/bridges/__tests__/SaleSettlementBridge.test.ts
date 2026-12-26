@@ -6,6 +6,7 @@ import type { AccountingEvent } from '../../../ports/AccountingSyncPort';
 const findTableByInternalName = jest.fn();
 const findRowsByFieldValue = jest.fn();
 const sync = jest.fn();
+const espelhar = jest.fn();
 const findEntryBySource = jest.fn();
 const loggerWarn = jest.fn();
 const loggerError = jest.fn();
@@ -15,6 +16,7 @@ jest.mock('../../../../../lib/factory', () => ({
   getFactory: () => ({
     getDynamicTableRepository: () => ({ findTableByInternalName, findRowsByFieldValue }),
     getAccountingSyncService: () => ({ sync }),
+    getSaleReceiptTaxPort: () => ({ espelhar }),
     getPostingService: () => ({ findEntryBySource }),
   }),
 }));
@@ -147,6 +149,27 @@ describe('SaleSettlementBridge.maybeSyncSaleSettled', () => {
       expect(sync).not.toHaveBeenCalled();
     },
   );
+
+  it('PAIS-NA-BORDA F5 P4: a porta do recebimento recebe a venda depois da liquidação, dizendo se é só de pacote', async () => {
+    const venda = settledRow();
+    await maybeSyncSaleSettled(actor, SALES_TABLE_ID, venda);
+    findRowsByFieldValue.mockResolvedValue([{ data: { type: 'Package', packageId: 'pkg-1', saleId: 'sale-1' } }]);
+    await maybeSyncSaleSettled(actor, SALES_TABLE_ID, venda);
+    const escopo = expect.objectContaining({ ownerUserId: 'u1', unitId: 'unit-1' });
+    expect(espelhar.mock.calls).toEqual([[escopo, venda, false], [escopo, venda, true]]);
+    expect(espelhar.mock.invocationCallOrder[0]).toBeGreaterThan(sync.mock.invocationCallOrder[0]);
+  });
+
+  it('PAIS-NA-BORDA F5 P4: a liquidação que falha não chama a porta; a porta que falha não vira falha da liquidação', async () => {
+    sync.mockRejectedValueOnce(new Error('posting down'));
+    await maybeSyncSaleSettled(actor, SALES_TABLE_ID, settledRow());
+    expect(espelhar).not.toHaveBeenCalled();
+
+    loggerError.mockClear();
+    espelhar.mockRejectedValueOnce(new Error('fiscal fora do ar'));
+    await maybeSyncSaleSettled(actor, SALES_TABLE_ID, settledRow());
+    expect(loggerError.mock.calls).toEqual([[expect.stringContaining('recebimento da venda'), expect.objectContaining({ saleId: 'sale-1', error: 'fiscal fora do ar' })]]);
+  });
 
   it('is NON-FATAL: a sync failure does not throw and is logged for reconciliation', async () => {
     sync.mockRejectedValueOnce(new Error('posting down'));
