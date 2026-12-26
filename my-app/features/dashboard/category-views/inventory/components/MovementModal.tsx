@@ -9,11 +9,10 @@
  */
 
 import React, { useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import { useIsClient } from '@/lib/hooks/useIsClient';
+import { Modal } from '@/components/ui/Modal';
 import { useTranslation } from 'next-i18next';
 import { useCurrency, SUPPORTED_CURRENCIES } from '@/lib/context/CurrencyContext';
-import { MdSwapHoriz, MdInfo, MdAdd, MdRemove } from 'react-icons/md';
+import { MdInfo, MdAdd, MdRemove } from 'react-icons/md';
 import RelationSelector from '../../../components/forms/RelationSelector';
 import { buildInventoryPurchaseHref } from '../../../../accounting/lib/inventoryPurchaseLink';
 
@@ -84,7 +83,6 @@ export function MovementModal({
     const [movementSupplier, setMovementSupplier] = useState<string>('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const mounted = useIsClient();
 
     // Handlers
     const handleQuantityChange = useCallback((value: string) => {
@@ -108,7 +106,7 @@ export function MovementModal({
 
     const handleRegisterMovement = useCallback(async () => {
         if (!row) return;
-        if (isPurchaseBlocked) return; // botão já desabilitado; guarda extra
+        if (isPurchaseBlocked || isSubmitting) return; // o botão continua focável durante o envio
 
         try {
             setIsSubmitting(true);
@@ -163,193 +161,186 @@ export function MovementModal({
         } finally {
             setIsSubmitting(false);
         }
-    }, [row, isPurchaseBlocked, movementType, movementReason, movementQty, movementCost, movementSupplier, activeLocale, onCreateMovement, onClose, onSuccess, t]);
+    }, [row, isPurchaseBlocked, isSubmitting, movementType, movementReason, movementQty, movementCost, movementSupplier, activeLocale, onCreateMovement, onClose, onSuccess, t]);
 
-    if (!mounted || !isOpen || !row) return null;
+    if (!row) return null;
+    const dirty = movementQty > 0 || movementCost !== '' || movementSupplier !== '';
 
-    return createPortal(
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-            <div className="w-full max-w-lg bg-white dark:bg-neutral-900 rounded-3xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-800 animate-in zoom-in-95 duration-200">
-                {/* Header */}
-                <div className="px-8 py-6 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-blue-600/5 to-transparent flex items-center justify-between">
-                    <div>
-                        <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{t('inventory_view:modal.title', 'Nova Movimentação')}</h3>
-                        <p className="text-[10px] font-bold text-blue-500 uppercase tracking-widest mt-1">
-                            {row.data.productName} • {row.data.unitName}
-                        </p>
+    const footer = (
+        <>
+            <button
+                onClick={onClose}
+                className="px-6 py-2.5 rounded-xl bg-white dark:bg-neutral-900 text-gray-600 dark:text-gray-300 font-bold border border-gray-200 dark:border-gray-700 hover:bg-gray-100 transition-all text-xs"
+                disabled={isSubmitting}
+            >
+                {t('inventory_view:modal.cancel', 'Desistir')}
+            </button>
+            {isPurchaseBlocked ? (
+                <a
+                    href={purchaseHref}
+                    className="px-8 py-2.5 rounded-xl bg-blue-600 text-white font-black hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-blue-600/20 text-xs"
+                >
+                    {t('inventory_view:modal.purchase_blocked_link', 'Abrir Contas a Pagar')}
+                </a>
+            ) : (
+                <button
+                    onClick={handleRegisterMovement}
+                    className="px-8 py-2.5 rounded-xl bg-blue-600 text-white font-black hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-blue-600/20 text-xs aria-disabled:opacity-50 aria-disabled:hover:scale-100"
+                    aria-disabled={isSubmitting}
+                >
+                    {isSubmitting ? t('inventory_view:modal.submitting', 'Finalizando...') : t('inventory_view:modal.confirm', 'Confirmar Fluxo')}
+                </button>
+            )}
+        </>
+    );
+
+    return (
+        <Modal
+            isOpen={isOpen}
+            onClose={() => { if (!isSubmitting) onClose(); }}
+            isDirty={dirty}
+            maxWidth="max-w-lg"
+            title={t('inventory_view:modal.title', 'Nova Movimentação')}
+            subtitle={`${row.data.productName} • ${row.data.unitName}`}
+            footer={footer}
+        >
+            <div className="p-6 space-y-6">
+                {error && (
+                    <div role="alert" className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold animate-shake uppercase tracking-tight">
+                        {error}
                     </div>
-                    <div className="p-3 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-inner">
-                        <MdSwapHoriz size={24} />
+                )}
+
+                <div className="grid grid-cols-2 gap-4 text-left">
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.flow_type', 'Tipo de Fluxo')}</label>
+                        <select
+                            value={movementType}
+                            onChange={(e) => setMovementType(e.target.value as MovementType)}
+                            data-own-style
+                            className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                        >
+                            {!saleProduct && <option value="In">{t('inventory_view:movements.in', 'Entrada')} (+)</option>}
+                            <option value="Out">{t('inventory_view:movements.out', 'Saída')} (-)</option>
+                        </select>
+                    </div>
+                    <div className="space-y-1.5">
+                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.reason', 'Motivação')}</label>
+                        <select
+                            value={movementReason}
+                            onChange={(e) => setMovementReason(e.target.value as MovementReason)}
+                            data-own-style
+                            className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                        >
+                            {!saleProduct && <option value="Purchase">{t('inventory_view:reasons.Purchase', 'Compra')}</option>}
+                            <option value="Sale">{t('inventory_view:reasons.Sale', 'Venda')}</option>
+                            <option value="Internal Use">{t('inventory_view:reasons.Internal Use', 'Uso Interno')}</option>
+                            <option value="Return">{t('inventory_view:reasons.Return', 'Devolução')}</option>
+                            <option value="Adjustment">{t('inventory_view:reasons.Adjustment', 'Ajuste Manual')}</option>
+                        </select>
                     </div>
                 </div>
 
-                {/* Content */}
-                <div className="p-8 space-y-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-                    {error && (
-                        <div className="p-4 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-bold animate-shake uppercase tracking-tight">
-                            {error}
-                        </div>
-                    )}
-
-                    <div className="grid grid-cols-2 gap-4 text-left">
-                        <div className="space-y-1.5">
-                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.flow_type', 'Tipo de Fluxo')}</label>
-                            <select
-                                value={movementType}
-                                onChange={(e) => setMovementType(e.target.value as MovementType)}
-                                data-own-style
-                                className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                            >
-                                {!saleProduct && <option value="In">{t('inventory_view:movements.in', 'Entrada')} (+)</option>}
-                                <option value="Out">{t('inventory_view:movements.out', 'Saída')} (-)</option>
-                            </select>
-                        </div>
-                        <div className="space-y-1.5">
-                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.reason', 'Motivação')}</label>
-                            <select
-                                value={movementReason}
-                                onChange={(e) => setMovementReason(e.target.value as MovementReason)}
-                                data-own-style
-                                className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                            >
-                                {!saleProduct && <option value="Purchase">{t('inventory_view:reasons.Purchase', 'Compra')}</option>}
-                                <option value="Sale">{t('inventory_view:reasons.Sale', 'Venda')}</option>
-                                <option value="Internal Use">{t('inventory_view:reasons.Internal Use', 'Uso Interno')}</option>
-                                <option value="Return">{t('inventory_view:reasons.Return', 'Devolução')}</option>
-                                <option value="Adjustment">{t('inventory_view:reasons.Adjustment', 'Ajuste Manual')}</option>
-                            </select>
+                {saleProduct && (
+                    <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-left space-y-2">
+                        <p className="text-xs text-sky-800 dark:text-sky-200">
+                            {t('inventory_view:modal.sale_entry_hint', 'Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar.')}
+                        </p>
+                        <div className="flex flex-wrap gap-3 text-xs font-black">
+                            {onOpenOpeningStock && (
+                                <button type="button" onClick={onOpenOpeningStock} className="text-blue-600 dark:text-blue-400 underline">
+                                    {t('inventory_view:valued.opening_stock', 'Estoque inicial')}
+                                </button>
+                            )}
+                            <a href={purchaseHref} className="text-blue-600 dark:text-blue-400 underline">
+                                {t('inventory_view:modal.purchase_blocked_link', 'Abrir Contas a Pagar')}
+                            </a>
                         </div>
                     </div>
+                )}
 
-                    {saleProduct && (
-                        <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-left space-y-2">
-                            <p className="text-xs text-sky-800 dark:text-sky-200">
-                                {t('inventory_view:modal.sale_entry_hint', 'Entrada de produto de venda não é lançada aqui: a primeira carga é o Estoque inicial, e a compra entra pelo Contas a Pagar.')}
-                            </p>
-                            <div className="flex flex-wrap gap-3 text-xs font-black">
-                                {onOpenOpeningStock && (
-                                    <button type="button" onClick={onOpenOpeningStock} className="text-blue-600 dark:text-blue-400 underline">
-                                        {t('inventory_view:valued.opening_stock', 'Estoque inicial')}
-                                    </button>
-                                )}
-                                <a href={purchaseHref} className="text-blue-600 dark:text-blue-400 underline">
-                                    {t('inventory_view:modal.purchase_blocked_link', 'Abrir Contas a Pagar')}
-                                </a>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Quantity */}
-                    <div className="space-y-1.5 text-left">
-                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.quantity', 'Quantidade')}</label>
-                        <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={decrementQty}
-                                aria-label={t('common:actions.decrease', 'Diminuir')}
-                                disabled={movementQty <= 0}
-                                className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-red-50 hover:text-red-500 hover:border-red-200 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-                            >
-                                <MdRemove size={20} />
-                            </button>
-                            <input
-                                type="text"
-                                inputMode="numeric"
-                                value={movementQty || ''}
-                                onChange={(e) => handleQuantityChange(e.target.value)}
-                                data-own-style
-                                className="flex-1 px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-2xl font-black text-center text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none"
-                                placeholder="0"
-                            />
-                            <button
-                                type="button"
-                                onClick={incrementQty}
-                                aria-label={t('common:actions.increase', 'Aumentar')}
-                                className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-emerald-50 hover:text-emerald-500 hover:border-emerald-200 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400 transition-all"
-                            >
-                                <MdAdd size={20} />
-                            </button>
-                        </div>
+                {/* Quantity */}
+                <div className="space-y-1.5 text-left">
+                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.quantity', 'Quantidade')}</label>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={decrementQty}
+                            aria-label={t('common:actions.decrease', 'Diminuir')}
+                            disabled={movementQty <= 0}
+                            className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-red-50 hover:text-red-500 hover:border-red-200 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                        >
+                            <MdRemove size={20} />
+                        </button>
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            value={movementQty || ''}
+                            onChange={(e) => handleQuantityChange(e.target.value)}
+                            data-own-style
+                            className="flex-1 px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-2xl font-black text-center text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none"
+                            placeholder="0"
+                        />
+                        <button
+                            type="button"
+                            onClick={incrementQty}
+                            aria-label={t('common:actions.increase', 'Aumentar')}
+                            className="w-12 h-12 rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-500 hover:bg-emerald-50 hover:text-emerald-500 hover:border-emerald-200 dark:hover:bg-emerald-900/20 dark:hover:text-emerald-400 transition-all"
+                        >
+                            <MdAdd size={20} />
+                        </button>
                     </div>
+                </div>
 
-                    {/* LAC-D F-D1(a): compra entra por Contas a Pagar (valoração + AP + físico) */}
-                    {isPurchaseBlocked && (
-                        <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-left space-y-2 animate-in slide-in-from-top-4">
-                            <p className="text-xs font-black text-sky-700 dark:text-sky-300 uppercase tracking-tight">
-                                {t('inventory_view:modal.purchase_blocked_title', 'Compra entra por Contas a Pagar')}
-                            </p>
-                            <p className="text-xs text-sky-800 dark:text-sky-200">
-                                {t('inventory_view:modal.purchase_blocked_message', 'Registre a compra em Contabilidade → Contas a Pagar (tipo "Compra de estoque"): ela lança o título do fornecedor, valora o produto pelo custo médio e dá a entrada física automaticamente.')}
-                            </p>
-                        </div>
-                    )}
+                {/* LAC-D F-D1(a): compra entra por Contas a Pagar (valoração + AP + físico) */}
+                {isPurchaseBlocked && (
+                    <div className="p-4 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50 dark:bg-sky-950/30 text-left space-y-2 animate-in slide-in-from-top-4">
+                        <p className="text-xs font-black text-sky-700 dark:text-sky-300 uppercase tracking-tight">
+                            {t('inventory_view:modal.purchase_blocked_title', 'Compra entra por Contas a Pagar')}
+                        </p>
+                        <p className="text-xs text-sky-800 dark:text-sky-200">
+                            {t('inventory_view:modal.purchase_blocked_message', 'Registre a compra em Contabilidade → Contas a Pagar (tipo "Compra de estoque"): ela lança o título do fornecedor, valora o produto pelo custo médio e dá a entrada física automaticamente.')}
+                        </p>
+                    </div>
+                )}
 
-                    {/* Cost & Supplier (for entries) */}
-                    {movementType === 'In' && !isPurchaseBlocked && (
-                        <div className="space-y-5 pt-4 border-t border-gray-100 dark:border-gray-800 animate-in slide-in-from-top-4">
-                            <div className="space-y-1.5 text-left">
-                                <div className="flex items-center gap-2 pl-1">
-                                    <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('inventory_view:modal.total_cost', 'Preço de Custo Total')}</label>
-                                    <div className="group relative" title={`${t('inventory_view:modal.total_cost', 'Custo Total')}: ${t('inventory_view:modal.total_cost_tooltip', 'Valor total pago nesta compra (quantidade × preço unitário).')}`}>
-                                        <MdInfo size={12} className="text-gray-300 hover:text-blue-500 cursor-help transition-colors" />
-                                    </div>
-                                </div>
-                                <div className="relative">
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400 pointer-events-none select-none">{activeCurrency}</div>
-                                    <input
-                                        type="text"
-                                        inputMode="decimal"
-                                        value={movementCost}
-                                        onChange={(e) => setMovementCost(formatCurrencyInput(e.target.value))}
-                                        placeholder="0,00"
-                                        data-own-style
-                                        className="w-full pl-12 pr-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-lg font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-right"
-                                    />
+                {/* Cost & Supplier (for entries) */}
+                {movementType === 'In' && !isPurchaseBlocked && (
+                    <div className="space-y-5 pt-4 border-t border-gray-100 dark:border-gray-800 animate-in slide-in-from-top-4">
+                        <div className="space-y-1.5 text-left">
+                            <div className="flex items-center gap-2 pl-1">
+                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t('inventory_view:modal.total_cost', 'Preço de Custo Total')}</label>
+                                <div className="group relative" title={`${t('inventory_view:modal.total_cost', 'Custo Total')}: ${t('inventory_view:modal.total_cost_tooltip', 'Valor total pago nesta compra (quantidade × preço unitário).')}`}>
+                                    <MdInfo size={12} className="text-gray-300 hover:text-blue-500 cursor-help transition-colors" />
                                 </div>
                             </div>
-                            <div className="space-y-1.5 text-left">
-                                <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.supplier', 'Fornecedor')}</label>
-                                <RelationSelector
-                                    name="supplier"
-                                    value={movementSupplier}
-                                    onChange={(_, v) => setMovementSupplier(String(v))}
-                                    targetTable={suppliersTableId || ''}
-                                    className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                            <div className="relative">
+                                <div className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-gray-400 pointer-events-none select-none">{activeCurrency}</div>
+                                <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={movementCost}
+                                    onChange={(e) => setMovementCost(formatCurrencyInput(e.target.value))}
+                                    placeholder="0,00"
+                                    data-own-style
+                                    className="w-full pl-12 pr-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-lg font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all outline-none text-right"
                                 />
                             </div>
                         </div>
-                    )}
-                </div>
-
-                {/* Footer */}
-                <div className="px-8 py-6 bg-gray-50 dark:bg-neutral-800/40 border-t border-gray-100 dark:border-gray-800 flex items-center justify-end gap-3">
-                    <button
-                        onClick={onClose}
-                        className="px-6 py-2.5 rounded-xl bg-white dark:bg-neutral-900 text-gray-600 dark:text-gray-300 font-bold border border-gray-200 dark:border-gray-700 hover:bg-gray-100 transition-all text-xs"
-                        disabled={isSubmitting}
-                    >
-                        {t('inventory_view:modal.cancel', 'Desistir')}
-                    </button>
-                    {isPurchaseBlocked ? (
-                        <a
-                            href={purchaseHref}
-                            className="px-8 py-2.5 rounded-xl bg-blue-600 text-white font-black hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-blue-600/20 text-xs"
-                        >
-                            {t('inventory_view:modal.purchase_blocked_link', 'Abrir Contas a Pagar')}
-                        </a>
-                    ) : (
-                        <button
-                            onClick={handleRegisterMovement}
-                            className="px-8 py-2.5 rounded-xl bg-blue-600 text-white font-black hover:bg-blue-700 hover:scale-105 active:scale-95 transition-all shadow-lg shadow-blue-600/20 text-xs disabled:opacity-50 disabled:hover:scale-100"
-                            disabled={isSubmitting}
-                        >
-                            {isSubmitting ? t('inventory_view:modal.submitting', 'Finalizando...') : t('inventory_view:modal.confirm', 'Confirmar Fluxo')}
-                        </button>
-                    )}
-                </div>
+                        <div className="space-y-1.5 text-left">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">{t('inventory_view:modal.supplier', 'Fornecedor')}</label>
+                            <RelationSelector
+                                name="supplier"
+                                value={movementSupplier}
+                                onChange={(_, v) => setMovementSupplier(String(v))}
+                                targetTable={suppliersTableId || ''}
+                                className="w-full px-4 py-3 rounded-xl bg-gray-50 dark:bg-neutral-800 border border-gray-100 dark:border-gray-700 text-sm font-bold text-gray-900 dark:text-white focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
+                            />
+                        </div>
+                    </div>
+                )}
             </div>
-        </div>,
-        document.body
+        </Modal>
     );
 }
 

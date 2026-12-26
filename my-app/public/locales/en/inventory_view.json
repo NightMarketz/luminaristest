@@ -19,7 +19,8 @@
     "available": "Available",
     "average_cost": "Average cost",
     "total_value": "Total value",
-    "margin": "Margin"
+    "margin": "Margin",
+    "toggle_units": "Units of {{name}}"
   },
   "tooltips": {
     "physical_balance": "Total quantity in physical stock, including items reserved for orders.",

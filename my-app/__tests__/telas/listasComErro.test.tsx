@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 (globalThis as unknown as { React: typeof React }).React = React;
-import { render, screen, cleanup, fireEvent, within } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import InternalProductsView from '@/features/dashboard/category-views/products/InternalProductsView';
 import InternalInventoryView from '@/features/dashboard/category-views/inventory/InternalInventoryView';
 import type { IDynamicTable } from '@/features/dashboard/components/shared/dynamic-tables.client';
@@ -15,6 +15,7 @@ const net = vi.hoisted(() => ({
   fail: {} as Record<string, { status: number; message: string } | undefined>,
   rows: {} as Record<string, unknown[]>,
   calls: [] as string[],
+  created: [] as unknown[],
 }));
 
 vi.mock('next-i18next', () => {
@@ -35,6 +36,7 @@ vi.mock('@/lib/services/dynamic-table.service', () => ({
       return { data: { id, name: id, schema: { fields: [{ name: 'name', label: 'Nome', type: 'string' }] } } };
     },
     getTableData: async (id: string) => ({ data: net.rows[id] ?? [], totalPages: 1 }),
+    createRecord: async (id: string, body: unknown) => { net.created.push([id, body]); return {}; },
   },
 }));
 vi.mock('@/lib/services/inventoryValued.service', () => ({
@@ -76,6 +78,7 @@ beforeEach(() => {
   Element.prototype.scrollTo = () => {}; // o jsdom não traz
   net.fail = {};
   net.calls = [];
+  net.created = [];
   net.rows = {
     products: [{ id: 'p1', data: { name: 'Esmalte', usageType: 'Internal Use' } }],
     units: [{ id: 'u1', data: { name: 'Matriz' } }],
@@ -153,5 +156,37 @@ describe('aba de estoque', () => {
     net.fail.productUnits = denied;
     render(<InternalInventoryView tables={tables} />);
     await within(await screen.findByRole('region', { name: 'Lista de estoque' })).findByText('Você não tem permissão para ver esta lista.');
+  });
+
+  it('só com o teclado: abre as unidades, abre a movimentação, Esc fecha e devolve o foco', async () => {
+    render(<InternalInventoryView tables={tables} />);
+    const toggle = await screen.findByRole('button', { name: 'Unidades de Esmalte' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
+    const move = screen.getByTitle('Registrar Movimentação');
+    move.focus();
+    fireEvent.click(move);
+    const dialog = await screen.findByRole('dialog', { name: 'Nova Movimentação' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(move);
+  });
+
+  it('gravar a movimentação mantém a linha aberta e devolve o foco ao botão', async () => {
+    render(<InternalInventoryView tables={tables} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unidades de Esmalte' }));
+    const move = screen.getByTitle('Registrar Movimentação');
+    move.focus();
+    fireEvent.click(move);
+    const dialog = await screen.findByRole('dialog', { name: 'Nova Movimentação' });
+    fireEvent.change(within(dialog).getAllByRole('combobox')[1], { target: { value: 'Internal Use' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aumentar' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirmar Fluxo' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(net.created).toHaveLength(1);
+    expect(document.activeElement).toBe(move);
   });
 });

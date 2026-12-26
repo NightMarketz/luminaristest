@@ -19,7 +19,8 @@
     "available": "Disponível",
     "average_cost": "Custo médio",
     "total_value": "Valor total",
-    "margin": "Margem"
+    "margin": "Margem",
+    "toggle_units": "Unidades de {{name}}"
   },
   "tooltips": {
     "physical_balance": "Quantidade total em estoque físico, incluindo itens reservados para pedidos.",
