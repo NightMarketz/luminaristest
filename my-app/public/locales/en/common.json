@@ -828,6 +828,13 @@
     "wrongPassword": "The current password is incorrect."
   },
   "secondFactor": {
+    "adminReset": "Turn off second factor",
+    "adminConfirmHint": "This turns off this employee's second factor and ends their sessions.",
+    "adminPasswordLabel": "Your password",
+    "adminDone": "Second factor turned off. The employee has to sign in again.",
+    "askTeam": "To turn off the second factor of this account, ask the team.",
+    "needsRequest": "This account is no longer an active employee: ask the team.",
+    "notEnabled": "The second factor is not on for this account.",
     "sectionTitle": "Second factor",
     "sectionDescription": "An authenticator app code, on top of the password, to sign in.",
     "loading": "Loading...",

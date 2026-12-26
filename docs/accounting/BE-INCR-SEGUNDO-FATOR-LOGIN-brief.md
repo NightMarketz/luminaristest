@@ -331,6 +331,8 @@ recuperação foram ao dono (F-2F-2, F-2F-4, F-2F-5).
     Desligar pede a senha. Trocar a frase pede senha e código, e repete o passo das 3 palavras.
 31. **Usuários (só `ADMIN`):** ação "Desligar segundo fator" em `pages/users/edit/[id].tsx`, com confirmação e a senha
     de quem faz, visível só quando o alvo é funcionário. Para os outros, o texto "peça à equipe" (item 25).
+    Quem informa a tela é o `GET /api/users/:id`, **só para o `ADMIN`** (`secondFactorResetAllowed`, pela mesma regra
+    da liberação) — decidido pela sessão em 24/12/2026 por delegação do dono (22/12/2026: "Decide os outros por mim").
 32. **Estados e textos:** carregando, erro com "tentar de novo", sem permissão (403), vazio (fator desligado); bloqueio
     mostra o tempo que falta; 503 mostra "recurso indisponível, fale com o suporte". pt e en em `common.json`.
 33. **Serviço e contratos:** `my-app/lib/services/secondFactor.service.ts` sobre o `apiClient`; tipos gerados dos DTOs.

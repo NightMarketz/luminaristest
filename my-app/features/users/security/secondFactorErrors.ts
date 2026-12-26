@@ -26,6 +26,8 @@ export function secondFactorErrorMessage(err: unknown, t: TFunction): string {
   if (code === 'CURRENT_PASSWORD_INVALID') return t('secondFactor.wrongPassword');
   if (code === 'RECOVERY_PHRASE_MISMATCH') return t('secondFactor.wordsMismatch');
   if (code === 'SECOND_FACTOR_SETUP_EXPIRED' || code === 'RECOVERY_PHRASE_EXPIRED') return t('secondFactor.setupExpired');
+  if (code === 'SECOND_FACTOR_RESET_NEEDS_REQUEST') return t('secondFactor.needsRequest');
+  if (code === 'SECOND_FACTOR_NOT_ENABLED') return t('secondFactor.notEnabled');
   // 429 sem tempo: o limite por endereço do login ou o de senha errada.
   if (status === 429) return t('secondFactor.tooMany');
   if (status === 503) return t('secondFactor.unavailable');

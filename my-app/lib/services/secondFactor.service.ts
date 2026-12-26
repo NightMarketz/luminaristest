@@ -8,6 +8,7 @@ import type {
   RecoveryPhraseConfirmInput,
   SecondFactorConfirmInput,
   SecondFactorDisableInput,
+  SecondFactorResetInput,
   SecondFactorSetupInput,
   SecondFactorSetupResponseInput,
   SecondFactorStatusInput,
@@ -38,5 +39,7 @@ export const SecondFactorService = {
   changePhrase: (body: RecoveryPhraseChangeInput) =>
     send<RecoveryPhraseChangeResponseInput>(`${BASE}/recovery-phrase`, body),
   confirmPhrase: (body: RecoveryPhraseConfirmInput) => send(`${BASE}/recovery-phrase/confirm`, body),
+  /** Só ADMIN, sobre funcionário ativo (item 25). */
+  resetByAdmin: (userId: string, body: SecondFactorResetInput) => send(`/users/${userId}/second-factor/reset`, body),
   changePhone: (body: RecoveryPhoneInput) => send('/auth/recovery-phone', body),
 };
