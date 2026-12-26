@@ -5,13 +5,33 @@ import type { ISecondFactorRepository, SealedTotpSecret } from './ISecondFactorR
 
 type Tx = Prisma.TransactionClient;
 
+/** As colunas do tipo. O resumo da frase em uso e a contagem ficam no banco: quem os confere é o `UPDATE`. */
+const FACTOR_COLUMNS = {
+  id: true,
+  userId: true,
+  secret: true,
+  keyVersion: true,
+  enabledAt: true,
+  lastCounter: true,
+  failedSince: true,
+  recoveryCreatedAt: true,
+  pendingRecovery: true,
+  pendingRecoveryKeyVersion: true,
+  pendingRecoveryHash: true,
+  pendingPositions: true,
+  pendingRecoveryAt: true,
+} as const satisfies Record<keyof IUserSecondFactor, true>;
+
 export class SecondFactorRepository implements ISecondFactorRepository {
   public runTransaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
     return prisma.$transaction(fn);
   }
 
   public findActive(userId: string, tx?: Tx): Promise<IUserSecondFactor | null> {
-    return (tx ?? prisma).userSecondFactor.findFirst({ where: { userId, slot: 'active', deletedAt: null } });
+    return (tx ?? prisma).userSecondFactor.findFirst({
+      where: { userId, slot: 'active', deletedAt: null },
+      select: FACTOR_COLUMNS,
+    });
   }
 
   public async touchActive(userId: string, tx: Tx): Promise<void> {
@@ -89,7 +109,7 @@ export class SecondFactorRepository implements ISecondFactorRepository {
   public promotePendingRecovery(id: string, pendingHash: string, now: Date, tx: Tx): Promise<boolean> {
     return this.changed(
       tx.userSecondFactor.updateMany({
-        where: { id, deletedAt: null, pendingRecoveryHash: pendingHash },
+        where: { id, deletedAt: null, enabledAt: { not: null }, pendingRecoveryHash: pendingHash },
         data: { ...NO_PENDING_RECOVERY, recoveryHash: pendingHash, recoveryCreatedAt: now },
       }),
     );
