@@ -33,6 +33,9 @@ export class EmailMessageRepository implements IEmailMessageRepository {
    * A própria linha fica fora da contagem, para a nova tentativa não gastar uma vaga a mais.
    */
   public async claim(id: string, now: Date, { since, platformCap, resetCap }: PlatformQuota): Promise<boolean> {
+    // O aviso de telefone só usa a sobra depois da parte do link. Piso de 1: com teto igual ou menor que a parte do link
+    // a sobra seria zero ou negativa, e o aviso de segurança nunca sairia.
+    const phoneNoticeCap = Math.max(1, platformCap - resetCap);
     const changed = await prisma.$executeRaw`
       UPDATE "email_messages"
          SET "status" = 'SENDING', "claimedAt" = ${now}, "updatedAt" = ${now}, "attempts" = "attempts" + 1
@@ -44,7 +47,11 @@ export class EmailMessageRepository implements IEmailMessageRepository {
            AND ("purpose" <> 'PASSWORD_RESET' OR
              (SELECT COUNT(*) FROM "email_messages" AS r
                WHERE r."sender" = 'PLATFORM' AND r."claimedAt" > ${since} AND r."id" <> ${id}
-                 AND r."purpose" = 'PASSWORD_RESET') < ${resetCap})))`;
+                 AND r."purpose" = 'PASSWORD_RESET') < ${resetCap})
+           AND ("purpose" <> 'RECOVERY_PHONE_NOTICE' OR
+             (SELECT COUNT(*) FROM "email_messages" AS p
+               WHERE p."sender" = 'PLATFORM' AND p."claimedAt" > ${since} AND p."id" <> ${id}
+                 AND p."purpose" = 'RECOVERY_PHONE_NOTICE') < ${phoneNoticeCap})))`;
     return changed === 1;
   }
 
@@ -52,6 +59,14 @@ export class EmailMessageRepository implements IEmailMessageRepository {
     const { count } = await prisma.emailMessage.updateMany({
       where: { id, status: 'QUEUED', OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
       data: { status: 'FAILED', failureType, body: null },
+    });
+    return count === 1;
+  }
+
+  public async postponeIfDue(id: string, now: Date, nextAttemptAt: Date, failureType: string): Promise<boolean> {
+    const { count } = await prisma.emailMessage.updateMany({
+      where: { id, status: 'QUEUED', OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }] },
+      data: { nextAttemptAt, failureType },
     });
     return count === 1;
   }

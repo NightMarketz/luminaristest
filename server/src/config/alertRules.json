@@ -328,7 +328,7 @@
       "metricName": null,
       "severity": "warning",
       "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
-      "trigger": "Teto da instância atingido em 24 h (30 links de senha, ou o total de PLATFORM_MAIL_DAILY_CAP).",
+      "trigger": "Teto da instância atingido em 24 h (30 links de senha, 10 avisos de telefone, ou o total de PLATFORM_MAIL_DAILY_CAP). O link recusado não sai; o aviso de segurança espera até 48 h.",
       "expectedAction": "Conferir em email_messages se é pedido abusivo de link. O teto se libera sozinho pela janela de 24 h; subir PLATFORM_MAIL_DAILY_CAP só com decisão do dono.",
       "autoHealEligible": false
     },

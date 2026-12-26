@@ -327,7 +327,8 @@ todas as instâncias enviam, e uma instância não enxerga o consumo das outras 
   pior caso é 2 000. **Destas 40, o link de senha usa no máximo 30**; os avisos de segurança podem usar as 40. Uma
   conta sozinha gasta no máximo 10 (§3.6, item 2), então pedidos repetidos para uma pessoa não calam a instância.
 - Bateu no teto da instância: a mensagem vira `FAILED` com `platform_quota_instance`, o alerta da equipe dispara
-  (E18) e a tela de "esqueci a senha" continua respondendo igual. Não fica em fila: o link vale 1 hora.
+  (E18) e a tela de "esqueci a senha" continua respondendo igual. Não fica em fila: o link vale 1 hora. O aviso de
+  segurança, que não vence, espera na fila até 48 h (BE-INCR-RECUPERAR-SENHA, critério 40).
 - O Google recusou por limite (teto geral): `FAILED` com `platform_quota_provider` e alerta da equipe. **Nenhuma
   instância envia senha nem aviso por até 24 h.** Quem precisar entra pela liberação da equipe (§3.6.1), que não
   depende desta caixa: o aviso sai à mão, por outra, e o operador declara.

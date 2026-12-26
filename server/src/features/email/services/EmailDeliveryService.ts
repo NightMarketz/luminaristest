@@ -32,6 +32,9 @@ const RETRY_WAIT_MINUTES = [1, 5, 30, 120];
 const MAX_ATTEMPTS = 4;
 const SENDING_LOST_AFTER_MS = 10 * 60_000;
 const TRANSIENT_LOST_AFTER_MS = 2 * 60_000;
+/** Mensagem da fila com o teto cheio: tenta de novo a cada hora, até 48 h depois de criada. */
+const QUOTA_WAIT_MS = 60 * 60_000;
+const QUOTA_GIVE_UP_AFTER_MS = 2 * DAY_MS;
 /** Mensagens da fila por ciclo; o resto sai no ciclo seguinte. */
 const DISPATCH_BATCH = 100;
 
@@ -125,13 +128,18 @@ export class EmailDeliveryService {
       resetCap: this.resetDailyCap,
     });
     if (!claimed) {
-      // Ainda `QUEUED` e vencida sem ter sido assumida: foi o teto. Senão, outro já cuidou dela.
-      if (!(await this.messages.failIfDue(messageId, now, 'platform_quota_instance'))) {
-        return { messageId, status: 'DUPLICATE' };
-      }
-      this.record(message, { status: 'FAILED', failureType: 'platform_quota_instance' });
-      this.alert('platform_quota_instance', messageId);
-      return { messageId, status: 'FAILED' };
+      // Ainda `QUEUED` e vencida sem ter sido assumida: foi o teto. Senão, outro já cuidou dela. A transitória leva um
+      // link que vence em 1 h e não espera; o aviso de segurança espera, para o teto cheio não calar o titular.
+      const failureType = 'platform_quota_instance';
+      const waits = !message.transient && now.getTime() - message.createdAt.getTime() < QUOTA_GIVE_UP_AFTER_MS;
+      const closed = waits
+        ? await this.messages.postponeIfDue(messageId, now, new Date(now.getTime() + QUOTA_WAIT_MS), failureType)
+        : await this.messages.failIfDue(messageId, now, failureType);
+      if (!closed) return { messageId, status: 'DUPLICATE' };
+      const status = waits ? 'QUEUED' : 'FAILED';
+      this.record(message, { status, failureType });
+      this.alert(failureType, messageId);
+      return { messageId, status };
     }
 
     let sent: MailSendOutcome;
