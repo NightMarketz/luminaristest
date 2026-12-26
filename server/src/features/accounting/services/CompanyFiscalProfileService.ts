@@ -3,6 +3,8 @@ import type { CompanyFiscalProfile } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, UnitDeletedError, UnitNotFoundError, ValidationError } from '../../../lib/errors';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { UnitRowPort } from '../ports/OriginPorts';
+import type { RegistrationVocabularyPort } from '../ports/RegistrationVocabularyPort';
+import { assertKnownCodes } from '../models/registrationVocabulary';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanyFiscalProfileRepository, CompanyFiscalProfileData } from '../repositories/ICompanyFiscalProfileRepository';
 import type { ICompanySignerRepository } from '../repositories/ICompanySignerRepository';
@@ -163,9 +165,19 @@ export class CompanyFiscalProfileService {
     private readonly accountRepo: Pick<IAccountRepository, 'findById'>,
     /** PRESUMIDO-TETO-78MI item 9a (F-PT-1 c) e item 10 (F-PT-5 a): o teto do Presumido nos avisos das obrigações. */
     private readonly presumidoTeto: Pick<PresumidoTetoService, 'avaliar'>,
+    /** PAIS-NA-BORDA F5 P5: os regimes que o país conhece. */
+    private readonly vocabulary: Pick<RegistrationVocabularyPort, 'companyRegimes'>,
     /** CICLO-FISCAL PR-2 (item 16): o que a política do ciclo aceita. Sem ele, nenhuma família nem unidade passa. */
     private readonly ciclo: CicloDeObrigacoes = { families: () => [], units: { findUnitRowState: async () => null } },
   ) {}
+
+  /**
+   * PAIS-NA-BORDA F5 P5: regime fora da lista do país ⇒ 400 `REGIME_EMPRESA_DESCONHECIDO`. Público porque o onboarding
+   * (`SystemProvisioningService`) confere ANTES de instalar: depois, a recusa custaria desfazer a instalação.
+   */
+  assertRegimeConhecido(regime: string): void {
+    assertKnownCodes('REGIME_EMPRESA_DESCONHECIDO', { regime: { code: regime, accepted: this.vocabulary.companyRegimes } });
+  }
 
   /**
    * PR-2 — a matriz vigente em `data` aplicada ao perfil. Também é o que o onboarding chama (SystemProvisioningService)
@@ -199,6 +211,7 @@ export class CompanyFiscalProfileService {
    */
   async upsert(scope: AccountingScope, ano: number, input: UpsertCompanyFiscalProfileInput): Promise<CompanyFiscalProfileUpsertView> {
     this.assertManage(scope);
+    this.assertRegimeConhecido(input.regime);
     const data = toData(input);
     // X14 PR-2 item 14: a opção do IBS/CBS no DAS existe a partir do marco INICIO_OPCAO_IBS_CBS_DAS (LC 214 art. 517 + 544 III;
     // LC 123 art. 13 §§ 9º a 11). Onda 3.2 (#1363): o marco vem da tabela MARCO_LEGAL, lido só quando há opção no payload.

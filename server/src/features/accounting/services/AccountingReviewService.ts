@@ -58,7 +58,7 @@ import type {
 } from '../repositories/IAccountingReviewRepository';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { IReferentialMappingRepository } from '../repositories/IReferentialMappingRepository';
+import type { ReferentialMappingLookupPort } from '../ports/ReferentialMappingLookupPort';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { AuditTrailReader } from '../../platform/public/audit';
@@ -112,7 +112,7 @@ export class AccountingReviewService {
     private readonly reviewRepo: IAccountingReviewRepository,
     private readonly dataExchangeRepo: IDataExchangeRepository,
     private readonly accountRepo: IAccountRepository,
-    private readonly mappingRepo: IReferentialMappingRepository,
+    private readonly mappings: ReferentialMappingLookupPort,
     private readonly counterpartyRepo: ICounterpartyRepository,
     private readonly journalEntryRepo: IJournalEntryRepository,
     private readonly auditRepo: AuditTrailReader,
@@ -576,7 +576,7 @@ export class AccountingReviewService {
     const found = await (async () => {
       switch (targetType) {
         case 'account': return this.accountRepo.findById(scope, targetId);
-        case 'referential_mapping': return this.mappingRepo.findById(scope, targetId);
+        case 'referential_mapping': return this.mappings.exists(scope, targetId);
         case 'counterparty': return this.counterpartyRepo.findById(scope, targetId);
         case 'generation_input': return this.dataExchangeRepo.findJobById(scope, targetId);
         case 'journal_entry': return this.journalEntryRepo.findById(scope, targetId);

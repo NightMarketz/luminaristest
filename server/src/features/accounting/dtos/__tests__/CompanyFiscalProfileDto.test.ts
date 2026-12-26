@@ -9,9 +9,10 @@ const base = { unitId: 'u1' };
 const ok = (b: Record<string, unknown>) => UpsertCompanyFiscalProfileSchema.safeParse({ ...base, ...b }).success;
 
 describe('UpsertCompanyFiscalProfileSchema (item 5)', () => {
-  it('aceita os 4 regimes (F-OBP-2 a) e recusa regime fora da lista', () => {
+  it('aceita os 4 regimes (F-OBP-2 a); do regime só confere a sintaxe (PAIS-NA-BORDA F5 P5: a lista é do país, no serviço)', () => {
     for (const regime of ['MEI', 'SIMPLES', 'PRESUMIDO', 'REAL']) expect(ok({ regime })).toBe(true);
-    expect(ok({ regime: 'ARBITRADO' })).toBe(false);
+    expect(ok({ regime: 'ARBITRADO' })).toBe(true);
+    for (const regime of ['', 'presumido', 'LUCRO REAL', 'R', 'A'.repeat(33), null]) expect(ok({ regime })).toBe(false);
   });
 
   it('recusa bloco ecf em MEI e SIMPLES (IN 2.004 art. 1º §1º I); aceita em PRESUMIDO/REAL', () => {
@@ -93,9 +94,10 @@ describe('CreateCompanySignerSchema (item 8)', () => {
     expect(CreateCompanySignerSchema.safeParse({ ...signer, qualifEcf: '900' }).success).toBe(false);
   });
 
-  it('recusa CPF com DV errado e qualificação fora da tabela', () => {
+  it('recusa CPF com DV errado; da qualificação só confere a sintaxe (PAIS-NA-BORDA F5 P5: a tabela é do país, no serviço)', () => {
     expect(CreateCompanySignerSchema.safeParse({ ...signer, cpf: '529.982.247-26' }).success).toBe(false);
-    expect(CreateCompanySignerSchema.safeParse({ ...signer, qualifEcd: '305' }).success).toBe(false); // 305 não existe (a tabela da p. 202 prevalece sobre o exemplo 9)
+    expect(CreateCompanySignerSchema.safeParse({ ...signer, qualifEcd: '305' }).success).toBe(true);
+    for (const qualifEcd of ['', '20', '2055', 'ABC', 205]) expect(CreateCompanySignerSchema.safeParse({ ...signer, qualifEcd }).success).toBe(false);
   });
 });
 

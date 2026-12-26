@@ -50,7 +50,7 @@ function servico(perfis: Record<number, ReturnType<typeof perfil>>): CompanyFisc
   const politica = { canReadFiscalProfile: () => true, canManageFiscalProfile: () => true };
   const fotografia = async (tabelas: readonly string[]) => SEMENTE.filter((l) => tabelas.includes(l.tabela)) as never;
   const nenhum = { findById: async () => null };
-  return new CompanyFiscalProfileService(repo as never, nenhum as never, nenhum as never, politica as never, {} as never, {} as never, {} as never, { countByOwnerYearPeriods: async () => [] }, { fotografia }, nenhum as never, {} as never);
+  return new CompanyFiscalProfileService(repo as never, nenhum as never, nenhum as never, politica as never, {} as never, {} as never, {} as never, { countByOwnerYearPeriods: async () => [] }, { fotografia }, nenhum as never, {} as never, { companyRegimes: ['MEI', 'SIMPLES', 'PRESUMIDO', 'REAL'] });
 }
 
 /** Comparação por `string`: o tipo da obrigação ainda não conhece a chave nova (o guarda falha pela asserção, não pelo tsc). */

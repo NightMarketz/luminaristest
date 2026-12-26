@@ -126,6 +126,9 @@ import { SimplesObrigacaoAdapter } from '../features/accounting/paises/br/adapte
 import { X7ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X7ObrigacaoAdapter';
 import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/obrigacoes/X8ObrigacaoAdapter';
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
+import { registrationVocabularyBr } from '../features/accounting/paises/br/adapters/registrationVocabularyBr'; // PAIS-NA-BORDA F5 P5
+import { PartnerDistributionBr } from '../features/accounting/paises/br/adapters/PartnerDistributionBr'; // PAIS-NA-BORDA F5 P5
+import { ReferentialMappingLookupBr } from '../features/accounting/paises/br/adapters/ReferentialMappingLookupBr'; // PAIS-NA-BORDA F5 P5
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
@@ -1580,7 +1583,7 @@ export class ApplicationFactory {
       this.repositories.accountingReview,
       this.repositories.dataExchange,
       this.repositories.account,
-      this.repositories.referentialMapping,
+      new ReferentialMappingLookupBr(this.repositories.referentialMapping), // PAIS-NA-BORDA F5 P5
       this.repositories.counterparty,
       this.repositories.journalEntry,
       this.repositories.audit,
@@ -2085,6 +2088,7 @@ export class ApplicationFactory {
       legalParameterService, // BE-INCR-LEGAL-PARAMS PR-2: fotografia OBRIGACAO_REGIME
       this.repositories.account, // IRRF-DISTRIBUICAO PR-1 item 8: contas do mapa do PL (escopo + Equity)
       presumidoTetoService, // PRESUMIDO-TETO-78MI item 9a / 10: avisos do teto nas obrigações
+      registrationVocabularyBr, // PAIS-NA-BORDA F5 P5: regimes que o país conhece
       // CICLO-FISCAL PR-2 (item 16): famílias lidas na chamada, quando o ciclo já está montado.
       { families: () => this.services.complianceCycle.families(), units: this.repositories.dynamicTable },
     );
@@ -2271,13 +2275,12 @@ export class ApplicationFactory {
       ),
       // BE-INCR-FISCAL-OBLIGATION-PROFILE (nó X13, PR-1): perfil da EMPRESA por ano + signatários não-contador.
       companyFiscalProfile: companyFiscalProfileService,
-      companySigner: new CompanySignerService(this.repositories.companySigner, this.policies.accounting, auditService),
+      companySigner: new CompanySignerService(this.repositories.companySigner, this.policies.accounting, auditService, registrationVocabularyBr),
       partner: new PartnerService( // IRRF-DISTRIBUICAO PR-1; D-2026-10-28 item 1 (409 com distribuição)
         this.repositories.partner,
         this.policies.accounting,
         auditService,
-        this.repositories.profitDistribution,
-        this.repositories.interestOnEquity,
+        new PartnerDistributionBr(this.repositories.profitDistribution, this.repositories.interestOnEquity), // PAIS-NA-BORDA F5 P5
       ),
       dpModule: dpModuleService, // BE-INCR-DP-F0-F1 PR-1
       dpPortResolver: new DpPortResolver(dpPortImplementations, (owner, c) => dpModuleService.modulosAtivosEm(owner, c)),
@@ -2565,6 +2568,7 @@ export class ApplicationFactory {
         this.repositories.counterparty,
         auditService,
         this.policies.accounting,
+        registrationVocabularyBr, // PAIS-NA-BORDA F5 P5
       ),
       inventory: inventoryService,
       // BE-INCR-NFE — fiscal ingestion. INTEGRATION services (Contract §2.1 / T10): they live outside

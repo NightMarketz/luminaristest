@@ -16,6 +16,8 @@ import type {
   ListCounterpartiesQueryInput,
   SetCounterpartyRegimeInput,
 } from '../dtos/CounterpartyDto';
+import { assertKnownCodes } from '../models/registrationVocabulary';
+import type { RegistrationVocabularyPort } from '../ports/RegistrationVocabularyPort';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AuditService } from '../../platform/public/audit';
@@ -45,6 +47,7 @@ export class CounterpartyService {
     private readonly counterpartyRepo: ICounterpartyRepository,
     private readonly auditService: AuditService,
     private readonly policy: IAccountingPolicy,
+    private readonly vocabulary: Pick<RegistrationVocabularyPort, 'counterpartyRegimes'>,
   ) {}
 
   // ── Reads ──────────────────────────────────────────────────────────────────
@@ -75,6 +78,7 @@ export class CounterpartyService {
     if (!this.policy.canManageCounterparty(scope)) {
       throw new ForbiddenError('Você não tem permissão para criar contrapartes.');
     }
+    this.assertRegimeConhecido(dto.regimeTributario);
     const { userId, unitId } = accountingScopeWhere(scope);
     const erroRegime = erroRegimeContraparte(dto.regimeTributario, dto.taxId);
     if (erroRegime) throw new ValidationError(erroRegime);
@@ -175,6 +179,7 @@ export class CounterpartyService {
     if (!this.policy.canManageCounterparty(scope)) {
       throw new ForbiddenError('Você não tem permissão para alterar contrapartes.');
     }
+    this.assertRegimeConhecido(dto.regimeTributario);
     return this.counterpartyRepo.runTransaction(async (tx) => {
       const atual = await this.counterpartyRepo.findById(scope, id, tx);
       if (!atual) throw new NotFoundError(`Contraparte '${id}' não foi encontrada.`);
@@ -192,6 +197,11 @@ export class CounterpartyService {
       });
       return updated;
     });
+  }
+
+  /** PAIS-NA-BORDA F5 P5: a lista de regimes é do país; `null`/ausente (sem regime) segue livre. */
+  private assertRegimeConhecido(regime: string | null | undefined): void {
+    assertKnownCodes('REGIME_CONTRAPARTE_DESCONHECIDO', { regimeTributario: { code: regime, accepted: this.vocabulary.counterpartyRegimes } });
   }
 
   /** A declaração de optante é um SourceDocument vivo do MESMO escopo; de outro escopo ou apagado ⇒ 400. */

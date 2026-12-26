@@ -4,6 +4,8 @@ import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ICompanySignerRepository } from '../repositories/ICompanySignerRepository';
 import type { AuditService } from '../../platform/public/audit';
 import type { CreateCompanySignerInput } from '../dtos/CompanySignerDto';
+import { assertKnownCodes } from '../models/registrationVocabulary';
+import type { RegistrationVocabularyPort } from '../ports/RegistrationVocabularyPort';
 import type { CompanySigner } from 'generated/prisma';
 
 export const COMPANY_SIGNER_CREATED = 'company_signer.created';
@@ -32,6 +34,7 @@ export class CompanySignerService {
     private readonly repo: ICompanySignerRepository,
     private readonly policy: IAccountingPolicy,
     private readonly auditService: AuditService,
+    private readonly vocabulary: Pick<RegistrationVocabularyPort, 'signerQualifEcd' | 'signerQualifEcf'>,
   ) {}
 
   async list(scope: AccountingScope): Promise<CompanySignerView[]> {
@@ -48,6 +51,7 @@ export class CompanySignerService {
 
   async create(scope: AccountingScope, input: CreateCompanySignerInput): Promise<CompanySignerView> {
     this.assertManage(scope);
+    this.assertQualificacoesConhecidas(input);
     const { unitId: _unitId, ...data } = input;
     return this.repo.runTransaction(async (tx) => {
       const row = await this.repo.create(scope, data, tx);
@@ -58,6 +62,7 @@ export class CompanySignerService {
 
   async update(scope: AccountingScope, id: string, input: CreateCompanySignerInput): Promise<CompanySignerView> {
     this.assertManage(scope);
+    this.assertQualificacoesConhecidas(input);
     const { unitId: _unitId, ...data } = input;
     return this.repo.runTransaction(async (tx) => {
       if (!(await this.repo.findById(scope, id, tx))) throw new NotFoundError('Signatário não encontrado.');
@@ -82,6 +87,14 @@ export class CompanySignerService {
         targetId: id,
         payload: { signerId: id },
       });
+    });
+  }
+
+  /** PAIS-NA-BORDA F5 P5: cada escrituração tem a sua tabela de qualificação, e as duas são do país. */
+  private assertQualificacoesConhecidas(input: Pick<CreateCompanySignerInput, 'qualifEcd' | 'qualifEcf'>): void {
+    assertKnownCodes('QUALIFICACAO_SIGNATARIO_DESCONHECIDA', {
+      qualifEcd: { code: input.qualifEcd, accepted: this.vocabulary.signerQualifEcd },
+      qualifEcf: { code: input.qualifEcf, accepted: this.vocabulary.signerQualifEcf },
     });
   }
 

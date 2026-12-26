@@ -3142,12 +3142,7 @@
         },
         "regime": {
           "type": "string",
-          "enum": [
-            "MEI",
-            "SIMPLES",
-            "PRESUMIDO",
-            "REAL"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
         },
         "grandePorte": {
           "default": null,
@@ -3731,13 +3726,7 @@
       "properties": {
         "regime": {
           "type": "string",
-          "enum": [
-            "MEI",
-            "SIMPLES",
-            "PRESUMIDO",
-            "REAL",
-            "NAO_SEI"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
         },
         "grandePorte": {
           "type": [
@@ -3859,49 +3848,11 @@
         },
         "qualifEcd": {
           "type": "string",
-          "enum": [
-            "203",
-            "204",
-            "205",
-            "206",
-            "207",
-            "220",
-            "222",
-            "223",
-            "226",
-            "309",
-            "312",
-            "313",
-            "315",
-            "401",
-            "801",
-            "900",
-            "940",
-            "999",
-            "001"
-          ]
+          "pattern": "^\\d{3}$"
         },
         "qualifEcf": {
           "type": "string",
-          "enum": [
-            "203",
-            "204",
-            "205",
-            "206",
-            "207",
-            "220",
-            "222",
-            "223",
-            "226",
-            "309",
-            "312",
-            "313",
-            "315",
-            "401",
-            "801",
-            "900",
-            "999"
-          ]
+          "pattern": "^\\d{3}$"
         },
         "email": {
           "type": "string",
@@ -3941,49 +3892,11 @@
         },
         "qualifEcd": {
           "type": "string",
-          "enum": [
-            "203",
-            "204",
-            "205",
-            "206",
-            "207",
-            "220",
-            "222",
-            "223",
-            "226",
-            "309",
-            "312",
-            "313",
-            "315",
-            "401",
-            "801",
-            "900",
-            "940",
-            "999",
-            "001"
-          ]
+          "pattern": "^\\d{3}$"
         },
         "qualifEcf": {
           "type": "string",
-          "enum": [
-            "203",
-            "204",
-            "205",
-            "206",
-            "207",
-            "220",
-            "222",
-            "223",
-            "226",
-            "309",
-            "312",
-            "313",
-            "315",
-            "401",
-            "801",
-            "900",
-            "999"
-          ]
+          "pattern": "^\\d{3}$"
         },
         "email": {
           "type": "string",
@@ -4459,16 +4372,7 @@
         },
         "regimeTributario": {
           "type": "string",
-          "enum": [
-            "SIMPLES",
-            "MEI",
-            "PRESUMIDO",
-            "REAL",
-            "ARBITRADO",
-            "PF",
-            "COOPERATIVA",
-            "EXTERIOR"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
         },
         "declaracaoOptanteDocumentId": {
           "type": "string",
@@ -4494,16 +4398,7 @@
           "anyOf": [
             {
               "type": "string",
-              "enum": [
-                "SIMPLES",
-                "MEI",
-                "PRESUMIDO",
-                "REAL",
-                "ARBITRADO",
-                "PF",
-                "COOPERATIVA",
-                "EXTERIOR"
-              ]
+              "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
             },
             {
               "type": "null"

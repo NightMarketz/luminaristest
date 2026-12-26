@@ -48,7 +48,7 @@ function servico(linhas: readonly LinhaLegal[], origem?: Record<string, unknown>
   );
   const politica = { canManageFiscalProfile: () => true, canReadFiscalProfile: () => true };
   const fotografia = async (tabelas: readonly string[]) => linhas.filter((l) => tabelas.includes(l.tabela)) as never;
-  return new CompanyFiscalProfileService(repo as never, {} as never, {} as never, politica as never, {} as never, {} as never, {} as never, { countByOwnerYearPeriods: async () => [] }, { fotografia }, {} as never, {} as never);
+  return new CompanyFiscalProfileService(repo as never, {} as never, {} as never, politica as never, {} as never, {} as never, {} as never, { countByOwnerYearPeriods: async () => [] }, { fotografia }, {} as never, {} as never, { companyRegimes: ['MEI', 'SIMPLES', 'PRESUMIDO', 'REAL'] });
 }
 const PRAZOS = { simplesCaixaPrazoCartaoDebitoDias: 1, simplesCaixaPrazoCartaoCreditoDias: 30 };
 const entrada = (over: Record<string, unknown>) => UpsertCompanyFiscalProfileSchema.parse({ unitId: 'unit-1', regime: 'SIMPLES', ...over });

@@ -13,7 +13,6 @@ import { AccountingReviewService } from '@/features/accounting/services/Accounti
 import type { IAccountingReviewRepository } from '@/features/accounting/repositories/IAccountingReviewRepository';
 import type { IDataExchangeRepository } from '@/features/accounting/repositories/IDataExchangeRepository';
 import type { IAccountRepository } from '@/features/accounting/repositories/IAccountRepository';
-import type { IReferentialMappingRepository } from '@/features/accounting/repositories/IReferentialMappingRepository';
 import type { ICounterpartyRepository } from '@/features/accounting/repositories/ICounterpartyRepository';
 import type { IJournalEntryRepository } from '@/features/accounting/repositories/IJournalEntryRepository';
 import type { IAuditRepository } from '@/features/platform/repositories/IAuditRepository';
@@ -102,7 +101,7 @@ function build(opts: Opts = {}) {
   const findJobById = jest.fn(async (_s: unknown, id: string) => jobs[id] ?? null);
   const dataExchangeRepo = { findJobById } as unknown as IDataExchangeRepository;
   const accountRepo = { findById: jest.fn(async () => (opts.accountFound === false ? null : { id: 'acc-1' })) } as unknown as IAccountRepository;
-  const mappingRepo = { findById: jest.fn(async () => null) } as unknown as IReferentialMappingRepository;
+  const mappings = { exists: jest.fn(async (_scope: unknown, id: string) => id === 'map-1') };
   const counterpartyRepo = { findById: jest.fn(async () => null) } as unknown as ICounterpartyRepository;
   const findBySource = jest.fn(async () => opts.existingEntry ?? null);
   const journalEntryRepo = { findById: jest.fn(async () => null), findBySource } as unknown as IJournalEntryRepository;
@@ -125,10 +124,10 @@ function build(opts: Opts = {}) {
   const audit = { append: auditAppend } as unknown as AuditService;
 
   const service = new AccountingReviewService(
-    reviewRepo, dataExchangeRepo, accountRepo, mappingRepo, counterpartyRepo, journalEntryRepo,
+    reviewRepo, dataExchangeRepo, accountRepo, mappings, counterpartyRepo, journalEntryRepo,
     auditRepo, postingService, audit, policy, assignmentRepo,
   );
-  return { service, findActive, create, findByJobs, update, createFinding, updateFinding, auditAppend, postEntry, reverseEntry, validateEntry, findBySource, listByTarget };
+  return { service, mappings, findActive, create, findByJobs, update, createFinding, updateFinding, auditAppend, postEntry, reverseEntry, validateEntry, findBySource, listByTarget };
 }
 
 const lines = [
@@ -208,6 +207,24 @@ describe('AccountingReviewService', () => {
       await expect(service.resolveFinding(scope, 'r-1', 'f-1', { unitId: 'unit-1', resolution: 'DATA_EDIT', targetType: 'account', targetId: 'acc-alheia' }))
         .rejects.toThrow(ValidationError);
       expect(updateFinding).not.toHaveBeenCalled();
+    });
+
+    it('DATA_EDIT em mapeamento referencial pergunta à porta do país: existe grava, não existe é 400', async () => {
+      const { service, mappings, updateFinding } = build();
+      await expect(service.resolveFinding(scope, 'r-1', 'f-1', { unitId: 'unit-1', resolution: 'DATA_EDIT', targetType: 'referential_mapping', targetId: 'map-alheio' }))
+        .rejects.toMatchObject({ statusCode: 400, message: "Alvo referential_mapping 'map-alheio' não existe neste escopo." });
+      expect(updateFinding).not.toHaveBeenCalled();
+      await service.resolveFinding(scope, 'r-1', 'f-1', { unitId: 'unit-1', resolution: 'DATA_EDIT', targetType: 'referential_mapping', targetId: 'map-1' });
+      expect(mappings.exists).toHaveBeenLastCalledWith(scope, 'map-1');
+      expect(updateFinding).toHaveBeenCalledTimes(1);
+    });
+
+    it('DATA_EDIT com a porta do mapeamento falhando: o erro sobe, sem achado gravado nem trilha', async () => {
+      const { service, mappings, updateFinding, auditAppend } = build();
+      mappings.exists.mockRejectedValueOnce(new Error('porta fora do ar'));
+      await expect(service.resolveFinding(scope, 'r-1', 'f-1', { unitId: 'unit-1', resolution: 'DATA_EDIT', targetType: 'referential_mapping', targetId: 'map-1' }))
+        .rejects.toThrow('porta fora do ar');
+      expect([updateFinding.mock.calls.length, auditAppend.mock.calls.length]).toEqual([0, 0]);
     });
 
     it('DATA_EDIT grava o PONTEIRO e emite finding_resolved com targetType/targetId', async () => {

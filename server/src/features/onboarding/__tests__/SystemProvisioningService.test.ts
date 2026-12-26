@@ -73,11 +73,15 @@ function build(opts: {
     }),
   };
   const fiscal = {
-    upsert: jest.fn(async () => {
+    // PAIS-NA-BORDA F5 P5: quem conhece a lista de regimes é o serviço da contabilidade.
+    assertRegimeConhecido: jest.fn((regime: string) => {
+      if (regime === 'ARBITRADO') throw new ValidationError('regime desconhecido', { regime: ['x'] }, 'REGIME_EMPRESA_DESCONHECIDO');
+    }),
+    upsert: jest.fn(async (_scope: unknown, _ano: number, dados: { regime: string }) => {
       calls.push('fiscal');
       if (opts.fiscalFails instanceof Error) throw opts.fiscalFails;
       if (opts.fiscalFails) throw new ValidationError('perfil recusado');
-      return { inativa: false, condicoes: {} };
+      return { regime: dados.regime, inativa: false, condicoes: {} };
     }),
     // BE-INCR-LEGAL-PARAMS PR-2: a matriz vem do serviço da contabilidade (fotografia OBRIGACAO_REGIME) — aqui, a semente.
     // L-7694: assinatura (scope, ano, perfil) — a condição derivada é do serviço; o novo usuário não tem perfil anterior (null).
@@ -159,6 +163,12 @@ describe('SystemProvisioningService.provision', () => {
     expect(calls).toEqual(['getTables']);
   });
 
+  it('regime fora da lista do país ⇒ o 400 sobe cru, ANTES de instalar: nem instalação nem compensação (PAIS-NA-BORDA F5 P5)', async () => {
+    const { service, calls } = build();
+    await expect(service.provision(ctx, input({ regime: 'ARBITRADO' }))).rejects.toMatchObject({ statusCode: 400, errorCode: 'REGIME_EMPRESA_DESCONHECIDO' });
+    expect(calls).toEqual(['getTables']);
+  });
+
   it('falha ao criar a unidade ⇒ purga (tabelas, grafo, propostas) e OnboardingRolledBackError com o detalhe; perfil fiscal NÃO é tentado', async () => {
     const { service, calls, fiscal } = build({ unitFails: true });
     const err = await service.provision(ctx, input({ regime: 'REAL' })).catch((e) => e);
@@ -193,7 +203,7 @@ describe('SystemProvisioningService.provision', () => {
     }
   });
 
-  it('NAO_SEI e bloco ausente ⇒ `pendente`, nada é criado no perfil fiscal', async () => {
+  it('NAO_SEI e bloco ausente ⇒ `pendente`, nada é criado no perfil fiscal nem se confere regime', async () => {
     for (const fiscalInput of [{ regime: 'NAO_SEI' as const }, undefined]) {
       const { service, fiscal } = build();
       const r = await service.provision(ctx, input(fiscalInput));

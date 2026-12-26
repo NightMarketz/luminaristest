@@ -76,6 +76,9 @@ describe('RETENCOES-FONTE PR-1 — regime da contraparte (item 5)', () => {
     const alheio = await documento(outro.id, UNIT_OUTRO);
     expect((await setRegime(id, { regimeTributario: 'SIMPLES', declaracaoOptanteDocumentId: alheio.id })).status).toBe(400);
     expect((await setRegime(id, { regimeTributario: 'PF' })).status).toBe(400); // CNPJ com PF
+    const inventado = await setRegime(id, { regimeTributario: 'LUCRO' });
+    expect([inventado.status, inventado.body.code]).toEqual([400, 'REGIME_CONTRAPARTE_DESCONHECIDO']);
+    expect((await prisma.counterparty.findUniqueOrThrow({ where: { id } })).regimeTributario).toBe('SIMPLES');
     const limpo = await setRegime(id, { regimeTributario: null, declaracaoOptanteDocumentId: null });
     expect([limpo.status, limpo.body.data.regimeTributario, limpo.body.data.declaracaoOptanteDocumentId]).toEqual([200, null, null]);
     expect((await setRegime(id, { regimeTributario: 'REAL', extra: 1 })).status).toBe(400); // .strict()

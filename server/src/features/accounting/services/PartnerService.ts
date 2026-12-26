@@ -2,8 +2,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '../../../lib/error
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IPartnerRepository, PartnerData } from '../repositories/IPartnerRepository';
-import type { IProfitDistributionRepository } from '../repositories/IProfitDistributionRepository';
-import type { IInterestOnEquityRepository } from '../repositories/IInterestOnEquityRepository';
+import type { PartnerDistributionPort } from '../ports/PartnerDistributionPort';
 import type { AuditService } from '../../platform/public/audit';
 import type { CreatePartnerInput, OutraParticipacao } from '../dtos/PartnerDto';
 import type { Partner, Prisma } from 'generated/prisma';
@@ -47,8 +46,7 @@ export class PartnerService {
     private readonly repo: IPartnerRepository,
     private readonly policy: IAccountingPolicy,
     private readonly auditService: AuditService,
-    private readonly distribuicoes: Pick<IProfitDistributionRepository, 'existsDoSocio'>,
-    private readonly jcp: Pick<IInterestOnEquityRepository, 'existsAlocacaoDoSocio'>,
+    private readonly distribuicoes: PartnerDistributionPort,
   ) {}
 
   /**
@@ -112,7 +110,7 @@ export class PartnerService {
     this.assertManage(scope);
     await this.repo.runTransaction(async (tx) => {
       if (!(await this.repo.findById(scope, id, tx))) throw new NotFoundError('Sócio não encontrado.');
-      if ((await this.distribuicoes.existsDoSocio(scope.ownerUserId, id, tx)) || (await this.jcp.existsAlocacaoDoSocio(scope.ownerUserId, id, tx))) {
+      if (await this.distribuicoes.hasDistribution(scope.ownerUserId, id, tx)) {
         throw new ConflictError(
           'SOCIO_COM_DISTRIBUICAO: o sócio tem distribuição de lucros ou JCP registrada e não pode ser removido. Se ele saiu da sociedade, informe a data de saída (saidaEm).',
           'SOCIO_COM_DISTRIBUICAO',

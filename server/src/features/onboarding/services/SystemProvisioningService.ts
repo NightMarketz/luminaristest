@@ -4,7 +4,7 @@ import type { UserContext } from '../../../types/UserContext';
 import type { DynamicTableService } from '../../dynamicTables/services/DynamicTableService';
 import type { PresetTableDefinition } from '../../dynamicTables/public/presets';
 import type { UnitInput } from '../../dynamicTables/dtos/CreateDashboard.dto';
-import { UpsertCompanyFiscalProfileSchema } from '../../accounting/dtos/CompanyFiscalProfileDto';
+import { REGIME_NAO_SEI, UpsertCompanyFiscalProfileSchema } from '../../accounting/dtos/CompanyFiscalProfileDto';
 import type { OnboardingFiscalInput } from '../../accounting/dtos/CompanyFiscalProfileDto';
 import { anoCorrente } from '../../accounting/services/CompanyFiscalProfileService';
 import type { CompanyFiscalProfileService } from '../../accounting/services/CompanyFiscalProfileService';
@@ -31,7 +31,7 @@ export type ProvisioningTableService = Pick<
   'getTablesForUser' | 'installPresetAsSystem' | 'createTableData' | 'deleteAllTablesForUser'
 >;
 /** O que o serviço usa do perfil fiscal da empresa. */
-export type ProvisioningFiscalService = Pick<CompanyFiscalProfileService, 'upsert' | 'resolverObrigacoesEm'>;
+export type ProvisioningFiscalService = Pick<CompanyFiscalProfileService, 'upsert' | 'resolverObrigacoesEm' | 'assertRegimeConhecido'>;
 /** O que o serviço usa do perfil fiscal da UNIDADE (passo 3b). */
 export type ProvisioningUnitFiscalService = Pick<FiscalProfileService, 'upsert'>;
 
@@ -129,6 +129,9 @@ export class SystemProvisioningService implements ISystemProvisioningService {
 
   async provision(ctx: UserContext, input: ProvisionInput): Promise<ProvisionResult> {
     await this.assertCanProvision(ctx);
+    // PAIS-NA-BORDA F5 P5: o DTO só confere a sintaxe do regime. Recusar aqui, antes do primeiro efeito, mantém o 400 sem
+    // instalar nada; mais adiante, a mesma recusa viraria compensação e 500.
+    if (input.fiscal && input.fiscal.regime !== REGIME_NAO_SEI) this.companyFiscalProfile.assertRegimeConhecido(input.fiscal.regime);
     const installResult = await this.tables.installPresetAsSystem(ctx.id, input.preset);
     const unitId = await this.createFirstUnitOrRollback(ctx, input.unit);
     const fiscal = await this.createCompanyFiscalProfileOrRollback(ctx, unitId, input.fiscal);
@@ -221,12 +224,11 @@ export class SystemProvisioningService implements ISystemProvisioningService {
   ): Promise<FiscalDoOnboarding> {
     const scope = resolveAccountingScopeInternal(ctx, unitId);
     const ano = anoCorrente(scope);
-    if (!fiscal || fiscal.regime === 'NAO_SEI') return { status: 'pendente', ano };
-    const regime = fiscal.regime;
+    if (!fiscal || fiscal.regime === REGIME_NAO_SEI) return { status: 'pendente', ano };
     try {
-      const input = UpsertCompanyFiscalProfileSchema.parse({ unitId, regime, grandePorte: fiscal.grandePorte ?? null });
+      const input = UpsertCompanyFiscalProfileSchema.parse({ unitId, regime: fiscal.regime, grandePorte: fiscal.grandePorte ?? null });
       const perfil = await this.companyFiscalProfile.upsert(scope, ano, input);
-      return { status: 'criado', ano, obrigacoes: await this.companyFiscalProfile.resolverObrigacoesEm(scope, ano, { regime, inativa: perfil.inativa, condicoes: perfil.condicoes, inicioAtividadeEm: perfil.inicioAtividadeEm }) };
+      return { status: 'criado', ano, obrigacoes: await this.companyFiscalProfile.resolverObrigacoesEm(scope, ano, { regime: perfil.regime, inativa: perfil.inativa, condicoes: perfil.condicoes, inicioAtividadeEm: perfil.inicioAtividadeEm }) };
     } catch (error) {
       logger.error(`Onboarding: falha ao criar o perfil fiscal da empresa do usuário ${ctx.userId} — compensando.`, { error });
       throw await this.compensate(ctx, error, {

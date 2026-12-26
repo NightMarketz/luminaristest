@@ -75,8 +75,22 @@ describe('X13 PR-1 — perfil fiscal da empresa, signatários e obrigações', (
     ]);
   });
 
+  it('regime da empresa fora da lista do país → 400 e nada gravado (PAIS-NA-BORDA F5 P5)', async () => {
+    // ARBITRADO é regime de contraparte, não de empresa; NAO_SEI só existe na pergunta do onboarding.
+    for (const regime of ['ARBITRADO', 'NAO_SEI']) {
+      const r = await put(2031, { regime });
+      expect([r.status, r.body.code, r.body.details]).toEqual([400, 'REGIME_EMPRESA_DESCONHECIDO', { regime: [expect.stringContaining(`'${regime}'`)] }]);
+    }
+    for (const regime of ['presumido', '']) expect((await put(2031, { regime })).status).toBe(400); // sintaxe, no DTO
+    expect((await get(2031)).status).toBe(404);
+  });
+
   it('signatário: CRUD, 900 recusado, CPF normalizado; auditoria só com qualificações (itens 8 e 10)', async () => {
     expect((await request(app).post('/api/accounting/company-signers').set(authHeader(dono)).send({ ...SIGNER, qualifEcd: '900' })).status).toBe(400);
+    // 940 (Auditor Independente) existe na tabela da ECD e não na da ECF: cada livro confere a sua.
+    for (const errado of [{ qualifEcd: '777' }, { qualifEcf: '777' }, { qualifEcf: '940' }]) {
+      expect((await request(app).post('/api/accounting/company-signers').set(authHeader(dono)).send({ ...SIGNER, ...errado })).status).toBe(400);
+    }
     const c = await request(app).post('/api/accounting/company-signers').set(authHeader(dono)).send(SIGNER);
     expect(c.status).toBe(201);
     expect(c.body.data.cpf).toBe('52998224725');
@@ -85,6 +99,8 @@ describe('X13 PR-1 — perfil fiscal da empresa, signatários e obrigações', (
     const u = await request(app).put(`/api/accounting/company-signers/${c.body.data.id}`).set(authHeader(dono)).send({ ...SIGNER, qualifEcd: '203' });
     expect(u.status).toBe(200);
     expect(u.body.data.qualifEcd).toBe('203');
+    expect((await request(app).put(`/api/accounting/company-signers/${c.body.data.id}`).set(authHeader(dono)).send({ ...SIGNER, nome: 'Outra', qualifEcd: '777' })).status).toBe(400);
+    expect(await prisma.companySigner.findUniqueOrThrow({ where: { id: c.body.data.id } })).toMatchObject({ nome: 'Maria Sócia', qualifEcd: '203' });
     const ev = [...(await eventos('company_signer.created')), ...(await eventos('company_signer.updated'))];
     expect(ev).toHaveLength(2);
     for (const e of ev) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { UF_CODES } from './SpedEcdDto';
+import { UF_CODES } from '../models/AccountingContact.model';
 import { CNPJ_REGEX } from '../../../lib/cnpj';
-import { REGIMES_EMPRESA } from '../models/regimeEmpresa';
+import { REGIME_CODE_MSG, REGIME_CODE_RE } from '../models/registrationVocabulary';
 import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
@@ -24,6 +24,9 @@ import { isValidDateOnly } from '../../platform/public/dates';
  * o que falta aparece em `faltantes` do endpoint de obrigações. Regex/limites espelham `SpedEcdDto`/`SpedEcfDto`.
  */
 const ANO_MIN = 2014; // ECF desde o ano-calendário 2014 (IN RFB 2.004/2021 art. 1º)
+
+/** PAIS-NA-BORDA F5 P5: aqui só a sintaxe; se o regime existe, o serviço confere (400 `REGIME_EMPRESA_DESCONHECIDO`). */
+const regime = z.string().regex(REGIME_CODE_RE, REGIME_CODE_MSG);
 
 export const CompanyFiscalProfileAnoParamSchema = z
   .object({ ano: z.coerce.number().int().gte(ANO_MIN).lte(2100) })
@@ -91,7 +94,7 @@ export const SIMPLES_REGIMES_APURACAO = ['COMPETENCIA', 'CAIXA'] as const;
 export const UpsertCompanyFiscalProfileSchema = z
   .object({
     unitId: z.string().min(1), // escopo/policy apenas — a chave é (dono, ano)
-    regime: z.enum(REGIMES_EMPRESA),
+    regime,
     grandePorte: z.boolean().nullable().default(null),
     inativa: z.boolean().default(false),
     condicoes: z
@@ -251,6 +254,9 @@ export const UpsertCompanyFiscalProfileSchema = z
 
 export type UpsertCompanyFiscalProfileInput = z.infer<typeof UpsertCompanyFiscalProfileSchema>;
 
+/** Resposta "não sei" da pergunta do onboarding. Não é regime: o perfil da empresa a recusa. */
+export const REGIME_NAO_SEI = 'NAO_SEI';
+
 /**
  * X13 PR-3 item 19 (F-OBP-6 → c): bloco `fiscal` do `POST /dashboard/create` — o onboarding pergunta SÓ regime e porte,
  * com "não sei" (`NAO_SEI` ⇒ nada é criado; o resto do perfil vem depois, no formulário). Pergunta fechada: o modelo
@@ -262,7 +268,7 @@ export type UpsertCompanyFiscalProfileInput = z.infer<typeof UpsertCompanyFiscal
  */
 export const OnboardingFiscalSchema = z
   .object({
-    regime: z.enum([...REGIMES_EMPRESA, 'NAO_SEI']),
+    regime, // ou `REGIME_NAO_SEI`; o provisionamento confere antes de instalar (`SystemProvisioningService.provision`)
     grandePorte: z.boolean().nullable().optional(),
     icmsContribuinte: z.boolean().nullable().optional(),
   })

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { COUNTERPARTY_NAME_MAX_LENGTH, COUNTERPARTY_TYPES, normalizeTaxId } from '../models/Counterparty.model';
 import { queryBoolean } from './queryPrimitives';
-import { REGIMES_CONTRAPARTE } from '../models/retencaoParams';
+import { REGIME_CODE_MSG, REGIME_CODE_RE } from '../models/registrationVocabulary';
 
 /**
  * CounterpartyDto — Contraparte (INCR-COUNTERPARTY / A1) request schemas. A counterparty is a
@@ -19,6 +19,9 @@ import { REGIMES_CONTRAPARTE } from '../models/retencaoParams';
  * no checksum, no fixed length (fork F-W2A-4). `ref` is an OPTIONAL scoped link to a DynamicTable row
  * (plain string, not a FK).
  */
+
+/** PAIS-NA-BORDA F5 P5: aqui só a sintaxe; se o regime existe, o serviço confere (400 `REGIME_CONTRAPARTE_DESCONHECIDO`). */
+const regimeTributario = z.string().regex(REGIME_CODE_RE, REGIME_CODE_MSG);
 
 /** @openapi
  * components:
@@ -50,7 +53,7 @@ export const CreateCounterpartySchema = z
       .optional(),
     ref: z.string().min(1).optional(),
     // RETENCOES-FONTE PR-1 (item 5; F-RET-5 a): a coerência com o taxId (PF ⇒ CPF) roda no serviço, com o taxId normalizado.
-    regimeTributario: z.enum(REGIMES_CONTRAPARTE).optional(),
+    regimeTributario: regimeTributario.optional(),
     declaracaoOptanteDocumentId: z.string().min(1).optional(),
   })
   .strict();
@@ -73,7 +76,7 @@ export const CreateCounterpartySchema = z
 export const SetCounterpartyRegimeSchema = z
   .object({
     unitId: z.string().min(1),
-    regimeTributario: z.enum(REGIMES_CONTRAPARTE).nullable(),
+    regimeTributario: regimeTributario.nullable(),
     declaracaoOptanteDocumentId: z.string().min(1).nullable().optional(),
   })
   .strict();
