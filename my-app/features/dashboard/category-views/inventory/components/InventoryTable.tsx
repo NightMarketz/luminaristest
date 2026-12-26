@@ -437,15 +437,18 @@ export function InventoryTable({
                                                                             onChange={(e) => { if (inv) { setEditingPriceId(inv.id); setEditingPriceValue(formatCurrencyInput(e.target.value)); } }}
                                                                             onFocus={() => { if (inv) { setEditingPriceId(inv.id); setEditingPriceValue(salePrice > 0 ? formatCurrencyInput((salePrice * 100).toFixed(0)) : ''); } }}
                                                                             onBlur={() => setTimeout(() => { if (editingPriceId === inv?.id) { setEditingPriceId(null); setEditingPriceValue(''); } }, 150)}
-                                                                            onKeyDown={(e) => { if (e.key === 'Enter' && inv) onSavePrice(inv.id, parseCurrencyToNumber(editingPriceValue)); }}
+                                                                            // Sem edição aberta o valor é vazio: gravar daria preço zero.
+                                                                            onKeyDown={(e) => { if (e.key === 'Enter' && inv && editingPriceId === inv.id && !isSavingPrice) onSavePrice(inv.id, parseCurrencyToNumber(editingPriceValue)); }}
+                                                                            aria-label={t('inventory_view:table.price_of', { defaultValue: 'Preço de {{name}} em {{unit}}', name, unit: String(unit.data.name || 'Unidade') })}
                                                                             data-own-style
                                                                             className="w-20 pl-7 pr-2 py-1 text-right text-xs font-bold rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-neutral-800 text-emerald-600 dark:text-emerald-400 focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 outline-none transition-all"
                                                                             placeholder="0,00"
-                                                                            disabled={isSavingPrice}
+                                                                            // Só leitura, e não `disabled`: o navegador tira o foco de campo desabilitado.
+                                                                            readOnly={isSavingPrice}
                                                                         />
                                                                     </div>
                                                                     <div className="w-5 h-5 flex items-center justify-center">
-                                                                        <button onClick={() => inv && onSavePrice(inv.id, parseCurrencyToNumber(editingPriceValue))} disabled={isSavingPrice || editingPriceId !== inv?.id} className={`p-0.5 rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-all ${editingPriceId === inv?.id ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+                                                                        <button type="button" tabIndex={-1} aria-hidden={editingPriceId !== inv?.id} aria-label={t('inventory_view:table.save_price', 'Gravar preço')} onMouseDown={(e) => e.preventDefault()} onClick={() => inv && onSavePrice(inv.id, parseCurrencyToNumber(editingPriceValue))} disabled={isSavingPrice || editingPriceId !== inv?.id} className={`p-0.5 rounded text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-all ${editingPriceId === inv?.id ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
                                                                             {isSavingPrice ? <div className="w-4 h-4 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" /> : <MdCheck size={16} />}
                                                                         </button>
                                                                     </div>

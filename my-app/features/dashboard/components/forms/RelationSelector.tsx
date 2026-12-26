@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useStableT } from '../../../../lib/hooks/useStableT';
 import { useLatestRequest } from '../../../../lib/hooks/useLatestRequest';
@@ -19,6 +19,8 @@ interface RelationSelectorProps {
    * Precisa de referência estável — refaz a carga ao mudar.
    */
   filterRecord?: (record: IDynamicTableData) => boolean;
+  /** Id do rótulo visível: o botão passa a se chamar "rótulo + valor escolhido". */
+  labelledBy?: string;
 }
 
 /**
@@ -33,8 +35,10 @@ function RelationSelector({
   className = '',
   disabled = false,
   multiple = false,
-  filterRecord
+  filterRecord,
+  labelledBy
 }: RelationSelectorProps) {
+  const buttonId = useId();
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [options, setOptions] = useState<{ value: string; label: string; hidden: boolean }[]>([]);
@@ -236,7 +240,9 @@ function RelationSelector({
   return (
     <div className="relative" ref={containerRef}>
       <button
+        id={buttonId}
         type="button"
+        aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}
         disabled={disabled}
         onClick={openDropdown}
         className={`${className} w-full text-left flex items-center justify-between group transition-all duration-200 ${isOpen ? 'ring-2 ring-blue-500/20 border-blue-500 shadow-md' : ''}`}

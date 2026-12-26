@@ -20,7 +20,9 @@
     "average_cost": "Custo médio",
     "total_value": "Valor total",
     "margin": "Margem",
-    "toggle_units": "Unidades de {{name}}"
+    "toggle_units": "Unidades de {{name}}",
+    "price_of": "Preço de {{name}} em {{unit}}",
+    "save_price": "Gravar preço"
   },
   "tooltips": {
     "physical_balance": "Quantidade total em estoque físico, incluindo itens reservados para pedidos.",
