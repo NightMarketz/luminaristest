@@ -811,6 +811,21 @@
   "fileSize": "Tamanho do arquivo",
   "uploading": "Enviando...",
   "submitDocument": "Enviar documento",
+  "recoveryPhone": {
+    "title": "Telefone de recuperação",
+    "intro": "Informe um telefone para continuar. A senha confirma que é você.",
+    "label": "Telefone com DDD",
+    "placeholder": "(11) 98888-7777",
+    "hint": "Usado só para avisar você se alguém pedir a recuperação da conta",
+    "passwordLabel": "Senha atual",
+    "submit": "Salvar e continuar",
+    "saving": "Salvando…",
+    "loading": "Carregando…",
+    "loadError": "Não foi possível carregar.",
+    "retry": "Tentar de novo",
+    "invalid": "Informe 10 ou 11 dígitos, com DDD.",
+    "wrongPassword": "A senha atual está incorreta."
+  },
   "secondFactor": {
     "stepTitle": "Confirme que é você",
     "stepSubtitle": "Sua conta está protegida pelo segundo fator.",

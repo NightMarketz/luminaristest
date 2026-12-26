@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Role } from '../models/User.model';
+import { RecoveryPhoneSchema } from '../models/RecoveryContact.model';
 
 /** Regra de senha, uma só para criar, editar e redefinir. */
 export const PasswordSchema = z.string()
@@ -68,6 +69,12 @@ export const CreateUserSchema = z.object({
 });
 
 /**
+ * Cadastro público (`POST /api/auth/register`): a conta e o telefone de recuperação, obrigatório
+ * (BE-INCR-RECUPERAR-SENHA, item 32). O telefone entra com ou sem máscara e sai só com dígitos.
+ */
+export const RegisterSchema = CreateUserSchema.extend({ recoveryPhone: RecoveryPhoneSchema });
+
+/**
  * Query schema for the paginated user list. Caps `limit` to protect against unbounded reads.
  */
 export const ListUsersQuerySchema = z.object({
@@ -106,3 +113,4 @@ export type LoginDto = z.infer<typeof LoginSchema>;
 // Types derived from schemas
 export type UpdateUserDto = z.infer<typeof UpdateUserSchema>;
 export type CreateUserDto = z.infer<typeof CreateUserSchema>;
+export type RegisterDto = z.infer<typeof RegisterSchema>;

@@ -87,7 +87,7 @@ describe('emissão do cookie (critério 1)', () => {
   it('cadastro grava o mesmo cookie, e o cookie abre a sessão', async () => {
     const res = await request(app)
       .post('/api/auth/register')
-      .send({ name: 'Bia', username: 'bia', email: 'bia@teste.co', password: novaSenha() });
+      .send({ name: 'Bia', username: 'bia', email: 'bia@teste.co', password: novaSenha(), recoveryPhone: '11988887777' });
     expect(res.status).toBe(201);
     const linha = cookiesDe(res, 'lumi_session')[0];
     expect(valorDe(linha)).toBe(res.body.data.token);

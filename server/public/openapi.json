@@ -22759,9 +22759,14 @@
                 "required": [
                   "username",
                   "email",
-                  "password"
+                  "password",
+                  "recoveryPhone"
                 ],
                 "properties": {
+                  "recoveryPhone": {
+                    "type": "string",
+                    "description": "Telefone de recuperação, 10 ou 11 dígitos com DDD (a máscara é aceita)"
+                  },
                   "username": {
                     "type": "string",
                     "minLength": 3

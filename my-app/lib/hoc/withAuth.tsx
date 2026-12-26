@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { useAuth } from '../context/AuthContext';
+import { useRecoveryPhoneGate } from '../hooks/useRecoveryPhone';
 import type { SessionRole } from '../../types/Role';
 
 interface WithAuthProps {
@@ -73,6 +74,13 @@ export default function withAuth<P extends WithAuthProps>(
       }
     }
     useEffect(authEffect, [isLoading, isAuthenticated, user, router, allowedRoles, redirectIfAuthenticated]);
+
+    // Só em página que exige sessão, e para quem o papel deixa entrar.
+    const allowed =
+      !redirectIfAuthenticated &&
+      !allowedRoles.includes('PUBLIC') &&
+      (allowedRoles.includes('AUTHENTICATED_USER') || (!!user && allowedRoles.includes(user.role)));
+    useRecoveryPhoneGate(allowed && !isLoading && isAuthenticated ? user?.id : undefined);
 
     if (isLoading) {
       return (

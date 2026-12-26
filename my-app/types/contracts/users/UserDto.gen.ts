@@ -18,6 +18,14 @@ email: string
 password: string
 role?: ("USER" | "ADMIN")
 }
+export interface RegisterInput {
+name?: string
+username: string
+email: string
+password: string
+role?: ("USER" | "ADMIN")
+recoveryPhone: string
+}
 export interface ListUsersQueryInput {
 page?: number
 limit?: number
