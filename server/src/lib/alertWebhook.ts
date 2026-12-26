@@ -79,6 +79,8 @@ export const ALERT_SOURCES = [
   // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
   'document_processing',
   'document_maintenance',
+  // BE-INCR-RECUPERAR-SENHA item 15: o remetente de e-mail da plataforma e o ciclo que esvazia a fila.
+  'platform_mail',
 ] as const;
 
 export const ALERT_EVENTS = [
@@ -87,6 +89,11 @@ export const ALERT_EVENTS = [
   'job_failed',
   'uncaught_exception',
   'blocked_permanent',
+  // BE-INCR-RECUPERAR-SENHA item 15: o remetente da plataforma não está enviando.
+  'mail_credential',
+  'mail_quota_instance',
+  'mail_quota_provider',
+  'mail_not_configured',
 ] as const;
 
 export type AlertSource = (typeof ALERT_SOURCES)[number];
