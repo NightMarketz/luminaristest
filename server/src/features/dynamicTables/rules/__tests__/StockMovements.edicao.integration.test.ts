@@ -4,6 +4,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -29,12 +30,12 @@ async function stockOf(productId: string, unit: string = unitId): Promise<number
 const movement = (productId: string, type: 'In' | 'Out', quantity: number) =>
   post(tables.stockMovements, { productId, unitId, type, quantity, reason: 'Adjustment' });
 
-/** Produto com estoque 10. */
-async function newProduct(): Promise<string> {
-  const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
+/** Produto com estoque 10. Uso interno: a movimentação manual dele segue editável (EV-22). */
+async function newProduct(usageType: 'Sale' | 'Internal Use' = 'Internal Use'): Promise<string> {
+  const product = await post(tables.products, { name: `Produto ${++seq}`, usageType });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  expect((await movement(productId, 'In', 10)).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
   return productId;
 }
 
@@ -78,7 +79,7 @@ describe('L-20261222-123506-d3aa — editar e apagar movimentação não corromp
   });
 
   it('apagar movimentação gerada por venda é recusado e o saldo não muda', async () => {
-    const productId = await newProduct();
+    const productId = await newProduct('Sale');
     const sales = (await prisma.dynamicTable.findFirstOrThrow({ where: { userId: user.id, internalName: 'sales' } })).id;
     const items = (await prisma.dynamicTable.findFirstOrThrow({ where: { userId: user.id, internalName: 'saleItems' } })).id;
     const sale = await post(sales, { unitId, date: '2026-10-19', status: 'Draft', simpleCustomer: true, simpleCustomerName: 'Ana Souza' });

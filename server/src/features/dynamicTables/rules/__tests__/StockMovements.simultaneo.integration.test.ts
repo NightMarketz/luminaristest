@@ -67,7 +67,8 @@ const movement = (productId: string, type: 'In' | 'Out', quantity: number) =>
 
 /** Produto com estoque 10. */
 async function newProduct(): Promise<string> {
-  const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
+  // Uso interno: a entrada e a saída manuais seguem livres (EV-22).
+  const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Internal Use' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
   expect((await movement(productId, 'In', 10)).status).toBe(201);

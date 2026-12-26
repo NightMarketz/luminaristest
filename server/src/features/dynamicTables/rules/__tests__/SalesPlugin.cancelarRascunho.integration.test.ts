@@ -5,6 +5,7 @@
 import request from 'supertest';
 import prisma from '@/lib/prisma';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 
 const app = makeApp();
@@ -55,7 +56,7 @@ async function draft(extra: Record<string, unknown> = {}) {
   const product = await post(tables.products, { name: `Produto ${++seq}`, usageType: 'Sale' });
   expect(product.status).toBe(201);
   const productId = product.body.data.id as string;
-  expect((await post(tables.stockMovements, { productId, unitId, type: 'In', quantity: 10, reason: 'Adjustment' })).status).toBe(201);
+  await systemStockEntry(user.id, tables.stockMovements, { productId, unitId, type: 'In', quantity: 10 });
   const saleId = await newSale(extra);
   expect((await post(tables.saleItems, { saleId, type: 'Product', productId, description: 'Item', quantity: 3, unitPrice: 50 })).status).toBe(201);
   return { productId, saleId };
