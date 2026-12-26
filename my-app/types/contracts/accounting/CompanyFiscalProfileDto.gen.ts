@@ -33,7 +33,7 @@ email?: string
 }
 export interface UpsertCompanyFiscalProfileInput {
 unitId: string
-regime: ("MEI" | "SIMPLES" | "PRESUMIDO" | "REAL")
+regime: string
 grandePorte?: (boolean | null)
 inativa?: boolean
 condicoes?: {
@@ -125,7 +125,7 @@ complianceCutoffBusinessDay?: number
 assessmentUnitId?: (string | null)
 }
 export interface OnboardingFiscalInput {
-regime: ("MEI" | "SIMPLES" | "PRESUMIDO" | "REAL" | "NAO_SEI")
+regime: string
 grandePorte?: (boolean | null)
 icmsContribuinte?: (boolean | null)
 }

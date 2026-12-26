@@ -3,10 +3,25 @@
  * NÃO alcança: `.trim()`/`.transform()` são invisíveis ao `z.toJSONSchema()` (memória
  * dto-shape-snapshot-nao-cobre-logica-fina) — este arquivo prova a LÓGICA FINA, não a FORMA.
  */
-import { CreateCounterpartySchema } from '../CounterpartyDto';
+import { CreateCounterpartySchema, SetCounterpartyRegimeSchema } from '../CounterpartyDto';
 import { COUNTERPARTY_NAME_MAX_LENGTH } from '../../models/Counterparty.model';
 
 const valid = { unitId: 'unit-1', type: 'SUPPLIER' as const, name: 'ACME' };
+
+describe('regimeTributario — só a sintaxe (PAIS-NA-BORDA F5 P5: a lista é do país, no serviço)', () => {
+  const criar = (regimeTributario: unknown) => CreateCounterpartySchema.safeParse({ ...valid, regimeTributario }).success;
+  const trocar = (regimeTributario: unknown) => SetCounterpartyRegimeSchema.safeParse({ unitId: 'unit-1', regimeTributario }).success;
+
+  it('aceita código em maiúsculas e recusa o resto', () => {
+    for (const ok of ['PF', 'SIMPLES', 'COOPERATIVA', 'LUCRO']) expect([criar(ok), trocar(ok)]).toEqual([true, true]);
+    for (const ruim of ['', 'simples', 'LUCRO REAL', 'X', 1]) expect([criar(ruim), trocar(ruim)]).toEqual([false, false]);
+  });
+
+  it('sem regime: ausente ao criar, `null` ao limpar', () => {
+    expect([criar(undefined), criar(null)]).toEqual([true, false]);
+    expect([trocar(null), trocar(undefined)]).toEqual([true, false]);
+  });
+});
 
 describe('CreateCounterpartySchema', () => {
   it('accepts a well-formed payload', () => {

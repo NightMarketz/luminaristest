@@ -10,8 +10,8 @@ export interface CreateCompanySignerInput {
 unitId: string
 nome: string
 cpf: string
-qualifEcd: ("203" | "204" | "205" | "206" | "207" | "220" | "222" | "223" | "226" | "309" | "312" | "313" | "315" | "401" | "801" | "900" | "940" | "999" | "001")
-qualifEcf: ("203" | "204" | "205" | "206" | "207" | "220" | "222" | "223" | "226" | "309" | "312" | "313" | "315" | "401" | "801" | "900" | "999")
+qualifEcd: string
+qualifEcf: string
 email: string
 fone: string
 }
@@ -19,8 +19,8 @@ export interface UpdateCompanySignerInput {
 unitId: string
 nome: string
 cpf: string
-qualifEcd: ("203" | "204" | "205" | "206" | "207" | "220" | "222" | "223" | "226" | "309" | "312" | "313" | "315" | "401" | "801" | "900" | "940" | "999" | "001")
-qualifEcf: ("203" | "204" | "205" | "206" | "207" | "220" | "222" | "223" | "226" | "309" | "312" | "313" | "315" | "401" | "801" | "900" | "999")
+qualifEcd: string
+qualifEcf: string
 email: string
 fone: string
 }

@@ -6,12 +6,12 @@ type: ("SUPPLIER" | "CUSTOMER")
 name: string
 taxId?: string
 ref?: string
-regimeTributario?: ("SIMPLES" | "MEI" | "PRESUMIDO" | "REAL" | "ARBITRADO" | "PF" | "COOPERATIVA" | "EXTERIOR")
+regimeTributario?: string
 declaracaoOptanteDocumentId?: string
 }
 export interface SetCounterpartyRegimeInput {
 unitId: string
-regimeTributario: (("SIMPLES" | "MEI" | "PRESUMIDO" | "REAL" | "ARBITRADO" | "PF" | "COOPERATIVA" | "EXTERIOR") | null)
+regimeTributario: (string | null)
 declaracaoOptanteDocumentId?: (string | null)
 }
 export interface ArchiveCounterpartyInput {

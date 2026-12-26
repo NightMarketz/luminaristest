@@ -46,9 +46,30 @@ function build(opts: Opts = {}) {
     canManageCounterparty: () => opts.canManage ?? true,
     canReadCounterparty: () => opts.canRead ?? true,
   };
-  const service = new CounterpartyService(counterpartyRepo as never, auditService as never, policy as never);
+  const service = new CounterpartyService(counterpartyRepo as never, auditService as never, policy as never, { counterpartyRegimes: ['SIMPLES', 'PF'] });
   return { service, counterpartyRepo, auditService };
 }
+
+describe('CounterpartyService — regime fora da lista do país (PAIS-NA-BORDA F5 P5)', () => {
+  const recusa = { statusCode: 400, errorCode: 'REGIME_CONTRAPARTE_DESCONHECIDO', details: { regimeTributario: [expect.stringContaining("'LUCRO'")] } };
+
+  it('criar → 400 tipado antes da transação', async () => {
+    const { service, counterpartyRepo } = build();
+    await expect(service.createCounterparty(scope, { unitId: 'unit-1', type: 'SUPPLIER', name: 'ACME', regimeTributario: 'LUCRO' })).rejects.toMatchObject(recusa);
+    expect(counterpartyRepo.runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('trocar o regime → 400 tipado antes da transação', async () => {
+    const { service, counterpartyRepo } = build();
+    await expect(service.setRegime(scope, 'cp-1', { unitId: 'unit-1', regimeTributario: 'LUCRO' })).rejects.toMatchObject(recusa);
+    expect(counterpartyRepo.runTransaction).not.toHaveBeenCalled();
+  });
+
+  it('sem permissão → 403 antes de olhar o código', async () => {
+    const { service } = build({ canManage: false });
+    await expect(service.setRegime(scope, 'cp-1', { unitId: 'unit-1', regimeTributario: 'LUCRO' })).rejects.toMatchObject({ statusCode: 403 });
+  });
+});
 
 describe('CounterpartyService.createCounterparty', () => {
   it('creates the counterparty and audits counterparty.created in the same tx', async () => {

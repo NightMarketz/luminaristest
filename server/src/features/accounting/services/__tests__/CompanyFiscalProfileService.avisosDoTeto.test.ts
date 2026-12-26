@@ -15,7 +15,7 @@ type ComAvisos = { avisosDoTeto(s: AccountingScope, ano: number, view: Perfil): 
 function build(situacao: TetoPresumidoResultado['situacao'], avisos: string[] = []) {
   const avaliar = jest.fn(async () => ({ situacao, receitaUsadaCents: 78_000_000_01n, limiteCents: 78_000_000_00n, mesesConsiderados: 12, fonte: 'DECLARADA', avisos }) as TetoPresumidoResultado);
   const nada = {} as never;
-  const svc = new CompanyFiscalProfileService(nada, nada, nada, nada, nada, nada, nada, nada, legalParamsSemente, nada, { avaliar });
+  const svc = new CompanyFiscalProfileService(nada, nada, nada, nada, nada, nada, nada, nada, legalParamsSemente, nada, { avaliar }, { companyRegimes: ['MEI', 'SIMPLES', 'PRESUMIDO', 'REAL'] });
   const avisosDe = (regime: string | null, lucroRealObrigatorio: boolean | null = null) =>
     (svc as unknown as ComAvisos).avisosDoTeto(scope, 2026, { regime, lucroRealObrigatorio });
   return { avisosDe, avaliar };
