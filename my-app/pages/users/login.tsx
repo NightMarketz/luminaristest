@@ -7,6 +7,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
+import { useFocusOnRefusal } from '../../lib/hooks/useFocusOnRefusal';
 import { AuthService } from '../../lib/services/auth.service';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
 import { LoginSecondFactorStep } from '../../features/users/security/LoginSecondFactorStep';
@@ -31,6 +32,8 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
   const [secondStep, setSecondStep] = useState(false);
   // Ao voltar do passo do código o botão que tinha o foco some: a senha o recebe.
   const passwordRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const focusError = useFocusOnRefusal(() => errorRef.current);
   const cameBack = useRef(false);
   useEffect(() => {
     if (!secondStep && cameBack.current) passwordRef.current?.focus();
@@ -101,6 +104,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
 
     } catch (err) {
       setError(resolveErrorMessage(err, t));
+      focusError();
     } finally {
       setLoading(false);
     }
@@ -122,7 +126,7 @@ function LoginPage(props: InferGetServerSidePropsType<typeof getServerSideProps>
       )}
 
       {error && (
-        <div role="alert" className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
+        <div ref={errorRef} role="alert" tabIndex={-1} className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
           <FiAlertCircle className="mt-1 flex-shrink-0" size={18} />
           <p className="text-sm font-medium">{error}</p>
         </div>

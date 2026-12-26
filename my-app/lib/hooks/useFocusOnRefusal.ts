@@ -10,7 +10,10 @@ export function useFocusOnRefusal(pick: () => HTMLElement | null) {
     useEffect(() => {
         if (seen.current === refusals) return;
         seen.current = refusals;
-        pick()?.focus();
+        const target = pick();
+        target?.focus();
+        // Ao centro: o aviso geral, no topo em tela estreita, cobria o começo da mensagem já visível.
+        target?.scrollIntoView?.({ block: 'center' });
     });
     return useCallback(() => setRefusals((n) => n + 1), []);
 }

@@ -6,6 +6,7 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import type { GetServerSideProps, InferGetServerSidePropsType } from 'next';
 import { useTranslation } from 'next-i18next';
 import { resolveErrorMessage } from '../../lib/utils/error-handler';
+import { useFocusOnRefusal } from '../../lib/hooks/useFocusOnRefusal';
 import { AuthService } from '../../lib/services/auth.service';
 import { AuthSplitLayout } from '../../components/layout/AuthSplitLayout';
 import { FiUser, FiMail, FiLock, FiPhone, FiAlertCircle, FiArrowRight } from 'react-icons/fi';
@@ -30,6 +31,8 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
   const [phoneInvalid, setPhoneInvalid] = useState(false);
   const sending = useRef(false);
   const phoneRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const focusError = useFocusOnRefusal(() => errorRef.current);
   const [queryLoading, setQueryLoading] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,7 +59,10 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
         setPhoneInvalid(true);
         phoneRef.current?.focus(); // o botão desabilitado no envio soltou o foco no body
       }
-      else setError(resolveErrorMessage(err, t));
+      else {
+        setError(resolveErrorMessage(err, t));
+        focusError();
+      }
     } finally {
       sending.current = false;
       setQueryLoading(false);
@@ -69,7 +75,7 @@ function SignupPage(props: InferGetServerSidePropsType<typeof getServerSideProps
       subtitle={t('joinCommunity')}
     >
       {error && (
-        <div className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
+        <div ref={errorRef} role="alert" tabIndex={-1} className="mb-6 p-4 rounded-2xl bg-red-50 dark:bg-red-500/10 border border-red-100 dark:border-red-500/20 text-red-700 dark:text-red-400 flex items-start gap-3 animate-in shake duration-500">
           <FiAlertCircle className="mt-1 flex-shrink-0" size={18} />
           <p className="text-sm font-medium">{error}</p>
         </div>
