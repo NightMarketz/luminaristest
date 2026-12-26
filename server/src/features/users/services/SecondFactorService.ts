@@ -16,18 +16,26 @@ import {
   ConfirmWordsSchema,
   MAX_ATTEMPTS,
   PENDING_TTL_MS,
+  RESET_TTL_MS,
+  RESET_WAIT_MS,
   SECOND_FACTOR_DISABLED,
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
   SECOND_FACTOR_PHRASE_USED,
   SECOND_FACTOR_RESET,
+  SECOND_FACTOR_RESET_CANCELLED,
+  SECOND_FACTOR_RESET_EXPIRED,
+  SECOND_FACTOR_RESET_REQUESTED,
   SecondFactorLockedError,
   TOTP_ISSUER,
   TotpCodeSchema,
   type ConfirmWords,
+  type IResetRequest,
   type IUserSecondFactor,
   type PendingRecovery,
   type PhraseOnce,
+  type ResetDocumentType,
+  type ResetNotices,
   type SecondFactorLogin,
   type SecondFactorSetup,
   type SecondFactorStatus,
@@ -36,9 +44,30 @@ import type { IUserPolicy } from '../policies/IUserPolicy';
 import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
 import type { Role } from '../public/user.types';
 import type { IUserRepository } from '../repositories/IUserRepository';
-import type { IRecoveryAuditPort, RecoveryContactService } from './RecoveryContactService';
+import type { RecoveryContactService } from './RecoveryContactService';
 
 type Tx = Prisma.TransactionClient;
+/** Como o `IRecoveryAuditPort`, mais o ator `SYSTEM` (sem usuário) dos comandos da equipe. */
+type AuditPort = {
+  append(
+    tx: Tx,
+    scope: AccountingScope,
+    input: {
+      actorUserId: string | null;
+      actorType: 'USER' | 'SYSTEM';
+      eventType: string;
+      targetType: string;
+      targetId: string;
+      payload: Record<string, unknown>;
+    },
+  ): Promise<void>;
+};
+
+export type ResetTarget = { kind: 'not-found' } | { kind: 'member' } | ({ kind: 'owner'; userId: string; email: string } & ResetNotices);
+export type OpenResetResult =
+  | { kind: 'no-factor' }
+  | { kind: 'opened' | 'already-open'; id: string; availableAt: Date }
+  | ({ kind: 'notices-mismatch' } & ResetNotices);
 
 const phraseAad = (factorId: string) => `${factorId}:frase`;
 const fail = (code: string, message: string) => new AppError(message, 400, code);
@@ -49,6 +78,12 @@ const notEnabled = () => new ConflictError('O segundo fator não está ligado.',
 const alreadyEnabled = () => new ConflictError('O segundo fator já está ligado.', 'SECOND_FACTOR_ALREADY_ENABLED');
 const setupExpired = () => new ConflictError('O cadastro expirou: comece de novo.', 'SECOND_FACTOR_SETUP_EXPIRED');
 const phraseExpired = () => new ConflictError('A frase nova expirou: gere outra.', 'RECOVERY_PHRASE_EXPIRED');
+
+/** Por que um pedido não mudou: já saiu de `PENDING`, ainda espera ou venceu. */
+export type ResetRefusal =
+  | { kind: 'not-found' | 'expired' }
+  | { kind: 'closed'; status: string }
+  | { kind: 'too-early'; availableAt: Date };
 
 /**
  * Ciclo de vida do segundo fator (BRIEF itens 7 a 12). Age só sobre a conta de quem chama.
@@ -62,7 +97,7 @@ export class SecondFactorService {
     private readonly users: IUserRepository,
     private readonly policy: IUserPolicy,
     private readonly recoveryContact: RecoveryContactService,
-    private readonly audit: IRecoveryAuditPort,
+    private readonly audit: AuditPort,
   ) {}
 
   /** A conta pede o segundo passo no login? Lido depois da senha certa. */
@@ -138,6 +173,99 @@ export class SecondFactorService {
         userId: targetUserId,
         via: 'ADMIN',
       });
+    });
+  }
+
+  /** Leitura do comando `abrir` (item 46): quem é a conta e quais números avisar. Não escreve. */
+  public async resetTarget(email: string, now: Date): Promise<ResetTarget> {
+    const user = await this.users.getUserByEmail(email);
+    if (!user) return { kind: 'not-found' };
+    if ((await this.users.getAuthState(user.id))?.membership) return { kind: 'member' };
+    return { kind: 'owner', userId: user.id, email: user.email, ...(await this.resetNotices(user.id, now)) };
+  }
+
+  /**
+   * Abre o pedido de liberação (item 46). O fator segue ligado. `notified` é quantos números anteriores a equipe disse
+   * que avisou: tem de bater com a lista no momento da escrita. Pedido vencido sai da vaga na mesma transação.
+   */
+  public openReset(input: {
+    userId: string;
+    operator: string;
+    verifier: string;
+    documentType: ResetDocumentType;
+    notified: number | undefined;
+    now: Date;
+  }): Promise<OpenResetResult> {
+    const { userId, operator, verifier, documentType, now } = input;
+    return this.repo.runTransaction(async (tx): Promise<OpenResetResult> => {
+      await this.repo.touchActive(userId, tx); // toma o lock: dois `abrir` não leem a vaga livre ao mesmo tempo
+      if (!(await this.repo.findActive(userId, tx))?.enabledAt) return { kind: 'no-factor' };
+      const open = await this.repo.findOpenReset(userId, tx);
+      if (open && open.expiresAt > now) return { kind: 'already-open', id: open.id, availableAt: open.availableAt };
+
+      const notices = await this.resetNotices(userId, now, tx);
+      if ((input.notified ?? 0) !== notices.previous.length) return { kind: 'notices-mismatch', ...notices };
+
+      const owner = { userId, tenantUserId: userId };
+      if (open && (await this.repo.expireReset(open.id, operator, now, tx))) {
+        await this.record(tx, owner, SECOND_FACTOR_RESET_EXPIRED, { userId, requestId: open.id }, 'SYSTEM');
+      }
+      const checks = ['video', 'documento_com_foto', 'cnpj_confere', 'aviso_email', 'aviso_telefone'];
+      if (notices.previous.length) checks.push('aviso_telefones_anteriores');
+      const availableAt = new Date(now.getTime() + RESET_WAIT_MS);
+      const created = await this.repo.createReset(
+        {
+          userId,
+          requestedBy: operator,
+          verifiedBy: verifier,
+          documentType,
+          checks: checks.join(','),
+          createdAt: now,
+          availableAt,
+          expiresAt: new Date(availableAt.getTime() + RESET_TTL_MS),
+        },
+        tx,
+      );
+      const payload = { userId, requestId: created.id, operator, verifier, documentType, checks: created.checks };
+      await this.record(tx, owner, SECOND_FACTOR_RESET_REQUESTED, payload, 'SYSTEM');
+      return { kind: 'opened', id: created.id, availableAt };
+    });
+  }
+
+  /**
+   * Efetiva o pedido (item 47). O `UPDATE` condicional decide: sem a linha, nada é escrito. Com ela, na mesma
+   * transação desliga o fator, sobe a versão do token e grava a trilha.
+   */
+  public executeReset(requestId: string, operator: string, now: Date): Promise<ResetRefusal | { kind: 'done' }> {
+    return this.repo.runTransaction(async (tx) => {
+      const won = await this.repo.executeReset(requestId, operator, now, tx);
+      const request = await this.repo.findResetById(requestId, tx);
+      if (!won || !request) return this.refusal(request, now);
+      const { userId } = request;
+      const factor = await this.repo.findActive(userId, tx);
+      if (factor?.enabledAt) await this.repo.softDeleteEnabled(factor.id, now, tx);
+      await this.users.incrementTokenVersion(userId, tx);
+      const payload = { userId, via: 'CLI', operator, requestId };
+      await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET, payload, 'SYSTEM');
+      return { kind: 'done' as const };
+    });
+  }
+
+  /** Cancelamento pela equipe (item 48). O motivo fica no pedido, não na trilha. */
+  public cancelResetByTeam(
+    requestId: string,
+    operator: string,
+    reason: string,
+    now: Date,
+  ): Promise<ResetRefusal | { kind: 'done' }> {
+    return this.repo.runTransaction(async (tx) => {
+      const won = await this.repo.cancelReset(requestId, { closedBy: operator, closeReason: reason }, now, tx);
+      const request = await this.repo.findResetById(requestId, tx);
+      if (!won || !request) return this.refusal(request, now);
+      const { userId } = request;
+      const payload = { userId, via: 'CLI', operator, requestId };
+      await this.record(tx, { userId, tenantUserId: userId }, SECOND_FACTOR_RESET_CANCELLED, payload, 'SYSTEM');
+      return { kind: 'done' as const };
     });
   }
 
@@ -402,6 +530,18 @@ export class SecondFactorService {
     return row;
   }
 
+  private refusal(request: IResetRequest | null, now: Date): ResetRefusal {
+    if (!request) return { kind: 'not-found' };
+    if (request.status !== 'PENDING' && request.status !== 'EXPIRED') return { kind: 'closed', status: request.status };
+    if (request.status === 'EXPIRED' || request.expiresAt <= now) return { kind: 'expired' };
+    return { kind: 'too-early', availableAt: request.availableAt };
+  }
+
+  private async resetNotices(userId: string, now: Date, tx?: Tx): Promise<ResetNotices> {
+    const contact = await this.recoveryContact.read(userId, tx);
+    return { phone: contact?.phone ?? null, previous: await this.recoveryContact.previousPhones(userId, now, tx) };
+  }
+
   /** A frase pendente vale 900 s; vencida, a cifra é apagada assim que alguém passa por aqui. */
   private async hasFreshPhrase(row: IUserSecondFactor): Promise<boolean> {
     if (!row.pendingRecoveryAt || !row.pendingRecoveryHash) return false;
@@ -449,14 +589,16 @@ export class SecondFactorService {
     tx: Tx,
     actor: Pick<UserContext, 'userId' | 'tenantUserId'>,
     eventType: string,
-    target: { userId: string; via?: 'ADMIN' } = { userId: actor.userId },
+    target: { userId: string } & Record<string, unknown> = { userId: actor.userId },
+    actorType: 'USER' | 'SYSTEM' = 'USER',
   ): Promise<void> {
     const scope: AccountingScope = {
       ...resolveAccountingScopeInternal({ userId: actor.tenantUserId }, ACCOUNT_SECURITY_UNIT_ID),
       actorUserId: actor.userId,
     };
     return this.audit.append(tx, scope, {
-      actorUserId: actor.userId,
+      actorUserId: actorType === 'SYSTEM' ? null : actor.userId,
+      actorType,
       eventType,
       targetType: 'user',
       targetId: target.userId,

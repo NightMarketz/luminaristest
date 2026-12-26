@@ -26,6 +26,46 @@ export const SECOND_FACTOR_DISABLED = 'second_factor.disabled';
 export const SECOND_FACTOR_PHRASE_CHANGED = 'second_factor.recovery_phrase_changed';
 export const SECOND_FACTOR_PHRASE_USED = 'second_factor.recovery_phrase_used';
 export const SECOND_FACTOR_RESET = 'second_factor.reset';
+export const SECOND_FACTOR_RESET_REQUESTED = 'second_factor.reset_requested';
+export const SECOND_FACTOR_RESET_CANCELLED = 'second_factor.reset_cancelled';
+export const SECOND_FACTOR_RESET_EXPIRED = 'second_factor.reset_expired';
+
+/** Pedido de liberação (itens 45 a 51): espera até poder efetivar e prazo para efetivar depois disso. */
+export const RESET_WAIT_MS = 24 * 3600 * 1000;
+export const RESET_TTL_MS = 168 * 3600 * 1000;
+export const RESET_DOCUMENT_TYPES = ['RG', 'CNH', 'PASSAPORTE', 'RNE', 'OUTRO'] as const;
+export type ResetDocumentType = (typeof RESET_DOCUMENT_TYPES)[number];
+
+/**
+ * Texto digitado pela equipe (operador, conferente, motivo). Fica no pedido e na trilha, que não guardam documento,
+ * CNPJ, telefone nem e-mail: `@` e 5 dígitos ou mais (com ou sem pontuação) são recusados.
+ */
+export const ResetTeamTextSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine((v) => !v.includes('@') && !/\d(?:[\s().\/-]*\d){4,}/.test(v), 'sem e-mail nem número de documento ou telefone');
+
+export interface IResetRequest {
+  id: string;
+  userId: string;
+  status: string;
+  availableAt: Date;
+  expiresAt: Date;
+  createdAt: Date;
+  checks: string;
+}
+export type NewResetRequest = Omit<IResetRequest, 'id' | 'status'> & {
+  requestedBy: string;
+  verifiedBy: string;
+  documentType: ResetDocumentType;
+};
+/** Para quem a equipe avisa antes de abrir o pedido. */
+export interface ResetNotices {
+  phone: string | null;
+  previous: string[];
+}
 
 /** Bloqueio por excesso de conferências: 400 com sessão (escolha 14), 429 no login; `retryAfterSeconds` vai ao corpo. */
 export class SecondFactorLockedError extends AppError {

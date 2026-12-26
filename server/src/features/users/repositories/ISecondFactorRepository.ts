@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { IUserSecondFactor, PendingRecovery } from '../models/SecondFactor.model';
+import type { IResetRequest, IUserSecondFactor, NewResetRequest, PendingRecovery } from '../models/SecondFactor.model';
 
 type Tx = Prisma.TransactionClient;
 export type SealedTotpSecret = { secret: Uint8Array<ArrayBuffer>; keyVersion: number };
@@ -38,4 +38,16 @@ export interface ISecondFactorRepository {
    * resumo da frase em uso: é o que decide entre duas chamadas com a mesma frase.
    */
   softDeleteEnabled(id: string, now: Date, tx: Tx, recoveryHash?: string): Promise<boolean>;
+
+  // Pedido de liberação (`SecondFactorResetRequest`). Toda transição sai de `PENDING` e devolve se alterou.
+  /** O pedido que ocupa a vaga da conta, vencido ou não. */
+  findOpenReset(userId: string, tx?: Tx): Promise<IResetRequest | null>;
+  createReset(data: NewResetRequest, tx: Tx): Promise<IResetRequest>;
+  findResetById(id: string, tx: Tx): Promise<IResetRequest | null>;
+  /** `PENDING → EXECUTED`, só entre `availableAt` e `expiresAt`: é a única porta para desligar o fator pelo pedido. */
+  executeReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
+  /** `PENDING → CANCELLED`, só antes de vencer. */
+  cancelReset(id: string, by: { closedBy: string; closeReason: string }, now: Date, tx: Tx): Promise<boolean>;
+  /** `PENDING → EXPIRED`, só se venceu até `now`. */
+  expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
 }

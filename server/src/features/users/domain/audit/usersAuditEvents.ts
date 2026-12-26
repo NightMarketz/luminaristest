@@ -11,9 +11,13 @@ export const USERS_AUDIT_EVENTS: AuditEventCatalog = {
   'second_factor.disabled': { keys: ['userId'] },
   'second_factor.recovery_phrase_changed': { keys: ['userId'] },
   'second_factor.recovery_phrase_used': { keys: ['userId'] },
-  'second_factor.reset': { keys: ['userId', 'via'] },
+  'second_factor.reset': { keys: ['userId', 'via', 'operator', 'requestId'] },
   // BE-INCR-RECUPERAR-SENHA item 24 (quem emite é o PR-3). `userId` é a conta afetada; `origin` é EMAIL | TEAM | OWNER.
   // Nunca o segredo do link, o resumo, o e-mail ou o endereço de rede.
   'password.reset_requested': { keys: ['userId', 'origin'] },
   'password.reset_completed': { keys: ['userId', 'origin'] },
+  // PR-8 — pedido de liberação com espera. Comandos da equipe: ator SYSTEM. Nunca telefone, e-mail nem documento.
+  'second_factor.reset_requested': { keys: ['userId', 'requestId', 'operator', 'verifier', 'documentType', 'checks'] },
+  'second_factor.reset_cancelled': { keys: ['userId', 'requestId', 'via', 'operator'] },
+  'second_factor.reset_expired': { keys: ['userId', 'requestId'] },
 };
