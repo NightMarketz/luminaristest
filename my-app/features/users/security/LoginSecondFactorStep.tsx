@@ -19,6 +19,7 @@ export function LoginSecondFactorStep({ onSuccess, onExpired, onBack }: Props) {
   const { t } = useTranslation('common');
   const [usePhrase, setUsePhrase] = useState(false);
   const [value, setValue] = useState('');
+  const [remember, setRemember] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { submit, loading, error, clearError } = useLoginSecondFactor({ onSuccess, onExpired });
 
@@ -39,7 +40,9 @@ export function LoginSecondFactorStep({ onSuccess, onExpired, onBack }: Props) {
     e.preventDefault();
     if (!ready) return;
     inputRef.current?.focus();
-    void submit(usePhrase ? { recoveryPhrase: value.trim() } : { code: value });
+    // A frase desliga o fator: não há aparelho a lembrar, e o servidor recusa o campo junto dela.
+    if (usePhrase) void submit({ recoveryPhrase: value.trim() });
+    else void submit(remember ? { code: value, rememberDevice: true } : { code: value });
   };
 
   const switchMode = () => {
@@ -90,6 +93,19 @@ export function LoginSecondFactorStep({ onSuccess, onExpired, onBack }: Props) {
           </p>
         ) : null}
       </div>
+
+      {!usePhrase && (
+        <label className="flex items-center gap-3 text-sm font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            className="h-5 w-5 shrink-0 rounded focus:ring-4 focus:ring-blue-500/20"
+            checked={remember}
+            disabled={loading}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          {t('secondFactor.rememberDevice')}
+        </label>
+      )}
 
       <button
         type="submit"

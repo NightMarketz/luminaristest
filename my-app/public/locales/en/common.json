@@ -828,6 +828,15 @@
     "wrongPassword": "The current password is incorrect."
   },
   "secondFactor": {
+    "rememberDevice": "Remember this device for 90 days",
+    "devicesTitle": "Remembered devices",
+    "devicesHint": "They sign in with the password only, without the code. Changing the password or turning the second factor off revokes all of them.",
+    "devicesEmpty": "No remembered devices.",
+    "deviceUnknown": "Unidentified device",
+    "deviceCurrent": "This device",
+    "deviceDates": "Remembered on {{since}}, valid until {{until}}",
+    "revokeDevice": "Revoke",
+    "revokeAllDevices": "Revoke all",
     "adminReset": "Turn off second factor",
     "adminConfirmHint": "This turns off this employee's second factor and ends their sessions.",
     "adminPasswordLabel": "Your password",

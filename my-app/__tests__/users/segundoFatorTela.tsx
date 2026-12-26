@@ -35,6 +35,8 @@ export function sectionDriver(apiFetch: ReturnType<typeof vi.fn>) {
   const mount = async (status: object, actorKind = 'OWNER') => {
     answer('/auth/second-factor', () => ok(status));
     answer('/tenant/me', () => ok({ actorKind }));
+    // Com o fator ligado a seção lê os aparelhos; quem testa a lista responde antes de montar.
+    if (!routes['/auth/second-factor/devices']) answer('/auth/second-factor/devices', () => ok([]));
     const view = render(<SecondFactorSection />);
     await act(async () => {});
     return view;
