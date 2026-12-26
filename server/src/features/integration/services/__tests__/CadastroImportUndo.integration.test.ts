@@ -220,6 +220,19 @@ describe('estados, queda e lotes', () => {
     expect(await liveData(owner.id, 'services')).toHaveLength(0);
   }, 300000);
 
+  it('prévia nunca confirmada: descartada, nada entra, não dá mais para confirmar e o mesmo arquivo volta a ser aceito', async () => {
+    const { owner, auth } = await setupOwner();
+    const file = csv('nome;email', 'Ana;a@x.com', 'Sem e-mail valido;nao-e-email');
+    const jobId = await staged(auth, CUSTOMERS, file);
+
+    const res = await undo(auth, jobId);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ status: 'UNDONE', committedRows: 0, undoneRows: 0, keptRows: 0, remaining: 0 });
+    expect(await liveData(owner.id, 'customers')).toHaveLength(0);
+    expect((await commit(auth, jobId)).body.code).toBe('INVALID_STATE');
+    expect((await upload(auth, CUSTOMERS, file)).status).toBe(201);
+  });
+
   it('durante COMMITTING: 409 JOB_BUSY; FAILED: 409 INVALID_STATE', async () => {
     const { auth } = await setupOwner();
     const jobId = await imported(auth, SERVICES, serviceFile(1));

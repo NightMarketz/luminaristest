@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Button } from '../../../../components/ui/Button';
-import type { CadastroImportKind, CadastroImportMode } from '../../../../lib/services/cadastroImport.types';
+import type { CadastroImportJob, CadastroImportKind, CadastroImportMode } from '../../../../lib/services/cadastroImport.types';
 import { BusyButton, CARD, Problem } from './shared';
 import { isStopped, StoppedNotice } from './stock';
 import { formatBRL } from '../../shared/utils/formatters';
@@ -12,10 +12,11 @@ interface UploadStepProps {
   kind: CadastroImportKind;
   state: CadastroImportState;
   onUndo: (jobId: string) => void;
+  onDiscard: (job: CadastroImportJob) => void;
   onGoToAdjustments?: () => void;
 }
 
-export function UploadStep({ kind, state, onUndo, onGoToAdjustments }: UploadStepProps) {
+export function UploadStep({ kind, state, onUndo, onDiscard, onGoToAdjustments }: UploadStepProps) {
   const { t, i18n } = useTranslation('cadastro_import');
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<CadastroImportMode>('CREATE_AND_UPDATE');
@@ -138,23 +139,28 @@ export function UploadStep({ kind, state, onUndo, onGoToAdjustments }: UploadSte
               && job.remaining > 0 && !job.personalDataPurged;
             const stopped = isStopped(job);
             const undoable = !stopped && job.committedRows > 0 && job.status !== 'UNDONE';
+            const discardable = !stopped && job.status === 'VALIDATED' && job.committedRows === 0 && !job.personalDataPurged;
+            const discarded = job.status === 'UNDONE' && job.undoneRows + job.keptRows === 0;
             return (
               <li key={job.id} className={CARD}>
                 <p className="text-sm font-semibold break-all">{job.originalName}</p>
                 <p className="text-sm text-neutral-500">
-                  {day(job.createdAt)} · {t(`history.status.${stopped ? 'STOPPED' : job.status}`)}
+                  {day(job.createdAt)} · {t(`history.status.${stopped ? 'STOPPED' : discarded ? 'DISCARDED' : job.status}`)}
                   {/* parado: o job conta como gravada uma linha que o ajuste ainda não terminou */}
-                  {!stopped && ` · ${t('history.counts', { committed: job.committedRows, total: job.totalRows })}`}
+                  {!stopped && !discarded && ` · ${t('history.counts', { committed: job.committedRows, total: job.totalRows })}`}
                   {!stopped && job.stock?.totalCents != null && ` · ${formatBRL(job.stock.totalCents / 100)}`}
                 </p>
                 {stopped && <StoppedNotice job={job} onGoToAdjustments={onGoToAdjustments} />}
-                {(resumable || undoable) && (
+                {(resumable || undoable || discardable) && (
                   <div className="flex flex-wrap gap-2 mt-2">
                     {resumable && (
                       <Button variant="secondary" onClick={() => void state.openPrevious(job.id)}>{t('actions.continue')}</Button>
                     )}
                     {undoable && (
                       <Button variant="secondary" onClick={() => onUndo(job.id)}>{t('actions.undo')}</Button>
+                    )}
+                    {discardable && (
+                      <Button variant="secondary" onClick={() => onDiscard(job)}>{t('actions.discard')}</Button>
                     )}
                   </div>
                 )}

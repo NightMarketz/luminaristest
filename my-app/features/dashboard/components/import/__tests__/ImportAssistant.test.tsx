@@ -212,6 +212,53 @@ describe('assistente de importação', () => {
   });
 
   // O clique e o Esc são do diálogo de confirmação: o assistente, que é o modal de baixo, não pode fechar junto.
+  const openHistory = async (item: CadastroImportJob) => {
+    api.listJobs.mockResolvedValue({ ...emptyPage, items: [item], total: 1 });
+    const view = open();
+    await screen.findByText('clientes.csv');
+    return view;
+  };
+
+  it('prévia não confirmada: descartar pede confirmação, não manda data e a tira das pendentes', async () => {
+    api.undo.mockResolvedValue(job({ status: 'UNDONE', remaining: 0 }));
+    const { onDataChanged } = await openHistory(job());
+    fireEvent.click(screen.getByRole('button', { name: 'actions.discard' }));
+    expect(screen.getByText('discard.message')).toBeTruthy();
+    expect(api.undo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'discard.confirm' }));
+
+    expect(await screen.findByText(/history\.status\.DISCARDED/)).toBeTruthy();
+    expect(api.undo).toHaveBeenCalledTimes(1);
+    expect(api.undo).toHaveBeenCalledWith('u1', 'j1');
+    expect(screen.queryByText(/history\.counts/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^actions\.(discard|continue|undo)$/ })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('steps.upload'));
+    expect(onDataChanged).not.toHaveBeenCalled(); // nada foi gravado: nenhuma lista recarrega
+  });
+
+  it('descartar que falha mostra o motivo e deixa a prévia onde estava', async () => {
+    api.undo.mockRejectedValue({ code: 'JOB_BUSY', status: 409 });
+    await openHistory(job());
+    fireEvent.click(screen.getByRole('button', { name: 'actions.discard' }));
+    fireEvent.click(screen.getByRole('button', { name: 'discard.confirm' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'actions.discard' })).toBeTruthy();
+  });
+
+  it.each([
+    ['já gravou parte', { committedRows: 500, remaining: 700 }],
+    ['está gravando', { status: 'COMMITTING' as const }],
+    ['já terminou', { status: 'COMMITTED' as const, committedRows: 1200, remaining: 0 }],
+  ])('não oferece descartar o que %s', async (_caso, over) => {
+    await openHistory(job(over));
+    expect(screen.queryByRole('button', { name: 'actions.discard' })).toBeNull();
+  });
+
+  it('a que gravou e foi desfeita continua "desfeita"', async () => {
+    await openHistory(job({ status: 'UNDONE', undoneRows: 3, remaining: 0 }));
+    expect(screen.getByText(/history\.status\.UNDONE/)).toBeTruthy();
+  });
+
   it('clicar ou apertar Esc na confirmação não fecha o assistente', async () => {
     api.listJobs.mockResolvedValue({ items: [job({ status: 'COMMITTED', committedRows: 10, remaining: 0 })], total: 1, page: 1, limit: 20 });
     const { onClose } = open();

@@ -13,6 +13,7 @@
     "retry": "Try again",
     "back": "Back",
     "continue": "Continue",
+    "discard": "Discard",
     "undo": "Undo",
     "close": "Close",
     "previous": "Previous",
@@ -52,6 +53,7 @@
       "COMMITTED": "done",
       "PARTIAL": "done with rows left out",
       "FAILED": "failed",
+      "DISCARDED": "discarded",
       "UNDONE": "undone",
       "STOPPED": "stopped halfway"
     }
@@ -118,6 +120,11 @@
   "close": {
     "title": "Close the import?",
     "message": "What was already done stays. You can continue later in \"Previous imports\"."
+  },
+  "discard": {
+    "title": "Discard this preview?",
+    "message": "Nothing from this file was saved. To import it later, send the file again.",
+    "confirm": "Discard"
   },
   "undo": {
     "title": "Undo this import?",

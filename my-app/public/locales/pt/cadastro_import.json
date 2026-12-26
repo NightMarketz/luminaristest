@@ -13,6 +13,7 @@
     "retry": "Tentar de novo",
     "back": "Voltar",
     "continue": "Continuar",
+    "discard": "Descartar",
     "undo": "Desfazer",
     "close": "Fechar",
     "previous": "Anterior",
@@ -52,6 +53,7 @@
       "COMMITTED": "concluída",
       "PARTIAL": "concluída com linhas de fora",
       "FAILED": "falhou",
+      "DISCARDED": "descartada",
       "UNDONE": "desfeita",
       "STOPPED": "parada no meio"
     }
@@ -118,6 +120,11 @@
   "close": {
     "title": "Fechar a importação?",
     "message": "O que já foi feito fica. Dá para continuar depois em \"Importações anteriores\"."
+  },
+  "discard": {
+    "title": "Descartar esta prévia?",
+    "message": "Nada desta planilha foi gravado. Para importar depois, envie o arquivo de novo.",
+    "confirm": "Descartar"
   },
   "undo": {
     "title": "Desfazer esta importação?",
