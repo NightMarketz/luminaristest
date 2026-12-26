@@ -25,7 +25,7 @@ afterAll(async () => {
 async function paidExpense() {
   const user = await seedUser({ username: 'owner' });
   const auth = authHeader({ id: user.id, username: user.username });
-  const unit = await seedUnit({ id: 'u1', userId: user.id });
+  const unit = await seedUnit({ id: 'cmunidadedespesa00000001', userId: user.id });
   const schema = {
     ...expensesModule.schema,
     fields: expensesModule.schema.fields.map(f => (f.name === 'unitId' ? { ...f, relation: { targetTable: unit.dynamicTableId } } : f)),
