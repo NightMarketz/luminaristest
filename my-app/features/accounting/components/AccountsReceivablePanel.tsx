@@ -316,6 +316,13 @@ type ActionState =
   | { type: 'cancelReceipt'; receivable: ReceivableWithReceipts; receipt: ReceivableReceipt }
   | null;
 
+/** Primeira data aceita no estorno: a do lançamento que ele desfaz (título ou recebimento). */
+function minReversalDate(action: ActionState): string | undefined {
+  if (action?.type === 'cancelReceivable') return action.receivable.issueDate.slice(0, 10);
+  if (action?.type === 'cancelReceipt') return action.receipt.receivedAt.slice(0, 10);
+  return undefined;
+}
+
 // ── props ────────────────────────────────────────────────────────────────────
 
 interface AccountsReceivablePanelProps {
@@ -516,7 +523,9 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
 
   // ── action open helpers ──────────────────────────────────────────────────────
   function openAction(next: ActionState) {
-    setActionDate(scopeToday());
+    const hoje = scopeToday();
+    const minimo = minReversalDate(next) ?? '';
+    setActionDate(hoje < minimo ? minimo : hoje);
     setMethod('Pix');
     setWithheld([]);
     setReason('');
@@ -832,6 +841,7 @@ export function AccountsReceivablePanel({ unitId, onLedgerChange, onNavigateToPe
             <input
               type="date"
               value={actionDate}
+              min={minReversalDate(action)}
               onChange={(e) => setActionDate(e.target.value)}
               className={`rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:outline-none ${isReceive ? 'focus:border-emerald-500' : 'focus:border-red-500'}`}
             />

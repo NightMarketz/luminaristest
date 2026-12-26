@@ -205,6 +205,13 @@ type ActionState =
   | { type: 'cancelPayment'; payable: PayableWithPayments; payment: PayablePayment }
   | null;
 
+/** Primeira data aceita no estorno: a do lançamento que ele desfaz (título ou pagamento). */
+function minReversalDate(action: ActionState): string | undefined {
+  if (action?.type === 'cancelPayable') return action.payable.issueDate.slice(0, 10);
+  if (action?.type === 'cancelPayment') return action.payment.paidAt.slice(0, 10);
+  return undefined;
+}
+
 // ── props ────────────────────────────────────────────────────────────────────
 
 interface AccountsPayablePanelProps {
@@ -353,7 +360,9 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
 
   // ── action open helpers ──────────────────────────────────────────────────────
   function openAction(next: ActionState) {
-    setActionDate(scopeToday());
+    const hoje = scopeToday();
+    const minimo = minReversalDate(next) ?? '';
+    setActionDate(hoje < minimo ? minimo : hoje);
     setMethod('Pix');
     setReason('');
     setActionError(null);
@@ -607,6 +616,7 @@ export function AccountsPayablePanel({ unitId, onLedgerChange, onNavigateToPerio
             <input
               type="date"
               value={actionDate}
+              min={minReversalDate(action)}
               onChange={(e) => setActionDate(e.target.value)}
               className={`rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:outline-none ${isPay ? 'focus:border-emerald-500' : 'focus:border-red-500'}`}
             />

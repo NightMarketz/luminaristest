@@ -273,7 +273,8 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
   const [error, setError] = useState<string | null>(null);
   const [periodError, setPeriodError] = useState(false);
   const [confirmReverseId, setConfirmReverseId] = useState<string | null>(null);
-  const [reversalDate, setReversalDate] = useState(scopeToday);
+  const [hoje] = useState(scopeToday);
+  const [reversalDate, setReversalDate] = useState(hoje);
   const [isReversing, setIsReversing] = useState(false);
   // ITG 2000 item 32: o estorno exige o motivo da retificação (o servidor recusa sem ele).
   const [reverseReason, setReverseReason] = useState('');
@@ -471,7 +472,7 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
                 <JournalEntryRow
                   key={entry.id}
                   entry={entry}
-                  onReverseClick={(id) => { setReverseReason(''); setReverseExtemporaneousReason(''); setConfirmReverseId(id); }}
+                  onReverseClick={(id) => { const dia = entries.find((e) => e.id === id)?.date.slice(0, 10) ?? ''; setReversalDate(hoje < dia ? dia : hoje); setReverseReason(''); setReverseExtemporaneousReason(''); setConfirmReverseId(id); }}
                   onReceiptClick={(id) => void handleDownloadReceipt(id)}
                   onProvenanceClick={(id) => void handleShowProvenance(id)}
                   receiptBusyId={receiptBusyId}
@@ -542,6 +543,7 @@ export function JournalEntriesPanel({ unitId, onReversalComplete, onNavigateToPe
             <input
               type="date"
               value={reversalDate}
+              min={entries.find((e) => e.id === confirmReverseId)?.date.slice(0, 10)}
               onChange={(e) => setReversalDate(e.target.value)}
               className="rounded-xl border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm text-neutral-100 focus:border-red-500 focus:outline-none"
             />

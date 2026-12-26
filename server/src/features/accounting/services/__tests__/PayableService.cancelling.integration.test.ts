@@ -428,6 +428,46 @@ describe('CANCELLING PR-0 — cancelPayable em 2 commits (intenção persistida)
     });
   });
 
+  describe('lacuna ee5e — estorno nunca antes da data do lançamento', () => {
+    const VESPERA = '2026-06-14';
+    const estornos = (entryId: string) => prisma.journalEntry.count({ where: { userId: DONO, unitId: UNIT, sourceType: 'reversal', sourceId: entryId } });
+
+    it('compra de estoque: data anterior é recusada sem deixar intenção, estoque, trilha nem pendência', async () => {
+      const c = await compraDeEstoque(6);
+      await expect(ap().cancelPayable(scope(), c.payableId, { unitId: UNIT, reversalDate: VESPERA })).rejects.toThrow('A primeira data aceita é 15/06/2026');
+      const depois = await estado(c.payableId);
+      expect([depois.status, depois.cancelReversalDate]).toEqual(['OPEN', null]);
+      expect(await qtyOnHand(c.itemId)).toBe(10);
+      expect(await estornos(c.recognitionId)).toBe(0);
+      expect(await eventos(c.payableId, 'payable.cancel_requested')).toHaveLength(0);
+      expect(await pendencia('payable.cancel', c.payableId)).toBeNull();
+      // a mesma data passa
+      await ap().cancelPayable(scope(), c.payableId, { unitId: UNIT, reversalDate: mes(6) });
+      expect((await estado(c.payableId)).status).toBe('CANCELLED');
+    });
+
+    it('pagamento: data anterior à dele é recusada e o pagamento continua ativo', async () => {
+      const t = await titulo(6);
+      const pago = await ap().registerPayment(scope(), t.payableId, { unitId: UNIT, paidAt: '2026-06-20', method: 'Pix', amountCents: 50000 });
+      const entry = (await posting().findEntryBySource(scope(), 'ap.payment', pago.id))!;
+      await expect(ap().cancelPayment(scope(), t.payableId, pago.id, { unitId: UNIT, reversalDate: '2026-06-19' })).rejects.toThrow('20/06/2026');
+      expect((await prisma.payablePayment.findUniqueOrThrow({ where: { id: pago.id } })).status).toBe('ACTIVE');
+      expect(await estornos(entry.id)).toBe(0);
+      expect((await estado(t.payableId)).status).toBe('PAID');
+    });
+
+    it('intenção gravada antes da trava com data anterior: a retomada conclui na data do título (fila não trava)', async () => {
+      const c = await compraDeEstoque(7);
+      await gravaIntencao(c.payableId, 6);
+      expect(await retryOneReconcilePendingItem(scope(), { sourceType: 'payable.cancel', sourceId: c.payableId })).toEqual({ outcome: 'resolved' });
+      expect((await estado(c.payableId)).status).toBe('CANCELLED');
+      const estorno = await prisma.journalEntry.findFirstOrThrow({ where: { sourceType: 'reversal', sourceId: c.recognitionId } });
+      expect(estorno.date.toISOString().slice(0, 10)).toBe(mes(7));
+      const mov = await prisma.stockMovement.findFirstOrThrow({ where: { inventoryItemId: c.itemId, kind: 'REVERSAL' } });
+      expect(mov.occurredAt.toISOString().slice(0, 10)).toBe(mes(7));
+    });
+  });
+
   describe('0.13 / F-CX-3 (a) — leituras', () => {
     it('findOutstanding inclui o CANCELLING com o saldo; findPisCofinsCredits o conta como vivo; findSettleableTitles o exclui', async () => {
       seq += 1;

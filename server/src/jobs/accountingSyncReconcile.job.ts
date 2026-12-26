@@ -2003,6 +2003,7 @@ export async function runAccountingSyncReconcile(): Promise<ReconcileSummary> {
         unitId,
         lancamentoId: entryId,
         reversalPostingDate: scopeToday(scope),
+        dataEscolhidaPeloSistema: true,
         reason: 'Cancelamento da venda — estorno refeito pela reconciliação contábil',
         automaticWriter: true,
       });
@@ -2541,6 +2542,7 @@ export async function retryOneReconcilePendingItem(
       unitId,
       lancamentoId: entryId,
       reversalPostingDate: scopeToday(s),
+      dataEscolhidaPeloSistema: true,
       reason: 'Cancelamento da venda — estorno refeito pela reconciliação contábil',
       automaticWriter: true,
     });

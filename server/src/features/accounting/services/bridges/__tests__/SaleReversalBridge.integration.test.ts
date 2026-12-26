@@ -18,6 +18,7 @@ import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
 import { ApplicationFactory } from '@/lib/factory';
 import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
 import { dateOnlyFromDayNumber, dayNumberFromDateOnly, scopeToday } from '@/features/platform/public/dates';
 import { centsFromDb } from '@/features/platform/public/money';
 import { LEDGER_STATUSES } from '@/features/accounting/models/ledgerStatus';
@@ -125,6 +126,45 @@ describe('SaleReversalBridge × razão real', () => {
 
     await reverter(sale.id, { status: 'Cancelled' }); // re-condução (reconcile): idempotente
     expect(await entries(unitId, 'reversal')).toHaveLength(2);
+    expect(await saldo(unitId, '3.1', 'credit')).toBe(0);
+  }, 60_000);
+
+  it('venda com data FUTURA cancelada hoje: o estorno sai na data do lançamento (o sistema não é recusado)', async () => {
+    const unitId = await newUnit('Venda futura');
+    const futura = addDays(today, 3);
+    const [year, month] = futura.split('-').map(Number);
+    await prisma.accountingPeriod.upsert({
+      where: { userId_unitId_year_month: { userId: user.id, unitId, year, month } },
+      create: { userId: user.id, unitId, year, month, status: 'OPEN', openedAt: new Date() },
+      update: {},
+    });
+    const sale = await vendaServico(unitId, 90, { date: futura });
+    await finalizar(sale);
+    expect(await entries(unitId, 'sale.finalized', sale.id)).toHaveLength(1);
+
+    await reverter(sale.id, { status: 'Cancelled' });
+
+    expect((await entries(unitId, 'sale.finalized', sale.id)).map((e) => e.status)).toEqual(['Reversed']);
+    expect((await entries(unitId, 'reversal')).map((e) => e.date.toISOString().slice(0, 10))).toEqual([futura]);
+    expect(await saldo(unitId, '3.1', 'credit')).toBe(0);
+  }, 60_000);
+
+  it('venda futura cancelada sem a ponte: a reconciliação estorna na data do lançamento, sem laço', async () => {
+    const unitId = await newUnit('Venda futura no job');
+    const futura = addDays(today, 3);
+    const [year, month] = futura.split('-').map(Number);
+    await prisma.accountingPeriod.upsert({
+      where: { userId_unitId_year_month: { userId: user.id, unitId, year, month } },
+      create: { userId: user.id, unitId, year, month, status: 'OPEN', openedAt: new Date() },
+      update: {},
+    });
+    const sale = await vendaServico(unitId, 90, { date: futura });
+    await finalizar(sale);
+    await prisma.dynamicTableData.update({ where: { id: sale.id }, data: { data: { ...(sale.data as Record<string, unknown>), status: 'Cancelled' } as never } });
+
+    await retryOneReconcilePendingItem(scopeOf(unitId), { sourceType: 'sale.cancelled', sourceId: sale.id });
+
+    expect((await entries(unitId, 'reversal')).map((e) => e.date.toISOString().slice(0, 10))).toEqual([futura]);
     expect(await saldo(unitId, '3.1', 'credit')).toBe(0);
   }, 60_000);
 

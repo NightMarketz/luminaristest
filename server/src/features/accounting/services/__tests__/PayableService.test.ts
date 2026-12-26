@@ -61,9 +61,11 @@ function build(opts: Opts = {}) {
     reversal: { id: `rev-${input.lancamentoId}` },
     original: { id: input.lancamentoId },
   }));
-  const findEntryBySource = jest.fn(async (_s: unknown, type: string, id: string) =>
-    (opts.findEntryBySource ? opts.findEntryBySource(type, id) : null),
-  );
+  // A data do lançamento vale a do título (10/06) quando o caso não diz outra.
+  const findEntryBySource = jest.fn(async (_s: unknown, type: string, id: string) => {
+    const entry = opts.findEntryBySource?.(type, id);
+    return entry ? { date: new Date('2026-06-10'), ...entry } : null;
+  });
 
   const claimResults = [...(opts.claimResults ?? [1])];
   const claimForPayment = jest.fn(async () => (claimResults.length ? claimResults.shift()! : 1));
@@ -1294,7 +1296,7 @@ describe('PayableService.createPayable — modo 4 (fixedAssetItems, debita class
     const rawJson = postedInput.sourceDocument!.rawJson as string;
 
     payableRepo.findAllActive.mockResolvedValueOnce([payable]);
-    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-redrive' }));
+    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-redrive', date: new Date('2026-06-10') }));
     (sourceProvenanceRepo.findSourcesByEntry as jest.Mock).mockResolvedValueOnce([
       { sourceDocumentId: 'doc-redrive', sourceDocument: { id: 'doc-redrive', rawJson } },
     ]);
@@ -1320,7 +1322,7 @@ describe('PayableService.redriveMissingDrafts — rawJson gravado antes do PR-3'
     });
     const payable = { ...payableRow(), id: 'pay-legado', inventoryMultiItem: true };
     payableRepo.findAllActive.mockResolvedValueOnce([payable]);
-    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-legado' }));
+    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-legado', date: new Date('2026-06-10') }));
     const base = { classId: 'class-maq', accountCode: '4.1', costCents: 85000, qty: 1 };
     const items = [
       { ...base, cProd: 'MAQ-1', sourceItemRef: '1', ncm: '8452.10', rateId: 'anexo-por-escopo-apagado', annualRateBp: 1000 },
@@ -1344,7 +1346,7 @@ describe('PayableService.redriveMissingDrafts — gancho do reconcile (item 13/2
     const { service, payableRepo, fixedAssetDraftCreator, sourceProvenanceRepo, findEntryBySource } = build();
     const payable = { ...payableRow(), id: 'pay-asset', inventoryMultiItem: true };
     payableRepo.findAllActive.mockResolvedValueOnce([payable]);
-    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-asset' }));
+    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-asset', date: new Date('2026-06-10') }));
     const items = [{ classId: 'class-maq', accountCode: '4.1', cProd: 'MAQ-1', costCents: 85000, qty: 1 }];
     (sourceProvenanceRepo.findSourcesByEntry as jest.Mock).mockResolvedValueOnce([
       { sourceDocumentId: 'doc-1', sourceDocument: { id: 'doc-1', rawJson: JSON.stringify({ fixedAssetItems: items }) } },
@@ -1758,7 +1760,7 @@ describe('PayableService.redriveMissingDrafts — item EXPENSE não é rascunhad
   const run = async (items: object[]) => {
     const { service, payableRepo, fixedAssetDraftCreator, sourceProvenanceRepo, findEntryBySource } = build();
     payableRepo.findAllActive.mockResolvedValueOnce([{ ...payableRow(), id: 'pay-x', inventoryMultiItem: true }]);
-    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-x' }));
+    (findEntryBySource as jest.Mock).mockImplementationOnce(async () => ({ id: 'entry-x', date: new Date('2026-06-10') }));
     (sourceProvenanceRepo.findSourcesByEntry as jest.Mock).mockResolvedValueOnce([
       { sourceDocumentId: 'doc-x', sourceDocument: { id: 'doc-x', rawJson: JSON.stringify({ fixedAssetItems: items }) } },
     ]);

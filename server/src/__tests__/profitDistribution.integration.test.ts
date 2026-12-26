@@ -689,8 +689,10 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
       const linha = (id: string) => prisma.profitDistributionEvent.findUniqueOrThrow({ where: { id } });
       const trilhas = (id: string) =>
         prisma.auditEvent.findMany({ where: { targetId: id, eventType: { in: ['profit_distribution.cancel_requested', 'profit_distribution.cancelled'] } }, orderBy: { seq: 'asc' } });
-      const estornarNoRazao = async (dono: Dono, lancamentoId: string, data = '2026-03-21') =>
-        (await getFactory().getPostingService().reverseEntry(resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId), { unitId: dono.unitId, lancamentoId, reversalPostingDate: data, reason: 'à mão' })).reversal;
+      // Sem data explícita: 21/03 ou, se o lançamento for posterior, o dia dele (o estorno não pode anteceder).
+      const diaDe = async (id: string) => (await prisma.journalEntry.findUniqueOrThrow({ where: { id } })).date.toISOString().slice(0, 10);
+      const estornarNoRazao = async (dono: Dono, lancamentoId: string, data?: string) =>
+        (await getFactory().getPostingService().reverseEntry(resolveAccountingScopeInternal({ userId: dono.id }, dono.unitId), { unitId: dono.unitId, lancamentoId, reversalPostingDate: data ?? [await diaDe(lancamentoId), '2026-03-21'].sort()[1], reason: 'à mão' })).reversal;
       /** O lançamento entra e a queda impede o vínculo. */
       const semVinculo = async (dono: Dono, dataEvento = '2026-03-20', extra: Record<string, unknown> = {}) => {
         const queda = jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda antes do vínculo'));

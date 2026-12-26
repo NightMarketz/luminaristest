@@ -83,6 +83,7 @@ import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
 import type { CancelRedriveResult, ReconcilePendingRecorder } from './reconcilePendingRecorder';
 import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
+import { assertEstornoNaoAntecede, diaDoEstorno } from './PostingService';
 import type { IInventoryService } from './IInventoryService';
 import type { IProductRefLookup } from './ProductRefLookup';
 import type { IPhysicalStockSync } from './PhysicalStockSync';
@@ -581,11 +582,11 @@ export class PayableService implements IFixedAssetDraftRedriver {
   }
 
   /** Item 21 — estorna no razão (T5, período da data do estorno) o lançamento `ap.withholding` de cada linha; idempotente. */
-  private async reverterLancamentosDeRetencao(scope: AccountingScope, linhas: readonly TaxWithholding[], dto: { reversalDate: string; reason?: string }): Promise<void> {
+  private async reverterLancamentosDeRetencao(scope: AccountingScope, linhas: readonly TaxWithholding[], dto: { reversalDate: string; reason?: string; dataEscolhidaPeloSistema?: boolean }): Promise<void> {
     for (const l of linhas) {
       if (!l.settlementId) continue;
       const entry = await this.posting.findEntryBySource(scope, AP_WITHHOLDING_SOURCE_TYPE, l.settlementId);
-      if (entry) await this.posting.reverseEntry(scope, { automaticWriter: true, unitId: scope.unitId, lancamentoId: entry.id, reversalPostingDate: dto.reversalDate, reason: dto.reason || `Cancelamento da retenção na fonte da liquidação ${l.settlementId}` });
+      if (entry) await this.posting.reverseEntry(scope, { automaticWriter: true, unitId: scope.unitId, lancamentoId: entry.id, reversalPostingDate: dto.reversalDate, dataEscolhidaPeloSistema: dto.dataEscolhidaPeloSistema, reason: dto.reason || `Cancelamento da retenção na fonte da liquidação ${l.settlementId}` });
     }
   }
 
@@ -1067,15 +1068,14 @@ export class PayableService implements IFixedAssetDraftRedriver {
         throw new ValidationError('Não é possível estornar a compra: a mercadoria recebida já foi baixada (estoque insuficiente).');
       }
     }
-    // Período só importa se ainda há estorno a ESCREVER no razão (o `reverseEntry` já estornado é idempotente e anterior ao gate).
-    const reconhecimento = await this.posting.findEntryBySource(scope, AP_PAYABLE_SOURCE_TYPE, payable.id);
-    let falta = reconhecimento != null && !isReversedEntry(reconhecimento);
+    // Data e período só importam para o que ainda há a ESCREVER no razão (o `reverseEntry` já estornado é idempotente e anterior aos gates).
+    const lidos = [await this.posting.findEntryBySource(scope, AP_PAYABLE_SOURCE_TYPE, payable.id)];
     for (const l of linhas) {
-      if (falta || !l.settlementId) continue;
-      const e = await this.posting.findEntryBySource(scope, AP_WITHHOLDING_SOURCE_TYPE, l.settlementId);
-      if (e && !isReversedEntry(e)) falta = true;
+      if (l.settlementId) lidos.push(await this.posting.findEntryBySource(scope, AP_WITHHOLDING_SOURCE_TYPE, l.settlementId));
     }
-    if (falta) await this.posting.assertPeriodOpenFor(scope, reversalDate);
+    const aEstornar = lidos.flatMap((e) => (e && !isReversedEntry(e) ? [e] : []));
+    for (const e of aEstornar) assertEstornoNaoAntecede(reversalDate, e.date);
+    if (aEstornar.length > 0) await this.posting.assertPeriodOpenFor(scope, reversalDate);
   }
 
   /** `driveCancelling` com o registro da pendência (item 0.9) quando falha: o título fica `CANCELLING`, o erro original sobe intacto. */
@@ -1096,7 +1096,8 @@ export class PayableService implements IFixedAssetDraftRedriver {
    */
   private async driveCancelling(scope: AccountingScope, payable: Payable): Promise<{ payable: Payable; completed: boolean }> {
     const payableId = payable.id;
-    const reversalDate = payable.cancelReversalDate ?? scopeToday(scope); // legado defensivo: linha CANCELLING sem a data (não deveria existir)
+    // Intenção gravada antes da trava (ou linha sem data): o estorno não pode anteceder o título, senão a pendência nunca fecha.
+    const reversalDate = diaDoEstorno(payable.cancelReversalDate ?? scopeToday(scope), payable.issueDate);
     const reason = payable.cancelReason ?? undefined;
     const linhas = await this.linhasRetencaoDoReconhecimento(scope, { id: payableId, payments: await this.payableRepo.findActivePayments(scope, payableId) });
     // Imposto retido já recolhido ⇒ 409 antes de qualquer estorno (poison: só o operador resolve, estornando o DARF).
@@ -1698,7 +1699,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
       await this.withholding!.service.assertEstornavel(scope, csrf);
       const reversal = await this.posting.findEntryBySource(scope, 'reversal', settlement.id);
       const reversalDate = reversal ? reversal.date.toISOString().slice(0, 10) : scopeToday(scope);
-      await this.reverterLancamentosDeRetencao(scope, csrf, { reversalDate, reason: RECONCILE_REVERSAL_REASON });
+      await this.reverterLancamentosDeRetencao(scope, csrf, { reversalDate, reason: RECONCILE_REVERSAL_REASON, dataEscolhidaPeloSistema: true });
     }
     return (await this.completePaymentCancellation(scope, payment, csrf, settlement.reversedById, RECONCILE_REVERSAL_REASON)).completed;
   }

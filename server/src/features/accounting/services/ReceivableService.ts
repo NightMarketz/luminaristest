@@ -931,9 +931,10 @@ export class ReceivableService {
     retidas: Awaited<ReturnType<ReceivableService['sufferedEntries']>>,
     reversalDate: string,
     reason: string,
+    dataEscolhidaPeloSistema = false,
   ): Promise<void> {
     for (const { entry } of retidas) {
-      if (entry) await this.posting.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: entry.id, reversalPostingDate: reversalDate, reason, automaticWriter: true });
+      if (entry) await this.posting.reverseEntry(scope, { unitId: scope.unitId, lancamentoId: entry.id, reversalPostingDate: reversalDate, dataEscolhidaPeloSistema, reason, automaticWriter: true });
     }
   }
 
@@ -947,10 +948,11 @@ export class ReceivableService {
       unitId: scope.unitId,
       lancamentoId: settlementId,
       reversalPostingDate: this.toDateOnly(new Date()),
+      dataEscolhidaPeloSistema: true,
       reason,
       automaticWriter: true,
     });
-    await this.reverseSufferedEntries(scope, faltam, this.toDateOnly(reversal.date), reason);
+    await this.reverseSufferedEntries(scope, faltam, this.toDateOnly(reversal.date), reason, true);
   }
 
   /**

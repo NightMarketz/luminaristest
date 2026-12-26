@@ -387,6 +387,50 @@ describe('PostingService', () => {
       ],
     };
 
+    describe('lacuna ee5e: estorno nunca com data anterior à do lançamento (15/06)', () => {
+      const pedido = (reversalPostingDate: string, extra: Record<string, unknown> = {}) => ({ unitId, lancamentoId: 'entry-1', reversalPostingDate, reason: 'motivo de teste', ...extra });
+      const montar = (extra: Record<string, unknown> = {}) => {
+        const findById = jest
+          .fn()
+          .mockResolvedValueOnce({ ...original, sourceType: 'manual' })
+          .mockResolvedValue({ ...original, sourceType: 'manual', status: 'Reversed', reversedById: 'rev-1' });
+        return buildService({
+          journalEntryRepo: { findById, create: jest.fn(async () => ({ id: 'rev-1', postings: [] })), ...extra },
+        });
+      };
+
+      it('véspera ⇒ 400 que diz a data do lançamento e a primeira aceita, sem escrever', async () => {
+        const { svc, journalEntryRepo } = montar();
+        await expect(svc.reverseEntry(scope, pedido('2026-06-14'))).rejects.toMatchObject({
+          statusCode: 400,
+          message: expect.stringContaining('lançamento, que é de 15/06/2026. A primeira data aceita é 15/06/2026'),
+        });
+        expect($transaction).not.toHaveBeenCalled();
+        expect(journalEntryRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('a mesma data é aceita', async () => {
+        const { svc, journalEntryRepo } = montar();
+        await svc.reverseEntry(scope, pedido('2026-06-15'));
+        expect(journalEntryRepo.create).toHaveBeenCalledWith(expect.objectContaining({ date: new Date('2026-06-15') }), txHandle);
+      });
+
+      it('data escolhida pelo sistema anterior ⇒ sai na data do lançamento', async () => {
+        const { svc, journalEntryRepo } = montar();
+        await svc.reverseEntry(scope, pedido('2026-06-10', { dataEscolhidaPeloSistema: true }));
+        expect(journalEntryRepo.create).toHaveBeenCalledWith(expect.objectContaining({ date: new Date('2026-06-15') }), txHandle);
+      });
+
+      it('estorno já existente responde o anterior mesmo com data anterior no pedido', async () => {
+        const { svc, journalEntryRepo } = buildService({
+          journalEntryRepo: { findById: jest.fn(async (_s: unknown, id: string) => (id === 'entry-1' ? { ...original, sourceType: 'manual', status: 'Reversed', reversedById: 'rev-1' } : { id: 'rev-1', postings: [] })) },
+        });
+        const r = await svc.reverseEntry(scope, pedido('2026-06-01'));
+        expect(r.reversal.id).toBe('rev-1');
+        expect(journalEntryRepo.create).not.toHaveBeenCalled();
+      });
+    });
+
     describe('lacuna 6449: lançamento de subrazão (ar.* / ap.*) só o dono do título estorna', () => {
       const SUBRAZAO = ['ar.receivable', 'ar.receipt', 'ap.payable', 'ap.payment', 'ap.withholding'];
 
@@ -689,6 +733,7 @@ describe('PostingService', () => {
         id: 'entry-1',
         userId: 'u1',
         unitId,
+        date: new Date('2026-05-15'),
         status: 'Posted',
         reversedById: null,
         postings: [

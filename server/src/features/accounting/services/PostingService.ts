@@ -28,6 +28,27 @@ import { assertLegDimensions, resolveLineDimensions } from './dimensionTagging';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { accountingScopeWhere } from '../../platform/public/accountingScope';
 
+/** Dia escrito do lançamento: a data é gravada à meia-noite UTC, então não se aplica fuso aqui. */
+const diaGravado = (data: Date) => data.toISOString().slice(0, 10);
+const porExtenso = (dia: string) => dia.split('-').reverse().join('/');
+
+/** Data que o SISTEMA escolhe (hoje, ou uma herdada): nunca antes da data do lançamento. */
+export function diaDoEstorno(dia: string, dataDoLancamento: Date): string {
+  const minimo = diaGravado(dataDoLancamento);
+  return dia < minimo ? minimo : dia;
+}
+
+/** Data que a PESSOA escolhe: estorno com data anterior à do lançamento é recusado (dono, 25/12/2026). */
+export function assertEstornoNaoAntecede(dia: string, dataDoLancamento: Date): void {
+  const minimo = diaGravado(dataDoLancamento);
+  if (dia < minimo) {
+    throw new ValidationError(
+      `O estorno não pode ter data anterior à do lançamento, que é de ${porExtenso(minimo)}. ` +
+        `A primeira data aceita é ${porExtenso(minimo)}.`,
+    );
+  }
+}
+
 /** FIX-MENSAGENS-ID-INTERNO lote 4 (F-MSG-2 a1; rótulo do dono, chat, 05/11): o lançamento é nº + data + descrição, nunca o cuid. */
 const describeLancamento = (j: { entryNumber: number | null; date: Date; description: string }) => {
   const dmy = `${String(j.date.getUTCDate()).padStart(2, '0')}/${String(j.date.getUTCMonth() + 1).padStart(2, '0')}/${j.date.getUTCFullYear()}`;
@@ -709,7 +730,12 @@ export class PostingService {
     // still going to WRITE is gated: the idempotent hits above write nothing, and gating them made a
     // retry of a half-done cancel (razão já estornado, subrazão não) fail once that period closed
     // (Onda 2.1). The authoritative in-tx gate below is unchanged.
-    await this.assertPeriodOpen(scope, input.reversalPostingDate);
+    // Estorno nunca antes do lançamento (um balancete do intervalo o mostraria sem o original).
+    const dataDoEstorno = input.dataEscolhidaPeloSistema
+      ? diaDoEstorno(input.reversalPostingDate, original.date)
+      : input.reversalPostingDate;
+    assertEstornoNaoAntecede(dataDoEstorno, original.date);
+    await this.assertPeriodOpen(scope, dataDoEstorno);
 
     // INCR4-B (ADR-INCR7 D5): a Reconciled entry must be un-reconciled first — a
     // clear error instead of silently reversing over reconciled state.
@@ -743,9 +769,9 @@ export class PostingService {
     try {
       result = await this.postingRepo.runTransaction(async (tx) => {
         // AUTHORITATIVE PERIOD GATE — inside the tx, on the reversal date.
-        const { jaFechado } = await this.assertPeriodOpenTx(tx, scope, input.reversalPostingDate);
+        const { jaFechado } = await this.assertPeriodOpenTx(tx, scope, dataDoEstorno);
 
-        const reversalFiscalYear = fiscalYearOf(input.reversalPostingDate);
+        const reversalFiscalYear = fiscalYearOf(dataDoEstorno);
         const reversalEntryNumber = await this.postingRepo.nextEntryNumber(
           scope,
           reversalFiscalYear,
@@ -756,14 +782,14 @@ export class PostingService {
           {
             userId,
             unitId,
-            date: new Date(input.reversalPostingDate),
+            date: new Date(dataDoEstorno),
             // Item 32: motivo, data e localização da origem (nº no Diário como a tela mostra; sem número, o id).
             // Item 36: data do estorno num período fechado e reaberto consigna a razão do registro extemporâneo.
             description: this.historicoExtemporaneo(
               `Estorno do lançamento ${
                 numeroNoDiario(original) ? `${numeroNoDiario(original)} (id ${original.id})` : original.id
               } de ${this.dataBr(original.date)} — motivo: ${motivo}`,
-              input.reversalPostingDate,
+              dataDoEstorno,
               jaFechado,
               input,
               reversalSourceType,

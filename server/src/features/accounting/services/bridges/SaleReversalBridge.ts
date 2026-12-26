@@ -87,6 +87,7 @@ export async function maybeReverseSale(
           unitId,
           lancamentoId: revenue.id,
           reversalPostingDate: scopeToday(scope),
+          dataEscolhidaPeloSistema: true,
           reason,
           automaticWriter: true,
         });
@@ -103,6 +104,7 @@ export async function maybeReverseSale(
           unitId,
           lancamentoId: settled.id,
           reversalPostingDate: scopeToday(scope),
+          dataEscolhidaPeloSistema: true,
           reason,
           automaticWriter: true,
         });
@@ -113,7 +115,7 @@ export async function maybeReverseSale(
       // E-1 / GAP-MAP N5 (CMV): the cost-of-goods of the sale's product lines.
       const cogs = await posting.findEntryBySource(scope, 'sale.cogs', row.id);
       if (cogs) {
-        await posting.reverseEntry(scope, { automaticWriter: true, unitId, lancamentoId: cogs.id, reversalPostingDate: scopeToday(scope), reason });
+        await posting.reverseEntry(scope, { automaticWriter: true, unitId, lancamentoId: cogs.id, reversalPostingDate: scopeToday(scope), dataEscolhidaPeloSistema: true, reason });
       }
 
       // E-1 (pacote): the balance credit first (tx1), then the 2.1.1 liability (tx2) — a crash between the two is
@@ -125,7 +127,7 @@ export async function maybeReverseSale(
       }
       const packageSold = await posting.findEntryBySource(scope, 'sale.package.sold', row.id);
       if (packageSold) {
-        await posting.reverseEntry(scope, { automaticWriter: true, unitId, lancamentoId: packageSold.id, reversalPostingDate: scopeToday(scope), reason });
+        await posting.reverseEntry(scope, { automaticWriter: true, unitId, lancamentoId: packageSold.id, reversalPostingDate: scopeToday(scope), dataEscolhidaPeloSistema: true, reason });
       }
       return;
     }

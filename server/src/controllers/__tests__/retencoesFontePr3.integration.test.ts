@@ -216,6 +216,18 @@ describe('RETENCOES-FONTE PR-3 — recebimento com retenção sofrida (item 24)'
     expect(await titulo(id)).toEqual(['RECEIVED', 100_000]);
   }, PRAZO_LONGO);
 
+  it('lacuna ee5e: estorno com data anterior à do recebimento é recusado e nenhum lançamento (caixa ou retenção) sai', async () => {
+    const id = await criarTitulo(100_000, '2026-12-10');
+    expect((await receber(id, 93_850, '2026-12-15', CHEIA)).status).toBe(201);
+    const caixa = (await recibos(id))[0];
+    const antes = await saldos();
+    const r = await estornar(id, caixa.id, '2026-12-14');
+    expect(r.status).toBe(400);
+    expect(JSON.stringify(r.body)).toContain('15/12/2026');
+    expect((await recibos(id)).map((x) => x.status)).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+    expect(await saldos()).toEqual(antes);
+  });
+
   it('falha ANTES do razão desfaz tudo: nem recibo, nem retenção, nem saldo preso', async () => {
     const id = await criarTitulo(100_000, '2026-12-01');
     jest.spyOn(PostingService.prototype, 'postEntry').mockRejectedValueOnce(new Error('queda'));

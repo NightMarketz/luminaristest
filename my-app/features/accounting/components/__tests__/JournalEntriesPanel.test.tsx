@@ -64,6 +64,22 @@ describe('JournalEntriesPanel (render)', () => {
     expect(container.textContent).not.toContain('NaN');
   });
 
+  it('abrir um lançamento futuro e depois um antigo não carrega a data futura; o campo não aceita antes do lançamento', async () => {
+    const futuro = { ...entry, id: 'e2', date: '2999-01-10', entryNumber: 2, description: 'Venda futura' };
+    vi.mocked(accountingService.listEntries).mockResolvedValue({ entries: [futuro, entry], total: 2 });
+    render(<JournalEntriesPanel unitId="u1" />);
+    await waitFor(() => expect(screen.getByText('Venda futura')).toBeInTheDocument());
+    const campo = () => document.querySelector('input[type="date"]') as HTMLInputElement;
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Estornar/ })[0]);
+    expect([campo().value, campo().min]).toEqual(['2999-01-10', '2999-01-10']);
+    fireEvent.click(screen.getByRole('button', { name: /Cancelar/ }));
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Estornar/ })[1]);
+    expect(campo().min).toBe('2026-06-01');
+    expect(campo().value).not.toBe('2999-01-10');
+  });
+
   it('clicking "Recibo (PDF)" calls accountingService.downloadReceipt with the entry and unit id', async () => {
     vi.mocked(accountingService.listEntries).mockResolvedValue({ entries: [entry], total: 1 });
     vi.mocked(accountingService.downloadReceipt).mockResolvedValue(undefined);
