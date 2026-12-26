@@ -20,6 +20,7 @@ import { EmptyState } from '../../shared/components/EmptyState';
 import { ServiceFilterBar } from './ServiceFilterBar';
 import { MdDesignServices } from 'react-icons/md';
 import CategoryHeader from '../shared/components/CategoryHeader';
+import { ImportButton } from '../../components/import/ImportButton';
 import { useFilterPersistence } from '../shared/hooks/useFilterPersistence';
 
 // ─────────────────────────────────────────────────────────────
@@ -101,6 +102,7 @@ export default function InternalServicesView({ tables, isWidgetMode = false }: S
                     activeCount: activeFiltersCount
                 }}
             >
+                {tableId && <ImportButton kind="IMPORT_SERVICES" onDataChanged={refetch} />}
                 {tableId && schema && (
                     <FloatingActionButton
                         tableId={tableId}
