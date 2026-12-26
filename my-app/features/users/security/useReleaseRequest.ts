@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
+import { AuthService } from '../../../lib/services/auth.service';
 import { SECOND_FACTOR_CHANGED, SecondFactorService } from '../../../lib/services/secondFactor.service';
 
 export interface ReleaseRequest {
@@ -8,12 +9,12 @@ export interface ReleaseRequest {
 }
 
 interface ReleaseKindConfig {
-  load: () => Promise<ReleaseRequest | null>;
+  load: (userId: string) => Promise<ReleaseRequest | null>;
   cancel: (currentPassword: string) => Promise<void>;
   /** Código do 409 de "já não há pedido". */
   notFoundCode: string;
-  /** Evento de `window` de quando esta aba mexe no estado por outro caminho. */
-  changedEvent: string;
+  /** Evento de `window` de quando esta aba mexe no estado por outro caminho, se houver um. */
+  changedEvent?: string;
   /** `message` recebe `{{date}}`. */
   text: { label: string; message: string; cancelled: string; gone: string };
 }
@@ -32,6 +33,17 @@ const RELEASE_KINDS = {
       gone: 'secondFactor.releaseGone',
     },
   },
+  password: {
+    load: async (userId) => (await AuthService.getRecoveryState(userId)).passwordRelease,
+    cancel: (currentPassword) => AuthService.cancelPasswordRelease({ currentPassword }),
+    notFoundCode: 'PASSWORD_RELEASE_NOT_FOUND',
+    text: {
+      label: 'passwordRelease.label',
+      message: 'passwordRelease.message',
+      cancelled: 'passwordRelease.cancelled',
+      gone: 'passwordRelease.gone',
+    },
+  },
 } satisfies Record<string, ReleaseKindConfig>;
 
 export type ReleaseKind = keyof typeof RELEASE_KINDS;
@@ -40,7 +52,7 @@ export type ReleaseKind = keyof typeof RELEASE_KINDS;
  * Pedido de liberação aberto da própria conta. Lê uma vez por montagem (a faixa fica montada entre as telas) e relê só
  * quando a própria aba muda o estado; se a leitura falhar, a navegação seguinte tenta de novo, sem avisar ninguém.
  */
-export function useReleaseRequest(kind: ReleaseKind) {
+export function useReleaseRequest(kind: ReleaseKind, userId: string) {
   // Objeto da tabela do módulo: estável entre renderizações.
   const config: ReleaseKindConfig = RELEASE_KINDS[kind];
   const { load, changedEvent } = config;
@@ -53,7 +65,7 @@ export function useReleaseRequest(kind: ReleaseKind) {
   const read = useCallback(() => {
     const turn = ++latest.current;
     reading.current = true;
-    load().then(
+    load(userId).then(
       (next) => {
         if (turn !== latest.current) return;
         reading.current = false;
@@ -64,13 +76,14 @@ export function useReleaseRequest(kind: ReleaseKind) {
         if (turn === latest.current) reading.current = false;
       },
     );
-  }, [load]);
+  }, [load, userId]);
 
   useEffect(() => {
     if (!answered.current && !reading.current) read();
   }, [read, asPath]);
 
   useEffect(() => {
+    if (!changedEvent) return;
     window.addEventListener(changedEvent, read);
     return () => window.removeEventListener(changedEvent, read);
   }, [read, changedEvent]);

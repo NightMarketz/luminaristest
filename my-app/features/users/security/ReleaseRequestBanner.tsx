@@ -6,17 +6,22 @@ import { FieldsForm, SECONDARY } from './FieldsForm';
 import { errorCodeOf } from './secondFactorErrors';
 import { useReleaseRequest, type ReleaseKind } from './useReleaseRequest';
 
-/** Faixas da conta logada. A chave pela conta zera o que era da anterior. */
+/** Faixas da conta logada, uma por tipo de pedido. A chave pela conta zera o que era da anterior. */
 export function ReleaseRequestBanners() {
   const { user } = useAuth();
-  return user ? <ReleaseRequestBanner key={user.id} kind="secondFactor" /> : null;
+  return user ? (
+    <React.Fragment key={user.id}>
+      <ReleaseRequestBanner kind="secondFactor" userId={user.id} />
+      <ReleaseRequestBanner kind="password" userId={user.id} />
+    </React.Fragment>
+  ) : null;
 }
 
-/** Aviso de um pedido de liberação aberto, com o cancelamento por senha (BRIEF SEGUNDO-FATOR, item 52). */
-export function ReleaseRequestBanner({ kind }: { kind: ReleaseKind }) {
+/** Aviso de um pedido de liberação aberto, com o cancelamento por senha (SEGUNDO-FATOR 52 e RECUPERAR-SENHA 45). */
+export function ReleaseRequestBanner({ kind, userId }: { kind: ReleaseKind; userId: string }) {
   const { t } = useTranslation('common');
   const { locale, asPath } = useRouter();
-  const { request, clear, config } = useReleaseRequest(kind);
+  const { request, clear, config } = useReleaseRequest(kind, userId);
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
   /** O que aconteceu com o cancelamento; vale só na tela em que foi pedido. */

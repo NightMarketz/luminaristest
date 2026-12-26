@@ -812,6 +812,12 @@
   "fileSize": "File Size",
   "uploading": "Uploading...",
   "submitDocument": "Submit Document",
+  "passwordRelease": {
+    "label": "Request to change the password",
+    "message": "Our team received a request to change the password of this account. It takes effect from {{date}}. Wasn’t it you? Cancel it.",
+    "cancelled": "Request cancelled. Your password stays the same.",
+    "gone": "There was no open request left to cancel."
+  },
   "recoveryPhone": {
     "title": "Recovery phone",
     "intro": "Enter a phone number to continue. Your password confirms it is you.",
