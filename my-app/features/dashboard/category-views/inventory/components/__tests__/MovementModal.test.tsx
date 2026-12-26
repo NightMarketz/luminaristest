@@ -82,7 +82,7 @@ describe('MovementModal — bloqueio da compra (LAC-D F-D1a)', () => {
 });
 
 describe('MovementModal — produto de venda não tem entrada manual (EV-24)', () => {
-  function renderSale(onOpenOpeningStock?: () => void) {
+  function renderSale(onOpenOpeningStock?: () => void, onImportOpeningStock?: () => void) {
     render(
       <MovementModal
         isOpen
@@ -93,6 +93,7 @@ describe('MovementModal — produto de venda não tem entrada manual (EV-24)', (
         onSuccess={() => {}}
         saleProduct
         onOpenOpeningStock={onOpenOpeningStock}
+        onImportOpeningStock={onImportOpeningStock}
       />,
     );
   }
@@ -106,6 +107,13 @@ describe('MovementModal — produto de venda não tem entrada manual (EV-24)', (
     fireEvent.click(screen.getByRole('button', { name: 'Estoque inicial' }));
     expect(open).toHaveBeenCalledOnce();
     expect(screen.getByRole('link', { name: 'Abrir Contas a Pagar' })).toBeInTheDocument();
+  });
+
+  it('ao lado do Estoque inicial, o Importar estoque inicial', () => {
+    const importStock = vi.fn();
+    renderSale(vi.fn(), importStock);
+    fireEvent.click(screen.getByRole('button', { name: 'Importar estoque inicial' }));
+    expect(importStock).toHaveBeenCalledOnce();
   });
 
   it('sem permissão de gravar o estoque valorado, não mostra o botão', () => {

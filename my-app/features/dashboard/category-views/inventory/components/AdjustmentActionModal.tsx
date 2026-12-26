@@ -16,12 +16,16 @@ interface AdjustmentActionModalProps {
     failure: AdjustmentFailure | null;
     onClose: () => void;
     onConfirm: (action: AdjustmentAction) => void;
+    /** O estorno da importação por planilha não guarda motivo. */
+    withReason?: boolean;
+    /** Frase a mais junto da recusa. */
+    note?: string;
 }
 
 const field = 'mt-1 block w-full rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-950 px-3 py-2 text-sm';
 
 /** As três ações que pedem data: estornar, desistir e trocar a data. */
-export function AdjustmentActionModal({ kind, busy, failure, onClose, onConfirm }: AdjustmentActionModalProps) {
+export function AdjustmentActionModal({ kind, busy, failure, onClose, onConfirm, withReason = true, note }: AdjustmentActionModalProps) {
     const { t } = useTranslation(['inventory_view']);
     const [date, setDate] = useState(() => todayLocal());
     const [reason, setReason] = useState('');
@@ -56,13 +60,14 @@ export function AdjustmentActionModal({ kind, busy, failure, onClose, onConfirm 
                     {t('inventory_view:entry.date', 'Data')}
                     <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
                 </label>
-                {kind === 'reverse' && (
+                {kind === 'reverse' && withReason && (
                     <label className="block text-xs font-semibold">
                         {t('inventory_view:adjustments.reason', 'Motivo (opcional)')}
                         <input value={reason} maxLength={280} onChange={(e) => setReason(e.target.value)} className={field} />
                     </label>
                 )}
                 {failure && <AdjustmentFailureNotice failure={failure} />}
+                {note && <p className="text-sm font-semibold">{note}</p>}
                 <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" onClick={onClose} className="rounded-xl border border-gray-200 dark:border-neutral-700 px-4 py-2 text-xs font-semibold">
                         {t('inventory_view:entry.close', 'Fechar')}

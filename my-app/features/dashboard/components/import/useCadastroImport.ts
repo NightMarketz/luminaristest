@@ -8,6 +8,7 @@ import type {
   CadastroImportNotice, CadastroImportRow, CadastroImportRowStatus,
 } from '../../../../lib/services/cadastroImport.types';
 import { useTableData } from '../shared/dynamic-tables.client';
+import { toFailure, type AdjustmentFailure } from '../../category-views/inventory/lib/adjustmentText';
 
 export const TEMPLATE_NAMES: Record<CadastroImportKind, string> = {
   IMPORT_CUSTOMERS: 'clientes', IMPORT_PRODUCTS: 'produtos', IMPORT_SERVICES: 'servicos', IMPORT_STOCK: 'estoque-inicial',
@@ -91,7 +92,7 @@ function useUnitsSource() {
   };
 }
 
-export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () => void) {
+export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () => void, initialUnitId = '') {
   const unitsSource = useUnitsSource();
   const units = useMemo(
     () => unitsSource.records.map((r) => {
@@ -100,7 +101,7 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
     }),
     [unitsSource.records],
   );
-  const [chosenUnitId, setChosenUnitId] = useState('');
+  const [chosenUnitId, setChosenUnitId] = useState(initialUnitId);
   const unitId = chosenUnitId || units[0]?.id || '';
 
   const [step, setStep] = useState<ImportStep>('upload');
@@ -112,6 +113,8 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
   const [fileWarnings, setFileWarnings] = useState<CadastroImportNotice[]>([]);
   const [rows, setRows] = useState<CadastroImportRow[] | null>(null);
   const [history, setHistory] = useState<History>(EMPTY_HISTORY);
+  /** Recusa do estorno de estoque: fica no diálogo da data, com os produtos. */
+  const [undoFailure, setUndoFailure] = useState<AdjustmentFailure | null>(null);
 
   /** Muda ao trocar de unidade, voltar ao começo ou fechar: resposta de antes é descartada. */
   const session = useRef(0);
@@ -193,9 +196,10 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
     }
   }, []);
 
-  const upload = useCallback((file: File, mode: CadastroImportMode, force: boolean) =>
+  const upload = useCallback((file: File, mode: CadastroImportMode, force: boolean, date?: string) =>
     run('upload', async (alive) => {
-      const res = await service.upload(unitId, file, kind, mode, force);
+      const day: [] | [string] = date ? [date] : [];
+      const res = await service.upload(unitId, file, kind, mode, force, ...day);
       const all = await service.listAllRows(unitId, res.job.id);
       if (!alive()) return;
       setJob(res.job);
@@ -275,6 +279,27 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
       }
     }), [run, loop, unitId, showRows, flush]);
 
+  /** Estorno do estoque: uma chamada só. Recusado, nada mudou e a tela fica onde está. */
+  const undoStock = useCallback((target: CadastroImportJob, reversalDate: string) =>
+    run('undo', async (alive) => {
+      setUndoFailure(null);
+      try {
+        changed.current = true;
+        const next = await service.undo(unitId, target.id, reversalDate);
+        if (!alive()) return;
+        setJob(next);
+        setRows(null);
+        setAction('undo');
+        setStep('result');
+      } catch (raw) {
+        if (alive()) setUndoFailure(toFailure(raw));
+      } finally {
+        flush();
+      }
+    }), [run, unitId, flush]);
+
+  const clearUndoFailure = useCallback(() => setUndoFailure(null), []);
+
   const download = useCallback(async (what: CadastroImportFormat, jobId?: string) => {
     const mine = session.current;
     setError(null);
@@ -293,7 +318,7 @@ export function useCadastroImport(kind: CadastroImportKind, onDataChanged: () =>
     unitsError: unitsSource.failed,
     retryUnits: unitsSource.retry,
     step, work, action, error, job, rows, fileWarnings, history,
-    loadHistory, reset, upload, openPrevious, commit, undo, download,
+    loadHistory, reset, upload, openPrevious, commit, undo, undoStock, undoFailure, clearUndoFailure, download,
   };
 }
 
