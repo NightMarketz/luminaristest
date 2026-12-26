@@ -556,11 +556,11 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 
 | Campo | Valor |
 |---|---|
-| Branch | `dev/estoque-valor-balanco-depois` |
+| Branch | duas, nesta ordem: `dev/estoque-valor-balanco-plano` (a conta pura da guarda e os dois lançamentos, sem ninguém chamar) e `dev/estoque-valor-balanco-depois` (EV-9 completo e EV-16) |
 | Destino | `main` |
 | Sobreposição | PRs que editem `DataExchangeImportService.ts`, `accountingSyncReconcile.job.ts` ou `ReconcilePendingDto.ts` |
 | Dependências | espera o PR-3 |
-| Tamanho | cerca de 9 arquivos, 550 linhas |
+| Tamanho | passa de 800 linhas com os testes; por isso sai em duas partes, cada uma até 15 arquivos e 800 linhas |
 | Aprovação | revisor: dinheiro, lançamento automático |
 | Depois de pronto | Importar o balanço depois da carga não soma o estoque duas vezes |
 | Se der errado | `git revert`; estornar antes as compensações e os descobertos vivos, que o código antigo não recalcula |
@@ -657,9 +657,10 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 - **PR-3:** os serviços e DTOs do PR-2, `server/src/controllers/inventoryController.ts`, `server/src/routes/accounting.ts`,
   `server/src/routes/docs/accounting.inventory.paths.ts` (novo), `server/src/jobs/accountingSyncReconcile.job.ts`,
   `…/domain/audit/auditCanonical.ts`, `…/services/PostingService.ts` (só a guarda do estorno manual), testes.
-- **PR-3b:** `…/services/OpeningOverlapService.ts` (novo), `…/services/DataExchangeImportService.ts`,
-  `…/services/StockAdjustmentService.ts`, `…/dtos/ReconcilePendingDto.ts`, `server/src/jobs/accountingSyncReconcile.job.ts`,
-  `server/src/lib/factory.ts`, testes.
+- **PR-3b:** `…/domain/openingOverlapPlan.ts` (novo), `…/domain/mappers/StockAdjustmentMapper.ts`,
+  `…/services/OpeningOverlapService.ts` (novo), `…/services/DataExchangeImportService.ts`,
+  `…/services/StockAdjustmentService.ts`, os repositórios de `StockAdjustment` e de `JournalEntry` (e interfaces),
+  `server/src/jobs/accountingSyncReconcile.job.ts`, `server/src/lib/factory.ts`, texto do `retry` no OpenAPI, testes.
 - **PR-4:** `my-app/features/dashboard/category-views/inventory/**`, `my-app/lib/services/inventory.service.ts` (novo),
   `my-app/public/locales/pt/inventory_view.json`, `my-app/public/locales/en/inventory_view.json`.
 - **PR-5:** `server/src/features/dynamicTables/rules/plugins/StockMovementsApplyPlugin.ts`, plugin novo de guarda de
