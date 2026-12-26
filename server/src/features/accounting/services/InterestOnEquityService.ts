@@ -62,6 +62,7 @@ import {
   taxaDiariaTexto,
   CODIGO_RECEITA_JCP,
   JCP_CANCEL_PENDING_SOURCE_TYPE,
+  JCP_LANCAMENTO_PENDING_SOURCE_TYPE,
   JCP_STATUS_NO_IRRF,
   decendioDe,
   vencimentoIrrfJcp,
@@ -289,6 +290,44 @@ export class InterestOnEquityService {
     }
   }
 
+  /**
+   * CANCELLING PR-2 (2.11, F-RD-3 b; dono, 25/11) — re-drive de UM JCP que a queda deixou em `PENDING_POST`: posta o que falta ou vincula o
+   * lançamento vivo. `completed` também quando não há o que o job possa fazer: o lançamento estornado à mão só sai pela ação da pessoa
+   * (`cancel`), então não vira pendência. A falha é classificada e gravada, sem lançar.
+   */
+  async redriveLancamento(scope: AccountingScope, id: string): Promise<CancelRedriveResult> {
+    this.assertManage(scope);
+    const row = await this.repo.findById(scope.ownerUserId, id);
+    if (!row || !faltaLancar(row)) return { outcome: 'completed' };
+    const s: AccountingScope = { ...scope, unitId: row.unitId };
+    try {
+      await this.lancar(scope, row);
+      return { outcome: 'completed' };
+    } catch (error) {
+      if (!(await this.aindaFaltaLancar(s, id))) {
+        await this.pendingRecorder.resolve(s, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, id);
+        return { outcome: 'completed' };
+      }
+      await this.pendingRecorder.recordCancelFailure(s, { sourceType: JCP_LANCAMENTO_PENDING_SOURCE_TYPE, sourceId: id }, error, []);
+      return cancelFailureResult(error, []);
+    }
+  }
+
+  /**
+   * Relido depois de uma falha: se outra chamada concluiu ou cancelou, ou se o lançamento foi estornado à mão, a pendência ficaria sem objeto.
+   * Quando nem a releitura responde, ainda falta, e a pendência sai com o erro original.
+   */
+  private async aindaFaltaLancar(s: AccountingScope, id: string): Promise<boolean> {
+    try {
+      const agora = await this.repo.findById(s.ownerUserId, id);
+      const achado = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, id);
+      return !!agora && faltaLancar(agora) && (!achado || achado.standing === 'LIVE');
+    } catch (releitura) {
+      logger.warn('JCP: não deu para reler o registro depois da falha do lançamento (a pendência é gravada)', { id, error: releitura });
+      return true;
+    }
+  }
+
   /** Item 31 (L13, L16) — DARF 5706 da competência, um por decêndio do crédito. */
   async irrfMensal(scope: AccountingScope, query: JcpIrrfQuery): Promise<JcpIrrf> {
     this.assertRead(scope);
@@ -367,7 +406,7 @@ export class InterestOnEquityService {
           lines: await this.linhas(s, { ...contas, debitoAccountId: atual.debitoAccountId }, atual.totalCents, atual.irrfCents),
         });
       }
-      await this.repo.markPosted(owner, atual.id, entry.id); // false ⇒ outra chamada já vinculou; a releitura mostra
+      await this.vincular(s, atual, entry.id);
       atual = (await this.repo.findById(owner, atual.id)) ?? atual;
     }
     if (atual.status === 'POSTED' && atual.lalurEntryIds === null && atual.entryId) await this.gravarParteA(s, atual, atual.entryId);
@@ -375,13 +414,29 @@ export class InterestOnEquityService {
   }
 
   /**
+   * O vínculo decide sobre a releitura do razão na MESMA tx que grava: um estorno manual entre a leitura e aqui não pode virar `POSTED`
+   * (CANCELLING PR-2, 2.11). A pendência do lançamento fica para `gravarParteA`: sem a Parte A o JCP ainda não está completo.
+   */
+  private async vincular(s: AccountingScope, row: InterestOnEquityWithAlocacoes, entryId: string): Promise<void> {
+    await this.repo.runTransaction(async (tx) => {
+      if ((await this.repo.findById(s.ownerUserId, row.id, tx))?.status !== 'PENDING_POST') return; // outra chamada vinculou ou cancelou; a releitura mostra
+      const agora = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, row.id, tx);
+      if (agora) assertVinculavel(row, agora);
+      await this.repo.markPosted(s.ownerUserId, row.id, entryId, tx);
+    });
+  }
+
+  /**
    * Item 29 (F-IRD-11; L-IRD-6: "Conta debitada") — linhas `system` da Parte A em `lalur` e `lacs`, IND_RELACAO 2 com a
    * conta debitada no lançamento do JCP e o vínculo M312 a ele. Os códigos vêm do catálogo L12 do ano. Tudo numa tx com o
-   * CAS de `lalurEntryIds`: ou grava tudo, ou nada.
+   * CAS de `lalurEntryIds`: ou grava tudo, ou nada. O razão é relido na mesma tx: lançamento estornado à mão não ganha Parte A (o conciliado
+   * ganha, ele vale no razão). É o último passo do lançamento, então fecha a pendência dele.
    */
   private async gravarParteA(s: AccountingScope, row: InterestOnEquityWithAlocacoes, entryId: string): Promise<void> {
     const previstas = lalurPrevisto(row.forma as FormaJcp, row.totalCents, row.limiteDedutivelCents, (livro) => codigosJcp(livro, row.anoCalendario));
     await this.repo.runTransaction(async (tx) => {
+      const agora = await this.postingService.findEntryStanding(s, JCP_SOURCE_TYPE, row.id, tx);
+      if (agora) assertVivo(row, agora);
       const ids: string[] = [];
       for (const l of previstas) {
         const e = await this.lalurRepo.createEntry(
@@ -413,6 +468,7 @@ export class InterestOnEquityService {
         targetId: row.id,
         payload: { calculationId: row.id, lalurEntryIds: ids.join(',') },
       });
+      await this.pendingRecorder.resolve(s, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, row.id, tx);
     });
   }
 
@@ -467,7 +523,8 @@ export class InterestOnEquityService {
 
   /**
    * Passo 2 do `cancel` — gate autoritativo e intenção na mesma tx. Já em `CANCELLING` (item 1.5): retoma o que está gravado.
-   * `dataDoEstorno` só vem quando o estorno já existe (`cancelarPreso`); fora disso ele sai na `dataCredito`.
+   * `dataDoEstorno` só vem quando o estorno já existe (`cancelarPreso`); fora disso ele sai na `dataCredito`. Em cancelamento o lançamento não
+   * tem mais o que concluir: a pendência dele fecha aqui.
    */
   private async iniciarCancelamento(scope: AccountingScope, id: string, tx: Prisma.TransactionClient, dataDoEstorno?: string): Promise<InterestOnEquityWithAlocacoes> {
     const row = await this.carregar(scope, id, tx);
@@ -481,6 +538,7 @@ export class InterestOnEquityService {
       targetId: id,
       payload: { calculationId: id, reversalDate: dataDoEstorno ?? row.dataCredito },
     });
+    await this.pendingRecorder.resolve({ ...scope, unitId: row.unitId }, JCP_LANCAMENTO_PENDING_SOURCE_TYPE, id, tx);
     return row;
   }
 
@@ -716,12 +774,22 @@ function valorVoltou(row: { periodo: string; anoCalendario: number; forma: strin
   return `O ${describeJcp(row)} não pode ser lançado nem cancelado agora, porque o estorno do lançamento foi estornado e o valor voltou ao razão: estorne o lançamento ${numeroNoDiario(last) ?? 'que o trouxe de volta'} e depois o cancele.`;
 }
 
-/** Item 28 — só o lançamento vivo e não conciliado é vinculado; a recusa diz a saída. */
-function assertVinculavel(row: { periodo: string; anoCalendario: number; forma: string }, achado: EntryStanding): void {
+/** O que o re-drive do lançamento ainda tem a fazer: postar ou vincular, e depois gravar a Parte A. */
+function faltaLancar(row: InterestOnEquityWithAlocacoes): boolean {
+  return row.status === 'PENDING_POST' || (row.status === 'POSTED' && row.lalurEntryIds === null && row.entryId !== null);
+}
+
+/** O lançamento ainda vale no razão, conciliado ou não; a recusa diz a saída. */
+function assertVivo(row: { periodo: string; anoCalendario: number; forma: string }, achado: EntryStanding): void {
   if (achado.standing === 'REINSTATED') throw new ValidationError(valorVoltou(row, achado));
   if (achado.standing === 'REVERSED' || achado.entry.status === 'Reversed') {
     throw new ValidationError(`O lançamento do ${describeJcp(row)} foi estornado fora do fluxo: cancele o JCP.`);
   }
+}
+
+/** Item 28 — só o lançamento vivo e não conciliado é vinculado. */
+function assertVinculavel(row: { periodo: string; anoCalendario: number; forma: string }, achado: EntryStanding): void {
+  assertVivo(row, achado);
   if (achado.entry.status !== 'Posted') throw new ValidationError(`O lançamento do ${describeJcp(row)} está conciliado: desfaça a conciliação e conclua de novo.`);
 }
 

@@ -20,6 +20,7 @@ import { LegalParamsRecalcScheduler } from '../LegalParamsRecalcScheduler';
 import { MpReleaseReportScheduler } from '../MpReleaseReportScheduler';
 import { ProposalExpiryScheduler } from '../ProposalExpiryScheduler';
 import { PtaxRateScheduler } from '../PtaxRateScheduler';
+import { SubledgerRedriveScheduler } from '../SubledgerRedriveScheduler';
 import { VecOrphanSweepScheduler } from '../VecOrphanSweepScheduler';
 import { TeammateTurnWorker } from '../TeammateTurnWorker';
 import { InMemoryTurnQueue } from '../../features/teammates/adapters/InMemoryTurnQueue';
@@ -43,6 +44,7 @@ const cases: { file: string; source: string; build: (alert: jest.Mock) => { runO
   { file: 'ProposalExpiryScheduler.ts', source: 'proposal_expiry', build: (alert) => new ProposalExpiryScheduler({ expire: boom, log: silentLog(), alert }) },
   { file: 'PtaxRateScheduler.ts', source: 'ptax_rate', build: (alert) => new PtaxRateScheduler({ sync: boom, log: silentLog(), alert }) },
   { file: 'DocumentMaintenanceScheduler.ts', source: 'document_maintenance', build: (alert) => new DocumentMaintenanceScheduler({ sweep: boom, log: silentLog(), alert }) },
+  { file: 'SubledgerRedriveScheduler.ts', source: 'subledger_redrive', build: (alert) => new SubledgerRedriveScheduler({ run: boom, log: silentLog(), alert }) },
   { file: 'VecOrphanSweepScheduler.ts', source: 'vec_orphan_sweep', build: (alert) => new VecOrphanSweepScheduler({ sweep: boom, log: silentLog(), alert }) },
 ];
 

@@ -54,6 +54,7 @@ import {
   PAYABLE_TRANSITIONS,
   payableStatusForBalance,
   PAYMENT_CANCEL_PENDING_SOURCE_TYPE,
+  SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE,
   PAYMENT_REVERSAL_INVARIANT_CODE,
   TITULO_EM_CANCELAMENTO_CODE,
   TITULO_MUDOU_DURANTE_O_CANCELAMENTO_CODE,
@@ -80,7 +81,13 @@ import type { ISourceProvenanceRepository } from '../repositories/ISourceProvena
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { PostEntryInput } from '../dtos/PostingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
-import type { CancelRedriveResult, ReconcilePendingRecorder } from './reconcilePendingRecorder';
+import {
+  PAYMENT_CANCEL_POISON,
+  cancelFailureResult,
+  settlementFailure,
+  type CancelRedriveResult,
+  type ReconcilePendingRecorder,
+} from './reconcilePendingRecorder';
 import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
 import type { IInventoryService } from './IInventoryService';
@@ -187,14 +194,14 @@ function reconcileBlockedCode(error: unknown): string | null {
   return error instanceof AppError && RECONCILE_BLOCKED_CODES.includes(error.errorCode) ? error.errorCode : null;
 }
 
-/** Contadores do re-drive das baixas; `blockedCode` = o último código determinístico que barrou uma delas. */
+/** Contadores do re-drive das baixas; `falhas` = os erros que as barraram. */
 interface SettlementTally {
   settlementsPosted: number;
   finalized: number;
   reversalsCompleted: number;
   blocked: number;
   failed: number;
-  blockedCode?: string;
+  falhas: unknown[];
 }
 
 export class PayableService implements IFixedAssetDraftRedriver {
@@ -1359,6 +1366,8 @@ export class PayableService implements IFixedAssetDraftRedriver {
       });
       // CANCELLING PR-0 (0.6): concluir por qualquer caminho fecha a pendência `payment.cancel` na mesma tx (hoje só o `rescan` a resolvia).
       await this.pendingRecorder?.resolve(scope, PAYMENT_CANCEL_PENDING_SOURCE_TYPE, paymentId, tx);
+      // O que prendia o título era esta baixa: se ele continuar `PAYING`, o job o reencontra como candidato novo.
+      await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, payableId, tx);
       return { payment: cancelled, completed: true };
     });
   }
@@ -1535,9 +1544,11 @@ export class PayableService implements IFixedAssetDraftRedriver {
       throw new ForbiddenError('Você não tem permissão para reconciliar contas a pagar.');
     }
     if ((await this.payableRepo.findById(scope, payableId))?.status !== 'PAYING') return { outcome: 'completed' };
-    const { blockedCode } = await this.redriveSettlements(scope, await this.payableRepo.findActivePayments(scope, payableId));
+    const { falhas } = await this.redriveSettlements(scope, await this.payableRepo.findActivePayments(scope, payableId));
     if ((await this.payableRepo.findById(scope, payableId))?.status !== 'PAYING') return { outcome: 'completed' };
-    return blockedCode ? { outcome: 'blocked', code: blockedCode } : { outcome: 'still_pending' };
+    const { error, result } = settlementFailure(falhas);
+    await this.pendingRecorder?.recordSettlementFailure(scope, payableId, error);
+    return result;
   }
 
   /**
@@ -1546,7 +1557,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
    * consumir o CAS que a A emitiria. Uma falha não aborta as demais.
    */
   private async redriveSettlements(scope: AccountingScope, payments: readonly PayablePayment[]): Promise<SettlementTally> {
-    const tally: SettlementTally = { settlementsPosted: 0, finalized: 0, reversalsCompleted: 0, blocked: 0, failed: 0 };
+    const tally: SettlementTally = { settlementsPosted: 0, finalized: 0, reversalsCompleted: 0, blocked: 0, failed: 0, falhas: [] };
     for (const payment of payments) {
       try {
         // RETENCOES-FONTE PR-2 (item 21): baixa sem caixa da retenção sem lançamento ⇒ posta (idempotente por paymentId).
@@ -1624,15 +1635,16 @@ export class PayableService implements IFixedAssetDraftRedriver {
                   remainingCents: String(centsFromDb(payable!.amountCents) - paidCentsAfter),
                 },
               });
+              await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, payment.payableId, tx);
               tally.finalized += 1;
             }
           });
         }
       } catch (error) {
+        tally.falhas.push(error);
         const skipCode = reconcileBlockedCode(error);
         if (skipCode) {
           tally.blocked += 1;
-          tally.blockedCode = skipCode;
           logger.warn('AP reconcile: settlement re-drive blocked — deterministic non-retriable code', {
             paymentId: payment.id, code: skipCode,
           });
@@ -1649,6 +1661,7 @@ export class PayableService implements IFixedAssetDraftRedriver {
       try {
         if (await this.settleStrandedPaying(scope, payableId)) tally.finalized += 1;
       } catch (error) {
+        tally.falhas.push(error);
         tally.failed += 1;
         logger.warn('AP reconcile: recálculo do título em PAYING falhou', { payableId, error });
       }
@@ -1671,7 +1684,9 @@ export class PayableService implements IFixedAssetDraftRedriver {
         logger.warn('AP reconcile: título em PAYING com saldo diferente da soma das baixas ativas — não recalculado', { payableId });
         return false;
       }
-      return (await this.payableRepo.finalizeIfPaying(scope, payableId, centsFromDb(row.amountCents), tx)) === 1;
+      const saiu = (await this.payableRepo.finalizeIfPaying(scope, payableId, centsFromDb(row.amountCents), tx)) === 1;
+      if (saiu) await this.pendingRecorder?.resolve(scope, SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, payableId, tx);
+      return saiu;
     });
   }
 
@@ -1706,9 +1721,9 @@ export class PayableService implements IFixedAssetDraftRedriver {
   /**
    * Re-drive de UM pagamento ativo cujo lançamento já foi estornado (o que o `retryOneReconcilePendingItem` chama para `payment.cancel`).
    * `completed` = concluído agora OU nada a concluir (pagamento já cancelado / lançamento não estornado: a pendência é obsoleta).
-   * O BLOCKED determinístico sobe como erro (o `rescan` o trata como "continua pendente").
+   * A falha é classificada e gravada, sem lançar.
    */
-  async redrivePaymentCancellation(scope: AccountingScope, paymentId: string): Promise<{ outcome: 'completed' | 'still_pending' }> {
+  async redrivePaymentCancellation(scope: AccountingScope, paymentId: string): Promise<CancelRedriveResult> {
     if (!this.policy.canManagePayable(scope)) {
       throw new ForbiddenError('Você não tem permissão para reconciliar contas a pagar.');
     }
@@ -1716,8 +1731,13 @@ export class PayableService implements IFixedAssetDraftRedriver {
     if (!payment || payment.status !== 'ACTIVE') return { outcome: 'completed' };
     const settlement = await this.posting.findEntryBySource(scope, AP_PAYMENT_SOURCE_TYPE, paymentId);
     if (!settlement || !isReversedEntry(settlement)) return { outcome: 'completed' };
-    await this.completeReversedPayment(scope, payment, settlement);
-    return { outcome: 'completed' };
+    try {
+      await this.completeReversedPayment(scope, payment, settlement);
+      return { outcome: 'completed' };
+    } catch (error) {
+      await this.pendingRecorder?.recordCancelFailure(scope, { sourceType: PAYMENT_CANCEL_PENDING_SOURCE_TYPE, sourceId: paymentId }, error, PAYMENT_CANCEL_POISON);
+      return cancelFailureResult(error, PAYMENT_CANCEL_POISON);
+    }
   }
 
   /** Item 0.9 — só os BLOCKED determinísticos da direção reversa viram pendência `payment.cancel` (poison ⇒ alerta na 1ª captura). */

@@ -21,6 +21,7 @@ import { mpReleaseReportScheduler } from './jobs/MpReleaseReportScheduler';
 import { legalParamsRecalcScheduler } from './jobs/LegalParamsRecalcScheduler';
 import { complianceCycleScheduler } from './jobs/ComplianceCycleScheduler';
 import { ptaxRateScheduler } from './jobs/PtaxRateScheduler';
+import { subledgerRedriveScheduler } from './jobs/SubledgerRedriveScheduler';
 
 const PORT = process.env.PORT || 3001;
 
@@ -75,7 +76,11 @@ async function bootstrap(): Promise<void> {
     teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
     documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
     documentMaintenanceScheduler.start(); // RAG-PR-D: arquivo sem job (restart) e quem espera orçamento voltam à fila
+<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
     emailDeliveryScheduler.start(); // BE-INCR-RECUPERAR-SENHA item 14: fila de e-mail, a cada 60 s
+=======
+    subledgerRedriveScheduler.start(); // CANCELLING PR-2 (72d3): retoma o preso do subrazão, a cada 5 min
+>>>>>>> dev/recorte-retomada
   });
 }
 
@@ -140,11 +145,15 @@ function gracefulShutdown() {
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
   documentMaintenanceScheduler.stop();
+<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
 <<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
   emailDeliveryScheduler.stop();
 =======
   cadastroImportRetentionScheduler.stop();
 >>>>>>> dev/recorte-planilha
+=======
+  const redriveParado = subledgerRedriveScheduler.stop();
+>>>>>>> dev/recorte-retomada
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);
@@ -158,10 +167,11 @@ function gracefulShutdown() {
   if (forceExitTimer.unref) forceExitTimer.unref();
 
   const disconnectAndExit = () => {
-    // O turno em curso termina antes de o banco fechar; o teto de 10 s acima continua valendo.
+    // O turno em curso e o item que o re-drive está concluindo terminam antes de o banco fechar; o teto de 10 s acima continua valendo.
     const closing = (queue: string) => (err: unknown) =>
       logger.error('Error closing a queue', { queue, errorName: err instanceof Error ? err.name : typeof err });
     Promise.all([
+      redriveParado.catch(closing('subledger_redrive')),
       teammateTurnWorker.stop().catch(closing('teammate_turns')),
       documentProcessingWorker.stop().catch(closing('document_processing')),
     ])

@@ -297,13 +297,31 @@
       "autoHealEligible": false
     },
     {
+<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
 <<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
       "id": "ALT-029",
       "source": "platform_mail",
+=======
+      "id": "ALT-027",
+      "source": "subledger_redrive",
+      "event": "stuck_item_aged",
+      "catalogLogEvent": null,
+      "metricName": null,
+      "severity": "high",
+      "emitters": ["server/src/jobs/subledgerRedrive.job.ts"],
+      "trigger": "Pendência transitória da bandeja (subrazão, venda, CRM ou pacote) aberta há mais que SUBLEDGER_REDRIVE_ALERT_AGE_MS (1 h): um alerta por motivo com os sourceIds, e o mesmo item só volta a alertar 24 h depois (alertedAt).",
+      "expectedAction": "Ler o motivo da pendência na bandeja (reasonDetail). Período fechado: reabrir ou decidir com o contador; o job retoma sozinho. Erro isolado: corrigir a causa e, com pressa, usar o rescan manual.",
+      "autoHealEligible": false
+    },
+    {
+      "id": "ALT-028",
+      "source": "subledger_redrive",
+>>>>>>> dev/recorte-retomada
       "event": "job_failed",
       "catalogLogEvent": "job.failed",
       "metricName": null,
       "severity": "high",
+<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
       "emitters": ["server/src/jobs/EmailDeliveryScheduler.ts"],
       "trigger": "Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu.",
       "expectedAction": "Inspecionar logs job.failed de email_delivery e disponibilidade do banco SQLite. Mensagem da fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo.",
@@ -366,6 +384,11 @@
       "trigger": "A limpeza da importação de cadastro falhou, inteira ou em algum job: arquivo ou dado pessoal da planilha pode ter passado do prazo (7 e 30 dias).",
       "expectedAction": "Inspecionar logs job.failed de cadastro_import_retention pelos jobIds, a permissão de ATTACHMENTS_DIR e o SQLite. O ciclo seguinte tenta de novo o que sobrou.",
 >>>>>>> dev/recorte-planilha
+=======
+      "emitters": ["server/src/jobs/SubledgerRedriveScheduler.ts"],
+      "trigger": "Exceção na passada do re-drive do subrazão (inclusive uma das buscas que não rodou; as outras seguem na mesma passada).",
+      "expectedAction": "Inspecionar logs job.failed e job.reconcile_item_failed de subledger_redrive e a saúde do SQLite. Enquanto parado, o preso só sai pelas rotas manuais de reconcile e rescan.",
+>>>>>>> dev/recorte-retomada
       "autoHealEligible": false
     }
   ]

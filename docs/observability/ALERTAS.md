@@ -57,6 +57,7 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 | `ALT-020` | `document_processing` | `job_failed` | `job.failed` (`error`) | `warning` | Documento que falhou no worker depois da última tentativa; o documento em processamento fica `FAILED`. | Inspecionar `job.failed` de `document_processing` pelo `documentId`, o Redis (`REDIS_URL`), o diretório `DOCUMENTS_DIR` e o provedor de IA do cliente. | `false` |
 | `ALT-021` | `document_maintenance` | `job_failed` | `job.failed` (`error`) | `warning` | Varredura de documentos falhou: arquivo sem job e documento esperando orçamento não voltaram à fila. | Inspecionar `job.failed` de `document_maintenance`, o Redis (`REDIS_URL`), o banco e `DOCUMENTS_DIR`. | `false` |
 | `ALT-022` | `compliance_cycle` | `job_failed` | `job.failed` (`error`) | `high` | A passada inteira do calendário de obrigações falhou: nenhuma empresa foi atualizada. Falha de uma empresa só aparece em `job.completed`, no campo `failures`. | Inspecionar `job.failed` de `compliance_cycle` e a saúde do SQLite. A passada seguinte recomeça do estado gravado; até lá, prévias e avisos ficam como na última rodada. | `false` |
+<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
 <<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
 | `ALT-029` | `platform_mail` | `job_failed` | `job.failed` (`error`) | `high` | Exceção no ciclo que envia a fila de e-mail e fecha o que se perdeu. | Inspecionar `job.failed` de `email_delivery` e saúde do SQLite. A fila sai no ciclo seguinte; link de senha não enviado precisa ser pedido de novo. | `false` |
 | `ALT-023` | `platform_mail` | `mail_credential` | Sem evento próprio | `critical` | O Google recusou o remetente: chave inválida (invalid_grant ou 401) ou app bloqueado pelo administrador do domínio (403 domainPolicy). Nenhum e-mail sai. | Se for domainPolicy, liberar o app no console do administrador do Google. Senão, gerar nova chave de renovação na caixa do remetente, atualizar PLATFORM_MAIL_REFRESH_TOKEN (e o par do cliente, se mudou) e recriar o contêiner. Link de senha não enviado precisa ser pedido de novo. | `false` |
@@ -66,6 +67,10 @@ Toda adição de novo `source` em `ALERT_SOURCES` ([`server/src/lib/alertWebhook
 =======
 | `ALT-030` | `cadastro_import_retention` | `job_failed` | `job.failed` (`error`) | `warning` | A limpeza da importação de cadastro falhou, inteira ou em algum job: arquivo ou dado pessoal da planilha pode ter passado do prazo (7 e 30 dias). | Inspecionar `job.failed` de `cadastro_import_retention` pelos `jobIds`, a permissão de `ATTACHMENTS_DIR` e o SQLite. O ciclo seguinte tenta de novo o que sobrou. | `false` |
 >>>>>>> dev/recorte-planilha
+=======
+| `ALT-027` | `subledger_redrive` | `stuck_item_aged` | Persistido em `reconcile_pending_items` (`alertedAt`) | `high` | Pendência transitória da bandeja (subrazão, venda, CRM ou pacote) aberta há mais de 1 h (`SUBLEDGER_REDRIVE_ALERT_AGE_MS`): um alerta por motivo com os `sourceIds`; o mesmo item só repete 24 h depois. | Ler o motivo na bandeja; período fechado, reabrir ou decidir com o contador (o job retoma sozinho); erro isolado, corrigir a causa. | `false` |
+| `ALT-028` | `subledger_redrive` | `job_failed` | `job.failed` (`error`) | `high` | Exceção na passada do re-drive do subrazão, inclusive uma das buscas que não rodou. | Inspecionar `job.failed` e `job.reconcile_item_failed` e a saúde do SQLite. Com o job parado, o preso só sai pelas rotas manuais. | `false` |
+>>>>>>> dev/recorte-retomada
 
 ---
 

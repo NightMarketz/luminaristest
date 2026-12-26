@@ -26,6 +26,8 @@ export const JCP_STATUS_NO_IRRF: readonly JcpStatus[] = ['PENDING_POST', 'POSTED
 export const JCP_STATUS_LANCADO: readonly JcpStatus[] = ['POSTED', 'CANCELLING'];
 /** `sourceType` da pendência do cancelamento na bandeja de reconcile. */
 export const JCP_CANCEL_PENDING_SOURCE_TYPE = 'jcp.cancel';
+/** CANCELLING PR-2 (2.11): `sourceType` da pendência do lançamento que a queda deixou por fazer ou por vincular. */
+export const JCP_LANCAMENTO_PENDING_SOURCE_TYPE = 'jcp.lancamento';
 
 /** A TJLP da tabela de plataforma é a taxa mensal em décimos de milésimo de ponto percentual: 0,7742% = 7742 (item 5). */
 export const TJLP_ESCALA = 1_000_000n;

@@ -19,6 +19,7 @@ import { sendAlertWebhook, type AlertPayload } from '../../../lib/alertWebhook';
 import { AppError } from '../../../lib/errors';
 import type { Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE } from '../models/Payable.model';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
 import type { ReconcilePendingReasonCodeValue } from '../dtos/ReconcilePendingDto';
 import { syncSkipErrorCode } from '../ports/AccountingSyncPort';
@@ -36,6 +37,11 @@ export interface RecordPendingInput {
 
 const MAX_DETAIL_LENGTH = 500;
 
+/** Determinísticos do estorno da baixa: só o operador resolve. */
+export const PAYMENT_CANCEL_POISON: readonly ReconcilePendingReasonCodeValue[] = ['PAYMENT_REVERSAL_INVARIANT_VIOLATED', 'IMPOSTO_JA_RECOLHIDO'];
+export const RECEIPT_CANCEL_POISON: readonly ReconcilePendingReasonCodeValue[] = ['RECEIPT_REVERSAL_INVARIANT_VIOLATED'];
+const SETTLEMENT_POISON: readonly ReconcilePendingReasonCodeValue[] = [...PAYMENT_CANCEL_POISON, ...RECEIPT_CANCEL_POISON];
+
 /** Desfecho do re-drive de UM item em cancelamento (o que o `rescan` e o job de re-drive consomem). */
 export interface CancelRedriveResult {
   outcome: 'completed' | 'still_pending' | 'blocked';
@@ -48,8 +54,27 @@ export function cancelFailureResult(error: unknown, poison: readonly ReconcilePe
   return code ? { outcome: 'blocked', code } : { outcome: 'still_pending' };
 }
 
+/**
+ * O título continua em trânsito depois do re-drive. Das falhas das baixas dele vale a que pode sumir sozinha: um poison ao lado de um período
+ * fechado não pode tirar o título do rodízio. Sem falha nenhuma (saldo que não é a soma das baixas ativas), o motivo é a própria situação.
+ */
+export function settlementFailure(falhas: readonly unknown[]): { error: unknown; result: CancelRedriveResult } {
+  const error =
+    falhas.find((f) => !poisonCode(f, SETTLEMENT_POISON)) ?? falhas[0] ?? new Error('Título em trânsito sem baixa que o explique: confira o saldo com as baixas ativas.');
+  return { error, result: cancelFailureResult(error, SETTLEMENT_POISON) };
+}
+
 function poisonCode(error: unknown, poison: readonly ReconcilePendingReasonCodeValue[]): ReconcilePendingReasonCodeValue | undefined {
   return error instanceof AppError ? poison.find((c) => c === error.errorCode) : undefined;
+}
+
+/** O alfabeto da bandeja para a falha de um re-drive: poison do item, período fechado, ou o transitório genérico. */
+function classificar(error: unknown, poison: readonly ReconcilePendingReasonCodeValue[]): { reasonCode: ReconcilePendingReasonCodeValue; reasonDetail: string } {
+  const periodoFechado = error instanceof AppError && error.errorCode === 'ACCOUNTING_PERIOD_NOT_OPEN';
+  return {
+    reasonCode: poisonCode(error, poison) ?? (periodoFechado ? 'ACCOUNTING_PERIOD_NOT_OPEN' : 'CANCEL_REDRIVE_FAILED'),
+    reasonDetail: error instanceof Error ? error.message : String(error),
+  };
 }
 
 export class ReconcilePendingRecorder {
@@ -99,14 +124,12 @@ export class ReconcilePendingRecorder {
     error: unknown,
     poison: readonly ReconcilePendingReasonCodeValue[],
   ): Promise<void> {
-    const permanente = poisonCode(error, poison);
-    const periodoFechado = error instanceof AppError && error.errorCode === 'ACCOUNTING_PERIOD_NOT_OPEN';
-    await this.record(scope, {
-      ...item,
-      reasonCode: permanente ?? (periodoFechado ? 'ACCOUNTING_PERIOD_NOT_OPEN' : 'CANCEL_REDRIVE_FAILED'),
-      reasonDetail: error instanceof Error ? error.message : String(error),
-      alert: permanente ? 'permanent' : 'none',
-    });
+    await this.record(scope, { ...item, ...classificar(error, poison), alert: poisonCode(error, poison) ? 'permanent' : 'none' });
+  }
+
+  /** O título que o re-drive deixou em trânsito. Sem alerta aqui: o poison já alertou na pendência da própria baixa; o resto alerta por idade. */
+  async recordSettlementFailure(scope: AccountingScope, sourceId: string, error: unknown): Promise<void> {
+    await this.record(scope, { sourceType: SUBLEDGER_SETTLEMENT_PENDING_SOURCE_TYPE, sourceId, ...classificar(error, SETTLEMENT_POISON), alert: 'none' });
   }
 
   /**
