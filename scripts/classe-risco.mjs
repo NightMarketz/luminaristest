@@ -195,6 +195,7 @@ export const LOTE_DURO = [
   ['**/*aymentAccount*', 'conta de pagamento'],
   ['**/*aymentProvider*', 'provedor de pagamento'],
   ['**/*egisterPayment*', 'registro de pagamento da venda (F-MR-3 b)'],
+  ['**/*plitPayment*', 'split payment: contas de IBS/CBS na liquidação bancária'],
   ['server/src/features/accounting/adapters/collection/**', 'provedor de cobrança'],
   ['server/src/features/accounting/collection/**', 'provedor de cobrança'],
   ['server/src/features/accounting/ports/CollectionProviderPort.ts', 'provedor de cobrança'],
