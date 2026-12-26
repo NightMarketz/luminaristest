@@ -60,6 +60,8 @@ describe('CreateVariantsDialog', () => {
     type('Cores', 'Azul, nude, Rosa');
     submit();
     expect(await screen.findByText('2 produtos criados.')).toBeInTheDocument();
+    // o botão que criou sai do rodapé: o foco vai ao resumo, não ao body
+    expect(document.activeElement).toBe(screen.getByRole('status'));
     expect(createVariants).toHaveBeenCalledWith('p1', { unitId: 'u1', colors: ['Azul', 'nude', 'Rosa'], sizes: [], copyFiscalProfile: true });
     expect(screen.getByText('1 combinação já existia e foi pulada.')).toBeInTheDocument();
     expect(screen.getByText('2 perfis fiscais copiados.')).toBeInTheDocument();

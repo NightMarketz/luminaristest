@@ -70,6 +70,7 @@ function EditRecordButton({ tableId, tableSchema, record, onSuccess, className =
     event.stopPropagation();
     setFormError(null);
     setFieldErrors({});
+    setIsDirty(false);
     setIsModalOpen(true);
   }, []);
 
