@@ -114,6 +114,7 @@ import { FixedAssetRepository } from '../features/accounting/repositories/FixedA
 import { FiscalDocumentRepository } from '../features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalNumberVoidRepository } from '../features/accounting/repositories/FiscalNumberVoidRepository';
 import { LalurRepository } from '../features/accounting/paises/br/repositories/LalurRepository';
+import { PayableTaxCreditRepository } from '../features/accounting/paises/br/repositories/PayableTaxCreditRepository';
 // Onda 1.2: adaptadores BR das portas do núcleo do razão (regra C1) — montados só aqui.
 import type { ChartStructureRule } from '../features/accounting/ports/LedgerPorts';
 import type { AccountNature } from '../features/accounting/fixtures/ChartOfAccountsFixture';
@@ -128,6 +129,9 @@ import { X8ObrigacaoAdapter } from '../features/accounting/paises/br/adapters/ob
 import { LalurAccountDeletionGuard } from '../features/accounting/paises/br/adapters/LalurAccountDeletionGuard';
 import { LalurParteBAccountLookup } from '../features/accounting/paises/br/adapters/LalurParteBAccountLookup';
 import { TaxProvisionClosingGuard } from '../features/accounting/paises/br/adapters/TaxProvisionClosingGuard';
+import { SplitPaymentBr } from '../features/accounting/paises/br/adapters/SplitPaymentBr';
+import { PayableWithholdingBr } from '../features/accounting/paises/br/adapters/PayableWithholdingBr';
+import { ReceivableWithholdingBr } from '../features/accounting/paises/br/adapters/ReceivableWithholdingBr';
 import { BR_DEFAULT_TIME_ZONE } from '../features/scheduling/paises/br/models/timeZone';
 import { BrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/BrProductFiscalProfileRepository';
 import type { IBrProductFiscalProfileRepository } from '../features/accounting/paises/br/repositories/IBrProductFiscalProfileRepository';
@@ -1816,9 +1820,8 @@ export class ApplicationFactory {
       auditService,
       this.repositories.paymentAccount, // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-9)
       this.repositories.collectionCharge, // BE-INCR-PAYMENT-PROVIDER PR-3 (P3-6)
-      this.repositories.companyFiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): regime da competência do split
-      this.repositories.fiscalProfile, // IBS-CBS-2027 PR-4 (item 19a): contas de IBS/CBS a recolher
-      legalParameterService, // Onda 3.2: fotografia OBRIGACAO_REGIME (início da apuração de IBS/CBS)
+      // IBS-CBS-2027 PR-4 (item 19a): regime da competência e contas de IBS/CBS a recolher (PAIS-NA-BORDA F5 P3).
+      new SplitPaymentBr(this.repositories.companyFiscalProfile, this.repositories.fiscalProfile, this.repositories.account, legalParameterService),
     );
     // BE-INCR-PAYMENT-PROVIDER PR-2: o adaptador sai do `provider` da conta — MP é o único da porta hoje (P2-1).
     const collectionChargeService = new CollectionChargeService(
@@ -2046,16 +2049,19 @@ export class ApplicationFactory {
       this.policies.accounting,
       auditService,
     );
-    payableService.setWithholding(withholdingService, this.repositories.taxWithholding);
+    const payableWithholdingBr = new PayableWithholdingBr(withholdingService, this.repositories.taxWithholding); // PAIS-NA-BORDA F5 P3
+    payableService.setWithholding(payableWithholdingBr, payableWithholdingBr);
     receivableService.setSufferedWithholding(
-      new SufferedWithholdingService(
-        this.repositories.taxWithholding,
-        this.repositories.receivable,
-        this.repositories.withholdingProfile,
-        this.repositories.fiscalProfile,
-        this.repositories.account,
-        legalParameterService,
-        auditService,
+      new ReceivableWithholdingBr(
+        new SufferedWithholdingService(
+          this.repositories.taxWithholding,
+          this.repositories.receivable,
+          this.repositories.withholdingProfile,
+          this.repositories.fiscalProfile,
+          this.repositories.account,
+          legalParameterService,
+          auditService,
+        ),
       ),
     );
     depreciationService.setFixedAssetDraftRedriver(payableService);
@@ -2089,13 +2095,14 @@ export class ApplicationFactory {
       { families: () => this.services.complianceCycle.families(), units: this.repositories.dynamicTable },
     );
     // Hoisted no LEGAL-PARAMS PR-4: o TaxAssessmentRecalcService também o injeta.
+    const payableTaxCreditRepository = new PayableTaxCreditRepository(); // PAIS-NA-BORDA F5 P3: créditos de PIS/Cofins e de IBS/CBS
     const pisCofinsAssessmentService = new PisCofinsAssessmentService(
       this.repositories.taxAssessment,
       this.repositories.companyFiscalProfile,
       this.repositories.fiscalProfile,
       this.repositories.account,
       this.repositories.posting,
-      this.repositories.payable, // item 6 (PR-1): crédito de PIS/Cofins das NF-e do mês, só leitura
+      payableTaxCreditRepository, // item 6 (PR-1): crédito de PIS/Cofins das NF-e do mês, só leitura
       this.policies.accounting,
       auditService,
       taxAssessmentService, // X8 PR-3 (item 17): a provisão em 2 commits do X7, reusada
@@ -2205,7 +2212,7 @@ export class ApplicationFactory {
       this.repositories.account,
       postingService, // item 12: reclassificação em 2 commits
       buildIbsCbsRevenueAccounts(new AccountingBindingRepository()), // lacuna #826-2: papéis de receita do binding
-      this.repositories.payable, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
+      payableTaxCreditRepository, // PR-3 item 16: créditos de IBS/CBS das notas de entrada
       new IbsCbsPacoteRepository(), // PR-3 itens 17–18: pacote pré-pago (razão + subrazão do saldo)
       this.repositories.bankSettlement, // PR-4 item 20: recibos de split da competência
     );

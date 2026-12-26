@@ -9,7 +9,7 @@ sourceDocumentId: null
 usoConsumoCents?: number
 }
 export interface WithholdingOverrideInput {
-tributo: ("IRRF" | "CSLL" | "COFINS" | "PIS" | "INSS" | "ISS")
+tributo: string
 amountCents: number
 motivo: string
 }
@@ -82,7 +82,7 @@ attachmentId?: string
  * @maxItems 6
  */
 withholdings?: {
-tributo: ("IRRF" | "CSLL" | "COFINS" | "PIS" | "INSS" | "ISS")
+tributo: string
 amountCents: number
 motivo: string
 }[]

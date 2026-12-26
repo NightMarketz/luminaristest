@@ -38,7 +38,7 @@ import { NOTA_VALIDA_STATUSES, statusDeAutorizacao, type IFiscalDocumentReposito
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IFiscalProfileRepository } from '../repositories/IFiscalProfileRepository';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { IPayableRepository } from '../repositories/IPayableRepository';
+import type { IPayableTaxCreditRepository } from '../paises/br/repositories/IPayableTaxCreditRepository';
 import type { IIbsCbsPacoteRepository } from '../repositories/IIbsCbsPacoteRepository';
 import type { IBankSettlementRepository } from '../repositories/IBankSettlementRepository';
 import { daApuracaoComLancamento, describeApuracao, mesmaUnidade } from '../models/rotulosMensagem';
@@ -136,7 +136,7 @@ export class IbsCbsAssessmentService {
     private readonly postingService: Pick<PostingService, 'postEntry' | 'reverseEntry' | 'findEntryBySource'>,
     private readonly revenueAccounts: RevenueAccountsPort,
     /** PR-3 (item 16): créditos das notas de entrada; (itens 17–18): pacote pré-pago (razão + subrazão do saldo). */
-    private readonly payableRepo: Pick<IPayableRepository, 'findIbsCbsCredits'>,
+    private readonly payableRepo: Pick<IPayableTaxCreditRepository, 'findIbsCbsCredits'>,
     private readonly pacoteRepo: IIbsCbsPacoteRepository,
     /** PR-4 (item 20): recibos de split da competência (F7). O razão já recebeu o D a recolher no recibo — aqui só memória. */
     private readonly splitRepo: Pick<IBankSettlementRepository, 'findIbsCbsSplits'>,

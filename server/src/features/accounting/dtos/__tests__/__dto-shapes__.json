@@ -13159,14 +13159,7 @@
       "properties": {
         "tributo": {
           "type": "string",
-          "enum": [
-            "IRRF",
-            "CSLL",
-            "COFINS",
-            "PIS",
-            "INSS",
-            "ISS"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
         },
         "amountCents": {
           "type": "integer",
@@ -13513,14 +13506,7 @@
             "properties": {
               "tributo": {
                 "type": "string",
-                "enum": [
-                  "IRRF",
-                  "CSLL",
-                  "COFINS",
-                  "PIS",
-                  "INSS",
-                  "ISS"
-                ]
+                "pattern": "^[A-Z][A-Z0-9_]{1,31}$"
               },
               "amountCents": {
                 "type": "integer",
