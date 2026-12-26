@@ -22,7 +22,7 @@ export function FloatingChatBubble() {
     return (
         <button
             onClick={toggle}
-            className="fixed bottom-20 right-6 z-[9999] w-14 h-14 rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center group"
+            className="fixed bottom-20 right-6 z-[9999] w-14 h-14 rounded-full bg-indigo-600 text-white shadow-lg hover:bg-indigo-700 hover:scale-110 active:scale-95 transition-all duration-200 flex items-center justify-center group [body:has([aria-modal=true])_&]:hidden"
             aria-label={t('floatingChat.open')}
         >
             {/* Chat icon */}
