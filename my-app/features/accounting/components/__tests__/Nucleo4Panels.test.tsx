@@ -42,6 +42,32 @@ describe('DFCPanel (string cents)', () => {
   });
 });
 
+describe('DFCPanel (nota sem caixa)', () => {
+  it('mostra conta, lançamento, valor e total embaixo do relatório', async () => {
+    const vazia = { accounts: [], totalCents: '0' };
+    vi.mocked(accountingService.getCashFlow).mockResolvedValue({
+      unitId: 'u1', method: 'indirect', periodSemantics: 'year_to_date',
+      fromDate: '2026-01-01', toDate: '2026-06-30', mappingVersion: 'v1',
+      operating: { ...vazia, netResultCents: '0', adjustmentsCents: '0' }, investing: vazia, financing: vazia,
+      nonCash: {
+        items: [{ entryId: 'e1', date: '2026-03-10', description: 'Carga inicial', accountId: 'a1', code: '1.1.3.01', name: 'Mercadorias', amountCents: '500000' }],
+        totalCents: '500000',
+      },
+      openingCashCents: '0', closingCashCents: '0',
+      reconciliation: { sectionsTotalCents: '0', computedClosingCents: '0', reconciles: true },
+      reportStatus: 'OK', warnings: [],
+    });
+
+    const { container } = render(<DFCPanel unitId="u1" />);
+    fireEvent.click(screen.getByRole('button', { name: /Gerar DFC/ }));
+
+    await waitFor(() => expect(container.textContent).toContain('transações sem efeito no caixa'));
+    expect(container.textContent).toContain('1.1.3.01 — Mercadorias');
+    expect(container.textContent).toContain('Carga inicial');
+    expect(container.textContent?.match(/5\.000,00/g)).toHaveLength(2);
+  });
+});
+
 // ── Period comparison: number cents + null deltaPct → "—" ────────────────────
 describe('PeriodComparisonPanel (number cents, null baseline)', () => {
   it('renders numeric money directly and shows "—" when previous is 0', async () => {

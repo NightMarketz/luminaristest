@@ -1173,6 +1173,10 @@
     }
   },
   "cashFlow": {
+    "nonCash": {
+      "title": "Note: non-cash transactions",
+      "help": "Excluded from the three activities. Positive: equity went up with no cash coming in; negative: it went down with no cash going out."
+    },
     "title": "Cash Flow (Statement)",
     "controls": {
       "asOf": "Position as of",

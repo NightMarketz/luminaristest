@@ -66,6 +66,7 @@ function buildService(over: {
     create: jest.fn(),
     findByEntryId: jest.fn(async () => []),
     findByAccount: jest.fn(async () => []),
+    findLegsOfEntriesWithNature: jest.fn(async () => []),
   };
   const reportService = {
     incomeStatement: jest.fn(async () => ({

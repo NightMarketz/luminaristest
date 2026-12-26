@@ -2,7 +2,8 @@ import { ForbiddenError } from '../../../lib/errors';
 import { metrics } from '../../../lib/monitoring';
 import { REPORT_WARN_THRESHOLDS_MS } from '../../../lib/reportThresholds';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
-import type { IPostingRepository } from '../repositories/IPostingRepository';
+import type { EntryLeg, IPostingRepository } from '../repositories/IPostingRepository';
+import { splitCents } from '../domain/splitCents';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
@@ -55,16 +56,16 @@ export function isCashAccount(code: string): boolean {
  * ('?' — an orphan/removed account) defaults to operating and is flagged in
  * diagnostics so the identity below still assigns EVERY account to a section.
  *
- * DIVIDENDOS / DISTRIBUIÇÃO DE LUCROS (CPC 03 / IAS 7 — Financiamento). The chart's
- * ONLY Equity posting leaf is 2.3.1 "Lucros ou Prejuízos Acumulados"
- * (ChartOfAccountsFixture; RETAINED_EARNINGS_CODE). Equity → 'financing' is correct
- * because the two movements that hit 2.3.1 are already kept apart:
+ * DIVIDENDOS / DISTRIBUIÇÃO DE LUCROS (CPC 03 / IAS 7 — Financiamento). Equity has several
+ * posting leaves (lucros acumulados, capital social, reservas; see ChartOfAccountsFixture).
+ * Equity → 'financing' is correct because the two movements that hit retained earnings are
+ * already kept apart:
  *   • APROPRIAÇÃO do resultado (resultado → lucros acumulados) posts via the closing
  *     entry (sourceType='closing'), which cashFlowStatement EXCLUDES from the windowed
  *     sections — so it is never re-counted against the DRE netResult that seeds
  *     Operating (no double count);
- *   • DISTRIBUIÇÃO (pagamento de dividendos) debits 2.3.1 against cash → a Financing
- *     outflow. Correct section.
+ *   • DISTRIBUIÇÃO (pagamento de dividendos) debits equity against cash → a Financing
+ *     outflow. Correct section. The part that does not touch cash goes to the non-cash note.
  * Dividendos a pagar (2.1.7.01) and JCP a pagar (2.1.7.02) are CURRENT liabilities routed to
  * Financing through FINANCING_LIABILITY_CODE_PREFIXES (IRRF-DISTRIBUICAO item 9): their
  * settlement is a payment to the partner, not an operating outflow.
@@ -114,6 +115,18 @@ export interface CashFlowOperatingSection {
   totalCents: string;
 }
 
+/** Perna de um lançamento sem efeito no caixa (CPC 03 (R2), itens 43 e 44). */
+export interface CashFlowNonCashItem {
+  entryId: string;
+  date: string;
+  description: string;
+  accountId: string;
+  code: string;
+  name: string;
+  /** Signed cents, débito − crédito: positivo = patrimônio aumentou sem entrar dinheiro. */
+  amountCents: string;
+}
+
 export interface CashFlowStatementReport {
   unitId: string;
   method: 'indirect';
@@ -124,6 +137,8 @@ export interface CashFlowStatementReport {
   operating: CashFlowOperatingSection;
   investing: CashFlowSection;
   financing: CashFlowSection;
+  /** Fora das três seções: citado em nota embaixo do relatório. */
+  nonCash: { items: CashFlowNonCashItem[]; totalCents: string };
   openingCashCents: string;
   closingCashCents: string;
   reconciliation: {
@@ -147,6 +162,50 @@ interface CashBalanceRow {
   nature: string;
   /** debitCents − creditCents (raw ledger balance for the queried window). */
   balanceCents: number;
+}
+
+// ─── Lançamentos sem caixa ──────────────────────────────────────────────────────
+
+/**
+ * Separa o que não toca o caixa nos lançamentos de patrimônio sem perna de receita ou despesa (venda a prazo,
+ * depreciação e encerramento ficam como estão). Devolve o ajuste por conta sobre a contribuição das seções e
+ * as pernas da nota. A soma dos ajustes é zero em cada lançamento, então a reconciliação do caixa não muda.
+ */
+function splitNonCash(legs: EntryLeg[], accountById: Map<string, { code: string; nature: string }>) {
+  const entries = new Map<string, EntryLeg[]>();
+  for (const leg of legs) entries.set(leg.entryId, [...(entries.get(leg.entryId) ?? []), leg]);
+
+  const adjustments = new Map<string, number>();
+  const adjust = (accountId: string, cents: number) => adjustments.set(accountId, (adjustments.get(accountId) ?? 0) + cents);
+  const noted: Array<EntryLeg & { balanceCents: number }> = [];
+
+  for (const entry of entries.values()) {
+    const rows = entry.map((l) => ({
+      ...l,
+      balanceCents: l.debitCents - l.creditCents,
+      nature: accountById.get(l.accountId)?.nature ?? '?',
+      isCash: isCashAccount(accountById.get(l.accountId)?.code ?? '?'),
+    }));
+    if (rows.some((r) => r.nature === 'Revenue' || r.nature === 'Expense')) continue;
+
+    const cashCents = rows.reduce((acc, r) => (r.isCash ? acc + r.balanceCents : acc), 0);
+    const equity = rows.filter((r) => !r.isCash && r.nature === 'Equity');
+    const others = rows.filter((r) => !r.isCash && r.nature !== 'Equity');
+    // Só caixa e patrimônio: é aporte ou retirada em dinheiro, já está certo.
+    if (others.length === 0 && cashCents !== 0) continue;
+
+    for (const r of others) {
+      adjust(r.accountId, r.balanceCents);
+      noted.push(r);
+    }
+    for (const r of equity) adjust(r.accountId, r.balanceCents);
+    // O patrimônio volta só pelo valor que tocou o caixa, entre as pernas do mesmo lado dele.
+    const sameSide = equity.filter((r) => Math.sign(-r.balanceCents) === Math.sign(cashCents));
+    const receivers = sameSide.length > 0 ? sameSide : equity;
+    const shares = splitCents(cashCents, receivers.map((r) => Math.abs(r.balanceCents)));
+    receivers.forEach((r, i) => adjust(r.accountId, shares[i]));
+  }
+  return { adjustments, noted };
 }
 
 // ─── Service ────────────────────────────────────────────────────────────────────
@@ -226,7 +285,7 @@ export class CashFlowReportService {
           };
         });
 
-      const [windowedTotals, openingTotals, closingTotals, incomeStatement] = await Promise.all([
+      const [windowedTotals, openingTotals, closingTotals, incomeStatement, equityLegs] = await Promise.all([
         // Windowed sections: exclude the closing entry (operational, DRE-aligned).
         this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, {
           from: fromDate,
@@ -237,6 +296,11 @@ export class CashFlowReportService {
         this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, { to: priorYearEnd }),
         this.postingRepo.groupByAccount(scope, LEDGER_STATUSES, { to: asOf }),
         this.reportService.incomeStatement(scope, asOf),
+        this.postingRepo.findLegsOfEntriesWithNature(scope, LEDGER_STATUSES, 'Equity', {
+          from: fromDate,
+          to: asOf,
+          excludeSourceTypes: [CLOSING_SOURCE_TYPE],
+        }),
       ]);
 
       const windowedRows = toRows(windowedTotals);
@@ -252,11 +316,13 @@ export class CashFlowReportService {
       const warnings: string[] = [];
       let orphanNonZero = 0;
 
+      const nonCash = splitNonCash(equityLegs, accountById);
+
       for (const row of windowedRows) {
         if (isCashAccount(row.code)) continue; // cash IS the reconciliation target
-        if (row.balanceCents === 0) continue; // no movement → no line
+        const contributionCents = -row.balanceCents + (nonCash.adjustments.get(row.accountId) ?? 0);
+        if (contributionCents === 0) continue; // no cash effect → no line
         if (row.nature === '?') orphanNonZero += 1;
-        const contributionCents = -row.balanceCents;
         const target = section[classifyCashFlowSection(row.nature, row.code)];
         target.accounts.push({
           accountId: row.accountId,
@@ -307,6 +373,18 @@ export class CashFlowReportService {
         financing: {
           accounts: section.financing.accounts,
           totalCents: String(section.financing.total),
+        },
+        nonCash: {
+          items: nonCash.noted.map((l) => ({
+            entryId: l.entryId,
+            date: l.date.toISOString().slice(0, 10),
+            description: l.description,
+            accountId: l.accountId,
+            code: accountById.get(l.accountId)?.code ?? '?',
+            name: accountById.get(l.accountId)?.name ?? '(conta removida)',
+            amountCents: String(l.balanceCents),
+          })),
+          totalCents: String(nonCash.noted.reduce((acc, l) => acc + l.balanceCents, 0)),
         },
         openingCashCents: String(openingCashCents),
         closingCashCents: String(closingCashCents),

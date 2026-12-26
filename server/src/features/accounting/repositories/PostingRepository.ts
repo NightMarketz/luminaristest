@@ -6,6 +6,7 @@ import type {
   AccountDimensionTotals,
   AccountPostingTotals,
   CreatePostingInput,
+  EntryLeg,
   IPostingRepository,
 } from './IPostingRepository';
 import { centsFromDb } from '../../platform/public/money';
@@ -56,11 +57,7 @@ export class PostingRepository implements IPostingRepository {
     });
   }
 
-  public async groupByAccount(
-    scope: AccountingScope,
-    statuses: string[],
-    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
-  ): Promise<AccountPostingTotals[]> {
+  private entryWindow(statuses: string[], options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] }) {
     const dateFilter =
       options?.from || options?.to
         ? {
@@ -74,11 +71,42 @@ export class PostingRepository implements IPostingRepository {
       options?.excludeSourceTypes && options.excludeSourceTypes.length > 0
         ? { sourceType: { notIn: options.excludeSourceTypes } }
         : {};
+    return { status: { in: statuses }, ...dateFilter, ...sourceTypeFilter };
+  }
+
+  public async findLegsOfEntriesWithNature(
+    scope: AccountingScope,
+    statuses: string[],
+    nature: string,
+    options: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
+  ): Promise<EntryLeg[]> {
+    const rows = await prisma.posting.findMany({
+      where: {
+        ...accountingScopeWhere(scope),
+        entry: { ...this.entryWindow(statuses, options), postings: { some: { account: { nature } } } },
+      },
+      select: { entryId: true, accountId: true, debitCents: true, creditCents: true, entry: { select: { date: true, description: true } } },
+      orderBy: [{ entry: { date: 'asc' } }, { entryId: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ entry, debitCents, creditCents, ...leg }) => ({
+      ...leg,
+      debitCents: centsFromDb(debitCents),
+      creditCents: centsFromDb(creditCents),
+      date: entry.date,
+      description: entry.description,
+    }));
+  }
+
+  public async groupByAccount(
+    scope: AccountingScope,
+    statuses: string[],
+    options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
+  ): Promise<AccountPostingTotals[]> {
     const grouped = await prisma.posting.groupBy({
       by: ['accountId'],
       where: {
         ...accountingScopeWhere(scope),
-        entry: { status: { in: statuses }, ...dateFilter, ...sourceTypeFilter },
+        entry: this.entryWindow(statuses, options),
       },
       _sum: { debitCents: true, creditCents: true },
     });

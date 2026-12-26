@@ -477,6 +477,15 @@ export interface CashFlowOperatingSection {
   adjustmentsCents: string; // totalCents − netResultCents
   totalCents: string;
 }
+export interface CashFlowNonCashItem {
+  entryId: string;
+  date: string; // YYYY-MM-DD
+  description: string;
+  accountId: string;
+  code: string;
+  name: string;
+  amountCents: string; // signed; positive = equity up with no cash in
+}
 export interface CashFlowStatementReport {
   unitId: string;
   method: 'indirect';
@@ -487,6 +496,7 @@ export interface CashFlowStatementReport {
   operating: CashFlowOperatingSection;
   investing: CashFlowSection;
   financing: CashFlowSection;
+  nonCash: { items: CashFlowNonCashItem[]; totalCents: string };
   openingCashCents: string;
   closingCashCents: string;
   reconciliation: {

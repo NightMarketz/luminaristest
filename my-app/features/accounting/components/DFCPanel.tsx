@@ -161,8 +161,41 @@ export function DFCPanel({ unitId }: { unitId: string }) {
             <div className="flex items-center justify-between py-1"><span className="text-neutral-400">{t('cashFlow.reconciliation.sectionsTotal', 'Geração líquida de caixa')}</span><span className="tabular-nums text-neutral-200">{cents(report.reconciliation.sectionsTotalCents)}</span></div>
             <div className="mt-1 flex items-center justify-between border-t border-neutral-700 pt-2 font-semibold"><span className="text-neutral-300">{t('cashFlow.cash.closing', 'Caixa final')}</span><span className={`tabular-nums ${parseInt(report.closingCashCents, 10) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{cents(report.closingCashCents)}</span></div>
           </div>
+
+          {report.nonCash?.items.length ? <NonCashNote nonCash={report.nonCash} /> : null}
         </div>
       )}
+    </div>
+  );
+}
+
+function NonCashNote({ nonCash }: { nonCash: CashFlowStatementReport['nonCash'] }) {
+  const { t } = useTranslation('accounting');
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-neutral-800 bg-neutral-900/50">
+      <div className="border-b border-neutral-800 px-4 py-2.5">
+        <p className="text-xs font-semibold uppercase tracking-widest text-neutral-400">{t('cashFlow.nonCash.title', 'Nota: transações sem efeito no caixa')}</p>
+        <p className="mt-1 text-xs text-neutral-500">{t('cashFlow.nonCash.help', 'Ficam fora das três atividades. Valor positivo: o patrimônio aumentou sem entrar dinheiro; negativo: diminuiu sem sair dinheiro.')}</p>
+      </div>
+      <table className="w-full text-sm">
+        <tbody>
+          {nonCash.items.map((item, i) => (
+            <tr key={`${item.entryId}-${item.accountId}-${i}`} className="border-b border-neutral-800/50 last:border-0">
+              <td className="px-4 py-2 text-neutral-300">
+                <span className="font-mono text-neutral-500">{item.code}</span>{' — '}{item.name}
+                <span className="block text-xs text-neutral-500">{formatDate(item.date)} · {item.description}</span>
+              </td>
+              <td className="px-4 py-2 text-right tabular-nums text-neutral-200">{cents(item.amountCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-neutral-700 bg-neutral-900/80">
+            <td className="px-4 py-2.5 text-xs font-semibold text-neutral-400">{t('cashFlow.section.total', 'Total')}</td>
+            <td className="px-4 py-2.5 text-right text-sm font-bold tabular-nums text-neutral-200">{cents(nonCash.totalCents)}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

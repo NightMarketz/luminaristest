@@ -30,6 +30,16 @@ export interface AccountDimensionTotals {
   creditCents: number;
 }
 
+/** Uma partida com o cabeçalho do seu lançamento, para quem precisa olhar o lançamento inteiro. */
+export interface EntryLeg {
+  entryId: string;
+  accountId: string;
+  debitCents: number;
+  creditCents: number;
+  date: Date;
+  description: string;
+}
+
 /**
  * Contract for ledger-line (partida) data access. First-class Prisma. Money is
  * INTEGER CENTS — aggregates sum Int columns, never floats.
@@ -76,6 +86,17 @@ export interface IPostingRepository {
     statuses: string[],
     options?: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
   ): Promise<AccountPostingTotals[]>;
+
+  /**
+   * Todas as partidas dos lançamentos que têm ao menos uma perna em conta da natureza `nature`, com o mesmo
+   * escopo, status e janela do `groupByAccount`. Em ordem de data e lançamento.
+   */
+  findLegsOfEntriesWithNature(
+    scope: AccountingScope,
+    statuses: string[],
+    nature: string,
+    options: { from?: Date; to?: Date; excludeSourceTypes?: string[] },
+  ): Promise<EntryLeg[]>;
 
   /**
    * Sums debit/credit per (account × dimension value) for ONE axis (definitionId), scoped and

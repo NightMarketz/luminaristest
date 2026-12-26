@@ -1173,6 +1173,10 @@
     }
   },
   "cashFlow": {
+    "nonCash": {
+      "title": "Nota: transações sem efeito no caixa",
+      "help": "Ficam fora das três atividades. Valor positivo: o patrimônio aumentou sem entrar dinheiro; negativo: diminuiu sem sair dinheiro."
+    },
     "title": "Fluxo de Caixa (DFC)",
     "controls": {
       "asOf": "Posição em",
