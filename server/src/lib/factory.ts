@@ -154,6 +154,8 @@ import { AccountingScopeResetService } from '../features/accounting/services/Acc
 import { PackageBalancePolicy } from '../features/packages/policies/PackageBalancePolicy';
 import { SchedulingPolicy } from '../features/scheduling/policies/SchedulingPolicy';
 import { PackageAcceptancePolicy } from '../features/packages/policies/PackageAcceptancePolicy';
+import { ProductCatalogPolicy } from '../features/integration/policies/ProductCatalogPolicy';
+import { ProductCatalogService } from '../features/integration/services/ProductCatalogService';
 
 // Features - Services
 import { ChatInstanceService } from '../features/chatInstances/services/ChatInstanceService';
@@ -541,6 +543,7 @@ import type { ISchedulingRowRepository } from '../features/scheduling/repositori
 import type { ISchedulingPolicy } from '../features/scheduling/policies/ISchedulingPolicy';
 import type { IPackageAcceptanceRepository } from '../features/packages/repositories/IPackageAcceptanceRepository';
 import type { IPackageAcceptancePolicy } from '../features/packages/policies/IPackageAcceptancePolicy';
+import type { IProductCatalogPolicy } from '../features/integration/policies/IProductCatalogPolicy';
 
 /**
  * BE-INCR-BINDING-PRESS (F-P1-3a, item 14 do BRIEF) — constrói o array de `IAccountingEventMapper`
@@ -1132,6 +1135,7 @@ export class ApplicationFactory {
     packageBalance: IPackageBalancePolicy;
     scheduling: ISchedulingPolicy;
     packageAcceptance: IPackageAcceptancePolicy; // FE-INCR-PACOTE-VALIDADE
+    productCatalog: IProductCatalogPolicy; // BE-INCR-CADASTRO-PRODUTO CP-12
     legalParameter: ILegalParameterPolicy; // BE-INCR-LEGAL-PARAMS PR-1 (item 12: policy própria, escopo plataforma)
     dp: IDpPolicy; // BE-INCR-DP-F0-F1 PR-1 (item 14, D-7: policy própria do DP)
   };
@@ -1262,6 +1266,7 @@ export class ApplicationFactory {
     packageBalance: PackageBalanceService;
     availability: AvailabilityService;
     packageAcceptance: PackageAcceptanceService; // FE-INCR-PACOTE-VALIDADE
+    productCatalog: ProductCatalogService; // BE-INCR-CADASTRO-PRODUTO CP-12
     legalParameter: LegalParameterService; // BE-INCR-LEGAL-PARAMS PR-1
     presetSync: PresetSyncService;
     moduleInstall: ModuleInstallService;
@@ -1439,6 +1444,7 @@ export class ApplicationFactory {
       packageBalance: new PackageBalancePolicy(),
       scheduling: new SchedulingPolicy(),
       packageAcceptance: new PackageAcceptancePolicy(),
+      productCatalog: new ProductCatalogPolicy(),
       legalParameter: new LegalParameterPolicy(),
       dp: new DpPolicy(), // BE-INCR-DP-F0-F1 PR-1 (item 14)
     };
@@ -2753,6 +2759,7 @@ export class ApplicationFactory {
       accountingReview: accountingReviewService,
       packageBalance: packageBalanceService,
       availability: new AvailabilityService(this.repositories.schedulingRow, this.policies.scheduling), // BE-INCR-ESCALA-BASE PR-3
+      productCatalog: new ProductCatalogService(this.policies.productCatalog, dynamicTableReader),
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
@@ -3264,6 +3271,7 @@ export class ApplicationFactory {
   public getPackageBalanceService = (): PackageBalanceService => this.services.packageBalance;
   public getAvailabilityService = (): AvailabilityService => this.services.availability;
   public getPackageAcceptanceService = (): PackageAcceptanceService => this.services.packageAcceptance;
+  public getProductCatalogService = (): ProductCatalogService => this.services.productCatalog;
   public getLegalParameterService = (): LegalParameterService => this.services.legalParameter;
   public getTaxAssessmentRecalcService = (): TaxAssessmentRecalcService => this.services.taxAssessmentRecalc;
   // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 11, emenda 29/09): módulo neutro features/fx

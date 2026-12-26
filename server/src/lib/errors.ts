@@ -140,6 +140,25 @@ export class ServiceError extends AppError {
   }
 }
 
+/** BE-INCR-CADASTRO-PRODUTO CP-12: nenhum produto da conta tem este código, nem no de barras nem no interno. */
+export class ProductCodeNotFoundError extends AppError {
+  constructor(code: string) {
+    super(`Nenhum produto com o código '${code}'.`, 404, 'PRODUCT_CODE_NOT_FOUND');
+    Object.setPrototypeOf(this, ProductCodeNotFoundError.prototype);
+  }
+}
+
+/** CP-12: mais de um produto com o mesmo código. Quem chama escolhe pelos candidatos; o servidor não escolhe. */
+export class ProductCodeAmbiguousError extends AppError {
+  public readonly details: { candidates: Array<{ id: string; name: string; match: 'barcode' | 'sku' }> };
+
+  constructor(code: string, candidates: Array<{ id: string; name: string; match: 'barcode' | 'sku' }>) {
+    super(`Mais de um produto usa o código '${code}'.`, 409, 'PRODUCT_CODE_AMBIGUOUS');
+    this.details = { candidates };
+    Object.setPrototypeOf(this, ProductCodeAmbiguousError.prototype);
+  }
+}
+
 /**
  * BE-INCR-CRM-MODULE-COMPOSITION (I8) — comportamento 7 (F-I8-2). A CRM service resolved a table
  * whose module is not installed for this tenant. Degrades by contract (409 + the missing module
