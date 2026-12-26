@@ -59,3 +59,26 @@ describe('aviso geral em tela estreita', () => {
     expect(classes).not.toContain('bottom-6');
   });
 });
+
+// L-20261224-153630-0854: fechar o aviso com a janela suja aberta contava como clique fora.
+describe('clique no aviso com janela aberta', () => {
+  it('não pede para descartar as alterações da janela', () => {
+    const onClose = vi.fn();
+    render(
+      <ToastProvider>
+        <Modal isOpen onClose={onClose} title="Cadastro" isDirty>
+          <p>formulário</p>
+        </Modal>
+      </ToastProvider>,
+    );
+    act(() => {
+      window.dispatchEvent(new CustomEvent('app:notify', { detail: { message: 'Registro atualizado', type: 'success' } }));
+    });
+
+    const fechar = screen.getByRole('status').querySelector('button') as HTMLButtonElement;
+    fireEvent.mouseDown(fechar);
+
+    expect(screen.queryByText('There are unsaved changes. Are you sure you want to close?')).toBeNull();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  });
+});
