@@ -232,7 +232,16 @@ import {
   upsertProductDestination,
 } from '../controllers/productDestinationController';
 import { createInsumoStockCount } from '../controllers/insumoStockCountController';
-import { listInventory } from '../controllers/inventoryController';
+import {
+  abortStockAdjustment,
+  createStockAdjustment,
+  getStockAdjustment,
+  listInventory,
+  listStockAdjustments,
+  listUnvaluedInventory,
+  retryStockAdjustment,
+  reverseStockAdjustment,
+} from '../controllers/inventoryController';
 import {
   deleteFiscalCertificate,
   fiscalCertificateUpload,
@@ -509,6 +518,14 @@ router.delete('/product-destinations/:productRef', deleteProductDestination);
 router.post('/insumo-stock-counts', createInsumoStockCount);
 // BE-INCR-ESTOQUE-COM-VALOR EV-2: estoque com valor, custo médio e diferença para o razão.
 router.get('/inventory', listInventory);
+// EV-15: documento de ajuste (carga inicial e valor ao que já existe), com tentar de novo, desistir e estornar.
+router.get('/inventory/unvalued', listUnvaluedInventory);
+router.get('/inventory/adjustments', listStockAdjustments);
+router.post('/inventory/adjustments', createStockAdjustment);
+router.get('/inventory/adjustments/:id', getStockAdjustment);
+router.post('/inventory/adjustments/:id/retry', retryStockAdjustment);
+router.post('/inventory/adjustments/:id/abort', abortStockAdjustment);
+router.post('/inventory/adjustments/:id/reverse', reverseStockAdjustment);
 // BE-INCR-FISCAL-OBLIGATION-PROFILE (nó X13, PR-1, BRIEF itens 6/8/9; F-XP-2/3 a) — perfil da EMPRESA por ano +
 // signatários não-contador; segmentos estáticos, antes de /:unitId/periods.
 router.get('/company-fiscal-profile/:ano/obligations', getCompanyObligations);
