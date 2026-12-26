@@ -16,12 +16,14 @@
  *   - CrmAttachment — 90 dias, linha E binário em disco (§3.4 #11: o DELETE só marca `deletedAt`)
  *   - InterviewSession — janela própria de 7 dias, e também a sessão EXPIRADA (`expiresAt`), não só a apagada
  *     (BE-INCR-INTERVIEW-SESSION item 9, F-W4-5 b: minimização LGPD — o `state` guarda texto livre do negócio).
+ *   - UserSecondFactor — 90 dias; e a frase pendente vencida (900 s) que ninguém voltou a tocar é apagada da linha
  *   - UserRecoveryPhoneHistory — 30 dias desde a troca (sem `deletedAt`; BE-INCR-SEGUNDO-FATOR-LOGIN item 3b)
  */
 
 import prisma from '../lib/prisma';
 import { logger } from '../lib/logger';
 import { getFactory } from '../lib/factory';
+import { NO_PENDING_RECOVERY, PENDING_TTL_MS } from '../features/users/models/SecondFactor.model';
 import * as storage from '../lib/attachmentStorage';
 import { sendAlertWebhook, type AlertPayload } from '../lib/alertWebhook';
 
@@ -34,6 +36,7 @@ export const PURGE_CLASS: Record<string, PurgeClass> = {
   CrmAttachment: 'operacional',
   CrmReportDefinition: 'operacional',
   SavedTableView: 'operacional',
+  UserSecondFactor: 'operacional', // desligado já perde segredo e resumo; sobra só a linha
   Account: 'contabil-fiscal',
   AccountantAssignment: 'contabil-fiscal',
   AccountingBinding: 'contabil-fiscal',
@@ -163,6 +166,15 @@ export async function purgeOldDeletedRecords(deps: PurgeDeps = {}): Promise<void
   await step('SavedTableView', async () => {
     const savedTableViewResult = await prisma.savedTableView.deleteMany({ where: { deletedAt: { lt: cutoffDate } } });
     logger.info(`[PurgeJob] SavedTableView: purged ${savedTableViewResult.count} record(s)`);
+  });
+
+  await step('UserSecondFactor', async () => {
+    await prisma.userSecondFactor.updateMany({
+      where: { pendingRecoveryAt: { lt: new Date(Date.now() - PENDING_TTL_MS) } },
+      data: NO_PENDING_RECOVERY,
+    });
+    const secondFactorResult = await prisma.userSecondFactor.deleteMany({ where: { deletedAt: { lt: cutoffDate } } });
+    logger.info(`[PurgeJob] UserSecondFactor: purged ${secondFactorResult.count} record(s)`);
   });
 
   await step('UserRecoveryPhoneHistory', async () => {
