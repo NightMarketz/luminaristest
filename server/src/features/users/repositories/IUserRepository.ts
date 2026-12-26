@@ -129,9 +129,10 @@ export interface IUserRepository {
    * Updates a user's information.
    * @param id - User ID
    * @param data - Update data
+   * @param inSameTransaction - Writes that must commit or fail together with this one
    * @returns Updated user without sensitive data
    */
-  updateUser(id: string, data: Prisma.UserUpdateInput): Promise<{
+  updateUser(id: string, data: Prisma.UserUpdateInput, inSameTransaction?: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<{
     id: string;
     name: string | null;
     username: string;
@@ -175,7 +176,7 @@ export interface IUserRepository {
   hasRestrictedDependents(id: string): Promise<boolean>;
 
   /** Current token version, or null when the user does not exist. */
-  getTokenVersion(id: string): Promise<number | null>;
+  getTokenVersion(id: string, tx?: Prisma.TransactionClient): Promise<number | null>;
 
   /** Token version plus the row's timestamps, for the auth middleware (§3.4 #20); null when the user does not exist. */
   getAuthState(id: string): Promise<AuthState | null>;

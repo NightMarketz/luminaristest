@@ -235,6 +235,8 @@
     "review.rejected": "{\"assignmentId\":\"valor:assignmentId\",\"reason\":\"valor:reason\",\"reviewId\":\"valor:reviewId\"}",
     "review.signed_off": "{\"assignmentId\":\"valor:assignmentId\",\"reviewId\":\"valor:reviewId\",\"reviewerCrc\":\"valor:reviewerCrc\",\"reviewerName\":\"valor:reviewerName\"}",
     "sale.fiscal_guard.blocked": "{\"codes\":\"valor:codes\",\"criterio\":\"valor:criterio\",\"saleId\":\"valor:saleId\"}",
+    "second_factor.device_remembered": "{\"deviceId\":\"valor:deviceId\",\"userId\":\"valor:userId\"}",
+    "second_factor.device_revoked": "{\"deviceId\":\"valor:deviceId\",\"userId\":\"valor:userId\"}",
     "second_factor.disabled": "{\"userId\":\"valor:userId\"}",
     "second_factor.enabled": "{\"userId\":\"valor:userId\"}",
     "second_factor.recovery_phrase_changed": "{\"userId\":\"valor:userId\"}",

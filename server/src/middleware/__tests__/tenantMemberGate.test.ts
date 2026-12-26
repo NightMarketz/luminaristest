@@ -83,6 +83,10 @@ describe('tenantMemberGate', () => {
       ['GET', '/api/auth/second-factor'],
       ['POST', '/api/auth/second-factor/setup'],
       ['POST', '/api/auth/second-factor/recovery-phrase/confirm'],
+      // PR-6 (item 38): os aparelhos lembrados do próprio funcionário.
+      ['GET', '/api/auth/second-factor/devices'],
+      ['POST', '/api/auth/second-factor/devices/abc/revoke'],
+      ['POST', '/api/auth/second-factor/devices/revoke-all'],
     ])('%s %s → passa pelo gate', async (method, path) => {
       const res = await asMember(request(app)[method.toLowerCase() as 'get'](path));
       expect(res.status).toBe(200);

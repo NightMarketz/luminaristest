@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { IResetRequest, IUserSecondFactor, NewResetRequest, PendingRecovery } from '../models/SecondFactor.model';
+import type { IResetRequest, ITrustedDevice, IUserSecondFactor, NewResetRequest, PendingRecovery } from '../models/SecondFactor.model';
 
 type Tx = Prisma.TransactionClient;
 export type SealedTotpSecret = { secret: Uint8Array<ArrayBuffer>; keyVersion: number };
@@ -50,4 +50,15 @@ export interface ISecondFactorRepository {
   cancelReset(id: string, by: { closedBy: string; closeReason: string }, now: Date, tx: Tx): Promise<boolean>;
   /** `PENDING → EXPIRED`, só se venceu até `now`. */
   expireReset(id: string, closedBy: string, now: Date, tx: Tx): Promise<boolean>;
+
+  // Aparelho lembrado (`UserTrustedDevice`, PR-6).
+  createTrustedDevice(data: Pick<ITrustedDevice, 'userId' | 'keyHash' | 'label' | 'expiresAt'>, tx: Tx): Promise<ITrustedDevice>;
+  /** Só o aparelho vivo DESTA conta: não revogado nem vencido até `now`. */
+  findTrustedDevice(userId: string, keyHash: string, now: Date): Promise<ITrustedDevice | null>;
+  /** Os vivos da conta, o mais novo primeiro. */
+  listTrustedDevices(userId: string, now: Date): Promise<ITrustedDevice[]>;
+  /** `false`: não é um aparelho vivo desta conta. */
+  revokeTrustedDevice(userId: string, id: string, now: Date, tx: Tx): Promise<boolean>;
+  /** Revogar TODOS: a única forma, sempre na transação de quem chama (senha trocada, fator desligado, liberação). */
+  revokeTrustedDevices(userId: string, now: Date, tx: Tx): Promise<void>;
 }

@@ -136,6 +136,9 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 400
+        },
+        "rememberDevice": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -555,6 +558,38 @@
         "resetRequest"
       ],
       "additionalProperties": false
+    },
+    "TrustedDeviceListResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "createdAt",
+          "expiresAt",
+          "current"
+        ],
+        "additionalProperties": false
+      }
     },
     "UserDetailResponseSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

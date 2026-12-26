@@ -10,7 +10,7 @@ import { getUserContextFromRequest } from '@/lib/authUtils';
 import { AppError } from '@/lib/errors';
 import { getFactory } from '@/lib/factory';
 import { generateToken, getAuthToken, verifyToken } from '@/lib/jwt';
-import { setSessionCookie } from '@/lib/sessionCookie';
+import { clearTrustedDeviceCookie, readTrustedDeviceCookie, setSessionCookie } from '@/lib/sessionCookie';
 import {
   RecoveryPhoneSchema,
   RecoveryPhraseChangeSchema,
@@ -76,6 +76,17 @@ export const disableSecondFactor = handler(async (actor, req, res) => {
 export const cancelSecondFactorReset = handler(async (actor, req) => {
   const { currentPassword } = SecondFactorResetCancelSchema.parse(req.body);
   await service().cancelResetByOwner(actor, currentPassword);
+});
+
+export const listTrustedDevices = handler((actor, req) => service().listDevices(actor, readTrustedDeviceCookie(req)));
+
+export const revokeTrustedDevice = handler(async (actor, req, res) => {
+  if (await service().revokeDevice(actor, req.params.id, readTrustedDeviceCookie(req))) clearTrustedDeviceCookie(res);
+});
+
+export const revokeAllTrustedDevices = handler(async (actor, _req, res) => {
+  await service().revokeAllDevices(actor);
+  clearTrustedDeviceCookie(res);
 });
 
 /** Liberação de um funcionário pela Luminaris (item 25). */

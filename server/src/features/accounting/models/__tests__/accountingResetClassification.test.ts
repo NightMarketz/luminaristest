@@ -35,6 +35,7 @@ const NAO_CONTABEIS = [
   'AgentChannel',
   // BE-INCR-SEGUNDO-FATOR-LOGIN: segundo fator e telefone de recuperação são segurança da CONTA; o reset não os apaga.
   'UserSecondFactor',
+  'UserTrustedDevice',
   'SecondFactorResetRequest',
   'UserRecoveryContact',
   'UserRecoveryPhoneHistory',

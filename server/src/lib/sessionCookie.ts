@@ -48,6 +48,24 @@ export function readChallengeCookie(req: Request): string | undefined {
 }
 
 /**
+ * A chave do aparelho lembrado (SEGUNDO-FATOR item 35): dispensa o código, nunca a senha. Só viaja para `/api/auth`, e
+ * sobrevive ao logout.
+ */
+export const TRUSTED_DEVICE_COOKIE = 'lumi_td';
+
+export function readTrustedDeviceCookie(req: Request): string | undefined {
+  return readCookie(req, TRUSTED_DEVICE_COOKIE);
+}
+
+export function setTrustedDeviceCookie(res: Response, key: string, ttlMs: number): void {
+  res.cookie(TRUSTED_DEVICE_COOKIE, key, { ...CHALLENGE_ATTRIBUTES, maxAge: ttlMs });
+}
+
+export function clearTrustedDeviceCookie(res: Response): void {
+  res.clearCookie(TRUSTED_DEVICE_COOKIE, CHALLENGE_ATTRIBUTES);
+}
+
+/**
  * Valor de um cookie do pedido. Valor com codificação quebrada volta cru: a verificação do token o recusa (401), em vez
  * de ele passar por ausente.
  */

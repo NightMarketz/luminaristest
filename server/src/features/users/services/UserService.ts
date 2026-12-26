@@ -11,6 +11,8 @@ import { AppError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationE
 import logger from '../../../lib/logger';
 import * as storage from '../../../lib/attachmentStorage';
 import { DocumentFileStore } from '../../../lib/documentFileStore';
+import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
+import { SecondFactorRepository } from '../repositories/SecondFactorRepository';
 
 /**
  * Public user profile type - minimal user information for public viewing
@@ -31,7 +33,8 @@ export class UserService {
     private userRepository: IUserRepository,
     private userPolicy: IUserPolicy,
     private vectorRepository: IChunkVectorRepository,
-    private documentFiles: Pick<DocumentFileStore, 'delete'> = new DocumentFileStore()
+    private documentFiles: Pick<DocumentFileStore, 'delete'> = new DocumentFileStore(),
+    private trustedDevices: Pick<ISecondFactorRepository, 'revokeTrustedDevices'> = new SecondFactorRepository()
   ) { }
 
   /**
@@ -300,7 +303,12 @@ export class UserService {
       updateData.tokenVersion = { increment: 1 };
     }
 
-    const updatedUser = await this.userRepository.updateUser(id, updateData);
+    // Senha nova também esquece os aparelhos lembrados (SEGUNDO-FATOR item 37), na mesma transação.
+    const updatedUser = await this.userRepository.updateUser(
+      id,
+      updateData,
+      data.password ? (tx) => this.trustedDevices.revokeTrustedDevices(id, new Date(), tx) : undefined,
+    );
     return {
       user: {
         id: updatedUser.id,

@@ -27,4 +27,7 @@ export const USERS_AUDIT_EVENTS: AuditEventCatalog = {
   'password.release_cancelled': { keys: ['userId', 'requestId', 'via', 'operator'] },
   'password.release_used': { keys: ['userId', 'requestId'] },
   'password.release_expired': { keys: ['userId', 'requestId'] },
+  // PR-6 — aparelho lembrado. Nunca a chave, o resumo dela nem o rótulo.
+  'second_factor.device_remembered': { keys: ['userId', 'deviceId'] },
+  'second_factor.device_revoked': { keys: ['userId', 'deviceId'] }, // sem `deviceId` = todos
 };
