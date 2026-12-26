@@ -2,19 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useLatestRequest } from '../../../../../lib/hooks/useLatestRequest';
 import { inventoryValuedService } from '../../../../../lib/services/inventoryValued.service';
 import type { CreateStockAdjustmentInput, StockAdjustmentResponseInput } from '../../../../../types/contracts/accounting/StockAdjustmentDto.gen';
+import { toFailure, type AdjustmentFailure } from '../lib/adjustmentText';
 import { newClientKey } from '../lib/valuedStock';
-
-export interface AdjustmentFailure {
-  status?: number;
-  code?: string;
-  message?: string;
-  products: { productRef: string; name?: string; reason?: string }[];
-}
-
-function toFailure(err: unknown): AdjustmentFailure {
-  const e = err as { status?: number; code?: string; message?: string; details?: { products?: AdjustmentFailure['products'] } };
-  return { status: e.status, code: e.code, message: e.message, products: e.details?.products ?? [] };
-}
 
 export type AdjustmentBody = Omit<CreateStockAdjustmentInput, 'clientKey'>;
 

@@ -6,7 +6,8 @@ import { Modal } from '../../../../../components/ui/Modal';
 import { notify } from '../../../../../lib/notifications/notify';
 import { nonEmpty } from '../../../../../lib/utils/nonEmpty';
 import type { StockAdjustmentLineInput, StockAdjustmentResponseInput, UnvaluedItemInput } from '../../../../../types/contracts/accounting/StockAdjustmentDto.gen';
-import { useStockAdjustmentSubmit, type AdjustmentFailure } from '../hooks/useStockAdjustmentSubmit';
+import { useStockAdjustmentSubmit } from '../hooks/useStockAdjustmentSubmit';
+import { blockedText, failureText } from '../lib/adjustmentText';
 import { parseReaisToCents, todayLocal } from '../lib/valuedStock';
 
 export type StockEntryKind = 'OPENING' | 'VALUATION';
@@ -96,19 +97,6 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
         (p) => VALUATION_SOLVES.includes(p.reason ?? '') && unvalued.some((u) => u.productRef === p.productRef),
     );
 
-    const failureText = (f: AdjustmentFailure): string => {
-        if (f.status === undefined) return t('inventory_view:entry.errors.NO_RESPONSE', 'Sem resposta do servidor. Tente de novo aqui mesmo, sem mudar nada: não sai em dobro.');
-        if (f.status === 403) return t('inventory_view:entry.errors.FORBIDDEN', 'Sem permissão para ajustar o estoque.');
-        const generic = t('inventory_view:entry.errors.UNKNOWN', 'Não deu para gravar. Confira os dados e tente de novo.');
-        const server = f.message && f.message !== '[object Object]' ? f.message : generic;
-        return f.code ? t(`inventory_view:entry.errors.${f.code}`, server) : server;
-    };
-
-    const blocked = (reason: string | null): string => {
-        const generic = t('inventory_view:blocked.UNKNOWN', 'Os passos ainda não terminaram. Tente de novo em alguns minutos.');
-        return reason ? t(`inventory_view:blocked.${reason}`, generic) : generic;
-    };
-
     return (
         <Modal
             isOpen
@@ -169,7 +157,7 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
                 {invalid && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{invalid}</p>}
                 {failure && (
                     <div role="alert" className="space-y-2 text-sm text-red-600 dark:text-red-400">
-                        <p>{failureText(failure)}</p>
+                        <p>{failureText(t, failure)}</p>
                         {failure.products.length > 0 && <ul className="list-disc pl-5">{failure.products.map((p) => <li key={p.productRef}>{p.name ?? nameOf(p.productRef)}</li>)}</ul>}
                         {canSwitch && (
                             <button type="button" className={secondary} onClick={() => onSwitchToValuation(failure.products.map((p) => p.productRef))}>
@@ -180,7 +168,7 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
                 )}
                 {stopped && (
                     <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
-                        {t('inventory_view:entry.stopped', 'O ajuste foi registrado, mas não terminou.')}{' '}{blocked(stopped.blockedReason)}
+                        {t('inventory_view:entry.stopped', 'O ajuste foi registrado, mas não terminou.')}{' '}{blockedText(t, stopped.blockedReason)}
                     </p>
                 )}
 
