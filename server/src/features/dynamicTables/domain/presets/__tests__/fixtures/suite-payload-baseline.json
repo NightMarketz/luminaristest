@@ -1913,6 +1913,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -5370,6 +5396,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -8686,6 +8738,32 @@
                   "validation": {
                     "maxLength": 6,
                     "minLength": 1
+                  }
+                },
+                {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
                   }
                 },
                 {
@@ -12029,6 +12107,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -15369,6 +15473,32 @@
                   "validation": {
                     "maxLength": 6,
                     "minLength": 1
+                  }
+                },
+                {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
                   }
                 },
                 {
@@ -18962,6 +19092,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -22427,6 +22583,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -25751,6 +25933,32 @@
                   "validation": {
                     "maxLength": 6,
                     "minLength": 1
+                  }
+                },
+                {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
                   }
                 },
                 {
@@ -29102,6 +29310,32 @@
                   }
                 },
                 {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
                   "label": "Category",
                   "name": "category",
                   "required": false,
@@ -32450,6 +32684,32 @@
                   "validation": {
                     "maxLength": 6,
                     "minLength": 1
+                  }
+                },
+                {
+                  "hidden": true,
+                  "label": "Variant Group",
+                  "name": "variantGroup",
+                  "readOnly": true,
+                  "required": false,
+                  "type": "string"
+                },
+                {
+                  "label": "Color",
+                  "name": "color",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
+                  }
+                },
+                {
+                  "label": "Size",
+                  "name": "size",
+                  "required": false,
+                  "type": "string",
+                  "validation": {
+                    "maxLength": 40
                   }
                 },
                 {

@@ -1,5 +1,42 @@
 // GERADO por server/src/features/accounting/dtos/__tests__/dtoShapeSnapshot.test.ts — NÃO EDITE.
 // Mudou um DTO? UPDATE_DTO_SNAPSHOT=1 npx jest --selectProjects unit --testPathPatterns dtoShapeSnapshot e comite o diff.
+export interface CopyVariantFiscalProfilesInput {
+unitId: string
+}
+export interface CreateProductVariantsResponseInput {
+variantGroup: string
+created: {
+id: string
+name: string
+color: (string | null)
+size: (string | null)
+}[]
+skipped: {
+color: (string | null)
+size: (string | null)
+}[]
+fiscalProfiles: {
+copied: number
+missing: string[]
+skippedReason: (("NO_SOURCE_PROFILE" | "NO_FISCAL_PERMISSION" | "NOT_REQUESTED") | null)
+}
+}
+export interface CreateProductVariantsInput {
+unitId: string
+/**
+ * @maxItems 20
+ */
+colors?: string[]
+/**
+ * @maxItems 20
+ */
+sizes?: string[]
+origin?: {
+color?: string
+size?: string
+}
+copyFiscalProfile?: boolean
+}
 export interface ProductLookupQueryInput {
 code: string
 unitId?: string
@@ -30,4 +67,11 @@ reorderPoint: (number | null)
 nextExpiryDate: (string | null)
 expired: boolean
 } | null)
+}
+export interface ProductVariantParamsInput {
+productId: string
+}
+export interface VariantFiscalProfilesResponseInput {
+copied: number
+missing: string[]
 }

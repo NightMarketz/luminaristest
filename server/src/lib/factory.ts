@@ -156,6 +156,7 @@ import { SchedulingPolicy } from '../features/scheduling/policies/SchedulingPoli
 import { PackageAcceptancePolicy } from '../features/packages/policies/PackageAcceptancePolicy';
 import { ProductCatalogPolicy } from '../features/integration/policies/ProductCatalogPolicy';
 import { ProductCatalogService } from '../features/integration/services/ProductCatalogService';
+import { ProductVariantService } from '../features/integration/services/ProductVariantService';
 
 // Features - Services
 import { ChatInstanceService } from '../features/chatInstances/services/ChatInstanceService';
@@ -193,6 +194,7 @@ import { ACCOUNTING_BINDING_AUDIT_EVENTS } from '../features/accountingBinding/d
 import { DP_AUDIT_EVENTS } from '../features/dp/domain/audit/dpAuditEvents';
 import { DP_BR_AUDIT_EVENTS } from '../features/dp/paises/br/domain/audit/dpBrAuditEvents';
 import { LEGAL_PARAMETERS_AUDIT_EVENTS } from '../features/legalParameters/domain/audit/legalParametersAuditEvents';
+import { INTEGRATION_AUDIT_EVENTS } from '../features/integration/domain/audit/integrationAuditEvents';
 import { SECTOR_KITS_AUDIT_EVENTS } from '../features/sectorKits/domain/audit/sectorKitsAuditEvents';
 import { TEAMMATES_AUDIT_EVENTS } from '../features/teammates/domain/audit/teammatesAuditEvents';
 import { TENANT_ACCESS_AUDIT_EVENTS } from '../features/tenantAccess/domain/audit/tenantAccessAuditEvents';
@@ -906,6 +908,7 @@ export const AUDIT_EVENT_CATALOG = composeAuditCatalog([
   { owner: 'accountingBinding', events: ACCOUNTING_BINDING_AUDIT_EVENTS },
   { owner: 'dp', events: DP_AUDIT_EVENTS },
   { owner: 'dp/paises/br', events: DP_BR_AUDIT_EVENTS },
+  { owner: 'integration', events: INTEGRATION_AUDIT_EVENTS },
   { owner: 'legalParameters', events: LEGAL_PARAMETERS_AUDIT_EVENTS },
   { owner: 'sectorKits', events: SECTOR_KITS_AUDIT_EVENTS },
   { owner: 'teammates', events: TEAMMATES_AUDIT_EVENTS },
@@ -1267,6 +1270,7 @@ export class ApplicationFactory {
     availability: AvailabilityService;
     packageAcceptance: PackageAcceptanceService; // FE-INCR-PACOTE-VALIDADE
     productCatalog: ProductCatalogService; // BE-INCR-CADASTRO-PRODUTO CP-12
+    productVariant: ProductVariantService; // BE-INCR-CADASTRO-PRODUTO CP-23/24
     legalParameter: LegalParameterService; // BE-INCR-LEGAL-PARAMS PR-1
     presetSync: PresetSyncService;
     moduleInstall: ModuleInstallService;
@@ -1873,6 +1877,7 @@ export class ApplicationFactory {
       this.repositories.fiscalProfile, // IBS-CBS-2027 PR-1, L1: CST do perfil para a RN E0959
     );
     // BE-INCR-NFCE (nó X10a, PR-2): perfil fiscal do produto (F-NFCE-3 b) — a montagem da NF-e/NFC-e (PR-3) também o lê.
+    const brProductFiscalProfileService = new BrProductFiscalProfileService(this.repositories.brProductFiscalProfile, this.policies.accounting, auditService);
     const productFiscalProfileService = new ProductFiscalProfileService(
       this.repositories.productFiscalProfile,
       this.policies.accounting,
@@ -2234,7 +2239,7 @@ export class ApplicationFactory {
       fiscalProfile: fiscalProfileService,
       serviceFiscalProfile: serviceFiscalProfileService,
       productFiscalProfile: productFiscalProfileService,
-      brProductFiscalProfile: new BrProductFiscalProfileService(this.repositories.brProductFiscalProfile, this.policies.accounting, auditService),
+      brProductFiscalProfile: brProductFiscalProfileService,
       issBeneficioMunicipal: new IssBeneficioMunicipalService(this.repositories.issBeneficioMunicipal, this.policies.accounting, auditService),
       taxOptimization: taxOptimizationService, // EFICIENCIA-FISCAL PR-1
       // EFICIENCIA-FISCAL PR-4 (itens 22–23): relatório de economia. A medida vem da apuração do Simples, montada mais abaixo
@@ -2760,6 +2765,24 @@ export class ApplicationFactory {
       packageBalance: packageBalanceService,
       availability: new AvailabilityService(this.repositories.schedulingRow, this.policies.scheduling), // BE-INCR-ESCALA-BASE PR-3
       productCatalog: new ProductCatalogService(this.policies.productCatalog, dynamicTableReader),
+      productVariant: new ProductVariantService(
+        this.policies.productCatalog,
+        dynamicTableReader,
+        // Até 100 produtos por pedido: o prazo padrão da transação (5 s) não basta. 30 s é o da instalação de preset.
+        (fn) => this.repositories.dynamicTable.runInTransaction((_repo, tx) => fn(tx), { timeout: 30000 }),
+        (tx) =>
+          new DynamicTableService(
+            this.repositories.dynamicTable.withTransaction(tx),
+            this.policies.dynamicTable,
+            dynamicTableSchemaValidator,
+            undefined,
+            BR_DEFAULT_TIME_ZONE,
+          ),
+        productFiscalProfileService,
+        brProductFiscalProfileService,
+        auditService,
+        dynamicTableWriteEffects,
+      ),
       packageAcceptance: new PackageAcceptanceService(
         this.repositories.packageAcceptance,
         this.policies.packageAcceptance,
@@ -3272,6 +3295,7 @@ export class ApplicationFactory {
   public getAvailabilityService = (): AvailabilityService => this.services.availability;
   public getPackageAcceptanceService = (): PackageAcceptanceService => this.services.packageAcceptance;
   public getProductCatalogService = (): ProductCatalogService => this.services.productCatalog;
+  public getProductVariantService = (): ProductVariantService => this.services.productVariant;
   public getLegalParameterService = (): LegalParameterService => this.services.legalParameter;
   public getTaxAssessmentRecalcService = (): TaxAssessmentRecalcService => this.services.taxAssessmentRecalc;
   // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 11, emenda 29/09): módulo neutro features/fx
