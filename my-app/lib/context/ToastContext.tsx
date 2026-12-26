@@ -57,6 +57,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {mounted && createPortal(
                 <div
                     id="global-toast-container"
+                    // Fechar o aviso não é clique fora da janela aberta (Modal ignora este atributo).
+                    data-modal-portal="true"
                     // Embaixo o aviso cobre botões, e o de erro fica até ser fechado: sobe em tela estreita (abaixo da barra
                     // de 64px) e, em qualquer largura, enquanto há janela aberta.
                     className="fixed top-20 sm:top-auto sm:bottom-6 right-6 z-[9999] flex flex-col gap-3 pointer-events-none items-end [body:has([aria-modal=true])_&]:bottom-auto [body:has([aria-modal=true])_&]:top-6"
