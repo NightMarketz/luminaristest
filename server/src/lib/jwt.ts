@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import jwt, { type Secret, type SignOptions } from 'jsonwebtoken';
 import { Request } from 'express';
 import { readCookie, readSessionCookie, type SessionCredential } from './sessionCookie';
@@ -44,6 +45,37 @@ export function generateToken(payload: JWTPayload, opts: { rememberMe?: boolean;
 
 export function verifyToken(token: string): JWTPayload {
   return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as JWTPayload;
+}
+
+/**
+ * Desafio entre a senha e o segundo fator (BRIEF SEGUNDO-FATOR escolha 11, item 28). A chave é derivada da
+ * `JWT_SECRET`: o desafio nunca vale como sessão, e a sessão nunca vale como desafio.
+ */
+const CHALLENGE_SECRET = createHmac('sha256', _rawSecret).update('lumi:second-factor-challenge').digest();
+export const CHALLENGE_TTL_SECONDS = 300;
+
+export interface SecondFactorChallenge {
+  userId: string;
+  tokenVersion: number;
+  /** A escolha de "lembrar-me" feita no passo da senha: manda no prazo da sessão. */
+  rememberMe: boolean;
+}
+
+export function generateChallengeToken(challenge: SecondFactorChallenge): string {
+  return jwt.sign({ ...challenge }, CHALLENGE_SECRET, { algorithm: 'HS256', expiresIn: CHALLENGE_TTL_SECONDS });
+}
+
+/** `null` para ausente, vencido, adulterado ou assinado com outra chave. */
+export function readChallengeToken(token: string | undefined): SecondFactorChallenge | null {
+  if (!token) return null;
+  try {
+    const { userId, tokenVersion, rememberMe } = jwt.verify(token, CHALLENGE_SECRET, {
+      algorithms: ['HS256'],
+    }) as SecondFactorChallenge;
+    return { userId, tokenVersion, rememberMe };
+  } catch {
+    return null;
+  }
 }
 
 /** Tira aspas que alguns clientes põem em volta do token. */

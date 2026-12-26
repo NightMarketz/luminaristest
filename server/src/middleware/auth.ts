@@ -45,6 +45,7 @@ type PublicRule = { path: string; method: string; match: 'exact' | 'prefix' };
 const publicApiRoutes: PublicRule[] = [
   { path: '/api', method: 'GET', match: 'exact' }, // API info banner
   { path: '/api/auth/login', method: 'POST', match: 'exact' },
+  { path: '/api/auth/login/second-factor', method: 'POST', match: 'exact' }, // prova: o cookie de desafio
   { path: '/api/auth/register', method: 'POST', match: 'exact' },
   { path: '/api/users', method: 'POST', match: 'exact' }, // public user registration
   { path: '/api/docs', method: 'GET', match: 'prefix' }, // swagger UI + openapi.json + static
@@ -86,7 +87,8 @@ function isPublic(pathname: string, method: string): boolean {
 
 /** As rotas que abrem sessão sem ter uma. */
 function isSessionEntry(pathname: string, method: string): boolean {
-  return routedMethod(method) === 'POST' && (pathname === '/api/auth/login' || pathname === '/api/auth/register');
+  if (routedMethod(method) !== 'POST') return false;
+  return ['/api/auth/login', '/api/auth/login/second-factor', '/api/auth/register'].includes(pathname);
 }
 
 function isAdminOnly(pathname: string, method: string): boolean {

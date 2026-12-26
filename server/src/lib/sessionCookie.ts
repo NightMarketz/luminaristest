@@ -29,6 +29,25 @@ export function clearSessionCookie(res: Response): void {
 }
 
 /**
+ * O desafio entre a senha e o segundo fator (BRIEF SEGUNDO-FATOR escolha 11): só viaja para `/api/auth`. Sem `__Host-`,
+ * que exigiria `Path=/`.
+ */
+export const CHALLENGE_COOKIE = 'lumi_mfa';
+const CHALLENGE_ATTRIBUTES: CookieOptions = { ...ATTRIBUTES, path: '/api/auth' };
+
+export function setChallengeCookie(res: Response, token: string, ttlSeconds: number): void {
+  res.cookie(CHALLENGE_COOKIE, token, { ...CHALLENGE_ATTRIBUTES, maxAge: ttlSeconds * 1000 });
+}
+
+export function clearChallengeCookie(res: Response): void {
+  res.clearCookie(CHALLENGE_COOKIE, CHALLENGE_ATTRIBUTES);
+}
+
+export function readChallengeCookie(req: Request): string | undefined {
+  return readCookie(req, CHALLENGE_COOKIE);
+}
+
+/**
  * Valor de um cookie do pedido. Valor com codificação quebrada volta cru: a verificação do token o recusa (401), em vez
  * de ele passar por ausente.
  */

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { register, login } from '../controllers/authController';
+import { register, login, loginSecondFactor } from '../controllers/authController';
 import { me, logout } from '@/controllers/authUtilityController';
 import {
   changeRecoveryPhone,
@@ -49,6 +49,8 @@ const wrongPasswordLimiter = rateLimit({
 
 router.post('/register', registerLimiter, register);
 router.post('/login', loginLimiter, login);
+// Passo 2: o limite por IP do login segue valendo por cima da contagem por conta, que mora no banco.
+router.post('/login/second-factor', loginLimiter, loginSecondFactor);
 router.get('/me', me);
 router.post('/logout', logout);
 

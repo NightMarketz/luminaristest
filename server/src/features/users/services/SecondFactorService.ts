@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from 'generated/prisma';
 import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
-import { drawPositions, generatePhrase, hashPhrase } from '../../../lib/recoveryPhrase';
+import { drawPositions, generatePhrase, hashPhrase, normalizePhrase } from '../../../lib/recoveryPhrase';
 import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
+import type { SecondFactorChallenge } from '../../../lib/jwt';
 import type { UserContext } from '../../../types/UserContext';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
@@ -18,6 +19,7 @@ import {
   SECOND_FACTOR_DISABLED,
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
+  SECOND_FACTOR_PHRASE_USED,
   SecondFactorLockedError,
   TOTP_ISSUER,
   TotpCodeSchema,
@@ -25,11 +27,13 @@ import {
   type IUserSecondFactor,
   type PendingRecovery,
   type PhraseOnce,
+  type SecondFactorLogin,
   type SecondFactorSetup,
   type SecondFactorStatus,
 } from '../models/SecondFactor.model';
 import type { IUserPolicy } from '../policies/IUserPolicy';
 import type { ISecondFactorRepository } from '../repositories/ISecondFactorRepository';
+import type { Role } from '../public/user.types';
 import type { IUserRepository } from '../repositories/IUserRepository';
 import type { IRecoveryAuditPort, RecoveryContactService } from './RecoveryContactService';
 
@@ -38,6 +42,8 @@ type Tx = Prisma.TransactionClient;
 const phraseAad = (factorId: string) => `${factorId}:frase`;
 const fail = (code: string, message: string) => new AppError(message, 400, code);
 const invalidCode = () => fail('SECOND_FACTOR_INVALID', 'Código inválido.');
+const challengeExpired = () =>
+  new AppError('O login expirou: entre de novo com a senha.', 401, 'SECOND_FACTOR_CHALLENGE_EXPIRED');
 const notEnabled = () => new ConflictError('O segundo fator não está ligado.', 'SECOND_FACTOR_NOT_ENABLED');
 const alreadyEnabled = () => new ConflictError('O segundo fator já está ligado.', 'SECOND_FACTOR_ALREADY_ENABLED');
 const setupExpired = () => new ConflictError('O cadastro expirou: comece de novo.', 'SECOND_FACTOR_SETUP_EXPIRED');
@@ -57,6 +63,50 @@ export class SecondFactorService {
     private readonly recoveryContact: RecoveryContactService,
     private readonly audit: IRecoveryAuditPort,
   ) {}
+
+  /** A conta pede o segundo passo no login? Lido depois da senha certa. */
+  public async isEnabled(userId: string): Promise<boolean> {
+    return Boolean((await this.repo.findActive(userId))?.enabledAt);
+  }
+
+  /** Passo 2 com o código do aplicativo (item 22). */
+  public loginWithCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
+    return this.atLogin(() => this.checkLoginCode(challenge, code));
+  }
+
+  private async checkLoginCode(challenge: SecondFactorChallenge | null, code: string): Promise<SecondFactorLogin> {
+    const { login, row } = await this.challenged(challenge);
+    const keyring = this.keyring(); // sem chave: 503 antes de contar a tentativa
+    await this.countAttempt(row.id);
+    const counter = this.matchCode(row, code, keyring);
+    await this.repo.runTransaction((tx) => this.consume(row.id, counter, tx));
+    return login;
+  }
+
+  /**
+   * Passo 2 com a frase (item 23): desliga o fator e sobe a versão do token. Não depende da chave. A versão gravada tem
+   * de ser a seguinte à do desafio: outro valor é senha trocada ou logout no meio, e nada é gravado.
+   */
+  public loginWithPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
+    return this.atLogin(() => this.checkLoginPhrase(challenge, phrase));
+  }
+
+  private async checkLoginPhrase(challenge: SecondFactorChallenge | null, phrase: string): Promise<SecondFactorLogin> {
+    const { login, row, tenantUserId } = await this.challenged(challenge);
+    await this.countAttempt(row.id);
+    const words = normalizePhrase(phrase);
+    if (!words) throw invalidCode();
+    const userId = login.user.id;
+
+    const tokenVersion = await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx, hashPhrase(words)))) throw invalidCode();
+      const version = await this.users.incrementTokenVersion(userId, tx);
+      if (version !== login.tokenVersion + 1) throw challengeExpired();
+      await this.record(tx, { userId, tenantUserId }, SECOND_FACTOR_PHRASE_USED);
+      return version;
+    });
+    return { ...login, tokenVersion };
+  }
 
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
     this.authorize(actor);
@@ -240,13 +290,49 @@ export class SecondFactorService {
     const cutoff = new Date(now.getTime() - ATTEMPT_WINDOW_MS);
     if (await this.repo.restartAttemptWindow(factorId, now, cutoff)) return;
     if (await this.repo.addAttempt(factorId, MAX_ATTEMPTS)) return;
-    throw new SecondFactorLockedError(await this.retryAfterSeconds(factorId, now));
+    const since = await this.repo.findFailedSince(factorId);
+    // Sem janela viva não é bloqueio: a linha saiu por baixo (frase usada ou fator desligado em outro pedido).
+    if (!since) throw invalidCode();
+    const left = since.getTime() + ATTEMPT_WINDOW_MS - now.getTime();
+    throw new SecondFactorLockedError(Math.max(1, Math.ceil(left / 1000)));
   }
 
-  private async retryAfterSeconds(factorId: string, now: Date): Promise<number> {
-    const since = await this.repo.findFailedSince(factorId);
-    const left = since ? since.getTime() + ATTEMPT_WINDOW_MS - now.getTime() : ATTEMPT_WINDOW_MS;
-    return Math.max(1, Math.ceil(left / 1000));
+  /**
+   * O desafio só vale enquanto a conta é a mesma do passo da senha: existe, com a mesma versão do token (senha, papel,
+   * logout e liberação sobem a versão), não é funcionário desligado e ainda tem o fator ligado.
+   */
+  private async challenged(
+    challenge: SecondFactorChallenge | null,
+  ): Promise<{ login: SecondFactorLogin; row: IUserSecondFactor; tenantUserId: string }> {
+    if (!challenge) throw challengeExpired();
+    const state = await this.users.getAuthState(challenge.userId);
+    const revoked = state?.membership && state.membership.status !== 'ACTIVE';
+    if (!state || state.tokenVersion !== challenge.tokenVersion || revoked) throw challengeExpired();
+    const row = await this.repo.findActive(challenge.userId);
+    const user = await this.users.getUserById(challenge.userId);
+    if (!row?.enabledAt || !user) throw challengeExpired();
+    return {
+      login: {
+        user: { ...user, name: user.name ?? '', role: user.role as Role },
+        tokenVersion: challenge.tokenVersion,
+        rememberMe: challenge.rememberMe,
+      },
+      row,
+      tenantUserId: state.membership?.tenantUserId ?? challenge.userId,
+    };
+  }
+
+  /** No passo do login não há sessão (escolha 14): código ou frase errados são 401 e o bloqueio é 429 (item 24). */
+  private async atLogin<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof SecondFactorLockedError) throw new SecondFactorLockedError(error.retryAfterSeconds, 429);
+      if (error instanceof AppError && error.errorCode === 'SECOND_FACTOR_INVALID') {
+        throw new AppError(error.message, 401, error.errorCode);
+      }
+      throw error;
+    }
   }
 
   private authorize(actor: UserContext): void {
@@ -326,7 +412,7 @@ export class SecondFactorService {
   }
 
   /** Trilha só com o id da conta, no escopo do dono dos dados (escolha 12). */
-  private record(tx: Tx, actor: UserContext, eventType: string): Promise<void> {
+  private record(tx: Tx, actor: Pick<UserContext, 'userId' | 'tenantUserId'>, eventType: string): Promise<void> {
     const scope: AccountingScope = {
       ...resolveAccountingScopeInternal({ userId: actor.tenantUserId }, ACCOUNT_SECURITY_UNIT_ID),
       actorUserId: actor.userId,

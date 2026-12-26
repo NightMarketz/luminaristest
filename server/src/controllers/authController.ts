@@ -1,8 +1,17 @@
 import { Request, Response } from 'express';
 import { handleApiError } from '../lib/apiUtils';
-import { generateToken, verifyToken } from '../lib/jwt';
-import { setSessionCookie } from '@/lib/sessionCookie';
+import {
+  CHALLENGE_TTL_SECONDS,
+  generateChallengeToken,
+  generateToken,
+  readChallengeToken,
+  verifyToken,
+} from '../lib/jwt';
+import { clearChallengeCookie, readChallengeCookie, setChallengeCookie, setSessionCookie } from '@/lib/sessionCookie';
+import { LoginSecondFactorSchema } from '@/features/users/dtos/SecondFactorDto';
 import { getFactory } from '@/lib/factory';
+import { AppError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
 import { CreateUserSchema, LoginSchema } from '@/features/users/dtos/UserDto';
 
 /**
@@ -32,6 +41,7 @@ export const register = async (req: Request, res: Response) => {
  * POST /api/auth/login.
  * Verifies credentials via UserService.authenticate (no Prisma in the controller) and issues a JWT.
  * Response contract: { success, data: { user, token } }.
+ * Com o segundo fator ligado: { success, data: { secondFactorRequired: true } }, cookie de desafio e nenhuma sessão.
  */
 export const login = async (req: Request, res: Response) => {
   try {
@@ -44,11 +54,53 @@ export const login = async (req: Request, res: Response) => {
     const service = getFactory().getUserService();
     // The version comes from the SAME read that checked the password and brought the role (see authenticateForSession).
     const { user, tokenVersion } = await service.authenticateForSession(loginId, password);
+    if (await getFactory().getSecondFactorService().isEnabled(user.id)) {
+      const challenge = generateChallengeToken({ userId: user.id, tokenVersion, rememberMe: rememberMe === true });
+      setChallengeCookie(res, challenge, CHALLENGE_TTL_SECONDS);
+      return res.json({ success: true, data: { secondFactorRequired: true } });
+    }
     const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
 
     setSessionCookie(res, token, verifyToken(token).exp as number);
     return res.json({ success: true, data: { user, token } });
   } catch (error) {
+    return handleApiError(error, res);
+  }
+};
+
+/** Recusas do passo 2 que vão ao log de acesso (item 27): rota e motivo, nada do que foi digitado. */
+const SECOND_STEP_DENIALS = new Set(['SECOND_FACTOR_INVALID', 'SECOND_FACTOR_CHALLENGE_EXPIRED', 'SECOND_FACTOR_LOCKED']);
+
+/**
+ * POST /api/auth/login/second-factor — passo 2. A conta vem só do cookie de desafio.
+ * Response contract: { success, data: { user, secondFactorOffByRecovery? } } e o cookie de sessão; o desafio é apagado.
+ */
+export const loginSecondFactor = async (req: Request, res: Response) => {
+  try {
+    const parsed = LoginSecondFactorSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ success: false, error: parsed.error.flatten() });
+
+    const challenge = readChallengeToken(readChallengeCookie(req));
+    const service = getFactory().getSecondFactorService();
+    const { code, recoveryPhrase } = parsed.data; // o `refine` garante um dos dois
+    const { user, tokenVersion, rememberMe } =
+      code !== undefined
+        ? await service.loginWithCode(challenge, code)
+        : await service.loginWithPhrase(challenge, recoveryPhrase as string);
+    const token = generateToken({ id: user.id, username: user.username, role: user.role, tokenVersion }, { rememberMe });
+
+    setSessionCookie(res, token, verifyToken(token).exp as number);
+    clearChallengeCookie(res);
+    const data = code !== undefined ? { user } : { user, secondFactorOffByRecovery: true };
+    return res.json({ success: true, data });
+  } catch (error) {
+    if (error instanceof AppError && SECOND_STEP_DENIALS.has(error.errorCode)) {
+      logger.event('warn', 'auth.denied', '[loginSecondFactor] recusado', {
+        method: req.method,
+        route: '/api/auth/login/second-factor',
+        reason: error.errorCode,
+      });
+    }
     return handleApiError(error, res);
   }
 };

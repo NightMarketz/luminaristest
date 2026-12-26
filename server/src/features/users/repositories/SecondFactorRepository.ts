@@ -72,7 +72,7 @@ export class SecondFactorRepository implements ISecondFactorRepository {
   }
 
   public async findFailedSince(id: string): Promise<Date | null> {
-    const row = await prisma.userSecondFactor.findUnique({ where: { id }, select: { failedSince: true } });
+    const row = await prisma.userSecondFactor.findFirst({ where: { id, deletedAt: null }, select: { failedSince: true } });
     return row?.failedSince ?? null;
   }
 
@@ -122,10 +122,10 @@ export class SecondFactorRepository implements ISecondFactorRepository {
     });
   }
 
-  public softDeleteEnabled(id: string, now: Date, tx: Tx): Promise<boolean> {
+  public softDeleteEnabled(id: string, now: Date, tx: Tx, recoveryHash?: string): Promise<boolean> {
     return this.changed(
       tx.userSecondFactor.updateMany({
-        where: { id, deletedAt: null, enabledAt: { not: null } },
+        where: { id, deletedAt: null, enabledAt: { not: null }, ...(recoveryHash !== undefined && { recoveryHash }) },
         data: {
           ...NO_PENDING_RECOVERY,
           slot: `deleted:${id}`,

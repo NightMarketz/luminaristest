@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { AppError } from '../../../lib/errors';
 import type { KeyringSpec } from '../../../lib/secretBox';
+import type { IUser } from '../public/user.types';
 
 /** Keyring próprio (escolha 7): sem ele, ligar e conferir código respondem 503; nunca grava em claro. */
 export const AUTH_TOTP_KEYRING: KeyringSpec = {
@@ -23,11 +24,12 @@ export const PENDING_TTL_MS = 900 * 1000;
 export const SECOND_FACTOR_ENABLED = 'second_factor.enabled';
 export const SECOND_FACTOR_DISABLED = 'second_factor.disabled';
 export const SECOND_FACTOR_PHRASE_CHANGED = 'second_factor.recovery_phrase_changed';
+export const SECOND_FACTOR_PHRASE_USED = 'second_factor.recovery_phrase_used';
 
-/** Bloqueio por excesso de conferências: 400 com sessão (escolha 14); a rota leva `retryAfterSeconds` ao corpo. */
+/** Bloqueio por excesso de conferências: 400 com sessão (escolha 14), 429 no login; `retryAfterSeconds` vai ao corpo. */
 export class SecondFactorLockedError extends AppError {
-  constructor(public readonly retryAfterSeconds: number) {
-    super('Muitas tentativas. Tente mais tarde.', 400, 'SECOND_FACTOR_LOCKED');
+  constructor(public readonly retryAfterSeconds: number, statusCode = 400) {
+    super('Muitas tentativas. Tente mais tarde.', statusCode, 'SECOND_FACTOR_LOCKED');
     Object.setPrototypeOf(this, SecondFactorLockedError.prototype);
   }
 }
@@ -53,6 +55,13 @@ export interface SecondFactorStatus {
   recoveryPhraseCreatedAt: string | null;
   setupPending: boolean;
   phoneLast4: string | null;
+}
+
+/** O que o passo 2 do login entrega à rota para ela assinar a sessão. */
+export interface SecondFactorLogin {
+  user: Omit<IUser, 'password'>;
+  tokenVersion: number;
+  rememberMe: boolean;
 }
 
 export interface IUserSecondFactor {

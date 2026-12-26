@@ -33,6 +33,9 @@ export interface ISecondFactorRepository {
   /** A frase pendente passa a valer. */
   promotePendingRecovery(id: string, pendingHash: string, now: Date, tx: Tx): Promise<boolean>;
   clearPendingRecovery(id: string, pendingHash: string): Promise<void>;
-  /** Soft-delete (rename-on-delete) apagando segredo e resumo. Só de fator ligado. */
-  softDeleteEnabled(id: string, now: Date, tx: Tx): Promise<boolean>;
+  /**
+   * Soft-delete (rename-on-delete) apagando segredo e resumo. Só de fator ligado. Com `recoveryHash`, só se for o
+   * resumo da frase em uso: é o que decide entre duas chamadas com a mesma frase.
+   */
+  softDeleteEnabled(id: string, now: Date, tx: Tx, recoveryHash?: string): Promise<boolean>;
 }
