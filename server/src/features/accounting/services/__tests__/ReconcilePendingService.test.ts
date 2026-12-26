@@ -175,7 +175,7 @@ describe('ReconcilePendingService', () => {
         resolved: 0,
         stillPending: 1,
       });
-      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1');
+      expect(bumpAttempts).toHaveBeenCalledWith(scope, 'sale.finalized', 'sale-1', undefined);
     });
 
     it('re-runs SÓ the ids subset when given (never a fresh full scope scan)', async () => {

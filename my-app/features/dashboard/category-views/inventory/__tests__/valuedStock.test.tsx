@@ -48,6 +48,7 @@ vi.mock('../hooks/useInventoryData', () => ({
     products: h.data.products, units: h.data.units, movements: h.data.empty, inventoryLookup: h.data.lookup,
     productNameMap: h.data.none, unitNameMap: h.data.none, productsTable: undefined, movementsTable: undefined, inventoryTable: undefined,
     suppliersTableId: null, refetchInventory: h.refetchInventory, isLoading: false,
+    stockLoad: { isFirstLoad: false, problem: null, blocked: false, retry: vi.fn() },
     movementsRelationLookups: h.data.none, inventoryRelationLookups: h.data.none, saveInlinePrice: vi.fn(), createMovement: vi.fn(),
   }),
 }));

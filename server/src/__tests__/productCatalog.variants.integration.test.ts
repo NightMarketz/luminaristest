@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { getFactory } from '@/lib/factory';
 import { DynamicTableRepository } from '@/features/dynamicTables/repositories/DynamicTableRepository';
 import { makeApp, pushTestSchema, authHeader } from '@test/helpers';
+import { systemStockEntry } from '@test/helpers/stockEntry';
 
 const app = makeApp();
 
@@ -51,7 +52,7 @@ const retryProfiles = (a: Account, productId: string) =>
 /** Produto com saldo 9 na matriz e preço 12,00 nas duas unidades. */
 async function esmalte(a: Account, data: Data = {}): Promise<string> {
   const id = await created(a, 'products', { name: 'Esmalte', brand: 'Marca A', category: 'Unhas', usageType: 'Sale', unitOfMeasure: 'FR', ...data });
-  await created(a, 'stockMovements', { productId: id, unitId: a.unitId, type: 'In', quantity: 9, reason: 'Adjustment' });
+  await systemStockEntry(a.user.id, a.tables.stockMovements, { productId: id, unitId: a.unitId, type: 'In', quantity: 9 });
   for (const row of await unitsOf(a, id)) {
     const res = await request(app).put(`/api/dynamic-tables/${a.tables.productUnits}/data/${row.id}`).set(authHeader(a.user)).send({ data: { salePrice: 12 } });
     expect(res.status).toBe(200);
