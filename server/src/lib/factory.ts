@@ -47,6 +47,8 @@ import { AccountingScopeResetRepository } from '../features/accounting/repositor
 import { DocumentAttachmentRepository } from '../features/accounting/repositories/DocumentAttachmentRepository';
 import { ReconciliationRepository } from '../features/accounting/repositories/ReconciliationRepository';
 import { DataExchangeRepository } from '../features/accounting/repositories/DataExchangeRepository';
+import { CadastroImportPolicy } from '../features/integration/policies/CadastroImportPolicy';
+import { CadastroImportReadService } from '../features/integration/services/CadastroImportReadService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
 import { ReferentialMappingRepository } from '../features/accounting/repositories/ReferentialMappingRepository';
 import { ReferentialAccountRepository } from '../features/accounting/repositories/ReferentialAccountRepository';
@@ -1176,6 +1178,7 @@ export class ApplicationFactory {
     sourceDocumentUpload: SourceDocumentUploadService;
     dataExchangeExport: DataExchangeExportService;
     dataExchangeImport: DataExchangeImportService;
+    cadastroImportRead: CadastroImportReadService;
     receipt: ReceiptService;
     danfe: DanfeService; // NFE-DANFE-IBSCBS PR-3 (item 20)
     sped: SpedGenerationService;
@@ -2465,6 +2468,12 @@ export class ApplicationFactory {
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
         withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
       ),
+      // BE-INCR-IMPORTACAO-PLANILHA: o repositório contábil entra pela porta de `integration` (regra M1a).
+      cadastroImportRead: new CadastroImportReadService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        new CadastroImportPolicy(this.policies.dynamicTable),
+      ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
         this.policies.accounting,
@@ -3154,6 +3163,7 @@ export class ApplicationFactory {
   public getSourceDocumentUploadService = (): SourceDocumentUploadService => this.services.sourceDocumentUpload;
   public getDataExchangeExportService = (): DataExchangeExportService => this.services.dataExchangeExport;
   public getDataExchangeImportService = (): DataExchangeImportService => this.services.dataExchangeImport;
+  public getCadastroImportReadService = (): CadastroImportReadService => this.services.cadastroImportRead;
   public getReceiptService = (): ReceiptService => this.services.receipt;
   public getDanfeService = (): DanfeService => this.services.danfe;
   public getSpedGenerationService = (): SpedGenerationService => this.services.sped;

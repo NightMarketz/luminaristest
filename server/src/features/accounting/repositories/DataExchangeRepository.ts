@@ -17,6 +17,7 @@ import type {
 import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
 
 const CODES_PER_QUERY = 500;
+const COM_DADO_PESSOAL = { OR: [{ rawJson: { not: '' } }, { normalizedJson: { not: null } }] };
 
 const SO_CADASTRO = { kind: { in: [...CADASTRO_IMPORT_KINDS] } };
 
@@ -402,6 +403,16 @@ export class DataExchangeRepository implements IDataExchangeRepository {
       if (!ids.includes(targetId)) targets.set(externalCode, [...ids, targetId]);
     }
     return targets;
+  }
+
+  /** De quais destes jobs ainda há dado pessoal guardado (o contrário é o `personalDataPurged` do contrato). */
+  public async listCadastroJobIdsWithPersonalData(scope: AccountingScope, jobIds: string[]): Promise<Set<string>> {
+    const rows = await prisma.accountingDataExchangeRow.findMany({
+      where: { ...accountingScopeWhere(scope), jobId: { in: jobIds }, job: SO_CADASTRO, ...COM_DADO_PESSOAL },
+      select: { jobId: true },
+      distinct: ['jobId'],
+    });
+    return new Set(rows.map((r) => r.jobId));
   }
 
   public async runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {

@@ -64,6 +64,7 @@ export const MEMBER_GATE_TABLE: readonly GateEntry[] = [
     'accounting-kit',
     'analytics',
     'bank-settlements',
+    'cadastro-imports', // importação por planilha: só o dono (BRIEF IP-7)
     'chat',
     'chat-instances',
     'chat-messages',
