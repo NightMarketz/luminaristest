@@ -26,6 +26,7 @@ import { later, OPENING_GUARD_SOURCE_TYPES, planOpeningCoverage, type CoverageSt
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { OPENING_BALANCE_IMPORT_SOURCE_TYPE } from '../models/DataExchange.model';
 import { INVENTORY_OPENING_OVERLAP_SOURCE_TYPE } from '../models/Inventory.model';
+import type { OpeningGuardSummary } from '../dtos/InventoryDto';
 import { ADJUSTMENT_BLOCKED_DETAILS, type AdjustmentBlockedReason } from '../models/StockAdjustment.model';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IReconcilePendingRepository } from '../repositories/IReconcilePendingRepository';
@@ -47,6 +48,8 @@ export interface OpeningOverlapOutcome {
   settled: number;
   blocked: number;
   failed: number;
+  /** What is standing after the pass; absent when nothing is, or the unit has no adjustment. */
+  guard?: OpeningGuardSummary;
 }
 
 /** A rule of the ledger (not a crash) that stopped a step. */
@@ -85,11 +88,48 @@ export class OpeningOverlapService {
         await this.park(scope, id, reason, error);
       }
       await this.clear(scope, (id) => !stopped.has(id));
+      outcome.guard = await this.summary(scope);
     } catch (error) {
       outcome.failed += 1;
       logger.error('Opening overlap: the unit was not settled, the next pass tries again', { unitId: scope.unitId, error: String(error) });
     }
     return outcome;
+  }
+
+  /**
+   * The guard entries alive in the unit and what is stopped, for the screens that show them. Never throws: the import it describes is
+   * already committed, and a read that fails leaves the field out.
+   */
+  async summary(scope: AccountingScope): Promise<OpeningGuardSummary | undefined> {
+    try {
+      const covering = await this.adjustmentRepo.findCovering(scope);
+      if (covering.length === 0) return undefined;
+      const guards = await this.journalEntryRepo.findAccountEffectBySource(scope, OPENING_GUARD_SOURCE_TYPES, ESTOQUES_CODE);
+      const entries = guards
+        .filter((e) => e.live)
+        .map((e) => ({
+          entryId: e.id,
+          kind: e.sourceType === INVENTORY_OPENING_OVERLAP_SOURCE_TYPE ? ('compensation' as const) : ('uncovered' as const),
+          date: e.date,
+          cents: Math.abs(e.netCents),
+        }));
+      const stopped = new Map(covering.flatMap((a) => (a.applied && a.blockedReason ? [[a.id, a.blockedReason] as const] : [])));
+      // A crash leaves no reason on the adjustment, only its pending item.
+      for (const item of await this.pendingRepo.findUnresolved(scope)) {
+        if (item.sourceType === INVENTORY_OPENING_OVERLAP_SOURCE_TYPE && !stopped.has(item.sourceId)) stopped.set(item.sourceId, item.reasonCode);
+      }
+      if (entries.length === 0 && stopped.size === 0) return undefined;
+      const total = (kind: 'compensation' | 'uncovered') => entries.filter((e) => e.kind === kind).reduce((acc, e) => acc + e.cents, 0);
+      return {
+        compensatedCents: total('compensation'),
+        uncoveredCents: total('uncovered'),
+        entries,
+        stopped: [...stopped].map(([adjustmentId, reason]) => ({ adjustmentId, reason })),
+      };
+    } catch (error) {
+      logger.error('Opening overlap: could not read what the guard has standing', { unitId: scope.unitId, error: String(error) });
+      return undefined;
+    }
   }
 
   /**
