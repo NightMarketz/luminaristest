@@ -63,7 +63,7 @@ export const ReverseStockAdjustmentSchema = z
 /** Gives up on an adjustment that stopped halfway, undoing what it had already done (EV-11). */
 export const AbortStockAdjustmentSchema = z.object({ unitId: z.string().min(1), reversalDate: dateOnly('reversalDate') }).strict();
 
-/** Tries again (EV-12). `date` moves the entry still to be posted, or reversed, to another day. */
+/** Tries again (EV-12). `date` moves the entry still to be posted, or reversed, to another day: also the one of the opening-balance guard (EV-16). */
 export const RetryStockAdjustmentSchema = z.object({ unitId: z.string().min(1), date: dateOnly('date').optional() }).strict();
 
 /** Query of the reads that take only the unit: one adjustment, and the unvalued products. */

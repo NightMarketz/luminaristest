@@ -179,7 +179,9 @@
  *       summary: Run again the steps of an adjustment that stopped, applying or reversing
  *       description: >-
  *         date moves the ledger entry still to be made to another day (occurredOn while applying, reversalDate while
- *         reversing). Once the entry exists its day does not change. A finished adjustment is returned as it is.
+ *         reversing). Once the entry exists its day does not change. An applied adjustment whose opening-balance entry
+ *         stopped (blockedReason) gets that entry on date, never earlier than the stock and the balance it settles. With
+ *         nothing stopped, a finished adjustment is returned as it is.
  *       tags: [Accounting]
  *       security: [{ bearerAuth: [] }]
  *       parameters:
