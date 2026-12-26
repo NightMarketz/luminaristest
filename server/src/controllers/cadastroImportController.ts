@@ -5,10 +5,13 @@ import { handleApiError } from '../lib/apiUtils';
 import { getUserContextFromRequest, type UserContext } from '../lib/authUtils';
 import type { AccountingScope } from '../features/platform/public/accountingScope.types';
 import {
+  CadastroImportFileQuerySchema,
+  CadastroImportKindSchema,
   CreateCadastroImportSchema,
   ListCadastroImportJobsQuerySchema,
   ListCadastroImportRowsQuerySchema,
 } from '../features/integration/dtos/CadastroImportDto';
+import { templateFile, type CadastroFile } from '../features/integration/services/cadastroImport/files';
 
 type Access = 'read' | 'write';
 type Handler = (user: UserContext, scope: AccountingScope, req: Request, res: Response) => Promise<unknown>;
@@ -24,6 +27,24 @@ const inUnit = (access: Access, handler: Handler) => async (req: Request, res: R
     return handleApiError(error, res);
   }
 };
+
+const download = (res: Response, file: CadastroFile) => {
+  res.setHeader('Content-Type', file.mimeType);
+  res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+  return res.send(file.buffer);
+};
+
+export const getCadastroImportTemplate = inUnit('read', async (_user, _scope, req, res) => {
+  const kind = CadastroImportKindSchema.parse(req.params.kind);
+  const { format } = CadastroImportFileQuerySchema.parse(req.query);
+  return download(res, await templateFile(kind, format));
+});
+
+export const getCadastroImportErrors = inUnit('read', async (user, scope, req, res) => {
+  const query = CadastroImportFileQuerySchema.parse(req.query);
+  const service = getFactory().getCadastroImportReadService();
+  return download(res, await service.errors(user, scope, req.params.jobId, query));
+});
 
 export const listCadastroImportJobs = inUnit('read', async (user, scope, req, res) => {
   const query = ListCadastroImportJobsQuerySchema.parse(req.query);

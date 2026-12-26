@@ -5,15 +5,18 @@
  * Run: npx jest src/features/integration/services/__tests__/CadastroImportUpload --selectProjects integration --runInBand
  */
 import fs from 'node:fs';
+import request from 'supertest';
 import path from 'node:path';
 import prisma from '@/lib/prisma';
 import { ATTACHMENTS_DIR } from '@/config/env';
-import { pushTestSchema, resetDb, disconnectDb, seedUnit } from '@test/helpers';
+import { pushTestSchema, resetDb, disconnectDb, seedUnit, authHeader } from '@test/helpers';
 import * as storage from '@/lib/attachmentStorage';
 import { getFactory } from '@/lib/factory';
-import { csv, liveData, rowsOf, setupOwner, tableId, upload, UNIT } from './cadastroImportFixtures';
+import { serializeTable } from '@/lib/spreadsheet';
+import { app, csv, liveData, rowsOf, setupOwner, tableId, upload, UNIT } from './cadastroImportFixtures';
 
 const CUSTOMERS = 'IMPORT_CUSTOMERS';
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const THREE = csv(
   'nome;cpf_cnpj;email;telefone',
   'José;529.982.247-25;jose@x.com;11987654321',
@@ -139,6 +142,55 @@ describe('envio e prévia', () => {
     const rows = await rowsOf(auth, res.body.data.job.id);
     expect(rows.map((r) => r.status)).toEqual(['INVALID', 'VALID']);
     expect(rows[0].errors).toEqual([expect.objectContaining({ code: 'EXAMPLE_ROW' })]);
+  });
+});
+
+describe('modelo e arquivo de erros (IP-7, IP-15)', () => {
+  it('baixa o modelo e o arquivo de erros do job; outro dono não baixa', async () => {
+    const { auth } = await setupOwner();
+    const template = await request(app).get(`/api/cadastro-imports/${UNIT}/templates/IMPORT_CUSTOMERS`).query({ format: 'csv' }).set(auth);
+    expect(template.status).toBe(200);
+    expect(template.headers['content-disposition']).toBe('attachment; filename="modelo-clientes.csv"');
+    expect(template.text).toContain('nome*;cpf_cnpj');
+    expect((await request(app).get(`/api/cadastro-imports/${UNIT}/templates/OUTRO`).set(auth)).status).toBe(400);
+
+    const res = await upload(auth, CUSTOMERS, csv('nome;email', 'Ana;ana@x.com', 'Bia;nada'));
+    const path = `/api/cadastro-imports/${UNIT}/jobs/${res.body.data.job.id}/errors`;
+    const errors = await request(app).get(path).query({ format: 'csv' }).set(auth);
+    expect(errors.status).toBe(200);
+    expect(errors.text).toContain('3;email;');
+    expect(errors.text).toContain(';Bia;nada');
+    expect(errors.text).not.toContain('ana@x.com');
+
+    const other = await prisma.user.create({ data: { username: 'outra', email: 'outra@test.co', name: 'o', password: 'x' } });
+    await seedUnit({ userId: other.id, id: 'unit-alheia' });
+    const otherAuth = authHeader({ id: other.id, username: other.username });
+    expect((await request(app).get(path.replace(UNIT, 'unit-alheia')).set(otherAuth)).status).toBe(404);
+  });
+
+  it.each(['csv', 'xlsx'] as const)('arquivo de erros em %s reenviado sem corrigir: preço numérico com 3 casas continua recusado', async (format) => {
+    const { auth } = await setupOwner();
+    const sheet = await serializeTable({
+      headers: ['nome', 'categoria', 'preco', 'duracao_min'],
+      rows: [['Corte', 'Cabelo', 12.345, 45], ['', 'Cabelo', 49.9, 30]],
+    }, 'xlsx');
+    const xlsx = { filename: 'servicos.xlsx', contentType: XLSX_MIME };
+    const first = await upload(auth, 'IMPORT_SERVICES', sheet, xlsx);
+    expect(first.body).toMatchObject({ data: { job: { validRows: 0, invalidRows: 2 } } });
+
+    const errors = await request(app)
+      .get(`/api/cadastro-imports/${UNIT}/jobs/${first.body.data.job.id}/errors`)
+      .query({ format }).set(auth).buffer(true)
+      .parse((res, done) => {
+        const parts: Buffer[] = [];
+        res.on('data', (part: Buffer) => parts.push(part));
+        res.on('end', () => done(null, Buffer.concat(parts)));
+      });
+    // Como texto, `12.345` voltaria como milhar: R$ 12.345,00 no lugar de R$ 12,35.
+    const again = await upload(auth, 'IMPORT_SERVICES', errors.body as Buffer, format === 'xlsx' ? xlsx : {});
+    expect(again.body.data.job).toMatchObject({ validRows: 0, invalidRows: 2 });
+    const rows = await rowsOf(auth, again.body.data.job.id);
+    expect(rows.map((r) => r.errors.map((e: { field: string }) => e.field))).toEqual([['preco'], ['nome']]);
   });
 });
 

@@ -5,6 +5,7 @@ import type { AccountingScope } from '../../platform/public/accountingScope.type
 import type { CadastroImportKind } from '../../accounting/public/dataExchange.types';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type {
+  CadastroImportFileQuery,
   CadastroImportJobListResponse,
   CadastroImportJobResponse,
   CadastroImportRowListResponse,
@@ -12,10 +13,11 @@ import type {
   ListCadastroImportRowsQuery,
 } from '../dtos/CadastroImportDto';
 import type { CadastroImportPolicy } from '../policies/CadastroImportPolicy';
+import { errorFile, type CadastroFile } from './cadastroImport/files';
 import type { ICadastroImportStore } from './cadastroImport/ICadastroImportStore';
 import { describeJobs, KIND_TABLE, toRowResponse } from './cadastroImport/jobResponse';
 
-/** Lista, resumo e linhas das importações de cadastro. */
+/** Lista, resumo, linhas e arquivo de erros das importações de cadastro. */
 export class CadastroImportReadService {
   constructor(
     private readonly store: ICadastroImportStore,
@@ -47,6 +49,13 @@ export class CadastroImportReadService {
     await this.readableJob(user, scope, jobId);
     const { items, total } = await this.store.listCadastroRows(scope, jobId, query);
     return { items: items.map(toRowResponse), total, page: query.page, limit: query.limit };
+  }
+
+  /** Arquivo com as linhas `INVALID` e `FAILED` (IP-15). */
+  async errors(user: UserContext, scope: AccountingScope, jobId: string, query: CadastroImportFileQuery): Promise<CadastroFile> {
+    await this.readableJob(user, scope, jobId);
+    const rows = await this.store.findRowsByJob(scope, jobId);
+    return errorFile(rows, query.format);
   }
 
   /** Job de outro dono ou de outra unidade responde 404, igual a inexistente. */

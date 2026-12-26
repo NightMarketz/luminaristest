@@ -25,6 +25,31 @@
  *       400: { description: "Arquivo inválido, coluna obrigatória ausente, IMPORT_TOO_MANY_ROWS ou módulo não instalado" }
  *       403: { description: Sem permissão de gravar na tabela do tipo }
  *       409: { description: "FILE_ALREADY_IMPORTED: previousJobId, importedAt e remaining" }
+ * /api/cadastro-imports/{unitId}/templates/{kind}:
+ *   get:
+ *     summary: Modelo da planilha, com o cabeçalho (obrigatórias com *) e uma linha de exemplo
+ *     tags: [CadastroImports]
+ *     parameters:
+ *       - { in: path, name: unitId, required: true, schema: { type: string } }
+ *       - in: path
+ *         name: kind
+ *         required: true
+ *         schema: { type: string, enum: [IMPORT_CUSTOMERS, IMPORT_PRODUCTS, IMPORT_SERVICES] }
+ *       - { in: query, name: format, schema: { type: string, enum: [csv, xlsx], default: xlsx } }
+ *     responses:
+ *       200: { description: Arquivo CSV ou XLSX }
+ *       400: { description: Tipo ou formato desconhecido }
+ * /api/cadastro-imports/{unitId}/jobs/{jobId}/errors:
+ *   get:
+ *     summary: Arquivo com as linhas inválidas e as que falharam (linha, campo, mensagem e colunas originais)
+ *     tags: [CadastroImports]
+ *     parameters:
+ *       - { in: path, name: unitId, required: true, schema: { type: string } }
+ *       - { in: path, name: jobId, required: true, schema: { type: string } }
+ *       - { in: query, name: format, schema: { type: string, enum: [csv, xlsx], default: xlsx } }
+ *     responses:
+ *       200: { description: "Arquivo; depois da limpeza de 30 dias, só linha, campo e motivo" }
+ *       404: { description: Job inexistente, de outro dono ou de outra unidade }
  * /api/cadastro-imports/{unitId}/jobs:
  *   get:
  *     summary: Lista as importações de cadastro da unidade, da mais nova para a mais antiga

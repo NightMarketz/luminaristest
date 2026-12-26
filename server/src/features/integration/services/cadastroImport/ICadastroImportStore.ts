@@ -34,6 +34,8 @@ export interface ICadastroImportStore extends ICadastroJobCounters {
     jobId: string,
     filter: { status?: string; page: number; limit: number },
   ): Promise<Page<AccountingDataExchangeRow>>;
+  /** Todas as linhas do job, na ordem do arquivo. */
+  findRowsByJob(scope: AccountingScope, jobId: string): Promise<AccountingDataExchangeRow[]>;
   createJob(data: CreateJobInput, tx?: Prisma.TransactionClient): Promise<AccountingDataExchangeJob>;
   createRows(rows: CreateRowInput[], tx?: Prisma.TransactionClient): Promise<number>;
   findPriorCadastroJob(

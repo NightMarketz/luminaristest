@@ -217,8 +217,12 @@ export class CadastroImportUploadService {
       unitId: scope.unitId,
       jobId,
       rowNumber: row.rowNumber,
-      // Pares, não objeto: um cabeçalho numérico mudaria a ordem das colunas no arquivo de erros.
-      rawJson: JSON.stringify(sheet.headers.map((header, col) => [header, sheet.rows[index][col].text])),
+      // Pares, não objeto: um cabeçalho numérico mudaria a ordem das colunas no arquivo de erros. Número continua número:
+      // como texto, `12.345` seria lido como milhar quando o arquivo de erros voltasse.
+      rawJson: JSON.stringify(sheet.headers.map((header, col) => {
+        const cell = sheet.rows[index][col];
+        return [header, cell.kind === 'number' ? cell.number : cell.text];
+      })),
       normalizedJson: row.status === 'VALID' ? JSON.stringify({ targetId, unitId, data, unitData }) : null,
       status: row.status,
       action: row.action,
