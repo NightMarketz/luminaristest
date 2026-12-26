@@ -66,6 +66,8 @@
  *    Fora disso, a fixture é idêntica.
  *  - BE-INCR-CADASTRO-PRODUTO CP-1: `products.schema.fields` ganha `isActive` no fim, em cada cenário (mesmo campo de
  *    `services`). Aplicado por script; fora disso, a fixture é idêntica.
+ *  - BE-INCR-IMPORTACAO-PLANILHA PR-2b (IP-21, F-IP-5 (a)): em cada cenário, só o `required` de `customers.email` passa de
+ *    `true` para `false`. Aplicado por script sobre a fixture anterior.
  *  - BE-INCR-CADASTRO-PRODUTO CP-7 e CP-9: `productUnits.schema.fields` ganha `reorderPoint` e `nextExpiryDate` no fim, em
  *    cada cenário. Aplicado por script; fora disso, a fixture é idêntica.
  *

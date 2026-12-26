@@ -18,6 +18,8 @@ import {
 const SPREADSHEET_MIME_TYPES = new Set([
   'text/csv',
   'text/plain',
+  // Windows com Excel instalado: o navegador manda `.csv` com este tipo. O formato sai do conteúdo/extensão, não daqui.
+  'application/vnd.ms-excel',
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/octet-stream',
 ]);

@@ -297,6 +297,7 @@
       "autoHealEligible": false
     },
     {
+<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
       "id": "ALT-029",
       "source": "platform_mail",
       "event": "job_failed",
@@ -354,6 +355,17 @@
       "emitters": ["server/src/features/email/services/platformMailAlert.ts"],
       "trigger": "Há e-mail para enviar e faltam variáveis PLATFORM_MAIL_* na instância.",
       "expectedAction": "Definir PLATFORM_MAIL_CLIENT_ID, PLATFORM_MAIL_CLIENT_SECRET, PLATFORM_MAIL_REFRESH_TOKEN e PLATFORM_MAIL_FROM no .env da instância e recriar o contêiner.",
+=======
+      "id": "ALT-030",
+      "source": "cadastro_import_retention",
+      "event": "job_failed",
+      "catalogLogEvent": "job.failed",
+      "metricName": null,
+      "severity": "warning",
+      "emitters": ["server/src/jobs/CadastroImportRetentionScheduler.ts"],
+      "trigger": "A limpeza da importação de cadastro falhou, inteira ou em algum job: arquivo ou dado pessoal da planilha pode ter passado do prazo (7 e 30 dias).",
+      "expectedAction": "Inspecionar logs job.failed de cadastro_import_retention pelos jobIds, a permissão de ATTACHMENTS_DIR e o SQLite. O ciclo seguinte tenta de novo o que sobrou.",
+>>>>>>> dev/recorte-planilha
       "autoHealEligible": false
     }
   ]

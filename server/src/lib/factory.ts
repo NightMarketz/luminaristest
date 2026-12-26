@@ -64,6 +64,13 @@ import { AccountingScopeResetRepository } from '../features/accounting/repositor
 import { DocumentAttachmentRepository } from '../features/accounting/repositories/DocumentAttachmentRepository';
 import { ReconciliationRepository } from '../features/accounting/repositories/ReconciliationRepository';
 import { DataExchangeRepository } from '../features/accounting/repositories/DataExchangeRepository';
+import { CadastroImportPolicy } from '../features/integration/policies/CadastroImportPolicy';
+import { CadastroImportReadService } from '../features/integration/services/CadastroImportReadService';
+import { CadastroImportUploadService } from '../features/integration/services/CadastroImportUploadService';
+import { CadastroImportCommitService } from '../features/integration/services/CadastroImportCommitService';
+import { CadastroImportUndoService } from '../features/integration/services/CadastroImportUndoService';
+import { CadastroUsageRepository } from '../features/integration/repositories/CadastroUsageRepository';
+import { DynamicRowVersionReaderService } from '../features/dynamicTables/services/DynamicRowVersionReaderService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
 import { ReferentialMappingRepository } from '../features/accounting/repositories/ReferentialMappingRepository';
 import { ReferentialAccountRepository } from '../features/accounting/repositories/ReferentialAccountRepository';
@@ -438,6 +445,10 @@ import { PresetService } from '../features/dynamicTables/services/PresetService'
 import { FieldCustomizationService } from '../features/interview/services/FieldCustomizationService';
 import { SystemProvisioningService } from '../features/onboarding/services/SystemProvisioningService';
 import * as attachmentStorage from './attachmentStorage';
+import {
+  CadastroImportRetentionService,
+  type ICadastroImportRetentionService,
+} from '../features/integration/services/CadastroImportRetentionService';
 import { kpiCacheService } from '../features/analytics/services/KpiCacheService';
 import { DynamicTableWriteEffects } from '../features/integration/services/DynamicTableWriteEffects';
 import { SystemProvisioningPolicy } from '../features/onboarding/policies/SystemProvisioningPolicy';
@@ -1214,7 +1225,12 @@ export class ApplicationFactory {
     documentAttachment: DocumentAttachmentService;
     sourceDocumentUpload: SourceDocumentUploadService;
     dataExchangeExport: DataExchangeExportService;
+    cadastroImportRetention: ICadastroImportRetentionService;
     dataExchangeImport: DataExchangeImportService;
+    cadastroImportRead: CadastroImportReadService;
+    cadastroImportUpload: CadastroImportUploadService;
+    cadastroImportCommit: CadastroImportCommitService;
+    cadastroImportUndo: CadastroImportUndoService;
     receipt: ReceiptService;
     danfe: DanfeService; // NFE-DANFE-IBSCBS PR-3 (item 20)
     sped: SpedGenerationService;
@@ -1516,6 +1532,8 @@ export class ApplicationFactory {
     // BE-INCR-DT-NO-CONSUMER-CALLS (F1 → b): o motor não chama consumidor; quem orquestra a escrita
     // (controller ou serviço de integração) chama estes efeitos depois do commit.
     const dynamicTableWriteEffects = new DynamicTableWriteEffects(knowledgeGraphService, kpiCacheService);
+    // IP-18: repositório próprio porque os métodos de guarda ficam fora de `IDataExchangeRepository` (contábil).
+    const cadastroImportRetentionService = new CadastroImportRetentionService(new DataExchangeRepository(), attachmentStorage);
 
     // RAG-PR-B item 13: o único caminho de busca nos documentos (rota e ferramenta search_documents).
     const documentSearchService = new DocumentSearchService(
@@ -2585,6 +2603,39 @@ export class ApplicationFactory {
         { relatorio: (scope, competencia) => this.services.taxOptimizationReport.relatorio(scope, competencia) },
         withholdingService, // RETENCOES-FONTE PR-4 (item 32): EXPORT_RETENCOES
       ),
+      // BE-INCR-IMPORTACAO-PLANILHA: o repositório contábil entra pela porta de `integration` (regra M1a).
+      cadastroImportRead: new CadastroImportReadService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        new CadastroImportPolicy(this.policies.dynamicTable),
+      ),
+      cadastroImportUpload: new CadastroImportUploadService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+      ),
+      cadastroImportCommit: new CadastroImportCommitService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new DynamicRowVersionReaderService((tx) => new DynamicTableVersionRepository(tx)),
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+        dynamicTableWriteEffects,
+        cadastroImportRetentionService,
+      ),
+      cadastroImportUndo: new CadastroImportUndoService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new DynamicRowVersionReaderService((tx) => new DynamicTableVersionRepository(tx)),
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+        dynamicTableWriteEffects,
+        new CadastroUsageRepository(),
+      ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
         this.policies.accounting,
@@ -2933,6 +2984,8 @@ export class ApplicationFactory {
         new StateManager(this.repositories.interviewSession, presetService),
         chatOpenAIService,
       ),
+      // BE-INCR-IMPORTACAO-PLANILHA IP-18: guarda e limpeza da importação de cadastro (rotina e "Resetar sistema").
+      cadastroImportRetention: cadastroImportRetentionService,
       // BE-INCR-SEED-UNIDADE-E-ENV (nó SEED-UNITS): monta o sistema do usuário (onboarding HTTP + seed contábil).
       systemProvisioning: new SystemProvisioningService(
         dynamicTableService,
@@ -2956,6 +3009,7 @@ export class ApplicationFactory {
           attachments: this.repositories.attachment,
           attachmentStorage,
           kpiCache: kpiCacheService,
+          cadastroImports: cadastroImportRetentionService,
         },
         dynamicTableWriteEffects,
         BR_DEFAULT_TIME_ZONE, // BE-INCR-ESCALA-BASE F-ESC-18: a 1ª unidade nasce com o fuso da borda BR
@@ -3301,7 +3355,12 @@ export class ApplicationFactory {
   public getDocumentAttachmentService = (): DocumentAttachmentService => this.services.documentAttachment;
   public getSourceDocumentUploadService = (): SourceDocumentUploadService => this.services.sourceDocumentUpload;
   public getDataExchangeExportService = (): DataExchangeExportService => this.services.dataExchangeExport;
+  public getCadastroImportRetentionService = (): ICadastroImportRetentionService => this.services.cadastroImportRetention;
   public getDataExchangeImportService = (): DataExchangeImportService => this.services.dataExchangeImport;
+  public getCadastroImportReadService = (): CadastroImportReadService => this.services.cadastroImportRead;
+  public getCadastroImportUploadService = (): CadastroImportUploadService => this.services.cadastroImportUpload;
+  public getCadastroImportCommitService = (): CadastroImportCommitService => this.services.cadastroImportCommit;
+  public getCadastroImportUndoService = (): CadastroImportUndoService => this.services.cadastroImportUndo;
   public getReceiptService = (): ReceiptService => this.services.receipt;
   public getDanfeService = (): DanfeService => this.services.danfe;
   public getSpedGenerationService = (): SpedGenerationService => this.services.sped;

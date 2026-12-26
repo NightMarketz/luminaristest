@@ -3,6 +3,7 @@ import app from './app';
 import { getVecIndex } from './lib/vector/sqliteVec';
 import { vecOrphanSweepScheduler } from './jobs/VecOrphanSweepScheduler';
 import { dataExchangeStaleSweepScheduler } from './jobs/DataExchangeStaleSweepScheduler';
+import { cadastroImportRetentionScheduler } from './jobs/CadastroImportRetentionScheduler';
 import { proposalExpiryScheduler } from './jobs/ProposalExpiryScheduler';
 import { teammateTurnWorker } from './jobs/TeammateTurnWorker';
 import { documentProcessingWorker } from './jobs/DocumentProcessingWorker';
@@ -69,6 +70,7 @@ async function bootstrap(): Promise<void> {
     ptaxRateScheduler.start(); // BE-INCR-CRM-REPORT-BUILDER PR-1 (item 23): PTAX de fechamento do BCB
     vecOrphanSweepScheduler.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-A item 9: vetor sem Chunk, diário
     dataExchangeStaleSweepScheduler.start(); // EFX F-18.2: job de exportação preso em PROCESSING → FAILED
+    cadastroImportRetentionScheduler.start(); // IP-18: arquivo (7 dias) e dado pessoal da prévia (30 dias)
     proposalExpiryScheduler.start(); // BE-INCR-TEAMMATES PR-7 item 33: proposta vencida → EXPIRED
     teammateTurnWorker.start(); // BE-INCR-TEAMMATES PR-4 item 21: sem REDIS_URL não faz nada (item 22)
     documentProcessingWorker.start(); // BE-INCR-RAG-DOCUMENTOS RAG-PR-D item 25: com ou sem REDIS_URL
@@ -138,7 +140,11 @@ function gracefulShutdown() {
   ptaxRateScheduler.stop();
   proposalExpiryScheduler.stop();
   documentMaintenanceScheduler.stop();
+<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
   emailDeliveryScheduler.stop();
+=======
+  cadastroImportRetentionScheduler.stop();
+>>>>>>> dev/recorte-planilha
   clearTimeout(purgeStartTimer);
   clearInterval(purgeInterval);
   clearInterval(processingWatchdog);

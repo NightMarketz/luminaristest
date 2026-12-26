@@ -1,10 +1,14 @@
 import type { Response } from 'express';
 import { ZodError, ZodIssue } from 'zod';
+<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
 <<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
 import { AppError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, ProductCodeAmbiguousError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
 =======
 import { AdjustmentReversalRefusedError, AppError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
 >>>>>>> dev/ensaio-estoque
+=======
+import { AppError, CadastroImportError, LinhaLegalComDependenteError, ModuleNotInstalledError, ReportTooLargeError, RetencaoExcedePagamentoError, RoleOverrideCompileDraftError, SystemResetBlockedByAccountingError, ValidationError } from './errors';
+>>>>>>> dev/recorte-planilha
 import { logger } from './logger';
 import { LlmProviderError, type LlmProviderErrorKind } from './llm/LlmProvider';
 
@@ -63,11 +67,15 @@ export function handleApiError(error: unknown, res: Response): void {
       code: error.errorCode,
       message: error.message,
     };
+<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
 <<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
     if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError || error instanceof ProductCodeAmbiguousError) && error.details) {
 =======
     if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError || error instanceof AdjustmentReversalRefusedError) && error.details) {
 >>>>>>> dev/ensaio-estoque
+=======
+    if ((error instanceof ValidationError || error instanceof ModuleNotInstalledError || error instanceof ReportTooLargeError || error instanceof RoleOverrideCompileDraftError || error instanceof SystemResetBlockedByAccountingError || error instanceof RetencaoExcedePagamentoError || error instanceof CadastroImportError) && error.details) {
+>>>>>>> dev/recorte-planilha
       responseBody.details = error.details;
     }
     // Bloqueio do segundo fator (BRIEF item 17): o tempo de espera vai no primeiro nível.

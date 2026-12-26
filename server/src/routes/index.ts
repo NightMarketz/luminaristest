@@ -15,6 +15,7 @@ import analyticsRoutes from './analytics';
 import analyticsDefinitionsRoutes from './analyticsDefinitions';
 import crmRoutes from './crm';
 import accountingRoutes from './accounting';
+import cadastroImportRoutes from './cadastroImport';
 import accountingBindingRoutes from './accounting-binding';
 import accountingKitRoutes from './accounting-kit';
 import payableRoutes from './payables';
@@ -84,6 +85,7 @@ router.use('/docs', docsRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/analytics/definitions', analyticsDefinitionsRoutes);
 router.use('/crm', crmRoutes);
+router.use('/cadastro-imports', cadastroImportRoutes); // BE-INCR-IMPORTACAO-PLANILHA PR-2
 router.use('/accounting/tax-assessments', taxAssessmentRoutes); // BE-INCR-TAX-ASSESSMENT Fase A PR-2 (nó X7) — antes de /accounting
 router.use('/accounting/tax-obligations', taxObligationRoutes); // BE-INCR-CICLO-FISCAL PR-1 — antes de /accounting
 router.use('/accounting/simples', simplesRoutes); // BE-INCR-SIMPLES-NACIONAL PR-2 (nó X14) — antes de /accounting

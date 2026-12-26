@@ -49,6 +49,8 @@ export interface SystemResetOwners {
   attachments: Pick<IAttachmentRepository, 'softDeleteByUserId'>;
   /** Remoção do binário do anexo (`lib/attachmentStorage.deleteFile`). */
   attachmentStorage: { deleteFile(storageKey: string): Promise<void> };
+  /** IP-18: jobs de importação de cadastro (linhas com dado pessoal e arquivo bruto). */
+  cadastroImports: { purgeByOwner(ownerUserId: string): Promise<void> };
   /** Cache de KPI em memória (E4) — invalidado no fim do reset. */
   kpiCache: Pick<KpiCacheService, 'invalidate'>;
 }
@@ -169,6 +171,7 @@ export class SystemProvisioningService implements ISystemProvisioningService {
         logger.warn(`Reset: falha ao remover o arquivo do anexo ${att.id} do usuário ${userId} — segue.`, { error });
       }
     }
+    await o.cadastroImports.purgeByOwner(userId);
     o.kpiCache.invalidate(userId);
   }
 

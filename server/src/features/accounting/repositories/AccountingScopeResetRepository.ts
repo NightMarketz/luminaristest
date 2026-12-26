@@ -5,6 +5,7 @@ import {
   ACCOUNTING_RESET_SETUP,
   ACCOUNTING_RESET_SETUP_USER_LEVEL,
 } from '../models/accountingResetClassification';
+import { CADASTRO_IMPORT_KINDS } from '../models/DataExchange.model';
 import type { BlockingTable, SetupTable, SplitTable } from '../models/accountingResetClassification';
 import type { IAccountingScopeResetRepository, SetupCounts } from './IAccountingScopeResetRepository';
 
@@ -28,6 +29,12 @@ const SPLIT_BLOCKING_WHERE: Record<SplitTable, Record<string, unknown>> = {
   TaxObligationOccurrence: { OR: [{ markedById: { not: null } }, { sourceId: { not: null } }, { informedInput: { not: Prisma.AnyNull } }] },
 };
 
+/** IP-5: importação de cadastro (cliente, produto, serviço) não é movimento contábil: não bloqueia o reset. */
+const NOT_A_MOVEMENT: Partial<Record<BlockingTable, Record<string, unknown>>> = {
+  AccountingDataExchangeJob: { kind: { notIn: [...CADASTRO_IMPORT_KINDS] } },
+  AccountingDataExchangeRow: { job: { kind: { notIn: [...CADASTRO_IMPORT_KINDS] } } },
+};
+
 /** `JournalEntry` → `tx.journalEntry` (o teste-guarda confere que todo nome classificado tem delegate). */
 export function resetDelegate(tx: Prisma.TransactionClient, model: string): UserScopedDelegate {
   return (tx as unknown as Record<string, UserScopedDelegate>)[model.charAt(0).toLowerCase() + model.slice(1)];
@@ -45,7 +52,7 @@ export class AccountingScopeResetRepository implements IAccountingScopeResetRepo
   public async countBlocking(userId: string, tx: Prisma.TransactionClient): Promise<Array<{ table: BlockingTable; count: number }>> {
     const out: Array<{ table: BlockingTable; count: number }> = [];
     for (const table of ACCOUNTING_RESET_BLOCKING) {
-      const count = await resetDelegate(tx, table).count({ where: { userId } });
+      const count = await resetDelegate(tx, table).count({ where: { userId, ...NOT_A_MOVEMENT[table] } });
       if (count > 0) out.push({ table, count });
     }
     for (const table of Object.keys(SPLIT_BLOCKING_WHERE) as SplitTable[]) {
