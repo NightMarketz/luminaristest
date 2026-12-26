@@ -8,9 +8,10 @@ import { z } from 'zod';
  * vigência. `RegrasFolha` é o único caminho de número de regra para as calculadoras do F2 (§0.1 do BRIEF): nelas não há
  * literal numérico de regra legal.
  */
-import { exigirLinhaVigente, ParametroLegalAusenteError, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { exigirLinhaVigente, linhasEmVigor, ParametroLegalAusenteError, SemLinhaVigenteError, type LinhaLegal } from '../../legalParameters/models/legalParameter';
+import { primeiroDia, ultimoDia, type Competencia } from './competencia';
 import type { DpLegalTable } from './legalTables';
-import { CATEGORIAS_NUCLEO, CHAVES_IDADE_POR_CATEGORIA, type CategoriaNucleo, type RegrasIdade } from './vinculo';
+import { CATEGORIAS_NUCLEO, CHAVES_IDADE_POR_CATEGORIA, vespera, type CategoriaNucleo, type RegrasIdade } from './vinculo';
 import type { MesesFerias } from './ferias';
 import { DIAS_SEMANA, type DiaSemana } from './escala';
 
@@ -146,6 +147,37 @@ export function regrasFolha(fotografia: readonly LinhaLegal[], data: string): Re
     salarioFamiliaIdadeMax: i('SALARIO_FAMILIA_IDADE_MAX'),
     encargoPorCategoria,
   };
+}
+
+/** Um trecho do mês com o mesmo limite semanal e o mesmo repouso mínimo (datas inclusivas). */
+export interface TrechoJornada {
+  inicio: string;
+  fim: string;
+  limiteSemanalMin: ValorRegra<number>;
+  repousoDiasMin: ValorRegra<number>;
+}
+
+/**
+ * Dono, 24/12/2026 (DSR de 12/2026 fatiado em 16/12) — o mês cortado em cada `vigenteDesde` que cai dentro dele, das
+ * linhas `JORNADA_LIMITE_SEMANAL_MIN` e `REPOUSO_DIAS_MIN`. Cada trecho lê a regra vigente no seu último dia; trechos
+ * vizinhos com os mesmos números se juntam (linha republicada com o mesmo valor não corta o mês).
+ */
+export function trechosJornada(fotografia: readonly LinhaLegal[], competencia: Competencia): TrechoJornada[] {
+  const de = primeiroDia(competencia);
+  const ate = ultimoDia(competencia);
+  const cortes = linhasEmVigor(fotografia)
+    .filter((l) => l.tabela === 'FOLHA_REGRA' && (l.chave === 'JORNADA_LIMITE_SEMANAL_MIN' || l.chave === 'REPOUSO_DIAS_MIN') && l.vigenteDesde > de && l.vigenteDesde <= ate)
+    .map((l) => l.vigenteDesde);
+  const inicios = [...new Set([de, ...cortes])].sort();
+  const out: TrechoJornada[] = [];
+  inicios.forEach((inicio, i) => {
+    const fim = i + 1 < inicios.length ? vespera(inicios[i + 1]) : ate;
+    const t: TrechoJornada = { inicio, fim, limiteSemanalMin: regraInt(fotografia, 'JORNADA_LIMITE_SEMANAL_MIN', fim), repousoDiasMin: regraInt(fotografia, 'REPOUSO_DIAS_MIN', fim) };
+    const ant = out[out.length - 1];
+    if (ant && ant.limiteSemanalMin.valor === t.limiteSemanalMin.valor && ant.repousoDiasMin.valor === t.repousoDiasMin.valor) out[out.length - 1] = { ...t, inicio: ant.inicio };
+    else out.push(t);
+  });
+  return out;
 }
 
 /**

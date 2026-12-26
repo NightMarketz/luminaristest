@@ -8,16 +8,18 @@ import {
   DP_SNAPSHOT_VERSAO_FORMATO,
   DpSnapshotSchema,
   lerOuAusente,
+  linhasIrrfNaData,
   normalizarSnapshot,
   parametrosParaJson,
   regrasParaJson,
+  trechosParaJson,
   type DpSnapshot,
   type Roteiro,
   type VinculoSnapshot,
 } from '../models/folha/snapshot';
 import type { DpLegalTable } from '../models/legalTables';
 import { parametrosFolha, TABELAS_PARAMETROS_FOLHA } from '../models/parametrosFolha';
-import { regrasFolha, TABELAS_REGRAS_FOLHA } from '../models/regrasFolha';
+import { regrasFolha, TABELAS_REGRAS_FOLHA, trechosJornada } from '../models/regrasFolha';
 import { vigenteEm } from '../models/vigencia';
 import { CATEGORIAS_NUCLEO, idadeEm, type CategoriaNucleo } from '../models/vinculo';
 import type { DpPortResolver, ModulosAtivosEm } from '../ports/DpPortResolver';
@@ -28,7 +30,13 @@ import type { IDpLancamentoRepository } from '../repositories/IDpLancamentoRepos
 import type { IDpVinculoRepository } from '../repositories/IDpVinculoRepository';
 
 /** As tabelas legais que o snapshot lê da fotografia (G2, item 67 e os feriados do item 69). */
-export const TABELAS_SNAPSHOT = [...TABELAS_PARAMETROS_FOLHA, ...TABELAS_REGRAS_FOLHA, 'FERIADO_NACIONAL', 'FERIADO_LOCAL'] as const satisfies readonly (DpLegalTable | 'FERIADO_NACIONAL' | 'FERIADO_LOCAL')[];
+export const TABELAS_SNAPSHOT = [
+  ...TABELAS_PARAMETROS_FOLHA,
+  ...TABELAS_REGRAS_FOLHA,
+  'FERIADO_NACIONAL',
+  'FERIADO_LOCAL',
+  'RETENCAO',
+] as const satisfies readonly (DpLegalTable | 'FERIADO_NACIONAL' | 'FERIADO_LOCAL' | 'RETENCAO')[];
 
 /** Itens 8 e 43 — o que a mesma fonte já pagou ao vínculo no mês do pagamento e o último adiantamento da competência. */
 export interface PagamentosAnterioresDoVinculo {
@@ -89,7 +97,8 @@ const tocaMes = (v: { vigenteDesde: string; vigenteAte: string | null }, de: str
  * dos sindicatos das versões (G7), os afastamentos que tocam o mês (G8), os lançamentos da competência (item 16), os
  * itens da porta de jornada (item 18), os dependentes vigentes na data de pagamento (item 13), os módulos ativos (G10),
  * as outras remunerações (item 77), os parâmetros legais no último dia da competência e na data de pagamento (item 8;
- * L4 da cédula `D-2026-11-21-PES4-F2-PR3-PR4-LACUNAS`) e as regras no último dia da competência. Nenhuma leitura de
+ * L4 da cédula `D-2026-11-21-PES4-F2-PR3-PR4-LACUNAS`) e as regras no último dia da competência,
+ * mais o limite semanal e o repouso mínimo por trecho do mês. Nenhuma leitura de
  * `employees` (D-2 do F0+F1). O resultado passa pelo schema do contrato e sai normalizado (item 28).
  */
 /** `tx`: a transação do `calcular` (item 51, PR-5) — as leituras de DP passam por ela (gate dentro da tx). */
@@ -156,6 +165,7 @@ export class DpSnapshotService {
             minutosSemanais: x.jornada.minutosSemanais,
             tipoJornada: x.jornada.tipoJornada,
             escala: escalaDaJornada(x.jornada),
+            tempoParcial: x.jornada.tempoParcial,
           },
           cargoId: x.cargoId,
           cargoNome: x.cargo?.nome ?? null,
@@ -180,6 +190,7 @@ export class DpSnapshotService {
             ...(l.quantidadeMin !== null ? { quantidadeMin: l.quantidadeMin } : {}),
             ...(l.valorCents !== null ? { valorCents: l.valorCents.toString() } : {}),
             origem: l.origem as 'MANUAL' | 'MODULO',
+            ...(l.data !== null ? { data: l.data } : {}),
           })),
           ...apurada.itens.map((i) => ({ id: null, rubrica: i.rubrica, quantidadeMin: i.quantidadeMin, origem: 'MODULO' as const, ...(i.data ? { data: i.data } : {}) })),
         ],
@@ -211,9 +222,11 @@ export class DpSnapshotService {
       parametros: {
         competencia: lerOuAusente(() => parametrosFolha(fotografia, ate), parametrosParaJson),
         pagamento: lerOuAusente(() => parametrosFolha(fotografia, dataPagamento), parametrosParaJson),
+        irrfPagamento: linhasIrrfNaData(fotografia, dataPagamento),
         ...(adiantamentoBp !== undefined ? { adiantamentoBp } : {}),
       },
       regras: lerOuAusente(() => regrasFolha(fotografia, ate), regrasParaJson),
+      regrasJornada: lerOuAusente(() => trechosJornada(fotografia, competencia), trechosParaJson),
       feriados: Object.fromEntries(unidades.map((u) => [u, feriadosDoMes(competencia, fotografia, codMun.get(u) ?? null)])),
       modulosAtivos: [...modulosAtivos],
       vinculos,

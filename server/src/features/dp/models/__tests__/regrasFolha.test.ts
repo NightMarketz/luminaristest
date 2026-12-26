@@ -13,7 +13,8 @@ import { createFormatRegistry } from '../../../legalParameters/models/formatRegi
 import { ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS } from '../../../accounting/paises/br/legalParameters';
 import { DP_BR_LEGAL_PARAMETER_FORMATS } from '../../paises/br/legalParameters';
 import { CATEGORIAS_NUCLEO } from '../vinculo';
-import { encargoDaCategoria, regrasFolha, regraInt } from '../regrasFolha';
+import type { Competencia } from '../competencia';
+import { encargoDaCategoria, regrasFolha, regraInt, trechosJornada } from '../regrasFolha';
 
 // PAIS-NA-BORDA-F3 item 8: a mesma regra de antes, agora declarada pela borda (contabilidade BR + DP BR).
 const erroDeFormato = createFormatRegistry([...ACCOUNTING_BR_LEGAL_PARAMETER_FORMATS, ...DP_BR_LEGAL_PARAMETER_FORMATS]).formatError;
@@ -131,5 +132,31 @@ describe('DP-F2 PR-0R item 67 — regrasFolha(fotografia, data)', () => {
     const nova = { ...base, id: 'nova', valorInt: 6000, supersedesId: base.id };
     expect(v(regraInt([...LINHAS, { ...nova, status: 'DRAFT' }], 'HE_ADICIONAL_BP', '2026-03-15'))).toBe(5000);
     expect(v(regraInt([...LINHAS, nova], 'HE_ADICIONAL_BP', '2026-03-15'))).toBe(6000);
+  });
+});
+
+describe('trechosJornada — o mês cortado onde o limite semanal ou o repouso mínimo muda (DSR fatiado, dono 24/12)', () => {
+  const trechos = (competencia: string, foto: readonly LinhaLegal[] = VIGENTES) =>
+    trechosJornada(foto, competencia as Competencia).map((t) => [t.inicio, t.fim, t.limiteSemanalMin.valor, t.repousoDiasMin.valor]);
+
+  it('12/2026 sai em dois trechos, na data da linha da EC 141; os meses vizinhos saem inteiros', () => {
+    expect(trechos('2026-11')).toEqual([['2026-11-01', '2026-11-30', 2640, 1]]);
+    expect(trechos('2026-12')).toEqual([['2026-12-01', '2026-12-15', 2640, 1], ['2026-12-16', '2026-12-31', 2520, 2]]);
+    expect(trechos('2027-01')).toEqual([['2027-01-01', '2027-01-31', 2520, 2]]);
+  });
+
+  it('o corte vem da linha: outra data corta noutro dia, e linha nova com o mesmo valor não corta', () => {
+    const base = LINHAS.find((l) => l.chave === 'JORNADA_LIMITE_SEMANAL_MIN' && l.valorInt === 2640)!;
+    const nova = (valorInt: number): LinhaLegal[] => [
+      ...VIGENTES.map((l) => (l.id === base.id ? { ...l, vigenteAte: '2026-03-09' } : l)),
+      { ...base, id: 'nova', vigenteDesde: '2026-03-10', valorInt },
+    ];
+    expect(trechos('2026-03', nova(2600))).toEqual([['2026-03-01', '2026-03-09', 2640, 1], ['2026-03-10', '2026-03-31', 2600, 1]]);
+    expect(trechos('2026-03', nova(2640))).toEqual([['2026-03-01', '2026-03-31', 2640, 1]]);
+  });
+
+  it('linha ausente num trecho é ausência nomeada, nunca o valor do outro', () => {
+    const sem = VIGENTES.filter((l) => !(l.chave === 'REPOUSO_DIAS_MIN' && l.valorInt === 1));
+    expect(() => trechos('2026-12', sem)).toThrow('FOLHA_REGRA/REPOUSO_DIAS_MIN em 2026-12-15');
   });
 });

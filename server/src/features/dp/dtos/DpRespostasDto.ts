@@ -49,6 +49,7 @@ export const DpJornadaViewSchema = z
     tipoJornada: z.string(),
     diasTrabalho: z.array(z.enum(DIAS_SEMANA)),
     minutosPorDia: z.number().int().nullable(),
+    tempoParcial: z.boolean(),
     descricao: z.string().nullable(),
     ...carimbos,
   })
@@ -228,6 +229,7 @@ export const DpLancamentoViewSchema = z
     vinculoId: id,
     competencia: z.string(),
     rubrica: z.string(),
+    data: data.nullable(),
     quantidadeMin: z.number().int().nullable(),
     valorCents: cents.nullable(),
     origem: z.string(),

@@ -133,6 +133,7 @@ minutosSemanais: number
 tipoJornada: string
 diasTrabalho: ("SEG" | "TER" | "QUA" | "QUI" | "SEX" | "SAB" | "DOM")[]
 minutosPorDia: (number | null)
+tempoParcial: boolean
 descricao: (string | null)
 createdAt: string
 updatedAt: string
@@ -148,6 +149,7 @@ minutosSemanais: number
 tipoJornada: string
 diasTrabalho: ("SEG" | "TER" | "QUA" | "QUI" | "SEX" | "SAB" | "DOM")[]
 minutosPorDia: (number | null)
+tempoParcial: boolean
 descricao: (string | null)
 createdAt: string
 updatedAt: string
@@ -160,6 +162,7 @@ minutosSemanais: number
 tipoJornada: string
 diasTrabalho: ("SEG" | "TER" | "QUA" | "QUI" | "SEX" | "SAB" | "DOM")[]
 minutosPorDia: (number | null)
+tempoParcial: boolean
 descricao: (string | null)
 createdAt: string
 updatedAt: string
@@ -173,6 +176,7 @@ id: string
 vinculoId: string
 competencia: string
 rubrica: string
+data: (string | null)
 quantidadeMin: (number | null)
 valorCents: (string | null)
 origem: string
