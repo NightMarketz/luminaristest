@@ -17,6 +17,7 @@ import { ExpiryBadge } from '../../inventory/components/ExpiryBadge';
 interface UnitStockRowProps {
     unit: DynamicRecord<UnitData>;
     stockData?: DynamicRecord<InventoryData>;
+    unitOfMeasure: string;
     inventoryTableId: string;
     inventorySchema: { fields: unknown[] } | null;
     onEditSuccess: () => void;
@@ -27,6 +28,7 @@ interface UnitStockRowProps {
 export function UnitStockRow({
     unit,
     stockData,
+    unitOfMeasure,
     inventoryTableId,
     inventorySchema,
     onEditSuccess,
@@ -100,7 +102,7 @@ export function UnitStockRow({
                                         </span>
                                     )}
                                     <span className={`text-[13px] font-black tracking-tighter shrink-0 ${stockQty <= 0 ? 'text-gray-300' : isLow ? 'text-red-500' : 'text-emerald-500'}`}>
-                                        {stockQty} <span className="text-[9px] text-gray-400 ml-0.5">{t('unit_shorthand', 'UN')}</span>
+                                        {stockQty} <span className="text-[9px] text-gray-400 ml-0.5">{unitOfMeasure}</span>
                                     </span>
                                 </div>
                             </td>

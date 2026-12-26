@@ -39,6 +39,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         suppliersTableId,
         refetchInventory,
         isLoading,
+        stockLoad,
         movementsRelationLookups,
         inventoryRelationLookups,
         saveInlinePrice,
@@ -168,7 +169,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                 <div className="flex-1 min-h-0 relative">
                     {activeTab === 'stock' ? (
                         <StockTab
-                            isLoading={isLoading}
+                            load={stockLoad}
                             products={products}
                             filteredProducts={filteredProducts}
                             paginatedProducts={paginatedProducts}

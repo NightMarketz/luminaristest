@@ -3,6 +3,8 @@ import type {
   UpsertBrProductFiscalProfileInput,
   UpsertProductFiscalProfileInput,
 } from '../../../lib/services/productFiscalProfile.service';
+import { isRestrictedGtin, isValidGtin } from '../../../lib/gtin';
+import type { ProductOption } from './loadProductOptions';
 
 /**
  * Formulário do perfil fiscal do produto: funções puras. Nada nasce preenchido nem sugerido — NCM, CST e código de
@@ -72,8 +74,8 @@ export const toProductProfileForm = (v: ProductFiscalProfileView): ProductProfil
   cfopPadrao: v.cfopPadrao,
   csosn: v.csosn ?? '',
   cstIcms: v.cstIcms ?? '',
-  uCom: v.uCom,
-  cEan: v.cEan,
+  uCom: v.uCom ?? '',
+  cEan: v.cEan ?? '',
   cstPis: v.cstPis,
   cstCofins: v.cstCofins,
   ibsCbsCst: v.ibsCbsCst ?? '',
@@ -93,9 +95,7 @@ export function toUpsertProductFiscalProfile(unitId: string, f: ProductProfileFo
   const cstCofins = pick(CST_PIS_COFINS_OPTIONS, f.cstCofins);
   const ncm = semPontos(f.ncm);
   const cfopPadrao = semPontos(f.cfopPadrao);
-  const uCom = f.uCom.trim();
-  const cEan = f.cEan.trim().toUpperCase();
-  if (!cstPis || !cstCofins || f.origem === '' || !ncm || !cfopPadrao || !uCom || !cEan) return null;
+  if (!cstPis || !cstCofins || f.origem === '' || !ncm || !cfopPadrao) return null;
   return {
     unitId,
     ncm,
@@ -104,14 +104,23 @@ export function toUpsertProductFiscalProfile(unitId: string, f: ProductProfileFo
     cfopPadrao,
     csosn: pick(CSOSN_OPTIONS, f.csosn),
     cstIcms: pick(CST_ICMS_OPTIONS, f.cstIcms),
-    uCom,
-    cEan,
+    uCom: nullable(f.uCom),
+    cEan: nullable(f.cEan.toUpperCase()),
     cstPis,
     cstCofins,
     ibsCbsCst: nullable(f.ibsCbsCst),
     ibsCbsClassTrib: nullable(f.ibsCbsClassTrib),
     xProd: nullable(f.xProd),
   };
+}
+
+/** O que a nota usa quando o campo do perfil está vazio; `null` = o campo está preenchido e vale por si (CP-21). */
+export type CatalogSource = 'value' | 'noGtin' | 'internalCode' | 'noUnit';
+export function catalogSource(field: 'uCom' | 'cEan', form: ProductProfileForm, product: ProductOption): CatalogSource | null {
+  if (form[field].trim()) return null;
+  if (field === 'uCom') return product.unitOfMeasure?.trim() ? 'value' : 'noUnit';
+  if (!product.barcode || !isValidGtin(product.barcode)) return 'noGtin';
+  return isRestrictedGtin(product.barcode) ? 'internalCode' : 'value';
 }
 
 export const sameForm = (a: ProductProfileForm, b: ProductProfileForm): boolean => JSON.stringify(a) === JSON.stringify(b);

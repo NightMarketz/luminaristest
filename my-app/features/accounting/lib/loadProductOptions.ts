@@ -5,7 +5,11 @@ export interface ProductOption {
   /** DynamicTable row id — the `productRef` the accounting side expects (inventory arm / NF-e mapping). */
   id: string;
   name: string;
+  barcode?: string;
+  unitOfMeasure?: string;
 }
+
+const filled = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
 
 /**
  * Loads the tenant's `products` catalogue (DynamicTable) for a product dropdown. Extracted BY MOVE from
@@ -22,7 +26,9 @@ export async function loadProductOptions(): Promise<ProductOption[]> {
   return rows
     .map((r) => ({
       id: String(r.id ?? ''),
-      name: typeof r.data?.name === 'string' && r.data.name ? r.data.name : String(r.id ?? ''),
+      name: filled(r.data?.name) ?? String(r.id ?? ''),
+      barcode: filled(r.data?.barcode),
+      unitOfMeasure: filled(r.data?.unitOfMeasure),
     }))
     .filter((p) => p.id !== '');
 }

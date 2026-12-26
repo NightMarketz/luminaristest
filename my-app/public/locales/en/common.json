@@ -215,6 +215,13 @@
     "collapse_filters": "Collapse filters",
     "drag_to_resize": "Drag to resize"
   },
+  "list_load": {
+    "error": "Could not load the list.",
+    "error_partial": "Some data did not load. What you see may be incomplete or out of date.",
+    "forbidden": "You do not have permission to see this list.",
+    "forbidden_partial": "You do not have permission to see part of this data.",
+    "retry": "Try again"
+  },
   "products_view": {
     "title": "Products",
     "new_product": "New Product",
@@ -240,6 +247,14 @@
       "inactive": "Inactive",
       "all": "All"
     },
+    "form": {
+      "barcode_invalid": "Invalid barcode. Check the digits or leave it blank.",
+      "unit_too_long": "Use up to 6 characters for the unit.",
+      "code_taken": "This code already belongs to the product \"{{name}}\".",
+      "unit_change_title": "Change the unit to {{to}}?",
+      "unit_change_message": "The balance stays {{stock}}; it is now {{stock}} {{to}}. Nothing is converted.",
+      "unit_change_confirm": "Change unit"
+    },
     "inactivate": "Deactivate",
     "reactivate": "Reactivate",
     "delete": "Delete",
@@ -252,7 +267,45 @@
     "delete_message": "The product is removed from the catalog. To just stop selling it and be able to undo, use Deactivate.",
     "delete_confirm": "Yes, delete",
     "delete_error": "The product could not be deleted.",
-    "delete_blocked": "This product cannot be deleted because it has stock or is used in sales or other records."
+    "delete_blocked": "This product cannot be deleted because it has stock or is used in sales or other records.",
+    "variants": {
+      "action": "Create variants",
+      "title": "Create variants of \"{{name}}\"",
+      "intro": "Each color and size becomes its own product, with its own code, price and stock. The price of each unit is copied; stock starts at zero.",
+      "own_labels": "This product is already registered as {{labels}}.",
+      "colors": "Colors",
+      "sizes": "Sizes",
+      "label_hint": "Type and press Enter. A comma also separates.",
+      "label_too_long": "Each color or size can have up to {{max}} characters.",
+      "too_many_labels": "Up to {{max}} per list.",
+      "remove_label": "Remove {{label}}",
+      "copy_profile": "Copy this product's tax profile",
+      "empty": "Enter at least one color or size.",
+      "too_many": "That is {{requested}} combinations; the limit is {{max}} at a time.",
+      "preview_one": "Will create {{count}} product.",
+      "preview_other": "Will create {{count}} products.",
+      "existing_one": "{{count}} already exists and will be skipped.",
+      "existing_other": "{{count}} already exist and will be skipped.",
+      "creating": "Creating…",
+      "error": "The variants could not be created.",
+      "done_created_one": "{{count}} product created.",
+      "done_created_other": "{{count}} products created.",
+      "done_skipped_one": "{{count}} combination already existed and was skipped.",
+      "done_skipped_other": "{{count}} combinations already existed and were skipped.",
+      "done_profiles_one": "{{count}} tax profile copied.",
+      "done_profiles_other": "{{count}} tax profiles copied.",
+      "missing_profiles_one": "{{count}} variant has no tax profile. Its invoice cannot be issued until it has one.",
+      "missing_profiles_other": "{{count}} variants have no tax profile. Their invoices cannot be issued until they have one.",
+      "missing_reason": {
+        "NO_SOURCE_PROFILE": "The original product has no tax profile to copy. Add it in accounting.",
+        "NO_FISCAL_PERMISSION": "You are not allowed to copy tax profiles.",
+        "NOT_REQUESTED": "The copy was not requested.",
+        "FAILED": "The copy failed midway."
+      },
+      "retry_profiles": "Copy the missing profiles",
+      "group_count_one": "{{count}} variant",
+      "group_count_other": "{{count}} variants"
+    }
   },
   "kanban_view": {
     "title": "Kanban Board",

@@ -49,7 +49,7 @@
  *           application/json:
  *             schema:
  *               type: object
- *               required: [unitId, ncm, origem, cfopPadrao, uCom, cEan, cstPis, cstCofins]
+ *               required: [unitId, ncm, origem, cfopPadrao, cstPis, cstCofins]
  *               properties:
  *                 unitId: { type: string }
  *                 ncm: { type: string, description: '8 dígitos (I05)' }
@@ -58,8 +58,8 @@
  *                 cfopPadrao: { type: string, description: '4 dígitos (I08)' }
  *                 csosn: { type: string, nullable: true, enum: ['102', '103', '300', '400', '500'] }
  *                 cstIcms: { type: string, nullable: true, enum: ['00'] }
- *                 uCom: { type: string, maxLength: 6 }
- *                 cEan: { type: string, description: 'GTIN-8/12/13/14 ou "SEM GTIN"' }
+ *                 uCom: { type: string, maxLength: 6, nullable: true, description: 'null => unidade de medida do cadastro do produto' }
+ *                 cEan: { type: string, nullable: true, description: 'GTIN-8/12/13/14 ou "SEM GTIN"; null => código de barras do cadastro, ou "SEM GTIN" sem ele' }
  *                 cstPis: { type: string }
  *                 cstCofins: { type: string }
  *                 ibsCbsCst: { type: string, nullable: true }

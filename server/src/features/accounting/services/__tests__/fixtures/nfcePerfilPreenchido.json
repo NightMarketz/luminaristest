@@ -1,0 +1,158 @@
+{
+  "infNFe": {
+    "versao": "4.00",
+    "ide": {
+      "cUF": "35",
+      "natOp": "VENDA",
+      "mod": 65,
+      "serie": 3,
+      "dhEmi": "2026-12-10T12:00:00-03:00",
+      "tpNF": 1,
+      "idDest": 1,
+      "cMunFG": "3550308",
+      "tpImp": 4,
+      "tpEmis": 1,
+      "tpAmb": 2,
+      "finNFe": 1,
+      "indFinal": 1,
+      "indPres": 1,
+      "procEmi": 0,
+      "verProc": "luminaris-1.0"
+    },
+    "emit": {
+      "CNPJ": "11222333000181",
+      "xNome": "Salao Exemplo Ltda",
+      "enderEmit": {
+        "xLgr": "Rua Exemplo",
+        "nro": "100",
+        "xBairro": "Centro",
+        "cMun": "3550308",
+        "xMun": "Sao Paulo",
+        "UF": "SP",
+        "CEP": "01001000"
+      },
+      "IE": "111222333444",
+      "CRT": 1
+    },
+    "det": [
+      {
+        "nItem": 1,
+        "prod": {
+          "cProd": "prod-cheio",
+          "cEAN": "7891000315507",
+          "xProd": "NOTA FISCAL EMITIDA EM AMBIENTE DE HOMOLOGACAO - SEM VALOR FISCAL",
+          "NCM": "33051000",
+          "CFOP": "5102",
+          "uCom": "FR",
+          "qCom": "2",
+          "vUnCom": "30.0000000000",
+          "vProd": "60.00",
+          "cEANTrib": "7891000315507",
+          "uTrib": "FR",
+          "qTrib": "2",
+          "vUnTrib": "30.0000000000",
+          "indTot": 1
+        },
+        "imposto": {
+          "ICMS": {
+            "ICMSSN102": {
+              "orig": 0,
+              "CSOSN": "102"
+            }
+          },
+          "PIS": {
+            "PISOutr": {
+              "CST": "49",
+              "vBC": "0.00",
+              "pPIS": "0.00",
+              "vPIS": "0.00"
+            }
+          },
+          "COFINS": {
+            "COFINSOutr": {
+              "CST": "49",
+              "vBC": "0.00",
+              "pCOFINS": "0.00",
+              "vCOFINS": "0.00"
+            }
+          }
+        }
+      },
+      {
+        "nItem": 2,
+        "prod": {
+          "cProd": "prod-sem-gtin",
+          "cEAN": "SEM GTIN",
+          "xProd": "Produto prod-sem-gtin",
+          "NCM": "33051000",
+          "CFOP": "5102",
+          "uCom": "UN",
+          "qCom": "2",
+          "vUnCom": "30.0000000000",
+          "vProd": "60.00",
+          "cEANTrib": "SEM GTIN",
+          "uTrib": "UN",
+          "qTrib": "2",
+          "vUnTrib": "30.0000000000",
+          "indTot": 1
+        },
+        "imposto": {
+          "ICMS": {
+            "ICMSSN102": {
+              "orig": 0,
+              "CSOSN": "102"
+            }
+          },
+          "PIS": {
+            "PISOutr": {
+              "CST": "49",
+              "vBC": "0.00",
+              "pPIS": "0.00",
+              "vPIS": "0.00"
+            }
+          },
+          "COFINS": {
+            "COFINSOutr": {
+              "CST": "49",
+              "vBC": "0.00",
+              "pCOFINS": "0.00",
+              "vCOFINS": "0.00"
+            }
+          }
+        }
+      }
+    ],
+    "total": {
+      "ICMSTot": {
+        "vBC": "0.00",
+        "vICMS": "0.00",
+        "vICMSDeson": "0.00",
+        "vBCST": "0.00",
+        "vST": "0.00",
+        "vFCPST": "0.00",
+        "vProd": "120.00",
+        "vFrete": "0.00",
+        "vSeg": "0.00",
+        "vDesc": "0.00",
+        "vII": "0.00",
+        "vIPI": "0.00",
+        "vIPIDevol": "0.00",
+        "vPIS": "0.00",
+        "vCOFINS": "0.00",
+        "vOutro": "0.00",
+        "vNF": "120.00"
+      }
+    },
+    "transp": {
+      "modFrete": 9
+    },
+    "pag": {
+      "detPag": [
+        {
+          "tPag": "17",
+          "vPag": "120.00"
+        }
+      ]
+    }
+  }
+}

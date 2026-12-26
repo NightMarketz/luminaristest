@@ -1,7 +1,7 @@
 import prisma from '../../../lib/prisma';
 import type { Prisma, ProductFiscalProfile } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import type { IProductFiscalProfileRepository, ProductFiscalProfileData } from './IProductFiscalProfileRepository';
+import type { CatalogBackedField, IProductFiscalProfileRepository, ProductFiscalProfileData } from './IProductFiscalProfileRepository';
 
 export const deletedProductRef = (id: string, productRef: string) => `deleted:${id}:${productRef}`;
 
@@ -31,6 +31,21 @@ export class ProductFiscalProfileRepository implements IProductFiscalProfileRepo
       create: { userId, productRef, createdById: scope.actorUserId, updatedById: scope.actorUserId, ...data },
       update: { updatedById: scope.actorUserId, ...data },
     });
+  }
+
+  public async swapCatalogField(
+    scope: AccountingScope,
+    productRef: string,
+    field: CatalogBackedField,
+    from: string | null,
+    to: string | null,
+    tx?: Prisma.TransactionClient,
+  ): Promise<boolean> {
+    const { count } = await this.db(tx).productFiscalProfile.updateMany({
+      where: { userId: scope.ownerUserId, productRef, deletedAt: null, [field]: from },
+      data: { [field]: to, updatedById: scope.actorUserId },
+    });
+    return count === 1;
   }
 
   /** rename-on-delete: a linha apagada deixa de ocupar a chave (re-criar não dá P2002). */

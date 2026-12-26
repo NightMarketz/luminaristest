@@ -1,0 +1,47 @@
+{
+  "documentos": [
+    {
+      "id": "D01",
+      "titulo": "AJUSTE SINIEF 7/05 — Conselho Nacional de Política Fazendária CONFAZ",
+      "url": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ007_05",
+      "url_final": "https://www.confaz.fazenda.gov.br/legislacao/ajustes/2005/AJ007_05",
+      "orgao": "Órgãos federais (Receita, ANPD, INSS, etc.)",
+      "baixado_em": "2026-12-23T04:51:50-03:00",
+      "sha256": "0d9a6747b75485cb19d2c057b084ec5e349f4b079fc7771c266157de78f71dc0",
+      "arquivo": "docs/D01_AJ007_05.html",
+      "texto": "docs/D01_AJ007_05.txt",
+      "bytes": 196317,
+      "sha256_texto": "a2e65be910b80aaf17135287e32aee9eaf8bdb4812239eb6e977038df035df78",
+      "captura": {
+        "tipo": "PRIMEIRA"
+      }
+    },
+    {
+      "id": "D02",
+      "titulo": "Tabela Prefixo GS1 (Portal Nacional da NF-e, arquivo de 19/10/2017)",
+      "url": "https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=Oc%20fygAxwmc%3D",
+      "orgao": "Portal Nacional da NF-e (Encat/Receita Federal)",
+      "baixado_em": "2026-12-23",
+      "sha256": "6f75b924f7fc97a2b5c4b6483479c035304ec642b48eebc61bd2b1afb5b62606"
+    },
+    {
+      "id": "D03",
+      "titulo": "Nota Técnica 2021.003 v1.50 (25/09/2026) — validação do GTIN",
+      "url": "https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=ENot2yWE72Q%3D",
+      "orgao": "Portal Nacional da NF-e (Encat/Receita Federal)",
+      "baixado_em": "2026-12-23",
+      "sha256": "28b7e26b1a515cdd8180084a71c6b8bf4eb6fa7745ecafba878fbeb75547b363"
+    },
+    {
+      "id": "D04",
+      "titulo": "MOC 7.0, Anexo I — Leiaute e Regras de Validação",
+      "no_repositorio": "pesquisas-legais/nfe-danfe-pr1/docs/D02_MOC70-AnexoI-Leiaute.txt",
+      "orgao": "Portal Nacional da NF-e (Encat/Receita Federal)"
+    }
+  ],
+  "buscas": [],
+  "slug": "gtin-uso-interno-nfe",
+  "pergunta": "A SEFAZ aceita no cEAN da NF-e/NFC-e um codigo de 13 digitos de circulacao restrita (prefixo 2)? O que informar quando o produto nao tem GTIN?",
+  "criado": "2026-12-23T04:51:22-03:00",
+  "nota": "D02 e D03 baixados com curl (o portal prende o legal.py num laço de redirecionamento). As cópias não vão ao repositório: só URL e sha256."
+}
