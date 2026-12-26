@@ -22,6 +22,7 @@
     "binding.compiled": "{\"bindingId\":\"valor:bindingId\",\"bindingVersion\":\"valor:bindingVersion\",\"sectorKey\":\"valor:sectorKey\",\"status\":\"valor:status\"}",
     "binding.validation_failed": "{\"bindingId\":\"valor:bindingId\",\"bindingVersion\":\"valor:bindingVersion\",\"blockingCount\":\"valor:blockingCount\",\"sectorKey\":\"valor:sectorKey\"}",
     "br_product_fiscal_profile.updated": "{\"cAtivSN\":\"valor:cAtivSN\",\"productRef\":\"valor:productRef\"}",
+    "cadastro_import.committed": "{\"committedRows\":\"valor:committedRows\",\"failedRows\":\"valor:failedRows\",\"jobId\":\"valor:jobId\",\"kind\":\"valor:kind\",\"remaining\":\"valor:remaining\",\"sha256\":\"valor:sha256\"}",
     "cadastro_import.uploaded": "{\"invalidRows\":\"valor:invalidRows\",\"jobId\":\"valor:jobId\",\"kind\":\"valor:kind\",\"sha256\":\"valor:sha256\",\"totalRows\":\"valor:totalRows\",\"validRows\":\"valor:validRows\"}",
     "collection_charge.cancelled": "{\"collectionChargeId\":\"valor:collectionChargeId\",\"fromStatus\":\"valor:fromStatus\",\"providerStatus\":\"valor:providerStatus\",\"toStatus\":\"valor:toStatus\"}",
     "collection_charge.created": "{\"amountCents\":\"valor:amountCents\",\"collectionChargeId\":\"valor:collectionChargeId\",\"kind\":\"valor:kind\",\"paymentAccountId\":\"valor:paymentAccountId\",\"receivableId\":\"valor:receivableId\",\"status\":\"valor:status\"}",

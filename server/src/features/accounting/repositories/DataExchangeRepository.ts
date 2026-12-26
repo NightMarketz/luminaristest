@@ -353,6 +353,26 @@ export class DataExchangeRepository implements IDataExchangeRepository {
   }
 
   /**
+   * A vez da confirmação é o `updatedAt`: só renova quem leu o valor atual, e `committedRows` sobe junto, na tx da linha
+   * (uma queda no meio não deixa linha gravada fora da conta). `null` = outra chamada tomou a vez.
+   */
+  public async touchCadastroCommit(
+    scope: AccountingScope,
+    id: string,
+    expected: Date,
+    committed: number,
+    tx: Prisma.TransactionClient,
+  ): Promise<Date | null> {
+    // Sempre depois do anterior: dois sinais iguais no mesmo milissegundo deixariam as duas chamadas "donas".
+    const next = new Date(Math.max(Date.now(), expected.getTime() + 1));
+    const { count } = await tx.accountingDataExchangeJob.updateMany({
+      where: { id, ...accountingScopeWhere(scope), ...SO_CADASTRO, status: 'COMMITTING', updatedAt: expected },
+      data: { updatedAt: next, committedRows: { increment: committed } },
+    });
+    return count === 1 ? next : null;
+  }
+
+  /**
    * O job anterior do mesmo arquivo que impede o reenvio sem `force`: concluído, ou parado no meio com linha gravada, e não
    * desfeito. O mais novo primeiro.
    */

@@ -50,6 +50,8 @@ import { DataExchangeRepository } from '../features/accounting/repositories/Data
 import { CadastroImportPolicy } from '../features/integration/policies/CadastroImportPolicy';
 import { CadastroImportReadService } from '../features/integration/services/CadastroImportReadService';
 import { CadastroImportUploadService } from '../features/integration/services/CadastroImportUploadService';
+import { CadastroImportCommitService } from '../features/integration/services/CadastroImportCommitService';
+import { DynamicRowVersionReaderService } from '../features/dynamicTables/services/DynamicRowVersionReaderService';
 import { SourceProvenanceRepository } from '../features/accounting/repositories/SourceProvenanceRepository';
 import { ReferentialMappingRepository } from '../features/accounting/repositories/ReferentialMappingRepository';
 import { ReferentialAccountRepository } from '../features/accounting/repositories/ReferentialAccountRepository';
@@ -1183,6 +1185,7 @@ export class ApplicationFactory {
     dataExchangeImport: DataExchangeImportService;
     cadastroImportRead: CadastroImportReadService;
     cadastroImportUpload: CadastroImportUploadService;
+    cadastroImportCommit: CadastroImportCommitService;
     receipt: ReceiptService;
     danfe: DanfeService; // NFE-DANFE-IBSCBS PR-3 (item 20)
     sped: SpedGenerationService;
@@ -2485,6 +2488,15 @@ export class ApplicationFactory {
         new CadastroImportPolicy(this.policies.dynamicTable),
         auditService,
       ),
+      cadastroImportCommit: new CadastroImportCommitService(
+        new DataExchangeRepository(),
+        dynamicTableReader,
+        dynamicTableService,
+        new DynamicRowVersionReaderService((tx) => new DynamicTableVersionRepository(tx)),
+        new CadastroImportPolicy(this.policies.dynamicTable),
+        auditService,
+        dynamicTableWriteEffects,
+      ),
       dataExchangeImport: new DataExchangeImportService(
         this.repositories.dataExchange,
         this.policies.accounting,
@@ -3176,6 +3188,7 @@ export class ApplicationFactory {
   public getDataExchangeImportService = (): DataExchangeImportService => this.services.dataExchangeImport;
   public getCadastroImportReadService = (): CadastroImportReadService => this.services.cadastroImportRead;
   public getCadastroImportUploadService = (): CadastroImportUploadService => this.services.cadastroImportUpload;
+  public getCadastroImportCommitService = (): CadastroImportCommitService => this.services.cadastroImportCommit;
   public getReceiptService = (): ReceiptService => this.services.receipt;
   public getDanfeService = (): DanfeService => this.services.danfe;
   public getSpedGenerationService = (): SpedGenerationService => this.services.sped;
