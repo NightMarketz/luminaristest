@@ -87,6 +87,9 @@ word: string
 export interface SecondFactorDisableInput {
 currentPassword: string
 }
+export interface SecondFactorResetInput {
+currentPassword: string
+}
 export interface SecondFactorSetupResponseInput {
 secret: string
 otpauthUri: string

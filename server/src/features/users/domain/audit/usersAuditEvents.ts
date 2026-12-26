@@ -11,4 +11,5 @@ export const USERS_AUDIT_EVENTS: AuditEventCatalog = {
   'second_factor.disabled': { keys: ['userId'] },
   'second_factor.recovery_phrase_changed': { keys: ['userId'] },
   'second_factor.recovery_phrase_used': { keys: ['userId'] },
+  'second_factor.reset': { keys: ['userId', 'via'] },
 };

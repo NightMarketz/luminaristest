@@ -143,5 +143,29 @@
  *         '401': { $ref: '#/components/responses/UnauthorizedError' }
  *         '403': { $ref: '#/components/responses/ForbiddenError' }
  *         '404': { $ref: '#/components/responses/NotFoundError' }
+ *
+ *   /api/users/{id}/second-factor/reset:
+ *     post:
+ *       summary: Libera o segundo fator de um funcionário ativo (admin)
+ *       tags: [Users]
+ *       security: [{ bearerAuth: [] }]
+ *       parameters:
+ *         - name: id
+ *           in: path
+ *           required: true
+ *           schema: { type: string, format: cuid }
+ *       requestBody:
+ *         required: true
+ *         content:
+ *           application/json:
+ *             schema: { type: object, required: [currentPassword], properties: { currentPassword: { type: string } } }
+ *       responses:
+ *         '200': { description: Fator desligado; as sessões do alvo caem }
+ *         '400': { description: 'CURRENT_PASSWORD_INVALID ou VALIDATION_ERROR' }
+ *         '401': { $ref: '#/components/responses/UnauthorizedError' }
+ *         '403': { $ref: '#/components/responses/ForbiddenError' }
+ *         '404': { $ref: '#/components/responses/NotFoundError' }
+ *         '409': { description: 'SECOND_FACTOR_RESET_NEEDS_REQUEST ou SECOND_FACTOR_NOT_ENABLED' }
+ *         '429': { description: 6ª senha errada em 1 h }
  */
 export {};

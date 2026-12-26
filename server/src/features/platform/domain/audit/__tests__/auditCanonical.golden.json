@@ -232,6 +232,7 @@
     "second_factor.enabled": "{\"userId\":\"valor:userId\"}",
     "second_factor.recovery_phrase_changed": "{\"userId\":\"valor:userId\"}",
     "second_factor.recovery_phrase_used": "{\"userId\":\"valor:userId\"}",
+    "second_factor.reset": "{\"userId\":\"valor:userId\",\"via\":\"valor:via\"}",
     "service_fiscal_profile.deleted": "{\"cTribNac\":\"valor:cTribNac\",\"serviceRef\":\"valor:serviceRef\"}",
     "service_fiscal_profile.updated": "{\"cClassTrib\":\"valor:cClassTrib\",\"cIndOp\":\"valor:cIndOp\",\"cLocPrestacao\":\"valor:cLocPrestacao\",\"cNBS\":\"valor:cNBS\",\"cTribMun\":\"valor:cTribMun\",\"cTribNac\":\"valor:cTribNac\",\"elegivelHospitalar\":\"valor:elegivelHospitalar\",\"finalidade\":\"valor:finalidade\",\"serviceRef\":\"valor:serviceRef\"}",
     "source_document.uploaded": "{\"attachmentId\":\"valor:attachmentId\",\"mimeType\":\"valor:mimeType\",\"sha256\":\"valor:sha256\",\"sizeBytes\":\"valor:sizeBytes\",\"sourceDocumentId\":\"valor:sourceDocumentId\",\"sourceType\":\"valor:sourceType\"}",

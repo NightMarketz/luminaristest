@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import type { Prisma } from 'generated/prisma';
-import { AppError, ConflictError, ForbiddenError, ValidationError } from '../../../lib/errors';
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import { drawPositions, generatePhrase, hashPhrase, normalizePhrase } from '../../../lib/recoveryPhrase';
 import { loadKeyring, open, seal, type Keyring } from '../../../lib/secretBox';
 import { generateSecret, matchCounter, otpauthUri } from '../../../lib/totp';
@@ -20,6 +20,7 @@ import {
   SECOND_FACTOR_ENABLED,
   SECOND_FACTOR_PHRASE_CHANGED,
   SECOND_FACTOR_PHRASE_USED,
+  SECOND_FACTOR_RESET,
   SecondFactorLockedError,
   TOTP_ISSUER,
   TotpCodeSchema,
@@ -106,6 +107,38 @@ export class SecondFactorService {
       return version;
     });
     return { ...login, tokenVersion };
+  }
+
+  /**
+   * A Luminaris desliga o fator de um funcionário ativo (item 25) e derruba as sessões dele. A senha é a de quem
+   * libera; o limite de senha errada é da rota.
+   */
+  public async resetByAdmin(actor: UserContext, targetUserId: string, currentPassword: string): Promise<void> {
+    if (!this.policy.canResetAnySecondFactor(actor)) {
+      throw new ForbiddenError('You are not authorized to reset a second factor');
+    }
+    await this.checkPassword(actor, currentPassword);
+    const target = await this.users.getUserById(targetUserId);
+    if (!target) throw new NotFoundError('User not found');
+    const membership = (await this.users.getAuthState(targetUserId))?.membership ?? null;
+    if (!this.policy.canResetSecondFactor(actor, targetUserId, target.role, membership)) {
+      throw new ConflictError(
+        'Esta conta só pode ser liberada pelo pedido com espera.',
+        'SECOND_FACTOR_RESET_NEEDS_REQUEST',
+      );
+    }
+    const row = await this.repo.findActive(targetUserId);
+    if (!row?.enabledAt) throw notEnabled();
+
+    await this.repo.runTransaction(async (tx) => {
+      if (!(await this.repo.softDeleteEnabled(row.id, new Date(), tx))) throw notEnabled();
+      await this.users.incrementTokenVersion(targetUserId, tx);
+      // A trilha é a do dono dos dados (escolha 12): o dono do salão vê o que aconteceu com a equipe dele.
+      await this.record(tx, { userId: actor.userId, tenantUserId: membership!.tenantUserId }, SECOND_FACTOR_RESET, {
+        userId: targetUserId,
+        via: 'ADMIN',
+      });
+    });
   }
 
   public async start(actor: UserContext, currentPassword: string, phone?: string): Promise<SecondFactorSetup> {
@@ -411,8 +444,13 @@ export class SecondFactorService {
     await this.repo.resetAttempts(factorId, tx);
   }
 
-  /** Trilha só com o id da conta, no escopo do dono dos dados (escolha 12). */
-  private record(tx: Tx, actor: Pick<UserContext, 'userId' | 'tenantUserId'>, eventType: string): Promise<void> {
+  /** Trilha só com o id da conta afetada (e a via, se outro agiu sobre ela), no escopo do dono dos dados (escolha 12). */
+  private record(
+    tx: Tx,
+    actor: Pick<UserContext, 'userId' | 'tenantUserId'>,
+    eventType: string,
+    target: { userId: string; via?: 'ADMIN' } = { userId: actor.userId },
+  ): Promise<void> {
     const scope: AccountingScope = {
       ...resolveAccountingScopeInternal({ userId: actor.tenantUserId }, ACCOUNT_SECURITY_UNIT_ID),
       actorUserId: actor.userId,
@@ -421,8 +459,8 @@ export class SecondFactorService {
       actorUserId: actor.userId,
       eventType,
       targetType: 'user',
-      targetId: actor.userId,
-      payload: { userId: actor.userId },
+      targetId: target.userId,
+      payload: { ...target },
     });
   }
 }
