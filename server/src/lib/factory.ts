@@ -2187,8 +2187,6 @@ export class ApplicationFactory {
       ),
       teammateTurnLimits,
     );
-    const recoveryContactService = new RecoveryContactService(this.repositories.recoveryContact, auditService);
-
     const simplesApuracaoService = new SimplesApuracaoService(
       this.repositories.simplesApuracao,
       this.repositories.simplesEntradas,
@@ -2245,6 +2243,12 @@ export class ApplicationFactory {
       platformDailyCap: env.PLATFORM_MAIL_DAILY_CAP,
       alert: createPlatformMailAlert(),
     });
+    const recoveryContactService = new RecoveryContactService(
+      this.repositories.recoveryContact,
+      auditService,
+      emailDeliveryService,
+      this.repositories.user,
+    );
     this.services = {
       bankSettlement: bankSettlementService,
       accountingScopeSettings: accountingScopeSettingsService,

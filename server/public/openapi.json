@@ -23490,10 +23490,87 @@
             "description": "Estado não permite a operação"
           },
           "429": {
-            "description": "6ª senha errada em 1 h"
+            "description": "6ª senha errada em 1 h, ou PHONE_CHANGE_LIMIT_DAY (4ª troca da conta em 24 h)"
           },
           "503": {
             "description": "second_factor_key_missing"
+          }
+        }
+      }
+    },
+    "/api/auth/recovery-phone/first": {
+      "post": {
+        "summary": "Primeiro registro do telefone de recuperação (só o dono da conta)",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "phone",
+                  "currentPassword"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "phone": {
+                    "type": "string"
+                  },
+                  "currentPassword": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Telefone gravado e aviso enfileirado"
+          },
+          "400": {
+            "description": "CURRENT_PASSWORD_INVALID, PHONE_INVALID ou VALIDATION_ERROR (nunca 401 com sessão)"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "description": "MEMBER_ROUTE_NOT_ENABLED"
+          },
+          "409": {
+            "description": "PHONE_ALREADY_SET"
+          },
+          "429": {
+            "description": "6ª senha errada em 1 h"
+          }
+        }
+      }
+    },
+    "/api/auth/recovery-state": {
+      "get": {
+        "summary": "Estado da recuperação da própria conta",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "phoneRequired, phoneLast4 (4 últimos dígitos) e passwordRelease; do funcionário, false, null e null"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
           }
         }
       }

@@ -256,7 +256,9 @@ terceiro ponto para o funcionário (escolha 12), pela regra de `D-2026-12-03-ODO
 35. **Aviso por e-mail** (`RECOVERY_PHONE_NOTICE`) no primeiro registro e na troca, enfileirado na mesma transação.
     A troca é a rota `POST /api/auth/recovery-phone` do BRIEF do segundo fator (item 11a); se ela ainda não existir,
     nasce aqui só com a senha atual, e o PR-3 de lá acrescenta o código. As rotas novas entram em
-    `routes/docs/auth.paths.ts` (H19).
+    `routes/docs/auth.paths.ts` (H19). No máximo 3 trocas por conta em 24 horas móveis, contadas no histórico (voltar a
+    um número antigo conta; o primeiro registro não): a 4ª é 429 `PHONE_CHANGE_LIMIT_DAY` (decidido pela sessão, por
+    delegação do dono, 22/12/2026).
 
 ### PR-5b — telefone no cadastro e na tela
 

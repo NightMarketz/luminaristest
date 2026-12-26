@@ -97,6 +97,10 @@ describe('tenantMemberGate', () => {
   describe('segundo fator (BRIEF item 19): o prefixo abre GET e POST, nada mais', () => {
     it.each([
       ['POST', '/api/auth/recovery-phone'],
+      ['POST', '/api/auth/recovery-phone/first'],
+      ['POST', '/api/auth/recovery-state'],
+      ['GET', '/api/auth/recovery-state/x'],
+      ['GET', '/api/auth/recovery-statex'],
       ['GET', '/api/auth/second-factorx'],
       ['DELETE', '/api/auth/second-factor/trusted-devices/x'],
       ['PUT', '/api/auth/second-factor'],
@@ -104,6 +108,11 @@ describe('tenantMemberGate', () => {
       const res = await asMember(request(app)[method.toLowerCase() as 'get'](path));
       expect([res.status, res.body.code]).toEqual([403, 'MEMBER_ROUTE_NOT_ENABLED']);
     });
+  });
+
+  it('BE-INCR-RECUPERAR-SENHA item 33: o estado da recuperação abre ao funcionário', async () => {
+    const res = await asMember(request(app).get('/api/auth/recovery-state'));
+    expect(res.status).toBe(200);
   });
 
   describe('quem não é funcionário', () => {
