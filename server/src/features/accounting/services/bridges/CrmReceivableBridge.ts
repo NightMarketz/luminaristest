@@ -1,9 +1,9 @@
 import { AccountingPeriodNotOpenError, ValidationError } from '../../../../lib/errors';
 import logger from '../../../../lib/logger';
-import { MAX_CENTS } from '../../models/money';
-import { isValidDateOnly, scopeDay } from '../../models/dates';
+import { MAX_CENTS } from '../../../platform/public/money';
+import { isValidDateOnly, scopeDay } from '../../../platform/public/dates';
 import type { Receivable } from 'generated/prisma';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { ReceivableService } from '../ReceivableService';
 import type { PostingService } from '../PostingService';
 import type { IReceivableRepository } from '../../repositories/IReceivableRepository';

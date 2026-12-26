@@ -4,7 +4,7 @@
  * em centavos. Um teste verde prova a aritmética contra a tabela, não contra a lei — o oráculo é X5 × PVA (P-B9).
  */
 import { ValidationError } from '../../../../lib/errors';
-import { monthBounds } from '../dates';
+import { monthBounds } from '../../../platform/public/dates';
 import { periodoBounds, quarterBounds, type LalurMes } from '../../paises/br/models/Lalur.model';
 import { MemoriaCalculoSchema } from '../taxAssessmentCalc';
 import {

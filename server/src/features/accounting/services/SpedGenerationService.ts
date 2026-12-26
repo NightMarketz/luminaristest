@@ -4,19 +4,19 @@ import * as storage from '../../../lib/attachmentStorage';
 import { logger } from '../../../lib/logger';
 import { sendAlertWebhook } from '../../../lib/alertWebhook';
 import { metrics } from '../../../lib/monitoring';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IJournalEntryRepository } from '../repositories/IJournalEntryRepository';
 import type { IDataExchangeRepository } from '../repositories/IDataExchangeRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { ReferentialMappingService, UnmappedReferentialAccount } from './ReferentialMappingService';
 import type { AccountingReportService } from './AccountingReportService';
 import { toJobResponse, type DataExchangeJobResponse } from './dataExchangeMappers';
 import type { SpedEcdRequestDto } from '../dtos/SpedEcdDto';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import {
   buildEcdFile,
   serializeEcd,

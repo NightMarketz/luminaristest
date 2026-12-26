@@ -6,10 +6,10 @@ import type { DynamicTableService } from '../../dynamicTables/services/DynamicTa
 import type { DynamicTableReader, TableRef } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 import type { IInventoryRepository } from '../../accounting/repositories/IInventoryRepository';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { TaxOptimizationService } from '../../accounting/services/TaxOptimizationService';
 import { CRITERIO_CARGA_LEGAL_BASIS, naturezaDoItemDoKit } from '../../accounting/models/taxOptimization';
-import { saleDayAsWritten } from '../../accounting/models/dates';
+import { saleDayAsWritten } from '../../platform/public/dates';
 import { alocarDescontoFiscal, economiaPotencialCents, type ItemParaAlocacao } from '../models/discountAllocation';
 import {
   pisoPorItem,

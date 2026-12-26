@@ -1,6 +1,6 @@
 import type { CompanyFiscalProfile, SimplesApuracao, TaxAssessment } from 'generated/prisma';
 import { ForbiddenError } from '../../../lib/errors';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';

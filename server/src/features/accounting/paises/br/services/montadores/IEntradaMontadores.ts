@@ -7,7 +7,7 @@ import type { EntradaPisCofins, PeriodoPisCofins } from '../../../../models/pisC
 import type { ApuracaoInput } from '../../../../models/simplesCalc';
 import type { EntradaPresumido, EntradaReal, PeriodoTrimestral } from '../../../../models/taxAssessmentCalc';
 import type { AssessmentInputAssembler } from '../../../../ports/AssessmentInputAssembler';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { EntradaElegibilidade } from '../../models/regimeElegibilidade';
 
 /**

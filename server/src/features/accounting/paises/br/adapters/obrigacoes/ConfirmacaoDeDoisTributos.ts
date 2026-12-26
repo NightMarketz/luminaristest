@@ -1,6 +1,6 @@
 import type { TaxAssessment } from 'generated/prisma';
 import { apuracoesDoPa } from '../../../../../../lib/mit';
-import type { AccountingScope } from '../../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../../platform/public/accountingScope.types';
 import type { ConfirmedAssessment, MarkedObligation, ObligationConfirmationPort, OccurrenceRef } from '../../../../ports/ObligationHandlerPort';
 import type { IMitExportRepository } from '../../../../repositories/IMitExportRepository';
 import type { ITaxAssessmentRepository } from '../../../../repositories/ITaxAssessmentRepository';

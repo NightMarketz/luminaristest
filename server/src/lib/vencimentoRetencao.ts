@@ -1,4 +1,4 @@
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../features/platform/models/dates';
 import { naoEhDiaUtilFederal, type Feriados } from '../features/packages/models/validity';
 
 /**

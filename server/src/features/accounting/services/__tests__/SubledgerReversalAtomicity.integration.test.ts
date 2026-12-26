@@ -14,8 +14,8 @@
 import prisma from '@/lib/prisma';
 import { pushTestSchema, seedUnit } from '@test/helpers';
 import { getFactory } from '@/lib/factory';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const UNIT = 'unit-subledger-reversal-atomicity';
 const DONO = 'u-subledger-reversal-atomicity';

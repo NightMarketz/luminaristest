@@ -6,7 +6,7 @@
  * empresa (Lei 8.213 art. 60 § 3º [D03]), atravessando competências; do dia seguinte em diante a folha não paga. Quem
  * decide se o motivo dá direito a esta regra (doença ou acidente não do trabalho) é o fatiamento (item 32).
  */
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../../platform/public/dates';
 import { primeiroDia, ultimoDia, type Competencia } from '../competencia';
 import type { RegrasFolha } from '../regrasFolha';
 import { fonteLp, no, type Calculo } from './calcNode';

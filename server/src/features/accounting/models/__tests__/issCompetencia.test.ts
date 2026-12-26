@@ -10,7 +10,7 @@ const RJ = '3304557';
 function doc(over: Partial<IssDocInput>): IssDocInput {
   return {
     dCompet: '2026-03-15', municipioIbge: SP, tpRetISSQN: 1, vServCents: 10000n, baseIssCents: 10000n, vIssCents: 500n,
-    divergente: false, ...over,
+    divergente: false, issRetidoLancadoCents: 0n, issRetidoComDiferenca: false, ...over,
   };
 }
 
@@ -24,10 +24,10 @@ describe('agregarIssPorCompetencia (item 13)', () => {
       doc({ dCompet: '2026-02-28' }),
     ]);
     expect(linhas).toEqual([
-      { competencia: '2026-02', municipioIbge: SP, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '10000', baseIssCents: '10000', vIssCents: '500' },
-      { competencia: '2026-03', municipioIbge: RJ, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '10000', baseIssCents: '10000', vIssCents: '500' },
-      { competencia: '2026-03', municipioIbge: SP, retido: false, documentos: 2, documentosSemIss: 0, divergentes: 0, vServCents: '30000', baseIssCents: '30000', vIssCents: '1500' },
-      { competencia: '2026-03', municipioIbge: SP, retido: true, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '7000', baseIssCents: '7000', vIssCents: '350' },
+      { competencia: '2026-02', municipioIbge: SP, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '10000', baseIssCents: '10000', vIssCents: '500', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 },
+      { competencia: '2026-03', municipioIbge: RJ, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '10000', baseIssCents: '10000', vIssCents: '500', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 },
+      { competencia: '2026-03', municipioIbge: SP, retido: false, documentos: 2, documentosSemIss: 0, divergentes: 0, vServCents: '30000', baseIssCents: '30000', vIssCents: '1500', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 },
+      { competencia: '2026-03', municipioIbge: SP, retido: true, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '7000', baseIssCents: '7000', vIssCents: '350', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 },
     ]);
   });
 
@@ -38,7 +38,7 @@ describe('agregarIssPorCompetencia (item 13)', () => {
 
   it('item 16 (F-TC-2 a): nota sem vIss/baseIss soma 0 e conta em documentosSemIss', () => {
     const [l] = agregarIssPorCompetencia([doc({}), doc({ vIssCents: null, baseIssCents: null })]);
-    expect(l).toMatchObject({ documentos: 2, documentosSemIss: 1, vServCents: '20000', baseIssCents: '10000', vIssCents: '500' });
+    expect(l).toMatchObject({ documentos: 2, documentosSemIss: 1, vServCents: '20000', baseIssCents: '10000', vIssCents: '500', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 });
   });
 
   it('item 19: não aplica alíquota — base sem vIss não vira ISS', () => {
@@ -49,6 +49,14 @@ describe('agregarIssPorCompetencia (item 13)', () => {
   it('F-TC-4 (a): divergente entra na soma e é contado', () => {
     const [l] = agregarIssPorCompetencia([doc({}), doc({ divergente: true })]);
     expect(l).toMatchObject({ documentos: 2, divergentes: 1, vIssCents: '1000' });
+  });
+
+  it('RETENCOES-FONTE item 30: o lançado sai ao lado, conta a nota com diferença e não altera a soma do ISS da nota', () => {
+    const [l] = agregarIssPorCompetencia([
+      doc({ tpRetISSQN: 2, vIssCents: 500n, issRetidoLancadoCents: 500n }),
+      doc({ tpRetISSQN: 2, vIssCents: 300n, issRetidoLancadoCents: 200n, issRetidoComDiferenca: true }),
+    ]);
+    expect(l).toMatchObject({ vIssCents: '800', issRetidoLancadoCents: '700', issRetidoComDiferenca: 1 });
   });
 
   it('competência por fatia da string (sem fuso): 2026-03-31 fica em março', () => {
@@ -68,7 +76,7 @@ describe('agregarIssPorCompetencia (item 13)', () => {
 
 describe('contratos', () => {
   it('IssLinhaSchema é strict', () => {
-    const ok = { competencia: '2026-03', municipioIbge: SP, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '1', baseIssCents: '1', vIssCents: '1' };
+    const ok = { competencia: '2026-03', municipioIbge: SP, retido: false, documentos: 1, documentosSemIss: 0, divergentes: 0, vServCents: '1', baseIssCents: '1', vIssCents: '1', issRetidoLancadoCents: '0', issRetidoComDiferenca: 0 };
     expect(IssLinhaSchema.safeParse(ok).success).toBe(true);
     expect(IssLinhaSchema.safeParse({ ...ok, total: '2' }).success).toBe(false);
   });

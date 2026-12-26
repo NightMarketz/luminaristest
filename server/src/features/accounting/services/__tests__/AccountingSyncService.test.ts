@@ -3,7 +3,7 @@ import { AccountingSyncService } from '../AccountingSyncService';
 import { SaleFinalizedMapper } from '../../domain/mappers/SaleFinalizedMapper';
 import { SaleSettledMapper } from '../../domain/mappers/SaleSettledMapper';
 import { AccountingEventMapperCollisionError, MaxCentsExceededError, NoMapperForUnitError, UnknownEventKeyError, ValidationError } from '../../../../lib/errors';
-import type { AccountingScope } from '../../models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 import type { AccountingEvent } from '../../ports/AccountingSyncPort';
 import type { IAccountingEventMapper } from '../../domain/mappers/IAccountingEventMapper';
 import type { PostEntryInput } from '../../dtos/PostingDto';

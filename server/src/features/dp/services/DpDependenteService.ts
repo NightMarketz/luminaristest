@@ -1,8 +1,8 @@
 import type { DpDependente, Prisma } from 'generated/prisma';
 import type { Keyring } from '../../../lib/secretBox';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
-import type { AuditService } from '../../accounting/services/AuditService';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { AuditService } from '../../platform/public/audit';
 import { linhaLegalVigente } from '../../legalParameters/models/legalParameter';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
 import type { CreateDependenteInput, UpdateDependenteInput } from '../dtos/DpDependenteDto';

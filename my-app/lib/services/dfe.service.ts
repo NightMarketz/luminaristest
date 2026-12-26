@@ -59,7 +59,8 @@ export type FiscalDocumentPendencia =
   | 'iss_retido_sem_lancamento'
   | 'iss_retido_sem_estorno'
   | 'iss_retido_recebido_a_mais'
-  | 'iss_retido_falta_receber';
+  | 'iss_retido_falta_receber'
+  | 'iss_retido_lancamento_diverge';
 export type DfeAmbiente = 'homologacao' | 'producao';
 export type FiscalDocumentKind = 'NFSE' | 'NFE' | 'NFCE';
 

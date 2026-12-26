@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isValidDateOnly } from '../models/dates';
-import { MAX_CENTS } from '../models/money';
+import { isValidDateOnly } from '../../platform/public/dates';
+import { MAX_CENTS } from '../../platform/public/money';
 import { ORIGENS_LUCRO, PROFIT_DISTRIBUTION_EVENTOS } from '../models/profitDistribution';
 
 /**

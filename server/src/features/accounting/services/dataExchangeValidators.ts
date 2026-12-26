@@ -1,7 +1,7 @@
 import type { InTable } from '../../../lib/spreadsheet';
 import type { ImportKind, ValidatedRow } from '../models/DataExchange.model';
-import { MAX_CENTS } from '../models/money';
-import { isValidDateOnly } from '../models/dates';
+import { MAX_CENTS } from '../../platform/public/money';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * Pure per-kind validators for the accounting Data Exchange import (BE-INCR-6). No IO —

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { UF_CODES } from './SpedEcdDto';
 import { CNPJ_REGEX } from '../../../lib/cnpj';
 import { REGIMES_EMPRESA } from '../models/regimeEmpresa';
-import { isValidDateOnly } from '../models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 
 /**
  * BE-INCR-FISCAL-OBLIGATION-PROFILE (nó X13, BRIEF item 5, §4.3) — perfil fiscal da EMPRESA por ano. `.strict()`.

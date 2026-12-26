@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { isValidCpf } from '../../../lib/cpf';
-import { MAX_CENTS } from '../../accounting/models/money';
+import { MAX_CENTS } from '../../platform/public/money';
 import { UND_SAL_FIXO_CODIGOS } from '../models/vinculo';
 import { DateOnlySchema } from '../models/vigencia';
 

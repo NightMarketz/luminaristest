@@ -1,6 +1,6 @@
 import type { LegalParameterFormatRegistration } from '../../../../legalParameters/public/formatRegistry.types';
 import { semDisc, so } from '../../../../legalParameters/public/formatRegistry.types';
-import { isValidDateOnly } from '../../../models/dates';
+import { isValidDateOnly } from '../../../../platform/public/dates';
 
 /**
  * BE-INCR-PAIS-NA-BORDA-F3 item 3 — formatos das tabelas de feriados. Cada regra é a do `formatoLinha.ts`, movida

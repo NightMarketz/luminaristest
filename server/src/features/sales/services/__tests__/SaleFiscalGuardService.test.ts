@@ -7,7 +7,7 @@ jest.mock('../../../../lib/logger', () => ({ __esModule: true, default: { info: 
 import { SaleFiscalGuardService } from '../SaleFiscalGuardService';
 import { DynamicTableReaderService } from '../../../dynamicTables/services/DynamicTableReaderService';
 import { POLITICA_PADRAO } from '../../../accounting/models/taxOptimization';
-import type { AccountingScope } from '../../../accounting/models/AccountingScope';
+import type { AccountingScope } from '../../../platform/public/accountingScope.types';
 
 const scope = { ownerUserId: 'u1', actorUserId: 'u1', unitId: 'unit-1', timeZone: 'America/Sao_Paulo' } as unknown as AccountingScope;
 
