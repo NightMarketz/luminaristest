@@ -21,8 +21,13 @@ export type StockAdjustmentStatus = (typeof STOCK_ADJUSTMENT_STATUSES)[number];
 export const ADJUSTMENT_LEASE_MS = 120_000;
 export const ADJUSTMENT_LEASE_SLACK_MS = 30_000;
 
-/** Physical rows per transaction: one commit for the batch, and a transaction far from Prisma's 5 s limit on a busy machine. */
+/** Physical rows per transaction: one commit for the batch. */
 export const ADJUSTMENT_PHYSICAL_BATCH = 25;
+/**
+ * A batch takes about 0.2 s, but a disk pause of a few seconds crosses Prisma's 5 s default whatever the batch size, and the load
+ * stopped halfway. Below the lease slack: a batch still ends before somebody else may take over.
+ */
+export const ADJUSTMENT_PHYSICAL_TIMEOUT_MS = 20_000;
 
 /** Why the steps of an intent stopped on a rule (not on a crash). `ACCOUNTING_PERIOD_NOT_OPEN` is the ledger's own code. */
 export const ADJUSTMENT_BLOCKED_REASONS = ['PHYSICAL_BLOCKED', 'ACCOUNTING_PERIOD_NOT_OPEN', 'LEDGER_BLOCKED'] as const;

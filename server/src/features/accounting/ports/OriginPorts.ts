@@ -43,7 +43,7 @@ export interface StockRowWriterPort {
     options: { isSystem: true; tx?: Prisma.TransactionClient },
   ): Promise<unknown>;
   /** Uma transação da origem: com o `tx` nas opções, a linha e o delta que o plugin aplica entram juntos ou não entram. */
-  runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T>;
+  runInTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, options?: { timeout?: number }): Promise<T>;
 }
 
 /** Leituras do documento de ajuste de estoque (`products`, `productUnits`, `sales`, `saleItems`), sempre pelo `StockOriginReader`. */

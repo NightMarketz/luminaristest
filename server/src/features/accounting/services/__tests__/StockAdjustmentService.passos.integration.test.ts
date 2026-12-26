@@ -175,6 +175,17 @@ describe('retomada do ponto em que parou', () => {
     expect(await fisicoDe(s, ids)).toEqual({ linhas: ids.length, chaves: ids.length, saldo: 2 * ids.length });
   }, 30_000);
 
+  it('disco parado por mais de 5 s no meio de um lote: o ajuste espera e termina, sem parar no caminho', async () => {
+    const p = await novo();
+    const real = DynamicTableRepository.prototype.createData;
+    jest.spyOn(DynamicTableRepository.prototype, 'createData').mockImplementationOnce(async function (this: DynamicTableRepository, ...args) {
+      await new Promise((ok) => { setTimeout(ok, 5_200); });
+      return real.apply(this, args);
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).resolves.toMatchObject({ status: 'APPLIED' });
+    await conferirUmaVez((await ultimo()).id, [p], 2, 1_000);
+  }, 30_000);
+
   it('retomada linha a linha: a que já tem linha física fica como está, onde quer que ela caia no lote', async () => {
     const [a, b, c] = [await novo(), await novo(), await novo()];
     const parado = await cairDepoisDaTransacao(s.corpo('OPENING', [[a, 2, 500], [b, 2, 500], [c, 2, 500]]));
@@ -229,6 +240,20 @@ describe('posse exclusiva', () => {
     for (const r of rs) if (r.status === 'rejected') expect(r.reason).toMatchObject({ statusCode: 409, errorCode: 'ADJUSTMENT_BUSY' });
     await conferirUmaVez(parado.id, [a, b], 2, 2_000);
     expect(await linha(parado.id)).toMatchObject({ status: 'APPLIED' });
+  });
+
+  it('quem para entre a conta e o lançamento perde a posse e não lança: a posse é conferida dentro da transação do razão', async () => {
+    const p = await novo();
+    const real = PostingService.prototype.ensureOnDemandAccounts;
+    jest.spyOn(PostingService.prototype, 'ensureOnDemandAccounts').mockImplementationOnce(async function (this: PostingService, ...args) {
+      const out = await real.apply(this, args);
+      await prisma.stockAdjustment.update({ where: { id: (await ultimo()).id }, data: { leaseOwner: 'outro' } });
+      return out;
+    });
+    await expect(s.ajustar(s.corpo('OPENING', [[p, 2, 500]]))).rejects.toMatchObject({ errorCode: 'ADJUSTMENT_BUSY' });
+    const { id } = await ultimo();
+    expect(await s.lancamentos('inventory.adjustment', id)).toEqual([]);
+    expect(await linha(id)).toMatchObject({ status: 'APPLYING', leaseOwner: 'outro' });
   });
 
   it('posse de outro ainda válida: 409 ADJUSTMENT_BUSY sem executar passo; vencida: toma e termina', async () => {

@@ -1,10 +1,10 @@
 import type { UserContext } from '../../../types/UserContext';
-import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import type { Prisma } from '@prisma/client';
 import { ValidationError } from '../../../lib/errors';
+import { systemOwnerContext } from '../../../lib/systemOwnerContext';
 import type { StockRowPort, StockRowWriterPort } from '../ports/OriginPorts';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
-import { ADJUSTMENT_PHYSICAL_BATCH } from '../models/StockAdjustment.model';
+import { ADJUSTMENT_PHYSICAL_BATCH, ADJUSTMENT_PHYSICAL_TIMEOUT_MS } from '../models/StockAdjustment.model';
 import logger from '../../../lib/logger';
 import type { IDynamicTableWriteEffects } from '../../integration/services/IDynamicTableWriteEffects';
 
@@ -40,6 +40,8 @@ export const PHYSICAL_ADJUSTMENT_KEY_PREFIX = 'ACCOUNTING_ADJUST';
 
 const inboundKey = (payableId: string) => `${PHYSICAL_SYNC_SOURCE_TYPE}:${payableId}`;
 const reversalKey = (payableId: string) => `${PHYSICAL_SYNC_SOURCE_TYPE}:${payableId}:reversal`;
+export const adjustmentInboundKey = (adjustmentId: string, productRef: string) => `${PHYSICAL_ADJUSTMENT_KEY_PREFIX}:${adjustmentId}:${productRef}`;
+const adjustmentReversalKey = (adjustmentId: string, productRef: string) => `${adjustmentInboundKey(adjustmentId, productRef)}:R`;
 
 export interface RecordPurchaseInboundParams {
   productRef: string;
@@ -63,12 +65,24 @@ export interface RecordAdjustmentInboundsParams {
   lines: Array<{ productRef: string; qty: number; valueCents: number }>;
 }
 
+export interface RecordAdjustmentReversalsParams {
+  adjustmentId: string;
+  occurredAt: Date;
+  productRefs: string[];
+}
+
 /** O que o documento de ajuste usa do físico; à parte, para a ponte da compra continuar estreita. */
 export interface IPhysicalStockAdjustmentSync {
   /** `guard` é a 1ª escrita da transação de cada lote: se ele lançar, nem as linhas nem o saldo do lote entram. */
   recordAdjustmentInbounds(
     scope: AccountingScope,
     params: RecordAdjustmentInboundsParams,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void>;
+  /** Contra-linha `Out` de cada entrada que o ajuste gravou; produto sem linha gravada não tem o que voltar. */
+  recordAdjustmentReversals(
+    scope: AccountingScope,
+    params: RecordAdjustmentReversalsParams,
     guard: (tx: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void>;
 }
@@ -204,29 +218,64 @@ export class DynamicTablePhysicalStockSync implements IPhysicalStockSync, IPhysi
   ): Promise<void> {
     const movementsTable = await this.repo.findTableByInternalName(scope.ownerUserId, 'stockMovements');
     if (!movementsTable) throw new ValidationError('A tabela de movimentos de estoque não está instalada nesta conta.');
-    const keyOf = (line: { productRef: string }) => `${PHYSICAL_ADJUSTMENT_KEY_PREFIX}:${adjustmentId}:${line.productRef}`;
-    const rows = await this.repo.findRowsByFieldValues(movementsTable.id, 'detailKey', lines.map(keyOf));
-    const written = new Set(rows.map((r) => (r.data as Record<string, unknown>).detailKey));
+    const keyOf = (line: { productRef: string }) => adjustmentInboundKey(adjustmentId, line.productRef);
+    const written = await this.adjustmentRowsByKey(movementsTable.id, lines.map(keyOf));
     const missing = lines.filter((line) => !written.has(keyOf(line)));
     await this.ensureProductUnitRows(scope, missing.map((line) => line.productRef));
+    const rows = missing.map((line) => ({
+      productId: line.productRef,
+      unitId: scope.unitId,
+      type: 'In',
+      quantity: line.qty,
+      date: occurredAt.toISOString(),
+      reason: 'Adjustment',
+      cost: line.valueCents / 100,
+      detailKey: keyOf(line),
+    }));
+    await this.writeAdjustmentRows(scope, movementsTable.id, rows, guard);
+  }
 
-    for (let i = 0; i < missing.length; i += ADJUSTMENT_PHYSICAL_BATCH) {
+  /**
+   * Desfaz no físico o que o ajuste gravou, do mesmo jeito (lotes, posse na transação, ler antes de escrever). A quantidade vem da
+   * linha gravada, não do documento: é ela que está no saldo. Sem a tabela de movimentos não existe linha para desfazer; o ajuste
+   * que parou justamente por falta dela precisa poder terminar a desistência.
+   */
+  async recordAdjustmentReversals(
+    scope: AccountingScope,
+    { adjustmentId, occurredAt, productRefs }: RecordAdjustmentReversalsParams,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    const movementsTable = await this.repo.findTableByInternalName(scope.ownerUserId, 'stockMovements');
+    if (!movementsTable) return;
+    const inbounds = await this.adjustmentRowsByKey(movementsTable.id, productRefs.map((ref) => adjustmentInboundKey(adjustmentId, ref)));
+    const reversed = await this.adjustmentRowsByKey(movementsTable.id, productRefs.map((ref) => adjustmentReversalKey(adjustmentId, ref)));
+    const rows = productRefs.flatMap((productRef) => {
+      const inbound = inbounds.get(adjustmentInboundKey(adjustmentId, productRef));
+      const detailKey = adjustmentReversalKey(adjustmentId, productRef);
+      if (!inbound || reversed.has(detailKey)) return [];
+      return [{ productId: productRef, unitId: scope.unitId, type: 'Out', quantity: Number(inbound.quantity ?? 0), date: occurredAt.toISOString(), reason: 'Adjustment', detailKey }];
+    });
+    await this.writeAdjustmentRows(scope, movementsTable.id, rows, guard);
+  }
+
+  private async adjustmentRowsByKey(tableId: string, keys: string[]): Promise<Map<string, Record<string, unknown>>> {
+    const rows = (await this.repo.findRowsByFieldValues(tableId, 'detailKey', keys)).map((r) => r.data as Record<string, unknown>);
+    return new Map(rows.map((d) => [String(d.detailKey), d]));
+  }
+
+  private async writeAdjustmentRows(
+    scope: AccountingScope,
+    tableId: string,
+    rows: Array<Record<string, unknown>>,
+    guard: (tx: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    for (let i = 0; i < rows.length; i += ADJUSTMENT_PHYSICAL_BATCH) {
       await this.dynamicTableService.runInTransaction(async (tx) => {
         await guard(tx);
-        for (const line of missing.slice(i, i + ADJUSTMENT_PHYSICAL_BATCH)) {
-          const data = {
-            productId: line.productRef,
-            unitId: scope.unitId,
-            type: 'In',
-            quantity: line.qty,
-            date: occurredAt.toISOString(),
-            reason: 'Adjustment',
-            cost: line.valueCents / 100,
-            detailKey: keyOf(line),
-          };
-          await this.dynamicTableService.createTableData(this.ownerContext(scope), movementsTable.id, { data }, { isSystem: true, tx });
+        for (const data of rows.slice(i, i + ADJUSTMENT_PHYSICAL_BATCH)) {
+          await this.dynamicTableService.createTableData(this.ownerContext(scope), tableId, { data }, { isSystem: true, tx });
         }
-      });
+      }, { timeout: ADJUSTMENT_PHYSICAL_TIMEOUT_MS });
       this.writeEffects.afterDataWrite(scope.ownerUserId);
     }
   }
