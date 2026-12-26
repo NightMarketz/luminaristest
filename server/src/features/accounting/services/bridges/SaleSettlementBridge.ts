@@ -21,8 +21,8 @@
 
 import { getFactory } from '../../../../lib/factory';
 import logger from '../../../../lib/logger';
-import { resolveAccountingScopeInternal } from '../../models/resolveAccountingScopeInternal';
-import { saleDayAsWritten, scopeDay } from '../../models/dates';
+import { resolveAccountingScopeInternal } from '../../../platform/public/resolveAccountingScopeInternal';
+import { saleDayAsWritten, scopeDay } from '../../../platform/public/dates';
 import { buildSaleSettledEvent, syncSkipErrorCode } from '../../ports/AccountingSyncPort';
 import { isAllPackageSale } from './saleItems';
 import { maybeRecordRecebimento, recebimentoSaleFromRow } from './ReceitaFiscalRecebimentoBridge';

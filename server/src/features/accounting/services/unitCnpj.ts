@@ -1,6 +1,6 @@
 import { getFactory } from '../../../lib/factory';
 import { isValidCnpj, stripCnpjMask } from '../../../lib/cnpj';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /**
  * CNPJ da unidade do escopo, lido do preset `units` (F-DFE-17 a), sem máscara e em maiúsculas; null se ausente ou

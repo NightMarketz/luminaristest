@@ -24,7 +24,7 @@ import { pushTestSchema } from '@test/helpers/db';
 import { FiscalDocumentRepository } from '@/features/accounting/repositories/FiscalDocumentRepository';
 import { FiscalDocumentLifecycleService, DfeConsultaInvalidaError, NAO_CONSTA_MAX_CONSULTAS } from '@/features/accounting/services/FiscalDocumentLifecycleService';
 import { STATUS_QUE_OCUPAM_NUMERO } from '@/features/accounting/models/inutilizacao';
-import { resolveAccountingScopeInternal } from '@/features/accounting/public/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 import type { EmissaoResult } from '@/features/accounting/ports/DfeEmissorPort';
 
 const DONO = 'u-dfe-den-subst';

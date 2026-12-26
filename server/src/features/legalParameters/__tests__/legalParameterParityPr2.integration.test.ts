@@ -20,7 +20,7 @@ import { issAliquotaMaxBp } from '@/features/accounting/models/issLimite';
 import { resolveEcdCodVerLc } from '@/lib/sped';
 import { resolveEcfCodVer } from '@/lib/ecf';
 import { isNationalHoliday } from '@/features/packages/models/validity';
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '@/features/accounting/models/dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '@/features/platform/public/dates';
 import type { NomeCodigoReceita } from '../../accounting/models/taxAssessmentParams';
 
 const fimDoMes = (ano: number, m: number): string => new Date(Date.UTC(ano, m, 0)).toISOString().slice(0, 10);

@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 import { ConflictError } from '../../../lib/errors';
-import { isValidDateOnly } from '../../accounting/models/dates';
+import { isValidDateOnly } from '../../platform/public/dates';
 import { CompetenciaSchema, type Competencia } from './competencia';
 
 export const DateOnlySchema = z.string().refine(isValidDateOnly, 'data inválida (YYYY-MM-DD)');

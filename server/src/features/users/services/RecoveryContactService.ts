@@ -1,5 +1,5 @@
 import type { Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 import { ConflictError, NotFoundError, ValidationError } from '../../../lib/errors';
 import {

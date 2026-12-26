@@ -3,13 +3,13 @@ import { ConflictError, ForbiddenError, ValidationError } from '../../../lib/err
 import { anosDoPa, apuracoesDoPa, montarArquivoMit } from '../../../lib/mit';
 import { tabelaApuracaoDe } from '../models/taxAssessmentParams';
 import type { LegalParameterService } from '../../legalParameters/services/LegalParameterService';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { IMitExportRepository } from '../repositories/IMitExportRepository';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
 import type { IAccountingContactRepository } from '../repositories/IAccountingContactRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import { formaEfetiva } from './CompanyFiscalProfileService';
 import type { MitExportCreatedView, MitExportListQuery, MitExportRequest, MitExportView } from '../dtos/MitExportDto';
 

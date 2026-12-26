@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../../accounting/public/accountingScope.types';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** Policy do DP (item 14): só decisões boolean, sem acesso a dado. */
 export interface IDpPolicy {

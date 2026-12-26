@@ -1,4 +1,4 @@
-import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from './dates';
+import { dateOnlyFromDayNumber, dayNumberFromDateOnly } from '../../platform/public/dates';
 import { aplicarAliquota, ehDiaUtil } from './profitDistribution';
 import type { LinhaLegal } from '../../legalParameters/models/legalParameter';
 

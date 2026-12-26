@@ -2,7 +2,7 @@ import { Prisma, type CollectionCharge, type PaymentAccount } from 'generated/pr
 import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
 import { loadKeyring, open, type Keyring } from '../../../lib/secretBox';
-import { centsFromDb } from '../models/money';
+import { centsFromDb } from '../../platform/public/money';
 import {
   CollectionProviderError,
   type ChargeResult,
@@ -41,9 +41,9 @@ import type { IPaymentAccountRepository } from '../repositories/IPaymentAccountR
 import type { IReceivableRepository } from '../repositories/IReceivableRepository';
 import type { ICounterpartyRepository } from '../repositories/ICounterpartyRepository';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
-import type { AuditService } from './AuditService';
-import type { AccountingScope } from '../models/AccountingScope';
-import { resolveAccountingScopeInternal } from '../models/resolveAccountingScopeInternal';
+import type { AuditService } from '../../platform/public/audit';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import { resolveAccountingScopeInternal } from '../../platform/public/resolveAccountingScopeInternal';
 
 /** Projeção pública. `payer` só no detalhe e só para quem gerencia o título (F9, dono 10/10). Nunca credencial. */
 export interface CollectionChargeView {

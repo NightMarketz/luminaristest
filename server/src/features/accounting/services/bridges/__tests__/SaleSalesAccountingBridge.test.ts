@@ -1,4 +1,4 @@
-import type { AccountingScope } from '../../../models/AccountingScope';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
 import type { AccountingEvent } from '../../../ports/AccountingSyncPort';
 
 // --- Mock the bridge's collaborators (factory + logger). resolveAccountingScope and
@@ -25,7 +25,7 @@ jest.mock('../../../../../lib/logger', () => ({
 
 import { maybeSyncSaleFinalized } from '../SaleSalesAccountingBridge';
 import { AccountingPeriodNotOpenError, MaxCentsExceededError, NoMapperForUnitError, UnknownEventKeyError } from '../../../../../lib/errors';
-import { MAX_CENTS } from '../../../models/money';
+import { MAX_CENTS } from '../../../../platform/public/money';
 
 const SALES_TABLE_ID = 'tbl-sales-1';
 const actor = { userId: 'u1' };

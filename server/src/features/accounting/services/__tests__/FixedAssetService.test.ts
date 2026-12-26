@@ -15,9 +15,9 @@ import type { IAccountingPeriodRepository } from '@/features/accounting/reposito
 import type { AccountingScopeSettingsService } from '@/features/accounting/services/AccountingScopeSettingsService';
 import type { PostingService } from '@/features/accounting/services/PostingService';
 import type { DepreciationService } from '@/features/accounting/services/DepreciationService';
-import type { AuditService } from '@/features/accounting/services/AuditService';
+import type { AuditService } from '@/features/platform/public/audit';
 import type { IAccountingPolicy } from '@/features/accounting/policies/IAccountingPolicy';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
 
 const scope = resolveAccountingScopeInternal({ userId: 'dono-a' }, 'unit-1');
 

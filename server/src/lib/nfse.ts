@@ -3,7 +3,7 @@ import { ValidationError } from './errors';
 import { NFSE_CHAVE_REGEX } from './cnpj';
 import { moneyToCents } from './nfe';
 import { verifyNfseSignature } from './nfseSignature';
-import { isValidDateOnly } from '../features/accounting/models/dates';
+import { isValidDateOnly } from '../features/platform/models/dates';
 
 /**
  * BE-INCR-DFE-MANUAL (item 2) — leitor PURO da NFS-e AUTORIZADA (padrão nacional v1.01). Sem Prisma, sem tx.

@@ -1,5 +1,5 @@
 import type { Posting, Prisma } from 'generated/prisma';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 
 /** Input for creating a Posting (one leg of a double entry). */
 export interface CreatePostingInput {

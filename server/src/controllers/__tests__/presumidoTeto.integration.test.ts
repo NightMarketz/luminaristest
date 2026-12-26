@@ -13,7 +13,7 @@ import { TaxAssessmentRepository } from '@/features/accounting/repositories/TaxA
 import { LEDGER_STATUSES } from '@/features/accounting/models/ledgerStatus';
 import { CLOSING_SOURCE_TYPE } from '@/features/accounting/models/closing';
 import { AUDIT_EVENT_CATALOG, getFactory } from '@/lib/factory';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
 
 const app = makeApp();
 const PERFIL = '/api/accounting/company-fiscal-profile';

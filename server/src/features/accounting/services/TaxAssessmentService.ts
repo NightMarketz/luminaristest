@@ -38,7 +38,7 @@ import { janelaDoPeriodo } from '../models/janelaApuracao';
 import type { CompanyFiscalProfile, FiscalProfile, Prisma, TaxAssessment } from 'generated/prisma';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../../lib/errors';
 import logger from '../../../lib/logger';
-import type { AccountingScope } from '../models/AccountingScope';
+import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { IAccountingPolicy } from '../policies/IAccountingPolicy';
 import type { ITaxAssessmentRepository } from '../repositories/ITaxAssessmentRepository';
 import type { ICompanyFiscalProfileRepository } from '../repositories/ICompanyFiscalProfileRepository';
@@ -47,7 +47,7 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { ILalurRepository } from '../paises/br/repositories/ILalurRepository';
 import type { IAccountingPeriodRepository } from '../repositories/IAccountingPeriodRepository';
-import type { AuditService } from './AuditService';
+import type { AuditService } from '../../platform/public/audit';
 import type { PostingService } from './PostingService';
 import type { AccountingReportService } from './AccountingReportService';
 import type { TaxAssessmentConfirmInput, TaxAssessmentListQuery, TaxAssessmentPreviewInput } from '../dtos/TaxAssessmentDto';
@@ -87,7 +87,7 @@ import {
   type ReceitaMes,
   type ResultadoApuracaoAnual,
 } from '../models/taxAssessmentCalcAnual';
-import { monthBounds } from '../models/dates';
+import { monthBounds } from '../../platform/public/dates';
 import { daApuracaoComLancamento, describeApuracoes, supersedesNaoCasa } from '../models/rotulosMensagem';
 import { isLalurMes, periodoBounds, type LalurMes } from '../paises/br/models/Lalur.model';
 import type { TributoPisCofins } from '../models/pisCofinsParams';

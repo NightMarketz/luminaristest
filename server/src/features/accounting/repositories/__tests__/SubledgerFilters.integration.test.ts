@@ -18,9 +18,9 @@ import prisma from '@/lib/prisma';
 import { pushTestSchema } from '@test/helpers/db';
 import { PayableRepository } from '@/features/accounting/repositories/PayableRepository';
 import { ReceivableRepository } from '@/features/accounting/repositories/ReceivableRepository';
-import { resolveAccountingScopeInternal } from '@/features/accounting/models/resolveAccountingScopeInternal';
-import type { AccountingScope } from '@/features/accounting/models/AccountingScope';
-import { scopeToday } from '@/features/accounting/models/dates';
+import { resolveAccountingScopeInternal } from '@/features/platform/public/resolveAccountingScopeInternal';
+import type { AccountingScope } from '@/features/platform/public/accountingScope.types';
+import { scopeToday } from '@/features/platform/public/dates';
 import { normalizeCounterpartyName } from '@/features/accounting/models/Counterparty.model';
 
 /**

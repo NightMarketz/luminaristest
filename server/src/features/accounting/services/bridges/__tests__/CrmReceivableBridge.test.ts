@@ -1,7 +1,7 @@
 import { CrmReceivableBridge, crmDocumentNumber, type WonOpportunityFact } from '../CrmReceivableBridge';
 import { AccountingPeriodNotOpenError, ValidationError } from '../../../../../lib/errors';
-import { MAX_CENTS } from '../../../models/money';
-import type { AccountingScope } from '../../../models/AccountingScope';
+import { MAX_CENTS } from '../../../../platform/public/money';
+import type { AccountingScope } from '../../../../platform/public/accountingScope.types';
 
 const scope: AccountingScope = {
   ownerUserId: 'u1',

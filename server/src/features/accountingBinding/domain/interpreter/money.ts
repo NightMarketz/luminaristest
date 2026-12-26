@@ -1,6 +1,6 @@
 import { roundReaisToCents } from '../../../../lib/decimalMoney';
 import { ValidationError } from '../../../../lib/errors';
-import { MAX_CENTS } from '../../../accounting/public/money.types';
+import { MAX_CENTS } from '../../../platform/public/money';
 
 /**
  * A Prensa (BE-INCR-BINDING-PRESS, Fase P1, Corpo D) — os DOIS pontos de conversão de dinheiro do
@@ -14,7 +14,7 @@ import { MAX_CENTS } from '../../../accounting/public/money.types';
  * `Number.isSafeInteger` → `>0`, mais o teto `MAX_CENTS` desde o SOT F-11.1 (os mappers de origem seguem sem ele).
  *
  * `assertCentsInRange` — Variante 2, verbatim de `SaleCogsMapper.ts:36-51`: `Number.isSafeInteger`
- * → `>0` → `<=MAX_CENTS` (import de contrato público, `features/accounting/models/money` — o teto de
+ * → `>0` → `<=MAX_CENTS` (import de contrato público, `features/platform/public/money` — o teto de
  * persistência compartilhado, ACC-HARDEN-POST-CENTS-001).
  *
  * TETO UNIFICADO (SOT F-11.1 — decisão do dono, Q-07 = a, questionário 2026-11-10: "valor inválido dá erro e o
