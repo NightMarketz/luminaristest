@@ -1647,6 +1647,7 @@ model StockAdjustment {
   status          String                @default("DRAFT") // DRAFT | APPLYING | APPLIED | REVERSING | REVERSED
   occurredOn      String // YYYY-MM-DD, validated calendar day
   reversalDate    String? // YYYY-MM-DD of the reversal
+  reversalReason  String? // typed by the user; goes to the ledger entry, never to the audit trail
   note            String?
   valueCents      BigInt // sum of the lines, integer cents
   coveredCents    BigInt                @default(0)

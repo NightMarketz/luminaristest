@@ -10716,6 +10716,24 @@
     }
   },
   "StockAdjustmentDto.ts": {
+    "AbortStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reversalDate": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "unitId",
+        "reversalDate"
+      ],
+      "additionalProperties": false
+    },
     "CreateStockAdjustmentSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -10780,6 +10798,28 @@
         "kind",
         "occurredOn",
         "lines"
+      ],
+      "additionalProperties": false
+    },
+    "ReverseStockAdjustmentSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reversalDate": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 280
+        }
+      },
+      "required": [
+        "unitId",
+        "reversalDate"
       ],
       "additionalProperties": false
     },

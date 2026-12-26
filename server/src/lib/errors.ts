@@ -250,6 +250,18 @@ export class StockShortageError extends ConflictError {
   }
 }
 
+/** 409 (EV-10/EV-11): the reversal of a stock adjustment was refused and changed nothing; `details` lists every line that stops it. */
+export class AdjustmentReversalRefusedError extends ConflictError {
+  constructor(
+    message: string,
+    errorCode: string,
+    public readonly details: { products: Array<StockShortage & { name: string; reason: string }> },
+  ) {
+    super(message, errorCode);
+    Object.setPrototypeOf(this, AdjustmentReversalRefusedError.prototype);
+  }
+}
+
 /**
  * BE-INCR-ESTOQUE-COM-VALOR EV-3: a sale moved products whose valued stock does not cover the quantity, so the CMV
  * cannot be booked. Stays a 400 like the "estoque insuficiente" it replaces; the reconcile files it as `STOCK_NOT_VALUED`.
