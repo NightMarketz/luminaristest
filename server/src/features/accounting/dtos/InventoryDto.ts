@@ -66,6 +66,21 @@ export const InventoryListItemSchema = z
   })
   .strict();
 
+/**
+ * What the double-counting guard (EV-16) has standing in the unit: the entries that took stock out of the account because the
+ * opening balance had already brought it (or put it back), and the adjustments whose entry a rule stopped.
+ */
+export const OpeningGuardSummarySchema = z
+  .object({
+    compensatedCents: z.number().int().nonnegative(),
+    uncoveredCents: z.number().int().nonnegative(),
+    entries: z.array(
+      z.object({ entryId: z.string(), kind: z.enum(['compensation', 'uncovered']), date: z.string(), cents: z.number().int() }).strict(),
+    ),
+    stopped: z.array(z.object({ adjustmentId: z.string(), reason: z.string() }).strict()),
+  })
+  .strict();
+
 /** Response of GET /api/accounting/inventory. The two balances are of the whole unit, not of the page. */
 export const InventoryListViewSchema = z
   .object({
@@ -75,6 +90,8 @@ export const InventoryListViewSchema = z
     ledgerDifferenceCents: z.number().int(),
     /** Credit balance of the provisional opening account; null while the unit does not have it. */
     openingToClassifyCents: z.number().int().nullable(),
+    /** Absent when the guard has nothing standing. */
+    openingGuard: OpeningGuardSummarySchema.optional(),
   })
   .strict();
 
@@ -87,4 +104,5 @@ export type ReceiveStockInput = z.infer<typeof ReceiveStockSchema>;
 export type ListInventoryQueryInput = z.infer<typeof ListInventoryQuerySchema>;
 export type InventoryListItem = z.infer<typeof InventoryListItemSchema>;
 export type InventoryListView = z.infer<typeof InventoryListViewSchema>;
+export type OpeningGuardSummary = z.infer<typeof OpeningGuardSummarySchema>;
 export type InventoryScopeQueryInput = z.infer<typeof InventoryScopeQuerySchema>;
