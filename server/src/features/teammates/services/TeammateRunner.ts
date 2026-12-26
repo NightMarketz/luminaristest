@@ -331,7 +331,7 @@ export class TeammateRunner {
       // Valor de referência (correção 3): o que cada campo alterado tem agora; campo ausente vira null. Mesmo construtor do chat.
       before = proposalBeforeFrom((record as { data?: unknown }).data, data);
     }
-    const dataIssue = proposalDataIssue(data, table.schema, action === 'UPDATE', table.name);
+    const dataIssue = proposalDataIssue(data, table.schema, action === 'UPDATE', table.name, table.internalName);
     if (dataIssue) return agentToolError('DADOS_INVALIDOS', dataIssue);
     const payload = ProposalPayloadSchema.parse({ kind: 'TABLE_ROW', action, tableId: table.id, data: rowData, ...(before ? { before } : {}) });
     return {

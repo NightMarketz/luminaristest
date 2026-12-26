@@ -4,6 +4,25 @@ import { ValidationError } from '../../../lib/errors';
 
 type Row = Record<string, unknown>;
 
+/** Só leitura que quem cria o registro grava (snapshot do preço de catálogo, ADR-INCR-EFICIENCIA-FISCAL D4.1). */
+const SET_BY_CREATOR: Record<string, readonly string[]> = { saleItems: ['catalogUnitPrice'] };
+
+/** Campos só de leitura presentes no pedido. */
+function readOnlySent(schema: ITableSchema, data: Row): string[] {
+  return schema.fields.filter(f => f.readOnly && data?.[f.name] !== undefined).map(f => f.name);
+}
+
+export function readOnlySentOnCreate(schema: ITableSchema, data: Row, internalName?: string | null): string[] {
+  const allowed = SET_BY_CREATOR[internalName ?? ''] ?? [];
+  return readOnlySent(schema, data).filter(name => !allowed.includes(name));
+}
+
+function refuseReadOnly(names: string[]): void {
+  if (names.length > 0) {
+    throw new ValidationError(`Field(s) [${names.join(', ')}] are read-only and cannot be modified directly.`);
+  }
+}
+
 /**
  * Declarative governance engine for dynamic tables.
  *
@@ -16,11 +35,12 @@ type Row = Record<string, unknown>;
 export class GovernanceEngine {
   /** Guard 1: reject payloads that try to modify a readOnly field directly. */
   assertReadOnly(schema: ITableSchema, incomingData: Row): void {
-    const readOnlyFields = schema.fields.filter(f => f.readOnly).map(f => f.name);
-    const violations = readOnlyFields.filter(name => incomingData?.[name] !== undefined);
-    if (violations.length > 0) {
-      throw new ValidationError(`Field(s) [${violations.join(', ')}] are read-only and cannot be modified directly.`);
-    }
+    refuseReadOnly(readOnlySent(schema, incomingData));
+  }
+
+  /** A mesma guarda na criação, sobre o que o chamador mandou (antes de padrões e plugins). */
+  assertReadOnlyOnCreate(schema: ITableSchema, incomingData: Row, internalName?: string | null): void {
+    refuseReadOnly(readOnlySentOnCreate(schema, incomingData, internalName));
   }
 
   private immutableConditionMet(rule: NonNullable<ITableSchema['immutableAfter']>[number], currentData: Row): boolean {

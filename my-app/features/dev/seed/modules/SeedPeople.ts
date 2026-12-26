@@ -54,7 +54,6 @@ export class SeedPeople {
         const ids: string[] = [];
 
         const leadSources = ['Instagram Ads', 'Google Maps', 'Indicação Amigo', 'Passante (Jardins)', 'Influencer Partner'];
-        const stages = ['Loyal', 'Active', 'New', 'Prospect', 'AtRisk'];
 
         for (const name of names) {
             const existing = await this.api.findExisting(cid, 'name', name);
@@ -68,7 +67,6 @@ export class SeedPeople {
                 email: this.gen.emailFromName(name),
                 mainUnitId: this.gen.randomElement(unitIds),
                 leadSource: this.gen.randomElement(leadSources),
-                lifecycleStage: this.gen.randomElement(stages),
                 phone: '(11) 9' + this.gen.randomInt(1000, 9999) + '-' + this.gen.randomInt(1000, 9999),
                 taxId: `${this.gen.randomInt(100, 999)}.${this.gen.randomInt(100, 999)}.${this.gen.randomInt(100, 999)}-${this.gen.randomInt(10, 99)}`,
                 street: 'Rua Bela Cintra',
@@ -78,7 +76,6 @@ export class SeedPeople {
                 state: 'SP',
                 zipCode: '01415-000',
                 country: 'Brasil',
-                firstSaleAt: new Date(Date.now() - this.gen.randomInt(1, 180) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
                 __isSystem: true
             }, 'Customers');
             if (id) ids.push(id);

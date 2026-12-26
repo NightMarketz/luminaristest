@@ -272,7 +272,7 @@ Full reference of every attribute of a field. Canonical definition in `models/Dy
 
 | Attribute | Type | Description |
 |---|---|---|
-| `readOnly` | `boolean` ➖ | If `true`, the backend **rejects** any update that tries to change this field (except system processes). The frontend shows the field disabled with a "(Read only)" label. |
+| `readOnly` | `boolean` ➖ | If `true`, the backend **rejects** any create or update that sends this field (except system processes; `saleItems.catalogUnitPrice` is set by whoever creates the row). The frontend shows the field disabled with a "(Read only)" label. |
 | `searchable` | `boolean` ➖ | If `false`, the field is **excluded from the global text search**. Default: `true`. |
 | `requiredIf` | `object` ➖ | Makes the field **conditionally required** based on another field's value. Validated on the backend (create and update) over the full record. |
 
@@ -603,7 +603,7 @@ ui: { presentation: 'embedded' }
 | `compare` | `validateAdvancedRules` | create, update |
 | `noOverlap` | `enforceNoOverlap` (`countOverlaps`) | create, update¹ |
 | `lifecycle` | `updateTableData` (Guard 3) | update¹ |
-| `readOnly` | `updateTableData` (Guard 1) | update¹ |
+| `readOnly` | `createTableData` / `updateTableData` (Guard 1) | create, update¹ |
 | `immutableAfter` | `updateTableData` (Guard 2) | update¹ |
 | `deleteConstraints` | `deleteTableData` | delete |
 | `meta` (capabilities) | `installPresetAsSystem` | installation |

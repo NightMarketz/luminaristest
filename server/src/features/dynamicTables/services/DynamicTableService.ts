@@ -606,6 +606,7 @@ export class DynamicTableService {
     // BE-INCR-DT-VERSION-LEDGER (F-DTV-1 a): a escrita pedida é DIRECT; o que os plugins escrevem é RULE.
     const versionCtx: VersionWriteContext = { actorUserId: user.userId, origin: 'DIRECT' };
     const ruleCtx = ruleContextOf(versionCtx);
+    if (!isSystem) this.governance.assertReadOnlyOnCreate(schema, sanitizedData, table.internalName);
     const validatedData = this.schemaValidator.validateDataAgainstSchema(sanitizedData, schema);
     await this.governance.validateAdvancedRules(table, validatedData, validationRepo);
     await this.governance.enforceNoOverlap(table, schema, validatedData, isSystem, validationRepo);

@@ -20,8 +20,8 @@ import { assertRowUnchangedSinceProposal, proposalBeforeFrom, proposalBeforeOf, 
  * UPDATE), com o mesmo validador da confirmação. Inválida → recusa ao modelo, nenhuma proposta gravada.
  * A conferência é a mesma do `TeammateRunner` (`proposalDataIssue`).
  */
-function proposalDataError(data: Record<string, unknown>, schema: unknown, isPartial: boolean, tableName: string) {
-    const issue = proposalDataIssue(data, schema, isPartial, tableName);
+function proposalDataError(data: Record<string, unknown>, schema: unknown, isPartial: boolean, tableName: string, internalName?: string | null) {
+    const issue = proposalDataIssue(data, schema, isPartial, tableName, internalName);
     return issue ? agentToolError('DADOS_INVALIDOS', issue) : null;
 }
 
@@ -202,7 +202,7 @@ export class LuminarisAgentService {
                 if (!this.policy.canManageData(user, table)) {
                     return agentToolError('SEM_PERMISSAO', `Você não tem permissão para criar registros na tabela "${table.name}".`);
                 }
-                const creationError = proposalDataError(creationData, table.schema, false, table.name);
+                const creationError = proposalDataError(creationData, table.schema, false, table.name, table.internalName);
                 if (creationError) return creationError;
                 const proposal = await this.proposalRepository.create({
                     userId: user.userId,

@@ -61,9 +61,10 @@ describe('item 1 — preset instalado', () => {
     expect(await schema(tables.sales)).toContain('discountKind');
   });
 
-  it('o custo enviado na criação é descartado (só o guard grava — I-4b)', async () => {
-    const { itemIds } = await vendaCom({}, [{ unitPrice: 50, custoSnapshotCents: 1 }]);
-    expect((await itemData(itemIds[0])).custoSnapshotCents).toBeUndefined();
+  it('o custo enviado na criação é recusado (só o guard grava — I-4b; L-20261127-005026-eb36)', async () => {
+    const { saleId } = await vendaCom({}, []);
+    const r = await post(tables.saleItems, { saleId, type: 'Product', productId, description: 'Shampoo', quantity: 1, unitPrice: 50, custoSnapshotCents: 1 });
+    expect(r.status).toBe(400);
   });
 });
 

@@ -338,16 +338,19 @@ describe('Governance: readOnly + isSystem bypass', () => {
       { name: 'note', label: 'Note', type: 'string', required: false },
     ],
   };
+  // A linha nasce pelo caminho de sistema: `code` é só leitura também na criação.
+  const createAsSystem = (user: ReturnType<typeof ctxFor>, tableId: string, data: Record<string, unknown>) =>
+    service.createTableData(user, tableId, { data }, { isSystem: true });
   it('rejects a direct change to a readOnly field', async () => {
     await seedUser('userA');
     const t = await seedTable('userA', 'ro_tbl', SCHEMA);
-    const row = await create(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
+    const row = await createAsSystem(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
     await expect(update(ctxFor('userA'), row.id, { code: 'B' })).rejects.toBeInstanceOf(ValidationError);
   });
   it('allows changing a non-readOnly field', async () => {
     await seedUser('userA');
     const t = await seedTable('userA', 'ro_tbl', SCHEMA);
-    const row = await create(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
+    const row = await createAsSystem(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
     const updated = await update(ctxFor('userA'), row.id, { note: 'y' });
     expect((updated.data as any).note).toBe('y');
   });
@@ -357,7 +360,7 @@ describe('Governance: readOnly + isSystem bypass', () => {
     // never from request data. A client claiming __isSystem must still be rejected.
     await seedUser('userA');
     const t = await seedTable('userA', 'ro_tbl', SCHEMA);
-    const row = await create(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
+    const row = await createAsSystem(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
     await expect(update(ctxFor('userA'), row.id, { __isSystem: true, code: 'B' })).rejects.toBeInstanceOf(ValidationError);
   });
   it('does NOT bypass for a regular user in production', async () => {
@@ -366,7 +369,7 @@ describe('Governance: readOnly + isSystem bypass', () => {
     try {
       await seedUser('userA');
       const t = await seedTable('userA', 'ro_tbl', SCHEMA);
-      const row = await create(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
+      const row = await createAsSystem(ctxFor('userA'), t.id, { code: 'A', note: 'x' });
       await expect(update(ctxFor('userA'), row.id, { __isSystem: true, code: 'B' })).rejects.toBeInstanceOf(ValidationError);
     } finally {
       process.env.NODE_ENV = prev;
@@ -378,7 +381,7 @@ describe('Governance: readOnly + isSystem bypass', () => {
     try {
       await seedUser('admin', Role.ADMIN);
       const t = await seedTable('admin', 'ro_tbl', SCHEMA);
-      const row = await create(ctxFor('admin', Role.ADMIN), t.id, { code: 'A', note: 'x' });
+      const row = await createAsSystem(ctxFor('admin', Role.ADMIN), t.id, { code: 'A', note: 'x' });
       await expect(update(ctxFor('admin', Role.ADMIN), row.id, { __isSystem: true, code: 'B' })).rejects.toBeInstanceOf(ValidationError);
     } finally {
       process.env.NODE_ENV = prev;

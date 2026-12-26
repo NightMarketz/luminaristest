@@ -23,21 +23,13 @@ export class SeedInventory {
             const prodId = typeof prod === 'string' ? prod : prod.id;
             for (const uId of units) {
                 type SeedRow = { id: string; data?: Record<string, unknown> };
-                let entry = existing.find((e) =>
+                const entry = existing.find((e) =>
                     String((e as SeedRow).data?.productId) === String(prodId) &&
                     String((e as SeedRow).data?.unitId) === String(uId)
-                ) as SeedRow | undefined;
+                );
 
-                if (!entry) {
-                    // If plugin didn't create it, we create it manually
-                    const id = await this.api.postRow(productUnitsId, {
-                        productId: prodId,
-                        unitId: uId,
-                        stock: 0,
-                        reserved: 0
-                    }, 'Product Units');
-                    entry = { id, data: { productId: prodId, unitId: uId, stock: 0, reserved: 0 } };
-                }
+                // Só o sistema cria o estoque por unidade (campos só de leitura): a API recusa.
+                if (!entry) console.warn(`[SeedInventory] sem estoque por unidade para ${prodId} em ${uId}`);
             }
         }
     }
