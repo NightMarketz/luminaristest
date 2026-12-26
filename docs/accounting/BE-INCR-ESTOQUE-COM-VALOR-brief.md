@@ -543,11 +543,11 @@ Nenhuma peça quebra a `main` sozinha: tudo é aditivo até o PR-5, e ele vem de
 
 | Campo | Valor |
 |---|---|
-| Branch | três, nesta ordem: `dev/estoque-valor-estorno` (EV-10, EV-11), `dev/estoque-valor-retomada` (EV-12 a EV-14) e `dev/estoque-valor-rotas` (EV-15) |
+| Branch | quatro, nesta ordem: `dev/estoque-valor-porta` (recusas `REVERSAL_LEAVES_VALUE` e `SUBLEDGER_OWNED_ENTRY`, posse conferida no lançamento e contra-linha física, tudo do EV-10), `dev/estoque-valor-estorno` (EV-10, EV-11), `dev/estoque-valor-retomada` (EV-12 a EV-14) e `dev/estoque-valor-rotas` (EV-15) |
 | Destino | `main` |
 | Sobreposição | PRs que editem `routes/accounting.ts`, `accountingSyncReconcile.job.ts`, `auditCanonical.ts`; correção da `fb39` |
 | Dependências | espera o PR-2 |
-| Tamanho | passa de 800 linhas com os testes; por isso sai em três partes, cada uma até 15 arquivos e 800 linhas |
+| Tamanho | passa de 800 linhas com os testes; por isso sai em quatro partes, cada uma até 15 arquivos e 800 linhas |
 | Aprovação | revisor: dinheiro |
 | Depois de pronto | Carga inicial, valoração, estorno e desistir funcionam pela API, só para o dono da conta |
 | Se der errado | `git revert`; ajustes aplicados se desfazem por estorno **antes** do revert |
