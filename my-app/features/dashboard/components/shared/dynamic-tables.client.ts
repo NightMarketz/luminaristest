@@ -29,12 +29,18 @@ export function useTableData(tableId: string): {
   records: IDynamicTableData[];
   isLoading: boolean;
   error: string | null;
+  /** A última carga foi recusada por falta de permissão (403): repetir não resolve. */
+  forbidden: boolean;
+  /** Os registros desta tabela já chegaram ao menos uma vez: uma recarga pode manter a lista na tela. */
+  hasLoaded: boolean;
   refetch: () => Promise<void>;
 } {
   const [table, setTable] = React.useState<IDynamicTable | null>(null);
   const [records, setRecords] = React.useState<IDynamicTableData[]>([]);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
+  const [forbidden, setForbidden] = React.useState(false);
+  const [loadedId, setLoadedId] = React.useState<string | null>(null);
 
   // Só o último pedido grava: a tabela anterior, respondendo depois, é descartada.
   const begin = useLatestRequest();
@@ -49,6 +55,7 @@ export function useTableData(tableId: string): {
         setTable(null);
         setRecords([]);
         setError(null);
+        setLoadedId(tableId);
         setIsLoading(false);
       });
     }
@@ -63,10 +70,15 @@ export function useTableData(tableId: string): {
         // lists/tables silently truncate. Single source, shared with crmFetch.
         return fetchAllRows(tableId);
       })
-      .then((rows) => { if (isCurrent()) setRecords(rows); })
+      .then((rows) => {
+        if (!isCurrent()) return;
+        setRecords(rows);
+        setLoadedId(tableId);
+      })
       .catch((e: unknown) => {
         if (!isCurrent()) return;
         setError(e instanceof Error ? e.message : 'Unexpected error');
+        setForbidden((e as { status?: number } | null)?.status === 403);
       })
       .finally(() => {
         if (isCurrent()) setIsLoading(false);
@@ -90,5 +102,5 @@ export function useTableData(tableId: string): {
 
   React.useEffect(() => { void load(); }, [load]);
 
-  return { table, records, isLoading, error, refetch: fetchAll };
+  return { table, records, isLoading, error, forbidden: error !== null && forbidden, hasLoaded: loadedId === tableId, refetch: fetchAll };
 }

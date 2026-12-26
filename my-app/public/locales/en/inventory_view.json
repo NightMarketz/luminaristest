@@ -8,6 +8,7 @@
   "no_items_found": "No items found with current filters.",
   "no_data_found": "No data found",
   "check_tables": "Make sure the Products and Units tables are installed and populated.",
+  "stock_list": "Stock list",
   "table": {
     "product_description": "Product / Description",
     "location": "Location (Unit)",
