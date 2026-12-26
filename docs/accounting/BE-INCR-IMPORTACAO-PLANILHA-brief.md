@@ -571,7 +571,7 @@ Saiu na rodada 2 da revisão, que mandou dividir o PR. Não tem item, critério,
 - **Motivo:** a planilha de estoque grava quantidade **com custo**, e isso só existe no estoque com valor
   (`BE-INCR-ESTOQUE-COM-VALOR`), que saiu do #1738 e volta em PR próprio, com ADR ainda por ratificar. Sem ele, a
   planilha não tem o que chamar.
-- **Quando volta:** depois que o BRIEF do estoque com valor estiver na `main` e o ADR dele ratificado.
+- **Voltou (24/12/2026):** é o EV-25 do `BE-INCR-ESTOQUE-COM-VALOR-brief.md`, com o critério 22 de lá. Tipo `IMPORT_STOCK`.
 - **O que a revisão já achou (rodada 1, A2):** entrada por planilha em produto que já tem físico dobraria o estoque.
   Quem planejar parte daí: produto com físico é erro de linha.
 

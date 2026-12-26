@@ -6,6 +6,8 @@ import { AppError, CadastroImportError, ForbiddenError, ValidationError } from '
 import { parseTypedTable, type SpreadsheetFormat, type TypedTable } from '../../../lib/spreadsheet';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CreateRowInput } from '../../accounting/public/dataExchange.types';
+import type { OpeningStockLoads } from '../../accounting/public/openingStock';
+import { MAX_ADJUSTMENT_LINES } from '../../accounting/public/stockAdjustment.types';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { IDynamicTable } from '../../dynamicTables/public/dynamicTable.types';
 import type { DynamicTableService } from '../../dynamicTables/public/dynamicTableService';
@@ -16,12 +18,13 @@ import {
   type CreateCadastroImportDto,
 } from '../dtos/CadastroImportDto';
 import type { CadastroImportPolicy } from '../policies/CadastroImportPolicy';
-import { isExampleRow, mapHeaders } from './cadastroImport/columns';
-import type { CadastroImportKind, ValidatedRow } from './cadastroImport/contracts';
-import { buildExistingIndex, buildUnitIndex, type ExistingRecord } from './cadastroImport/existingIndex';
+import { CADASTRO_COLUMNS, isExampleRow, mapHeaders, type HeaderMap } from './cadastroImport/columns';
+import type { CadastroImportKind, RecordImportKind, RowWarning, ValidatedRow } from './cadastroImport/contracts';
+import { buildExistingIndex, buildUnitIndex, type ExistingIndex, type ExistingRecord } from './cadastroImport/existingIndex';
 import { unguardCell } from './cadastroImport/formats';
 import type { ICadastroAudit, ICadastroImportStore } from './cadastroImport/ICadastroImportStore';
-import { describeJobs, KIND_TABLE } from './cadastroImport/jobResponse';
+import { describeJob, KIND_TABLE } from './cadastroImport/jobResponse';
+import { applyOpeningRefusals, validateStockRows } from './cadastroImport/stockRows';
 import { validateRows } from './cadastroImport/validateRows';
 
 const MODULE_LABEL = { customers: 'clientes', products: 'produtos', services: 'serviços' } as const;
@@ -50,7 +53,8 @@ async function readTable(file: UploadedSpreadsheet, format: SpreadsheetFormat): 
 }
 
 /** A linha de exemplo do modelo, enviada como veio, não vira cadastro. */
-function refuseExample(row: ValidatedRow): ValidatedRow {
+function refuseExample(kind: CadastroImportKind, row: ValidatedRow): ValidatedRow {
+  const field = CADASTRO_COLUMNS[kind].find((c) => c.required)?.name ?? '';
   const message = 'Apague a linha de exemplo do modelo antes de enviar.';
   return {
     ...row,
@@ -58,7 +62,7 @@ function refuseExample(row: ValidatedRow): ValidatedRow {
     action: null,
     targetId: null,
     warnings: [],
-    errors: [{ field: 'nome', code: 'EXAMPLE_ROW', message }],
+    errors: [{ field, code: 'EXAMPLE_ROW', message }],
   };
 }
 
@@ -70,6 +74,7 @@ export class CadastroImportUploadService {
     private readonly records: Pick<DynamicTableService, 'getAllTableData'>,
     private readonly policy: CadastroImportPolicy,
     private readonly audit: ICadastroAudit,
+    private readonly loads: OpeningStockLoads,
   ) {}
 
   async upload(
@@ -78,44 +83,88 @@ export class CadastroImportUploadService {
     file: UploadedSpreadsheet,
     dto: CreateCadastroImportDto,
   ): Promise<CadastroImportUploadResponse> {
-    const { kind, mode } = dto;
-    // Quem pode vem antes de abrir o arquivo.
+    const { kind } = dto;
+    // Quem pode vem antes de abrir o arquivo; no estoque, também o mês aberto.
     const table = await this.writableTable(user, scope, kind);
+    if (dto.date) await this.loads.assertOpeningAllowed(scope, dto.date);
     const format = formatOf(file);
     const sheet = await readTable(file, format);
-    if (sheet.rows.length > CADASTRO_IMPORT_MAX_ROWS) {
-      const details = { rows: sheet.rows.length, max: CADASTRO_IMPORT_MAX_ROWS };
-      throw new CadastroImportError({ code: 'IMPORT_TOO_MANY_ROWS', details });
+    const max = kind === 'IMPORT_STOCK' ? MAX_ADJUSTMENT_LINES : CADASTRO_IMPORT_MAX_ROWS;
+    if (sheet.rows.length > max) {
+      throw new CadastroImportError({ code: 'IMPORT_TOO_MANY_ROWS', details: { rows: sheet.rows.length, max } });
     }
     const headers = mapHeaders(kind, sheet.headers);
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     if (dto.force !== 'true') await this.refuseRepeated(scope, kind, sha256);
 
-    const codeAt = headers.columns.find((c) => c.column.type === 'code')?.index;
-    const codes = codeAt === undefined ? [] : sheet.rows.map((r) => unguardCell(r[codeAt]).text).filter(Boolean);
-    const [targets, records, units, unitFields] = await Promise.all([
-      this.store.findExternalCodeTargets(scope.ownerUserId, kind, codes),
-      this.liveRecords(user, table),
+    const validated =
+      kind === 'IMPORT_STOCK'
+        ? await this.stockRows(user, scope, table, sheet, headers)
+        : await this.recordRows(user, scope, kind, dto.mode, table, sheet, headers);
+    const rows = validated.rows.map((row, i) =>
+      isExampleRow(kind, headers, sheet.rows[i].map((c) => c.text)) ? refuseExample(kind, row) : row,
+    );
+
+    const job = await this.stage(scope, dto, sha256, file, format, sheet, rows);
+    return { job: await describeJob({ store: this.store, loads: this.loads }, scope, job), warnings: validated.warnings };
+  }
+
+  private async recordRows(
+    user: UserContext,
+    scope: AccountingScope,
+    kind: RecordImportKind,
+    mode: CreateCadastroImportDto['mode'],
+    table: IDynamicTable,
+    sheet: TypedTable,
+    headers: HeaderMap,
+  ): Promise<{ rows: ValidatedRow[]; warnings: RowWarning[] }> {
+    const [existing, units, unitFields] = await Promise.all([
+      this.existingIndex(user, scope, table, kind, sheet, headers.columns.find((c) => c.column.type === 'code')?.index),
       this.tables.tableOf(scope.ownerUserId, 'units').then((t) => (t ? this.liveRecords(user, t) : [])),
       kind === 'IMPORT_PRODUCTS' ? this.tables.tableOf(scope.ownerUserId, 'productUnits') : null,
     ]);
-    const entries = [...targets].flatMap(([externalCode, ids]) => ids.map((targetId) => ({ externalCode, targetId })));
-    const validated = validateRows({
+    return validateRows({
       kind,
       mode,
       table: sheet,
       fields: table.schema.fields,
       unitFields: unitFields?.schema.fields,
-      existing: buildExistingIndex(records, entries),
+      existing,
       units: buildUnitIndex(units),
       sessionUnitId: scope.unitId,
     });
-    const rows = validated.rows.map((row, i) =>
-      isExampleRow(kind, headers, sheet.rows[i].map((c) => c.text)) ? refuseExample(row) : row,
-    );
+  }
 
-    const job = await this.stage(scope, kind, sha256, file, format, sheet, rows);
-    return { job: (await describeJobs(this.store, scope, [job]))[0], warnings: validated.warnings };
+  /** Estoque inicial (EV-25): o produto sai do `sku` ou do código com que ele foi importado; quem diz se ele pode é o contábil. */
+  private async stockRows(
+    user: UserContext,
+    scope: AccountingScope,
+    table: IDynamicTable,
+    sheet: TypedTable,
+    headers: HeaderMap,
+  ): Promise<{ rows: ValidatedRow[]; warnings: RowWarning[] }> {
+    const productAt = headers.columns.find((c) => c.column.name === 'sku_ou_codigo')?.index;
+    const existing = await this.existingIndex(user, scope, table, 'IMPORT_PRODUCTS', sheet, productAt);
+    const { rows, warnings } = validateStockRows(sheet, existing);
+    const products = rows.flatMap((r) => (r.targetId === null ? [] : [r.targetId]));
+    return { rows: applyOpeningRefusals(rows, await this.loads.findOpeningRefusals(scope, products)), warnings };
+  }
+
+  /** Os registros vivos da tabela, com os códigos de planilha (os da coluna `codeAt`) já gravados por `codeKind`. */
+  private async existingIndex(
+    user: UserContext,
+    scope: AccountingScope,
+    table: IDynamicTable,
+    codeKind: RecordImportKind,
+    sheet: TypedTable,
+    codeAt: number | undefined,
+  ): Promise<ExistingIndex> {
+    const codes = codeAt === undefined ? [] : sheet.rows.map((r) => unguardCell(r[codeAt]).text).filter(Boolean);
+    const [targets, records] = await Promise.all([
+      this.store.findExternalCodeTargets(scope.ownerUserId, codeKind, codes),
+      this.liveRecords(user, table),
+    ]);
+    return buildExistingIndex(records, [...targets].flatMap(([externalCode, ids]) => ids.map((targetId) => ({ externalCode, targetId }))));
   }
 
   private async writableTable(user: UserContext, scope: AccountingScope, kind: CadastroImportKind): Promise<IDynamicTable> {
@@ -133,7 +182,8 @@ export class CadastroImportUploadService {
   private async refuseRepeated(scope: AccountingScope, kind: CadastroImportKind, sha256: string): Promise<void> {
     const prior = await this.store.findPriorCadastroJob(scope, kind, sha256);
     if (!prior) return;
-    const [{ remaining }] = await describeJobs(this.store, scope, [prior]);
+    const { status, remaining } = await describeJob({ store: this.store, loads: this.loads }, scope, prior);
+    if (status === 'UNDONE') return; // estoque estornado pela tela dele: o job ainda não sabe
     const importedAt = (prior.committedAt ?? prior.createdAt).toISOString();
     const details = { previousJobId: prior.id, importedAt, remaining };
     throw new CadastroImportError({ code: 'FILE_ALREADY_IMPORTED', details });
@@ -147,7 +197,7 @@ export class CadastroImportUploadService {
   /** Arquivo, job, linhas e auditoria: ou tudo, ou nada (o arquivo sai se a transação falhar). */
   private async stage(
     scope: AccountingScope,
-    kind: CadastroImportKind,
+    { kind, date }: CreateCadastroImportDto,
     sha256: string,
     file: UploadedSpreadsheet,
     format: SpreadsheetFormat,
@@ -177,6 +227,7 @@ export class CadastroImportUploadService {
             sizeBytes: file.buffer.length,
             sha256,
             storageKey,
+            periodStart: date ? new Date(`${date}T00:00:00.000Z`) : null, // o dia do estoque
             ...counts,
           },
           tx,

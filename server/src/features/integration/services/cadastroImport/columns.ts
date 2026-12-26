@@ -70,6 +70,11 @@ export const CADASTRO_COLUMNS: Record<CadastroImportKind, readonly CadastroColum
     { name: 'duracao_min', en: 'duration_min', type: 'integer', field: 'duration', required: true, example: '45' },
     active,
   ],
+  IMPORT_STOCK: [
+    { name: 'sku_ou_codigo', en: 'sku_or_code', type: 'text', required: true, example: 'SH-300' },
+    { name: 'quantidade', en: 'quantity', type: 'integer', required: true, example: '10' },
+    { name: 'custo_unitario', en: 'unit_cost', type: 'money', required: true, example: '12,50' },
+  ],
 };
 
 /** Sem diferenciar maiúscula, acento nem espaço nas pontas. */

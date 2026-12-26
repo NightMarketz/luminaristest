@@ -1,7 +1,7 @@
 import { ValidationError } from '../../../../lib/errors';
 import type { TypedCell, TypedTable } from '../../../../lib/spreadsheet';
 import { CADASTRO_COLUMNS, foldText, mapHeaders, type CadastroColumn } from './columns';
-import type { CadastroImportKind, CadastroImportMode, InstalledField, RowIssue, RowWarning, ValidatedRow } from './contracts';
+import type { CadastroImportMode, InstalledField, RecordImportKind, RowIssue, RowWarning, ValidatedRow } from './contracts';
 import type { ExistingIndex } from './existingIndex';
 import {
   formatPhone, hasExtraDecimals, isFormulaError, parseBarcode, parseCep, parseEmail, parseInteger, parseMoney, parseTaxId, parseUf, parseUsage, parseYesNo,
@@ -9,7 +9,7 @@ import {
 } from './formats';
 
 export interface ValidateRowsInput {
-  kind: CadastroImportKind;
+  kind: RecordImportKind;
   mode: CadastroImportMode;
   table: TypedTable;
   /** Campos da tabela INSTALADA da conta: obrigatoriedade e limites vêm dela, não do preset. */
@@ -73,14 +73,14 @@ function outOfLimits(field: InstalledField, value: unknown): string | null {
 }
 
 /** O que o campo grava quando a célula vem vazia num registro NOVO. */
-const CREATE_DEFAULTS: Record<CadastroImportKind, Record<string, unknown>> = {
+const CREATE_DEFAULTS: Record<RecordImportKind, Record<string, unknown>> = {
   IMPORT_CUSTOMERS: {},
   IMPORT_PRODUCTS: { usageType: 'Sale', isActive: true },
   IMPORT_SERVICES: { isActive: true },
 };
 
 /** As chaves de "o mesmo" de cada tipo, na ordem do §4. Nome nunca é chave. */
-const KEY_COLUMNS: Record<CadastroImportKind, readonly string[]> = {
+const KEY_COLUMNS: Record<RecordImportKind, readonly string[]> = {
   IMPORT_CUSTOMERS: ['codigo', 'cpf_cnpj', 'email'],
   IMPORT_PRODUCTS: ['codigo', 'sku'],
   IMPORT_SERVICES: ['codigo'],
@@ -93,7 +93,7 @@ interface RowKey {
 }
 
 function rowKeys(
-  kind: CadastroImportKind,
+  kind: RecordImportKind,
   externalCode: string | null,
   data: Record<string, unknown>,
   existing: ExistingIndex,
@@ -130,6 +130,9 @@ function dropSameValues(data: Record<string, unknown>, stored: Record<string, un
   }
 }
 
+export const unknownColumns = (ignored: string[]): RowWarning[] =>
+  ignored.map((h) => ({ code: 'UNKNOWN_COLUMN', message: `A coluna "${h}" não é reconhecida e foi ignorada.` }));
+
 /**
  * Valida cada linha e prevê a ação (IP-9, IP-10). Não toca banco: o que vem dele chega por parâmetro.
  * Problema do arquivo inteiro (cabeçalho, nenhuma linha) é `ValidationError` (400).
@@ -139,9 +142,7 @@ export function validateRows(input: ValidateRowsInput): { rows: ValidatedRow[]; 
   const { columns, ignored } = mapHeaders(kind, table.headers);
   if (table.rows.length === 0) throw new ValidationError('O arquivo não tem nenhuma linha além do cabeçalho.');
 
-  const warnings: RowWarning[] = ignored.map((h) => ({
-    code: 'UNKNOWN_COLUMN', message: `A coluna "${h}" não é reconhecida e foi ignorada.`,
-  }));
+  const warnings = unknownColumns(ignored);
   const fieldOf = (column: CadastroColumn): InstalledField | undefined =>
     (column.perUnit ? input.unitFields : input.fields)?.find((f) => f.name === column.field);
   for (const { column } of columns) {

@@ -2,7 +2,7 @@ import { parseTypedTable, serializeTable } from '../../../../../lib/spreadsheet'
 import { customerModule } from '../../../../dynamicTables/domain/presets/modules/people/CustomerModule';
 import { productModule, productUnitModule } from '../../../../dynamicTables/domain/presets/modules/product/ProductModule';
 import { serviceModule } from '../../../../dynamicTables/domain/presets/modules/service/ServiceModule';
-import { ValidatedRowSchema, type CadastroImportKind, type CadastroImportMode } from '../contracts';
+import { ValidatedRowSchema, type CadastroImportMode, type RecordImportKind } from '../contracts';
 import { buildExistingIndex, buildUnitIndex, type ExistingRecord, type ExternalCodeEntry } from '../existingIndex';
 import { validateRows } from '../validateRows';
 
@@ -25,7 +25,7 @@ interface Options {
 const dropMinimum = <T extends { validation?: { minValue?: number } }>(f: T): T => ({ ...f, validation: { ...f.validation, minValue: undefined } });
 
 /** `lines` em CSV com `;`; a primeira é o cabeçalho. */
-async function run(kind: CadastroImportKind, lines: string[], opts: Options = {}) {
+async function run(kind: RecordImportKind, lines: string[], opts: Options = {}) {
   const fields = FIELDS[kind].map((f) => (f.name === 'email' ? { ...f, required: opts.emailRequired ?? false } : f));
   const installed = <T extends (typeof fields)[number]>(list: T[]) => (opts.withoutMinimum ? list.map(dropMinimum) : list);
   const result = validateRows({

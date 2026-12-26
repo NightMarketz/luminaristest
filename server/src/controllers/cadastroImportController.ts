@@ -10,6 +10,7 @@ import {
   CreateCadastroImportSchema,
   ListCadastroImportJobsQuerySchema,
   ListCadastroImportRowsQuerySchema,
+  UndoCadastroImportSchema,
 } from '../features/integration/dtos/CadastroImportDto';
 import { templateFile, type CadastroFile } from '../features/integration/services/cadastroImport/files';
 
@@ -77,6 +78,7 @@ export const commitCadastroImport = inUnit('write', async (user, scope, req, res
 });
 
 export const undoCadastroImport = inUnit('write', async (user, scope, req, res) => {
-  const data = await getFactory().getCadastroImportUndoService().undo(user, scope, req.params.jobId);
+  const dto = UndoCadastroImportSchema.parse(req.body ?? {});
+  const data = await getFactory().getCadastroImportUndoService().undo(user, scope, req.params.jobId, dto);
   return res.json({ success: true, data });
 });

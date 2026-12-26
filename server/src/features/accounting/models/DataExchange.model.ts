@@ -51,10 +51,10 @@ export const EXPORT_KINDS = [
 ] as const;
 
 /**
- * BE-INCR-IMPORTACAO-PLANILHA IP-5: jobs de cadastro (clientes, produtos, serviços) moram nas mesmas tabelas, mas a
+ * BE-INCR-IMPORTACAO-PLANILHA IP-5: jobs de cadastro (clientes, produtos, serviços, estoque inicial) moram nas mesmas tabelas, mas a
  * contabilidade não os enxerga (lista, leitura, commit, download, varredura, reset) nem o contrário.
  */
-export const CADASTRO_IMPORT_KINDS = ['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES'] as const;
+export const CADASTRO_IMPORT_KINDS = ['IMPORT_CUSTOMERS', 'IMPORT_PRODUCTS', 'IMPORT_SERVICES', 'IMPORT_STOCK'] as const;
 export type CadastroImportKind = (typeof CADASTRO_IMPORT_KINDS)[number];
 
 export const CADASTRO_JOB_STATUSES = ['VALIDATED', 'COMMITTING', 'COMMITTED', 'PARTIAL', 'FAILED', 'UNDONE'] as const;

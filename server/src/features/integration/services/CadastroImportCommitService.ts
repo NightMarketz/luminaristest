@@ -10,6 +10,7 @@ import type { UserContext } from '../../../lib/authUtils';
 import { CadastroImportError, ForbiddenError, NotFoundError } from '../../../lib/errors';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
 import type { CadastroImportKind, CadastroJobStatus } from '../../accounting/public/dataExchange.types';
+import type { OpeningStockLoads } from '../../accounting/public/openingStock';
 import type { DynamicRowVersionReader } from '../../dynamicTables/public/DynamicRowVersionReader';
 import type { DynamicTableReader } from '../../dynamicTables/public/DynamicTableReader';
 import type { DynamicTableService } from '../../dynamicTables/public/dynamicTableService';
@@ -17,14 +18,13 @@ import { CADASTRO_IMPORT_COMMIT_BATCH, encodeRowIssues, decodeRowIssues, type Ca
 import type { CadastroImportPolicy } from '../policies/CadastroImportPolicy';
 import { CADASTRO_COLUMNS } from './cadastroImport/columns';
 import type { ICadastroAudit, ICadastroImportStore } from './cadastroImport/ICadastroImportStore';
-import { describeJobs, KIND_TABLE, previewExpiresAt } from './cadastroImport/jobResponse';
+import { describeJob, KIND_TABLE, previewExpiresAt } from './cadastroImport/jobResponse';
+import { CADASTRO_COMMIT_STALE_MS } from './cadastroImport/contracts';
 import { refusalOf } from './cadastroImport/rowRefusal';
 import { writeRow, type RowWriteTarget } from './cadastroImport/rowWriter';
 import type { ICadastroImportRetentionService } from './CadastroImportRetentionService';
 import type { IDynamicTableWriteEffects } from './IDynamicTableWriteEffects';
-
-/** Sem sinal de vida há mais que isto, `COMMITTING` pode ser retomado (a limpeza usa o mesmo prazo). */
-export const CADASTRO_COMMIT_STALE_MS = 5 * 60 * 1000;
+import type { IStockImportService } from './StockImportService';
 
 export class CadastroImportCommitService {
   constructor(
@@ -36,12 +36,18 @@ export class CadastroImportCommitService {
     private readonly audit: ICadastroAudit,
     private readonly effects: Pick<IDynamicTableWriteEffects, 'afterDataWrite'>,
     private readonly retention: Pick<ICadastroImportRetentionService, 'releaseFile'>,
+    private readonly loads: OpeningStockLoads,
+    private readonly stock: Pick<IStockImportService, 'commit'>,
   ) {}
 
   async commit(user: UserContext, scope: AccountingScope, jobId: string): Promise<CadastroImportJobResponse> {
     const job = await this.store.findCadastroJob(scope, jobId);
     if (!job) throw new NotFoundError('Importação não encontrada.');
     const target = await this.writeTarget(user, scope, job.kind as CadastroImportKind);
+    if (job.kind === 'IMPORT_STOCK') {
+      await this.stock.commit(scope, job); // um ajuste só, não linha a linha
+      return this.close(scope, jobId);
+    }
     // Depois do fim, nada é gravado.
     if (job.status === 'COMMITTED' || job.status === 'PARTIAL') return this.describe(scope, job);
     if (job.status === 'FAILED' || job.status === 'UNDONE') {
@@ -68,13 +74,17 @@ export class CadastroImportCommitService {
     } finally {
       if (written > 0) this.effects.afterDataWrite(scope.ownerUserId);
     }
+    return this.close(scope, jobId);
+  }
+
+  private async close(scope: AccountingScope, jobId: string): Promise<CadastroImportJobResponse> {
     const after = (await this.store.findCadastroJob(scope, jobId)) as AccountingDataExchangeJob;
     await this.retention.releaseFile(after);
     return this.describe(scope, after);
   }
 
-  private async describe(scope: AccountingScope, job: AccountingDataExchangeJob): Promise<CadastroImportJobResponse> {
-    return (await describeJobs(this.store, scope, [job]))[0];
+  private describe(scope: AccountingScope, job: AccountingDataExchangeJob): Promise<CadastroImportJobResponse> {
+    return describeJob({ store: this.store, loads: this.loads }, scope, job);
   }
 
   private expired(expiresAt: Date): CadastroImportError {
