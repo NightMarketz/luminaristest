@@ -8,6 +8,9 @@ import { FilterGroup } from '../../shared/components/FilterGroup';
 import type { SortOption } from '../../shared/SortSelect';
 import { SortSelect } from '../../shared/SortSelect';
 import type { IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
+import type { ExpiryStatus } from '../expiry';
+
+const SELECT_CLASS = 'w-full px-3 py-2 text-xs font-bold rounded-xl appearance-none bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 dark:focus:border-blue-400/50 transition-all cursor-pointer shadow-sm';
 
 interface InventoryFilterBarProps {
     isOpen?: boolean;
@@ -19,11 +22,15 @@ interface InventoryFilterBarProps {
     setUnitFilter?: (u: string) => void;
     lowStockOnly?: boolean;
     setLowStockOnly?: (l: boolean) => void;
+    expiryFilter?: ExpiryStatus | '';
+    setExpiryFilter?: (status: ExpiryStatus | '') => void;
     units?: Array<{ id: string; name: string }>;
     stats?: {
         totalSkus: number;
         totalItems: number;
         criticalItems: number;
+        expiringItems: number;
+        expiredItems: number;
         totalValue: number;
     };
     sortConfig?: SortOption | null;
@@ -46,6 +53,8 @@ export function InventoryFilterBar({
     setUnitFilter,
     lowStockOnly = false,
     setLowStockOnly,
+    expiryFilter = '',
+    setExpiryFilter,
     units = [],
     stats,
     sortConfig,
@@ -94,7 +103,7 @@ export function InventoryFilterBar({
                         <select
                             value={unitFilter}
                             onChange={(e) => setUnitFilter(e.target.value)}
-                            className="w-full px-3 py-2 text-xs font-bold rounded-xl appearance-none bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 dark:focus:border-blue-400/50 transition-all cursor-pointer shadow-sm"
+                            className={SELECT_CLASS}
                         >
                             <option value="">{t('inventory_view:filters.all_units', 'Todas')}</option>
                             {units.map(unit => (
@@ -126,6 +135,21 @@ export function InventoryFilterBar({
                     </FilterGroup>
                 )}
 
+                {setExpiryFilter && (
+                    <FilterGroup label={t('inventory_view:filters.expiry', 'Validade')}>
+                        <select
+                            aria-label={t('inventory_view:filters.expiry', 'Validade')}
+                            value={expiryFilter}
+                            onChange={(e) => setExpiryFilter(e.target.value as ExpiryStatus | '')}
+                            className={SELECT_CLASS}
+                        >
+                            <option value="">{t('inventory_view:filters.all_expiry', 'Todas')}</option>
+                            <option value="expiring">{t('inventory_view:filters.expiring', 'Vencendo em 30 dias')}</option>
+                            <option value="expired">{t('inventory_view:filters.expired', 'Vencidos')}</option>
+                        </select>
+                    </FilterGroup>
+                )}
+
                 {stats && (
                     <div className="ml-auto pl-6 border-l border-gray-100 dark:border-neutral-800 flex items-center gap-6">
                         <div className="flex flex-col items-center">
@@ -140,6 +164,18 @@ export function InventoryFilterBar({
                             <div className="flex flex-col items-center">
                                 <span className="text-[10px] font-black text-red-400 uppercase tracking-widest leading-none">{t('inventory_view:filters.stats.critical', 'Críticos')}</span>
                                 <span className="text-lg font-black text-red-600 dark:text-red-400 leading-none mt-1">{stats.criticalItems}</span>
+                            </div>
+                        )}
+                        {stats.expiringItems > 0 && (
+                            <div className="flex flex-col items-center">
+                                <span className="text-[10px] font-black text-amber-500 uppercase tracking-widest leading-none">{t('inventory_view:filters.stats.expiring', 'Vencendo')}</span>
+                                <span className="text-lg font-black text-amber-600 dark:text-amber-400 leading-none mt-1">{stats.expiringItems}</span>
+                            </div>
+                        )}
+                        {stats.expiredItems > 0 && (
+                            <div className="flex flex-col items-center">
+                                <span className="text-[10px] font-black text-red-400 uppercase tracking-widest leading-none">{t('inventory_view:filters.stats.expired', 'Vencidos')}</span>
+                                <span className="text-lg font-black text-red-600 dark:text-red-400 leading-none mt-1">{stats.expiredItems}</span>
                             </div>
                         )}
                     </div>

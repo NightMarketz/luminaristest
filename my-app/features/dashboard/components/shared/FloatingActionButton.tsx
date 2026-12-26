@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { DynamicTableService } from '../../../../lib/services/dynamic-table.service';
 import { notify } from '@/lib/notifications/notify';
 import type { ITableSchema } from './dynamic-tables.client';
+import type { RecordFormRules } from '../forms/recordFormRules';
 
 // Dynamic import for performance optimization
 const DynamicForm = dynamic(
@@ -43,6 +44,8 @@ interface FloatingActionButtonProps {
   simpleButton?: boolean;
   /** Click handler for simple button mode */
   onClick?: () => void;
+  /** Table-specific rules layered over the generic form */
+  rules?: RecordFormRules;
 }
 
 export function FloatingActionButton({
@@ -54,7 +57,8 @@ export function FloatingActionButton({
   themeColor,
   className = '',
   simpleButton = false,
-  onClick
+  onClick,
+  rules
 }: FloatingActionButtonProps) {
   const { t } = useTranslation(['common', 'database']);
   const finalModalTitle = modalTitle || t('common:new_record', 'Add New Record');
@@ -98,6 +102,11 @@ export function FloatingActionButton({
       if (onSuccess) onSuccess();
       return true;
     } catch (err: unknown) {
+      const explained = await rules?.explainRefusal?.(err, formData);
+      if (explained) {
+        setFieldErrors(explained);
+        return false;
+      }
       const responseData = (err ?? {}) as ApiErrorShape;
       if (responseData.details && typeof responseData.details === 'object') {
         const errors: Record<string, string> = {};
@@ -105,6 +114,8 @@ export function FloatingActionButton({
           errors[field] = Array.isArray(messages) ? messages.join(', ') : String(messages);
         });
         setFieldErrors(errors);
+        // Recusa de regra traz `details` com `code`, sem campo do formulário: sem a mensagem, a tela ficaria muda.
+        if (!tableSchema?.fields.some(f => f.name in errors) && responseData.message) setError(responseData.message);
         return false;
       }
 
@@ -115,7 +126,7 @@ export function FloatingActionButton({
     } finally {
       setIsSubmitting(false);
     }
-  }, [tableId, onSuccess, t]);
+  }, [tableId, tableSchema, onSuccess, rules, t]);
 
   return (
     <>
@@ -161,6 +172,7 @@ export function FloatingActionButton({
               onChange={handleDirtyChange}
               fieldErrors={fieldErrors}
               isSubmitting={isSubmitting}
+              rules={rules}
             />
           </div>
         </Modal>

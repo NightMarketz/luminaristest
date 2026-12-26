@@ -11,7 +11,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'next-i18next';
-import { MdBlock, MdCheckCircle, MdInfo, MdKeyboardArrowRight } from 'react-icons/md';
+import { MdBlock, MdCheckCircle, MdInfo, MdKeyboardArrowRight, MdLibraryAdd } from 'react-icons/md';
 import { isTableSchema, type ITableSchema } from '../../../components/shared/dynamic-tables.client';
 import { UnitStockRow } from './UnitStockRow';
 import { RelationCell } from '../../shared/components/RelationCell';
@@ -19,7 +19,10 @@ import { RowActionsCell } from '../../shared/components/RowActionsCell';
 import { useRenderTypedValue } from '../../../shared/hooks/useRenderTypedValue';
 import { activatableProps } from '../../shared/hooks/a11yProps';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { unitOfMeasureOf } from '../../../shared/utils/unitOfMeasure';
+import type { RecordFormRules } from '../../../components/forms/recordFormRules';
 import { InactiveBadge } from '../../shared/components/InactiveBadge';
+import { variantGroupOf } from '../utils/variantGroups';
 import type {
     DynamicRecord,
     ProductData,
@@ -67,6 +70,9 @@ interface ProductRowProps {
     onDeleteClick?: (product: DynamicRecord<ProductData>) => void;
     /** Inativar (produto ativo) ou reativar (inativo) */
     onToggleActive?: (product: DynamicRecord<ProductData>) => void;
+    /** Criar variações; ausente quando a conta ainda não tem os campos. A ação é do produto de origem. */
+    onCreateVariants?: (product: DynamicRecord<ProductData>) => void;
+    formRules?: RecordFormRules;
     /** Module capabilities */
     hasInventory?: boolean;
     hasUnits?: boolean;
@@ -96,6 +102,8 @@ export function ProductRow({
     orderedCols,
     onDeleteClick,
     onToggleActive,
+    onCreateVariants,
+    formRules,
     hasInventory = true,
     hasUnits = true,
     productRelationLookups = {},
@@ -113,6 +121,8 @@ export function ProductRow({
     }), [t]);
 
     const isActive = isActiveProduct(product);
+    const unitOfMeasure = unitOfMeasureOf(product);
+    const canCreateVariants = onCreateVariants !== undefined && [null, product.id].includes(variantGroupOf(product));
     const toggleLabel = isActive ? t('products_view.inactivate', 'Inativar') : t('products_view.reactivate', 'Reativar');
     const d = product.data || {};
     const name = String(d.name || d.productName || '—');
@@ -203,7 +213,7 @@ export function ProductRow({
                                 <td key="col-quantity" className="px-2 py-3 text-right truncate">
                                     <div className={`transition-opacity duration-200 ${isExpanded ? 'opacity-0' : 'opacity-100'} truncate inline-block w-full`}>
                                         <span className={`text-xs font-bold truncate ${totalStock > 0 ? 'text-emerald-600' : 'text-gray-400'}`}>
-                                            {totalStock > 0 ? `${totalStock} ${t('unit_shorthand', 'UN')}` : '—'}
+                                            {totalStock > 0 ? `${totalStock} ${unitOfMeasure}` : '—'}
                                         </span>
                                     </div>
                                 </td>
@@ -217,10 +227,22 @@ export function ProductRow({
                                     onEditSuccess={onProductEdit}
                                     tableName={t('database:tables.products', 'Produtos')}
                                     tableInternalName="products"
+                                    editRules={formRules}
                                     onDeleteClick={onDeleteClick ? () => onDeleteClick(product) : undefined}
                                     deleteTitle={t('products_view.delete', 'Apagar')}
-                                    extraActions={onToggleActive && (
-                                        <button
+                                    extraActions={<>
+                                        {canCreateVariants && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onCreateVariants?.(product)}
+                                                title={t('products_view.variants.action')}
+                                                aria-label={`${t('products_view.variants.action')}: ${name}`}
+                                                className="p-2 rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors"
+                                            >
+                                                <MdLibraryAdd className="h-5 w-5" />
+                                            </button>
+                                        )}
+                                        {onToggleActive && (<button
                                             type="button"
                                             onClick={() => onToggleActive(product)}
                                             title={toggleLabel}
@@ -228,8 +250,8 @@ export function ProductRow({
                                             className="p-2 rounded-full text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors"
                                         >
                                             {isActive ? <MdBlock className="h-5 w-5" /> : <MdCheckCircle className="h-5 w-5" />}
-                                        </button>
-                                    )}
+                                        </button>)}
+                                    </>}
                                     isWidgetMode={isWidgetMode}
                                     stopPropagation
                                 />
@@ -272,6 +294,7 @@ export function ProductRow({
                     key={`${product.id}-unit-${unit.id}`}
                     unit={unit}
                     stockData={productInventory[unit.id]}
+                    unitOfMeasure={unitOfMeasure}
                     inventoryTableId={inventoryTableId}
                     inventorySchema={inventorySchema?.schema as ITableSchema}
                     onEditSuccess={onInventoryEdit}

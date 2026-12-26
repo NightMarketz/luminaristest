@@ -200,6 +200,7 @@
     "policy_version.applied": "{\"assignmentId\":\"valor:assignmentId\",\"policyVersionId\":\"valor:policyVersionId\",\"target\":\"valor:target\",\"version\":\"valor:version\"}",
     "policy_version.proposed": "{\"policyVersionId\":\"valor:policyVersionId\",\"supersededId\":\"valor:supersededId\",\"target\":\"valor:target\",\"version\":\"valor:version\"}",
     "policy_version.rejected": "{\"policyVersionId\":\"valor:policyVersionId\",\"reason\":\"valor:reason\",\"target\":\"valor:target\",\"version\":\"valor:version\"}",
+    "product_catalog.variants_created": "{\"created\":\"valor:created\",\"skipped\":\"valor:skipped\"}",
     "product_destination.cleared": "{\"destination\":\"valor:destination\",\"productRef\":\"valor:productRef\"}",
     "product_destination.set": "{\"destination\":\"valor:destination\",\"productRef\":\"valor:productRef\"}",
     "product_fiscal_profile.deleted": "{\"ncm\":\"valor:ncm\",\"productRef\":\"valor:productRef\"}",

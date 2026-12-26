@@ -10,6 +10,9 @@ import { sortRecords } from '../../shared/SortSelect';
 import { notify } from '../../../../../lib/notifications/notify';
 import type { IDynamicTableData } from '../../../components/shared/dynamic-tables.client';
 import { isActiveProduct } from '../../../shared/utils/isActiveProduct';
+import { isLowStockRow } from '../lowStock';
+import { expiryStatus, todayInUnit, type ExpiryStatus } from '../expiry';
+import { useTodayByUnit } from './useTodayByUnit';
 
 // ─────────────────────────────────────────────────────────────
 // Module-level constants — stable references, never recreated on render
@@ -45,6 +48,7 @@ export function useInventoryLogic({
     const [query, setQuery]               = useState('');
     const [unitFilter, setUnitFilter]     = useState('');
     const [lowStockOnly, setLowStockOnly] = useState(false);
+    const [expiryFilter, setExpiryFilter] = useState<ExpiryStatus | ''>('');
     const [sortConfig, setSortConfig]     = useState<SortOption | null>(null);
 
     // --- Modal State ---
@@ -69,19 +73,30 @@ export function useInventoryLogic({
         [allProducts, inventoryLookup]
     );
 
+    // "Hoje" de cada unidade, no fuso dela: decide vencido e vencendo (CP-9).
+    const todayByUnit = useTodayByUnit(units);
+    const getExpiryStatus = useCallback(
+        (unitId: string, inv: IDynamicTableData | undefined) => expiryStatus(inv?.data.nextExpiryDate, todayByUnit[unitId] ?? todayInUnit(undefined)),
+        [todayByUnit]
+    );
+
+    // Os alertas valem por linha (produto × unidade): a tabela mostra só as unidades que casam (CP-8, CP-10).
+    const hasRowFilter = lowStockOnly || expiryFilter !== '';
+    const matchesRowFilter = useCallback(
+        (product: IDynamicTableData, unitId: string, inv: IDynamicTableData | undefined) =>
+            (!lowStockOnly || (!!inv && isActiveProduct(product) && isLowStockRow(inv.data)))
+            && (!expiryFilter || getExpiryStatus(unitId, inv) === expiryFilter),
+        [lowStockOnly, expiryFilter, getExpiryStatus]
+    );
+
     // --- Filter Logic ---
     const filteredProducts = useMemo(() => {
         let result = filterByQuery(products, query, getSearchableFields(productsSchema));
 
-        if (lowStockOnly) {
-            result = result.filter(isActiveProduct).filter(prod => {
-                const productUnits = inventoryLookup[prod.id] || {};
-                return Object.values(productUnits).some(inv => {
-                    const stock    = Number(inv.data.stock    || 0);
-                    const reserved = Number(inv.data.reserved || 0);
-                    return (stock - reserved) <= 5;
-                });
-            });
+        if (hasRowFilter) {
+            result = result.filter(prod => Object.entries(inventoryLookup[prod.id] || {}).some(
+                ([unitId, inv]) => (!unitFilter || unitId === unitFilter) && matchesRowFilter(prod, unitId, inv)
+            ));
         }
 
         if (sortConfig) {
@@ -91,7 +106,7 @@ export function useInventoryLogic({
         }
 
         return result;
-    }, [products, query, lowStockOnly, inventoryLookup, sortConfig, activeLocale, productsSchema]);
+    }, [products, query, hasRowFilter, matchesRowFilter, unitFilter, inventoryLookup, sortConfig, activeLocale, productsSchema]);
 
     // --- Stock Pagination ---
     const totalStockPages = Math.ceil(filteredProducts.length / ITEMS_PER_PAGE);
@@ -115,22 +130,27 @@ export function useInventoryLogic({
         const totalSkus = products.length;
         let totalItems = 0;
         let criticalItems = 0;
+        let expiringItems = 0;
+        let expiredItems = 0;
         let totalValue = 0;
 
+        const listedIds = new Set(products.map(p => p.id));
         const inactiveIds = new Set(allProducts.filter(p => !isActiveProduct(p)).map(p => p.id));
         Object.entries(inventoryLookup).forEach(([productId, unitMap]) => {
-            Object.values(unitMap).forEach(inv => {
+            Object.entries(unitMap).forEach(([unitId, inv]) => {
                 const stock     = Number(inv.data.stock     || 0);
-                const reserved  = Number(inv.data.reserved  || 0);
                 const salePrice = Number(inv.data.salePrice || 0);
                 totalItems += stock;
                 totalValue += stock * salePrice;
-                if ((stock - reserved) <= 5 && !inactiveIds.has(productId)) criticalItems++;
+                if (!inactiveIds.has(productId) && isLowStockRow(inv.data)) criticalItems++;
+                const expiry = listedIds.has(productId) ? getExpiryStatus(unitId, inv) : null;
+                if (expiry === 'expired') expiredItems++;
+                else if (expiry === 'expiring') expiringItems++;
             });
         });
 
-        return { totalSkus, totalItems, criticalItems, totalValue };
-    }, [allProducts, products, inventoryLookup]);
+        return { totalSkus, totalItems, criticalItems, expiringItems, expiredItems, totalValue };
+    }, [allProducts, products, inventoryLookup, getExpiryStatus]);
 
     // --- Movements Filter ---
     const filteredMovements = useMemo(() => {
@@ -154,6 +174,7 @@ export function useInventoryLogic({
     const handleQueryChange            = useCallback((v: string)            => { setQuery(v);              setStockPage(1);     }, []);
     const handleUnitFilterChange       = useCallback((v: string)            => { setUnitFilter(v);         setStockPage(1);     }, []);
     const handleLowStockChange         = useCallback((v: boolean)           => { setLowStockOnly(v);       setStockPage(1);     }, []);
+    const handleExpiryFilterChange     = useCallback((v: ExpiryStatus | '') => { setExpiryFilter(v);       setStockPage(1);     }, []);
     const handleSortChange             = useCallback((v: SortOption | null) => { setSortConfig(v);         setStockPage(1);     }, []);
     const handleMovementsQueryChange   = useCallback((v: string)            => { setMovementsQuery(v);     setMovementsPage(1); }, []);
     const handleMovementsTypeChange    = useCallback((v: string)            => { setMovementsTypeFilter(v); setMovementsPage(1); }, []);
@@ -178,6 +199,7 @@ export function useInventoryLogic({
         query,        setQuery:        handleQueryChange,
         unitFilter,   setUnitFilter:   handleUnitFilterChange,
         lowStockOnly, setLowStockOnly: handleLowStockChange,
+        expiryFilter, setExpiryFilter: handleExpiryFilterChange,
         sortConfig,   setSortConfig:   handleSortChange,
 
         // Modal + inline edit state
@@ -192,6 +214,9 @@ export function useInventoryLogic({
 
         // Stock computed + pagination
         filteredProducts,
+        hasRowFilter,
+        matchesRowFilter,
+        getExpiryStatus,
         paginatedProducts,
         stockPage, setStockPage,
         totalStockPages,

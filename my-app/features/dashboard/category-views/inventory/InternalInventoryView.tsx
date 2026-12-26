@@ -39,6 +39,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         suppliersTableId,
         refetchInventory,
         isLoading,
+        stockLoad,
         movementsRelationLookups,
         inventoryRelationLookups,
         saveInlinePrice,
@@ -56,6 +57,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
         query, setQuery,
         unitFilter, setUnitFilter,
         lowStockOnly, setLowStockOnly,
+        expiryFilter, setExpiryFilter,
+        hasRowFilter, matchesRowFilter, getExpiryStatus,
         movementModal, setMovementModal,
         editingPriceId, setEditingPriceId,
         editingPriceValue, setEditingPriceValue,
@@ -88,7 +91,7 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
 
     // --- Filter Persistence ---
     const { isOpen: isFilterOpen, toggle: toggleFilter } = useFilterPersistence('inventory', false);
-    const activeFiltersCount = (query ? 1 : 0) + (unitFilter ? 1 : 0) + (lowStockOnly ? 1 : 0);
+    const activeFiltersCount = (query ? 1 : 0) + (unitFilter ? 1 : 0) + (lowStockOnly ? 1 : 0) + (expiryFilter ? 1 : 0);
 
     // --- Stable callbacks ---
     const handleTabChange = useCallback(
@@ -135,6 +138,8 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                 setUnitFilter={setUnitFilter}
                 lowStockOnly={lowStockOnly}
                 setLowStockOnly={setLowStockOnly}
+                expiryFilter={expiryFilter}
+                setExpiryFilter={setExpiryFilter}
                 units={unitOptions}
                 stats={stats}
                 sortConfig={sortConfig}
@@ -164,13 +169,16 @@ export default function InternalInventoryView({ tables, isWidgetMode = false }: 
                 <div className="flex-1 min-h-0 relative">
                     {activeTab === 'stock' ? (
                         <StockTab
-                            isLoading={isLoading}
+                            load={stockLoad}
                             products={products}
                             filteredProducts={filteredProducts}
                             paginatedProducts={paginatedProducts}
                             activeUnits={activeUnits}
                             inventoryLookup={inventoryLookup}
                             unitFilter={unitFilter}
+                            hasRowFilter={hasRowFilter}
+                            matchesRowFilter={matchesRowFilter}
+                            getExpiryStatus={getExpiryStatus}
                             editingPriceId={editingPriceId}
                             editingPriceValue={editingPriceValue}
                             isSavingPrice={isSavingPrice}

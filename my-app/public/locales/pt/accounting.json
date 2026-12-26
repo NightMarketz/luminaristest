@@ -2483,13 +2483,19 @@
         "cfopPadrao": "CFOP padrão (4 dígitos) *",
         "csosn": "CSOSN (empresa do Simples)",
         "cstIcms": "CST do ICMS (fora do Simples)",
-        "uCom": "Unidade de venda (ex.: UN) *",
-        "cEan": "Código de barras, ou SEM GTIN *",
+        "uCom": "Unidade de venda (vazio = a do cadastro)",
+        "cEan": "Código de barras (vazio = o do cadastro)",
         "cstPis": "CST do PIS *",
         "cstCofins": "CST da Cofins *",
         "ibsCbsCst": "CST do IBS/CBS (3 dígitos)",
         "ibsCbsClassTrib": "Classificação do IBS/CBS (6 dígitos)",
         "xProd": "Nome do produto na nota (vazio = nome do cadastro)"
+      },
+      "catalog": {
+        "value": "Do cadastro: {{value}}",
+        "noGtin": "Cadastro sem código de barras: a nota sai com SEM GTIN.",
+        "internalCode": "O código do cadastro ({{value}}) é interno da loja: a nota sai com SEM GTIN.",
+        "noUnit": "O cadastro não tem unidade de medida: preencha aqui ou no cadastro, senão a nota não sai."
       },
       "origem": {
         "0": "Nacional",

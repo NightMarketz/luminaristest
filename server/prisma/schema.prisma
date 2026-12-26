@@ -2370,8 +2370,8 @@ model ProductFiscalProfile {
   cfopPadrao      String // I08: 4 dígitos; NFC-e ⊂ I08-150
   csosn           String? // N12a (CRT 1): 102, 103, 300, 400, 500
   cstIcms         String? // N12 (CRT 3): 00
-  uCom            String // I09: 1–6
-  cEan            String // I03: GTIN-8/12/13/14 ou "SEM GTIN"
+  uCom            String? // I09: 1–6; null => products.unitOfMeasure (CP-19)
+  cEan            String? // I03: GTIN-8/12/13/14 ou "SEM GTIN"; null => products.barcode, ou "SEM GTIN" sem ele (CP-19)
   cstPis          String // Q06
   cstCofins       String // S06
   ibsCbsCst       String? // UB13 (NT 2025.002 v1.52)
