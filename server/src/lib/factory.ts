@@ -263,6 +263,7 @@ import { AccountingDeliveryService } from '../features/accounting/services/Accou
 import { AccountingReviewService } from '../features/accounting/services/AccountingReviewService';
 import { InventoryService } from '../features/accounting/services/InventoryService';
 import { StockAdjustmentService } from '../features/accounting/services/StockAdjustmentService';
+import { OpeningOverlapService } from '../features/accounting/services/OpeningOverlapService';
 import { StockOriginReader } from '../features/accounting/services/StockOriginReader';
 import { NfeImportService } from '../features/accounting/services/NfeImportService';
 import { NfeSaleReconciliationService } from '../features/accounting/services/NfeSaleReconciliationService';
@@ -1195,6 +1196,7 @@ export class ApplicationFactory {
     counterparty: CounterpartyService;
     inventory: InventoryService;
     stockAdjustment: StockAdjustmentService;
+    openingOverlap: OpeningOverlapService;
     nfeImport: NfeImportService;
     nfeSaleReconciliation: NfeSaleReconciliationService;
     reconcilePending: ReconcilePendingService;
@@ -1758,6 +1760,14 @@ export class ApplicationFactory {
       this.policies.accounting,
       auditService,
     );
+    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
+    const openingOverlapService = new OpeningOverlapService(
+      this.repositories.stockAdjustment,
+      this.repositories.journalEntry,
+      this.repositories.reconcilePending,
+      pendingRecorder,
+      postingService,
+    );
     const stockAdjustmentService = new StockAdjustmentService(
       this.repositories.stockAdjustment,
       this.repositories.inventory,
@@ -1769,6 +1779,7 @@ export class ApplicationFactory {
       new StockOriginReader(this.repositories.dynamicTable),
       physicalStockSync,
       postingService,
+      openingOverlapService,
       auditService,
       this.policies.accounting,
     );
@@ -1778,7 +1789,6 @@ export class ApplicationFactory {
       auditService,
       this.policies.accounting,
     );
-    const pendingRecorder = new ReconcilePendingRecorder(this.repositories.reconcilePending);
     const payableService = new PayableService(
       this.repositories.payable,
       this.repositories.account,
@@ -2502,6 +2512,7 @@ export class ApplicationFactory {
         postingService,
         postingService,
         this.repositories.accountingPeriod, // ITG 2000 item 36: período fechado e reaberto na prévia
+        openingOverlapService, // ESTOQUE-COM-VALOR EV-16: o estoque do balanço que uma carga já tinha lançado
       ),
       receipt: new ReceiptService(
         this.repositories.journalEntry,
@@ -2598,6 +2609,7 @@ export class ApplicationFactory {
       ),
       inventory: inventoryService,
       stockAdjustment: stockAdjustmentService,
+      openingOverlap: openingOverlapService,
       // BE-INCR-NFE — fiscal ingestion. INTEGRATION services (Contract §2.1 / T10): they live outside
       // the DynamicTable engine, own no table, and never postEntry. Compra reuses the SAME
       // PayableService instance (all money through createPayable); venda reads the ledger and attaches
@@ -3225,6 +3237,7 @@ export class ApplicationFactory {
   public getAccountingPolicyVersionService = (): AccountingPolicyVersionService => this.services.accountingPolicyVersion;
   public getInventoryService = (): InventoryService => this.services.inventory;
   public getStockAdjustmentService = (): StockAdjustmentService => this.services.stockAdjustment;
+  public getOpeningOverlapService = (): OpeningOverlapService => this.services.openingOverlap;
   public getNfeImportService = (): NfeImportService => this.services.nfeImport;
   public getNfeSaleReconciliationService = (): NfeSaleReconciliationService =>
     this.services.nfeSaleReconciliation;
