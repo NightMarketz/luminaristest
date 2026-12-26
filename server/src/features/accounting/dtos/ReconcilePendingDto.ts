@@ -36,6 +36,9 @@ export const ReconcilePendingReasonCode = z.enum([
   'JCP_JA_PAGO', // poison — JCP com baixa lançada entre o estorno e a conclusão (PR-1): estornar a baixa e repetir o cancelamento
   'CANCEL_REDRIVE_FAILED', // transitório — estorno/estoque que falhou por causa que pode sumir (estoque, erro isolado); o job de re-drive (PR-2) repete
   'STOCK_NOT_VALUED', // transitório — venda com produto sem valor no estoque contábil; resolve quando o produto for valorado (BE-INCR-ESTOQUE-COM-VALOR EV-3)
+  // EV-13: ajuste de estoque parado por uma regra (mês fechado usa o código do razão); a passada do reconcile repete, e a pessoa pode desistir.
+  'PHYSICAL_BLOCKED',
+  'LEDGER_BLOCKED',
 ]);
 export type ReconcilePendingReasonCodeValue = z.infer<typeof ReconcilePendingReasonCode>;
 
