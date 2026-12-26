@@ -1036,6 +1036,19 @@
       "asOfRequired": "Informe a data (asOf) para BP/DRE.",
       "accountRequired": "Informe o código da conta para o Razão.",
       "rowsFailed": "Não foi possível carregar o resultado de cada linha."
+    },
+    "openingGuard": {
+      "compensated": "O balanço trouxe estoque que a carga inicial já tinha lançado. Compensado pelo sistema:",
+      "uncovered": "Estoque que o balanço deixou de cobrir, lançado pelo sistema:",
+      "entry": "Lançamento de",
+      "compensation": "compensação do estoque já contado",
+      "uncoveredKind": "estoque sem cobertura do balanço",
+      "stopped": "Ficou parado (resolva em Estoque, aba Ajustes):",
+      "reason": {
+        "ACCOUNTING_PERIOD_NOT_OPEN": "o mês do lançamento está fechado",
+        "LEDGER_BLOCKED": "o lançamento foi recusado pelo plano de contas",
+        "UNKNOWN": "o lançamento não terminou"
+      }
     }
   },
   "reconciliation": {

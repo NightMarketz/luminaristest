@@ -3,7 +3,10 @@
 import React from 'react';
 import { useTranslation } from 'next-i18next';
 import { formatBRL } from '../../../shared/utils/formatters';
+import type { InventoryListViewInput } from '../../../../../types/contracts/accounting/InventoryDto.gen';
+import { blockedText } from '../lib/adjustmentText';
 import type { ValuedStockStatus } from '../hooks/useValuedStock';
+import { useFocusFallback } from '../hooks/useFocusFallback';
 
 interface ValuedStockPanelProps {
     status: ValuedStockStatus;
@@ -11,6 +14,7 @@ interface ValuedStockPanelProps {
     onSelectUnit: (unitId: string) => void;
     onRetry: () => void;
     openingToClassifyCents: number;
+    openingGuard?: InventoryListViewInput['openingGuard'];
     unvaluedCount: number;
     valuedCount: number;
     canWrite: boolean;
@@ -24,8 +28,25 @@ const warning = `${box} border-amber-300 dark:border-amber-900 bg-amber-50 dark:
 const button = 'rounded-xl bg-blue-600 px-3 py-2 text-xs font-black text-white hover:bg-blue-700 focus-visible:ring-2 focus-visible:ring-blue-400';
 
 /** Faixas e estados do estoque valorado, acima da tabela. */
-export function ValuedStockPanel({
-    status, units, onSelectUnit, onRetry, openingToClassifyCents, unvaluedCount, valuedCount, canWrite, onOpeningStock, onInformCost,
+export function ValuedStockPanel(props: ValuedStockPanelProps) {
+    const { t } = useTranslation(['inventory_view']);
+    const { ref, arm } = useFocusFallback();
+    const armed = (action: () => void) => () => { arm(); action(); };
+    return (
+        <div ref={ref} tabIndex={-1} role="region" aria-label={t('inventory_view:title', 'Estoque')}>
+            <ValuedStockContent
+                {...props}
+                onSelectUnit={(unitId) => { arm(); props.onSelectUnit(unitId); }}
+                onRetry={armed(props.onRetry)}
+                onOpeningStock={armed(props.onOpeningStock)}
+                onInformCost={armed(props.onInformCost)}
+            />
+        </div>
+    );
+}
+
+function ValuedStockContent({
+    status, units, onSelectUnit, onRetry, openingToClassifyCents, openingGuard, unvaluedCount, valuedCount, canWrite, onOpeningStock, onInformCost,
 }: ValuedStockPanelProps) {
     const { t } = useTranslation(['inventory_view']);
 
@@ -60,6 +81,31 @@ export function ValuedStockPanel({
             {openingToClassifyCents > 0 && (
                 <div className={warning}>
                     {t('inventory_view:valued.to_classify', { defaultValue: 'Falta o contador classificar: {{value}}', value: formatBRL(openingToClassifyCents / 100) })}
+                </div>
+            )}
+            {openingGuard && (
+                // Compensado é informação e fica para sempre; alerta é só o que alguém ainda resolve.
+                <div className={openingGuard.stopped.length > 0 ? warning : neutral}>
+                    <div className="min-w-0 space-y-1 break-words">
+                        {openingGuard.compensatedCents > 0 && (
+                            <p>{t('inventory_view:valued.compensated', { defaultValue: 'Compensado contra o balanço de abertura: {{value}}', value: formatBRL(openingGuard.compensatedCents / 100) })}</p>
+                        )}
+                        {openingGuard.uncoveredCents > 0 && (
+                            <p>{t('inventory_view:valued.uncovered', { defaultValue: 'Estoque que o balanço deixou de cobrir: {{value}}', value: formatBRL(openingGuard.uncoveredCents / 100) })}</p>
+                        )}
+                        {openingGuard.entries.map((e) => (
+                            <p key={e.entryId} className="text-xs">
+                                {t('inventory_view:valued.guard_entry', {
+                                    defaultValue: 'Lançamento de {{date}}: {{value}}',
+                                    date: e.date.split('-').reverse().join('/'),
+                                    value: formatBRL(e.cents / 100),
+                                })}
+                            </p>
+                        ))}
+                        {openingGuard.stopped.map((s) => (
+                            <p key={s.adjustmentId} className="text-xs">{t('inventory_view:valued.guard_stopped', 'Parado, veja a aba Ajustes.')} {blockedText(t, s.reason)}</p>
+                        ))}
+                    </div>
                 </div>
             )}
             {unvaluedCount > 0 && (

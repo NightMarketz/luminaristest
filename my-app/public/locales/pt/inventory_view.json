@@ -119,7 +119,11 @@
     "inform_cost": "Informar o custo",
     "no_cost": "sem custo",
     "empty": "Nenhum produto com valor no estoque ainda.",
-    "opening_stock": "Estoque inicial"
+    "opening_stock": "Estoque inicial",
+    "compensated": "Compensado contra o balanço de abertura: {{value}}",
+    "uncovered": "Estoque que o balanço deixou de cobrir: {{value}}",
+    "guard_entry": "Lançamento de {{date}}: {{value}}",
+    "guard_stopped": "Parado, veja a aba Ajustes."
   },
   "entry": {
     "opening_title": "Estoque inicial",
