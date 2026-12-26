@@ -1,5 +1,6 @@
 import type { FiscalDocument, FiscalDocumentAttempt, FiscalDocumentPendingAttachment, Prisma } from 'generated/prisma';
 import type { AccountingScope } from '../../platform/public/accountingScope.types';
+import type { NotaComIss } from '../models/issNaBasePisCofins';
 
 export const FISCAL_DOCUMENT_KINDS = ['NFSE', 'NFE', 'NFCE'] as const; // NFCE: BE-INCR-NFCE item 3
 export type FiscalDocumentKind = (typeof FISCAL_DOCUMENT_KINDS)[number];
@@ -257,6 +258,11 @@ export interface IFiscalDocumentRepository {
    * cuja `dCompet` cai na competência YYYY-MM.
    */
   somaNfseAutorizadaNaCompetencia(scope: AccountingScope, competencia: string, tx?: Prisma.TransactionClient): Promise<bigint>;
+  /**
+   * L-20261225-171717-61f8 — valor, ISS e origem das NFS-e válidas em produção com `dCompet` em [from, to] (AAAA-MM-DD). A do pacote vendido
+   * é reconhecida pelo lançamento âncora (`sale.package.sold`).
+   */
+  listIssDasNfse(scope: AccountingScope, from: string, to: string, tx?: Prisma.TransactionClient): Promise<NotaComIss[]>;
   /**
    * X7 Fase C PR-2 (BRIEF C item 14) — NFS-e vivas em produção do escopo, `dCompet` em [from, to] (AAAA-MM-DD), nos
    * `statuses` pedidos, cada uma com o `cLocPrestacao` lido do payload da tentativa CORRENTE (F-TC-1 a; null se o

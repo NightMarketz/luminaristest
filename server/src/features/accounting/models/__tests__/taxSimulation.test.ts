@@ -181,13 +181,13 @@ describe('item 16 — simulador de regime (F-EF-7 a; decisão 3)', () => {
     expect(c('SIMPLES').componentes.cpp).toBe(0n); // CPP no DAS fora do Anexo IV
   });
 
-  it('Presumido: IRPJ 15% × 32% + CSLL 9% × 32% + PIS 0,65% + COFINS 3% + ISS 5% + CPP 20% da folha = R$ 121.980,00', () => {
-    expect(c('PRESUMIDO').componentes).toEqual({ das: 0n, irpj: 2_880_000n, csll: 1_728_000n, pis: 390_000n, cofins: 1_800_000n, cbs: 0n, ibs: 0n, cpp: 2_400_000n, iss: 3_000_000n });
-    expect(c('PRESUMIDO').cargaTotalCents).toBe(12_198_000n);
+  it('Presumido: IRPJ 15% × 32% + CSLL 9% × 32% + PIS 0,65% + COFINS 3% (sem o ISS na base) + ISS 5% + CPP 20% da folha = R$ 120.885,00', () => {
+    expect(c('PRESUMIDO').componentes).toEqual({ das: 0n, irpj: 2_880_000n, csll: 1_728_000n, pis: 370_500n, cofins: 1_710_000n, cbs: 0n, ibs: 0n, cpp: 2_400_000n, iss: 3_000_000n });
+    expect(c('PRESUMIDO').cargaTotalCents).toBe(12_088_500n);
   });
 
-  it('Real: resultado de R$ 100 mil/trimestre → IRPJ 15% + adicional 10% sobre R$ 40 mil + CSLL 9%; PIS 1,65% + COFINS 7,6% sem créditos', () => {
-    expect(c('REAL').componentes).toEqual({ das: 0n, irpj: 7_600_000n, csll: 3_600_000n, pis: 990_000n, cofins: 4_560_000n, cbs: 0n, ibs: 0n, cpp: 2_400_000n, iss: 3_000_000n });
+  it('Real: resultado de R$ 100 mil/trimestre → IRPJ 15% + adicional 10% sobre R$ 40 mil + CSLL 9%; PIS 1,65% + COFINS 7,6% sem créditos e sem o ISS na base', () => {
+    expect(c('REAL').componentes).toEqual({ das: 0n, irpj: 7_600_000n, csll: 3_600_000n, pis: 940_500n, cofins: 4_332_000n, cbs: 0n, ibs: 0n, cpp: 2_400_000n, iss: 3_000_000n });
     expect(s.melhor).toBe('SIMPLES');
   });
 

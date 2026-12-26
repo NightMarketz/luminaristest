@@ -70,6 +70,21 @@ async function nota(dono: Dono, issueDate: string, amountCents: number, parcelas
   });
 }
 
+/** NFS-e de serviço do mês; a âncora diz de onde veio (`sale.package.sold` = pacote vendido, receita só no consumo). */
+let nNfse = 0;
+async function nfse(dono: Dono, dCompet: string, vServCents: bigint, vIssCents: bigint | null, over: Record<string, unknown> = {}, ancora = 'sale.finalized'): Promise<void> {
+  nNfse += 1;
+  const e = await prisma.journalEntry.create({
+    data: { userId: dono.id, unitId: dono.unitId, date: new Date(`${dCompet}T12:00:00.000Z`), description: 'âncora', status: 'Posted', sourceType: ancora, sourceId: `sale-iss-${nNfse}` },
+  });
+  await prisma.fiscalDocument.create({
+    data: {
+      userId: dono.id, unitId: dono.unitId, kind: 'NFSE', status: 'AUTHORIZED', saleId: `sale-iss-${nNfse}`, saleKey: `sale-iss-${nNfse}`, cTribNac: '060101', anchorEntryId: e.id,
+      ambiente: 'producao', partner: 'manual', serie: 1, numero: BigInt(nNfse), dCompet, vServCents, baseIssCents: vServCents, aliqIssBp: 500, vIssCents, tpRetISSQN: 1, currentAttemptNo: 1, ...over,
+    },
+  });
+}
+
 const preview = (dono: Dono, periodo: string, extra: Record<string, unknown> = {}) =>
   request(app).post(`${BASE}/pis-cofins/preview`).set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2026, periodo, ...extra });
 const confirm = (dono: Dono, periodo: string, pis: string, cofins: string, extra: Record<string, unknown> = {}) =>
@@ -90,6 +105,52 @@ describe('X8 PR-2 — apuração mensal de PIS/Cofins: prévia, confirmação, l
 
   afterAll(async () => {
     await prisma.$disconnect();
+  });
+
+  // L-20261225-171717-61f8 (dono, questionário, 25/12/2026: "Excluir o ISS já"; STF, Tema 118).
+  it('ISS das NFS-e do mês sai da base do PIS/Cofins; cancelada, de homologação, de outro mês e de pacote vendido não contam', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await lancar(dono, dono.unitId, '2026-03-10', 100_000_00);
+    await nfse(dono, '2026-03-01', 60_000_00n, 3_000_00n);
+    await nfse(dono, '2026-03-31', 40_000_00n, 2_000_00n, { tpRetISSQN: 2, status: 'AUTHORIZED_DIVERGENT' });
+    await nfse(dono, '2026-03-10', 10_000_00n, 500_00n, { status: 'CANCELLED' });
+    await nfse(dono, '2026-03-10', 10_000_00n, 500_00n, { ambiente: 'homologacao' });
+    await nfse(dono, '2026-02-28', 10_000_00n, 500_00n);
+    await nfse(dono, '2026-04-01', 10_000_00n, 500_00n);
+    await nfse(dono, '2026-03-10', 10_000_00n, 500_00n, {}, 'sale.package.sold');
+
+    const p = await preview(dono, 'M03');
+    expect(p.status).toBe(200);
+    expect(p.body.data.pis).toMatchObject({ baseCents: '9500000', aPagarCents: '61750' });
+    expect(p.body.data.cofins).toMatchObject({ baseCents: '9500000', aPagarCents: '285000' });
+    expect(mem(p.body.data.pis.memoria, 'ISS_FORA_DA_BASE')).toBe('500000');
+    expect(p.body.data.avisos.join(' ')).toMatch(/R\$\s500,00 de ISS de pacote vendido/);
+    expect(p.body.data.avisos.join(' ')).not.toContain('sem NFS-e');
+    // quem viu a prévia antiga não confirma o valor cheio; o valor sem o ISS confirma e fica gravado
+    expect((await confirm(dono, 'M03', '65000', '300000')).status).toBe(409);
+    expect((await confirm(dono, 'M03', '61750', '285000')).status).toBe(201);
+    expect((await linhas(dono)).map((r) => [r.tributo, Number(r.baseCents)])).toEqual([['COFINS', 9_500_000], ['PIS', 9_500_000]]);
+  });
+
+  it('o IRPJ e a CSLL do Presumido seguem com o ISS na base (STJ, Tema 1.240)', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await lancar(dono, dono.unitId, '2026-03-10', 100_000_00);
+    await nfse(dono, '2026-03-10', 100_000_00n, 5_000_00n);
+    const t = await request(app).post(`${BASE}/preview`).set(authHeader(dono)).send({ unitId: dono.unitId, anoCalendario: 2026, periodo: 'T01' });
+    expect(t.status).toBe(200);
+    expect(corpo(t)).toContain('"480000"'); // IRPJ 15% de 32% de R$ 100.000,00
+  });
+
+  it('ISS retido deduzido na própria 3.1 não sai duas vezes', async () => {
+    const dono = await novoDono('PRESUMIDO');
+    await lancar(dono, dono.unitId, '2026-03-10', 100_000_00);
+    await nfse(dono, '2026-03-10', 100_000_00n, 5_000_00n, { tpRetISSQN: 2 });
+    await lancar(dono, dono.unitId, '2026-03-10', 5_000_00, '3.1', '1.1');
+    const receita = await conta(dono, dono.unitId, '3.1', 'Revenue');
+    await prisma.fiscalProfile.updateMany({ where: { userId: dono.id }, data: { issDeducaoAccountId: receita.id } });
+    const p = await preview(dono, 'M03');
+    expect(p.body.data.pis.baseCents).toBe('9500000');
+    expect(p.body.data.avisos.join(' ')).toMatch(/R\$\s5\.000,00 de ISS retido/);
   });
 
   it('23 (a) / itens 13, 14, 16, 22: Presumido M03 — prévia, CAS 409, confirmação 201, auditoria, 2ª 409, leitura, substituição; o X7 não enxerga as linhas', async () => {

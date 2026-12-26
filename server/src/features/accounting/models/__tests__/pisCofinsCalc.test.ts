@@ -14,7 +14,7 @@ const nota = (pisCents: number, cofinsCents: number, derivado = false): CreditoP
 });
 const tabela = tabelaPisCofinsSemente(); // BE-INCR-LEGAL-PARAMS PR-1: a fotografia da semente da migração
 const entrada = (e: Partial<EntradaPisCofins>): EntradaPisCofins => ({
-  tabela, ano: 2026, anoTesteIbsCbsEm: '2026-01-01', periodo: 'M03', modalidade: 'CUMULATIVO', receitaServicoCents: 10_000_000n, receitaRevendaCents: 0n,
+  tabela, ano: 2026, anoTesteIbsCbsEm: '2026-01-01', periodo: 'M03', modalidade: 'CUMULATIVO', receitaServicoCents: 10_000_000n, receitaRevendaCents: 0n, issDasNotasCents: 0n,
   ajustesBase: [], outrosCreditos: [], retencoes: [], creditosNfe: [], saldoAnterior: { tipo: 'NENHUM' }, ...e,
 });
 
@@ -100,6 +100,41 @@ describe('apurarPisCofinsMensal', () => {
     expect(() => apurarPisCofinsMensal(entrada({ ajustesBase: [{ tipo: 'ALIQUOTA_ZERO_REVENDA', valorCents: '1' }] }))).toThrow(/ALIQUOTA_ZERO_REVENDA/);
     expect(() => apurarPisCofinsMensal(entrada({ ajustesBase: [{ tipo: 'COTA_PARTE_PARCEIRO', valorCents: '10000001', documento: 'c' }] }))).toThrow(/COTA_PARTE_PARCEIRO/);
     expect(() => apurarPisCofinsMensal(entrada({ ajustesBase: [{ tipo: 'COTA_PARTE_PARCEIRO', valorCents: '1' }] }))).toThrow(/contrato de parceria/);
+  });
+
+  // L-20261225-171717-61f8 (dono, questionário, 25/12/2026: "Excluir o ISS já"; STF, Tema 118).
+  describe('ISS das NFS-e fora da base', () => {
+    it('Presumido e Real: 100.000,00 com 5.000,00 de ISS ⇒ base 95.000,00, com linha própria na memória', () => {
+      const p = apurarPisCofinsMensal(entrada({ issDasNotasCents: 500_000n }));
+      expect(p.PIS).toMatchObject({ baseCents: 9_500_000n, aPagarCents: 61_750n });
+      expect(p.COFINS).toMatchObject({ baseCents: 9_500_000n, aPagarCents: 285_000n });
+      expect(p.PIS.memoria.find((m) => m.codigo === 'ISS_FORA_DA_BASE')).toMatchObject({ valorCents: '500000', fonte: expect.stringMatching(/Tema 118.*RE 592\.616.*acórdão/) });
+      const r = apurarPisCofinsMensal(entrada({ modalidade: 'NAO_CUMULATIVO', issDasNotasCents: 500_000n }));
+      expect([r.PIS.devidoCents, r.COFINS.devidoCents]).toEqual([156_750n, 722_000n]);
+    });
+
+    it('sem ISS a memória não ganha linha', () => {
+      const m = apurarPisCofinsMensal(entrada({})).PIS.memoria.map((l) => l.codigo);
+      expect(m).toEqual(expect.arrayContaining(['RECEITA_SERVICO', 'BASE']));
+      expect(m.filter((c) => c.startsWith('ISS_'))).toEqual([]);
+    });
+
+    it('o ISS nunca reduz a revenda: para no que sobra do serviço depois da cota-parte, e o excedente fica na memória', () => {
+      const r = apurarPisCofinsMensal(
+        entrada({
+          receitaServicoCents: 100_000n, receitaRevendaCents: 1_000_000n, issDasNotasCents: 50_000n,
+          ajustesBase: [{ tipo: 'COTA_PARTE_PARCEIRO', valorCents: '70000', documento: 'contrato 7/2026' }],
+        }),
+      );
+      expect(r.PIS.baseCents).toBe(1_000_000n); // 100.000 − 70.000 − 30.000 de serviço; a revenda fica inteira
+      expect(valor(r.PIS.memoria, 'ISS_FORA_DA_BASE')).toBe('30000');
+      expect(valor(r.PIS.memoria, 'ISS_ACIMA_DO_SERVICO')).toBe('20000');
+    });
+
+    it('a receita por não uso (3.4) é serviço: o ISS dela também sai', () => {
+      const r = apurarPisCofinsMensal(entrada({ receitaServicoCents: 0n, receitaNaoUsoCents: 100_000n, issDasNotasCents: 5_000n }));
+      expect(r.PIS.baseCents).toBe(95_000n);
+    });
   });
 
   it('item 8: cumulativo com outrosCreditos ou saldo anterior informado > 0 ⇒ 400 "cumulativo não tem crédito"', () => {

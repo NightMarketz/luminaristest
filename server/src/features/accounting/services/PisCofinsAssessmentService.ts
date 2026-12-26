@@ -21,12 +21,14 @@ import type { IAccountRepository } from '../repositories/IAccountRepository';
 import type { IPostingRepository } from '../repositories/IPostingRepository';
 import type { IPayableRepository } from '../repositories/IPayableRepository';
 import type { ITaxWithholdingRepository } from '../repositories/ITaxWithholdingRepository';
+import type { IFiscalDocumentRepository } from '../repositories/IFiscalDocumentRepository';
 import type { AuditService } from '../../platform/public/audit';
 import type { PisCofinsConfirmInput, PisCofinsPreviewInput } from '../dtos/PisCofinsDto';
 import { receitaBrutaPorAtividade } from './receitaBrutaPorAtividade';
 import { TAX_ASSESSMENT_CONFIRMED, TAX_ASSESSMENT_SUPERSEDED, toView, type TaxAssessmentPreviewLinha, type TaxAssessmentService, type TaxAssessmentView } from './TaxAssessmentService';
 import { LEDGER_STATUSES } from '../models/ledgerStatus';
-import { MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
+import { baseServicoCents, MemoriaCalculoSchema } from '../models/taxAssessmentCalc';
+import { issDasNotasDoMes } from '../models/issNaBasePisCofins';
 import { dataDoMarco } from '../models/marcoLegal';
 import { fimDoMes } from '../models/taxAssessmentCalcAnual';
 import { monthBounds } from '../../platform/public/dates';
@@ -174,6 +176,8 @@ export class PisCofinsAssessmentService {
     private readonly legalParams: Pick<LegalParameterService, 'fotografia'>,
     /** RETENCOES-FONTE item 28: as retenções sofridas do mês, só leitura. */
     private readonly retencoesRepo: Pick<ITaxWithholdingRepository, 'findSufferedByCompetencia'>,
+    /** L-20261225-171717-61f8: o ISS das NFS-e do mês, que sai da base; só leitura. */
+    private readonly notasRepo: Pick<IFiscalDocumentRepository, 'listIssDasNfse'>,
   ) {}
 
   /** Item 13 — calcula PIS e Cofins juntos (D1) e não persiste. */
@@ -405,7 +409,11 @@ export class PisCofinsAssessmentService {
     const mm = String(m).padStart(2, '0');
     const creditosNfe = modalidade === 'NAO_CUMULATIVO' ? await this.payableRepo.findPisCofinsCredits(scope, `${ano}-${mm}-01`, fimDoMes(ano, m), razaoCreditoPisCofins(linhasLegais, fimDoMes(ano, m))) : [];
 
-    const avisos: string[] = [];
+    const iss = issDasNotasDoMes(await this.notasRepo.listIssDasNfse(scope, `${ano}-${mm}-01`, fimDoMes(ano, m)), {
+      receitaServicoCents: baseServicoCents(BigInt(rec.servicoCents), BigInt(rec.naoUsoCents)),
+      retidoJaSaiuDaReceita: rec.contas.some((c) => c.accountId === fp.issDeducaoAccountId),
+    });
+    const avisos: string[] = [...iss.avisos];
     // No cumulativo o saldo credor lido do mês anterior (que também foi cumulativo) é sempre 0; se não for, avisa.
     let origem = s.origem;
     if (modalidade === 'CUMULATIVO' && origem.tipo === 'LIDO') {
@@ -425,6 +433,7 @@ export class PisCofinsAssessmentService {
       receitaServicoCents: BigInt(rec.servicoCents),
       receitaRevendaCents: BigInt(rec.revendaCents),
       receitaNaoUsoCents: BigInt(rec.naoUsoCents),
+      issDasNotasCents: iss.issCents,
       ajustesBase: input.ajustesBase,
       outrosCreditos: input.outrosCreditos,
       retencoes: input.retencoes,

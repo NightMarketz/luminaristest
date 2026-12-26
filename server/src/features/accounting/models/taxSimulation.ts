@@ -230,7 +230,8 @@ function cargaComum(e: EntradaRegime, marcos: MarcosDoConsumo, modalidade: 'CUMU
   for (const m of e.meses) {
     const receita = m.servicoCents + m.naoUsoCents + m.revendaCents;
     if (m.folhaCents !== null) c.cpp += mulBp(m.folhaCents, e.encargos.patronalBp);
-    c.iss += mulBp(m.servicoCents + m.naoUsoCents > 0n ? m.servicoCents + m.naoUsoCents : 0n, issBp);
+    const issDoMes = mulBp(m.servicoCents + m.naoUsoCents > 0n ? m.servicoCents + m.naoUsoCents : 0n, issBp);
+    c.iss += issDoMes;
     if (anoTerminaAntesDoMarco(e.ano, marcos.fimPisCofinsEm)) {
       const r = apurarPisCofinsMensal({
         tabela: e.tabelaPisCofins,
@@ -241,6 +242,7 @@ function cargaComum(e: EntradaRegime, marcos: MarcosDoConsumo, modalidade: 'CUMU
         receitaServicoCents: m.servicoCents,
         receitaRevendaCents: m.revendaCents,
         receitaNaoUsoCents: m.naoUsoCents,
+        issDasNotasCents: issDoMes, // a mesma base da apuração: o ISS estimado do cenário sai do PIS/Cofins
         ajustesBase: [],
         outrosCreditos: [],
         retencoes: [],

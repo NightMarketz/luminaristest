@@ -20,6 +20,10 @@ import type {
 } from './IFiscalDocumentRepository';
 import { NOTA_VALIDA_STATUSES } from './IFiscalDocumentRepository';
 import { locaisDoPayload } from '../models/issCompetencia';
+import type { NotaComIss } from '../models/issNaBasePisCofins';
+
+/** Lançamento da venda do pacote (`SalePackageSoldMapper`), a âncora da NFS-e emitida na venda. */
+const PACOTE_VENDIDO = 'sale.package.sold';
 
 export function attemptRef(documentId: string, attemptNo: number): string {
   return `${documentId}:${attemptNo}`;
@@ -64,6 +68,27 @@ export class FiscalDocumentRepository implements IFiscalDocumentRepository {
       where: { ...accountingScopeWhere(scope), status, deletedAt: null },
       orderBy: [{ createdAt: 'asc' }],
     });
+  }
+
+  public async listIssDasNfse(scope: AccountingScope, from: string, to: string, tx?: Prisma.TransactionClient): Promise<NotaComIss[]> {
+    const docs = await this.db(tx).fiscalDocument.findMany({
+      where: {
+        ...accountingScopeWhere(scope),
+        kind: 'NFSE',
+        ambiente: 'producao',
+        status: { in: [...NOTA_VALIDA_STATUSES] },
+        dCompet: { gte: from, lte: to },
+        deletedAt: null,
+      },
+      select: { vServCents: true, vIssCents: true, tpRetISSQN: true, anchorEntryId: true },
+    });
+    const pacotes: { id: string }[] = [];
+    for (let i = 0; i < docs.length; i += 500) {
+      const ids = docs.slice(i, i + 500).map((d) => d.anchorEntryId);
+      pacotes.push(...(await this.db(tx).journalEntry.findMany({ where: { ...accountingScopeWhere(scope), id: { in: ids }, sourceType: PACOTE_VENDIDO }, select: { id: true } })));
+    }
+    const ehPacote = new Set(pacotes.map((p) => p.id));
+    return docs.map((d) => ({ vServCents: d.vServCents, vIssCents: d.vIssCents, issRetido: d.tpRetISSQN === 2, pacoteVendido: ehPacote.has(d.anchorEntryId) }));
   }
 
   public async findForIssReport(

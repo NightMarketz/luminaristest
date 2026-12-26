@@ -80,6 +80,8 @@ export interface EntradaPisCofins {
   receitaRevendaCents: bigint;
   /** BE-INCR-H1-REFERENCIAL-3-4 (F-HR-3 b) — conta 3.4 do mês, com sinal; ausente = 0. Entra na base, não no teto da cota-parte. */
   receitaNaoUsoCents?: bigint;
+  /** ISS das NFS-e do mês (`issDasNotasDoMes`), fora da base; obrigatório para nenhum chamador esquecer. Limitado ao serviço do mês. */
+  issDasNotasCents: bigint;
   ajustesBase: AjusteBaseInformado[];
   outrosCreditos: OutroCreditoInformado[];
   retencoes: RetencaoInformada[];
@@ -105,7 +107,7 @@ export interface ResultadoPisCofins {
 }
 
 /** Versão gravada em cada apuração (molde `TAX_ASSESSMENT_TABELA_VERSAO`); ids + hash no item 7 (PR-4). */
-export const PIS_COFINS_TABELA_VERSAO = 'pis-cofins-2026-10-06';
+export const PIS_COFINS_TABELA_VERSAO = 'pis-cofins-2026-12-26'; // desta em diante o ISS das NFS-e sai da base
 
 const F_BASE: Record<ModalidadePisCofins, string> = {
   CUMULATIVO: 'IN RFB 2.121/2022 arts. 25 II § 2º e 122; Lei 9.718/1998 art. 3º',
@@ -113,6 +115,7 @@ const F_BASE: Record<ModalidadePisCofins, string> = {
 };
 const F_ALIQ_ZERO = 'Lei 10.147/2000 art. 2º; IN RFB 2.121/2022 art. 487';
 const F_COTA_PARTE = 'Lei 12.592/2012 art. 1º-A § 5º';
+const F_ISS = 'STF, Tema 118 (RE 592.616), tese de 21/10/2026; acórdão e modulação ainda não publicados em 26/12/2026';
 const F_CREDITO_NFE = 'Lei 10.833/2003 art. 3º I e II, § 1º I (Lei 10.637/2002 art. 3º no PIS) — NF-e do mês pelo issueDate (P-3)';
 const F_DERIVADO = 'F-X8-7 (a): nota anterior à gravação separada — PIS × Cofins derivados de amountCents por 165:760';
 const F_SALDO = 'Lei 10.833/2003 art. 3º § 4º (Lei 10.637/2002 art. 3º § 4º no PIS)';
@@ -217,7 +220,7 @@ function validarAjustes(e: EntradaPisCofins): void {
 
 /**
  * Itens 7, 8, 10, 11 — PIS e Cofins do mês, juntos (D1). Por tributo:
- *  - base = serviço + revenda − Σ ajustes; débito = arred(base × alíquota);
+ *  - base = serviço + revenda − Σ ajustes − ISS das NFS-e (até o que sobra do serviço); débito = arred(base × alíquota);
  *  - crédito (só não cumulativo) = NF-e do mês + Σ outros × alíquota + saldo credor anterior;
  *  - a pagar = max(0, débito − crédito − retenções); saldo credor = max(0, crédito − débito); retenção acima do devido
  *    depois do crédito ⇒ a pagar 0 e o excedente na memória (F-TA-9 a, por analogia — fora do sistema).
@@ -243,6 +246,7 @@ export function apurarPisCofinsMensal(e: EntradaPisCofins): Record<TributoPisCof
       linha('RECEITA_REVENDA', 'Receita bruta de revenda do mês (conta 3.3)', e.receitaRevendaCents, F_BASE[e.modalidade]),
     ];
     let ajustes = 0n;
+    let cotaParte = 0n;
     let nZero = 0;
     let nCota = 0;
     for (const a of e.ajustesBase) {
@@ -254,14 +258,23 @@ export function apurarPisCofinsMensal(e: EntradaPisCofins): Record<TributoPisCof
         memoria.push(linha(`AJUSTE_ALIQUOTA_ZERO_${nZero}`, `Revenda com alíquota zero (base 0; CST 06 na EFD)${doc}`, v, F_ALIQ_ZERO));
       } else {
         nCota += 1;
+        cotaParte += v;
         memoria.push(linha(`AJUSTE_COTA_PARTE_${nCota}`, `Cota-parte do profissional-parceiro (fora da receita bruta)${doc}`, v, F_COTA_PARTE));
       }
     }
+    // O ISS é do serviço: sai só até o que sobra dele, para uma nota de outra competência não reduzir a base da revenda.
+    const servicoCents = baseServicoCents(e.receitaServicoCents, e.receitaNaoUsoCents);
+    const sobraDoServico = maxZero(servicoCents - cotaParte);
+    const issFora = e.issDasNotasCents < sobraDoServico ? e.issDasNotasCents : sobraDoServico;
+    if (issFora > 0n) memoria.push(linha('ISS_FORA_DA_BASE', 'ISS das NFS-e do mês, próprio e retido (fora da base)', issFora, F_ISS));
+    if (e.issDasNotasCents > issFora) {
+      memoria.push(linha('ISS_ACIMA_DO_SERVICO', 'ISS das NFS-e acima da receita de serviço do mês — não reduz a base', e.issDasNotasCents - issFora, F_ISS));
+    }
     // Piso 0: o estorno da 3.4 (com sinal) + a cota-parte (limitada à 3.1) podiam levar a base abaixo de zero (review #630).
-    const base = maxZero(baseServicoCents(e.receitaServicoCents, e.receitaNaoUsoCents) + e.receitaRevendaCents - ajustes);
+    const base = maxZero(servicoCents + e.receitaRevendaCents - ajustes - issFora);
     const debito = mulBp(base, p.aliquotaBp);
     memoria.push(
-      linha('BASE', 'Base de cálculo (receita − ajustes)', base, F_BASE[e.modalidade]),
+      linha('BASE', 'Base de cálculo (receita − ajustes − ISS)', base, F_BASE[e.modalidade]),
       linha('DEBITO', `Base × ${p.aliquotaBp / 100}%`, debito, p.fonte),
     );
 
