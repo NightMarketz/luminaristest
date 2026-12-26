@@ -21,13 +21,10 @@ interface StockTabProps {
     activeUnits: IDynamicTableData[];
     inventoryLookup: Record<string, Record<string, IDynamicTableData>>;
     unitFilter: string;
-<<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
     hasRowFilter: boolean;
     matchesRowFilter: (product: IDynamicTableData, unitId: string, inventory: IDynamicTableData | undefined) => boolean;
     getExpiryStatus: (unitId: string, inventory: IDynamicTableData | undefined) => ExpiryStatus | null;
-=======
     valued: ValuedCells;
->>>>>>> dev/ensaio-estoque
     editingPriceId: string | null;
     editingPriceValue: string;
     isSavingPrice: boolean;
@@ -56,13 +53,10 @@ export function StockTab({
     activeUnits,
     inventoryLookup,
     unitFilter,
-<<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
     hasRowFilter,
     matchesRowFilter,
     getExpiryStatus,
-=======
     valued,
->>>>>>> dev/ensaio-estoque
     editingPriceId,
     editingPriceValue,
     isSavingPrice,
@@ -121,13 +115,10 @@ export function StockTab({
                             activeUnits={activeUnits}
                             inventoryLookup={inventoryLookup}
                             unitFilter={unitFilter}
-<<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
                             hasRowFilter={hasRowFilter}
                             matchesRowFilter={matchesRowFilter}
                             getExpiryStatus={getExpiryStatus}
-=======
                             valued={valued}
->>>>>>> dev/ensaio-estoque
                             editingPriceId={editingPriceId}
                             editingPriceValue={editingPriceValue}
                             isSavingPrice={isSavingPrice}

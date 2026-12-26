@@ -1,30 +1,4 @@
 {
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-  "ProductCatalogDto.ts": {
-    "CopyVariantFiscalProfilesSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "unitId"
-      ],
-      "additionalProperties": false
-    },
-    "CreateProductVariantsResponseSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "variantGroup": {
-          "type": "string"
-        },
-        "created": {
-=======
   "CadastroImportDto.ts": {
     "CadastroImportErrorSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -197,7 +171,6 @@
       "type": "object",
       "properties": {
         "items": {
->>>>>>> dev/recorte-planilha
           "type": "array",
           "items": {
             "type": "object",
@@ -205,12 +178,6 @@
               "id": {
                 "type": "string"
               },
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-              "name": {
-                "type": "string"
-              },
-              "color": {
-=======
               "kind": {
                 "type": "string",
                 "enum": [
@@ -285,19 +252,11 @@
                 "type": "string"
               },
               "committedAt": {
->>>>>>> dev/recorte-planilha
                 "type": [
                   "string",
                   "null"
                 ]
               },
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-              "size": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-=======
               "undoneRows": {
                 "type": "integer",
                 "minimum": 0,
@@ -313,136 +272,10 @@
               },
               "personalDataPurged": {
                 "type": "boolean"
->>>>>>> dev/recorte-planilha
               }
             },
             "required": [
               "id",
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-              "name",
-              "color",
-              "size"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "skipped": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "color": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "size": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "color",
-              "size"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "fiscalProfiles": {
-          "type": "object",
-          "properties": {
-            "copied": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            },
-            "missing": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "skippedReason": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "enum": [
-                    "NO_SOURCE_PROFILE",
-                    "NO_FISCAL_PERMISSION",
-                    "NOT_REQUESTED"
-                  ]
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "required": [
-            "copied",
-            "missing",
-            "skippedReason"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "variantGroup",
-        "created",
-        "skipped",
-        "fiscalProfiles"
-      ],
-      "additionalProperties": false
-    },
-    "CreateProductVariantsSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "unitId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        },
-        "colors": {
-          "default": [],
-          "maxItems": 20,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          }
-        },
-        "sizes": {
-          "default": [],
-          "maxItems": 20,
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          }
-        },
-        "origin": {
-          "type": "object",
-          "properties": {
-            "color": {
-              "type": "string",
-              "maxLength": 40
-            },
-            "size": {
-              "type": "string",
-              "maxLength": 40
-            }
-          },
-          "additionalProperties": false
-        },
-        "copyFiscalProfile": {
-          "default": true,
-=======
               "kind",
               "status",
               "totalRows",
@@ -587,192 +420,10 @@
           "type": "string"
         },
         "personalDataPurged": {
->>>>>>> dev/recorte-planilha
           "type": "boolean"
         }
       },
       "required": [
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-        "unitId"
-      ],
-      "additionalProperties": false
-    },
-    "ProductLookupQuerySchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "code": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "unitId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "code"
-      ],
-      "additionalProperties": false
-    },
-    "ProductLookupResponseSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "match": {
-          "type": "string",
-          "enum": [
-            "barcode",
-            "sku"
-          ]
-        },
-        "product": {
-          "type": "object",
-          "properties": {
-            "id": {
-              "type": "string"
-            },
-            "name": {
-              "type": "string"
-            },
-            "brand": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "sku": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "barcode": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "unitOfMeasure": {
-              "type": "string"
-            },
-            "usageType": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "isActive": {
-              "type": "boolean"
-            },
-            "variantGroup": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "color": {
-              "type": [
-                "string",
-                "null"
-              ]
-            },
-            "size": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          "required": [
-            "id",
-            "name",
-            "brand",
-            "sku",
-            "barcode",
-            "unitOfMeasure",
-            "usageType",
-            "isActive",
-            "variantGroup",
-            "color",
-            "size"
-          ],
-          "additionalProperties": false
-        },
-        "productUnit": {
-          "anyOf": [
-            {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "unitId": {
-                  "type": "string"
-                },
-                "salePrice": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "stock": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "reserved": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "available": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
-                "reorderPoint": {
-                  "anyOf": [
-                    {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "nextExpiryDate": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "expired": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "unitId",
-                "salePrice",
-                "stock",
-                "reserved",
-                "available",
-                "reorderPoint",
-                "nextExpiryDate",
-                "expired"
-              ],
-              "additionalProperties": false
-=======
         "id",
         "kind",
         "status",
@@ -974,51 +625,11 @@
                 "UPDATE",
                 "SKIP"
               ]
->>>>>>> dev/recorte-planilha
             },
             {
               "type": "null"
             }
           ]
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-        }
-      },
-      "required": [
-        "match",
-        "product",
-        "productUnit"
-      ],
-      "additionalProperties": false
-    },
-    "ProductVariantParamsSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "productId": {
-          "type": "string",
-          "format": "cuid",
-          "pattern": "^[cC][0-9a-z]{6,}$"
-        }
-      },
-      "required": [
-        "productId"
-      ],
-      "additionalProperties": false
-    },
-    "VariantFiscalProfilesResponseSchema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "type": "object",
-      "properties": {
-        "copied": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
-        },
-        "missing": {
-          "type": "array",
-          "items": {
-            "type": "string"
-=======
         },
         "externalCode": {
           "type": [
@@ -1064,17 +675,10 @@
               "code",
               "message"
             ]
->>>>>>> dev/recorte-planilha
           }
         }
       },
       "required": [
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
-        "copied",
-        "missing"
-      ],
-      "additionalProperties": false
-=======
         "rowNumber",
         "status",
         "action",
@@ -1342,7 +946,413 @@
         }
       },
       "additionalProperties": false
->>>>>>> dev/recorte-planilha
+    }
+  },
+  "ProductCatalogDto.ts": {
+    "CopyVariantFiscalProfilesSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "CreateProductVariantsResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "variantGroup": {
+          "type": "string"
+        },
+        "created": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "color",
+              "size"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "color": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "size": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "color",
+              "size"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "fiscalProfiles": {
+          "type": "object",
+          "properties": {
+            "copied": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "missing": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "skippedReason": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "NO_SOURCE_PROFILE",
+                    "NO_FISCAL_PERMISSION",
+                    "NOT_REQUESTED"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "copied",
+            "missing",
+            "skippedReason"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "variantGroup",
+        "created",
+        "skipped",
+        "fiscalProfiles"
+      ],
+      "additionalProperties": false
+    },
+    "CreateProductVariantsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "unitId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        },
+        "colors": {
+          "default": [],
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "sizes": {
+          "default": [],
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "origin": {
+          "type": "object",
+          "properties": {
+            "color": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "size": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "additionalProperties": false
+        },
+        "copyFiscalProfile": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "unitId"
+      ],
+      "additionalProperties": false
+    },
+    "ProductLookupQuerySchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "unitId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "ProductLookupResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "match": {
+          "type": "string",
+          "enum": [
+            "barcode",
+            "sku"
+          ]
+        },
+        "product": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sku": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "barcode": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unitOfMeasure": {
+              "type": "string"
+            },
+            "usageType": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "isActive": {
+              "type": "boolean"
+            },
+            "variantGroup": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "color": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "size": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "brand",
+            "sku",
+            "barcode",
+            "unitOfMeasure",
+            "usageType",
+            "isActive",
+            "variantGroup",
+            "color",
+            "size"
+          ],
+          "additionalProperties": false
+        },
+        "productUnit": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "unitId": {
+                  "type": "string"
+                },
+                "salePrice": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "stock": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reserved": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "available": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "reorderPoint": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextExpiryDate": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expired": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "unitId",
+                "salePrice",
+                "stock",
+                "reserved",
+                "available",
+                "reorderPoint",
+                "nextExpiryDate",
+                "expired"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "match",
+        "product",
+        "productUnit"
+      ],
+      "additionalProperties": false
+    },
+    "ProductVariantParamsSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "format": "cuid",
+          "pattern": "^[cC][0-9a-z]{6,}$"
+        }
+      },
+      "required": [
+        "productId"
+      ],
+      "additionalProperties": false
+    },
+    "VariantFiscalProfilesResponseSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "copied": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "copied",
+        "missing"
+      ],
+      "additionalProperties": false
     }
   }
 }

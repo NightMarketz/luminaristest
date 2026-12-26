@@ -2924,7 +2924,6 @@ export async function retryOneReconcilePendingItem(
       const ap = await factory.getPayableService().redriveSettlement(scope, pending.sourceId);
       return doRedrive(ap.outcome === 'completed' ? await factory.getReceivableService().redriveSettlement(scope, pending.sourceId) : ap);
     }
-<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
     case INVENTORY_ADJUSTMENT_SOURCE_TYPE: {
       const { status, blockedReason } = await factory.getStockAdjustmentService().resume(scope, pending.sourceId);
       if (!isStockAdjustmentOpen(status)) return { outcome: 'resolved' };
@@ -2935,12 +2934,10 @@ export async function retryOneReconcilePendingItem(
       const blockedReason = await factory.getOpeningOverlapService().settleOne(scope, pending.sourceId);
       return blockedReason ? { outcome: 'still_pending', reason: blockedPending(blockedReason) } : { outcome: 'resolved' };
     }
-=======
     case JCP_LANCAMENTO_PENDING_SOURCE_TYPE:
       return doRedrive(await factory.getInterestOnEquityService().redriveLancamento(scope, pending.sourceId));
     case PROFIT_DISTRIBUTION_LANCAMENTO_PENDING_SOURCE_TYPE:
       return doRedrive(await factory.getProfitDistributionService().redriveLancamento(scope, pending.sourceId));
->>>>>>> dev/recorte-retomada
     default:
       // Defensive — every capture site in the 8 passes above uses exactly one of the sourceTypes
       // handled above. An unrecognized sourceType (e.g. a row hand-inserted by a future caller)

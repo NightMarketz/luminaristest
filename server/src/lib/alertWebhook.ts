@@ -79,13 +79,10 @@ export const ALERT_SOURCES = [
   // BE-INCR-RAG-DOCUMENTOS RAG-PR-D: o worker de documentos e a varredura que devolve documento à fila.
   'document_processing',
   'document_maintenance',
-<<<<<<< b1084a01bcce408a5f8838cdb924aa606017162f
   // BE-INCR-RECUPERAR-SENHA item 15: o remetente de e-mail da plataforma e o ciclo que esvazia a fila.
   'platform_mail',
-=======
   // BE-INCR-IMPORTACAO-PLANILHA IP-18: limpeza do arquivo e dos dados pessoais da importação de cadastro.
   'cadastro_import_retention',
->>>>>>> dev/recorte-planilha
 ] as const;
 
 export const ALERT_EVENTS = [
@@ -94,16 +91,13 @@ export const ALERT_EVENTS = [
   'job_failed',
   'uncaught_exception',
   'blocked_permanent',
-<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
   // BE-INCR-RECUPERAR-SENHA item 15: o remetente da plataforma não está enviando.
   'mail_credential',
   'mail_quota_instance',
   'mail_quota_provider',
   'mail_not_configured',
-=======
   // CANCELLING PR-2 (2.5): pendência transitória do subrazão parada além do limite de idade.
   'stuck_item_aged',
->>>>>>> dev/recorte-retomada
 ] as const;
 
 export type AlertSource = (typeof ALERT_SOURCES)[number];

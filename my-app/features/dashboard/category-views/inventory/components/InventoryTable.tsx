@@ -88,13 +88,10 @@ export function InventoryTable({
     activeUnits,
     inventoryLookup,
     unitFilter,
-<<<<<<< d9da4effc73ee738212f1f5d7da2a043731c9c01
     hasRowFilter,
     matchesRowFilter,
     getExpiryStatus,
-=======
     valued,
->>>>>>> dev/ensaio-estoque
     editingPriceId,
     editingPriceValue,
     isSavingPrice,

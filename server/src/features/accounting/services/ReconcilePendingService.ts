@@ -103,17 +103,10 @@ export class ReconcilePendingService {
           resolved++;
         } else {
           // Still pending (item 7 — e.g. MAX_CENTS_EXCEEDED still exceeding): bump attempts so
-<<<<<<< ddb39f9a9d37a9c7a501d1847f499652232a6fa4
           // the retry is visible. The reason stays as the bulk job last captured it, unless the
           // retry says what stopped it this time (`sale.cogs`: the bulk job may never see an old
           // sale again). WITHOUT an audit event (Fork 4 only fires on a resolve).
-          await this.repo.bumpAttempts(scope, item.sourceType, item.sourceId, outcome.reason);
-=======
-          // the retry is visible, WITHOUT re-describing the failure (reasonCode/reasonDetail stay
-          // as the bulk job last captured them) and WITHOUT an audit event (nothing changed for a
-          // human to trail — Fork 4 only fires on a resolve).
-          await this.countAttempt(scope, item);
->>>>>>> dev/recorte-retomada
+          await this.countAttempt(scope, item, outcome.reason);
         }
       } catch (error) {
         // Isolated failure must NOT stop the rescan (mirrors every bulk pass' own invariant) —
@@ -137,9 +130,13 @@ export class ReconcilePendingService {
    * Uma tentativa conta uma vez: o serviço que classifica e grava a própria falha (CANCELLING) já somou a dele. O espaçamento do job de re-drive
    * sai de `attempts`, então contar em dobro adiaria a próxima tentativa além do devido.
    */
-  private async countAttempt(scope: AccountingScope, before: ReconcilePendingItem): Promise<void> {
+  private async countAttempt(
+    scope: AccountingScope,
+    before: ReconcilePendingItem,
+    reason?: Parameters<IReconcilePendingRepository['bumpAttempts']>[3],
+  ): Promise<void> {
     const after = await this.repo.findById(scope, before.id);
     if (after && after.attempts !== before.attempts) return;
-    await this.repo.bumpAttempts(scope, before.sourceType, before.sourceId);
+    await this.repo.bumpAttempts(scope, before.sourceType, before.sourceId, reason);
   }
 }
