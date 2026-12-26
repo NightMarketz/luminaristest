@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
 import { Modal } from '../../../../../components/ui/Modal';
 import { notify } from '../../../../../lib/notifications/notify';
@@ -53,6 +53,11 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
     const [stopped, setStopped] = useState<StockAdjustmentResponseInput | null>(null);
     const { submit, submitting, failure } = useStockAdjustmentSubmit();
     const dirty = !stopped && (kind === 'OPENING' ? rows.some((r) => r.productRef || r.qty || r.cost) : rows.some((r) => r.cost));
+
+    // O envio desabilita o botão e o foco cai no body: depois da recusa ele volta.
+    const submitRef = useRef<HTMLButtonElement>(null);
+    const addRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => { if (failure || stopped) submitRef.current?.focus(); }, [failure, stopped]);
 
     const patch = (key: number, change: Partial<Row>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...change } : r)));
 
@@ -139,7 +144,7 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
                                 <input inputMode="decimal" value={row.cost} placeholder="0,00" onChange={(e) => patch(row.key, { cost: e.target.value })} className={`${field} mt-1`} />
                             </label>
                             {kind === 'OPENING' && rows.length > 1 && (
-                                <button type="button" className={secondary} onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
+                                <button type="button" className={secondary} onClick={() => { setRows((prev) => prev.filter((r) => r.key !== row.key)); addRef.current?.focus(); }}
                                     aria-label={t('inventory_view:entry.remove_line', { defaultValue: 'Remover linha {{n}}', n: index + 1 })}>
                                     {t('inventory_view:entry.remove', 'Remover')}
                                 </button>
@@ -147,7 +152,7 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
                         </div>
                     ))}
                     {kind === 'OPENING' && rows.length < MAX_LINES && (
-                        <button type="button" className={secondary}
+                        <button ref={addRef} type="button" className={secondary}
                             onClick={() => setRows((prev) => [...prev, { key: prev[prev.length - 1].key + 1, productRef: '', qty: '', cost: '' }])}>
                             {t('inventory_view:entry.add_line', 'Adicionar produto')}
                         </button>
@@ -175,7 +180,7 @@ export function StockEntryModal({ kind, unitId, products, unvalued, only, onClos
                 <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" className={secondary} onClick={onClose}>{t('inventory_view:entry.close', 'Fechar')}</button>
                     {rows.length > 0 && (
-                        <button type="submit" className={primary} disabled={submitting}>
+                        <button ref={submitRef} type="submit" className={primary} disabled={submitting}>
                             {submitting
                                 ? t('inventory_view:entry.saving', 'Gravando...')
                                 : stopped ? t('inventory_view:valued.retry', 'Tentar de novo') : t('inventory_view:entry.save', 'Gravar')}

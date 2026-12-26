@@ -119,7 +119,11 @@
     "inform_cost": "Enter cost",
     "no_cost": "no cost",
     "empty": "No product in stock has a value yet.",
-    "opening_stock": "Opening stock"
+    "opening_stock": "Opening stock",
+    "compensated": "Offset against the opening balance sheet: {{value}}",
+    "uncovered": "Stock the balance sheet no longer covers: {{value}}",
+    "guard_entry": "Entry of {{date}}: {{value}}",
+    "guard_stopped": "Stopped, see the Adjustments tab."
   },
   "entry": {
     "opening_title": "Opening stock",

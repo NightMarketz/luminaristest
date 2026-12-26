@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLatestCallback, useLatestRequest } from '../../../../../lib/hooks/useLatestRequest';
 import { inventoryValuedService } from '../../../../../lib/services/inventoryValued.service';
-import type { InventoryListItemInput } from '../../../../../types/contracts/accounting/InventoryDto.gen';
+import type { InventoryListItemInput, InventoryListViewInput } from '../../../../../types/contracts/accounting/InventoryDto.gen';
 import type { UnvaluedItemInput } from '../../../../../types/contracts/accounting/StockAdjustmentDto.gen';
 
 export type ValuedStockStatus = 'no-unit' | 'loading' | 'error' | 'forbidden' | 'ready';
@@ -12,6 +12,7 @@ interface Loaded {
   items: Map<string, InventoryListItemInput>;
   unvalued: Map<string, UnvaluedItemInput>;
   openingToClassifyCents: number;
+  openingGuard?: InventoryListViewInput['openingGuard'];
   canWrite: boolean;
 }
 
@@ -38,6 +39,7 @@ export function useValuedStock(unitId: string | null) {
         items: new Map(view.items.map((i): [string, InventoryListItemInput] => [i.productRef, i])),
         unvalued: new Map(unvalued.map((u): [string, UnvaluedItemInput] => [u.productRef, u])),
         openingToClassifyCents: view.openingToClassifyCents ?? 0,
+        openingGuard: view.openingGuard,
         canWrite: capabilities.includes('accounting.post'),
       });
     }, (err: unknown) => {

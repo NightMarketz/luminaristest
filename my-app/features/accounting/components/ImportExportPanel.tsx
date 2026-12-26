@@ -2,6 +2,7 @@
 // classic runtime and needs React in scope (same pattern as crm/ui/StatusBadge, the tested precedent).
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
+import { OpeningGuardNotice } from './OpeningGuardNotice';
 import { FiUploadCloud, FiDownload, FiCheckCircle, FiAlertTriangle, FiRefreshCw } from 'react-icons/fi';
 import {
   dataExchangeService,
@@ -280,6 +281,7 @@ export function ImportExportPanel({
                 </button>
               </div>
             )}
+            {job.openingGuard && <OpeningGuardNotice guard={job.openingGuard} />}
 
             {previewRows.length > 0 && (
               <div className="overflow-x-auto rounded-2xl border border-neutral-800">

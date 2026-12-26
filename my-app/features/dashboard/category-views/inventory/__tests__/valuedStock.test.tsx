@@ -10,7 +10,7 @@ import { marginRatio, newClientKey, parseReaisToCents, todayLocal } from '../lib
 (globalThis as unknown as { React: typeof React }).React = React;
 
 const h = vi.hoisted(() => ({
-  api: { listAll: vi.fn(), listUnvalued: vi.fn(), createAdjustment: vi.fn(), capabilities: vi.fn() },
+  api: { listAdjustments: vi.fn(async () => ({ items: [], total: 0 })), listAll: vi.fn(), listUnvalued: vi.fn(), createAdjustment: vi.fn(), capabilities: vi.fn() },
   notify: vi.fn(),
   refetchInventory: vi.fn(),
   data: { units: [] as unknown[], products: [] as unknown[], lookup: {} as Record<string, unknown>, empty: [] as unknown[], none: {} },
@@ -133,6 +133,21 @@ describe('aba de estoque (EV-17, EV-18, EV-21)', () => {
     expect(screen.getByRole('button', { name: 'sem custo' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/NaN|Infinity/);
   });
+  it('a faixa da conta provisória aponta o que foi compensado contra o balanço e o que parou', async () => {
+    h.api.listAll.mockResolvedValue({
+      ...view([], 2000),
+      openingGuard: {
+        compensatedCents: 10000, uncoveredCents: 0,
+        entries: [{ entryId: 'e1', kind: 'compensation', date: '2026-12-01', cents: 10000 }],
+        stopped: [{ adjustmentId: 'a1', reason: 'LEDGER_BLOCKED' }],
+      },
+    });
+    show();
+    expect(await screen.findByText(/Compensado contra o balanço de abertura: R\$\s100,00/)).toBeTruthy();
+    expect(screen.getByText(/Lançamento de 01\/12\/2026: R\$\s100,00/)).toBeTruthy();
+    expect(screen.getByText(/Parado, veja a aba Ajustes\./).textContent).toContain('plano de contas');
+    expect(document.body.textContent).not.toContain('LEDGER_BLOCKED');
+  });
   it('"sem custo" abre o modal só com aquele produto', async () => {
     h.api.listUnvalued.mockResolvedValue([unvalued('p1'), unvalued('p2', 7)]);
     show();
@@ -160,6 +175,7 @@ describe('aba de estoque (EV-17, EV-18, EV-21)', () => {
     h.api.listUnvalued.mockResolvedValue([]);
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByText('Nenhum produto com valor no estoque ainda.')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Estoque' }));
     cleanup();
     h.api.listAll.mockRejectedValue({ status: 403 });
     show();
@@ -208,6 +224,21 @@ describe('aba de estoque (EV-17, EV-18, EV-21)', () => {
 });
 
 describe('gravar o ajuste (EV-18, EV-19)', () => {
+  it('tirar uma linha não deixa o foco no body', async () => {
+    show();
+    const dialog = await openOpening();
+    fireEvent.click(dialog.getByRole('button', { name: 'Adicionar produto' }));
+    const remove = dialog.getByRole('button', { name: 'Remover linha 2' });
+    remove.focus();
+    fireEvent.click(remove);
+    expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Adicionar produto' }));
+  });
+  it('o título da tela é o da aba de ajustes', async () => {
+    Element.prototype.scrollTo = () => {}; // o jsdom não tem
+    render(<InternalInventoryView tables={[]} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajustes' }));
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ajustes');
+  });
   it('dois envios gravam uma vez; a carga inicial manda centavos inteiros e relê as listas', async () => {
     let release: (v: unknown) => void = () => {};
     h.api.createAdjustment.mockImplementation(() => new Promise((resolve) => { release = resolve; }));
@@ -264,6 +295,8 @@ describe('gravar o ajuste (EV-18, EV-19)', () => {
     await submit(dialog, 1);
     expect(dialog.getByRole('alert').textContent).toContain('já têm estoque');
     expect(within(dialog.getByRole('list')).getByText('Condicionador')).toBeTruthy();
+    // o botão desabilitado no envio soltou o foco: ele volta para "Gravar"
+    expect(document.activeElement).toBe(dialog.getByRole('button', { name: 'Gravar' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Informar o custo do que já existe' }));
     const next = dialogNow();
     expect(next.getByText('Informar o custo')).toBeTruthy();
