@@ -24,8 +24,10 @@ export interface ProductFiscalProfileView {
   cfopPadrao: string;
   csosn: string | null;
   cstIcms: string | null;
-  uCom: string;
-  cEan: string;
+  /** null => a nota usa a unidade de medida do cadastro do produto. */
+  uCom: string | null;
+  /** null => a nota usa o código de barras do cadastro, ou SEM GTIN. */
+  cEan: string | null;
   cstPis: string;
   cstCofins: string;
   ibsCbsCst: string | null;
