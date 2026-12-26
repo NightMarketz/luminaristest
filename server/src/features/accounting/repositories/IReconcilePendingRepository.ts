@@ -63,6 +63,13 @@ export interface IReconcilePendingRepository {
     tx?: Prisma.TransactionClient,
   ): Promise<number>;
 
+  /**
+   * CANCELLING PR-2 (2.3) — primeiro registro de um item que o job de re-drive achou preso. Diferente de `upsertPending`: pendência aberta fica
+   * como está (não conta tentativa) e a já resolvida recomeça do zero (`attempts` 1, `firstSeenAt` = agora), senão a idade contaria a prisão
+   * anterior. Devolve a linha aberta.
+   */
+  registerStuck(scope: AccountingScope, item: ReconcilePendingCapture, now: Date): Promise<ReconcilePendingItem>;
+
   /** Read a single pending item by id, scoped. */
   findById(scope: AccountingScope, id: string, tx?: Prisma.TransactionClient): Promise<ReconcilePendingItem | null>;
 

@@ -12,6 +12,7 @@ import { AccountingPolicy } from '@/features/accounting/policies/AccountingPolic
 import { calcularMes, STATUS_LANCADO, type EventoDoMes } from '@/features/accounting/models/profitDistribution';
 import { PostingService } from '@/features/accounting/services/PostingService';
 import { retryOneReconcilePendingItem } from '@/jobs/accountingSyncReconcile.job';
+import { runSubledgerRedrive } from '@/jobs/subledgerRedrive.job';
 import { makeApp, pushTestSchema, authHeader, seedUnit } from '@test/helpers';
 
 const app = makeApp();
@@ -781,6 +782,17 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
           expect((await cancelar(dono, id)).status).toBe(200);
         }, PRAZO);
 
+        it('a releitura depois da falha também cai: a pendência sai com o erro original', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockImplementationOnce(async () => {
+            jest.spyOn(ProfitDistributionRepository.prototype, 'findById').mockRejectedValueOnce(new Error('banco fora na releitura'));
+            throw new Error('queda no vínculo');
+          });
+          expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+          expect(await bandeja(dono, id)).toMatchObject([{ reasonDetail: expect.stringContaining('queda no vínculo'), resolvedAt: null }]);
+        }, PRAZO);
+
         it('outra chamada conclui enquanto esta falha: nada vai à bandeja', async () => {
           const dono = await cenario();
           const { id } = await semVinculo(dono);
@@ -791,6 +803,50 @@ describe('IRRF-DISTRIBUICAO PR-2 — distribuição de lucros com IRRF', () => {
           expect(await redrive(dono, id)).toEqual({ outcome: 'completed' });
           expect(await linha(id)).toMatchObject({ status: 'POSTED' });
           expect(await bandeja(dono, id)).toEqual([]);
+        }, PRAZO);
+
+        it('o job: já concluído por outra via com a pendência ainda aberta — um ciclo a fecha, sem tocar no razão', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markPosted').mockRejectedValueOnce(new Error('queda no vínculo'));
+          expect(await redrive(dono, id)).toEqual({ outcome: 'still_pending' });
+          expect((await lancar(dono, id)).status).toBe(200);
+          await prisma.reconcilePendingItem.updateMany({ where: { sourceId: id }, data: { resolvedAt: null, lastSeenAt: new Date(Date.now() - 10 * 60_000) } });
+          const antes = await noRazao(dono);
+          expect(await redrive(dono, id)).toEqual({ outcome: 'completed' }); // a saída antecipada não olha a bandeja: quem fecha é o rescan, por onde o job passa
+          expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: null }]);
+          await runSubledgerRedrive(); // varre o banco todo: a prova é a própria linha, não a contagem
+          expect(await bandeja(dono, id)).toMatchObject([{ resolvedAt: expect.any(Date) }]);
+          expect([(await linha(id)).status, await noRazao(dono)]).toEqual(['POSTED', antes]);
+        }, PRAZO);
+
+        it('o job: carência, um ciclo vincula o lançamento vivo; o estornado à mão não é nem candidato em 3 ciclos', async () => {
+          const dono = await cenario();
+          const vivo = await semVinculo(dono);
+          const estornado = await presaEstornada(dono, '2026-04-10');
+          const envelhecer = () => prisma.profitDistributionEvent.updateMany({ where: { id: { in: [vivo.id, estornado.id] } }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect((await linha(vivo.id)).status).toBe('PENDING_POST');
+          await envelhecer();
+          const antes = await noRazao(dono);
+          for (let i = 0; i < 3; i++) await runSubledgerRedrive();
+          expect([await linha(vivo.id), await linha(estornado.id)]).toMatchObject([{ status: 'POSTED', entryId: vivo.entryId }, { status: 'PENDING_POST', entryId: null }]);
+          expect(await noRazao(dono)).toEqual(antes);
+          expect([(await bandeja(dono, vivo.id)).length, await bandeja(dono, estornado.id)]).toEqual([1, []]);
+        }, PRAZO);
+
+        it('o job: preso em CANCELLING com o razão já estornado conclui em um ciclo, sem 2º estorno', async () => {
+          const dono = await cenario();
+          const { id } = await semVinculo(dono);
+          await redrive(dono, id);
+          jest.spyOn(ProfitDistributionRepository.prototype, 'markCancelled').mockRejectedValueOnce(new Error('queda'));
+          expect((await cancelar(dono, id)).status).toBe(500);
+          expect((await linha(id)).status).toBe('CANCELLING');
+          const antes = (await noRazao(dono)).length;
+          await prisma.profitDistributionEvent.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+          await prisma.reconcilePendingItem.updateMany({ where: { sourceId: id }, data: { lastSeenAt: new Date(Date.now() - 10 * 60_000) } });
+          await runSubledgerRedrive();
+          expect([(await linha(id)).status, (await noRazao(dono)).length]).toEqual(['CANCELLED', antes]);
         }, PRAZO);
       });
 
